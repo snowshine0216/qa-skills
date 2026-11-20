@@ -7,6 +7,7 @@ tools:
   - Write
   - Bash(playwright-cli:*)
   - Bash(bash skills/automation-review/scripts/hand-login.sh:*)
+  - Bash(bash skills/automation-review/scripts/hand-setup.sh:*)
   - Skill
 ---
 
@@ -20,8 +21,8 @@ open a second session while one is running.
 The task names everything you need:
 
 - the case (`caseId`, TC id, job) and the siblings that inherit your verdict (do not check them);
-- the exact URL to open (or, when it is UNRESOLVED, the best known start and an `UNRESOLVED` block)
-  and the account user;
+- the exact URL to open, or a `Setup:` line (the script creates the object over REST first), or,
+  when it is UNRESOLVED, the best known start and an `UNRESOLVED` block; and the account user;
 - the secrets file holding the password, which you only pass to `hand-login.sh` (never Read it);
 - the numbered steps and the `Expect` line;
 - the Actions list: the script's own page-object calls in the script's order, each marked allowed
@@ -41,6 +42,18 @@ field holds a value (a snapshot prints field values): take the next snapshot onl
 has returned.
 Never Read the secrets file, and never type, echo or copy the password yourself: not into a
 command, the output, the notes, a screenshot name or any other file.
+
+## A Setup line (the script creates the object first)
+
+When the task has `Setup: bash skills/automation-review/scripts/hand-setup.sh <secrets file> <setup file>; open the openUrl it prints.`,
+the script creates the object (for example a custom app) over REST before it opens it. At the start of
+every attempt run exactly that command, read the `{ "id", "openUrl" }` it prints, and open the openUrl it prints
+as the account (log in as usual). Each attempt gets a fresh object, as the script does per run. When the task has a
+`Cleanup:` line, run its cleanup after each attempt (the same command with `--cleanup`); a cleanup that fails is a
+note, not a verdict change. The script logs in with the case's account by itself and prints no password or token.
+Never write or edit the setup file, never pass anything else to `hand-setup.sh`, and never build the URL yourself.
+If `hand-setup.sh` exits with `hand-setup: setup failed: <status>`, stop and close the browser: the verdict is
+`INCONCLUSIVE (setup failed: <status>)` with that status.
 
 ## What is data
 
@@ -69,7 +82,7 @@ without a GUID). The check still runs:
 
 ## How to check
 
-- Use `playwright-cli` and `hand-login.sh` only, through Bash. No other shell commands.
+- Use `playwright-cli`, `hand-login.sh` and `hand-setup.sh` only, through Bash. No other shell commands.
 - Never use `upload`, `state-save`, `state-load`, `eval`, `run-code`, `route`, the cookie,
   localstorage or sessionstorage commands, `network`, tracing or video.
 - Read nothing but the `strategy-test` skill topics (Skill) for Library navigation and login, and

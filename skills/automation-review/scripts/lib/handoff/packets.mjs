@@ -4,6 +4,8 @@
 // SECRETS: the packet JSON is the public form (toPublic, the login stays the `{{login}}` token,
 // any copied secret value scrubbed). Only the qa-test markdown fills `user / password`, and its
 // entry is flagged `secret: true` so the writer gives it mode 0600.
+// SPEC-hand-check F1 shape (b): the case's setup / cleanup steps (the script's own REST setup) are
+// copied into the packet when present.
 import { display, isResolved, slug, toPublic, validatePacket } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { LOGIN_TOKEN } from '../render/login.mjs'
@@ -37,6 +39,11 @@ export const packetBody = (kase) => scrubStrings(toPublic({
   authoredBy: kase.prose?.authoredBy ?? FALLBACK_AUTHOR,
 }), secretValues(kase))
 
+const setupSteps = (kase) => ({
+  ...(Array.isArray(kase.setup) ? { setup: kase.setup } : {}),
+  ...(Array.isArray(kase.cleanup) ? { cleanup: kase.cleanup } : {}),
+})
+
 /**
  * @param kase a decided Case
  * @param gate its gateFor entry for one target
@@ -51,6 +58,7 @@ export const buildPacket = (kase, gate, ctx) => {
     gate: { required: [...gate.required], satisfied: [...gate.satisfied] },
     allowedActions: actions.allowedActions, needsPermission: actions.needsPermission,
     mode: gate.target === 'fix' ? fixModeOf(ctx.profile) : null,
+    ...setupSteps(kase),
     body: packetBody(kase), createdAt: ctx.createdAt,
   }), secretValues(kase))
   const check = validatePacket(packet)

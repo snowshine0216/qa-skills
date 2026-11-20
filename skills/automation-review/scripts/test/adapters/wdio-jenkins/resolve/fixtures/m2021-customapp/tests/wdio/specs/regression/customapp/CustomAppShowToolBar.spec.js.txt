@@ -1,0 +1,87 @@
+import setWindowSize from '../../../config/setWindowSize.js';
+import * as consts from '../../../constants/customApp/info.js';
+import * as customApp from '../../../constants/customApp/customAppBody.js';
+import createCustomApp from '../../../api/customApp/createCustomApp.js';
+import { deleteCustomAppList } from '../../../api/customApp/deleteCustomApp.js';
+
+describe('Custom App - Show Toolbar', () => {
+    let { loginPage, dossierPage, libraryPage, librarySort, infoWindow } = browsers.pageObj1;
+
+    let dossierHomeShowToolbarBody = customApp.getCustomAppBody({
+        version: 'v1',
+        name: 'autoDossierHomeShowToolbar',
+        dossierMode: 1,
+        url: `/app/${consts.dossierWithPSfilterLink.project.id}/${consts.dossierWithPSfilterLink.id}`,
+    });
+
+    let customAppIdLibraryHomeDisableAll, customAppIdLibraryHomeDisableFavorite, customAppIdDossierHomeShowToolbar;
+
+    beforeAll(async () => {
+        await loginPage.login(consts.appUser.credentials);
+        customAppIdDossierHomeShowToolbar = await createCustomApp({
+            credentials: consts.mstrUser.credentials,
+            customAppInfo: dossierHomeShowToolbarBody,
+        });
+    });
+
+    afterAll(async () => {
+        await deleteCustomAppList({
+            credentials: consts.mstrUser.credentials,
+            customAppIdList: [
+                customAppIdLibraryHomeDisableAll,
+                customAppIdLibraryHomeDisableFavorite,
+                customAppIdDossierHomeShowToolbar,
+            ],
+        });
+    });
+
+    it('[TC76714] Library as home - Disable All Icons', async () => {
+        await setWindowSize(browserWindow);
+        // create app
+        let libraryHomeDisableAllBody = customApp.getCustomAppBody({
+            version: 'v1',
+            name: 'autoLibraryHomeDisableAll',
+            iconsHomeLibrary: [],
+            iconsHomeDocument: [],
+            sidebarsHomeLibrary: ['all', 'favorites', 'recents', 'my_groups'],
+        });
+        customAppIdLibraryHomeDisableAll = await createCustomApp({
+            credentials: consts.mstrUser.credentials,
+            customAppInfo: libraryHomeDisableAllBody,
+        });
+        await since('In default app, sort box shows up is expected to be #{expected}, instead we have #{actual}.')
+            .expect(await librarySort.getSortBox().isDisplayed())
+            .toBe(true);
+        await libraryPage.openCustomAppById({ id: customAppIdLibraryHomeDisableAll });
+        await since('disable all, sort box shows up is expected to be #{expected}, instead we have #{actual}.')
+            .expect(await librarySort.getSortBox().isDisplayed())
+            .toBe(false);
+    });
+
+    it('[TC78888] Library as home - Show Toolbar - Disable Favorites', async () => {
+        // create app
+        let libraryHomeDisableFavorite = customApp.getCustomAppBody({
+            version: 'v1',
+            name: 'autoLibraryHomeDisableFavorite',
+            iconsHomeDocument: ['table_of_contents', 'bookmarks', 'reset', 'filters', 'comments', 'share'],
+            sidebarsHomeLibrary: ['all', 'recents', 'my_groups'],
+        });
+        customAppIdLibraryHomeDisableFavorite = await createCustomApp({
+            credentials: consts.mstrUser.credentials,
+            customAppInfo: libraryHomeDisableFavorite,
+        });
+        await libraryPage.openCustomAppById({ id: customAppIdLibraryHomeDisableFavorite });
+        await libraryPage.openDossierInfoWindow(consts.testedDossier.name);
+        await infoWindow.close();
+    });
+
+    it('[TC76711] Dossier as home - Show Toolbar - Filter & Panel Stack & Prompt', async () => {
+        await dossierPage.openCustomAppById({ id: customAppIdDossierHomeShowToolbar, dossier: true });
+    });
+
+    it('[TC76799_99] synthetic: a body built at runtime is a tool gap', async () => {
+        const runtimeBody = await libraryPage.readBody();
+        customAppIdLibraryHomeDisableAll = await createCustomApp({ credentials: consts.mstrUser.credentials, customAppInfo: runtimeBody });
+        await libraryPage.openCustomAppById({ id: customAppIdLibraryHomeDisableAll });
+    });
+});

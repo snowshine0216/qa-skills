@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# skills/automation-review/scripts/hand-setup.sh (SPEC-hand-check F1 shape (b)): the hand agent runs
+# the script's own REST setup through this script. A fake Library HTTP server on 127.0.0.1 answers
+# auth/login, api/v2/applications, api/objects/<id> and logout and records every request. The script
+# must print only { id, openUrl } (cleanup: { deleted }), never the password or the token, refuse an
+# unknown recipe without a request, write setup.log.json ({ recipe, status, at }) and clean up.
+set -uo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+SCRIPT="${ROOT}/skills/automation-review/scripts/hand-setup.sh"
+FIXTURES="${ROOT}/skills/automation-review/scripts/test/adapters/wdio-jenkins/resolve/fixtures/m2021-customapp/tests/wdio/constants/customApp"
+PASS=0
+FAIL=0
+ok() { printf 'ok   %s\n' "$1"; PASS=$((PASS + 1)); }
+nok() { printf 'FAIL %s\n' "$1"; FAIL=$((FAIL + 1)); }
+check() { if eval "$2"; then ok "$1"; else nok "$1"; fi; }
+
+T="$(mktemp -d)"
+SERVER_PID=''
+trap '[ -n "${SERVER_PID}" ] && kill "${SERVER_PID}" 2>/dev/null; rm -rf "${T}"' EXIT
+PW='Pw-Setup-552 x'
+TOKEN='TOKEN-55aa66'
+ID='0A1B2C3D4E5F60718293A4B5C6D7E8F9'
+RUN="${T}/run"
+mkdir -p "${RUN}/hand/secrets" "${RUN}/hand/c1" "${RUN}/evidence/_spec/7c8d9e0f/tests/wdio/constants/customApp" "${T}/repo/tests/wdio/node_modules/lodash"
+cp "${FIXTURES}/customAppBody.js" "${FIXTURES}/info.js" "${RUN}/evidence/_spec/7c8d9e0f/tests/wdio/constants/customApp/"
+printf '%s\n' '{ "name": "lodash", "main": "index.js" }' > "${T}/repo/tests/wdio/node_modules/lodash/package.json"
+printf '%s\n' 'module.exports = { cloneDeep: (v) => JSON.parse(JSON.stringify(v)) }' > "${T}/repo/tests/wdio/node_modules/lodash/index.js"
+
+cat > "${T}/server.mjs" <<'SERVER'
+import { appendFileSync, existsSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
+const [, , dir, token, id] = process.argv
+const server = http.createServer((req, res) => {
+  let body = ''
+  req.on('data', (c) => { body += c })
+  req.on('end', () => {
+    appendFileSync(`${dir}/requests.txt`, `${req.method} ${req.url} ${req.headers['x-mstr-authtoken'] ?? '-'} ${body}\n`)
+    const route = `${req.method} ${req.url.split('?')[0]}`
+    if (route === 'POST /L/auth/login') {
+      if (existsSync(`${dir}/reject-login`)) { res.writeHead(401); return res.end() }
+      res.writeHead(204, { 'x-mstr-authtoken': token, 'set-cookie': 'JSESSIONID=abc; Path=/' }); return res.end()
+    }
+    if (route === 'POST /L/api/v2/applications') { res.writeHead(204, { location: `/L/api/v2/applications/${id}` }); return res.end() }
+    if (route === `DELETE /L/api/objects/${id}`) { res.writeHead(204); return res.end() }
+    if (route === 'POST /L/logout') { res.writeHead(302, { location: '/L/' }); return res.end() }
+    res.writeHead(404); res.end()
+  })
+})
+server.listen(0, '127.0.0.1', () => writeFileSync(`${dir}/port`, String(server.address().port)))
+SERVER
+node "${T}/server.mjs" "${T}" "${TOKEN}" "${ID}" &
+SERVER_PID=$!
+disown "${SERVER_PID}"
+for _ in $(seq 1 50); do [ -s "${T}/port" ] && break; sleep 0.1; done
+PORT="$(cat "${T}/port")"
+
+setup_file() { # recipe
+  cat > "${RUN}/hand/c1/setup.json" <<JSON
+{ "apiVersion": "automation-review/v1", "kind": "HandSetup", "caseId": "case-1",
+  "baseUrl": "http://127.0.0.1:${PORT}/L/", "proxy": null, "specFiles": "evidence/_spec/7c8d9e0f",
+  "testRepo": { "path": "${T}/repo", "specRoot": "tests/wdio" },
+  "setup": [{ "recipe": "$1", "args": { "body": { "call": "getCustomAppBody", "module": "tests/wdio/constants/customApp/customAppBody.js", "args": { "version": "v1", "name": "autoLibraryHomeDisableAll" } } }, "source": "spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L48" }],
+  "cleanup": [{ "recipe": "custom-app.delete", "args": {}, "source": "spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L28" }] }
+JSON
+}
+printf '{"caseId":"case-1","user":"qa_user","password":"%s"}\n' "${PW}" > "${RUN}/hand/secrets/c1.json"
+chmod 600 "${RUN}/hand/secrets/c1.json"
+run_setup() { # args...
+  bash "${SCRIPT}" "$@" > "${T}/out" 2> "${T}/err"
+}
+no_leak() { ! grep -qF -e "${PW}" -e "${TOKEN}" "${T}/out" "${T}/err" "${RUN}/hand/c1/setup.log.json"; }
+
+echo "1. setup: creates the custom app and prints only { id, openUrl }"
+setup_file custom-app.create
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
+check "exit 0" '[ "${rc}" -eq 0 ]'
+check "stdout is exactly { id, openUrl }" '[ "$(cat "${T}/out")" = "{\"id\":\"${ID}\",\"openUrl\":\"http://127.0.0.1:${PORT}/L/app/config/${ID}\"}" ]'
+check "the Library got login, create and logout" '[ "$(cut -d" " -f1,2 "${T}/requests.txt")" = "$(printf "%s\n" "POST /L/auth/login" "POST /L/api/v2/applications" "POST /L/logout")" ]'
+check "create carried the token and the evaluated body" 'grep -q "^POST /L/api/v2/applications ${TOKEN} .*\"name\":\"autoLibraryHomeDisableAll_" "${T}/requests.txt"'
+check "setup.log.json is one { recipe, status, at } entry" 'node -e "const l=require(process.argv[1]); process.exit(l.length===1 && Object.keys(l[0]).join()===\"recipe,status,at\" && l[0].status===\"ok\" ? 0 : 1)" "${RUN}/hand/c1/setup.log.json"'
+check "no password or token in stdout, stderr or the log" 'no_leak'
+
+echo "2. --cleanup deletes what the setup created"
+: > "${T}/requests.txt"
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json" --cleanup; rc=$?
+check "exit 0" '[ "${rc}" -eq 0 ]'
+check "stdout is { deleted: 1 }" '[ "$(cat "${T}/out")" = "{\"deleted\":1}" ]'
+check "the Library got DELETE api/objects/<id>?type=78" 'grep -q "^DELETE /L/api/objects/${ID}?type=78 " "${T}/requests.txt"'
+
+echo "3. refuses an unknown recipe without a request"
+setup_file shell.exec
+: > "${T}/requests.txt"
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
+check "exit 1" '[ "${rc}" -eq 1 ]'
+check "no request" '[ ! -s "${T}/requests.txt" ]'
+check "logged as unknown recipe" 'grep -q "unknown recipe" "${RUN}/hand/c1/setup.log.json"'
+
+echo "4. a rejected login is a setup failure (exit 3), no password anywhere"
+setup_file custom-app.create
+touch "${T}/reject-login"
+run_setup "${RUN}/hand/secrets/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
+check "exit 3" '[ "${rc}" -eq 3 ]'
+check "stderr names login 401" 'grep -qF "setup failed: login 401" "${T}/err"'
+check "stdout empty" '[ ! -s "${T}/out" ]'
+check "no password or token anywhere" 'no_leak'
+rm -f "${T}/reject-login"
+
+echo "5. refuses a secrets file outside hand/secrets/"
+mkdir -p "${T}/other"
+cp "${RUN}/hand/secrets/c1.json" "${T}/other/c1.json"
+: > "${T}/requests.txt"
+run_setup "${T}/other/c1.json" "${RUN}/hand/c1/setup.json"; rc=$?
+check "exit 1" '[ "${rc}" -eq 1 ]'
+check "no request" '[ ! -s "${T}/requests.txt" ]'
+
+printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
+[ "${FAIL}" -eq 0 ]

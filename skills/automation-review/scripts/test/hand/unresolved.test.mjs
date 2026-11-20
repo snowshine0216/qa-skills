@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blockingField, startLine, unresolvedInputs, unresolvedWarnings } from '../../lib/hand/unresolved.mjs'
 import { prose } from '../handoff/fixtures.mjs'
-import { qaItem, unresolvedAccount } from './fixtures.mjs'
+import { qaItem, setupItem, unresolvedAccount } from './fixtures.mjs'
 
 const GUID = '0123456789ABCDEF0123456789ABCDEF'
 
@@ -45,5 +45,18 @@ describe('startLine', () => {
     const inProject = { ...kase, project: { name: { value: 'Tutorial', source: 'console:L5' }, guid: { value: GUID, source: 'console:L5' } } }
     expect(startLine(inProject)).toBe(`Open: start at the Library home https://lib.test/MicroStrategyLibrary/ (the object is in project Tutorial, ${GUID})`)
     expect(startLine({ ...kase, baseUrl: { unresolved: 'no base URL' } })).toBe('Open: start at Library home')
+  })
+})
+
+describe('unresolvedInputs: an open URL the setup provides (SPEC-hand-check F1 shape (b))', () => {
+  it('is not an unresolved input when the packet has setup steps and the base URL is known', () => {
+    const { kase, packet } = setupItem()
+    expect(unresolvedInputs(kase, packet)).toEqual([])
+  })
+
+  it('still is one when the base URL is unresolved (hand-setup has nowhere to call)', () => {
+    const item = setupItem()
+    const kase = { ...item.kase, baseUrl: { unresolved: 'no baseUrl on the env line' } }
+    expect(unresolvedInputs(kase, item.packet).map((u) => u.field)).toEqual(['openUrl'])
   })
 })

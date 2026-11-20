@@ -13,18 +13,19 @@ import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { handActionApproved } from './approvals.mjs'
-import { startLine, unresolvedBlock } from './unresolved.mjs'
+import { startLine, unresolvedBlock, usesSetup } from './unresolved.mjs'
 
 export const HAND_AGENT = 'automation-review-hand'
 export const HAND_DIR = 'hand'
 export const HAND_MANIFEST_FILE = 'hand/manifest.json'
 const RUN_SH = 'bash skills/automation-review/scripts/run.sh'
 const LOGIN_SH = 'bash skills/automation-review/scripts/hand-login.sh'
+const SETUP_SH = 'bash skills/automation-review/scripts/hand-setup.sh'
 const SAFE_WORD = /^[A-Za-z0-9_./:@%+=,-]+$/
 const shellQuote = (s) => (SAFE_WORD.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`)
 
-/** Run-relative paths of one check: the agent output, the secrets file and the screenshot folder. */
-export const handPaths = (slug) => ({ output: `hand/${slug}.json`, secrets: `hand/secrets/${slug}.json`, shots: `hand/${slug}` })
+/** Run-relative paths of one check: the agent output, the secrets file, the evidence folder and its setup file. */
+export const handPaths = (slug) => ({ output: `hand/${slug}.json`, secrets: `hand/secrets/${slug}.json`, shots: `hand/${slug}`, setup: `hand/${slug}/setup.json` })
 
 export const handLine = (runDir) => `${RUN_SH} hand --run ${shellQuote(runDir)}`
 
@@ -53,11 +54,23 @@ const ACTIONS_HEADER = 'Actions from the spec, in the script\'s order (follow th
 const shotLines = (runDir, slug, repeats) =>
   Array.from({ length: repeats }, (_, i) => `  attempt ${i + 1}: ${join(runDir, handPaths(slug).shots, `attempt-${i + 1}.png`)}`)
 
+// SPEC-hand-check F1 shape (b): the script's REST setup gives the open URL, fresh per attempt.
+const setupLines = (group, runDir) => {
+  const paths = handPaths(group.slug)
+  const call = `${SETUP_SH} ${join(runDir, paths.secrets)} ${join(runDir, paths.setup)}`
+  return [
+    `Setup: ${call}; open the openUrl it prints.`,
+    'Each attempt runs its own setup first (a fresh object, as the script does per run).',
+    ...(group.packet.cleanup?.length > 0 ? [`Cleanup: after each attempt, ${call} --cleanup (a cleanup failure is a note, not a verdict change).`] : []),
+  ]
+}
+
 // Owner decision B: an unresolved open URL names the best known start; each unresolved input gets its block.
-const openLines = (kase, unresolved = []) => [
-  isResolved(kase.openUrl) ? `Open: ${kase.openUrl.value}` : startLine(kase),
-  ...unresolved.map(unresolvedBlock),
-]
+const openLines = (group, runDir) => {
+  const { kase, unresolved = [] } = group
+  if (usesSetup(kase, group.packet)) return [...setupLines(group, runDir), ...unresolved.map(unresolvedBlock)]
+  return [isResolved(kase.openUrl) ? `Open: ${kase.openUrl.value}` : startLine(kase), ...unresolved.map(unresolvedBlock)]
+}
 
 const siblingLines = (group) => (group.siblings.length === 0 ? [] : [`Inherited by (do not check separately): ${group.siblings.map((s) => s.caseId).join(', ')}`])
 
@@ -69,7 +82,7 @@ export const handTask = ({ group, runDir, repeats, when }) => {
     `Hand-check one case under your ${HAND_AGENT} instructions.`,
     `Case: ${group.caseId} (TC ${group.tcId}, job ${kase.job} #${kase.build?.number ?? '?'})`,
     ...siblingLines(group),
-    ...openLines(kase, group.unresolved),
+    ...openLines(group, runDir),
     `Account: ${display(kase.account.user)}. Type the user yourself; type the password only with: ${LOGIN_SH} ${join(runDir, paths.secrets)} <ref of the password field> [--session <name>]. It types the password for you: never Read the secrets file and never type the password yourself.`,
     STEPS_HEADER, ...packet.body.steps.slice(1),
     `Expect: ${packet.body.expect}`,
@@ -90,6 +103,7 @@ const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
   })
   return {
     ...request, caseId: group.caseId, tcId: group.tcId, slug: group.slug, origin: group.origin, output: paths.output, secrets: paths.secrets,
+    ...(usesSetup(group.kase, group.packet) ? { setup: paths.setup } : {}),
     siblings: group.siblings.map((s) => s.caseId),
     audit: { allowedActions: [...group.packet.allowedActions], needsPermission: group.packet.needsPermission.map(({ step, action }) => ({ step, action })), approvedSteps: approved },
   }

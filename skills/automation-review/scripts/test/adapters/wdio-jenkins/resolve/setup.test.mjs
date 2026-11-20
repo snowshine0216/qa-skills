@@ -1,0 +1,115 @@
+// SPEC-hand-check F1 shape (b): a custom app the script creates over REST before opening it
+// becomes a packet setup step (and a cleanup step when the script deletes it). Fixtures: the
+// web-dossier m2021 shapes in fixtures/m2021-customapp.
+import { describe, it, expect } from 'vitest'
+import { resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
+import { programOf, resolveSpecFields } from '../../../../lib/adapters/wdio-jenkins/resolve/index.mjs'
+import { CUSTOM_APP_BODY_MODULE, SETUP_RECIPES } from '../../../../lib/adapters/wdio-jenkins/resolve/setup.mjs'
+import { CUSTOMAPP_DIR, SHA8, SPEC_ROOT, fixtureFiles, fixtureSpecSources } from './fixtureSources.mjs'
+
+const TOOLBAR = 'tests/wdio/specs/regression/customapp/CustomAppShowToolBar.spec.js'
+const OTHERS = 'tests/wdio/specs/regression/customapp/CustomApp_Others.spec.js'
+const PER_BUILD = 'tests/wdio/specs/regression/customapp/CustomApp_perBuild.spec.js'
+const INFO = 'tests/wdio/constants/customApp/info.js'
+const ENV = Object.freeze({
+  baseUrl: resolved('https://lib.example/MicroStrategyLibrary/', 'console:L349'),
+  ciUser: resolved('ci_user', 'console:L349'),
+  password: unresolved('none', { secret: true }),
+})
+const sources = fixtureSpecSources(fixtureFiles(CUSTOMAPP_DIR))
+const program = programOf(sources, SPEC_ROOT)
+const fieldsOf = (specPath, tcId) => resolveSpecFields({ program, specSources: sources, specPath: resolved(specPath, 'console:L1'), tcId, frames: [], env: ENV })
+const at = (path, line) => `spec:${path}@${SHA8}:L${line}`
+const DELETE = (path, line) => [{ recipe: 'custom-app.delete', args: {}, source: at(path, line) }]
+
+describe('setup recipes known to the resolver', () => {
+  it('are the closed V1 pair', () => {
+    expect(SETUP_RECIPES).toEqual(['custom-app.create', 'custom-app.delete'])
+    expect(CUSTOM_APP_BODY_MODULE).toBe('constants/customApp/customAppBody.js')
+  })
+})
+
+describe('resolveSpecFields: setup / cleanup steps (shape b)', () => {
+  it('TC76714: a literal getCustomAppBody call held by a local of the it block', () => {
+    const out = fieldsOf(TOOLBAR, 'TC76714')
+    expect(out.setup).toEqual([{
+      recipe: 'custom-app.create',
+      args: {
+        body: {
+          call: 'getCustomAppBody',
+          module: `${SPEC_ROOT}/${CUSTOM_APP_BODY_MODULE}`,
+          args: { version: 'v1', name: 'autoLibraryHomeDisableAll', iconsHomeLibrary: [], iconsHomeDocument: [], sidebarsHomeLibrary: ['all', 'favorites', 'recents', 'my_groups'] },
+        },
+      },
+      source: at(TOOLBAR, 48),
+    }])
+    expect(out.cleanup).toEqual(DELETE(TOOLBAR, 28))
+    expect(out.openUrl.unresolved).toMatch(/object\.guid/)
+  })
+
+  it('TC78888: same shape, other body', () => {
+    const out = fieldsOf(TOOLBAR, 'TC78888')
+    expect(out.setup[0].args.body.args).toEqual({
+      version: 'v1', name: 'autoLibraryHomeDisableFavorite',
+      iconsHomeDocument: ['table_of_contents', 'bookmarks', 'reset', 'filters', 'comments', 'share'],
+      sidebarsHomeLibrary: ['all', 'recents', 'my_groups'],
+    })
+    expect(out.setup[0].source).toBe(at(TOOLBAR, 69))
+  })
+
+  it('TC76711: created in beforeAll from a describe-level body with a template literal of constants', () => {
+    const out = fieldsOf(TOOLBAR, 'TC76711')
+    expect(out.setup[0].source).toBe(at(TOOLBAR, 21))
+    expect(out.setup[0].args.body.args).toEqual({
+      version: 'v1', name: 'autoDossierHomeShowToolbar', dossierMode: 1,
+      url: '/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/178DCBD847C2F4FD029DE69A220ACB66',
+    })
+  })
+
+  it('TC90192_04: a constants export holding getCustomAppBody with runtime args is evaluated by export', () => {
+    const out = fieldsOf(OTHERS, 'TC90192_04')
+    expect(out.setup).toEqual([{ recipe: 'custom-app.create', args: { body: { export: 'disableNewDossier', module: INFO } }, source: at(OTHERS, 26) }])
+    expect(out.cleanup).toEqual(DELETE(OTHERS, 17))
+  })
+
+  it('a constants export with literal args is the call form, the module from its own import', () => {
+    const out = fieldsOf(OTHERS, 'TC90192_98')
+    expect(out.setup[0].args.body).toEqual({
+      call: 'getCustomAppBody', module: `${SPEC_ROOT}/${CUSTOM_APP_BODY_MODULE}`,
+      args: { version: 'v1', name: 'autoLibraryHomeDisableRecent', sidebarsHomeLibrary: ['all', 'favorites', 'default_groups', 'my_groups', 'options'] },
+    })
+  })
+
+  it('a body built at runtime gives no setup step (a tool gap)', () => {
+    const out = fieldsOf(TOOLBAR, 'TC76799_99')
+    expect(out.setup).toBeUndefined()
+    expect(out.cleanup).toBeUndefined()
+  })
+
+  it('an id resolved from the script needs no setup', () => {
+    expect(fieldsOf(PER_BUILD, 'TC82384').setup).toBeUndefined()
+  })
+})
+
+describe('resolveSpecFields: a body changed after its declaration', () => {
+  it('gives no setup step (the initializer is not what the script sends)', () => {
+    const MUTATED = 'tests/wdio/specs/regression/customapp/Mutated.spec.js'
+    const text = [
+      "import * as customApp from '../../../constants/customApp/customAppBody.js';",
+      "import createCustomApp from '../../../api/customApp/createCustomApp.js';",
+      "describe('m', () => {",
+      '    let { libraryPage } = browsers.pageObj1;',
+      "    it('[TC10001] mutated body', async () => {",
+      "        let body = customApp.getCustomAppBody({ version: 'v1', name: 'm' });",
+      "        body.name = 'changed';",
+      '        const id = await createCustomApp({ credentials: {}, customAppInfo: body });',
+      '        await libraryPage.openCustomAppById({ id });',
+      '    });',
+      '});',
+    ].join('\n')
+    const own = fixtureSpecSources({ ...fixtureFiles(CUSTOMAPP_DIR), [MUTATED]: text })
+    const out = resolveSpecFields({ program: programOf(own, SPEC_ROOT), specSources: own, specPath: resolved(MUTATED, 'console:L1'), tcId: 'TC10001', frames: [], env: ENV })
+    expect(out.openUrl.unresolved).toMatch(/object\.guid/)
+    expect(out.setup).toBeUndefined()
+  })
+})

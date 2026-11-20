@@ -52,8 +52,13 @@ export const actualOf = (attempts) => {
 /** The console's CI password standing in for the spec account's password: its source says so. */
 export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'derived:account.ciPassword', { secret: true }) : f)
 
-// Optional spec-source parts: password (from the spec's login), open URL, evidence, judge refs.
-const specExtras = (spec) => (spec.specRefs ? { specRefs: spec.specRefs } : {})
+// Optional spec-source parts: password (from the spec's login), open URL, evidence, judge refs, and
+// the hand check's setup / cleanup steps (SPEC-hand-check F1 shape (b)).
+const specExtras = (spec) => ({
+  ...(spec.specRefs ? { specRefs: spec.specRefs } : {}),
+  ...(spec.setup ? { setup: spec.setup } : {}),
+  ...(spec.cleanup ? { cleanup: spec.cleanup } : {}),
+})
 
 // The console's CI and web-server passwords stay on the case as secret fields even when the spec
 // has its own login password, so every secret value of the job is known (scrubbed from text).

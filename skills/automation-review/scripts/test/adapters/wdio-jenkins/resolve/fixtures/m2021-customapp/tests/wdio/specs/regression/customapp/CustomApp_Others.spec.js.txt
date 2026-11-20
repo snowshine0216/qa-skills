@@ -1,0 +1,46 @@
+import setWindowSize from '../../../config/setWindowSize.js';
+import createCustomApp from '../../../api/customApp/createCustomApp.js';
+import { deleteCustomAppList } from '../../../api/customApp/deleteCustomApp.js';
+import * as consts from '../../../constants/customApp/info.js';
+
+describe('Custom App - Granular Control - Filter,TOC,recipient in email, new dossier/report', () => {
+    let { loginPage, dossierPage, libraryPage, libraryAuthoringPage, dossierAuthoringPage } = browsers.pageObj1;
+
+    let customAppIdDisableTocHeader, customAppIdDisableNewDossier;
+
+    beforeAll(async () => {
+        await setWindowSize(browserWindow);
+        await loginPage.login(consts.appUser.credentials);
+    });
+
+    afterAll(async () => {
+        await deleteCustomAppList({
+            credentials: consts.mstrUser.credentials,
+            customAppIdList: [customAppIdDisableTocHeader, customAppIdDisableNewDossier],
+        });
+    });
+
+    // verify disable new dossier in library
+    it('[TC90192_04] Check disalbe new dossier in library', async () => {
+        // create app
+        customAppIdDisableNewDossier = await createCustomApp({
+            credentials: consts.mstrUser.credentials,
+            customAppInfo: consts.disableNewDossier,
+        });
+        await libraryPage.openCustomAppById({ id: customAppIdDisableNewDossier });
+
+        // click the add buton in library home page will bring you to create new report window
+        await libraryAuthoringPage.clickNewDossierIcon();
+        await since('New report window shows up is expected to be #{expected}, instead we have #{actual}.')
+            .expect(await libraryAuthoringPage.getProjectSelectionWindowTitle())
+            .toBe('New Report');
+    });
+
+    it('[TC90192_98] synthetic: a literal body held by a constant', async () => {
+        customAppIdDisableTocHeader = await createCustomApp({
+            credentials: consts.mstrUser.credentials,
+            customAppInfo: consts.libraryHomeDisableRecent,
+        });
+        await libraryPage.openCustomAppById({ id: customAppIdDisableTocHeader });
+    });
+});

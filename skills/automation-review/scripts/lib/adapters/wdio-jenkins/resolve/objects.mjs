@@ -71,7 +71,7 @@ const fromConfigCall = (ctx, call, shape, open) => {
 const fromCall = (ctx, call, shape) => {
   const { program, scope } = ctx
   const method = propName(call.callee)
-  const open = { method, line: call.loc.start.line, shape }
+  const open = { method, line: call.loc.start.line, shape, call }
   if (shape.kind === 'config') return fromConfigCall(ctx, call, shape, open)
   const [arg0, arg1] = call.arguments
   if (shape.kind === 'create') {
@@ -146,7 +146,7 @@ const fromReference = (ctx) => {
   return { object: { guid: objectReason, name: objectReason }, project: { guid: projectReason, name: projectReason } }
 }
 
-/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape } | null }} */
+/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call } | null }} */
 export const resolveObjects = (ctx) => {
   if (ctx.reason) return all(ctx.reason)
   const helper = helperCall(ctx)

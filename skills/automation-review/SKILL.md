@@ -100,7 +100,7 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
   The JSON is public; only the qa-test markdown holds `user / password` (0600): never share it.
 - `hand/`: `manifest.json`, `<slug>.json` (final verdict), `<slug>/` (screenshots, agent output), `hand/HAND-REPORT.md` (Test Bot
   format). `hand/secrets/` (0600) holds the passwords only between `hand` and `hand-resume`; never share or copy it. The agent
-  logs in through `scripts/hand-login.sh <secrets file> <ref>`, which types the password, so it never enters a transcript.
+  logs in through `scripts/hand-login.sh <secrets file> <ref>`, which types the password, so it never enters a transcript. Custom apps (SPEC-hand-check F1): an id in the spec (`config.libraryAsHomeiOS`) gives the open URL `<baseUrl>app/config/<id>`; an id from `createCustomApp(...)` gives packet `setup` / `cleanup` steps and `hand/<slug>/setup.json`; the agent runs `scripts/hand-setup.sh <secrets file> <setup.json> [--cleanup]` (closed recipes `custom-app.create` / `custom-app.delete`; body from web-dossier's own `getCustomAppBody` at the failing commit), which prints only `{ id, openUrl }` and logs `{ recipe, status, at }` to `hand/<slug>/setup.log.json`.
 - `receipts/`: session stamps (start at `run`, end at `handed-off`; `automation-review-hand` for the hand stage). `trace/`: phase records.
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the

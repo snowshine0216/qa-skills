@@ -3,7 +3,7 @@ import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandMan
 import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { approval } from '../handoff/fixtures.mjs'
 import { prose } from '../handoff/fixtures.mjs'
-import { PASSWORD, qaItem } from './fixtures.mjs'
+import { PASSWORD, qaItem, setupItem } from './fixtures.mjs'
 
 const RUN_DIR = '/data/output/automation-review/synth/2026-11-18'
 const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
@@ -164,5 +164,34 @@ describe('buildHandManifest', () => {
 
   it('the resume command is hand-resume on the run folder', () => {
     expect(handResumeLine(RUN_DIR)).toBe(`bash skills/automation-review/scripts/run.sh hand-resume --run ${RUN_DIR}`)
+  })
+})
+
+describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shape (b))', () => {
+  const g = () => groupOf(setupItem({ tcId: 'TC76714' }))
+  const task = () => handTask({ group: g(), runDir: RUN_DIR, repeats: 3, when: WHEN })
+  const paths = () => handPaths(g().slug)
+
+  it('handPaths names the setup file in the case folder', () => {
+    expect(paths().setup).toBe(`hand/${g().slug}/setup.json`)
+  })
+
+  it('the open line runs hand-setup.sh and opens the openUrl it prints; no UNRESOLVED block', () => {
+    const lines = task().split('\n')
+    expect(lines).toContain(`Setup: bash skills/automation-review/scripts/hand-setup.sh ${RUN_DIR}/${paths().secrets} ${RUN_DIR}/${paths().setup}; open the openUrl it prints.`)
+    expect(task()).not.toContain('UNRESOLVED')
+    expect(task()).not.toContain('start at the Library home')
+  })
+
+  it('each attempt runs its own setup and, when the script deletes the object, its cleanup', () => {
+    const lines = task().split('\n')
+    expect(lines).toContain('Each attempt runs its own setup first (a fresh object, as the script does per run).')
+    expect(lines).toContain(`Cleanup: after each attempt, bash skills/automation-review/scripts/hand-setup.sh ${RUN_DIR}/${paths().secrets} ${RUN_DIR}/${paths().setup} --cleanup (a cleanup failure is a note, not a verdict change).`)
+  })
+
+  it('the request names the setup file', () => {
+    const m = buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [g()], repeats: 3, when: WHEN, approvals: [] })
+    expect(m.requests[0].setup).toBe(paths().setup)
+    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: WHEN, approvals: [] }).requests[0].setup).toBeUndefined()
   })
 })

@@ -66,7 +66,10 @@ hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUS
 hand goes to re-rendered at once. Every scripted action (save, share, delete… included) is allowed for the hand check:
 approve --for hand-action (recorded before hand) unlocks nothing for scripted actions (owner decision C); it takes
 this run's caseId or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in
-only through skills/automation-review/scripts/hand-login.sh <secrets file> <ref>, which types the password.
+only through skills/automation-review/scripts/hand-login.sh <secrets file> <ref>, which types the password. A check
+whose script creates its object over REST first (a custom app: createCustomApp + openCustomAppById) gets
+hand/<slug>/setup.json; the agent runs skills/automation-review/scripts/hand-setup.sh <secrets file> <setup.json>
+[--cleanup] (closed recipe registry: custom-app.create / custom-app.delete), which prints only { id, openUrl }.
 Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the hand stage as automation-review-hand);
 phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,

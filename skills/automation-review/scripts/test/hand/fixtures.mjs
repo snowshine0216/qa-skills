@@ -28,3 +28,10 @@ export const unresolvedAccount = (options = {}) => {
   const kase = { ...item.kase, account: { ...item.kase.account, user: { unresolved: 'need the spec user' } } }
   return { ...item, kase }
 }
+
+// SPEC-hand-check F1 shape (b): the script creates the custom app over REST first (spec at sha 7c8d9e0f).
+export const SETUP_STEPS = Object.freeze([{ recipe: 'custom-app.create', args: { body: { call: 'getCustomAppBody', module: 'tests/wdio/constants/customApp/customAppBody.js', args: { version: 'v1', name: 'autoLibraryHomeDisableAll' } } }, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L48' }])
+export const CLEANUP_STEPS = Object.freeze([{ recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L28' }])
+
+/** A qa-test item whose open URL comes from the script's REST setup. */
+export const setupItem = (options = {}) => qaItem({ openUrl: false, ...options, over: { setup: SETUP_STEPS, cleanup: CLEANUP_STEPS, ...options.over } })
