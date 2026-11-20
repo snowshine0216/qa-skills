@@ -38,7 +38,7 @@ describe('approvals registry', () => {
 
   it.each([
     ['a line that is not JSON', `${JSON.stringify(approval(CASE, 'diagnose'))}\n{oops\n`, /^approvals\.jsonl:L2: not JSON/],
-    ['an invalid record', `${JSON.stringify(approval(CASE, 'fix'))}\n`, /^approvals\.jsonl:L1: for: must be one of/],
+    ['an invalid record', `${JSON.stringify(approval(CASE, 'deploy'))}\n`, /^approvals\.jsonl:L1: for: must be one of/],
   ])('reports %s with its line (the caller stops before writing)', async (_, text, message) => {
     const root = fresh()
     writeRaw(root, text)

@@ -21,7 +21,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh list [--profile <id>]       # runs per profile, newest first
   bash skills/automation-review/scripts/run.sh show --case <caseId>        # one case, public view (no secrets)
   bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md (read-only)
-  bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action \
+  bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix \
       --note "<owner words>" [--cluster]                                   # owner only, in the owner's words
   bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" \
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported

@@ -27,7 +27,7 @@ bash skills/automation-review/scripts/run.sh status [--profile <id>] | list [--p
 bash skills/automation-review/scripts/run.sh show --case <caseId>      # one case, public view (secrets removed)
 bash skills/automation-review/scripts/run.sh known list                # registry; other known verbs: owner only (below)
 bash skills/automation-review/scripts/run.sh handoff status --run <run folder>   # handoff/QUEUE.md, read-only
-bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
+bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster]   # owner only (below)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]   # gated (below)
 bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]   # outcomes.jsonl, read-only
 bash skills/automation-review/scripts/run.sh schedule status --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]   # runs on the enabled weekdays at the settings time (default Mon / Wed / Fri), fired by the Grok bot; `status` = settings, trigger, last fire, next slot; `due` = the gate (read-only JSON)

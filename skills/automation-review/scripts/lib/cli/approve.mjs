@@ -1,5 +1,5 @@
 // Owner gates (SPEC-handoff): `approve` and `handoff status`.
-//   approve --run <dir> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]
+//   approve --run <dir> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster]
 //     Run only when the owner asks, with the owner's own words as --note. Under the profile lock:
 //     the approvals registry is read first (invalid → exit 1, nothing written), one Approval per
 //     caseId is appended (--cluster: every caseId of the case's cluster in that run, each naming

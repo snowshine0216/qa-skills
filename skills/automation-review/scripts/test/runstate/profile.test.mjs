@@ -24,11 +24,19 @@ describe('committed profiles', () => {
     expect(p.schedule.at).toBe('13:30')
   })
 
-  it('reporteditor covers the ReportEditor view at 10:00 in plan-only mode', () => {
+  it('reporteditor covers the ReportEditor view at 10:00', () => {
     const p = load('reporteditor')
     expect(p.sources).toEqual([{ kind: 'jenkins-view', name: 'ReportEditor' }])
     expect(p.schedule.at).toBe('10:00')
-    expect(p.handoff.fix.mode).toBe('plan-only')
+  })
+
+  it.each(['afternoon', 'reporteditor'])('%s runs approved fixes as draft PRs, at most 3 per fire (SPEC-actions Q4)', (id) => {
+    expect(load(id).handoff.fix).toEqual({ mode: 'approved-draft', maxPerRun: 3 })
+  })
+
+  it.each(['afternoon', 'reporteditor'])('%s sets no Jira project or issue type (the owner supplies them)', (id) => {
+    expect(load(id).handoff.jira?.project).toBeUndefined()
+    expect(load(id).handoff.jira?.issueType).toBeUndefined()
   })
 
   it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {
@@ -57,6 +65,14 @@ describe('validateProfile rejects', () => {
     ['a specRoot escaping the repo', set(base, 'testRepo.specRoot', '../x'), 'reporteditor', 'testRepo.specRoot'],
     ['an empty branch', set(base, 'testRepo.branch', ''), 'reporteditor', 'testRepo.branch'],
     ['an unknown fix mode', set(base, 'handoff.fix.mode', 'yolo'), 'reporteditor', 'handoff.fix.mode'],
+    ['the retired implement mode', set(base, 'handoff.fix.mode', 'implement'), 'reporteditor', 'handoff.fix.mode'],
+    ['maxPerRun above 3', set(base, 'handoff.fix.maxPerRun', 4), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['maxPerRun 0', set(base, 'handoff.fix.maxPerRun', 0), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['maxPerRun not an integer', set(base, 'handoff.fix.maxPerRun', 1.5), 'reporteditor', 'handoff.fix.maxPerRun'],
+    ['handoff.jira not an object', set(base, 'handoff.jira', 'BCIN'), 'reporteditor', 'handoff.jira'],
+    ['an empty Jira project', set(base, 'handoff.jira', { project: '' }), 'reporteditor', 'handoff.jira.project'],
+    ['Jira labels not a list', set(base, 'handoff.jira', { labels: 'ai-discovered' }), 'reporteditor', 'handoff.jira.labels'],
+    ['Jira components not a list', set(base, 'handoff.jira', { components: 'Grid' }), 'reporteditor', 'handoff.jira.components'],
     ['a bad schedule time', set(base, 'schedule.at', '25:00'), 'reporteditor', 'schedule.at'],
     ['empty schedule days', set(base, 'schedule.days', []), 'reporteditor', 'schedule.days'],
     ['a repeated schedule day', set(base, 'schedule.days', ['mon', 'mon']), 'reporteditor', 'schedule.days'],

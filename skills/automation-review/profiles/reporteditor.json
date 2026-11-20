@@ -11,7 +11,7 @@
   "testRepo": { "path": "~/Documents/Repository/web-dossier", "branch": "m2021", "specRoot": "tests/wdio" },
   "spectre": { "baseUrl": "http://10.23.33.4:3000" },
   "rulePack": "rules/wdio-jenkins.json",
-  "handoff": { "fix": { "mode": "plan-only" } },
+  "handoff": { "fix": { "mode": "approved-draft", "maxPerRun": 3 } },
   "handCheck": { "maxCases": 6, "repeats": 3 },
   "publish": { "copy": true },
   "schedule": {
