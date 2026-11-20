@@ -59,6 +59,31 @@ describe('committed profiles', () => {
       'Bash(bash skills/automation-review/scripts/run.sh status *)',
     ])
   })
+
+  // SPEC-actions F5 / ADR 0055: session D edits only the fix worktree and the run's handoff/fix/, runs the
+  // qa-wdio-fix-jobs verbs only with --mode approved-draft, and holds no git, no gh and no Jenkins trigger
+  // (publish pushes, triggers and opens the draft PR in code).
+  it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) exactly its rules (SPEC-actions F5)', (id) => {
+    const tools = load(id).schedule.tools.fix
+    expect(tools).toEqual([
+      'Read', 'Glob', 'Grep',
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/**)`,
+      `Edit(/{dataRoot}/output/automation-review/fix-worktrees/${id}/**)`,
+      'Bash(bash skills/automation-review/scripts/run.sh show *)',
+      'Bash(bash skills/automation-review/scripts/run.sh status *)',
+      'Bash(bash skills/automation-review/scripts/run.sh fix-record *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh extract *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --mode approved-draft *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft *)',
+      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft *)',
+      'Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci job *)',
+      'Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci console *)',
+    ])
+    expect(tools.some((t) => /\b(git|gh|curl)\b|jenkins\.mjs[^)]* build/.test(t))).toBe(false)
+  })
 })
 
 describe('validateProfile rejects', () => {
@@ -94,6 +119,8 @@ describe('validateProfile rejects', () => {
     ['no review tools', set(base, 'schedule.tools.review', []), 'reporteditor', 'schedule.tools.review'],
     ['no hand tools', set(base, 'schedule.tools.hand', undefined), 'reporteditor', 'schedule.tools.hand'],
     ['no file tools', set(base, 'schedule.tools.file', undefined), 'reporteditor', 'schedule.tools.file'],
+    ['no fix tools', set(base, 'schedule.tools.fix', undefined), 'reporteditor', 'schedule.tools.fix'],
+    ['a fix rule starting an agent CLI', set(base, 'schedule.tools.fix', ['Bash(codex *)']), 'reporteditor', 'schedule.tools.fix[0]'],
     ['a file rule starting an agent CLI', set(base, 'schedule.tools.file', ['Bash(claude *)']), 'reporteditor', 'schedule.tools.file[0]'],
     ['an unknown session key', set(base, 'schedule.tools.extra', ['Read']), 'reporteditor', 'schedule.tools.extra'],
     ['an unrestricted Bash', set(base, 'schedule.tools.review', ['Read', 'Bash']), 'reporteditor', 'schedule.tools.review[1]'],

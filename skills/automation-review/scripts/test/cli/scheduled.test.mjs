@@ -12,6 +12,7 @@ import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { scheduledMain } from '../../lib/cli/scheduled.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFailProduct, profilesWithJira, runFolder } from '../file/readyFixture.mjs'
+import { plantFixable } from '../fix/readyFixture.mjs'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 
 const SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -61,6 +62,7 @@ describe('scheduled session', () => {
 
   it.each([
     [['session', '--profile', 'afternoon', '--session', 'D', '--open-run', 'none']],
+    [['session', '--profile', 'afternoon', '--session', 'D', '--case', 'afternoon:2026-11-18:wdio-jenkins:LibraryHome:TC1']],
     [['session', '--profile', 'afternoon', '--session', 'C', '--open-run', 'none']],
     [['session', '--profile', 'afternoon', '--session', 'A']],
     [['session', '--profile', 'afternoon', '--session', 'B']],
@@ -94,6 +96,30 @@ describe('scheduled session C', () => {
   it('nothing ready: the prompt says so (scheduled.sh does not start the session then)', async () => {
     expect(await callC(PROFILES_DIR)).toBe(0)
     expect(nulFields()[1]).toContain('Ready cases: none')
+  })
+})
+
+// SPEC-actions F5: session D fixes ONE approved case (qa-wdio-fix-jobs approved-draft), its exact commands filled.
+describe('scheduled session D', () => {
+  const callD = (caseId) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'D', '--case', caseId], { ...deps(), now: () => new Date('2026-11-20T06:00:00Z') })
+
+  it('the pinned model, a prompt for the one case with its exact commands, the fix tools', async () => {
+    const caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
+    const run = runFolder(root, 'afternoon', '2026-11-18')
+    const fixDir = `${run}/handoff/fix/${slug(caseId)}`
+    const worktree = `${root}/output/automation-review/fix-worktrees/afternoon/TC76714`
+    expect(await callD(caseId)).toBe(0)
+    const [model, prompt, ...tools] = nulFields()
+    expect(model).toBe('claude-opus-5-5')
+    expect(prompt).toContain('session D, one approved script fix')
+    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft --repo ${process.env.HOME}/Documents/Repository/web-dossier --base m2021 --branch areview/afternoon/TC76714 --path ${worktree}`)
+    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir ${fixDir} --worktree ${worktree} --base origin/m2021`)
+    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft --run-dir ${fixDir} --worktree ${worktree} --base origin/m2021 --branch areview/afternoon/TC76714 --ci web_dossier_ci --job LibraryHome`)
+    expect(prompt).toContain(`bash skills/automation-review/scripts/run.sh fix-record --run ${run} --case ${caseId} --pr <PR URL> --plan ${fixDir}/work/fix_plan.json --ci-build <CI BUILD URL>`)
+    expect(prompt).toContain('2026-11-19T09:00:00Z')
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
+    expect(tools).toContain(`Edit(/${root}/output/automation-review/fix-worktrees/afternoon/**)`)
+    expect(tools).toContain('Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft *)')
   })
 })
 

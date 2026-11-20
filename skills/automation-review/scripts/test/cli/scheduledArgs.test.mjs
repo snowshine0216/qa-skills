@@ -13,6 +13,11 @@ describe('parseScheduledArgs', () => {
     expect(parseScheduledArgs(['log', '--profile', 'a', '--session', 'C', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0', '--open-run-id', 'a:2026-11-13'])).toMatchObject({ ok: true, args: { session: 'C', openRunId: 'a:2026-11-13' } })
   })
 
+  it('session D (fix, SPEC-actions F5) takes the profile and the one case it fixes', () => {
+    expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'D', '--case', 'afternoon:2026-11-19:wdio-jenkins:J:TC1'])).toEqual({ ok: true, verb: 'session', args: { profile: 'afternoon', session: 'D', case: 'afternoon:2026-11-19:wdio-jenkins:J:TC1' } })
+    expect(parseScheduledArgs(['log', '--profile', 'a', '--session', 'D', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0', '--open-run-id', 'a:2026-11-13'])).toMatchObject({ ok: true, args: { session: 'D', openRunId: 'a:2026-11-13' } })
+  })
+
   it('log: exit code as a number or null, --skip as a switch', () => {
     const base = ['log', '--profile', 'a', '--session', 'none', '--started-at', 's', '--ended-at', 'e']
     expect(parseScheduledArgs([...base, '--exit-code', '0', '--skip', '--reason', 'not-due']).args).toEqual({ profile: 'a', session: 'none', startedAt: 's', endedAt: 'e', exitCode: 0, skip: true, reason: 'not-due', trigger: 'terminal' })
@@ -36,8 +41,10 @@ describe('parseScheduledArgs', () => {
     [['session', '--profile', 'a', '--session', 'B'], '--run-dir is required'],
     [['session', '--profile', 'a', '--session', 'A', '--open-run'], '--open-run needs a value'],
     [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1.5'], '--exit-code must be an integer or null'],
-    [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B, C or none'],
-    [['session', '--profile', 'a', '--session', 'D'], '--session must be A, B or C'],
+    [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B, C, D or none'],
+    [['session', '--profile', 'a', '--session', 'E'], '--session must be A, B, C or D'],
+    [['session', '--profile', 'a', '--session', 'D'], '--case is required'],
+    [['session', '--profile', 'a', '--session', 'C', '--case', 'x'], '--case does not apply to session C'],
     [['session', '--profile', 'a', '--session', 'C', '--run-dir', '/r'], '--run-dir does not apply to session C'],
     [['log', '--nope'], 'unknown argument --nope'],
     [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1', '--trigger', 'cron'], '--trigger must be grok-bot or terminal'],

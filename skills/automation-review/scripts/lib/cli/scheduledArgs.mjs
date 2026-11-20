@@ -2,11 +2,12 @@
 //   session --profile <p> --session A --open-run <run folder|none>
 //   session --profile <p> --session B --run-dir <run folder>
 //   session --profile <p> --session C             (file: the ready cases come from schedule due's fileReady)
-//   log --profile <p> --session A|B|C|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
+//   session --profile <p> --session D --case <caseId>   (fix: one case of schedule due's fixReady)
+//   log --profile <p> --session A|B|C|D|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
 //       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>] [--trigger grok-bot|terminal]
 //   field <dot.path>...           (JSON on stdin)
 
-const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id', '--trigger'])
+const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--case', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id', '--trigger'])
 export const TRIGGERS = Object.freeze(['grok-bot', 'terminal'])
 const SWITCHES = Object.freeze(['--skip'])
 const camel = (flag) => flag.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
@@ -23,21 +24,22 @@ const walk = (argv, state, i = 0) => {
 
 const need = (values, keys) => keys.filter((k) => values[k] === undefined).map((k) => `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} is required`)
 
-const SESSION_TARGET = Object.freeze({ A: 'openRun', B: 'runDir', C: null })
-const notFor = (v) => [['openRun', '--open-run'], ['runDir', '--run-dir']]
-  .filter(([key]) => v[key] !== undefined).map(([, flag]) => `${flag} does not apply to session C`)
+const SESSION_TARGET = Object.freeze({ A: 'openRun', B: 'runDir', C: null, D: 'case' })
+const TARGET_FLAGS = Object.freeze([['openRun', '--open-run'], ['runDir', '--run-dir'], ['case', '--case']])
+const notFor = (v) => TARGET_FLAGS.filter(([key]) => key !== SESSION_TARGET[v.session] && v[key] !== undefined)
+  .map(([, flag]) => `${flag} does not apply to session ${v.session}`)
 
 const sessionErrors = (v) => {
-  if (!Object.hasOwn(SESSION_TARGET, v.session ?? '')) return ['--session must be A, B or C']
-  if (v.session === 'C') return [...need(v, ['profile']), ...notFor(v)]
-  return need(v, ['profile', SESSION_TARGET[v.session]])
+  if (!Object.hasOwn(SESSION_TARGET, v.session ?? '')) return ['--session must be A, B, C or D']
+  const target = SESSION_TARGET[v.session]
+  return [...need(v, target ? ['profile', target] : ['profile']), ...(['C', 'D'].includes(v.session) ? notFor(v) : [])]
 }
 
 const exitCodeOf = (text) => (text === 'null' ? null : /^-?\d+$/.test(text ?? '') ? Number(text) : undefined)
 
 const logErrors = (v) => [
   ...need(v, ['profile', 'session', 'startedAt', 'endedAt', 'exitCode']),
-  ...(v.session !== undefined && !['A', 'B', 'C', 'none'].includes(v.session) ? ['--session must be A, B, C or none'] : []),
+  ...(v.session !== undefined && !['A', 'B', 'C', 'D', 'none'].includes(v.session) ? ['--session must be A, B, C, D or none'] : []),
   ...(v.exitCode !== undefined && exitCodeOf(v.exitCode) === undefined ? ['--exit-code must be an integer or null'] : []),
   ...(v.trigger !== undefined && !TRIGGERS.includes(v.trigger) ? [`--trigger must be ${TRIGGERS.join(' or ')}`] : []),
 ]

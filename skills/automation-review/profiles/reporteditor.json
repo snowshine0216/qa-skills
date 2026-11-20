@@ -44,6 +44,25 @@
         "Edit(/{dataRoot}/output/automation-review/reporteditor/*/handoff/jira/**)",
         "Bash(bash skills/automation-review/scripts/run.sh file *)",
         "Bash(bash skills/automation-review/scripts/run.sh status *)"
+      ],
+      "fix": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Edit(/{dataRoot}/output/automation-review/reporteditor/*/handoff/fix/**)",
+        "Edit(/{dataRoot}/output/automation-review/fix-worktrees/reporteditor/**)",
+        "Bash(bash skills/automation-review/scripts/run.sh show *)",
+        "Bash(bash skills/automation-review/scripts/run.sh status *)",
+        "Bash(bash skills/automation-review/scripts/run.sh fix-record *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh extract *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --mode approved-draft *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft *)",
+        "Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft *)",
+        "Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci job *)",
+        "Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci console *)"
       ]
     }
   }

@@ -10,7 +10,7 @@ const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'sched
 const prompt = (name) => readFileSync(join(PROMPTS, name), 'utf8')
 
 describe('scheduled session prompts', () => {
-  it.each(['session-a.md', 'session-b.md', 'session-c.md'])('%s: every command runs exactly as written, as one plain command', (name) => {
+  it.each(['session-a.md', 'session-b.md', 'session-c.md', 'session-d.md'])('%s: every command runs exactly as written, as one plain command', (name) => {
     const text = prompt(name)
     expect(text).toContain('## Commands')
     expect(text).toContain('exactly as written')
@@ -19,7 +19,7 @@ describe('scheduled session prompts', () => {
     expect(text).toContain('the tool result already shows the exit code')
   })
 
-  it.each(['session-a.md', 'session-b.md', 'session-c.md'])('%s: names the scheduler as it is since F2 (the launcher, not a LaunchAgent)', (name) => {
+  it.each(['session-a.md', 'session-b.md', 'session-c.md', 'session-d.md'])('%s: names the scheduler as it is since F2 (the launcher, not a LaunchAgent)', (name) => {
     const text = prompt(name)
     expect(text).not.toMatch(/LaunchAgent|launchd/)
     expect(text).toContain('skills/automation-review/scripts/scheduled.sh')
@@ -59,6 +59,44 @@ describe('scheduled session prompts', () => {
 
     it('ends with one result line', () => {
       expect(text).toContain('SCHEDULED-RESULT: filed=<n> linked=<n> failed=<n>')
+      expect(text).toContain('SCHEDULED-STOP:')
+    })
+  })
+
+  // SPEC-actions F5 / ADR 0055: session D runs one approved fix through qa-wdio-fix-jobs approved-draft verbs;
+  // the scripts hold the limits, the prompt names them and never asks for git, gh or a Jenkins trigger.
+  describe('session-d.md (one approved script fix)', () => {
+    const text = prompt('session-d.md')
+
+    it('names the session, the case placeholders and each approved-draft verb with the mode flag', () => {
+      expect(text).toContain('(session D, one approved script fix)')
+      for (const key of ['PROFILE', 'DATA_ROOT', 'CASE_ID', 'RUN_DIR', 'FIX_DIR', 'PLAN', 'WORKTREE', 'BRANCH', 'BASE', 'WEB_DOSSIER', 'CI', 'JOB', 'APPROVED_AT']) expect(text).toContain(`{{${key}}}`)
+      for (const verb of ['worktree', 'validate', 'candidate', 'local-run', 'publish']) expect(text).toContain(`run.sh ${verb} --mode approved-draft`)
+      expect(text).toContain('run.sh fix-record')
+    })
+
+    it('locator and interaction-step changes only; assertion and flagged changes are proposals', () => {
+      expect(text).toMatch(/locator and interaction-step changes only/i)
+      for (const flag of ['wait_or_sleep_added', 'timeout_increased', 'retry_added', 'test_skipped', 'product_code_touched']) expect(text).toContain(flag)
+      expect(text).toContain('`proposals`')
+      expect(text).toMatch(/never add an `assertion_changes` entry/i)
+    })
+
+    it('records every ending: draft-pr, proposal-only or failed', () => {
+      expect(text).toContain('--status proposal-only')
+      expect(text).toContain('--status failed')
+      expect(text).toContain('--pr <PR URL>')
+    })
+
+    it('never git, gh, a Jenkins trigger, a merge or a ready-for-review; never another case', () => {
+      expect(text).toMatch(/never run git, gh/i)
+      expect(text).toMatch(/never merge/i)
+      expect(text).toMatch(/ready for review/i)
+      expect(text).toMatch(/one case/i)
+    })
+
+    it('ends with one result line', () => {
+      expect(text).toContain('SCHEDULED-RESULT: fix=<draft-pr|proposal-only|failed>')
       expect(text).toContain('SCHEDULED-STOP:')
     })
   })
