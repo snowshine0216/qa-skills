@@ -694,17 +694,53 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
 
 - [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
   owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
-  - [ ] F2a `scheduled.sh --trigger grok-bot`: allows exactly `GROK_SESSION_ID` (still refuses Claude / Codex session
+  - [x] F2a `scheduled.sh --trigger grok-bot`: allows exactly `GROK_SESSION_ID` (still refuses Claude / Codex session
     variables), scrubs `GROK_*` from the `claude` child env, records `trigger` in the schedule-log line (additive field);
     hourly `not-due` fires are not appended to `schedule-log.jsonl`.
-  - [ ] F2b Remove the launchd path for automation-review (`scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`,
+  - [x] F2b Remove the launchd path for automation-review (`scripts/lib/schedule/{agent,agentSpec}.mjs`, `scheduledEntry.mjs`,
     `schedule install|uninstall`, the panel's "LaunchAgent installed" field → "Trigger: Grok bot, last fire"); `lib/schedule/plist.mjs`
     stays (scorecard).
   - [ ] F2c Versioned bot instructions `skills/automation-review/scheduled/grok-bot.md` (hourly durable `scheduler_create`,
     exact command per profile, renewal before the 7-day expiry); live: the bot fires, one forced chain, log lines.
+    (File written and test-pinned 2026-11-20; the live part is open, coordinator.)
   - Verify: `bash tests/automation_review_scheduled.sh` (+ new cases); launcher pin test; scorecard tests; Playwright for the
     panel change (1440 + 390); live F2c recorded here.
   - Deps: none for F2a/F2b; F2c after F1d is preferable (a scheduled run then shows conclusive checks).
+  - Done 2026-11-20 (F2a, F2b, F2c file; branch `worktree-agent-a5b848044f7355123`):
+    - F2a: `scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]` (default terminal; bad or missing value exit 1).
+      With `grok-bot`, `GROK_SESSION_ID` alone is accepted; `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`,
+      `CODEX_SESSION_ID` still refuse (`inside-agent-session`, exit 2). Every `GROK_*` variable is unset after the check
+      (always, not only for grok-bot), so neither `claude` nor the node helpers see one. `scheduled.mjs log --trigger` writes
+      `trigger` on each line (additive). Routing (pure `lineDestination` in `sessionPlan.mjs`): a `not-due` gate skip, and a
+      `disabled` skip of a slot that already has a line ("disabled on a slot": logged once per slot), go to
+      `output/automation-review/logs/sessions/<profile>-fires.jsonl` (`scheduleFiresPath`, `sessionLogsDir` in
+      `lib/qa-review/dataRoot.mjs`), same validated shape. Other skips and every session line go to `schedule-log.jsonl`.
+      This applies to every trigger. The bash test PATH now holds a node symlink, not the whole nvm bin: an nvm bin that
+      also holds `playwright-cli` made case 12 fail under the default node.
+    - F2b: `schedule install|uninstall` are unknown actions (USAGE). `scripts/lib/schedule/{agent,agentSpec}.mjs`,
+      `scripts/scheduledEntry.mjs` and their tests are deleted. `schedule status` drops `agent` (installed / loaded) and adds
+      `trigger: grok-bot`, `lastFire` (`{ at, source: schedule-log|fires, trigger, state, reason?, session, runId }`: the newer
+      of the last schedule-log line and the last fire-log line), `program`, `programExists`. `set` drops `reloaded`: an `at`
+      change rewrites only the settings file. Scorecard: `GET /api/schedule` rows have `trigger` and `lastFire` in place of
+      `installed` / `loaded`, and POST drops `reloaded`. The panel's Trigger fact reads "Grok bot — last fire <time>
+      (<reason|state>)" or "Grok bot — no fire yet". The scheduled.sh-missing note names the Grok bot. `lib/schedule/plist.mjs`
+      stays (scorecard; header comment updated). The session prompts, SKILL.md, `--help` and SPEC-review-run CLI line were updated.
+      Playwright (real app from this worktree, scratch data root, `serve --port 8141`):
+      `output/playwright/harness-scorecard/f2b-schedule-desktop-1440.png` and `f2b-schedule-mobile-390.png`. At 390,
+      scrollWidth = clientWidth = 390. Console: 0 errors.
+    - F2c (file only): `skills/automation-review/scheduled/grok-bot.md` (start in the primary checkout with node,
+      playwright-cli and claude on PATH; `--permission-mode dontAsk --allow 'Bash(bash skills/automation-review/scripts/scheduled.sh:*)'`
+      plus `scheduler_*`; one durable `1h` task per profile with the exact command; the fire reports the exit code and the
+      last `{"exitCode"…}` output line; renewal via a `renew-by` date in the prompt (creation + 5 d, because scheduler_list
+      shows no expiry): create the new task, then delete the old one; never `claude`, never `--force`). Pinned by
+      `scripts/test/scheduledGrokBot.test.mjs`. Still to confirm live: durable-task expiry, and whether a fire's subagent can
+      call `scheduler_*`.
+    - RED → GREEN: F2a 16 vitest failures (missing `--trigger`, `lineDestination`, `scheduleFiresPath`) + 10 bash failures →
+      green. F2b 14 automation-review failures + 10 scorecard failures → green. F2c: missing file (ENOENT), then the 2
+      per-profile command cases → green.
+    - Counts: automation-review + lib suites 235 / 3030 → 234 / 3050 (two test files deleted with their modules, one added);
+      harness-scorecard 203 / 2555 → 203 / 2556; `tests/automation_review_scheduled.sh` 41 → 53; hand_login 15; both
+      self-tests ok; `agentLauncherPin` and `noBridgeSelector` green.
 
 - [ ] **F3 Per-finding action indicators + write-back** (M) — new `SPEC-actions.md` (**to write**)
   - Acceptance: every finding carries derived `actions.ticket` (`not-needed | needed | awaiting-approval | filed <key> |
