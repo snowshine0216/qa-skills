@@ -89,4 +89,30 @@ describe('writeHandoffFiles', () => {
     expect(existsSync(join(runDir, 'handoff/fix/stale.json'))).toBe(false)
     expect(readFileSync(join(runDir, 'handoff/QUEUE.md'), 'utf8')).toBe('# queue\n')
   })
+
+  it('keeps the run-local action files under jira/ and fix/ byte-identical; stale packets still go (SPEC-actions F3)', async () => {
+    const runDir = fresh()
+    const kept = {
+      'jira/A.result.json': '{"status":"failed","reason":"jira down","at":"2026-11-18T07:00:00Z"}',
+      'jira/A.ticket.json': '{"summary":"Grid total wrong"}\n',
+      'fix/B.result.json': '{"status":"proposal-only"}',
+      'fix/B.plan.md': '# plan\n',
+      'fix/B/fix_plan.json': '{"steps":[]}',
+      'fix/shot.png': Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2]),
+    }
+    Object.entries(kept).forEach(([rel, body]) => {
+      mkdirSync(join(runDir, HANDOFF_DIR, rel, '..'), { recursive: true })
+      writeFileSync(join(runDir, HANDOFF_DIR, rel), body)
+    })
+    writeFileSync(join(runDir, HANDOFF_DIR, 'fix', 'stale.json'), '{}')
+    writeFileSync(join(runDir, HANDOFF_DIR, 'jira', 'stale.md'), '# old packet\n')
+    mkdirSync(join(runDir, HANDOFF_DIR, 'diagnose'), { recursive: true })
+    writeFileSync(join(runDir, HANDOFF_DIR, 'diagnose', 'old.result.json'), '{}')
+    await writeHandoffFiles(runDir, [entry('fix', 'B')], '# queue\n')
+    Object.entries(kept).forEach(([rel, body]) => expect(readFileSync(join(runDir, HANDOFF_DIR, rel))).toEqual(Buffer.from(body)))
+    expect(readFileSync(join(runDir, 'handoff/fix/B.md'), 'utf8')).toBe('# fix B\n')
+    expect(existsSync(join(runDir, 'handoff/fix/stale.json'))).toBe(false)
+    expect(existsSync(join(runDir, 'handoff/jira/stale.md'))).toBe(false)
+    expect(existsSync(join(runDir, 'handoff/diagnose'))).toBe(false)
+  })
 })

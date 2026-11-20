@@ -123,6 +123,24 @@ describe('approve --for jira | fix: gated on the case action state (SPEC-actions
   })
 })
 
+describe('approve keeps the run-local action files (SPEC-actions F3)', () => {
+  it('handoff/jira/** and handoff/fix/** present before approve are byte-identical after', async () => {
+    const files = {
+      [`jira/${slug(A)}.ticket.json`]: '{"summary":"Total wrong","steps":["1. Open"]}\n',
+      [`jira/${slug(A)}.result.json`]: '{"status":"failed","reason":"jira down","at":"2026-11-18T04:00:00Z"}',
+      [`fix/${slug(idOf('BCIN-152_02'))}.result.json`]: '{"status":"proposal-only","at":"2026-11-18T04:00:00Z"}',
+      'fix/notes/plan.txt': 'plan\n',
+    }
+    Object.entries(files).forEach(([rel, body]) => {
+      mkdirSync(dirname(join(dir, 'handoff', rel)), { recursive: true })
+      writeFileSync(join(dir, 'handoff', rel), body)
+    })
+    expect((await approve(A, 'diagnose')).exitCode).toBe(0)
+    Object.entries(files).forEach(([rel, body]) => expect(readFileSync(join(dir, 'handoff', rel), 'utf8')).toBe(body))
+    expect(existsSync(join(dir, 'handoff', 'jira', `${slug(A)}.json`))).toBe(true)
+  })
+})
+
 describe('approve: refusals (nothing written)', () => {
   it('a run that is not handed off yet', async () => {
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...readJson(join(dir, 'run.json')), state: 'rendered' }))
