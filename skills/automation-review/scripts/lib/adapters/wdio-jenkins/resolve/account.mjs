@@ -36,6 +36,20 @@ const ciAccount = (ciUser) => ({
   password: null,
 })
 
+/**
+ * One credentials argument (`consts.user.credentials`, `{ username, password }`, the CI credentials)
+ * followed to its constant, the same way as the login's. `role` names the argument in a reason.
+ * @returns {{ user: Field, password: Field|null }} password null = keep the console's CI password.
+ */
+export const resolveCredentials = ({ program, scope, node, ciUser, role }) => {
+  const expr = node ? exprText(program, scope, node) : ''
+  if (expr === CI_CREDENTIALS) return ciAccount(ciUser)
+  const val = evaluate(program, scope, node)
+  if (val.kind === 'obj') return credentialsOf(program, scope, val, expr)
+  if (val.kind === 'unknown') return { user: unresolved(`need ${expr} (${role}): ${val.reason}`), password: null }
+  return { user: unresolved(`need ${expr} (${role}): not a credentials constant`), password: null }
+}
+
 /** @returns {{ user: Field, password: Field|null }} password null = keep the console's CI password. */
 export const resolveAccount = (ctx, { ciUser }) => {
   if (ctx.reason) return { user: unresolved(ctx.reason), password: null }
@@ -43,13 +57,10 @@ export const resolveAccount = (ctx, { ciUser }) => {
   if (!site) return { user: unresolved(NO_LOGIN), password: null }
   const { program } = ctx
   const [arg0, arg1] = site.call.arguments
-  const expr = arg0 ? exprText(program, site.scope, arg0) : ''
-  if (expr === CI_CREDENTIALS) return ciAccount(ciUser)
-  const val = evaluate(program, site.scope, arg0)
-  if (arg1 && val.kind === 'lit') {
+  const val = arg1 ? evaluate(program, site.scope, arg0) : null
+  if (val?.kind === 'lit') {
+    const expr = exprText(program, site.scope, arg0)
     return { user: stringField(program, val, expr), password: stringField(program, evaluate(program, site.scope, arg1), exprText(program, site.scope, arg1), { secret: true }) }
   }
-  if (val.kind === 'obj') return credentialsOf(program, site.scope, val, expr)
-  if (val.kind === 'unknown') return { user: unresolved(`need ${expr} (login argument): ${val.reason}`), password: null }
-  return { user: unresolved(`need ${expr} (login argument): not a credentials constant`), password: null }
+  return resolveCredentials({ program, scope: site.scope, node: arg0, ciUser, role: 'login argument' })
 }

@@ -1,0 +1,176 @@
+// hand-setup end to end over a real temp run folder (SPEC-hand-check F1 shape (b)): the body is
+// evaluated from the fixture copy of web-dossier's customAppBody.js with a stand-in lodash; the
+// Library is a fake `fetch` (the network boundary). The password and the token never reach stdout,
+// stderr or the log.
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { runSetup } from '../../../lib/hand/setup/cli.mjs'
+
+const HERE = dirname(fileURLToPath(import.meta.url))
+const FIXTURE_CONSTANTS = join(HERE, '../../adapters/wdio-jenkins/resolve/fixtures/m2021-customapp/tests/wdio/constants/customApp')
+const PW = 'Pw-Setup-4471 x'
+const TOKEN = 'TOKEN-998877'
+const ID = '0A1B2C3D4E5F60718293A4B5C6D7E8F9'
+const SLUG = 'c1'
+const CREATE = { recipe: 'custom-app.create', args: { body: { call: 'getCustomAppBody', module: 'tests/wdio/constants/customApp/customAppBody.js', args: { version: 'v1', name: 'autoLibraryHomeDisableAll', iconsHomeLibrary: [] } } }, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L48' }
+const DELETE = { recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L28' }
+
+let root, run, out, err, requests
+const sink = () => { let text = ''; return { write: (s) => { text += s }, text: () => text } }
+
+const SETUP_USER = 'setup_user_91'
+const SETUP_PW = 'Setup-Pw-6612 y'
+
+const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount } = {}) => {
+  mkdirSync(join(run, 'hand', 'secrets'), { recursive: true })
+  writeFileSync(join(run, 'hand', 'secrets', `${SLUG}.json`), JSON.stringify({ caseId: 'case-1', user: 'qa_user', password: PW, ...(setupAccount ? { setupAccount } : {}) }))
+  chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o600)
+  mkdirSync(join(run, 'hand', SLUG), { recursive: true })
+  const file = { apiVersion: 'automation-review/v1', kind: 'HandSetup', caseId: 'case-1', baseUrl: 'https://lib.test/MicroStrategyLibrary/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: join(root, 'repo'), specRoot: 'tests/wdio' }, setup, cleanup }
+  writeFileSync(join(run, 'hand', SLUG, 'setup.json'), JSON.stringify(file))
+  const saved = join(run, 'evidence', '_spec', '7c8d9e0f', 'tests', 'wdio', 'constants', 'customApp')
+  mkdirSync(saved, { recursive: true })
+  for (const name of ['customAppBody.js', 'info.js']) copyFileSync(join(FIXTURE_CONSTANTS, name), join(saved, name))
+}
+
+const writeLodash = () => {
+  const dir = join(root, 'repo', 'tests', 'wdio', 'node_modules', 'lodash')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'package.json'), '{ "name": "lodash", "main": "index.js" }\n')
+  writeFileSync(join(dir, 'index.js'), 'module.exports = { cloneDeep: (v) => JSON.parse(JSON.stringify(v)) }\n')
+}
+
+const answer = (status, headers = {}) => new Response(null, { status, headers })
+const library = (over = {}) => async (url, init) => {
+  const u = new URL(url)
+  requests.push({ path: `${u.pathname}${u.search}`, method: init.method, headers: init.headers, body: init.body === undefined ? null : String(init.body) })
+  const route = `${init.method} ${u.pathname}`
+  if (over[route]) return over[route]()
+  if (route === 'POST /MicroStrategyLibrary/auth/login') return answer(204, { 'x-mstr-authtoken': TOKEN, 'set-cookie': 'JSESSIONID=abc; Path=/' })
+  if (route === 'POST /MicroStrategyLibrary/api/v2/applications') return answer(204, { location: `/MicroStrategyLibrary/api/v2/applications/${ID}` })
+  if (route === `DELETE /MicroStrategyLibrary/api/objects/${ID}`) return answer(204)
+  if (route === 'POST /MicroStrategyLibrary/logout') return answer(302)
+  return answer(404)
+}
+
+const setupArgs = (extra = []) => [join(run, 'hand', 'secrets', `${SLUG}.json`), join(run, 'hand', SLUG, 'setup.json'), ...extra]
+const go = (argv, fetch = library()) => runSetup(argv, { fetch, out, err, now: () => new Date('2026-11-20T01:00:00Z') })
+const log = () => JSON.parse(readFileSync(join(run, 'hand', SLUG, 'setup.log.json'), 'utf8'))
+const leaks = () => [out.text(), err.text(), readFileSync(join(run, 'hand', SLUG, 'setup.log.json'), 'utf8')].some((t) => [PW, TOKEN, SETUP_USER, SETUP_PW].some((s) => t.includes(s)))
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'hand-setup-cli-'))
+  run = join(root, 'run')
+  out = sink(); err = sink(); requests = []
+  writeLodash()
+})
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+describe('hand-setup: custom-app.create', () => {
+  it('logs in as the case account, posts the body from getCustomAppBody, logs out and prints only { id, openUrl }', async () => {
+    writeRun()
+    expect(await go(setupArgs())).toBe(0)
+    expect(JSON.parse(out.text())).toEqual({ id: ID, openUrl: `https://lib.test/MicroStrategyLibrary/app/config/${ID}` })
+    expect(Object.keys(JSON.parse(out.text()))).toEqual(['id', 'openUrl'])
+    expect(requests.map((r) => `${r.method} ${r.path}`)).toEqual(['POST /MicroStrategyLibrary/auth/login', 'POST /MicroStrategyLibrary/api/v2/applications', 'POST /MicroStrategyLibrary/logout'])
+    expect(new URLSearchParams(requests[0].body).get('username')).toBe('qa_user')
+    const body = JSON.parse(requests[1].body)
+    expect(body.name).toMatch(/^autoLibraryHomeDisableAll_[A-Za-z0-9]{6}$/)
+    expect(body.homeScreen.homeLibrary).toMatchObject({ icons: [], customizedItems: { my_content: true } })
+    expect(requests[1].headers).toMatchObject({ 'X-MSTR-AuthToken': TOKEN, Cookie: 'JSESSIONID=abc' })
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'ok', at: '2026-11-20T01:00:00Z', account: 'case account' }])
+    expect(leaks()).toBe(false)
+  })
+
+  it('evaluates a constants export (info.js disableNewDossier) the way the script does', async () => {
+    writeRun({ setup: [{ ...CREATE, args: { body: { export: 'disableNewDossier', module: 'tests/wdio/constants/customApp/info.js' } } }] })
+    expect(await go(setupArgs())).toBe(0)
+    expect(JSON.parse(requests[1].body).homeScreen.homeLibrary.customizedItems.create_new_content_dossier).toBe(false)
+  })
+})
+
+// F1d: the script creates (and deletes) the app as the account its setup call passes.
+describe('hand-setup: the setup account (F1d)', () => {
+  const usernames = () => requests.filter((r) => r.path.endsWith('/auth/login')).map((r) => new URLSearchParams(r.body).get('username'))
+
+  it('logs in with secrets.setupAccount for setup and cleanup; the log says "setup account" and names no one', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER, password: SETUP_PW } })
+    expect(await go(setupArgs())).toBe(0)
+    expect(new URLSearchParams(requests[0].body).get('password')).toBe(SETUP_PW)
+    expect(await go(setupArgs(['--cleanup']))).toBe(0)
+    expect(usernames()).toEqual([SETUP_USER, SETUP_USER])
+    expect(log().map((e) => e.account)).toEqual(['setup account', 'setup account'])
+    expect(leaks()).toBe(false)
+  })
+
+  it('falls back to the case account when the secrets file has no usable setupAccount, and says so', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER } })
+    expect(await go(setupArgs())).toBe(0)
+    expect(usernames()).toEqual(['qa_user'])
+    expect(log()[0].account).toBe('case account')
+  })
+
+  it('a rejected setup-account login is a setup failure; nothing secret printed', async () => {
+    writeRun({ setupAccount: { user: SETUP_USER, password: SETUP_PW } })
+    expect(await go(setupArgs(), library({ 'POST /MicroStrategyLibrary/auth/login': () => answer(403) }))).toBe(3)
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'login 403', at: '2026-11-20T01:00:00Z', account: 'setup account' }])
+    expect(leaks()).toBe(false)
+  })
+})
+
+describe('hand-setup --cleanup: custom-app.delete', () => {
+  it('deletes the app the setup created and prints only { deleted }', async () => {
+    writeRun()
+    await go(setupArgs())
+    out = sink(); requests = []
+    expect(await go(setupArgs(['--cleanup']))).toBe(0)
+    expect(JSON.parse(out.text())).toEqual({ deleted: 1 })
+    expect(requests.map((r) => `${r.method} ${r.path}`)).toContain(`DELETE /MicroStrategyLibrary/api/objects/${ID}?type=78`)
+    expect(log().map((e) => [e.recipe, e.status])).toEqual([['custom-app.create', 'ok'], ['custom-app.delete', 'ok']])
+  })
+})
+
+describe('hand-setup refuses and fails plainly', () => {
+  it('refuses an unknown recipe without calling the Library, and logs it', async () => {
+    writeRun({ setup: [{ ...CREATE, recipe: 'shell.exec' }] })
+    expect(await go(setupArgs())).toBe(1)
+    expect(requests).toEqual([])
+    expect(err.text()).toContain('unknown recipe')
+    expect(log()).toEqual([{ recipe: 'shell.exec', status: 'unknown recipe', at: '2026-11-20T01:00:00Z', account: 'case account' }])
+  })
+
+  it('a rejected login is a setup failure with its status (exit 3), nothing printed on stdout', async () => {
+    writeRun()
+    expect(await go(setupArgs(), library({ 'POST /MicroStrategyLibrary/auth/login': () => answer(401) }))).toBe(3)
+    expect(out.text()).toBe('')
+    expect(err.text()).toContain('hand-setup: setup failed: login 401')
+    expect(log()).toEqual([{ recipe: 'custom-app.create', status: 'login 401', at: '2026-11-20T01:00:00Z', account: 'case account' }])
+    expect(leaks()).toBe(false)
+  })
+
+  it('an unreachable Library is host unreachable', async () => {
+    writeRun()
+    expect(await go(setupArgs(), async () => { throw new TypeError('fetch failed') })).toBe(3)
+    expect(err.text()).toContain('setup failed: host unreachable')
+  })
+
+  it('refuses a setup file of another check, and bad usage', async () => {
+    writeRun()
+    mkdirSync(join(run, 'hand', 'other'), { recursive: true })
+    copyFileSync(join(run, 'hand', SLUG, 'setup.json'), join(run, 'hand', 'other', 'setup.json'))
+    expect(await go([join(run, 'hand', 'secrets', `${SLUG}.json`), join(run, 'hand', 'other', 'setup.json')])).toBe(1)
+    expect(await go([join(run, 'hand', 'secrets', `${SLUG}.json`)])).toBe(1)
+    expect(await go(setupArgs(['--url', 'x']))).toBe(1)
+    expect(requests).toEqual([])
+  })
+
+  it('refuses a secrets file that is not mode 0600', async () => {
+    writeRun()
+    chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o644)
+    expect(await go(setupArgs())).toBe(1)
+    expect(requests).toEqual([])
+  })
+})

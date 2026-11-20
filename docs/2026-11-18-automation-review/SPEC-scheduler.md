@@ -145,6 +145,75 @@ is answered). Everything else in this spec (headless sessions A and B, lock, lau
   `skills/automation-review/profiles/*.json`. Off with no weekday checked keeps the earlier days (the CLI takes
   no empty `--days`; days do nothing while off).
 
+## F2 (owner, 2026-11-19 / 2026-11-20): the Grok bot triggers scheduled runs; no LaunchAgent
+
+Status: **approved 2026-11-20 (owner).** Supersedes the LaunchAgent trigger and "Install" above, and the launchd part of
+ADR 0054 (amended there). Everything that does not depend on launchd stands: weekday settings, `schedule set`, the `due`
+gate, the lock, sessions A and B, the launcher pin, `schedule-log.jsonl`, the scorecard Schedule panel and
+`areview.on-schedule`. The afternoon LaunchAgent was uninstalled 2026-11-19.
+
+### Facts the design rests on (checked 2026-11-20 in the installed Grok docs, `~/.grok/docs/user-guide/20-background-tasks.md`, `04-slash-commands.md`)
+
+- Grok schedules with `scheduler_create { interval, prompt, recurring, durable, fire_immediately }`: **interval only**
+  (`60s` minimum, `Nm`, `Nh`, `Nd`), no time of day or weekday. Each fire runs as a detached background subagent of the
+  Grok session that holds the schedule; `durable: true` keeps it across sessions.
+- Recurring tasks expire after **7 days** (documented for `/loop`, a wrapper over the scheduler; whether `durable` tasks
+  expire too is confirmed in F2c).
+- A fire runs inside a Grok session, so `GROK_SESSION_ID` is set, and today's `scheduled.sh` refuses with
+  `inside-agent-session` (exit 2).
+
+### Trigger
+
+- The **automation-review Grok bot** (a Grok session on this Mac, its instructions versioned in
+  `skills/automation-review/scheduled/grok-bot.md`) holds one durable recurring task per profile, **interval `1h`**,
+  whose prompt runs exactly `bash skills/automation-review/scripts/scheduled.sh <profile> --trigger grok-bot` from the
+  primary checkout and reports the exit code and the last schedule-log line. Nothing else.
+- Weekday and time of day keep coming from the settings: an hourly fire asks the existing `due` gate, so a run starts in
+  the first fire at or after a slot (at most 1 h late, inside the 24 h window), and a slot missed while the Mac or the bot
+  was off is caught up within 24 h, as before.
+- **Renewal:** on each fire the bot checks `scheduler_list` and re-creates a task whose expiry is less than 48 h away. A
+  lapsed schedule shows as missed slots in `areview.on-schedule`; nothing hides it.
+- The bot's tool rules allow only that command (`Bash(bash skills/automation-review/scripts/scheduled.sh:*)`) and the
+  `scheduler_*` tools. The bot never runs `claude` itself: `claude` still appears only in `scheduled.sh`.
+
+### `scheduled.sh --trigger grok-bot`
+
+- Allows exactly `GROK_SESSION_ID` to be set (the trigger's session) and still refuses `CLAUDECODE`,
+  `CLAUDE_CODE_SESSION_ID`, `CODEX_THREAD_ID`, `CODEX_SESSION_ID` (a Claude or Codex parent would make `claude` a nested
+  agent). Without the flag, the current refusal stands.
+- Removes every `GROK_*` variable from the `claude` child's environment, so the Claude session does not look nested to
+  anything that reads those variables (run receipts, the launcher's own guard).
+- Writes `trigger: 'grok-bot' | 'terminal'` on each schedule-log line (additive; `validateScheduleLine` accepts extra
+  fields; the scorecard may show it).
+- **Hourly `not-due` skips are not appended** to `schedule-log.jsonl` (24 lines a day per profile would bury the slot
+  lines; `on-schedule` scores only slots). Every other skip (`disabled` on a slot, `lock-held`, `no-binary`,
+  `no-playwright-cli`, `inside-agent-session`) is still logged. `not-due` goes to the session log directory only.
+- Preflights unchanged (node, `playwright-cli` on PATH): the Grok session's PATH must carry them; `grok-bot.md` says how.
+
+### Removed
+
+- `run.sh schedule install|uninstall`, `scripts/lib/schedule/{agent,agentSpec}.mjs`, `scripts/lib/schedule/scheduledEntry.mjs`
+  (the launchd wrapper) and their tests. `lib/schedule/plist.mjs` stays: the scorecard's own schedule uses it.
+- `schedule status` and `GET /api/schedule` drop `installed` / `loaded`; they show `trigger` and the last fire (the newest
+  schedule-log line of that profile, or the newest session log). The panel's "LaunchAgent installed / install command"
+  becomes "Trigger: Grok bot — last fire <time>". An `at` change rewrites nothing outside the settings file.
+
+### Sessions C and D (added by F4 / F5)
+
+The owner asked for them on 2026-11-20 (this spec's "Ask first: adding a third session" is answered). They are specified
+in `SPEC-actions.md`; the session enum of `validateScheduleLine` grows with them.
+
+### Testing (F2)
+
+- Bash (`tests/automation_review_scheduled.sh`, fake `claude`): `--trigger grok-bot` with `GROK_SESSION_ID` set runs;
+  with `CLAUDECODE` or a Codex variable set still refuses; the fake `claude` sees no `GROK_*` variable; `not-due` writes no
+  schedule-log line; other skips do; `trigger` field present.
+- Removal: `schedule install` is an unknown verb; scorecard schedule API / panel tests updated; Playwright 1440 + 390 of the
+  panel.
+- Launcher pin test unchanged and green; `noBridgeSelector` green.
+- Live (F2c): the bot created from `grok-bot.md`, one hourly fire seen as a not-due skip in the session logs, one forced chain
+  (`--force`) reaching `re-rendered` with two schedule-log lines carrying `trigger: grok-bot`.
+
 ## Testing strategy
 
 - Pure: the `due` gate table (fresh, 40 h boundary, sleep catch-up, force), slot computation, and

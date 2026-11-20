@@ -2,7 +2,7 @@
 // at, and the schedule-log line it appends.
 import { describe, expect, it } from 'vitest'
 import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
-import { pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../../lib/schedule/sessionPlan.mjs'
+import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../../lib/schedule/sessionPlan.mjs'
 import { sessionTools } from '../../lib/schedule/sessionTools.mjs'
 
 const profile = { schedule: { tools: { review: ['Read', 'Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)'], hand: ['Agent(automation-review-hand)'] } } }
@@ -57,8 +57,37 @@ describe('scheduleLine', () => {
     expect(validateScheduleLine(line).ok).toBe(true)
   })
 
+  it('the trigger is an additive field that still validates', () => {
+    const line = scheduleLine({ ...base, session: 'A', runId: 'afternoon:2026-11-16', state: 'handed-off', exitCode: 0, trigger: 'grok-bot' })
+    expect(line.trigger).toBe('grok-bot')
+    expect(validateScheduleLine(line).ok).toBe(true)
+  })
+
   it('an empty or missing reason is left out', () => {
     expect('reason' in scheduleLine({ ...base, session: 'A', runId: null, state: 'skipped', exitCode: null, reason: '' })).toBe(false)
+  })
+})
+
+describe('lineDestination (SPEC-scheduler F2: hourly not-due fires stay out of schedule-log.jsonl)', () => {
+  const skip = (reason, slot = '2026-11-16T05:30:00Z') => ({ slot, profile: 'afternoon', runId: null, session: null, state: 'skipped', exitCode: 0, reason })
+  const logged = [skip('disabled'), { ...skip('disabled'), profile: 'reporteditor', slot: '2026-11-18T05:30:00Z' }]
+
+  it('a not-due skip goes to the fire log only', () => {
+    expect(lineDestination(skip('not-due'), [])).toBe('fires')
+  })
+
+  it('a disabled skip is logged once per slot; later fires of that slot go to the fire log', () => {
+    expect(lineDestination(skip('disabled', '2026-11-18T05:30:00Z'), logged)).toBe('schedule-log')
+    expect(lineDestination(skip('disabled'), logged)).toBe('fires')
+  })
+
+  it.each(['lock-held', 'no-binary', 'no-playwright-cli', 'inside-agent-session', 'gate-error'])('a %s skip is logged', (reason) => {
+    expect(lineDestination(skip(reason), logged)).toBe('schedule-log')
+  })
+
+  it('a session line is always logged, even one that made no run', () => {
+    expect(lineDestination({ ...skip('no-run'), session: 'A' }, [])).toBe('schedule-log')
+    expect(lineDestination({ ...skip('not-due'), session: 'B' }, [])).toBe('schedule-log')
   })
 })
 

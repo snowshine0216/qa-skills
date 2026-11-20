@@ -1,5 +1,6 @@
 // Spec-source resolution for one TC: account, project, object, open URL, actions,
-// expected, judge refs and spec-source evidence. Pure over raw.specSources
+// expected, judge refs, spec-source evidence and, for a custom app the script creates over REST
+// first, the hand check's setup / cleanup steps (SPEC-hand-check F1 shape (b)). Pure over raw.specSources
 // ({ commit, sha8, files: { [repoPath]: { text, file, sha256 } }, missing, error }).
 import { isResolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { ciPasswordFallback } from '../caseBase.mjs'
@@ -9,6 +10,7 @@ import { buildProgram, caseContext } from './context.mjs'
 import { resolveObjects } from './objects.mjs'
 import { resolveOpenUrl } from './openUrl.mjs'
 import { refEvidence, specRefs } from './refs.mjs'
+import { resolveSetup } from './setup.mjs'
 
 export const JUDGMENT_PENDING = 'not extracted yet (judgment)'
 
@@ -32,6 +34,14 @@ const sourceReason = (specSources, specPath) => {
   if (!isResolved(specPath)) return `spec source unresolved: ${specPath.unresolved}`
   const missing = specSources.missing?.[specPath.value]
   return missing ? `spec source unresolved: ${missing}` : null
+}
+
+// The setup steps and the account their call passes (F1d); its password falls back to the console's
+// CI password the same way the case account's does.
+const setupFields = (ctx, open, env) => {
+  const { setupAccount, ...steps } = resolveSetup(ctx, open, { ciUser: env.ciUser })
+  if (!setupAccount) return steps
+  return { ...steps, setupAccount: { user: setupAccount.user, password: setupAccount.password ?? ciPasswordFallback(env.password) } }
 }
 
 /**
@@ -58,5 +68,6 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,
     evidence: refEvidence(specSources, refs),
+    ...(isResolved(object.guid) ? {} : setupFields(ctx, open, env)),
   }
 }

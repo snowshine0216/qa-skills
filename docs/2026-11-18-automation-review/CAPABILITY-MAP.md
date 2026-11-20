@@ -389,7 +389,8 @@ Vitest, test-first, tests in `skills/automation-review/scripts/test/` mirroring 
 ## 9. Out of scope (deferred to V2)
 
 - Dispatching Diagnose, Fix or Jira skills automatically after approval: V1 records approvals and
-  packets.
+  packets. **Moved into scope 2026-11-20 (owner) for Jira and Fix:** approved defects are filed and SCRIPT findings get
+  unattended locator / step fixes as draft PRs (Phase 6 F3–F5, `SPEC-actions.md`). Diagnose stays deferred.
 - Teams/Feishu notifications on finish.
 - Rule promotion suggestions computed automatically: V1 shows per-rule precision; you decide.
 - A real second adapter (Espresso, Allure, Playwright report): V1 proves the seam with a fixture

@@ -44,6 +44,22 @@ to dispatch subagents. There is nobody at the keyboard to be the calling agent.
 - The exact CLI flags (non-interactive mode, model, allowed tools, permission mode) are checked
   against current Claude Code documentation when the `scheduler` module is built, not assumed here.
 
+## Amendment (owner, 2026-11-19 / 2026-11-20): the trigger is the Grok bot, not launchd
+
+Status of the amendment: **accepted 2026-11-20 (owner approved `SPEC-scheduler` "F2").** The decision above stands for the launcher:
+`scheduled.sh` alone starts `claude`, top of the tree, pinned model, tool allow-list, timeout, lock. What changes:
+
+- **Trigger.** launchd is retired for automation-review (the LaunchAgent was uninstalled 2026-11-19). The automation-review
+  Grok bot fires `scheduled.sh <profile> --trigger grok-bot` hourly through Grok's `scheduler_create`; the `due` gate
+  keeps the weekday slots.
+- **Nesting rule, made exact.** The launcher's refusal exists so that `claude` is never a child of another agent that acts
+  as its orchestrator. A Grok fire is a trigger: it runs one fixed command, dispatches nothing, and reads only the exit code
+  and the log line. With `--trigger grok-bot`, `GROK_SESSION_ID` alone is accepted and every `GROK_*` variable is removed
+  from the `claude` child; Claude and Codex session variables are still refused.
+- **More sessions.** Sessions C (file approved defects) and D (unattended script fix, draft PR) join A and B (owner,
+  2026-11-20; `SPEC-actions.md`). Each is one more `claude -p` call in `scheduled.sh` with its own allow-list; no new
+  launcher.
+
 ## Implementation (T24, 2026-11-19)
 
 Flags checked against the Claude Code 2.1.328 CLI reference and headless docs

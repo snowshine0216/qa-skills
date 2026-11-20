@@ -5,7 +5,7 @@
 // INCONCLUSIVE (no output). A selection entry BLOCKED for an unresolved field keeps its verdict.
 // Result: { caseId, tcId, slug, origin, siblings: [{ caseId, tcId }], status, verdict, class,
 //   when, jira, agentVerdict, errors, violations, notes, unresolved? (the field names a check was
-//   dispatched without, owner decision B) }.
+//   dispatched without, owner decision B), retryOf? + firstVerdict? (the one re-dispatch, F1) }.
 import { parseCaseKey, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { auditActions } from './audit.mjs'
 
@@ -50,4 +50,5 @@ export const finalRecord = (result, output) => ({
   attempts: Array.isArray(output?.attempts) ? output.attempts : [],
   actionsPerformed: Array.isArray(output?.actionsPerformed) ? output.actionsPerformed : [],
   notes: typeof output?.notes === 'string' ? output.notes : '',
+  ...(result.retryOf ? { retryOf: result.retryOf, firstVerdict: result.firstVerdict } : {}),
 })

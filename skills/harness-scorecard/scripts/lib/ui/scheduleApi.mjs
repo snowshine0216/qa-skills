@@ -1,14 +1,14 @@
-// The Schedule panel's server side, pure (SPEC-scheduler "Owner change 2026-11-19"): the row shown
+// The Schedule panel's server side, pure (SPEC-scheduler "Owner change 2026-11-19", "F2"): the row shown
 // per profile (from `schedule status`), the POST body check (lib/schedule/settings.mjs validators)
 // and the automation-review CLI argv. Local paths stay out of the row: a LAN viewer reads it.
 import { sortDays, validateSettings } from '../../../../../lib/schedule/settings.mjs'
 
-/** `schedule status` body → { profile, timeZone, settings, settingsFrom, installed, loaded, scheduledShPresent, nextSlot, lastLines } | { profile, error, errors? } */
+/** `schedule status` body → { profile, timeZone, settings, settingsFrom, trigger, lastFire, scheduledShPresent, nextSlot, lastLines } | { profile, error, errors? } */
 export const scheduleRow = (body, profile = body?.profile) => {
   if (body?.exitCode !== 0) return { profile, error: body?.error ?? 'SCHEDULE_STATUS_FAILED', ...(body?.errors ? { errors: body.errors } : {}) }
   return {
     profile: body.profile, timeZone: body.timeZone, settings: body.settings, settingsFrom: body.settingsFrom,
-    installed: body.agent.installed, loaded: body.agent.loaded, scheduledShPresent: body.agent.programExists,
+    trigger: body.trigger, lastFire: body.lastFire ?? null, scheduledShPresent: body.programExists,
     nextSlot: body.nextSlot, lastLines: body.scheduleLog.lines,
   }
 }

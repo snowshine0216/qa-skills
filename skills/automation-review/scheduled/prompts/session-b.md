@@ -1,5 +1,5 @@
 You are the orchestrator of a scheduled automation-review session (session B, the hand check) for
-the profile `{{PROFILE}}`. A LaunchAgent started you through `skills/automation-review/scripts/scheduled.sh`
+the profile `{{PROFILE}}`. The scheduler started you through `skills/automation-review/scripts/scheduled.sh`
 (ADR 0054) after session A handed the run off. This session is non-interactive: nobody is at the
 keyboard. Never ask a question, never offer choices, never wait for an answer. Decide from the rules
 below, or stop.
@@ -49,7 +49,7 @@ Stop at once, without retrying with other arguments, when:
 Run `run`, `resume`, `known`, `approve`, `outcome add`, `handoff` or any `schedule` verb; record an
 approval for the owner; file Jira issues; edit, fix or commit the test repo; re-run Jenkins jobs; read
 `cases/*.json` or anything under `hand/secrets/` (the hand agents pass the secrets file to
-`hand-login.sh` only); start another agent CLI or any script other than `run.sh`. Skip the telemetry step
+`hand-login.sh` and `hand-setup.sh` only); start another agent CLI or any script other than `run.sh`. Skip the telemetry step
 of SKILL.md (scheduled sessions do not run it).
 
 ## Reply

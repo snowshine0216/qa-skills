@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { selectJobs, consoleFile, snapshotViews, gatherRun, coveredJobs, coveredByOthers } from '../../../lib/adapters/wdio-jenkins/gather.mjs'
+import { selectJobs, consoleFile, snapshotViews, gatherJob, gatherRun, coveredJobs, coveredByOthers } from '../../../lib/adapters/wdio-jenkins/gather.mjs'
 
 const J = 'http://jenkins.test:8080/job'
 const done = (number, result) => ({ number, url: `${J}/x/${number}/`, result, timestamp: 1_700_000_000_000 + number })
@@ -56,6 +56,21 @@ const fakeIo = ({ views = {}, consoles = {}, builds = {} }) => {
     fs: { writeText: async (path, text) => { files.set(path, text) } },
   }
 }
+
+describe('gatherJob', () => {
+  const ref = { job: 'Reset_WDIO', source: null, parent: null, build: { number: 54, result: null } }
+
+  it('records the failure kind of a console that cannot be read (a console Jenkins discarded)', async () => {
+    const discarded = Object.assign(new Error('jenkins console Reset_WDIO#54 failed (HTTP 404)'), { kind: 'discarded', httpStatus: 404 })
+    const raw = await gatherJob(ref, fakeIo({ consoles: { 'Reset_WDIO#54': discarded } }), '/run')
+    expect(raw).toEqual({ ...ref, consolePath: null, consoleText: null, consoleError: 'jenkins console Reset_WDIO#54 failed (HTTP 404)', consoleErrorKind: 'discarded' })
+  })
+
+  it('an error without a kind records consoleErrorKind null', async () => {
+    const raw = await gatherJob(ref, fakeIo({ consoles: { 'Reset_WDIO#54': new Error('boom') } }), '/run')
+    expect(raw).toMatchObject({ consoleError: 'boom', consoleErrorKind: null })
+  })
+})
 
 describe('snapshotViews', () => {
   it('snapshots each source view through io and tags the view name', async () => {

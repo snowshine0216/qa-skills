@@ -1,13 +1,14 @@
-// Pure argv parsing for `schedule` (SPEC-scheduler "Owner change 2026-11-19"):
-//   schedule install|status|uninstall --profile <id>
+// Pure argv parsing for `schedule` (SPEC-scheduler "Owner change 2026-11-19"; F2 removed install /
+// uninstall: the automation-review Grok bot triggers scheduled.sh, nothing is installed):
+//   schedule status --profile <id>
 //   schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
 //   schedule due --profile <id> [--force]     (T24: the gate scheduled.sh asks, read-only JSON)
 // --by names who changed the settings (default cli; the scorecard server passes --by scorecard).
 import { parseClock } from '../../../../../lib/schedule/plist.mjs'
 import { SETTINGS_BY, WEEKDAYS, sortDays } from '../../../../../lib/schedule/settings.mjs'
 
-export const SCHEDULE_USAGE = 'run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]'
-const ACTIONS = Object.freeze(['install', 'status', 'uninstall', 'set', 'due'])
+export const SCHEDULE_USAGE = 'run.sh schedule status --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]'
+const ACTIONS = Object.freeze(['status', 'set', 'due'])
 const VALUES = Object.freeze({ '--profile': 'profile', '--days': 'days', '--at': 'at', '--by': 'by' })
 const FLAGS = Object.freeze({ '--enable': true, '--disable': false })
 const FORCE = '--force'
@@ -57,7 +58,7 @@ const otherErrors = (action, values, flags) => [
 ].map((e) => `${e} (not ${action})`)
 
 const actionErrors = (action, s) => {
-  if (action === undefined) return ['schedule needs an action: install, status, uninstall, set or due']
+  if (action === undefined) return ['schedule needs an action: status, set or due']
   if (!ACTIONS.includes(action)) return [`unknown action ${action}`]
   const missing = s.values.profile === undefined && !s.errors.some((e) => e.startsWith('--profile')) ? ['--profile is required'] : []
   return [...missing, ...forceErrors(action, s.force), ...(action === 'set' ? setErrors(s.values, s.flags) : otherErrors(action, s.values, s.flags))]

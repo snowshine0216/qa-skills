@@ -1,0 +1,33 @@
+import setWindowSize from '../../../config/setWindowSize.js';
+
+describe('Custom App on Tanzu per build', () => {
+    let config = {
+        libraryAsHomeCollapsed: 'DA026D6EF010434F899CB09E8DB12E18',
+        libraryAsHomeiOS: '2B5D3B2BE7BB447BBD4D76FF9482E700',
+        libraryAsHomePalette: '8C3B55CFD79C4A39AF699817894083A9',
+    };
+
+    const userCustomApp = {
+        credentials: {
+            username: 'web.customapp',
+            password: '***',
+        },
+    };
+
+    let { libraryPage, dossierPage, quickSearch, searchPage, loginPage } = browsers.pageObj1;
+
+    beforeAll(async () => {
+        await loginPage.login(userCustomApp.credentials);
+    });
+
+    it('[TC82384] Library Web - CustomApp - Verify user preference for custom app', async () => {
+        await dossierPage.openCustomAppById({ id: config.libraryAsHomeiOS });
+        await quickSearch.inputTextAndSearch('dossier');
+        await searchPage.goToLibrary();
+    });
+
+    it('[TC82385_99] synthetic: an id computed at runtime stays unresolved', async () => {
+        const runtimeId = await libraryPage.currentAppId();
+        await libraryPage.openCustomAppById({ id: runtimeId });
+    });
+});

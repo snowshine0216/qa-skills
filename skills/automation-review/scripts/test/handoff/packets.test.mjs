@@ -118,3 +118,34 @@ describe('buildPackets', () => {
     out.packets.forEach((p) => expect(p.markdown).not.toContain(PASSWORD))
   })
 })
+
+describe('buildPacket: setup / cleanup steps (SPEC-hand-check F1 shape (b))', () => {
+  const SETUP = [{ recipe: 'custom-app.create', args: { body: { export: 'disableNewDossier', module: 'tests/wdio/constants/customApp/info.js' } }, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L26' }]
+  const CLEANUP = [{ recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L17' }]
+
+  it("copies the case's setup and cleanup steps into a valid qa-test packet", () => {
+    const kase = decidedCase({ openUrl: false, over: { setup: SETUP, cleanup: CLEANUP } })
+    const { packet, errors } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
+    expect(errors).toEqual([])
+    expect(packet.setup).toEqual(SETUP)
+    expect(packet.cleanup).toEqual(CLEANUP)
+  })
+
+  it('a case without setup gives a packet without the fields', () => {
+    const kase = decidedCase()
+    const { packet } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
+    expect('setup' in packet || 'cleanup' in packet).toBe(false)
+  })
+
+  it('never copies the setup account (F1d): no user, no password in any packet or packet markdown', () => {
+    const SETUP_PW = 'Setup-Pw-6612'
+    const setupAccount = { user: { value: 'setup_user_91', source: 'constant:info.mstrUser.credentials.username' }, password: { value: SETUP_PW, source: 'constant:info.mstrUser.credentials.password', secret: true } }
+    const kase = decidedCase({ openUrl: false, over: { setup: SETUP, cleanup: CLEANUP, setupAccount } })
+    const out = buildPackets([kase], ctx())
+    expect(out.packets.length).toBeGreaterThan(0)
+    for (const p of out.packets) {
+      expect(JSON.stringify(p.packet)).not.toMatch(/setupAccount|setup_user_91|Setup-Pw-6612/)
+      expect(p.markdown).not.toMatch(/setup_user_91|Setup-Pw-6612/)
+    }
+  })
+})

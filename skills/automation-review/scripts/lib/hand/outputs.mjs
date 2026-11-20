@@ -2,7 +2,8 @@
 //   readHandOutputs   each request's agent output: hand/<slug>/output.json when a previous resume
 //                     already kept it there (crash-safe re-run), else the agent's hand/<slug>.json;
 //                     missing → { missing: true }; not JSON → { parseError: true }. Also the file
-//                     names in hand/<slug>/ (the screenshots validation checks).
+//                     names in hand/<slug>/ (the screenshots and evidence validation checks) and the
+//                     parsed attempt-<n>.json step logs there (null when not JSON).
 //   writeHandRecords  first the agent output, scrubbed, kept as hand/<slug>/output.json; then
 //                     hand/<slug>.json replaced by the final record (finalRecord: the verdict after
 //                     validation and audit), the file run history and R-HAND read.
@@ -37,13 +38,20 @@ const parse = (text) => {
   }
 }
 
+const ATTEMPT_LOG = /^attempt-\d+\.json$/
+
+const readLogs = async (dir, files) => Object.fromEntries(await Promise.all(files.filter((f) => ATTEMPT_LOG.test(f))
+  .map(async (f) => [f, parse((await readText(join(dir, f))) ?? '').output ?? null])))
+
 const readOne = (runDir) => async (request) => {
-  const files = await listNames(join(runDir, 'hand', request.slug))
+  const dir = join(runDir, 'hand', request.slug)
+  const files = await listNames(dir)
+  const logs = await readLogs(dir, files)
   const text = (await readText(keptPath(runDir, request.slug))) ?? (await readText(join(runDir, request.output)))
-  return text === null ? { request, files, missing: true } : { request, files, ...parse(text) }
+  return text === null ? { request, files, logs, missing: true } : { request, files, logs, ...parse(text) }
 }
 
-/** @returns {Promise<{ request, files, missing?, output?, parseError? }[]>} */
+/** @returns {Promise<{ request, files, logs, missing?, output?, parseError? }[]>} */
 export const readHandOutputs = (runDir, requests) => Promise.all(requests.map(readOne(runDir)))
 
 /** The distinct secret values the hand files must never hold. */

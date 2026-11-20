@@ -8,6 +8,12 @@
 //                  validation or outcomes failure, and after a throw. No repair round.
 //                  With hand.manifest null (a `hand` with nothing to dispatch that crashed after
 //                  awaiting-hand) it finishes from run.hand.selection (finish.mjs finishFromSelection).
+//                  One automatic re-dispatch (SPEC-hand-check F1, retry.mjs / retryIo.mjs): when a
+//                  result is no output, invalid output or a noted browser crash and no retry ran
+//                  yet, hand/manifest-retry.json is written instead of finishing (state stays
+//                  awaiting-hand, secrets kept, SPAWN_MANIFEST again); the next hand-resume reads
+//                  the second outputs, verifies the retry manifest's sha, and the second result
+//                  stands (retryOf in the record).
 //   hand-done      reRender only (a re-render that failed before).
 // The session start is stamped when this session has none in the run (automation-review-hand).
 import { readFile } from 'node:fs/promises'
@@ -19,6 +25,8 @@ import { finishFromSelection, finishHand, reRender } from './finish.mjs'
 import { HAND_MANIFEST_FILE } from './manifest.mjs'
 import { handSecretValues, readHandOutputs, writeHandRecords } from './outputs.mjs'
 import { blockedResult, handResult } from './results.mjs'
+import { retryableResults } from './retry.mjs'
+import { markRetried, startRetry, verifyRetry } from './retryIo.mjs'
 import { removeHandSecrets } from './secrets.mjs'
 import { validateHandOutput } from './validate.mjs'
 import { verifyHandManifest } from './verify.mjs'
@@ -26,7 +34,7 @@ import { verifyHandManifest } from './verify.mjs'
 const validationOf = (read, ctx, repeats) => {
   if (read.missing) return null
   if (read.parseError) return { ok: false, errors: ['output: not JSON'] }
-  return validateHandOutput(read.output, { caseId: read.request.caseId, slug: read.request.slug, runDir: ctx.runDir, repeats, files: read.files })
+  return validateHandOutput(read.output, { caseId: read.request.caseId, slug: read.request.slug, runDir: ctx.runDir, repeats, files: read.files, logs: read.logs })
 }
 
 const outputOf = (read) => (read.missing ? null : read.parseError ? {} : read.output)
@@ -50,7 +58,11 @@ const checkOutputs = async (ctx, run, requests) => {
   const missing = reads.filter((r) => r.missing).map((r) => r.request.caseId)
   if (missing.length > 0 && !ctx.finalize) return { wait: missingBody(missing) }
   const secrets = await handSecretValues(ctx.runDir, requests.map((r) => r.caseId))
-  const { checked, blocked } = resultsOf(ctx, run, reads, secrets)
+  const results = resultsOf(ctx, run, reads, secrets)
+  const retry = run.hand.retry ? [] : retryableResults(results.checked)
+  if (retry.length > 0) return { wait: await startRetry(ctx, run, retry) }
+  const checked = markRetried(results.checked, run.hand.retry)
+  const { blocked } = results
   await writeHandRecords(ctx.runDir, reads.map((read, i) => ({ read, result: checked[i] })), secrets)
   return finishHand(ctx, run, { results: [...checked, ...blocked], deferred: run.hand.selection.deferred })
 }
@@ -69,6 +81,8 @@ const parseOrNull = (text) => {
 const loadRequests = async (ctx, run) => {
   const text = await readManifestText(ctx.runDir)
   const verified = verifyHandManifest({ text, manifest: text === null ? null : parseOrNull(text), hand: run.hand })
+  const retryError = verified.ok ? await verifyRetry(ctx.runDir, run.hand.retry) : null
+  if (retryError) return { error: { exitCode: 1, error: 'INVALID_RUN_FILES', errors: [retryError] } }
   return verified.ok ? verified : { error: { exitCode: 1, error: 'INVALID_RUN_FILES', errors: verified.errors } }
 }
 

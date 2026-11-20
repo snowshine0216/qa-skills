@@ -1,7 +1,7 @@
 // Consoles for clearance (SPEC-outcomes "Seeing a pass"): green builds only for jobs with open
 // calls, and the failing build of a passing call whose commit or Library build is unknown.
 import { describe, it, expect } from 'vitest'
-import { failRefs, gatherFailConsoles, gatherPassConsoles, passRefs } from '../../../lib/adapters/wdio-jenkins/passGather.mjs'
+import { failRefs, gatherPassConsoles, passRefs } from '../../../lib/adapters/wdio-jenkins/passGather.mjs'
 
 const snap = (job, result, state = 'passed', number = 9) => ({
   job, source: 'ReportEditor', state, assessedBuild: result ? { number, url: `http://j/${job}/${number}/`, timestamp: 1, result } : null,
@@ -45,7 +45,7 @@ describe('gatherPassConsoles', () => {
   })
 })
 
-describe('failRefs / gatherFailConsoles', () => {
+describe('failRefs', () => {
   const pair = (call) => ({ call, pass: { job: call.job, build: 1040 } })
   it('the failing build of each passing call missing its commit or Library build, once per job#build', () => {
     const refs = failRefs([
@@ -55,11 +55,5 @@ describe('failRefs / gatherFailConsoles', () => {
       pair({ job: 'Menubar', build: null, commit: null, libraryVersion: null }),
     ])
     expect(refs).toEqual([{ job: 'Menubar', source: null, parent: null, build: { number: 1030, result: null } }])
-  })
-
-  it('a console that cannot be read is recorded, never thrown', async () => {
-    const calls = []
-    const raws = await gatherFailConsoles(failRefs([pair({ job: 'Menubar', build: 1030, commit: null, libraryVersion: null })]), fakeIo(calls), '/run')
-    expect(raws).toEqual([expect.objectContaining({ job: 'Menubar', consoleText: null, consoleError: 'jenkins console Menubar#1030 failed (exit 22)' })])
   })
 })

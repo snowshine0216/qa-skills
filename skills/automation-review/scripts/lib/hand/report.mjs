@@ -5,8 +5,10 @@
 // same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or
 // a line break. Deferred checks (cap) are listed under the table, not as verdict rows (they were
 // not checked). The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
-// The caller scrubs secret values first.
+// SPEC-hand-check F1: a tool-gap verdict INCONCLUSIVE (unresolved <field>) adds `hand-check gap:
+// <field>.` and a second dispatch names the first verdict. The caller scrubs secret values first.
 import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
+import { gapField } from './evidence.mjs'
 
 export const HAND_REPORT_FILE = 'hand/HAND-REPORT.md'
 
@@ -49,8 +51,11 @@ const STATUS_TEXT = Object.freeze({
 // Owner decision B: a check dispatched without an input says so (a BLOCKED one was not dispatched).
 const unresolvedText = (r) => (r.status !== 'unresolved' && r.unresolved?.length > 0 ? `Dispatched with unresolved ${r.unresolved.join(', ')}.` : '')
 
+const gapText = (r) => (gapField(r.verdict) ? `hand-check gap: ${gapField(r.verdict)}.` : '')
+const retryText = (r) => (r.retryOf ? `Second dispatch: the first ended ${cleanNotes(r.firstVerdict)}.` : '')
+
 const notesCell = (r) => cell([
-  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), unresolvedText(r), STATUS_TEXT[r.status]?.(r) ?? '',
+  cleanNotes(r.notes), r.jira ? `${r.jira}.` : '', inheritText(r), unresolvedText(r), gapText(r), retryText(r), STATUS_TEXT[r.status]?.(r) ?? '',
 ].filter(Boolean).join(' '))
 
 const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`

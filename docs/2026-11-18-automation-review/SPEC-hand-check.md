@@ -238,6 +238,99 @@ actions:
   via `hand-login.sh`, never read the secrets file).
 - An unresolved action list still allows no UI action beyond opening the URL, logging in and looking.
 
+## F1 (owner, 2026-11-20): every hand check ends conclusive, with evidence on disk
+
+Status: **approved 2026-11-20 (owner).** Supersedes decision B's "INCONCLUSIVE (unresolved <field>)" as a normal
+outcome. Evidence: pilot run `afternoon:2026-11-19-2`, HAND-REPORT rows A–F, all `INCONCLUSIVE (unresolved openUrl)`:
+the scripts open custom apps with `openCustomAppById(<id>)`, and the id is either a const in the spec or returned by a REST
+helper the script runs first.
+
+### Definition (owner decision 3, 2026-11-20)
+
+A dispatched check ends **PASS, FAIL PRODUCT or FAIL SCRIPT**, with its evidence under `hand/<slug>/`. INCONCLUSIVE is
+left for an environment the check cannot use, and needs evidence of that. The closed reason list:
+
+| Verdict | When | Evidence required |
+|---|---|---|
+| `INCONCLUSIVE (host unreachable)` | Library base URL does not answer (direct or proxy) | reachability probe result in `hand/<slug>/attempt-1.json` |
+| `INCONCLUSIVE (login rejected)` | `hand-login.sh` submitted and the login page stays with an error | screenshot |
+| `INCONCLUSIVE (setup failed: <status>)` | a setup recipe (below) returned non-success | `setup.log.json` |
+| `INCONCLUSIVE (no output)` / `(invalid output: …)` / `(scope violation)` | unchanged | unchanged |
+| `INCONCLUSIVE (unresolved <field>)` | **tool gap**: the open path matches neither resolution shape below | warning in HAND-REPORT: `hand-check gap: <field>` |
+
+A tool-gap INCONCLUSIVE is not a normal result. It is shown as a gap, counted (scorecard, later), and fixed by teaching the
+resolver the new shape (data or code), never by letting the agent guess. "Never guess a GUID or a URL" stands.
+
+### Resolution shape (a): the id is in the script
+
+- The open-URL learner (`adapters/wdio-jenkins/resolve/openUrl.mjs`) also learns **concatenation** templates:
+  `new URL('app/config/' + id, baseUrl)` (`BasePage.openCustomAppById`) → shape `config`, URL `<baseUrl>app/config/<id>`.
+- The id argument resolves from a string literal, or from a member of a const object declared in the spec file
+  (`config.libraryAsHomeiOS` → `const config = { libraryAsHomeiOS: '2B5D…' }`), read from the saved spec source at the
+  failing commit. The resolved `openUrl` carries the source file and line, as other resolved fields do.
+- Anything else (an id computed at runtime, a variable assigned from a call) stays unresolved and goes to shape (b) or is
+  a tool gap.
+
+### Resolution shape (b): the script creates the object over REST first
+
+- At packet build, a call the script makes before opening (`createCustomApp({ credentials, customAppInfo })`,
+  `createCustomAppAndOpenIt(...)`) whose argument resolves to a literal `getCustomAppBody({...})` call (or a const holding
+  one) becomes a packet `setup` step: `{ recipe: 'custom-app.create', args, source }`, with the matching `cleanup` step
+  when the script deletes it (`custom-app.delete`). Unresolvable args → no setup step → tool gap.
+- **Pinned helper** `scripts/hand-setup.sh <hand/secrets/<slug>.json> <hand/<slug>/setup.json> [--cleanup]`, like
+  `hand-login.sh`: logs in over REST with the setup account from the secrets file (F1d below; else the case's account), runs one recipe from a **closed
+  registry** (`scripts/lib/hand/setup/recipes/`; V1: `custom-app.create` = `POST api/v2/applications` with the body from
+  web-dossier's own `getCustomAppBody(args)`, evaluated from `tests/wdio/constants/customApp/customAppBody.js` at the
+  failing commit (its only import is lodash); `custom-app.delete`), logs out, prints only `{ id, openUrl }`, and appends
+  `{ recipe, status, at, account }` to `hand/<slug>/setup.log.json` (no token, cookie, user or password; `account` is a role word). The registry is reviewed code;
+  the agent cannot pass a URL, method or body.
+- The task's open line becomes: `Setup: bash skills/automation-review/scripts/hand-setup.sh <secrets> <setup.json>; open the
+  openUrl it prints.` Each attempt runs its own setup (fresh object, as the script does per run) and its cleanup after the
+  attempt. A cleanup failure is a warning in the notes, not a verdict change.
+- Scope: setup and cleanup are the script's own actions, so they need no approval (owner decision C). The hand agent's tool
+  rule gains exactly `Bash(bash skills/automation-review/scripts/hand-setup.sh:*)`; profile validation pins it.
+- **Clarified in F1d (2026-11-20)**: setup and cleanup run as the account the script passes to the setup call (the
+  `credentials` argument of `createCustomApp` / `createCustomAppAndOpenIt`), not the case's login account: web-dossier
+  m2021 `CustomApp_Others.spec.js` (TC90192_04) and `CustomAppShowToolBar.spec.js` (TC76714, TC78888) log in as
+  `consts.appUser` but create the app as `consts.mstrUser`, and `appUser` may not create applications (live 2026-11-20:
+  `setup failed: create 403`). The resolver records that account with the setup step (`setupAccount`, resolved like the
+  login's; password a secret field); `hand` writes its user and password **only** into `hand/secrets/<slug>.json`
+  (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
+  or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
+  unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
+
+### Evidence on disk
+
+Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/secrets/` is deleted):
+
+- `attempt-<n>.png` (exists today) and `attempt-<n>.json`: `{ n, startedAt, endedAt, steps: [{ action, url, observation }],
+  outcome }`, written by the agent, validated.
+- `setup.json` / `setup.log.json` when shape (b) applied.
+- `REPRO.md`, agent-written: the steps as actually performed, in the Jira STR shape (`Open … as <user>`, numbered steps,
+  `Expect …`, Actual), with the screenshot names. F4 files from it. No password.
+- Validation: a PASS / FAIL verdict without one `attempt-<n>.json` per attempt and a `REPRO.md` is
+  `INCONCLUSIVE (invalid output: missing evidence)`.
+- The scorecard evidence allowlist gains `hand/<slug>/*.png`, `*.json` and `REPRO.md` (still excluding `hand/secrets/`).
+
+### One automatic re-dispatch
+
+A check ending `INCONCLUSIVE (no output)` or `(invalid output: …)`, or with a browser crash noted, is dispatched once more
+in the same hand session (`retryOf: <first dispatch>` in the record); the second result stands. Environment reasons are not
+retried.
+
+### Done when
+
+A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence above, none `INCONCLUSIVE (unresolved openUrl)`.
+
+### Testing (F1)
+
+- Pure: concat-template learning and const-member id resolution (fixtures from `CustomApp_perBuild.spec.js` /
+  `BasePage.js` shapes); setup-step extraction (literal body, const body, unresolvable → none); recipe registry closed
+  (unknown recipe refused); evidence validation table; INCONCLUSIVE reason list; re-dispatch selection.
+- Bash: `tests/automation_review_hand_setup.sh` with a fake Library HTTP server: prints only `{ id, openUrl }`, never the
+  password or token, refuses an unknown recipe, writes `setup.log.json`, cleanup path.
+- Live: F1d.
+
 ## Testing strategy
 
 - Pure: selection order and cap; immediate BLOCKED for an unresolved account; dispatch with a warning

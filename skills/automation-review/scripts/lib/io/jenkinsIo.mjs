@@ -39,10 +39,38 @@ export const capConsole = (text, { cap = CONSOLE_CAP_BYTES, tail = CONSOLE_TAIL_
 
 const defaultRun = (args, options) => promisify(execFile)(process.execPath, [JENKINS_SCRIPT, ...args], options)
 
-const failureMessage = (label, error) => {
-  const exit = error.killed || error.signal ? 'timeout' : `exit ${error.code ?? '?'}`
+// jenkins.mjs prints { ok, status, url, error } (pretty JSON) on stderr for a non-ok HTTP response.
+// Only the status is kept: the body can be a large HTML page.
+const httpStatusOf = (stderr) => {
+  const text = String(stderr ?? '')
+  try {
+    const status = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).status
+    return Number.isInteger(status) ? status : null
+  } catch {
+    return null
+  }
+}
+
+const isTimeout = (error) => Boolean(error.killed || error.signal)
+
+// kind: 'discarded' (a console 404: Jenkins no longer has the build), 'http', 'timeout' or 'exit'.
+const kindOf = (verb, error, httpStatus) => {
+  if (isTimeout(error)) return 'timeout'
+  if (httpStatus === null) return 'exit'
+  return verb === 'console' && httpStatus === 404 ? 'discarded' : 'http'
+}
+
+const failureMessage = (label, error, httpStatus) => {
+  if (!isTimeout(error) && httpStatus !== null) return `jenkins ${label} failed (HTTP ${httpStatus})`
+  const exit = isTimeout(error) ? 'timeout' : `exit ${error.code ?? '?'}`
   const detail = redactConsoleText(String(error.stderr ?? '').trim().split('\n')[0] ?? '').slice(0, 200)
   return `jenkins ${label} failed (${exit})${detail ? `: ${detail}` : ''}`
+}
+
+/** A child failure as an Error naming the verb target, with machine-readable kind and httpStatus. */
+const failureError = (verb, label, error) => {
+  const httpStatus = httpStatusOf(error.stderr)
+  return Object.assign(new Error(failureMessage(label, error, httpStatus)), { kind: kindOf(verb, error, httpStatus), httpStatus })
 }
 
 /** @param {{ ci: string, proxy: string, env?: object, run?: Function }} options */
@@ -53,7 +81,7 @@ export const createJenkinsIo = ({ ci, proxy, env = process.env, run = defaultRun
       const { stdout } = await run(['--ci', ci, verb, ...args], childOptions(verb))
       return JSON.parse(stdout)
     } catch (error) {
-      throw new Error(failureMessage(label, error))
+      throw failureError(verb, label, error)
     }
   }
   return Object.freeze({

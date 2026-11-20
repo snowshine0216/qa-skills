@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { scheduleLogPath } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { scheduleFiresPath, scheduleLogPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { validateScheduleLine } from '../../../../../lib/qa-review/scheduleLog.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { scheduledMain } from '../../lib/cli/scheduled.mjs'
@@ -23,6 +23,7 @@ const deps = (stdin = '') => ({ env: { QA_SKILLS_MAIN_ROOT: root }, readStdin: a
 const call = (argv, stdin) => scheduledMain(argv, deps(stdin))
 const nulFields = () => out.join('').split('\0').slice(0, -1)
 const logLines = () => readFileSync(scheduleLogPath(root), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
+const firesLines = () => readFileSync(scheduleFiresPath(root, 'afternoon'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
 const plantRun = (folder, state) => {
   const dir = join(root, 'output', 'automation-review', 'afternoon', folder)
   mkdirSync(dir, { recursive: true })
@@ -72,9 +73,31 @@ describe('scheduled log', () => {
 
   it('a skip: no session, no run, the slot at or before startedAt and the reason', async () => {
     expect(await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held'])).toBe(0)
-    const expected = { slot: '2026-11-16T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt: '2026-11-16T05:30:05Z', endedAt: '2026-11-16T06:20:00Z', state: 'skipped', exitCode: 0, reason: 'lock-held' }
+    const expected = { slot: '2026-11-16T05:30:00Z', profile: 'afternoon', runId: null, session: null, startedAt: '2026-11-16T05:30:05Z', endedAt: '2026-11-16T06:20:00Z', state: 'skipped', exitCode: 0, reason: 'lock-held', trigger: 'terminal' }
     expect(logLines()).toEqual([expected])
     expect(JSON.parse(out.join(''))).toMatchObject({ exitCode: 0, line: expected, path: scheduleLogPath(root) })
+  })
+
+  it('--trigger is written on the line (grok-bot), terminal by default', async () => {
+    await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held', '--trigger', 'grok-bot'])
+    await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'lock-held'])
+    expect(logLines().map((l) => l.trigger)).toEqual(['grok-bot', 'terminal'])
+    expect(logLines().every((l) => validateScheduleLine(l).ok)).toBe(true)
+  })
+
+  it('a not-due skip is not appended to schedule-log.jsonl: it goes to the profile fire log under logs/sessions', async () => {
+    expect(await call(['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'not-due', '--trigger', 'grok-bot'])).toBe(0)
+    expect(existsSync(scheduleLogPath(root))).toBe(false)
+    expect(firesLines()).toEqual([expect.objectContaining({ reason: 'not-due', state: 'skipped', trigger: 'grok-bot', slot: '2026-11-16T05:30:00Z' })])
+    expect(JSON.parse(out.join(''))).toMatchObject({ exitCode: 0, path: scheduleFiresPath(root, 'afternoon') })
+  })
+
+  it('a disabled skip is logged once per slot; the next fire of the same slot goes to the fire log', async () => {
+    const disabled = ['log', '--profile', 'afternoon', '--session', 'none', ...times, '--exit-code', '0', '--skip', '--reason', 'disabled']
+    await call(disabled)
+    await call(disabled)
+    expect(logLines().map((l) => l.reason)).toEqual(['disabled'])
+    expect(firesLines().map((l) => l.reason)).toEqual(['disabled'])
   })
 
   it('session A that created a run: its run id and the state it left it at', async () => {

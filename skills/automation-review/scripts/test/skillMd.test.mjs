@@ -31,8 +31,9 @@ describe('SKILL.md body', () => {
     }
   })
 
-  it('lists the schedule commands (T23): install, status, uninstall and set with weekdays, time and on/off', () => {
-    expect(TEXT).toContain('schedule install|status|uninstall --profile <id>')
+  it('lists the schedule commands (T23, F2): status and set with weekdays, time and on/off; no install / uninstall', () => {
+    expect(TEXT).toContain('schedule status --profile <id>')
+    expect(TEXT).not.toMatch(/schedule install|schedule uninstall|install\|status|LaunchAgent/)
     expect(TEXT).toMatch(/schedule set --profile <id> \[--days mon,wed,fri\] \[--at HH:MM\] \[--enable\|--disable\]/)
     expect(TEXT).toContain('schedule-settings.jsonl')
   })
@@ -44,6 +45,13 @@ describe('SKILL.md body', () => {
     expect(TEXT).toMatch(/schedule\.model[\s\S]*schedule\.tools/)
     expect(TEXT).toContain('schedule-log.jsonl')
     expect(TEXT).toMatch(/124/)
+  })
+
+  it('documents the Grok-bot trigger (F2): --trigger, the bot instructions, and the quiet not-due fires', () => {
+    expect(TEXT).toContain('scripts/scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]')
+    expect(TEXT).toContain('scheduled/grok-bot.md')
+    expect(TEXT).toMatch(/GROK_SESSION_ID/)
+    expect(TEXT).toContain('<profile>-fires.jsonl')
   })
 
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { programOf, resolveSpecFields } from '../../../../lib/adapters/wdio-jenkins/resolve/index.mjs'
-import { SHA8, SPECS, SPEC_ROOT, fixtureSpecSources, spec } from './fixtureSources.mjs'
+import { CUSTOMAPP_DIR, SHA8, SPECS, SPEC_ROOT, fixtureFiles, fixtureSpecSources, spec } from './fixtureSources.mjs'
 
 const BASE = 'https://lib.example/MicroStrategyLibrary/'
 const ENV = Object.freeze({
@@ -76,5 +76,27 @@ describe('resolveSpecFields', () => {
   it('an unresolved spec path is named', () => {
     const out = resolveSpecFields({ program, specSources: sources, specPath: unresolved('spec path not found in the console'), tcId: 'TC1', frames: [], env: ENV })
     expect(out.project.guid).toEqual({ unresolved: 'spec source unresolved: spec path not found in the console' })
+  })
+})
+
+// SPEC-hand-check F1 shape (a): web-dossier m2021 custom-app shapes (fixtures/m2021-customapp).
+const PER_BUILD = 'tests/wdio/specs/regression/customapp/CustomApp_perBuild.spec.js'
+const IOS = '2B5D3B2BE7BB447BBD4D76FF9482E700'
+const customSources = fixtureSpecSources(fixtureFiles(CUSTOMAPP_DIR))
+const customProgram = programOf(customSources, SPEC_ROOT)
+const customFieldsOf = (tcId) => resolveSpecFields({ program: customProgram, specSources: customSources, specPath: resolved(PER_BUILD, 'console:L1'), tcId, frames: [], env: ENV })
+
+describe('resolveSpecFields: CustomApp_perBuild (m2021 shapes)', () => {
+  it('TC82384: config.libraryAsHomeiOS resolves the open URL, with the spec line of the const', () => {
+    const out = customFieldsOf('TC82384')
+    expect(out.openUrl).toEqual({ value: `${BASE}app/config/${IOS}`, source: `spec:${PER_BUILD}@${SHA8}:L24` })
+    expect(out.object.guid).toEqual({ value: IOS, source: `spec:${PER_BUILD}@${SHA8}:L6` })
+    expect(out.project.guid.unresolved).toMatch(/custom app/)
+  })
+
+  it('an id computed at runtime stays unresolved (shape (b) or a tool gap)', () => {
+    const out = customFieldsOf('TC82385_99')
+    expect(out.openUrl).toEqual({ unresolved: 'need object.guid' })
+    expect(out.object.guid.unresolved).toMatch(/runtimeId/)
   })
 })

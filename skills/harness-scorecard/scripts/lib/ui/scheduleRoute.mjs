@@ -23,7 +23,7 @@ const change = async (req, res, { run, listProfiles }) => {
   const out = await run(setArgv(checked.profile, checked.settings))
   if (!out.ok) return send(res, 502, { error: out.error })
   if (out.body.exitCode !== 0) return send(res, cliErrorStatus(out.body), { error: out.body.error, ...(out.body.errors ? { errors: out.body.errors } : {}) })
-  return send(res, 200, { status: await rowOf(run, checked.profile), line: out.body.line, reloaded: out.body.reloaded })
+  return send(res, 200, { status: await rowOf(run, checked.profile), line: out.body.line })
 }
 
 // refusal: (req) → null | { status, error } (access.mjs writeRefusal for this server's port).

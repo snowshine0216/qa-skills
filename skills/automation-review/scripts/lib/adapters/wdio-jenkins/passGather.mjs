@@ -2,8 +2,9 @@
 //   pass consoles  a job whose assessed build is green (SUCCESS) is fetched ONLY when it has open
 //                  calls (bounded by the open-call jobs), once per job, unless already gathered
 //                  as a failing job; a disabled or never-built job is never fetched;
-//   fail consoles  for a call seen passing whose commit or Library build is unknown (a Grok call;
-//                  an unresolved case), its failing build's console (job#build), once each.
+//   fail refs      for a call seen passing whose commit or Library build is unknown (a Grok call;
+//                  an unresolved case), its failing build (job#build), once each; fetched by
+//                  runstate/savedConsoles (an earlier run's saved copy first).
 // A console that cannot be read is recorded on the raw (consoleError), never thrown.
 import { gatherJob } from './gather.mjs'
 
@@ -27,5 +28,3 @@ const needsFailFacts = ({ call }) => Number.isInteger(call.build) && (call.commi
 export const failRefs = (passing) =>
   firstPerKey(passing.filter(needsFailFacts).map(({ call }) => ({ job: call.job, source: null, parent: null, build: { number: call.build, result: null } })),
     (r) => `${r.job}#${r.build.number}`)
-
-export const gatherFailConsoles = (refs, io, runDir) => mapSeries(refs, (ref) => gatherJob(ref, io, runDir))

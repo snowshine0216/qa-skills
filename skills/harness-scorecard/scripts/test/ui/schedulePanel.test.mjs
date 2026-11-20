@@ -1,6 +1,6 @@
 // The Schedule panel on the Automation review tab (SPEC-scheduler "Owner change 2026-11-19"): one
 // row per profile with an on/off switch, weekday boxes, a time, the next run, the last result and
-// the LaunchAgent state. Pure HTML from GET /api/schedule rows.
+// the trigger with its last fire (F2: the Grok bot). Pure HTML from GET /api/schedule rows.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -10,7 +10,8 @@ import {
 
 const row = (over = {}) => ({
   profile: 'afternoon', timeZone: 'Asia/Shanghai', settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, settingsFrom: 'default',
-  installed: true, loaded: true, scheduledShPresent: true, nextSlot: '2026-11-20T05:30:00Z',
+  trigger: 'grok-bot', lastFire: { at: '2026-11-19T07:00:01Z', source: 'fires', trigger: 'grok-bot', state: 'skipped', reason: 'not-due', session: null, runId: null },
+  scheduledShPresent: true, nextSlot: '2026-11-20T05:30:00Z',
   lastLines: [{ slot: '2026-11-18T05:30:00Z', state: 'rendered', reason: null, endedAt: '2026-11-18T06:10:00Z' }], ...over,
 })
 const checked = (html, day) => new RegExp(`data-schedule-day="${day}"[^>]*checked`).test(html)
@@ -33,10 +34,11 @@ describe('scheduleRowHtml: enabled', () => {
     expect(html).toContain('<div class="schedule-controls" role="group" aria-labelledby="sched-afternoon-title">')
   })
 
-  it('the next run in the profile time zone, the last result and the agent state', () => {
+  it('the next run in the profile time zone, the last result and the trigger with its last fire (F2)', () => {
     expect(html).toContain('Fri 20 Nov, 13:30 (Asia/Shanghai)')
     expect(html).toContain('rendered')
-    expect(html).toContain('LaunchAgent installed')
+    expect(html).toContain('<dt>Trigger</dt><dd>Grok bot — last fire Thu 19 Nov, 15:00 (not-due)</dd>')
+    expect(html).not.toMatch(/LaunchAgent|install/)
     expect(html).not.toContain('scheduled.sh')
   })
 
@@ -61,11 +63,16 @@ describe('scheduleRowHtml: other states', () => {
     expect(scheduleRowHtml(row({ lastLines: [] }))).toContain('no runs yet')
   })
 
-  it('not installed, and scheduled.sh missing: both said', () => {
-    const html = scheduleRowHtml(row({ installed: false, loaded: false, scheduledShPresent: false }))
-    expect(html).toContain('LaunchAgent not installed')
-    expect(html).toContain('run.sh schedule install --profile afternoon')
+  it('no fire yet, and scheduled.sh missing: both said, no install command', () => {
+    const html = scheduleRowHtml(row({ lastFire: null, scheduledShPresent: false }))
+    expect(html).toContain('Grok bot — no fire yet')
     expect(html).toContain('scheduled.sh is missing')
+    expect(html).not.toMatch(/LaunchAgent|schedule install/)
+  })
+
+  it('a fire that ran a session shows its state', () => {
+    const lastFire = { at: '2026-11-19T05:30:02Z', source: 'schedule-log', trigger: 'grok-bot', state: 're-rendered', session: 'B', runId: 'afternoon:2026-11-19' }
+    expect(scheduleRowHtml(row({ lastFire }))).toContain('Grok bot — last fire Thu 19 Nov, 13:30 (re-rendered)')
   })
 
   it('read-only: every control disabled', () => {

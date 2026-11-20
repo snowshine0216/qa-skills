@@ -2,10 +2,11 @@
 //   session --profile <p> --session A --open-run <run folder|none>
 //   session --profile <p> --session B --run-dir <run folder>
 //   log --profile <p> --session A|B|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
-//       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>]
+//       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>] [--trigger grok-bot|terminal]
 //   field <dot.path>...           (JSON on stdin)
 
-const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id'])
+const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id', '--trigger'])
+export const TRIGGERS = Object.freeze(['grok-bot', 'terminal'])
 const SWITCHES = Object.freeze(['--skip'])
 const camel = (flag) => flag.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
 
@@ -32,6 +33,7 @@ const logErrors = (v) => [
   ...need(v, ['profile', 'session', 'startedAt', 'endedAt', 'exitCode']),
   ...(v.session !== undefined && !['A', 'B', 'none'].includes(v.session) ? ['--session must be A, B or none'] : []),
   ...(v.exitCode !== undefined && exitCodeOf(v.exitCode) === undefined ? ['--exit-code must be an integer or null'] : []),
+  ...(v.trigger !== undefined && !TRIGGERS.includes(v.trigger) ? [`--trigger must be ${TRIGGERS.join(' or ')}`] : []),
 ]
 
 /** @returns {{ ok: true, verb, args } | { ok: false, errors: string[] }} */
@@ -42,6 +44,6 @@ export const parseScheduledArgs = (argv) => {
   const s = walk(rest, { values: {}, errors: [] })
   const errors = [...s.errors, ...(verb === 'session' ? sessionErrors(s.values) : logErrors(s.values))]
   if (errors.length > 0) return { ok: false, errors }
-  const args = verb === 'log' ? { ...s.values, exitCode: exitCodeOf(s.values.exitCode), skip: s.values.skip === true } : s.values
+  const args = verb === 'log' ? { ...s.values, exitCode: exitCodeOf(s.values.exitCode), skip: s.values.skip === true, trigger: s.values.trigger ?? 'terminal' } : s.values
   return { ok: true, verb, args }
 }

@@ -38,7 +38,8 @@
         "Bash(bash skills/automation-review/scripts/run.sh hand-resume *)",
         "Bash(bash skills/automation-review/scripts/run.sh status *)",
         "Bash(playwright-cli *)",
-        "Bash(bash skills/automation-review/scripts/hand-login.sh *)"
+        "Bash(bash skills/automation-review/scripts/hand-login.sh *)",
+        "Bash(bash skills/automation-review/scripts/hand-setup.sh *)"
       ]
     }
   }
