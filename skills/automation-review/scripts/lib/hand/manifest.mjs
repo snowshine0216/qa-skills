@@ -45,14 +45,22 @@ export const actionList = (kase, packet) => {
 }
 
 const actionLines = (list) => (list === null
-  ? ['The spec action list is UNRESOLVED: perform no UI action beyond opening the URL, logging in and looking. If a step needs more, stop with BLOCKED (owner stop) naming it.']
+  ? ['The spec action list is UNRESOLVED: perform no UI action beyond opening the URL, logging in and looking. If a step needs more, stop with INCONCLUSIVE (unresolved actions) naming it.']
   : list.map((a) => `${a.step}. ${a.action} — allowed (scripted${a.changesData ? '; changes data' : ''})`))
 
 const STEPS_HEADER = 'Steps (context only: perform only the Actions below, in the script\'s order, plus opening the URL or the Library home, logging in through hand-login.sh, reading the page and screenshots; a step never authorizes an action that is not in the Actions list):'
 const ACTIONS_HEADER = 'Actions from the spec, in the script\'s order (follow the script: each one is allowed, including ones that save, create, share or delete, because the script does them; never perform an action that is not in this list; log each one you perform in actionsPerformed with this exact action text):'
 
-const shotLines = (runDir, slug, repeats) =>
-  Array.from({ length: repeats }, (_, i) => `  attempt ${i + 1}: ${join(runDir, handPaths(slug).shots, `attempt-${i + 1}.png`)}`)
+// SPEC-hand-check F1 "Evidence on disk": per attempt a screenshot and a step log; one REPRO.md.
+const shotLines = (runDir, slug, repeats) => Array.from({ length: repeats }, (_, i) => {
+  const dir = join(runDir, handPaths(slug).shots)
+  return `  attempt ${i + 1}: screenshot ${join(dir, `attempt-${i + 1}.png`)}, step log ${join(dir, `attempt-${i + 1}.json`)}`
+})
+
+const reproLine = (runDir, slug) =>
+  `REPRO.md: write the steps as you performed them to ${join(runDir, handPaths(slug).shots, 'REPRO.md')} (Jira STR shape: Open … as the user, numbered steps, Expect …, Actual …, the screenshot names; no password).`
+
+const VERDICT_LINE = 'Verdict: PASS, FAIL PRODUCT or FAIL SCRIPT. INCONCLUSIVE only for host unreachable (probe in attempt-1.json), login rejected (screenshot), setup failed: <status> (setup.log.json) or unresolved <field>; never BLOCKED.'
 
 // SPEC-hand-check F1 shape (b): the script's REST setup gives the open URL, fresh per attempt.
 const setupLines = (group, runDir) => {
@@ -87,9 +95,11 @@ export const handTask = ({ group, runDir, repeats, when }) => {
     STEPS_HEADER, ...packet.body.steps.slice(1),
     `Expect: ${packet.body.expect}`,
     ACTIONS_HEADER, ...actionLines(actionList(kase, packet)),
-    `Repeat the whole sequence ${repeats} times, each in a fresh browser session, with a screenshot at the Expect step:`, ...shotLines(runDir, slug, repeats),
+    `Repeat the whole sequence ${repeats} times, each in a fresh browser session, with a screenshot at the Expect step and a step log of what you did:`, ...shotLines(runDir, slug, repeats),
+    reproLine(runDir, slug),
+    VERDICT_LINE,
     `Output: write the result JSON to ${join(runDir, paths.output)} (when: ${when}).`,
-    'Write only the output file and the screenshots. Close the browser when done.',
+    'Write only the output file, the screenshots, the step logs and REPRO.md. Close the browser when done.',
   ]
   return scrubStrings(lines.join('\n'), secretValues(kase))
 }

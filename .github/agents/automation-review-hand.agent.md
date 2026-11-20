@@ -27,7 +27,8 @@ The task names everything you need:
 - the numbered steps and the `Expect` line;
 - the Actions list: the script's own page-object calls in the script's order, each marked allowed
   (scripted), the ones that change data flagged as such;
-- how many attempts to make, the screenshot path of each attempt and the output file;
+- how many attempts to make, the screenshot and step-log paths of each attempt, the REPRO.md path
+  and the output file;
 - the date to write as `when`.
 
 ## Logging in
@@ -92,7 +93,11 @@ without a GUID). The check still runs:
   `Expect` line describes.
 - Repeat the whole sequence the number of times the task gives, each attempt in a
   fresh browser session (a new session, logged in again). Take a screenshot at the Expect step of each attempt
-  and save it to the path the task names for it (`attempt-<n>.png` in the case's hand folder).
+  and save it to the path the task names for it (`attempt-<n>.png` in the case's hand folder), and write the
+  attempt's step log `attempt-<n>.json` next to it (format below).
+- After the last attempt write `REPRO.md` (path in the task): the steps as you actually performed them, in the
+  Jira STR shape (`Open <URL> as <user>`, numbered steps, `Expect …`, `Actual …`) with the screenshot names. No
+  password.
 - Close the browser at the end, also when you stop early.
 
 ## Scope guard (the owner's rule)
@@ -101,7 +106,7 @@ without a GUID). The check still runs:
   ones alike, all marked allowed (scripted)): no approval is needed for them, because the script does
   them. Opening the URL, logging in, looking, scrolling and taking screenshots are always fine.
 - If the check seems to need an action that is not in the list, do not perform it: stop, close the
-  browser and give the verdict that fits (usually `INCONCLUSIVE (<reason>)`), naming it in `notes`.
+  browser and answer `INCONCLUSIVE (unresolved actions)` (a tool gap), naming it in `notes`.
 - Log every UI action you performed in `actionsPerformed`, with the action text exactly as the task
   lists it. If you did anything not on the list, log it with your own words: the audit voids the
   verdict, but hiding it is worse.
@@ -110,23 +115,37 @@ without a GUID). The check still runs:
 
 ## Verdict
 
+A dispatched check ends conclusive, with its evidence on disk:
+
 - `PASS`: every attempt showed what the Expect line describes (the product works; the automated
   test failed for another reason).
 - `FAIL PRODUCT`: the product misbehaves the way the test reported, reproducibly (`class` PRODUCT).
 - `FAIL SCRIPT`: the product works by hand but the steps or the expectation of the test are wrong
   (`class` SCRIPT, or ENV when the environment is what breaks it).
-- `BLOCKED (<reason>)`: you could not run the check (credentials, fixture, env, or a short
-  phrase). `INCONCLUSIVE (<reason>)`: you ran it but cannot tell (mixed attempts, unclear
-  screen). The reason is plain words: no angle brackets, braces, pipes or line breaks.
+
+`INCONCLUSIVE (<reason>)` only for an environment the check cannot use, from this closed list, each
+with its evidence:
+
+- `INCONCLUSIVE (host unreachable)`: the Library base URL does not answer; write what you tried and saw
+  (the probe result) to `attempt-1.json`.
+- `INCONCLUSIVE (login rejected)`: `hand-login.sh` submitted and the login page stays with an error; a
+  screenshot of it.
+- `INCONCLUSIVE (setup failed: <status>)`: `hand-setup.sh` printed `setup failed: <status>` (its log is the evidence).
+- `INCONCLUSIVE (unresolved <field>)`: a tool gap (the task's UNRESOLVED block, or an action list that is
+  UNRESOLVED: `unresolved actions`); say what you tried in `notes`.
+
+Never answer BLOCKED: once dispatched, the check ends with one of the verdicts above. Mixed attempts
+or an unclear screen are not a reason: repeat the attempt, look again, and decide. The reason is plain
+words: no angle brackets, braces, pipes or line breaks.
 
 ## Output
 
-Write only the output file and the screenshots. The output file is one JSON object:
+Write only the output file, the screenshots, the step logs and REPRO.md. The output file is one JSON object:
 
 ```json
 {
   "caseId": "<the caseId from the task>",
-  "verdict": "PASS" | "FAIL PRODUCT" | "FAIL SCRIPT" | "BLOCKED (<reason>)" | "INCONCLUSIVE (<reason>)",
+  "verdict": "PASS" | "FAIL PRODUCT" | "FAIL SCRIPT" | "INCONCLUSIVE (<reason>)",
   "class": "PRODUCT" | "SCRIPT" | "ENV" | null,
   "attempts": [{ "n": 1, "outcome": "expected" | "not-expected" | "blocked", "observation": "<what you saw>", "screenshot": "<the attempt's screenshot path, or null when blocked before the Expect step>" }],
   "actionsPerformed": [{ "step": 2, "action": "<the action text as listed>", "target": "<what you clicked or typed into>" }],
@@ -139,8 +158,23 @@ Write only the output file and the screenshots. The output file is one JSON obje
 - `class` is required on every FAIL (PRODUCT for FAIL PRODUCT; SCRIPT or ENV for FAIL SCRIPT) and
   null otherwise.
 - `attempts`: one entry per attempt, numbered from 1. PASS and FAIL need all of them; PASS needs
-  every attempt `expected`, FAIL at least one `not-expected`. BLOCKED / INCONCLUSIVE list the
-  attempts you made (possibly none).
+  every attempt `expected`, FAIL at least one `not-expected`. INCONCLUSIVE lists the attempts you
+  made (possibly none).
 - `"jira"`: null unless the task or the page names an existing Jira key for exactly this problem
   (then that key, for example "BCIN-10526"). Never invent one; never create one.
 - Every screenshot path must be one the task gave you; a missing file makes the output invalid.
+
+Each attempt's step log `attempt-<n>.json` (the path the task names) is one JSON object:
+
+```json
+{
+  "n": 1,
+  "startedAt": "<ISO time the attempt started>",
+  "endedAt": "<ISO time it ended>",
+  "steps": [{ "action": "<what you did, the action text when it is a listed action>", "url": "<the page URL after it, or null>", "observation": "<what you saw>" }],
+  "outcome": "expected" | "not-expected" | "blocked"
+}
+```
+
+The outcome is the attempt's outcome in the output file. A PASS or FAIL without one step log per attempt
+and a `REPRO.md` is invalid (`INCONCLUSIVE (invalid output: missing evidence)`) and is dispatched once more.

@@ -4,9 +4,12 @@
 // the report's Hand check column and the HAND-REPORT table). Screenshot paths (absolute, or
 // relative to the run folder) must name a file directly inside hand/<slug>/ that exists
 // (`files` = the names listed there by the caller). Errors never quote a pipe or a line break.
+// A schema-valid output then passes the evidence and verdict rules of SPEC-hand-check F1
+// (evidence.mjs: attempt logs, REPRO.md, the closed INCONCLUSIVE list, no BLOCKED).
 import { join, relative, resolve, sep } from 'node:path'
 import { isHandVerdict, isKnownRef } from '../../../../../lib/qa-review/index.mjs'
 import { isCalendarDate } from '../../../../../lib/qa-review/ids.mjs'
+import { evidenceErrors } from './evidence.mjs'
 
 export const HAND_CLASSES = Object.freeze(['PRODUCT', 'SCRIPT', 'ENV'])
 const OUTCOMES = Object.freeze(['expected', 'not-expected', 'blocked'])
@@ -88,7 +91,8 @@ const jiraErrors = (out) => {
 
 /**
  * @param {unknown} out the parsed agent output
- * @param {{ caseId, slug, runDir, repeats: number, files: string[] }} ctx files = names in hand/<slug>/
+ * @param {{ caseId, slug, runDir, repeats: number, files: string[], logs?: object }} ctx files = names in
+ *   hand/<slug>/; logs = the parsed attempt-<n>.json files there (null when not JSON)
  * @returns {{ ok: boolean, errors: string[] }}
  */
 export const validateHandOutput = (out, ctx) => {
@@ -104,5 +108,6 @@ export const validateHandOutput = (out, ctx) => {
     ...check(isCalendarDate(out.when), 'when: must be YYYY-MM-DD'),
     ...jiraErrors(out),
   ]
-  return { ok: errors.length === 0, errors }
+  const all = errors.length > 0 ? errors : evidenceErrors(out, { repeats: ctx.repeats, files: ctx.files, logs: ctx.logs ?? {} })
+  return { ok: all.length === 0, errors: all }
 }

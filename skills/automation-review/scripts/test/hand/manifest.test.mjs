@@ -42,6 +42,14 @@ describe('approvedSteps / actionList', () => {
     const kase = { ...item.kase, actions: { unresolved: 'spec not found' } }
     expect(actionList(kase, { ...item.packet, allowedActions: [], needsPermission: [] })).toBeNull()
   })
+
+  it('an unresolved action list stops as the tool gap INCONCLUSIVE (unresolved actions), never BLOCKED (SPEC-hand-check F1)', () => {
+    const item = qaItem({ tcId: 'TC1001_01' })
+    const g = groupOf({ ...item, kase: { ...item.kase, actions: { unresolved: 'spec not found' } } })
+    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN })
+    expect(t).toContain('If a step needs more, stop with INCONCLUSIVE (unresolved actions) naming it.')
+    expect(t).not.toContain('BLOCKED (owner stop)')
+  })
 })
 
 describe('handTask', () => {
@@ -67,7 +75,18 @@ describe('handTask', () => {
     for (const n of [1, 2, 3]) expect(t).toContain(`${RUN_DIR}/hand/${group().slug}/attempt-${n}.png`)
     expect(t).toContain(`Output: write the result JSON to ${RUN_DIR}/hand/${group().slug}.json`)
     expect(t).toContain('when: 2026-11-19')
-    expect(t).toContain('Write only the output file and the screenshots')
+    expect(t).toContain('Write only the output file, the screenshots, the step logs and REPRO.md')
+  })
+
+  it('names the evidence on disk: a step log per attempt and REPRO.md (SPEC-hand-check F1)', () => {
+    const lines = task().split('\n')
+    const dir = `${RUN_DIR}/hand/${group().slug}`
+    for (const n of [1, 2, 3]) expect(lines).toContain(`  attempt ${n}: screenshot ${dir}/attempt-${n}.png, step log ${dir}/attempt-${n}.json`)
+    expect(lines).toContain(`REPRO.md: write the steps as you performed them to ${dir}/REPRO.md (Jira STR shape: Open … as the user, numbered steps, Expect …, Actual …, the screenshot names; no password).`)
+  })
+
+  it('states the verdict rule: conclusive, INCONCLUSIVE only from the closed list, never BLOCKED', () => {
+    expect(task().split('\n')).toContain('Verdict: PASS, FAIL PRODUCT or FAIL SCRIPT. INCONCLUSIVE only for host unreachable (probe in attempt-1.json), login rejected (screenshot), setup failed: <status> (setup.log.json) or unresolved <field>; never BLOCKED.')
   })
 
   it('lists every scripted action as allowed, a save action included, with no stop marker (owner decision C)', () => {

@@ -62,7 +62,12 @@ automation-review-hand requests one request at a time, then run hand-resume: it 
 (an action outside the script's Actions list voids the verdict: INCONCLUSIVE (scope violation), red
 notice), writes hand/<slug>.json, hand/HAND-REPORT.md and one hand-verdict outcome per TC, deletes hand/secrets
 (also on failure), and re-renders (state re-rendered; the earlier report.html kept in versions/). A missing output:
-hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). Nothing to dispatch:
+hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUSIVE (no output). A check ends
+PASS / FAIL PRODUCT / FAIL SCRIPT with evidence in hand/<slug>/ (attempt-<n>.png, attempt-<n>.json step logs, REPRO.md;
+else INCONCLUSIVE (invalid output: missing evidence)); INCONCLUSIVE only for host unreachable, login rejected,
+setup failed: <status> or unresolved <field> (a tool gap, "hand-check gap: <field>" in HAND-REPORT); never BLOCKED.
+No output, invalid output or a noted browser crash is dispatched once more: hand-resume writes
+hand/manifest-retry.json and prints SPAWN_MANIFEST: + RESUME: again (secrets kept); the second result stands. Nothing to dispatch:
 hand goes to re-rendered at once. Every scripted action (save, share, delete… included) is allowed for the hand check:
 approve --for hand-action (recorded before hand) unlocks nothing for scripted actions (owner decision C); it takes
 this run's caseId or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in

@@ -20,6 +20,11 @@ export const PNG = Buffer.from('89504e470d0a1a0a0000000d494844520000000100000001
 export const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 export const readText = (path) => readFileSync(path, 'utf8')
 
+export const attemptLog = (n, outcome = 'expected') => ({
+  n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome,
+  steps: [{ action: "reportMenubar.clickMenuItem('File')", url: null, observation: 'File menu open' }],
+})
+
 const toolsFor = (root, dir, stamps) => {
   const deps = (extra = {}) => ({
     ...pipelineDeps(root), packPath: join(root, 'pack.json'), now: () => new Date('2026-11-19T06:00:00Z'),
@@ -28,9 +33,12 @@ const toolsFor = (root, dir, stamps) => {
   const caseFile = (id) => join(dir, 'cases', `${slug(id)}.json`)
   const editCase = (id, edit) => writeFileSync(caseFile(id), JSON.stringify(edit(readJson(caseFile(id))), null, 2))
   const outcomes = () => (existsSync(outcomesPath(root)) ? readText(outcomesPath(root)).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
-  const shots = () => {
+  const shots = (attempts = []) => {
     mkdirSync(join(dir, 'hand', PROD_SLUG), { recursive: true })
     for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`), PNG)
+    // SPEC-hand-check F1 "Evidence on disk": a step log per attempt and REPRO.md.
+    for (const a of attempts) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${a.n}.json`), JSON.stringify(attemptLog(a.n, a.outcome)))
+    writeFileSync(join(dir, 'hand', PROD_SLUG, 'REPRO.md'), '1. Open the report as tqmsuser\n2. Click File\nExpect: Close is listed\nActual: Close is listed (attempt-1.png)\n')
   }
   const agentOutput = (over = {}) => ({
     caseId: PROD, verdict: 'PASS', class: null,
@@ -44,7 +52,13 @@ const toolsFor = (root, dir, stamps) => {
     resume: (args = [], extra) => handResumeCli(['--run', dir, ...args], deps(extra)),
     handEvents: () => outcomes().filter((o) => o.event === 'hand-verdict'),
     runJson: () => readJson(join(dir, 'run.json')),
-    writeOutput: (over) => { shots(); writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify(agentOutput(over))) },
+    // evidence false: the screenshots only (no step logs, no REPRO.md: missing evidence).
+    writeOutput: (over, { evidence = true } = {}) => {
+      const out = agentOutput(over)
+      shots(evidence ? out.attempts : [])
+      if (!evidence) rmSync(join(dir, 'hand', PROD_SLUG, 'REPRO.md'), { force: true })
+      writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify(out))
+    },
     secretsDir: join(dir, 'hand', 'secrets'),
     manifestPath: join(dir, 'hand', 'manifest.json'),
     cleanup: () => rmSync(root, { recursive: true, force: true }),
