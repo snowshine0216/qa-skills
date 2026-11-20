@@ -6,6 +6,14 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-20 evening (supersedes the entries below):** on `areview-followups-f1-f5` (not pushed): **F0, F1 (a–c + the
+  setup-account fix) and F2 (a, b, bot instructions) merged**; full recorded checks green (automation-review + lib 250 / 3221,
+  harness-scorecard 203 / 2557, scheduled 53, hand-login 15, hand-setup 23, both self-tests). **Live check done** (todo F1
+  "Live check 2026-11-20"): 5 of the 6 pilot custom-app cases ended PASS / FAIL with evidence; follow-ups F1e–F1i and a
+  security finding (password in a hand agent transcript; owner rotates `web.customapp` again) recorded under F1. **Open:**
+  F2c live (start the Grok bot from `scheduled/grok-bot.md`; confirm long background commands, durable expiry, self-renewal);
+  owner answers Q1–Q4 in `SPEC-actions.md` and approves it → F3 → F4 → F5; F1e–F1i; Checkpoint F. Live scratch data root:
+  `<worktree>/output/areview-live` (gitignored).
 - **State 2026-11-20 (supersedes the 2026-11-19 state below):** branch `areview-followups-f1-f5` from `origin/main`
   (`cf270b7df`, after #1234). Owner intent: the Grok bot fires on schedule → `scheduled.sh` starts `claude` sessions → review
   + hand repro → per-finding **needs ticket / needs fix** indicators → approved defects filed, script fixes as draft PRs →

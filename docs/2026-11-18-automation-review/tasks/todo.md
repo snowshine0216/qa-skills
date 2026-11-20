@@ -677,7 +677,7 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
   - Verify: unit test RED → GREEN; one live clearance pass on a scratch data root.
   - Deps: none.
   - [x] Fix + tests (implementer)
-  - [ ] Live clearance pass on a scratch data root (coordinator)
+  - [x] Live clearance pass on a scratch data root (coordinator) — 2026-11-20: 12 events, 0 console errors; the 404 path not hit live (no Grok ledger in the copied root), see F1 live check
   - Done 2026-11-20: root cause (coordinator live probe): the 12 warnings in `afternoon:2026-11-19-2` are failing builds
     of open calls with an unknown commit (mainly Grok calls). Jenkins discarded them (HTTP 404 on `consoleText`), and
     `jenkinsIo.failureMessage` kept only the first stderr line of jenkins.mjs's pretty JSON (`{`), so the status was lost.
@@ -710,7 +710,7 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
     INCONCLUSIVE reason list; one automatic re-dispatch for transient failures.
   - [x] F1d follow-up (2026-11-20): hand-setup runs as the account the script passes to its setup call (`setupAccount`,
     only in the secrets file); see "F1d follow-up done" below.
-  - [ ] F1d Live: rerun the 6 pilot cases → PASS / FAIL with evidence, none `INCONCLUSIVE (unresolved openUrl)`.
+  - [ ] F1d Live (5 of 6 conclusive 2026-11-20; the 6th waits on F1e): rerun the 6 pilot cases → PASS / FAIL with evidence, none `INCONCLUSIVE (unresolved openUrl)`.
   - Verify: unit tests per slice (RED first); `bash tests/automation_review_hand_login.sh` + a new `hand_setup` bash test;
     self-tests; live F1d recorded here.
   - Deps: none (F0 independent).
@@ -782,6 +782,37 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       `skills/harness-scorecard` 203 / 2557 (no file touched); `hand_setup.sh` 18 → 23; `scheduled.sh` 53, `hand_login.sh`
       15; both `run.sh --self-test` ok. The self-test fixtures have no custom-app case, so `setupAccount` is covered there
       only by the generic secret-field walk, not by a fixture run.
+  - **Live check 2026-11-20 (coordinator, F0 + F1d), afternoon profile, data root `<worktree>/output/areview-live`
+    (gitignored; a copy of the real registry and runs):**
+    - Run `afternoon:2026-11-20` (21 cases; 15 judges; 6 POSSIBLE PROD, 12 IMAGE, 1 ENV) and, after the setup-account fix,
+      `afternoon:2026-11-20-2` (19 cases; 13 judges; re-extracted). Clearance: 12 events written, `consolesFetched` 1,
+      `consoleErrors` 0. The discarded-404 wording did not occur live: the copied data root has no Grok ledger, so no
+      Grok open calls (covered by the F0 unit tests).
+    - **F1d: 5 of the 6 pilot cases ended conclusive with evidence** (`attempt-<n>.png` + `attempt-<n>.json` + `REPRO.md`):
+      TC82384 PASS and TC82385 FAIL SCRIPT (missing palette dossier fixture), both shape (a), run 1; TC90192_04 FAIL SCRIPT,
+      TC76714 FAIL SCRIPT, TC78888 FAIL PRODUCT, all shape (b) through `hand-setup.sh` with cleanup ok after every attempt,
+      run 2. TC89557_01 (PPT add-in) did not fail today, so it could not be re-extracted; its carried call from
+      `2026-11-19-2` kept the old resolution and ended `INCONCLUSIVE (unresolved openUrl)` (→ F1e).
+    - Found live and fixed: `hand-setup` logged in as the case account → `create 403`; the script creates apps with
+      `consts.mstrUser.credentials`. Fix merged (above, "F1d follow-up").
+    - Re-dispatch, HAND-REPORT, re-render (pre-hand version in `versions/`) and the Hand check column all worked
+      (`afternoon:2026-11-20-2` re-rendered). Run 1 stays at `awaiting-hand`: moving the data root rewrote its manifest
+      paths, and hand-resume correctly refused the changed sha256.
+  - **Follow-ups found in the live check (not built):**
+    - [ ] **F1e** carried open calls are re-resolved with the current resolver when selected for a hand check (today they
+      keep the resolution of the run that extracted them).
+    - [ ] **F1f** step values from consts (`consts.testedDossier.name`) are resolved into the task; two agents guessed
+      `Dossier-CustomApp-Test`.
+    - [ ] **F1g** `hand` preflights that the run folder is inside playwright-cli's allowed roots (the cwd); a data root
+      outside it makes every screenshot fail (seen with a /private/tmp data root; production runs from the primary
+      checkout are inside).
+    - [ ] **F1h** TC23913 `BLOCKED (unresolved account)` and TC84221 (ColorTheme, unresolved project / object) remain
+      outside "always conclusive": resolver gaps to close.
+    - [ ] **F1i** run 2's judge inputs had no images for TC84221 Dark / Red (run 1 had them for the same builds): check
+      Spectre evidence in a same-day second run.
+    - [ ] **Security (Checkpoint F, security-auditor):** a hand agent mistyped a field ref during login and a snapshot then
+      printed the `web.customapp` password into its transcript (not into any file), despite the no-snapshot rule. Candidate
+      fix: `hand-login.sh` verifies the ref is a password input before typing. **Owner: rotate that password again.**
 
 - [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
   owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
