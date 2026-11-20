@@ -36,6 +36,14 @@ const handOutcome = (caseId) => JSON.stringify({
   value: { verdict: 'FAIL PRODUCT', when: '2026-11-17' }, observedAt: '2026-11-17T08:00:00Z', source: { kind: 'hand', ref: 'test' },
 })
 
+// A ticket is needed only for a POSSIBLE PROD call (SPEC-actions F3): this fixture leaves A and B
+// undecided, so the jira tests give them the POSSIBLE PROD decision of the Menubar case.
+const asPossibleProd = (caseId) => {
+  const path = join(dir, 'cases', `${slug(caseId)}.json`)
+  const { decision } = readJson(join(dir, 'cases', `${slug(PROD)}.json`))
+  writeFileSync(path, JSON.stringify({ ...readJson(path), decision }))
+}
+
 beforeEach(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-approve-')))
   mkdirSync(dirname(approvalsPath(root)), { recursive: true })
@@ -63,11 +71,13 @@ describe('approve: waiting → ready in QUEUE.md', () => {
     expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off', handoff: { ready: 4, waiting: 3 } })
   })
 
-  it('--cluster approves every caseId of the cluster, each record naming the cluster', async () => {
+  it('--cluster approves every caseId of the cluster whose ticket awaits approval, each record naming the cluster (SPEC-actions F3)', async () => {
+    asPossibleProd(A)
+    asPossibleProd(B)
     const out = await approve(A, 'jira', ['--cluster'])
-    const siblings = [idOf('BCIN-152_02'), A, B, idOf('BCIN-152_06'), idOf('BCIN-152_11')].toSorted()
-    expect(out).toMatchObject({ exitCode: 0, approved: siblings, cluster: CLUSTER })
-    expect(approvals().map((a) => [a.caseId, a.for, a.cluster])).toEqual(siblings.map((id) => [id, 'jira', CLUSTER]))
+    expect(out).toMatchObject({ exitCode: 0, approved: [A, B], cluster: CLUSTER })
+    expect(out.skipped).toEqual([idOf('BCIN-152_02'), idOf('BCIN-152_06'), idOf('BCIN-152_11')].toSorted().map((caseId) => ({ caseId, state: 'not-needed' })))
+    expect(approvals().map((a) => [a.caseId, a.for, a.cluster])).toEqual([A, B].map((id) => [id, 'jira', CLUSTER]))
     expect(rowOf('jira', A)).toMatch(/\| ready \|$/)
     expect(rowOf('jira', B)).toMatch(/\| ready \|$/)
     expect(rowOf('diagnose', A)).toMatch(/waiting/)
@@ -78,6 +88,38 @@ describe('approve: waiting → ready in QUEUE.md', () => {
     expect(out).toMatchObject({ exitCode: 0, approved: [PROD], packets: [{ target: 'qa-test', caseId: PROD, ready: true, waitingFor: [] }] })
     expect(out.warnings).toEqual([`no diagnose packet for ${PROD} yet (diagnose needs a hand-confirmed FAIL PRODUCT verdict); the approval is recorded`])
     expect(approvals()).toHaveLength(1)
+  })
+})
+
+describe('approve --for jira | fix: gated on the case action state (SPEC-actions F3)', () => {
+  const FIXABLE = idOf('BCIN-152_02')
+
+  it('--for fix approves a SCRIPT case awaiting approval; approving it again is refused (approved)', async () => {
+    expect(await approve(FIXABLE, 'fix')).toMatchObject({ exitCode: 0, approved: [FIXABLE], for: 'fix' })
+    expect(approvals().map((a) => [a.caseId, a.for])).toEqual([[FIXABLE, 'fix']])
+    const again = await approve(FIXABLE, 'fix')
+    expect(again).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', for: 'fix', actionState: 'approved' })
+    expect(again.message).toMatch(/fix state is approved/)
+    expect(approvals()).toHaveLength(1)
+  })
+
+  it('--for fix refuses a POSSIBLE PROD case not hand-checked (not a fix candidate)', async () => {
+    const out = await approve(PROD, 'fix')
+    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', actionState: 'not-needed' })
+    expect(approvals()).toEqual([])
+  })
+
+  it('--for jira refuses a case without a hand FAIL PRODUCT, naming its ticket state', async () => {
+    const out = await approve(PROD, 'jira')
+    expect(out).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', for: 'jira', actionState: 'pending-hand' })
+    expect(out.message).toMatch(/--for jira needs ticket state awaiting-approval or failed; .* ticket state is pending-hand/)
+    expect(approvals()).toEqual([])
+  })
+
+  it('--for jira approves a hand FAIL PRODUCT case once', async () => {
+    asPossibleProd(A)
+    expect((await approve(A, 'jira')).exitCode).toBe(0)
+    expect(await approve(A, 'jira')).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', actionState: 'approved' })
   })
 })
 

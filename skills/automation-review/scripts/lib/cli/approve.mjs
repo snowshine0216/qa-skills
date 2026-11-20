@@ -8,6 +8,8 @@
 //     while waiting for the lock (run.json is re-read inside it and saved from that copy).
 //     --for hand-action also takes an open POSSIBLE PROD call of an earlier run of the profile
 //     (approveScope.mjs); hand on this run then approves that TC's steps. Nothing is sent, filed or fixed.
+//     --for jira | fix are gated on the case's ticket / fix state (approveGate.mjs, SPEC-actions F3):
+//     refused (exit 1, nothing written) unless awaiting-approval or failed; --cluster skips the other siblings.
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
 // Exit 0 ok · 1 usage / validation / state · 2 environment (lock held).
@@ -21,6 +23,7 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
+import { gateApproval } from './approveGate.mjs'
 import { caseScope, casesDirFor } from './approveScope.mjs'
 import { APPROVE_USAGE, HANDOFF_USAGE, parseApproveArgs, parseHandoffArgs } from './approveArgs.mjs'
 import { permissionPatterns } from './handoffStep.mjs'
@@ -82,9 +85,11 @@ export const approveLocked = (d, ctx, args) => async () => {
   const cases = await readCases(where.casesDir)
   const kase = cases.find((c) => c.caseId === args.case)
   if (!kase) return { exitCode: 1, error: 'CASE_NOT_FOUND', message: `no case ${args.case} in ${where.casesDir}` }
+  const gate = await gateApproval({ runDir: ctx.runDir, run, cases, args, profile: ctx.profile, dataRoot })
+  if (gate.error) return gate.error
   const pack = await permissionPatterns(ctx)
   if (!pack.ok) return pack.body
-  const records = approvalRecords({ cases, kase, args, approvedAt: isoNow(d.now) })
+  const records = approvalRecords({ cases: gate.cases, kase, args, approvedAt: isoNow(d.now) })
   const appended = await appendApprovals(dataRoot, records)
   if (!appended.ok) return { exitCode: 1, error: 'INVALID_APPROVAL', path: appended.path, errors: appended.errors }
   const r = await refreshHandoff({ ...ctx, run }, run, { patterns: pack.patterns })
@@ -94,6 +99,7 @@ export const approveLocked = (d, ctx, args) => async () => {
   const { packets, warnings = [], notes } = packetReport(r, ids, args.for, scope)
   return {
     exitCode: 0, state: saved.state, approved: ids, for: args.for, ...(args.cluster ? { cluster: kase.cluster } : {}), path: appended.path,
+    ...(gate.skipped.length > 0 ? { skipped: gate.skipped } : {}),
     packets, handoff: r.report, ...(notes ? { notes } : {}), ...(warnings.length > 0 ? { warnings } : {}),
   }
 }
