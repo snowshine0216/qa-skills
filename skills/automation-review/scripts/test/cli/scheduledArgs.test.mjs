@@ -18,6 +18,16 @@ describe('parseScheduledArgs', () => {
     expect(parseScheduledArgs(['log', '--profile', 'a', '--session', 'D', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0', '--open-run-id', 'a:2026-11-13'])).toMatchObject({ ok: true, args: { session: 'D', openRunId: 'a:2026-11-13' } })
   })
 
+  it('the scheduler-run halves of C and D (SPEC-actions "Clarified in F5")', () => {
+    const c = 'afternoon:2026-11-19:wdio-jenkins:J:TC1'
+    expect(parseScheduledArgs(['prepare-fix', '--profile', 'afternoon', '--case', c])).toEqual({ ok: true, verb: 'prepare-fix', args: { profile: 'afternoon', case: c } })
+    expect(parseScheduledArgs(['finish-fix', '--profile', 'a', '--case', c, '--started-at', 's', '--session-exit', 'timeout'])).toMatchObject({ ok: true, args: { sessionExit: 'timeout' } })
+    expect(parseScheduledArgs(['finish-file', '--profile', 'a', '--due', '/t/due.json', '--started-at', 's', '--session-exit', '0'])).toMatchObject({ ok: true, args: { due: '/t/due.json' } })
+    expect(parseScheduledArgs(['settle-fix', '--profile', 'a', '--case', c, '--started-at', 's', '--reason', 'fix chain timed out'])).toMatchObject({ ok: true })
+    expect(parseScheduledArgs(['finish-fix', '--profile', 'a', '--case', c, '--started-at', 's', '--session-exit', 'x']).errors).toEqual(['--session-exit must be an exit code or timeout'])
+    expect(parseScheduledArgs(['finish-file', '--profile', 'a']).errors).toEqual(['--due is required', '--started-at is required', '--session-exit is required'])
+  })
+
   it('log: exit code as a number or null, --skip as a switch', () => {
     const base = ['log', '--profile', 'a', '--session', 'none', '--started-at', 's', '--ended-at', 'e']
     expect(parseScheduledArgs([...base, '--exit-code', '0', '--skip', '--reason', 'not-due']).args).toEqual({ profile: 'a', session: 'none', startedAt: 's', endedAt: 'e', exitCode: 0, skip: true, reason: 'not-due', trigger: 'terminal' })

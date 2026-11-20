@@ -1,28 +1,23 @@
-// The values of session D's prompt (scheduled/prompts/session-d.md, SPEC-actions F5), pure: for one ready case
-// (schedule due fixReady) its run folder, the fix packet, the qa-wdio-fix-jobs run folder under handoff/fix/
-// (work/ and context/ live there, so the session's Edit rule covers them), the fresh worktree
-// (<dataRoot>/output/automation-review/fix-worktrees/<profile>/<tc>), its branch areview/<profile>/<tc>, the
-// web-dossier checkout and base branch (profile testRepo) and the CI label. Every value is shell-safe (quoted
-// only when needed): the prompt's commands are copied as written.
+// The values of session D's prompt and of its per-session Edit / Read rules (scheduled/prompts/session-d.md,
+// SPEC-actions "Clarified in F5"), pure: for one ready case its run folder, the fix packet, the public case view and
+// the redacted console of its failed build, the qa-wdio-fix-jobs run folder (handoff/fix/<slug>: context/, work/),
+// the fresh worktree and its branch (lib/qa-review/fixLayout.mjs, a key per caseKey). The agent only reads and edits:
+// no value is a command, and none comes from anything the agent wrote.
 import { join } from 'node:path'
-import { slug } from '../../../../../lib/qa-review/index.mjs'
-import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
-import { fixBranchOf } from './compose.mjs'
+import { runFolderOf } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { fixBranchOf, fixDirOf, fixWorktreeOf } from '../../../../../lib/qa-review/fixLayout.mjs'
+import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 
-const SAFE_WORD = /^[A-Za-z0-9_./:@%+=,-]+$/
-const shellQuote = (s) => (SAFE_WORD.test(s) ? s : `'${s.replaceAll("'", "'\\''")}'`)
-const expandHome = (path, home) => (path.startsWith('~/') ? join(home, path.slice(2)) : path)
+const consoleOf = (runDir, job, build) => join(runDir, 'evidence', '_consoles', `${String(job).replace(/[^A-Za-z0-9_-]/g, '_')}_${build}.redacted.txt`)
 
-export const fixWorktreeOf = (dataRoot, profileId, tcId) => join(dataRoot, AREVIEW_OUTPUT_DIR, 'fix-worktrees', profileId, tcId)
-
-/** entry: a fixReady entry; home: the user's home folder (testRepo.path may start with ~/). */
-export const fixSessionVars = ({ entry, profile, dataRoot, home, slugOf = slug }) => {
-  const fixDir = join(entry.runDir, 'handoff', 'fix', slugOf(entry.caseId))
-  const raw = {
-    CASE_ID: entry.caseId, TC: entry.tcId, JOB: entry.job, APPROVED_AT: entry.approvedAt ?? 'unknown',
-    RUN_DIR: entry.runDir, FIX_PACKET: `${fixDir}.md`, FIX_DIR: fixDir, PLAN: join(fixDir, 'work', 'fix_plan.json'),
-    WORKTREE: fixWorktreeOf(dataRoot, profile.id, entry.tcId), BRANCH: fixBranchOf(profile.id, entry),
-    BASE: profile.testRepo.branch, WEB_DOSSIER: expandHome(profile.testRepo.path, home), CI: profile.ci,
+/** entry: a fixReady entry; build: the case's failed build number. */
+export const fixSessionVars = ({ entry, profileId, dataRoot, build }) => {
+  const runDir = runFolderOf(dataRoot, runIdOfCaseId(entry.caseId))
+  const caseKey = entry.caseId.slice(runIdOfCaseId(entry.caseId).length + 1)
+  const fixDir = fixDirOf(runDir, entry.caseId)
+  return {
+    CASE_ID: entry.caseId, TC: entry.tcId, JOB: entry.job, APPROVED_AT: entry.approvedAt ?? 'unknown', RUN_DIR: runDir,
+    FIX_PACKET: `${fixDir}.md`, FIX_DIR: fixDir, PLAN: join(fixDir, 'work', 'fix_plan.json'), PUBLIC_CASE: join(fixDir, 'work', 'case.public.json'),
+    CONSOLE: consoleOf(runDir, entry.job, build), WORKTREE: fixWorktreeOf(dataRoot, profileId, caseKey), BRANCH: fixBranchOf(profileId, caseKey),
   }
-  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, shellQuote(String(v))]))
 }

@@ -78,19 +78,20 @@ describe('scheduled session', () => {
 describe('scheduled session C', () => {
   const callC = (profilesDir) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'C'], { ...deps(), profilesDir, now: () => new Date('2026-11-20T06:00:00Z') })
 
-  it('the pinned model, a prompt naming each ready case with its exact commands and files, the file tools', async () => {
+  it('the pinned model, a prompt naming each ready case and its files (no command), the file tools and the deny rules', async () => {
     const caseId = plantFailProduct(root, { date: '2026-11-18' })
     const run = runFolder(root, 'afternoon', '2026-11-18')
     expect(await callC(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }))).toBe(0)
-    const [model, prompt, ...tools] = nulFields()
+    const [model, prompt, count, ...rules] = nulFields()
     expect(model).toBe('claude-opus-5-5')
     expect(prompt).toContain('session C, the approved tickets')
-    expect(prompt).toContain(`bash skills/automation-review/scripts/run.sh file --run ${run} --case ${caseId}`)
     expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.ticket.json`)
     expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.json`)
     expect(prompt).toContain(`${run}/hand/${slug(caseId)}/REPRO.md`)
-    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
-    expect(tools).toEqual(['Read', `Edit(/${root}/output/automation-review/afternoon/*/handoff/jira/**)`, 'Bash(bash skills/automation-review/scripts/run.sh file *)', 'Bash(bash skills/automation-review/scripts/run.sh status *)'])
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}|run\.sh file --run/)
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toEqual([`Read(/${root}/output/automation-review/afternoon/**)`, 'Read(./skills/automation-review/**)', `Edit(/${root}/output/automation-review/afternoon/*/handoff/jira/*.ticket.json)`])
+    expect(rules.slice(Number(count))).toEqual(expect.arrayContaining(['Bash', 'Read(//**/.env*)', `Read(/${root}/output/automation-review/**/hand/secrets/**)`]))
   })
 
   it('nothing ready: the prompt says so (scheduled.sh does not start the session then)', async () => {
@@ -103,23 +104,30 @@ describe('scheduled session C', () => {
 describe('scheduled session D', () => {
   const callD = (caseId) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'D', '--case', caseId], { ...deps(), now: () => new Date('2026-11-20T06:00:00Z') })
 
-  it('the pinned model, a prompt for the one case with its exact commands, the fix tools', async () => {
+  it('the pinned model, a prompt for the one case and its files, Edit rules naming its own worktree and fix folder', async () => {
     const caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
     const run = runFolder(root, 'afternoon', '2026-11-18')
     const fixDir = `${run}/handoff/fix/${slug(caseId)}`
-    const worktree = `${root}/output/automation-review/fix-worktrees/afternoon/TC76714`
+    const worktree = `${root}/output/automation-review/fix-worktrees/afternoon/LibraryHome-TC76714`
     expect(await callD(caseId)).toBe(0)
-    const [model, prompt, ...tools] = nulFields()
+    const [model, prompt, count, ...rules] = nulFields()
     expect(model).toBe('claude-opus-5-5')
     expect(prompt).toContain('session D, one approved script fix')
-    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft --repo ${process.env.HOME}/Documents/Repository/web-dossier --base m2021 --branch areview/afternoon/TC76714 --path ${worktree}`)
-    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir ${fixDir} --worktree ${worktree} --base origin/m2021`)
-    expect(prompt).toContain(`bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft --run-dir ${fixDir} --worktree ${worktree} --base origin/m2021 --branch areview/afternoon/TC76714 --ci web_dossier_ci --job LibraryHome`)
-    expect(prompt).toContain(`bash skills/automation-review/scripts/run.sh fix-record --run ${run} --case ${caseId} --pr <PR URL> --plan ${fixDir}/work/fix_plan.json --ci-build <CI BUILD URL>`)
+    expect(prompt).toContain(`fresh fix worktree (yours to edit, \`tests/wdio/specs/\` and \`tests/wdio/pageObjects/\` only): \`${worktree}\``)
+    expect(prompt).toContain(`${run}/evidence/_consoles/LibraryHome_812.redacted.txt`)
+    expect(prompt).toContain(`${fixDir}/work/case.public.json`)
     expect(prompt).toContain('2026-11-19T09:00:00Z')
-    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
-    expect(tools).toContain(`Edit(/${root}/output/automation-review/fix-worktrees/afternoon/**)`)
-    expect(tools).toContain('Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft *)')
+    expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}|bash skills\//)
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toEqual(expect.arrayContaining([`Edit(/${worktree}/tests/wdio/specs/**)`, `Edit(/${fixDir}/work/fix_plan.json)`, `Read(/${run}/**)`]))
+    expect(allow.some((r) => r.startsWith('Bash'))).toBe(false)
+    expect(rules.slice(Number(count))).toContain(`Edit(/${root}/output/automation-review/fix-worktrees/**/node_modules/**)`)
+  })
+
+  it('a case not in fixReady gets no session (exit 1, nothing printed)', async () => {
+    const caseId = plantFixable(root, { date: '2026-11-18' })
+    expect(await callD(caseId)).toBe(1)
+    expect(out).toEqual([])
   })
 })
 

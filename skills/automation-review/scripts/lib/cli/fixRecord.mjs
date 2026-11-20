@@ -14,7 +14,8 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { resultPath } from '../actions/inputsIo.mjs'
 import { latestApproval } from '../actions/match.mjs'
-import { fixBranchOf, fixOpenedEvent, fixSessionRef, prUrlErrors } from '../fix/compose.mjs'
+import { fixOpenedEvent, fixSessionRef, prUrlErrors } from '../fix/compose.mjs'
+import { fixBranchOf } from '../../../../../lib/qa-review/fixLayout.mjs'
 import { createGhIo } from '../fix/ghIo.mjs'
 import { readPlanFacts } from '../fix/planIo.mjs'
 import { fixPolicyOf } from '../handoff/policy.mjs'
@@ -23,7 +24,7 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
-import { indicatedCase } from './actionCase.mjs'
+import { indicatedCase, sessionCaseError } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
 import { reRenderInPlace } from './approveWrite.mjs'
 import { FIX_RECORD_USAGE, parseFixRecordArgs } from './fixRecordArgs.mjs'
@@ -51,7 +52,7 @@ const openedEvent = async (ctx, gated, args, at) => {
   const view = await ctx.gh.prView(args.pr)
   if (!view.ok) return { error: { exitCode: 2, error: 'GH_FAILED', message: `gh pr view failed (${view.reason})` } }
   if (!view.isDraft) return { error: refused('NOT_DRAFT', `${args.pr} is not a draft; session D opens draft PRs only`) }
-  const branch = fixBranchOf(ctx.profile.id, gated.kase)
+  const branch = fixBranchOf(ctx.profile.id, gated.kase.caseKey)
   if (view.headRefName !== branch) return { error: refused('BAD_BRANCH', `${args.pr} is a PR of ${view.headRefName}, not ${branch}`) }
   return { event: fixOpenedEvent({ kase: gated.kase, pr: args.pr, branch, specs: plan.specs, ciBuild: args.ciBuild, proposals: plan.proposals, observedAt: at, ref: fixSessionRef(ctx.env) }) }
 }
@@ -91,7 +92,7 @@ export const fixRecordLocked = (ctx, args) => async () => {
   const rel = resultPath('fix', args.case)
   await writeJsonAtomic(join(ctx.runDir, rel), recorded.result)
   const body = { exitCode: recorded.exitCode ?? 0, ...(recorded.failure ? { error: recorded.failure } : {}), caseId: args.case, ...recorded.body, resultPath: rel, state: run.state }
-  const rendered = await reRenderInPlace(ctx, run, false)
+  const rendered = await reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
 }
 
@@ -104,6 +105,8 @@ export const fixRecordCommand = async (argv, deps = {}) => {
   const { runDir, run } = opened
   const at = { command: 'fix-record', runDir, runId: run.runId, state: run.state }
   if (runIdOfCaseId(parsed.args.case) !== run.runId) return { ...at, ...refused('CASE_NOT_IN_RUN', `${parsed.args.case} is not a caseId of run ${run.runId}`) }
+  const session = sessionCaseError(d.env, parsed.args.case)
+  if (session) return { ...at, ...session }
   const [badPr] = parsed.args.mode === 'pr' ? prUrlErrors(parsed.args.pr) : []
   if (badPr) return { ...at, ...refused('BAD_PR', badPr) }
   const loaded = await loadProfile(run.profile, d.profilesDir)

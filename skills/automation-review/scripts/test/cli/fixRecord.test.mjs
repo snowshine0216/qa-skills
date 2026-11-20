@@ -15,7 +15,7 @@ import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const FIXABLE = 'reporteditor:2026-11-18:wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_02'
 const SLUG = slug(FIXABLE)
-const BRANCH = 'areview/reporteditor/BCIN-152_02'
+const BRANCH = 'areview/reporteditor/LibraryWeb_Report_DerivedElements-BCIN-152_02'
 const PR = 'https://github.com/mstr-kiai/web-dossier/pull/567'
 
 let root
@@ -146,6 +146,16 @@ describe('run.sh fix-record --status', () => {
     expect(await record(['--status', 'failed', '--reason', 'local headless run 2 red'])).toMatchObject({ exitCode: 0, status: 'failed' })
     expect(readJson(resultFile())).toEqual({ status: 'failed', reason: 'local headless run 2 red', at: '2026-11-19T07:00:00Z' })
     expect(await record(['--check'])).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'failed' })
+  })
+})
+
+describe('run.sh fix-record under a scheduled session', () => {
+  it('attack: any case other than the session case is refused (AUTOMATION_REVIEW_SESSION_CASE), nothing written', async () => {
+    await approveFix()
+    expect(await draft({ AUTOMATION_REVIEW_SESSION_CASE: 'reporteditor:2026-11-18:wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_03' }))
+      .toMatchObject({ exitCode: 1, error: 'SESSION_CASE' })
+    expect(ghCalls(fake)).toEqual([])
+    expect(existsSync(resultFile())).toBe(false)
   })
 })
 

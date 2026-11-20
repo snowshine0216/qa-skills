@@ -17,3 +17,11 @@ export const indicatedCase = async (ctx, run, caseId) => {
   const kase = withIndicators(withHandChecks(cases, run.hand?.results ?? []), inputs, ctx.profile).find((c) => c.caseId === caseId)
   return { kase, inputs }
 }
+
+/** Under a scheduled session (AUTOMATION_REVIEW_SESSION_CASE, set by scheduled.sh) every other case is refused. */
+export const sessionCaseError = (env, caseId) => {
+  const session = env?.AUTOMATION_REVIEW_SESSION_CASE
+  return session && session !== caseId
+    ? { exitCode: 1, error: 'SESSION_CASE', message: `${caseId} is not this session's case (${session})` }
+    : null
+}

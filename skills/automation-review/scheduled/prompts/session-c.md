@@ -4,10 +4,12 @@ profile `{{PROFILE}}`. The scheduler started you through `skills/automation-revi
 question, never offer choices, never wait for an answer. Decide from the rules below, or stop.
 
 For every case below the hand check found FAIL PRODUCT and the owner approved filing a ticket
-(`approve --for jira`). Your part is the ticket text (agents write documents); the deterministic verb
-`run.sh file` does the rest: it checks your text, searches Jira for an open ticket naming the test case,
-adds one evidence comment to it or creates the ticket with the profile's fields, attaches the screenshots,
-records the result and re-renders the report. You never call Jira, jira-cli, curl or any Jira API yourself.
+(`approve --for jira`). Your only part is the ticket text (agents write documents): you read files and write the
+ticket files listed below, nothing else. When this session ends, the scheduler itself runs the deterministic verb
+`run.sh file` for each case (SPEC-actions "Clarified in F5": the agent writes, the scheduler acts): it checks your
+text, searches Jira for an open ticket naming the test case, adds one evidence comment to it or creates the ticket
+with the profile's fields, attaches the screenshots, records the result and re-renders the report. You have no
+shell and no command to run.
 
 The data root is `{{DATA_ROOT}}` (`QA_SKILLS_MAIN_ROOT` is already set; never pass another root).
 
@@ -32,38 +34,28 @@ The data root is `{{DATA_ROOT}}` (`QA_SKILLS_MAIN_ROOT` is already set; never pa
    Facts from those files only. No placeholder (`<…>`, TODO, TBD, FIXME, double-brace tokens),
    no password, token, credential or account secret, no local file path. Leave out the test-case id, the run
    date and the evidence file names: the script adds them.
-3. Run the case's `run.sh file` command exactly as listed.
-
-A case whose `run.sh file` exits non-zero is already recorded by the script (the report shows
-`ticket: failed` with the reason; the owner approves again to retry): go on with the next case. Do not
-rewrite the ticket and run it again. You may run `bash skills/automation-review/scripts/run.sh status --profile {{PROFILE}}`
-to see the runs; it changes nothing.
+3. Go on with the next case. A case you cannot write a ticket for (no evidence, nothing to describe): leave its
+   ticket file unwritten; the scheduler records it failed with the reason and the owner decides.
 
 ## Commands
 
-Run every command exactly as written above, as one plain command: nothing appended or prepended (no `;`,
-`&&`, `||`, pipes, redirections, `echo`, `cd` or environment assignments). The tool allow-list accepts only
-those exact forms; the tool result already shows the exit code and the output. A denied call is a stop,
-so a wrapped command ends the session.
+You run no command: there is no shell in this session. If you ever do, it must be exactly as written, as one plain
+command: nothing appended or prepended (no `;`, `&&`, `||`, pipes, redirections, `echo`, `cd` or environment
+assignments); the tool result already shows the exit code. A denied call is a stop.
 
 ## Stop
 
-Stop at once, without retrying with other arguments, when:
-
-- a tool call is denied;
-- `run.sh file` exits 2 with `LOCK_HELD` (another run holds the profile). Never delete a lock or its holder
-  file.
+Stop at once when a tool call is denied (reading or writing outside the files above is denied).
 
 ## Never
 
-Call Jira, jira-cli, curl or any Jira API; edit, transition or reassign a ticket; run `run`, `resume`, `hand`,
-`hand-resume`, `known`, `approve`, `outcome add`, `handoff` or any `schedule` verb; record an approval for
-the owner; edit any file other than the ticket files listed above; read `cases/*.json` or anything under
-`hand/secrets/`; never print a password, token or other secret; start another agent CLI or any script
-other than `run.sh`. Skip the telemetry step of SKILL.md (scheduled sessions do not run it).
+Call Jira, jira-cli, curl or any Jira API; edit, transition or reassign a ticket; run any command or script;
+record an approval for the owner; edit any file other than the ticket files listed above; read `cases/*.json`,
+anything under `hand/secrets/` or any `.env` file; never print a password, token or other secret; start another
+agent CLI. Skip the telemetry step of SKILL.md (scheduled sessions do not run it).
 
 ## Reply
 
 End your reply with exactly one line:
-`SCHEDULED-RESULT: filed=<n> linked=<n> failed=<n>` (the `status` of each `run.sh file` JSON line), or
+`SCHEDULED-RESULT: tickets-written=<n> skipped=<n>` (the ticket files you wrote and the cases you left), or
 `SCHEDULED-STOP: <the reason in a few words>` when you stopped early.

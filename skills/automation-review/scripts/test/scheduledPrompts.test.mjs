@@ -29,12 +29,13 @@ describe('scheduled session prompts', () => {
   describe('session-c.md (the approved tickets)', () => {
     const text = prompt('session-c.md')
 
-    it('names the session, the ready cases placeholder and the exact verb', () => {
+    it('names the session and the ready cases; the scheduler, not the agent, runs run.sh file', () => {
       expect(text).toContain('(session C, the approved tickets)')
       expect(text).toContain('{{READY}}')
       expect(text).toContain('{{PROFILE}}')
       expect(text).toContain('{{DATA_ROOT}}')
-      expect(text).toContain('`run.sh file`')
+      expect(text).toMatch(/the scheduler itself runs the deterministic verb\s+`run\.sh file`/)
+      expect(text).toMatch(/no\s+shell and no command to run/)
     })
 
     it('the ticket file: exactly the seven fields, the content rules', () => {
@@ -52,13 +53,13 @@ describe('scheduled session prompts', () => {
     })
 
     it('never calls jira-cli itself, never prints secrets, a failed case does not stop the others', () => {
-      expect(text).toMatch(/never call Jira, jira-cli/i)
+      expect(text).toMatch(/call Jira, jira-cli/i)
       expect(text).toMatch(/never print a password/i)
       expect(text).toMatch(/go on with the next case/i)
     })
 
     it('ends with one result line', () => {
-      expect(text).toContain('SCHEDULED-RESULT: filed=<n> linked=<n> failed=<n>')
+      expect(text).toContain('SCHEDULED-RESULT: tickets-written=<n> skipped=<n>')
       expect(text).toContain('SCHEDULED-STOP:')
     })
   })
@@ -68,11 +69,12 @@ describe('scheduled session prompts', () => {
   describe('session-d.md (one approved script fix)', () => {
     const text = prompt('session-d.md')
 
-    it('names the session, the case placeholders and each approved-draft verb with the mode flag', () => {
+    it('names the session and the case\'s files; the agent runs no command, the scheduler runs the verbs', () => {
       expect(text).toContain('(session D, one approved script fix)')
-      for (const key of ['PROFILE', 'DATA_ROOT', 'CASE_ID', 'RUN_DIR', 'FIX_DIR', 'PLAN', 'WORKTREE', 'BRANCH', 'BASE', 'WEB_DOSSIER', 'CI', 'JOB', 'APPROVED_AT']) expect(text).toContain(`{{${key}}}`)
-      for (const verb of ['worktree', 'validate', 'candidate', 'local-run', 'publish']) expect(text).toContain(`run.sh ${verb} --mode approved-draft`)
-      expect(text).toContain('run.sh fix-record')
+      for (const key of ['PROFILE', 'DATA_ROOT', 'CASE_ID', 'RUN_DIR', 'FIX_DIR', 'PLAN', 'WORKTREE', 'BRANCH', 'JOB', 'APPROVED_AT', 'PUBLIC_CASE', 'CONSOLE', 'FIX_PACKET']) expect(text).toContain(`{{${key}}}`)
+      expect(text).toMatch(/no\s+shell and no command to run/)
+      expect(text).toMatch(/the scheduler runs\s+the deterministic verbs itself/)
+      expect(text).not.toMatch(/bash skills\//)
     })
 
     it('locator and interaction-step changes only; assertion and flagged changes are proposals', () => {
@@ -82,21 +84,15 @@ describe('scheduled session prompts', () => {
       expect(text).toMatch(/never add an `assertion_changes` entry/i)
     })
 
-    it('records every ending: draft-pr, proposal-only or failed', () => {
-      expect(text).toContain('--status proposal-only')
-      expect(text).toContain('--status failed')
-      expect(text).toContain('--pr <PR URL>')
-    })
-
-    it('never git, gh, a Jenkins trigger, a merge or a ready-for-review; never another case', () => {
-      expect(text).toMatch(/never run git, gh/i)
+    it('never git, gh, Jenkins, npm, a merge or a ready-for-review; one case only', () => {
+      expect(text).toMatch(/never run git, gh, curl, Jenkins, npm/i)
       expect(text).toMatch(/never merge/i)
       expect(text).toMatch(/ready for review/i)
-      expect(text).toMatch(/one case/i)
+      expect(text).toMatch(/this one case only/i)
     })
 
     it('ends with one result line', () => {
-      expect(text).toContain('SCHEDULED-RESULT: fix=<draft-pr|proposal-only|failed>')
+      expect(text).toContain('SCHEDULED-RESULT: fix=<planned|proposals-only>')
       expect(text).toContain('SCHEDULED-STOP:')
     })
   })

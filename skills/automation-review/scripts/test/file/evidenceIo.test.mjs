@@ -30,7 +30,7 @@ describe('readEvidence', () => {
   it('REPRO.md, its summary line and the attempt screenshots in attempt order', async () => {
     mkdirSync(join(dir, 'hand', 'x'), { recursive: true })
     writeFileSync(join(dir, 'hand', 'x', 'REPRO.md'), '1. Open\nActual: broken\n')
-    for (const n of ['attempt-10.png', 'attempt-2.png', 'attempt-1.json', 'other.png']) writeFileSync(join(dir, 'hand', 'x', n), '')
+    for (const n of ['attempt-10.png', 'attempt-2.png', 'attempt-1.json', 'other.png']) writeFileSync(join(dir, 'hand', 'x', n), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
     expect(await readEvidence(dir, 'hand/x/REPRO.md')).toEqual({ repro: 'hand/x/REPRO.md', shots: ['hand/x/attempt-2.png', 'hand/x/attempt-10.png'], summary: 'Actual: broken' })
   })
 

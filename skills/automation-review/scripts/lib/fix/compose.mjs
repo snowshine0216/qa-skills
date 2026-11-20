@@ -1,6 +1,5 @@
 // What `run.sh fix-record` checks and records (SPEC-actions F5), pure:
 //   prUrlErrors     the PR is https://github.com/<owner>/web-dossier/pull/<n> (no other host, repo or page)
-//   fixBranchOf     the only branch session D pushes for a case: areview/<profile>/<tc>
 //   planFacts       the spec paths and the proposals of the qa-wdio-fix-jobs fix plan (work/fix_plan.json)
 //   fixOpenedEvent  the fix-opened Outcome: settles the case acted on (Clarified in F3), draft: true
 //   fixSessionRef   source.ref: the agent session that ran the verb, else 'run.sh fix-record'
@@ -14,8 +13,6 @@ const text = (v) => typeof v === 'string' && v.trim() !== ''
 export const prUrlErrors = (url) => (WEB_DOSSIER_PR.test(String(url ?? ''))
   ? []
   : [`--pr must be a draft pull request URL https://github.com/<owner>/web-dossier/pull/<n> (got ${JSON.stringify(url)})`])
-
-export const fixBranchOf = (profileId, kase) => `areview/${profileId}/${kase.tcId}`
 
 const isProposal = (p) => p !== null && typeof p === 'object' && text(p.kind) && text(p.summary) && (p.flag === undefined || text(p.flag))
 

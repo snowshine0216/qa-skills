@@ -5,7 +5,7 @@ const CASE = 'reporteditor:2026-11-18:wdio-jenkins:J:TC1'
 
 describe('parseFileArgs (run.sh file --run <dir> --case <caseId>)', () => {
   it('reads --run and --case', () => {
-    expect(parseFileArgs(['--run', '/r', '--case', CASE])).toEqual({ ok: true, args: { run: '/r', case: CASE } })
+    expect(parseFileArgs(['--run', '/r', '--case', CASE])).toEqual({ ok: true, args: { run: '/r', case: CASE, status: null, reason: null } })
   })
 
   it.each([
@@ -18,6 +18,6 @@ describe('parseFileArgs (run.sh file --run <dir> --case <caseId>)', () => {
   })
 
   it('has a usage line', () => {
-    expect(FILE_USAGE).toBe('run.sh file --run <run folder> --case <caseId>')
+    expect(FILE_USAGE).toBe('run.sh file --run <run folder> --case <caseId> [--status failed --reason "<words>"]')
   })
 })

@@ -2,12 +2,13 @@
 // found FAIL PRODUCT and whose ticket the owner approved, with a fake jira / curl first on PATH (the real
 // jira-cli wrappers run; Jira is never reached).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
 import { approveCommand } from '../../lib/cli/approve.mjs'
 import { fileCommand } from '../../lib/cli/file.mjs'
+import { parseFileArgs } from '../../lib/cli/fileArgs.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
@@ -161,6 +162,24 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
   })
 })
 
+// Security audit C: only real PNGs inside the case's hand/<slug>/ folder are attached.
+describe('attachments: real PNGs inside the derived hand folder only', () => {
+  it('attack: a non-PNG attempt file and a symlink out of the folder are not attached', async () => {
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+    writeFileSync(join(dir, 'hand', PROD_SLUG, 'attempt-2.png'), 'not a png')
+    rmSync(join(dir, 'hand', PROD_SLUG, 'attempt-3.png'))
+    symlinkSync(join(root, 'secret.png'), join(dir, 'hand', PROD_SLUG, 'attempt-3.png'))
+    writeFileSync(join(root, 'secret.png'), PNG)
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed' })
+    const attach = fakeCalls(fake).find((c) => c.argv[0] === 'curl')
+    const files = attach.argv.filter((a) => a.startsWith('file=@'))
+    expect(files).toHaveLength(1)
+    expect(files[0]).toContain(join(dir, 'hand', PROD_SLUG, 'attempt-1.png'))
+  })
+})
+
 describe('approved, an open ticket names the TC → one comment → linked', () => {
   beforeEach(async () => {
     expect(await approveJira()).toMatchObject({ exitCode: 0 })
@@ -234,6 +253,18 @@ describe('the ticket text is checked before Jira is touched', () => {
     expect(fakeCalls(fake)).toEqual([])
   })
 
+  // Security audit C: a credential never leaves in a ticket or a comment.
+  it.each([
+    ['a token shape', { description: 'Logged in with ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123 and opened it.' }, {}, 'description: holds an Atlassian API token', 'ATATT3xFfGF0'],
+    ['a token variable\'s value', { comment: 'token jira-env-token-31415 seen' }, { JIRA_API_TOKEN: 'jira-env-token-31415' }, 'comment: holds a secret value', 'jira-env-token-31415'],
+  ])('attack: %s in the ticket is refused, named, never echoed', async (_, over, env, error, secret) => {
+    writeTicket(over)
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss', ...env })
+    expect(out).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', errors: [error] })
+    expect(JSON.stringify(out)).not.toContain(secret)
+    expect(fakeCalls(fake)).toEqual([])
+  })
+
   it('no ticket file → FILE_FAILED (the agent writes it first)', async () => {
     expect(await file({})).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', status: 'failed' })
     expect(readJson(resultFile()).reason).toContain('.ticket.json')
@@ -262,5 +293,31 @@ describe('refusals: nothing is attempted, no result file', () => {
     expect(await fileCommand(['--run', join(root, 'nope'), '--case', PROD], deps())).toMatchObject({ exitCode: 1, error: 'NOT_A_RUN' })
     expect(await fileCommand(['--run', dir, '--case', 'reporteditor:2026-11-01:wdio-jenkins:Menubar:TC85654'], deps())).toMatchObject({ exitCode: 1, error: 'CASE_NOT_IN_RUN' })
     expect(await fileCommand(['--run', dir, '--case', `${RUN}:wdio-jenkins:Menubar:TC0`], deps())).toMatchObject({ exitCode: 1, error: 'CASE_NOT_FOUND' })
+  })
+
+  it('attack: under a scheduled session, any case other than the session case is refused (AUTOMATION_REVIEW_SESSION_CASE)', async () => {
+    await approveJira()
+    writeTicket()
+    expect(await file({ AUTOMATION_REVIEW_SESSION_CASE: `${RUN}:wdio-jenkins:Menubar:TC1` })).toMatchObject({ exitCode: 1, error: 'SESSION_CASE' })
+    expect(jiraVerbs()).toEqual([])
+    expect(existsSync(resultFile())).toBe(false)
+  })
+})
+
+// The scheduler records a session that ended without a result (SPEC-actions "Clarified in F5"): result file only.
+describe('run.sh file --status failed --reason', () => {
+  it('writes the failed result, calls no Jira, needs the approved state', async () => {
+    expect(await fileCommand(['--run', dir, '--case', PROD, '--status', 'failed', '--reason', 'session ended without a result (exit 1)'], deps())).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED' })
+    await approveJira()
+    const out = await fileCommand(['--run', dir, '--case', PROD, '--status', 'failed', '--reason', 'session ended without a result (exit 1)'], deps())
+    expect(out).toMatchObject({ exitCode: 0, status: 'failed', reason: 'session ended without a result (exit 1)' })
+    expect(readJson(resultFile())).toEqual({ status: 'failed', reason: 'session ended without a result (exit 1)', at: '2026-11-19T07:00:00Z' })
+    expect(jiraVerbs()).toEqual([])
+    expect(rowOf('TC85654')).toContain('ticket: failed')
+  })
+
+  it('usage: --status takes failed only and needs --reason', () => {
+    expect(parseFileArgs(['--run', '/r', '--case', PROD, '--status', 'filed', '--reason', 'x'])).toMatchObject({ ok: false })
+    expect(parseFileArgs(['--run', '/r', '--case', PROD, '--status', 'failed'])).toMatchObject({ ok: false })
   })
 })

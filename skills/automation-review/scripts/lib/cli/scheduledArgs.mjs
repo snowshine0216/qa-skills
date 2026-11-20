@@ -6,8 +6,12 @@
 //   log --profile <p> --session A|B|C|D|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
 //       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>] [--trigger grok-bot|terminal]
 //   field <dot.path>...           (JSON on stdin)
+//   prepare-fix --profile <p> --case <caseId>                                   (before session D: the worktree)
+//   finish-fix --profile <p> --case <caseId> --started-at <iso> --session-exit <n|timeout>   (after session D)
+//   settle-fix --profile <p> --case <caseId> --started-at <iso> --reason <words>  (after a killed fix chain)
+//   finish-file --profile <p> --due <due.json> --started-at <iso> --session-exit <n|timeout>  (after session C)
 
-const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--case', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id', '--trigger'])
+const VALUES = Object.freeze(['--profile', '--session', '--open-run', '--run-dir', '--case', '--due', '--session-exit', '--started-at', '--ended-at', '--exit-code', '--reason', '--before-run-id', '--open-run-id', '--trigger'])
 export const TRIGGERS = Object.freeze(['grok-bot', 'terminal'])
 const SWITCHES = Object.freeze(['--skip'])
 const camel = (flag) => flag.slice(2).replace(/-([a-z])/g, (_, c) => c.toUpperCase())
@@ -44,13 +48,24 @@ const logErrors = (v) => [
   ...(v.trigger !== undefined && !TRIGGERS.includes(v.trigger) ? [`--trigger must be ${TRIGGERS.join(' or ')}`] : []),
 ]
 
+const SESSION_EXIT = /^(?:-?\d+|timeout)$/
+const exitErrors = (v) => (v.sessionExit !== undefined && !SESSION_EXIT.test(v.sessionExit) ? ['--session-exit must be an exit code or timeout'] : [])
+
+const CHAIN_VERBS = Object.freeze({
+  'prepare-fix': (v) => need(v, ['profile', 'case']),
+  'finish-fix': (v) => [...need(v, ['profile', 'case', 'startedAt', 'sessionExit']), ...exitErrors(v)],
+  'settle-fix': (v) => need(v, ['profile', 'case', 'startedAt', 'reason']),
+  'finish-file': (v) => [...need(v, ['profile', 'due', 'startedAt', 'sessionExit']), ...exitErrors(v)],
+})
+const VERB_ERRORS = Object.freeze({ session: sessionErrors, log: logErrors, ...CHAIN_VERBS })
+
 /** @returns {{ ok: true, verb, args } | { ok: false, errors: string[] }} */
 export const parseScheduledArgs = (argv) => {
   const [verb, ...rest] = argv
   if (verb === 'field') return rest.length > 0 ? { ok: true, verb, args: { paths: rest } } : { ok: false, errors: ['field needs at least one dot path'] }
-  if (verb !== 'session' && verb !== 'log') return { ok: false, errors: [`unknown verb ${verb ?? '(none)'}: session, log or field`] }
+  if (!Object.hasOwn(VERB_ERRORS, verb ?? '')) return { ok: false, errors: [`unknown verb ${verb ?? '(none)'}: session, log, field, ${Object.keys(CHAIN_VERBS).join(', ')}`] }
   const s = walk(rest, { values: {}, errors: [] })
-  const errors = [...s.errors, ...(verb === 'session' ? sessionErrors(s.values) : logErrors(s.values))]
+  const errors = [...s.errors, ...VERB_ERRORS[verb](s.values)]
   if (errors.length > 0) return { ok: false, errors }
   const args = verb === 'log' ? { ...s.values, exitCode: exitCodeOf(s.values.exitCode), skip: s.values.skip === true, trigger: s.values.trigger ?? 'terminal' } : s.values
   return { ok: true, verb, args }

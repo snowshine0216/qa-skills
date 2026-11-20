@@ -6,6 +6,7 @@
 // (hand/outputs.mjs handSecretValues), long ones anywhere and short ones as a whole token (hand/scrub.mjs).
 // Errors name the field only, never the value.
 import { scrubHand } from '../hand/scrub.mjs'
+import { tokenFindings } from '../../../../../lib/tokenFindings.mjs'
 
 export const TICKET_FIELDS = Object.freeze(['summary', 'description', 'steps', 'expected', 'actual', 'environment', 'comment'])
 export const SUMMARY_MAX = 255
@@ -25,7 +26,8 @@ export const textErrors = (path, text, secrets) => {
   if (PLACEHOLDERS.some((p) => p.test(text))) return [`${path}: contains a template placeholder`]
   if (PASSWORD.test(text)) return [`${path}: writes a password`]
   if (LOCAL_PATH.test(text)) return [`${path}: holds a local file path`]
-  return holdsSecret(text, secrets) ? [`${path}: holds a secret value`] : []
+  if (holdsSecret(text, secrets)) return [`${path}: holds a secret value`]
+  return tokenFindings(text).map((kind) => `${path}: holds ${kind}`)
 }
 
 const summaryErrors = (summary) => {

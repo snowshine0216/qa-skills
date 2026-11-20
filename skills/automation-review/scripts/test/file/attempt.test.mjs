@@ -28,7 +28,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'ar-attempt-'))
   mkdirSync(join(dir, 'hand', 'x'), { recursive: true })
   writeFileSync(join(dir, 'hand', 'x', 'REPRO.md'), 'Actual: A\n')
-  writeFileSync(join(dir, 'hand', 'x', 'attempt-1.png'), '')
+  writeFileSync(join(dir, 'hand', 'x', 'attempt-1.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))
   mkdirSync(join(dir, 'handoff', 'jira'), { recursive: true })
   writeFileSync(join(dir, ticketPath(CASE)), JSON.stringify(TICKET))
 })

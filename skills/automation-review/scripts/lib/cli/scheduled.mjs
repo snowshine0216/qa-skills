@@ -1,7 +1,7 @@
 // The scheduled.sh helper (T24, ADR 0054). scheduled.sh is the only place that starts the agent
 // CLI; everything it needs computed lives here, in node, behind three verbs:
-//   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b,c,d}.md) and the
-//            session's tool rules, NUL-separated: model \0 prompt \0 rule \0 rule \0 …; session C's prompt
+//   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b,c,d}.md), the session's allow
+//            rules and (C, D) its deny rules, NUL-separated: model \0 prompt \0 <n allow> \0 allow… \0 deny…; C's prompt
 //            lists the ready cases (schedule due fileReady, SPEC-actions F4) with their exact commands;
 //            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5)
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
@@ -14,7 +14,6 @@
 //   field    dot-path values of the JSON on stdin, NUL-separated (for bash, which has no JSON parser)
 // I/O edge: the profile, the prompts, the settings file, run.json files, the schedule log.
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
@@ -25,13 +24,17 @@ import { logSlot } from '../schedule/gateRuns.mjs'
 import { profileDefaults } from '../schedule/scheduleView.mjs'
 import { appendFireLine, appendScheduleLine, readScheduleLines } from '../schedule/scheduleLogIo.mjs'
 import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../schedule/sessionPlan.mjs'
-import { sessionTools } from '../schedule/sessionTools.mjs'
+import { sessionDenyRules, sessionTools } from '../schedule/sessionTools.mjs'
 import { parseScheduledArgs } from './scheduledArgs.mjs'
 import { fileReadyFor } from '../file/readyIo.mjs'
 import { readyBlock } from '../file/readyPrompt.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
+import { readCaseFile } from './knownCase.mjs'
+import { CHAIN_VERBS } from './scheduledChain.mjs'
 import { profileRunFacts } from './scheduleDue.mjs'
+import { runFolderOf } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { readJsonOrNull } from '../runstate/runFiles.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const PROMPTS_DIR = join(HERE, '..', '..', '..', 'scheduled', 'prompts')
@@ -57,7 +60,8 @@ const nul = (values) => values.map((v) => `${v}\0`).join('')
 // Session D's one case must be in fixReady now (approved, approved-draft profile, within the cap): else no session.
 const fixVars = async (d, a, profile, dataRoot) => {
   const entry = (await fixReadyFor({ dataRoot, profile, now: d.now() })).find((e) => e.caseId === a.case)
-  return entry ? fixSessionVars({ entry, profile, dataRoot, home: d.env.HOME || homedir() }) : null
+  const found = entry ? await readCaseFile(dataRoot, entry.caseId) : null
+  return found?.ok ? fixSessionVars({ entry, profileId: profile.id, dataRoot, build: found.kase.build?.number }) : null
 }
 
 const sessionVars = async (d, a, profile, dataRoot) => {
@@ -75,7 +79,8 @@ const session = async (d, a, dataRoot) => {
   if (own === null) return fail(d, [`${a.case} is not in fixReady (not approved, not approved-draft, or past the cap)`])
   const vars = { PROFILE: a.profile, DATA_ROOT: dataRoot, ...own }
   const prompt = renderPrompt(template, vars)
-  d.write(nul([loaded.profile.schedule.model, prompt, ...sessionTools(loaded.profile, a.session, dataRoot)]))
+  const allow = sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR })
+  d.write(nul([loaded.profile.schedule.model, prompt, String(allow.length), ...allow, ...sessionDenyRules(a.session, dataRoot)]))
   return 0
 }
 
@@ -84,10 +89,12 @@ const settingsOf = async (dataRoot, profile) => {
   return latestSettings(read.ok ? read.lines : [], profile.id, profileDefaults(profile))
 }
 
-// Sessions C and D work on earlier runs and leave their state: the line names the (first) ready case's run.
+// Sessions C and D work on earlier runs and leave their state: the line names the (first) ready case's run, read
+// from its own folder (any age within the window, not only the newest runs).
 const fileOutcome = async (a, dataRoot) => {
-  const run = (await profileRunFacts(dataRoot, a.profile)).find((f) => f.runId === a.openRunId)
-  return run ? { outcome: { runId: run.runId, state: run.state }, runDir: run.runDir } : { outcome: sessionOutcome({ after: null }), runDir: null }
+  const runDir = runFolderOf(dataRoot, a.openRunId)
+  const run = runDir && a.openRunId.startsWith(`${a.profile}:`) ? await readJsonOrNull(join(runDir, 'run.json')) : null
+  return run?.runId === a.openRunId ? { outcome: { runId: run.runId, state: run.state }, runDir } : { outcome: sessionOutcome({ after: null }), runDir: null }
 }
 
 // The run the session worked on ({ runId, state, reason? }) and its folder (for session B), or none.
@@ -129,7 +136,7 @@ const field = async (d, a) => {
   }
 }
 
-const VERBS = Object.freeze({ session, log, field })
+const VERBS = Object.freeze({ session, log, field, ...CHAIN_VERBS })
 
 export const scheduledMain = async (argv, deps = {}) => {
   const d = defaults(deps)

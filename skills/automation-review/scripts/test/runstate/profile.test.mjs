@@ -51,42 +51,26 @@ describe('committed profiles', () => {
     expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s gives session C (file) exactly its four rules (SPEC-actions F4)', (id) => {
+  // SPEC-actions "Clarified in F5" (agent writes, scheduler acts): session C reads its profile's runs and the skill,
+  // and writes ticket files only; no Bash at all (run.sh file runs from scheduled.sh after the session).
+  it.each(['afternoon', 'reporteditor'])('%s gives session C (file) read and ticket-write rules only', (id) => {
     expect(load(id).schedule.tools.file).toEqual([
-      'Read',
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/jira/**)`,
-      'Bash(bash skills/automation-review/scripts/run.sh file *)',
-      'Bash(bash skills/automation-review/scripts/run.sh status *)',
+      `Read(/{dataRoot}/output/automation-review/${id}/**)`,
+      'Read(./skills/automation-review/**)',
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/jira/*.ticket.json)`,
     ])
   })
 
-  // SPEC-actions F5 / ADR 0055: session D edits only the fix worktree and, under the run's handoff/fix/<slug>/, the
-  // context/ evidence, the plan and the PR prose (never the scan, the local-run verdict or a result file), runs the
-  // qa-wdio-fix-jobs verbs only with --mode approved-draft, and holds no git, no gh and no Jenkins trigger
-  // (publish pushes, triggers and opens the draft PR in code).
-  it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) exactly its rules (SPEC-actions F5)', (id) => {
+  // Session D reads its case's run, its worktree and the skills, and edits only the worktree's specs and page objects
+  // plus, under the fix folder, context/, the plan and PR.md; the placeholders name its own case (sessionTools).
+  it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) read and edit rules only, per case', (id) => {
     const tools = load(id).schedule.tools.fix
     expect(tools).toEqual([
-      'Read', 'Glob', 'Grep',
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/context/**)`,
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/fix_plan.md)`,
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/fix_plan.json)`,
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/PR.md)`,
-      `Edit(/{dataRoot}/output/automation-review/fix-worktrees/${id}/**)`,
-      'Bash(bash skills/automation-review/scripts/run.sh show *)',
-      'Bash(bash skills/automation-review/scripts/run.sh status *)',
-      'Bash(bash skills/automation-review/scripts/run.sh fix-record *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh extract *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree --mode approved-draft *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh validate --mode approved-draft *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft *)',
-      'Bash(bash skills/qa-wdio-fix-jobs/scripts/run.sh publish --mode approved-draft *)',
-      'Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci job *)',
-      'Bash(node skills/jenkins/scripts/jenkins.mjs --ci web_dossier_ci console *)',
+      'Read(/{runDir}/**)', 'Read(/{worktree}/**)', 'Read(./skills/qa-wdio-fix-jobs/**)', 'Read(./skills/automation-review/**)',
+      'Edit(/{worktree}/tests/wdio/specs/**)', 'Edit(/{worktree}/tests/wdio/pageObjects/**)',
+      'Edit(/{fixDir}/context/**)', 'Edit(/{fixDir}/work/fix_plan.md)', 'Edit(/{fixDir}/work/fix_plan.json)', 'Edit(/{fixDir}/work/PR.md)',
     ])
-    expect(tools.some((t) => /\b(git|gh|curl)\b|jenkins\.mjs[^)]* build/.test(t))).toBe(false)
+    expect([...tools, ...load(id).schedule.tools.file].some((t) => t.startsWith('Bash'))).toBe(false)
   })
 })
 

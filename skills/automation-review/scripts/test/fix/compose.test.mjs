@@ -1,7 +1,7 @@
 // What `run.sh fix-record` checks and records (SPEC-actions F5), pure.
 import { describe, expect, it } from 'vitest'
 import { validateOutcome } from '../../../../../lib/qa-review/index.mjs'
-import { fixBranchOf, fixOpenedEvent, fixSessionRef, planFacts, prUrlErrors } from '../../lib/fix/compose.mjs'
+import { fixOpenedEvent, fixSessionRef, planFacts, prUrlErrors } from '../../lib/fix/compose.mjs'
 
 const PR = 'https://github.com/mstr-kiai/web-dossier/pull/567'
 const kase = { caseId: 'afternoon:2026-11-19:wdio-jenkins:Menubar:TC85654', caseKey: 'wdio-jenkins:Menubar:TC85654', tcId: 'TC85654' }
@@ -13,12 +13,6 @@ describe('prUrlErrors', () => {
 
   it.each(['https://github.example.com/mstr-kiai/web-dossier/pull/1', 'https://github.com/mstr-kiai/qa-skills/pull/1', 'http://github.com/mstr-kiai/web-dossier/pull/1', 'https://github.com/mstr-kiai/web-dossier/issues/1', 'web-dossier#1'])('refuses %s', (url) => {
     expect(prUrlErrors(url)).toEqual([expect.stringMatching(/github\.com\/<owner>\/web-dossier\/pull\/<n>/)])
-  })
-})
-
-describe('fixBranchOf', () => {
-  it('is areview/<profile>/<tc>', () => {
-    expect(fixBranchOf('afternoon', kase)).toBe('areview/afternoon/TC85654')
   })
 })
 
