@@ -51,6 +51,10 @@ describe('ticketErrors (handoff/jira/<slug>.ticket.json)', () => {
     expect(ticketErrors(ticket({ environment: text }), [])).toEqual(['environment: writes a password'])
   })
 
+  it.each(['/Users/qa/output/run/hand/x.png', 'see /home/qa/x', 'in /tmp/x', 'C:\\Users\\qa\\x'])('refuses a local file path (%s)', (text) => {
+    expect(ticketErrors(ticket({ actual: text }), [])).toEqual(['actual: holds a local file path'])
+  })
+
   it('refuses a secret value, long anywhere and short as a whole token, without echoing it', () => {
     const long = ticketErrors(ticket({ description: 'logged in with Sup3rSecret!' }), ['Sup3rSecret!'])
     expect(long).toEqual(['description: holds a secret value'])

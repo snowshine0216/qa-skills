@@ -167,7 +167,7 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   accepts, so a case already commented on (for this run or a later run carrying the call) is never commented on again.
 - **Ticket checks.** Every field is non-empty text; `summary` is one line of at most 255 characters. Refused anywhere in
   the ticket and in the composed comment / description: an angle-bracket placeholder, TODO / TBD / FIXME, a double-brace
-  token, a written password (`password:`, `pwd=` …) and any secret value of the case file or of a reachable
+  token, a written password (`password:`, `pwd=` …), a local file path (`/Users/…`, `/tmp/…`, jira-cli's denylist) and any secret value of the case file or of a reachable
   `hand/secrets/` file (the hand scrub rules: long values anywhere, short ones as a whole token). Errors name the field,
   never the value.
 - **Search.** JQL `project = "<project>" AND statusCategory != Done AND (summary ~ "\"<tc>\"" OR description ~ "\"<tc>\"")`
