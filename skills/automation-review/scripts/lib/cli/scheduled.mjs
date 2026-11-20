@@ -3,8 +3,10 @@
 //   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b}.md) and the
 //            session's tool rules, NUL-separated: model \0 prompt \0 rule \0 rule \0 …
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
-//            the session worked on and the state it left it at, read from the profile's runs),
-//            validated before it is appended; prints { exitCode, line, path, runDir }
+//            the session worked on and the state it left it at, read from the profile's runs; trigger),
+//            validated before it is appended; a not-due skip (and a repeated disabled skip of a logged
+//            slot) goes to the profile's quiet fire log instead (SPEC-scheduler F2); prints
+//            { exitCode, line, path, runDir }
 //   field    dot-path values of the JSON on stdin, NUL-separated (for bash, which has no JSON parser)
 // I/O edge: the profile, the prompts, the settings file, run.json files, the schedule log.
 import { readFile } from 'node:fs/promises'
@@ -16,8 +18,8 @@ import { readSettingsLines } from '../../../../../lib/schedule/settingsIo.mjs'
 import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { logSlot } from '../schedule/gateRuns.mjs'
 import { profileDefaults } from '../schedule/scheduleView.mjs'
-import { appendScheduleLine } from '../schedule/scheduleLogIo.mjs'
-import { pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../schedule/sessionPlan.mjs'
+import { appendFireLine, appendScheduleLine, readScheduleLines } from '../schedule/scheduleLogIo.mjs'
+import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../schedule/sessionPlan.mjs'
 import { sessionTools } from '../schedule/sessionTools.mjs'
 import { parseScheduledArgs } from './scheduledArgs.mjs'
 import { profileRunFacts } from './scheduleDue.mjs'
@@ -75,9 +77,10 @@ const log = async (d, a, dataRoot) => {
   const { outcome, runDir } = await outcomeOf(a, dataRoot)
   const line = scheduleLine({
     slot, profile: a.profile, session: a.session === 'none' ? null : a.session, startedAt: a.startedAt, endedAt: a.endedAt,
-    exitCode: a.exitCode, ...outcome, reason: a.reason ?? outcome.reason,
+    exitCode: a.exitCode, ...outcome, reason: a.reason ?? outcome.reason, trigger: a.trigger,
   })
-  const written = await appendScheduleLine(dataRoot, line)
+  const quiet = lineDestination(line, a.skip ? await readScheduleLines(dataRoot) : []) === 'fires'
+  const written = await (quiet ? appendFireLine : appendScheduleLine)(dataRoot, line)
   if (!written.ok) {
     d.write(`${JSON.stringify({ exitCode: 1, error: 'INVALID_SCHEDULE_LINE', errors: written.errors, line })}\n`)
     return 1

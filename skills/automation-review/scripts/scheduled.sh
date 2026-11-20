@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # automation-review scheduled launcher (T24, ADR 0054; SPEC-scheduler "Headless sessions").
 #
-#   scheduled.sh <profile> [--force]
+#   scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]
 #
-# The LaunchAgent of <profile> runs this script daily (run.sh schedule install). It is the ONLY place in
+# The automation-review Grok bot runs this script hourly per profile with --trigger grok-bot
+# (skills/automation-review/scheduled/grok-bot.md; SPEC-scheduler F2, ADR 0054 amendment); the weekday
+# slots come from the due gate. A run from a terminal is --trigger terminal (the default). It is the ONLY place in
 # the repository that starts the agent CLI (lib/tests/agentLauncherPin.test.mjs pins that), and it
 # starts it only as the TOP-LEVEL orchestrator session, never as a stand-in for a subagent: the
 # session dispatches subagents itself through the Agent tool, and the skill's scripts still only write
@@ -11,16 +13,20 @@
 # skip (exit 2, never a fallback to anything else); the model and the tool allow-list come from the
 # profile (schedule.model, schedule.tools) and are passed as flags.
 #
-# Steps: refuse inside an agent session → per-profile lock → gate (run.sh schedule due) → binary check
+# Steps: refuse inside an agent session (with --trigger grok-bot, GROK_SESSION_ID alone is accepted: the
+# Grok fire is a trigger that runs this one command, not an orchestrator; every GROK_* variable is then
+# removed before anything else starts) → per-profile lock → gate (run.sh schedule due) → binary check
 # → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
 # when A left the run at handed-off; 120 min) → one schedule-log line per session or skip. A run of the
-# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only.
+# slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only. Every line
+# carries the trigger; a not-due skip goes to the profile's quiet fire log (logs/sessions/<profile>-fires.jsonl),
+# not to schedule-log.jsonl, so hourly fires do not bury the slot lines.
 # Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
 #
 # Exit: 0 chain finished or a normal skip (not-due, disabled, lock held); 1 usage, gate error, or a
 # session that failed or stopped short; 2 environment (no node, no claude binary, inside an agent
 # session); 124 a session timed out (its process group is killed; the run stays at its last state).
-# Bash 3.2 compatible: launchd runs it with /bin/bash.
+# Bash 3.2 compatible (macOS /bin/bash).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -34,9 +40,11 @@ KILL_GRACE_S=10
 # The session variables of the agent runtimes (lib/run-receipt/session.mjs, plus CLAUDECODE): set means
 # this script was started from inside an agent session, which would make the CLI a nested agent.
 AGENT_SESSION_VARS="CLAUDECODE CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CODEX_SESSION_ID GROK_SESSION_ID"
+# The one variable --trigger grok-bot accepts: the Grok session the hourly fire runs in (SPEC-scheduler F2).
+GROK_TRIGGER_VAR="GROK_SESSION_ID"
 
 usage() {
-  printf 'usage: scheduled.sh <profile> [--force]\n%s\n' "$1" >&2
+  printf 'usage: scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]\n%s\n' "$1" >&2
   exit 1
 }
 
@@ -44,11 +52,17 @@ PROFILE="${1:-}"
 [ -n "${PROFILE}" ] || usage "a profile is required"
 shift
 FORCE=""
-for arg in "$@"; do
-  case "${arg}" in
+TRIGGER="terminal"
+while [ $# -gt 0 ]; do
+  case "$1" in
     --force) FORCE="--force" ;;
-    *) usage "unknown argument ${arg}" ;;
+    --trigger)
+      [ $# -ge 2 ] || usage "--trigger needs a value (grok-bot or terminal)"
+      case "$2" in grok-bot | terminal) TRIGGER="$2" ;; *) usage "unknown trigger $2 (grok-bot or terminal)" ;; esac
+      shift ;;
+    *) usage "unknown argument $1" ;;
   esac
+  shift
 done
 case "${PROFILE}" in -* | *[!a-z0-9-]*) usage "not a profile id: ${PROFILE}" ;; esac
 [ -f "${CODE_ROOT}/skills/automation-review/profiles/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
@@ -92,7 +106,7 @@ fields() {
 
 # log_line <scheduled.mjs log args...>: append one validated line; its JSON goes to stdout (out.log).
 log_line() {
-  if ! node "${HELPER}" log --profile "${PROFILE}" "$@" > "${TMP}/log.json"; then LOG_FAILED=1; fi
+  if ! node "${HELPER}" log --profile "${PROFILE}" --trigger "${TRIGGER}" "$@" > "${TMP}/log.json"; then LOG_FAILED=1; fi
   cat "${TMP}/log.json"
 }
 
@@ -103,11 +117,16 @@ skip() { # reason exit-code
 }
 
 for name in ${AGENT_SESSION_VARS}; do
+  if [ "${TRIGGER}" = grok-bot ] && [ "${name}" = "${GROK_TRIGGER_VAR}" ]; then continue; fi
   if [ -n "${!name:-}" ]; then
     echo "scheduled.sh: started from inside an agent session (${name} is set); the scheduler must be the top of the tree (ADR 0054)" >&2
     skip inside-agent-session 2
   fi
 done
+
+# No GROK_* variable reaches the claude child (or anything else started from here), so the Claude session
+# does not look nested to whatever reads them (run receipts, the CLI's own guard).
+for name in $(env | sed -n 's/^\(GROK_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "${name}"; done
 
 # Single flight per profile: mkdir is atomic; the holder's pid decides whether a lock is stale.
 take_lock() {

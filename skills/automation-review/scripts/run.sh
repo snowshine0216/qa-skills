@@ -77,8 +77,10 @@ AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/rev
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
 Registries: <primary checkout>/output/automation-review/registry/{known-issues.json,approvals.jsonl,outcomes.jsonl}
-Scheduled runs: skills/automation-review/scripts/scheduled.sh <profile> [--force] (the LaunchAgent's program, ADR 0054):
-lock, schedule due, then session A (review, to handed-off) and session B (hand check); registry/schedule-log.jsonl.
+Scheduled runs: skills/automation-review/scripts/scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]
+(fired hourly by the automation-review Grok bot, scheduled/grok-bot.md; ADR 0054 + amendment): lock, schedule due,
+then session A (review, to handed-off) and session B (hand check); registry/schedule-log.jsonl (not-due fires:
+logs/sessions/<profile>-fires.jsonl).
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0

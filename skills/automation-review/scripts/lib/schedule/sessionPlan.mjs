@@ -4,7 +4,11 @@
 //                  a placeholder without a value throws, so a half-filled prompt is never sent
 //   sessionOutcome the run a session worked on and the state it left it at: a run newer than the one
 //                  before the session, or the run it was told to resume; otherwise no run
-//   scheduleLine   one schedule-log.jsonl line (SPEC-scheduler "Clarified in T21"); reason only when given
+//   scheduleLine   one schedule-log.jsonl line (SPEC-scheduler "Clarified in T21"); reason only when given;
+//                  trigger (grok-bot | terminal, SPEC-scheduler F2) is an additive field
+//   lineDestination where a line goes: 'fires' (the profile's quiet fire log) for a not-due gate skip and for
+//                  a repeated disabled skip of a slot already logged, else 'schedule-log' (SPEC-scheduler F2:
+//                  hourly fires must not bury the slot lines areview.on-schedule scores)
 //   pickFields     dot-path values of a JSON value as strings, for the bash launcher
 
 const PLACEHOLDER = /\{\{([A-Z_]+)\}\}/g
@@ -24,10 +28,21 @@ export const sessionOutcome = ({ beforeRunId, openRunId, after }) => {
   return worked ? { runId: after.runId, state: after.state } : { ...NO_RUN }
 }
 
-export const scheduleLine = ({ slot, profile, runId, session, startedAt, endedAt, state, exitCode, reason }) => ({
+export const scheduleLine = ({ slot, profile, runId, session, startedAt, endedAt, state, exitCode, reason, trigger }) => ({
   slot, profile, runId, session, startedAt, endedAt, state, exitCode,
   ...(typeof reason === 'string' && reason !== '' ? { reason } : {}),
+  ...(typeof trigger === 'string' && trigger !== '' ? { trigger } : {}),
 })
+
+const sameSlot = (a, b) => a.profile === b.profile && a.slot === b.slot
+
+/** line: a schedule line; logged: the valid lines already in schedule-log.jsonl. */
+export const lineDestination = (line, logged) => {
+  const gateSkip = line.session === null && line.state === 'skipped'
+  if (gateSkip && line.reason === 'not-due') return 'fires'
+  if (gateSkip && line.reason === 'disabled' && logged.some((l) => sameSlot(l, line))) return 'fires'
+  return 'schedule-log'
+}
 
 const at = (value, path) => path.split('.').reduce((v, key) => (v === null || v === undefined ? undefined : v[key]), value)
 

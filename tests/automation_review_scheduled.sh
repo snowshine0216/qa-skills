@@ -3,10 +3,12 @@
 # place that starts the agent CLI. A FAKE `claude` first on PATH records its argv, cwd and pid and
 # simulates outcomes (FAKE_A / FAKE_B = ok | stop | fail | hang); the real CLI is never reached (every
 # case runs under `env -i` with a PATH holding the fake, node, /usr/bin and /bin only, and the no-binary
-# case first proves that no claude is on its PATH). The launcher runs under /bin/bash (3.2 on macOS, as
-# launchd runs it). Covered: gate skips (not-due, disabled), lock held / stale, no binary → exit 2,
+# case first proves that no claude is on its PATH). The launcher runs under /bin/bash (3.2 on macOS).
+# Covered: gate skips (not-due, disabled), lock held / stale, no binary → exit 2,
 # inside an agent session → exit 2, A ok → B runs, A stop / failure → B skipped, a timeout kills the
 # child's process group, log lines written and valid, model / allowedTools / permission mode exact.
+# F2 (SPEC-scheduler): --trigger grok-bot accepts GROK_SESSION_ID alone (Claude / Codex variables still refuse),
+# the fake claude sees no GROK_* variable, every line carries trigger, not-due fires go to the fire log only.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCRIPT="${ROOT}/skills/automation-review/scripts/scheduled.sh"
@@ -17,12 +19,15 @@ nok() { printf 'FAIL %s\n' "$1"; FAIL=$((FAIL + 1)); }
 check() { if eval "$2"; then ok "$1"; else nok "$1"; fi; }
 
 NODE_BIN="$(command -v node)"
-NODE_DIR="$(dirname "${NODE_BIN}")"
 T="$(mktemp -d)"
 T="$(cd "${T}" && pwd -P)"
 trap 'rm -rf "${T}"' EXIT
 mkdir -p "${T}/fake/bin" "${T}/home"
-SAFE_PATH="${NODE_DIR}:/usr/bin:/bin"
+# node alone (a symlink), not its whole bin directory: an nvm bin can also hold playwright-cli, which would
+# leak into the no-playwright-cli case.
+mkdir -p "${T}/node/bin"
+ln -s "${NODE_BIN}" "${T}/node/bin/node"
+SAFE_PATH="${T}/node/bin:/usr/bin:/bin"
 FAKE_PATH="${T}/fake/bin:${SAFE_PATH}"
 
 cat > "${T}/fake/bin/claude" <<'FAKE'
@@ -32,6 +37,7 @@ mkdir -p "${FAKE_DIR}/calls"
 n=$(( $(ls "${FAKE_DIR}/calls" | grep -c '\.argv$') + 1 ))
 printf '%s\0' "$@" > "${FAKE_DIR}/calls/${n}.argv"
 pwd -P > "${FAKE_DIR}/calls/${n}.cwd"
+env | grep '^GROK_' > "${FAKE_DIR}/calls/${n}.grok"
 case "$2" in *"(session A, the review)"*) s=A ;; *) s=B ;; esac
 echo "${s}" > "${FAKE_DIR}/calls/${n}.session"
 if [ "${s}" = A ]; then mode="${FAKE_A:-ok}"; else mode="${FAKE_B:-ok}"; fi
@@ -92,6 +98,8 @@ sched() { # sched [VAR=value ...] -- <scheduled.sh args>
 
 calls() { ls "${T}/fake/calls" 2>/dev/null | grep -c '\.argv$' | tr -d ' '; }
 log_file() { echo "${DATA}/output/automation-review/registry/schedule-log.jsonl"; }
+fires_file() { echo "${DATA}/output/automation-review/logs/sessions/afternoon-fires.jsonl"; }
+fires_count() { [ -f "$(fires_file)" ] && grep -c . "$(fires_file)" | tr -d ' ' || echo 0; }
 log_count() { [ -f "$(log_file)" ] && grep -c . "$(log_file)" | tr -d ' ' || echo 0; }
 log_field() { # line number, dot path
   sed -n "$1p" "$(log_file)" | "${NODE_BIN}" "${ROOT}/skills/automation-review/scripts/scheduled.mjs" field "$2" | tr -d '\0'
@@ -123,17 +131,19 @@ sched -- nope; rc=$?
 check "unknown profile → exit 1" "[ ${rc} -eq 1 ]"
 check "no log line, no call" "[ $(log_count) -eq 0 ] && [ $(calls) -eq 0 ]"
 
-echo "2. gate: not-due (rendered after the slot) and disabled are logged skips, exit 0"
+echo "2. gate: not-due (rendered after the slot) is a quiet skip (fire log only, F2); disabled is logged once per slot; exit 0"
 fresh notdue
 plant_rendered_now
 sched -- afternoon; rc=$?
 check "not-due → exit 0" "[ ${rc} -eq 0 ]"
-check "one skip line: session null, run null, reason not-due" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 reason)\" = not-due ] && [ \"$(log_field 1 state)\" = skipped ] && [ -z \"$(log_field 1 session)\" ] && [ -z \"$(log_field 1 runId)\" ]"
+check "no schedule-log line for a not-due fire" "[ $(log_count) -eq 0 ]"
+check "one fire-log line under logs/sessions: session null, run null, reason not-due, trigger terminal" "[ $(fires_count) -eq 1 ] && grep -q '\"reason\":\"not-due\"' \"$(fires_file)\" && grep -q '\"session\":null' \"$(fires_file)\" && grep -q '\"trigger\":\"terminal\"' \"$(fires_file)\""
 check "the fake was not called" "[ $(calls) -eq 0 ]"
-check "the line validates" "logs_valid"
 fresh disabled false
 sched -- afternoon; rc=$?
-check "disabled → exit 0, reason disabled, no call" "[ ${rc} -eq 0 ] && [ \"$(log_field 1 reason)\" = disabled ] && [ $(calls) -eq 0 ]"
+check "disabled → exit 0, reason disabled, no call" "[ ${rc} -eq 0 ] && [ \"$(log_field 1 reason)\" = disabled ] && [ $(calls) -eq 0 ] && logs_valid"
+sched -- afternoon; rc=$?
+check "disabled again on the same slot → exit 0, still one schedule-log line, the second fire in the fire log" "[ ${rc} -eq 0 ] && [ $(log_count) -eq 1 ] && [ $(fires_count) -eq 1 ]"
 
 echo "3. lock: held by a live process → skipped lock-held, exit 0; a stale lock is taken over"
 fresh lock
@@ -224,6 +234,29 @@ fresh nopw
 sched PATH="${NOPW_PATH}" -- afternoon; rc=$?
 check "exit 2, only session A called" "[ ${rc} -eq 2 ] && [ $(calls) -eq 1 ] && [ \"$(cat "${T}/fake/calls/1.session")\" = A ]"
 check "two lines: A handed-off, then a skip with reason no-playwright-cli" "[ $(log_count) -eq 2 ] && [ \"$(log_field 1 state)\" = handed-off ] && [ \"$(log_field 2 state)\" = skipped ] && [ \"$(log_field 2 reason)\" = no-playwright-cli ] && logs_valid"
+
+echo "13. --trigger grok-bot (SPEC-scheduler F2): GROK_SESSION_ID alone is allowed; Claude / Codex session variables still refuse"
+fresh grokplain
+sched GROK_SESSION_ID=g1 -- afternoon; rc=$?
+check "without the flag GROK_SESSION_ID still refuses: exit 2, inside-agent-session, no call" "[ ${rc} -eq 2 ] && [ \"$(log_field 1 reason)\" = inside-agent-session ] && [ $(calls) -eq 0 ]"
+fresh grokbot
+sched GROK_SESSION_ID=g1 GROK_HOME_HINT=x -- afternoon --trigger grok-bot; rc=$?
+check "grok-bot with GROK_SESSION_ID: the chain runs, exit 0" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ]"
+check "the fake claude saw no GROK_* variable (A and B)" "[ -f \"${T}/fake/calls/1.grok\" ] && [ -f \"${T}/fake/calls/2.grok\" ] && [ ! -s \"${T}/fake/calls/1.grok\" ] && [ ! -s \"${T}/fake/calls/2.grok\" ]"
+check "both lines carry trigger grok-bot and validate" "[ \"$(log_field 1 trigger)\" = grok-bot ] && [ \"$(log_field 2 trigger)\" = grok-bot ] && logs_valid"
+for var in CLAUDECODE CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CODEX_SESSION_ID; do
+  fresh "grok-${var}"
+  sched GROK_SESSION_ID=g1 "${var}=1" -- afternoon --trigger grok-bot; rc=$?
+  check "grok-bot with ${var} set → exit 2, inside-agent-session, trigger grok-bot, no call" "[ ${rc} -eq 2 ] && [ \"$(log_field 1 reason)\" = inside-agent-session ] && [ \"$(log_field 1 trigger)\" = grok-bot ] && [ $(calls) -eq 0 ]"
+done
+fresh grokbad
+sched -- afternoon --trigger cron; rc=$?
+check "an unknown trigger is a usage error (exit 1), nothing logged" "[ ${rc} -eq 1 ] && [ $(log_count) -eq 0 ] && [ $(calls) -eq 0 ]"
+sched -- afternoon --trigger; rc=$?
+check "--trigger without a value is a usage error (exit 1)" "[ ${rc} -eq 1 ] && [ $(log_count) -eq 0 ]"
+fresh chain-trigger
+sched -- afternoon; rc=$?
+check "a terminal run writes trigger terminal" "[ ${rc} -eq 0 ] && [ \"$(log_field 1 trigger)\" = terminal ] && [ \"$(log_field 2 trigger)\" = terminal ]"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

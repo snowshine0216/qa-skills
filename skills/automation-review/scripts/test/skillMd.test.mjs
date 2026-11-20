@@ -46,6 +46,13 @@ describe('SKILL.md body', () => {
     expect(TEXT).toMatch(/124/)
   })
 
+  it('documents the Grok-bot trigger (F2): --trigger, the bot instructions, and the quiet not-due fires', () => {
+    expect(TEXT).toContain('scripts/scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]')
+    expect(TEXT).toContain('scheduled/grok-bot.md')
+    expect(TEXT).toMatch(/GROK_SESSION_ID/)
+    expect(TEXT).toContain('<profile>-fires.jsonl')
+  })
+
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {
     expect(TEXT).toContain('SPAWN_MANIFEST:')
     expect(TEXT).toContain('RESUME:')
