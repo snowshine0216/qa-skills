@@ -91,3 +91,20 @@ describe('actionsFor: fix.state (SPEC-actions F3 table)', () => {
     expect(() => run(Object.freeze(script), { approvals })).not.toThrow()
   })
 })
+
+// Reviewer #5: a successful attempt whose outcome was not recorded (appendOutcomes failed) is settled by its
+// result file: filed / linked / draft-pr with the ref and "outcome not recorded", never approved (ready) again.
+describe('actionsFor: a successful result without its outcome is settled', () => {
+  const approved = (kind, kase) => [approval(kase.caseId, kind)]
+  const filedResult = (status, ref) => ({ status, at: '2099-01-01T00:00:00Z', ref })
+
+  it.each([['filed'], ['linked']])('ticket %s result newer than the approval → settled with its ref, outcome not recorded', (status) => {
+    expect(ticket(prod, { hand: handResult('FAIL PRODUCT'), approvals: approved('jira', prod), results: { jira: filedResult(status, 'BCIN-77') }, profile: JIRA_SET }))
+      .toEqual({ state: status, ref: 'BCIN-77', reason: 'outcome not recorded' })
+  })
+
+  it('fix draft-pr result newer than the approval → draft-pr, ref, outcome not recorded', () => {
+    expect(fix(script, { approvals: approved('fix', script), results: { fix: filedResult('draft-pr', 'https://github.com/mstr-kiai/web-dossier/pull/9') } }))
+      .toEqual({ state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/9', reason: 'outcome not recorded' })
+  })
+})

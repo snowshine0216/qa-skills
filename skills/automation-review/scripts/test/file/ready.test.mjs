@@ -28,6 +28,11 @@ describe('fileReadyOf: approved tickets across the last 30 days, newest run firs
     expect(fileReadyOf(runs, '2026-11-20').map((e) => e.caseId)).toEqual(['afternoon:2026-11-19:wdio-jenkins:J:TC2', 'afternoon:2026-11-17:wdio-jenkins:J:TC1'])
   })
 
+  it('the newest run decides a TC: a later run that says failed (or filed) drops it, even if an older run says approved', () => {
+    const runs = [run('2026-11-19', (id) => [kase(id, 'TC1', 'failed'), kase(id, 'TC2', 'filed')]), run('2026-11-17', (id) => [kase(id, 'TC1', 'approved'), kase(id, 'TC2', 'approved')])]
+    expect(fileReadyOf(runs, '2026-11-20')).toEqual([])
+  })
+
   it('nothing approved → []', () => {
     expect(fileReadyOf([], '2026-11-20')).toEqual([])
   })

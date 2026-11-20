@@ -1,8 +1,9 @@
 // fixReadyFor: session D's work list from a data root (planted runs, the approvals registry, the clock).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { appendFileSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { approvalsPath } from '../../lib/handoff/io.mjs'
 import { fixReadyFor } from '../../lib/fix/readyIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
@@ -42,5 +43,27 @@ describe('fixReadyFor', () => {
     plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
     appendFileSync(approvalsPath(root), 'not json\n')
     expect(await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).toEqual([])
+  })
+})
+
+// Reviewer #1: results are read by caseKey across the window, so a later run carrying the call agrees with the
+// run whose attempt failed: R1 failed after the approval, R2 (newer, same TC, no result of its own) → not ready.
+describe('fixReadyFor across runs', () => {
+  it('R1 failed after the approval, R2 approved by the same approval → not ready', async () => {
+    const r1 = plantFixable(root, { date: '2026-11-17', approvedAt: '2026-11-17T09:00:00Z' })
+    plantFixable(root, { date: '2026-11-18' })
+    const result = join(runFolder(root, 'afternoon', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
+    mkdirSync(dirname(result), { recursive: true })
+    writeFileSync(result, JSON.stringify({ status: 'failed', reason: 'local headless run 2 red', at: '2026-11-17T10:00:00Z' }))
+    expect(await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).toEqual([])
+  })
+
+  it('approving again after the failure makes it ready again', async () => {
+    const r1 = plantFixable(root, { date: '2026-11-17', approvedAt: '2026-11-17T09:00:00Z' })
+    const r2 = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-18T09:00:00Z' })
+    const result = join(runFolder(root, 'afternoon', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
+    mkdirSync(dirname(result), { recursive: true })
+    writeFileSync(result, JSON.stringify({ status: 'failed', reason: 'red', at: '2026-11-17T10:00:00Z' }))
+    expect((await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).map((e) => e.caseId)).toEqual([r2])
   })
 })

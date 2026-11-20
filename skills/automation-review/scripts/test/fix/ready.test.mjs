@@ -34,6 +34,15 @@ describe('fixReadyOf', () => {
     expect(fixReadyOf(runs, '2026-11-20', 3).map((e) => e.caseId)).toEqual(['afternoon:2026-11-17:wdio-jenkins:J:TC1'])
   })
 
+  it('the newest run decides a TC: a later run that says failed / proposal-only drops it', () => {
+    const approvals = [approval('afternoon:2026-11-17:wdio-jenkins:J:TC1', '2026-11-17T09:00:00Z'), approval('afternoon:2026-11-17:wdio-jenkins:J:TC2', '2026-11-17T09:00:00Z')]
+    const runs = [
+      run('2026-11-19', (id) => [kase(id, 'TC1', 'failed'), kase(id, 'TC2', 'proposal-only')], approvals),
+      run('2026-11-17', (id) => [kase(id, 'TC1', 'approved'), kase(id, 'TC2', 'approved')], approvals),
+    ]
+    expect(fixReadyOf(runs, '2026-11-20', 3)).toEqual([])
+  })
+
   it('nothing approved → []', () => {
     expect(fixReadyOf([], '2026-11-20', 3)).toEqual([])
   })

@@ -2,7 +2,7 @@
 // found FAIL PRODUCT and whose ticket the owner approved, with a fake jira / curl first on PATH (the real
 // jira-cli wrappers run; Jira is never reached).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
@@ -119,10 +119,23 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
       value: { jira: 'BCIN-777', mode: 'filed', commented: false, evidence: [`hand/${PROD_SLUG}/REPRO.md`, `hand/${PROD_SLUG}/attempt-1.png`, `hand/${PROD_SLUG}/attempt-2.png`, `hand/${PROD_SLUG}/attempt-3.png`] },
       source: { kind: 'areview-file' },
     })
-    expect(readJson(resultFile())).toEqual({ status: 'filed', at: '2026-11-19T07:00:00Z' })
+    expect(readJson(resultFile())).toEqual({ status: 'filed', jira: 'BCIN-777', at: '2026-11-19T07:00:00Z' })
     expect(rowOf('TC85654')).toContain('BCIN-777')
     expect(readText(join(dir, 'run.json'))).toBe(run)
     expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === PROD).actions.ticket).toMatchObject({ state: 'filed', ref: 'BCIN-777' })
+  })
+
+  // Reviewer #5: the ticket exists once Jira said so; a failed outcome append must not make the case ready again.
+  it('the outcome cannot be appended: the result still says filed with the key, the case is settled (never filed twice)', async () => {
+    writeFileSync(outcomesPath(root), '')
+    chmodSync(outcomesPath(root), 0o444)
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    chmodSync(outcomesPath(root), 0o644)
+    expect(out).toMatchObject({ exitCode: 1, error: 'OUTCOME_NOT_RECORDED', status: 'filed', jira: 'BCIN-777' })
+    expect(readJson(resultFile())).toMatchObject({ status: 'filed', jira: 'BCIN-777', reason: expect.stringMatching(/^outcome not recorded/) })
+    expect(readText(outcomesPath(root))).toBe('')
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'filed' })
+    expect(jiraVerbs().filter((v) => v === 'issue create')).toHaveLength(1)
   })
 
   it('a create failure: result failed with the reason, no outcome, exit 2; the report shows ticket: failed', async () => {
@@ -165,7 +178,7 @@ describe('approved, an open ticket names the TC → one comment → linked', () 
     expect(comment.body).toContain('Repro: Actual: Close is missing')
     expect(comment.body).toContain('Screenshots: attempt-1.png, attempt-2.png, attempt-3.png')
     expect(linked().map((o) => o.value)).toEqual([expect.objectContaining({ jira: 'BCIN-99', mode: 'linked-existing', commented: true })])
-    expect(readJson(resultFile())).toEqual({ status: 'linked', at: '2026-11-19T07:00:00Z' })
+    expect(readJson(resultFile())).toEqual({ status: 'linked', jira: 'BCIN-99', at: '2026-11-19T07:00:00Z' })
     expect(rowOf('TC85654')).toContain('BCIN-99')
   })
 

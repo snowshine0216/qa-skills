@@ -49,9 +49,13 @@ const gatedCase = async (ctx, run, caseId) => {
 const recordOutcome = async (ctx, gated, attempt, observedAt) => {
   if (attempt.status === 'failed') return {}
   const event = jiraLinkedEvent({ ...attempt, kase: gated.kase, approval: gated.approval.approvedAt, observedAt, ref: sessionRef(ctx.env) })
-  const appended = await appendOutcomes(ctx.dataRoot, [event])
+  const appended = await appendOutcomes(ctx.dataRoot, [event]).catch((error) => ({ ok: false, errors: [error.message.split('\n')[0]] }))
   return appended.ok ? { url: event.value.url } : { notRecorded: `outcome not recorded (${appended.errors[0]})` }
 }
+
+// The result as Jira left it: written BEFORE the outcome is appended (the ticket exists once Jira said so), so a
+// failed append still settles the case (reviewer #5); rewritten with the reason when the append failed.
+const resultOf = (attempt, reason, at) => ({ status: attempt.status, ...(attempt.key ? { jira: attempt.key } : {}), ...(reason ? { reason } : {}), at })
 
 const reasonOf = (attempt, recorded) => [attempt.reason, recorded.notRecorded].filter(Boolean).join('; ')
 
@@ -77,10 +81,11 @@ export const fileLocked = (ctx, args) => async () => {
     fields: jiraFieldsOf(ctx.profile), jira: ctx.jira, secrets: await handSecretValues(ctx.runDir, [args.case]),
   })
   const at = isoNow(ctx.clock)
+  const rel = resultPath('jira', args.case)
+  await writeJsonAtomic(join(ctx.runDir, rel), resultOf(attempt, attempt.reason, at))
   const recorded = await recordOutcome(ctx, gated, attempt, at)
   const reason = reasonOf(attempt, recorded)
-  const rel = resultPath('jira', args.case)
-  await writeJsonAtomic(join(ctx.runDir, rel), { status: attempt.status, ...(reason ? { reason } : {}), at })
+  if (recorded.notRecorded) await writeJsonAtomic(join(ctx.runDir, rel), resultOf(attempt, reason, at))
   const body = { caseId: args.case, ...attemptBody(attempt, recorded), resultPath: rel, state: run.state }
   const rendered = await reRenderInPlace(ctx, run, false)
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1, status: body.status } : { ...body, render: rendered.render }

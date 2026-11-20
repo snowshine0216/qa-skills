@@ -15,6 +15,12 @@ const withReason = (name, reason) => (reason ? state(name, { reason }) : state(n
 const verdictOf = (hand) => (hand && isConclusive(hand.verdict) ? hand.verdict : null)
 const classOf = (kase) => kase.decision?.class ?? null
 
+// A successful attempt whose outcome was never appended (reviewer #5): its result file settles the case (the
+// ticket exists / the PR is open), so it is never approved, ready or filed again.
+const settledResult = (result, approval, statuses) => (statuses.includes(result?.status) && resultSince(result, approval)
+  ? state(result.status, { ...(result.ref ? { ref: result.ref } : {}), reason: 'outcome not recorded' })
+  : null)
+
 const failedTicket = (result, approval) => (result?.status === 'failed' && resultSince(result, approval) ? result : null)
 
 const ticketAction = ({ kase, hand, approvals, outcomes, results, profile }) => {
@@ -24,6 +30,8 @@ const ticketAction = ({ kase, hand, approvals, outcomes, results, profile }) => 
   const linked = latestOutcome(outcomes, kase, 'jira-linked')
   if (linked) return state(linked.value.mode === 'linked-existing' ? 'linked' : 'filed', { ref: linked.value.jira })
   const approval = latestApproval(approvals, kase, 'jira')
+  const settled = settledResult(results.jira, approval, ['filed', 'linked'])
+  if (settled) return settled
   const failed = failedTicket(results.jira, approval)
   if (failed) return withReason('failed', failed.reason)
   if (approval) return withReason('approved', jiraConfigured(profile) ? null : 'handoff.jira not configured')
@@ -57,6 +65,8 @@ const fixAction = ({ kase, hand, approvals, outcomes, results, profile }) => {
   const opened = latestOutcome(outcomes, kase, 'fix-opened')
   if (opened) return draftPr(opened)
   const approval = latestApproval(approvals, kase, 'fix')
+  const settled = settledResult(results.fix, approval, ['draft-pr'])
+  if (settled) return settled
   const last = results.fix
   if (FIX_RESULTS.includes(last?.status) && resultSince(last, approval)) return withReason(last.status, last.reason)
   if (approval) return withReason('approved', fixPolicyOf(profile).mode === 'approved-draft' ? null : 'plan-only')

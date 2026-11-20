@@ -56,12 +56,17 @@ const openedEvent = async (ctx, gated, args, at) => {
   return { event: fixOpenedEvent({ kase: gated.kase, pr: args.pr, branch, specs: plan.specs, ciBuild: args.ciBuild, proposals: plan.proposals, observedAt: at, ref: fixSessionRef(ctx.env) }) }
 }
 
+// The result is written BEFORE the outcome is appended (the draft PR exists): a failed append leaves the case
+// settled as draft-pr with "outcome not recorded" (reviewer #5), never approved again.
 const recordPr = async (ctx, gated, args, at) => {
   const opened = await openedEvent(ctx, gated, args, at)
   if (opened.error) return opened
-  const appended = await appendOutcomes(ctx.dataRoot, [opened.event])
-  if (!appended.ok) return { error: refused('OUTCOME_NOT_RECORDED', `fix-opened not recorded (${appended.errors[0]})`) }
-  return { result: { status: 'draft-pr', pr: args.pr, at }, body: { status: 'draft-pr', pr: args.pr } }
+  const rel = resultPath('fix', args.case)
+  await writeJsonAtomic(join(ctx.runDir, rel), { status: 'draft-pr', pr: args.pr, at })
+  const appended = await appendOutcomes(ctx.dataRoot, [opened.event]).catch((error) => ({ ok: false, errors: [error.message.split('\n')[0]] }))
+  if (appended.ok) return { result: { status: 'draft-pr', pr: args.pr, at }, body: { status: 'draft-pr', pr: args.pr } }
+  const reason = `outcome not recorded (${appended.errors[0]})`
+  return { result: { status: 'draft-pr', pr: args.pr, reason, at }, body: { status: 'draft-pr', pr: args.pr, reason }, exitCode: 1, failure: 'OUTCOME_NOT_RECORDED' }
 }
 
 const planOf = async (ctx, args) => {
@@ -85,7 +90,7 @@ export const fixRecordLocked = (ctx, args) => async () => {
   if (recorded.error) return recorded.error
   const rel = resultPath('fix', args.case)
   await writeJsonAtomic(join(ctx.runDir, rel), recorded.result)
-  const body = { exitCode: 0, caseId: args.case, ...recorded.body, resultPath: rel, state: run.state }
+  const body = { exitCode: recorded.exitCode ?? 0, ...(recorded.failure ? { error: recorded.failure } : {}), caseId: args.case, ...recorded.body, resultPath: rel, state: run.state }
   const rendered = await reRenderInPlace(ctx, run, false)
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
 }

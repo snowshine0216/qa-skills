@@ -1,7 +1,7 @@
 // `run.sh fix-record` (SPEC-actions F5) end to end on a pipeline run whose SCRIPT case the owner approved for
 // a fix, with a fake gh first on PATH (GitHub is never reached).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
@@ -106,6 +106,17 @@ describe('run.sh fix-record --pr', () => {
     expect(await draft()).toMatchObject({ exitCode: 1, error: 'BAD_PLAN' })
     expect(opened()).toEqual([])
     expect(existsSync(resultFile())).toBe(false)
+  })
+
+  it('the outcome cannot be appended: the result still says draft-pr, the case is settled (reviewer #5)', async () => {
+    await approveFix()
+    writeFileSync(outcomesPath(root), '')
+    chmodSync(outcomesPath(root), 0o444)
+    const out = await draft()
+    chmodSync(outcomesPath(root), 0o644)
+    expect(out).toMatchObject({ exitCode: 1, error: 'OUTCOME_NOT_RECORDED', status: 'draft-pr', pr: PR })
+    expect(readJson(resultFile())).toMatchObject({ status: 'draft-pr', pr: PR, reason: expect.stringMatching(/^outcome not recorded/) })
+    expect(await record(['--check'])).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'draft-pr' })
   })
 
   it('a case already recorded draft-pr is not approved any more: a second record is refused', async () => {
