@@ -2,6 +2,7 @@
 // one per pattern note naming the card), kv rows, <pre> excerpt,
 // the Manual verification block (steps.mjs) and planned .shots (shots.mjs). Pure; every value is escaped.
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { actionsRowHtml } from './actions.mjs'
 import { badge, classColor } from './badge.mjs'
 import { cardTitle, childLines } from './cards.mjs'
 import { cardLink, esc, hostSet, link, proseHtml } from './escape.mjs'
@@ -66,7 +67,8 @@ const excerptText = (kase) => [attemptLines(kase).join('\n'), kase.excerpt].filt
 const shotsOf = (card, ctx, hosts) => (ctx.shots?.get(card.id) ?? []).map((entry) => renderShots(entry, hosts)).join('')
 
 /**
- * @param {{ profile, children: object[], cards: object[], shots?: Map, patternNotes?: object[] }} ctx
+ * @param {{ profile, children: object[], cards: object[], shots?: Map, patternNotes?: object[], runFolder?: string }} ctx
+ *   runFolder = the run folder relative to the data root (the approve command in the Actions row)
  *   shots = shotPlan (cardId → entries); patternNotes = the synthesis notes (each naming card gets a .pat)
  */
 export const renderCard = (card, ctx) => {
@@ -81,6 +83,7 @@ export const renderCard = (card, ctx) => {
     specRow(first),
     idsRow(card),
     loginRow(first),
+    actionsRowHtml(card, ctx.runFolder),
     ...childrenRow(childLines(card, ctx.children, ctx.cards)),
     '</table>',
     `<pre>${esc(excerptText(first))}</pre>`,

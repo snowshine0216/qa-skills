@@ -25,6 +25,14 @@ describe('renderCard', () => {
     expect(html).toMatch(/<pre>attempt 1 — failed: Error: boom\nattempt 2 — failed: Error: boom\n\n\[0-0\] Error: boom<\/pre>\n<div class="steps">[\s\S]*<\/div>\n<\/section>$/)
   })
 
+  it('has an Actions row with the indicators (SPEC-actions F3)', () => {
+    const [, a] = syntheticCases()
+    const kase = { ...a, indicators: { ticket: { state: 'awaiting-approval' }, fix: { state: 'not-needed' }, evidence: 'hand/x/REPRO.md' } }
+    const cards = synthCards([kase])
+    const html = renderCard(cards[0], { profile: syntheticProfile, children: [], cards, runFolder: 'output/automation-review/synth/2026-11-18' })
+    expect(html).toContain('<tr><th>Actions</th><td>ticket: awaiting approval<br>Evidence: <code>hand/x/REPRO.md</code><br>Approve: <code>bash skills/automation-review/scripts/run.sh approve --run output/automation-review/synth/2026-11-18')
+  })
+
   it('lists a MultiJob parent card\'s children with their state and card links', () => {
     const cards = synthCards()
     const html = render(cards.find((c) => c.job === 'Parent_MultiJob'), cards)

@@ -41,7 +41,7 @@ describe('renderRun', () => {
 
   it('lists the disabled job as a NOT ASSESSED row without a card; counts and summary jobs unchanged', () => {
     const out = renderRun(syntheticInput())
-    expect(out.html).toContain('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td>disabled</td>')
+    expect(out.html).toContain('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td></td><td>disabled</td>')
     expect(out.cards.some((c) => c.job === 'Off_WDIO')).toBe(false)
     expect(out.summary.jobs.find((j) => j.job === 'Off_WDIO')).toMatchObject({ state: 'disabled', notAssessedReason: 'disabled' })
     expect(out.html).not.toContain('Expired known issues')

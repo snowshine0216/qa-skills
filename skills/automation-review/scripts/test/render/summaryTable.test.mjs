@@ -8,9 +8,9 @@ const rowsOf = (html) => [...html.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((m) => 
 
 describe('summary table', () => {
   it('has exactly the bot-contract columns', () => {
-    expect(SUMMARY_HEADERS).toEqual(['Class', 'Job', 'Test IDs', 'Hand check', 'Notes'])
+    expect(SUMMARY_HEADERS).toEqual(['Class', 'Job', 'Test IDs', 'Hand check', 'Action', 'Notes'])
     const html = renderSummaryTable(buildCards(syntheticCases(), ['ViewA']))
-    expect(rowsOf(html)[0]).toBe('<th>Class</th><th>Job</th><th>Test IDs</th><th>Hand check</th><th>Notes</th>')
+    expect(rowsOf(html)[0]).toBe('<th>Class</th><th>Job</th><th>Test IDs</th><th>Hand check</th><th>Action</th><th>Notes</th>')
   })
 
   it('orders rows by contract class order and links each Notes cell to its card', () => {
@@ -48,6 +48,16 @@ describe('summary table', () => {
     expect(rowsOf(renderSummaryTable(buildCards([kase], ['ViewA'])))[1]).toContain('<td>TC1001_01</td><td>2026-11-19 FAIL PRODUCT</td>')
   })
 
+  it('Action column: the case indicators after Hand check, a dash when nothing is needed (SPEC-actions F3)', () => {
+    const [, a, b] = syntheticCases()
+    const ind = (ticket, fix) => ({ ticket, fix, evidence: null })
+    const nn = { state: 'not-needed' }
+    const one = renderSummaryTable(buildCards([{ ...a, indicators: ind({ state: 'awaiting-approval' }, nn) }], ['ViewA']))
+    expect(rowsOf(one)[1]).toContain('<td>TC1001_01</td><td></td><td>ticket: awaiting approval</td><td>')
+    const none = renderSummaryTable(buildCards([{ ...b, indicators: ind(nn, nn) }], ['ViewA']))
+    expect(rowsOf(none)[1]).toContain('<td>TC1001_02</td><td></td><td>—</td><td>')
+  })
+
   it('escapes the hand verdict text', () => {
     const [, a] = syntheticCases()
     const html = renderSummaryTable(buildCards([{ ...a, hand: { verdict: 'BLOCKED (<owner> & stop)', when: '2026-11-17' } }], ['ViewA']))
@@ -63,15 +73,15 @@ describe('summary table', () => {
     const rows = rowsOf(renderSummaryTable(cards, jobs)).slice(1)
     expect(rows).toHaveLength(7)
     expect(rows[0]).toMatch(/^<td rowspan="7"><span class="badge"[^>]*>NOT ASSESSED<\/span><\/td>/)
-    expect(rows[5]).toBe('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td>disabled</td>')
-    expect(rows[6]).toBe('<td><a href="http://jenkins.test:8080/job/New_WDIO/" target="_blank">New_WDIO</a></td><td>—</td><td></td><td>notbuilt</td>')
+    expect(rows[5]).toBe('<td><a href="http://jenkins.test:8080/job/Off_WDIO/" target="_blank">Off_WDIO</a></td><td>—</td><td></td><td></td><td>disabled</td>')
+    expect(rows[6]).toBe('<td><a href="http://jenkins.test:8080/job/New_WDIO/" target="_blank">New_WDIO</a></td><td>—</td><td></td><td></td><td>notbuilt</td>')
   })
 
   it('a job row gets its own Class cell when the cards end with another class', () => {
     const [, a] = syntheticCases()
     const script = { ...a, decision: { class: 'SCRIPT', knownRef: null }, prose: { notes: 'x' } }
     const rows = rowsOf(renderSummaryTable(buildCards([script], ['ViewA']), [{ job: 'Off', url: 'javascript:alert(1)', notAssessedReason: 'disabled' }])).slice(1)
-    expect(rows[1]).toMatch(/^<td><span class="badge"[^>]*>NOT ASSESSED<\/span><\/td><td>Off<\/td><td>—<\/td><td><\/td><td>disabled<\/td>$/)
+    expect(rows[1]).toMatch(/^<td><span class="badge"[^>]*>NOT ASSESSED<\/span><\/td><td>Off<\/td><td>—<\/td><td><\/td><td><\/td><td>disabled<\/td>$/)
   })
 
   it('notAssessedJobs: only not-assessed jobs with a reason and no card', () => {

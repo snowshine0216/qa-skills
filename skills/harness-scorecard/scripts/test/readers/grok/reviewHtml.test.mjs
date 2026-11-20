@@ -7,6 +7,31 @@ const table = (headers, rows) =>
   `<table><tr>${headers.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</table>`
 const pick = (e) => [e.tc, e.triage, e.view, e.job, e.build]
 
+describe('parseReviewHtml — automation-review layout with the Action column (SPEC-actions F3)', () => {
+  const jira = '<a href="https://strategyagile.atlassian.net/browse/BCIN-1234" target="_blank">BCIN-1234</a>'
+  const pr = '<a href="https://github.com/mstr-kiai/web-dossier/pull/567" target="_blank">draft PR #567</a>'
+  const html = page(`<h2>Summary by classification</h2>
+    ${table(['Class', 'Job', 'Test IDs', 'Hand check', 'Action', 'Notes'], [
+      ['POSSIBLE PROD', 'LibraryHomePage_WDIO #812', 'TC99187_04', '2026-11-19 FAIL PRODUCT', `ticket: ${jira}`, 'Favoriting fails <a href="#c1">c1</a>'],
+      ['DossierAuthoring_WDIO #455', 'TC99187_05, TC99187_06', '', 'TC99187_05: ticket: awaiting approval', 'x <a href="#c2">c2</a>'],
+      ['SCRIPT', 'DossierAuthoring_WDIO #455', 'BCIN-152_01', '', `fix: ${pr}`, 'locator <a href="#c3">c3</a>'],
+      ['NOT ASSESSED', 'Off_WDIO', '—', '', '', 'disabled'],
+    ])}`)
+  const out = parseReviewHtml(html, { fileName: 'afternoon-review-2026-11-20.html' })
+
+  it('finds the columns by header: the Action cell (a Jira key, a PR) never reads as a test id', () => {
+    expect(out.ok).toBe(true)
+    expect(out.warnings).toEqual([])
+    expect(out.entries.map((e) => [e.tc, e.triage, e.job, e.build])).toEqual([
+      ['TC99187_04', 'possible-prod', 'LibraryHomePage_WDIO', 812],
+      ['TC99187_05', 'possible-prod', 'DossierAuthoring_WDIO', 455],
+      ['TC99187_06', 'possible-prod', 'DossierAuthoring_WDIO', 455],
+      ['BCIN-152_01', 'script', 'DossierAuthoring_WDIO', 455],
+      ['JOB:Off_WDIO', 'not-assessed', 'Off_WDIO', null],
+    ])
+  })
+})
+
 describe('parseReviewHtml — standard layout (afternoon 10-26+, reporteditor 10-30+)', () => {
   const html = page(`<h1>Afternoon automation review — 2026-11-10</h1>
     <div>Overall 59 jobs Passed 41 Failed 15 Unstable 0 Not assessed 3</div>

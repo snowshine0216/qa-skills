@@ -8,6 +8,7 @@ exports[`renderCard > shows a resolved password only in the Login row and the de
 <tr><th>Spec</th><td><code>tests/wdio/specs/authoring/derivedElements.spec.js</code> · commit <code>7c8d9e0f1a2b</code></td></tr>
 <tr><th>Test ID</th><td><span class="id">BCIN-152_01</span></td></tr>
 <tr><th>Login</th><td><b>author-user</b> / dummy-pass · CI user ci-user · web-server user web-admin</td></tr>
+<tr><th>Actions</th><td>—</td></tr>
 </table>
 <pre>attempt 1 — failed: invalid selector: An invalid or illegal selector was specified
 attempt 2 — failed: invalid selector: An invalid or illegal selector was specified

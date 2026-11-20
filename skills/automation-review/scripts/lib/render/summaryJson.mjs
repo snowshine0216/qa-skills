@@ -1,6 +1,7 @@
 // review-summary.json: the public (toPublic) qa-review/v1 RunSummary of a rendered run. Pure.
 // Undecided cases are listed as NOT ASSESSED with decidedBy null. `handoff` lists the eligible
 // caseIds per target from the handoff gates (handoff/gate.mjs), the same the packets are written for.
+// cases[].actions (SPEC-actions F3): the case indicators { ticket, fix } (render/model.mjs attaches them).
 import { API_VERSION, toPublic } from '../../../../../lib/qa-review/index.mjs'
 import { eligibleLists } from '../handoff/gate.mjs'
 
@@ -17,6 +18,7 @@ const caseEntry = (card) => (kase) => ({
   decidedBy: kase.decision?.decidedBy ?? null,
   card: card.id,
   handTo: kase.decision?.handTo ?? null,
+  ...(kase.indicators ? { actions: { ticket: kase.indicators.ticket, fix: kase.indicators.fix } } : {}),
 })
 
 /** @param {{ model, quality, times: { startedAt, endedAt }, sha256 }} input */
