@@ -1,6 +1,6 @@
 // L0 Gather (SPEC-wdio-jenkins-adapter items 1–4). All I/O goes through `io`:
 //   io.jenkins.viewSnapshot(view) → view-snapshot JSON
-//   io.jenkins.console(job, n)    → console text (throws on failure)
+//   io.jenkins.console(job, n)    → console text (throws on failure; error.kind, e.g. 'discarded', kept as consoleErrorKind)
 //   io.jenkins.build(job, n)      → build JSON { number, url, result, timestamp }
 //   io.git (optional)             → spec sources at the test-repo commit (specSources.mjs)
 //   io.fs.writeText(absPath, text)
@@ -36,7 +36,7 @@ const fetchConsole = async (io, runDir, job, number) => {
     await io.fs.writeText(join(runDir, consolePath), text)
     return { consolePath, consoleText: text, consoleError: null }
   } catch (error) {
-    return { consolePath: null, consoleText: null, consoleError: error.message }
+    return { consolePath: null, consoleText: null, consoleError: error.message, consoleErrorKind: error.kind ?? null }
   }
 }
 
