@@ -4,7 +4,10 @@
 //                  field the owner did not set left empty (never guessed); labels always carry
 //                  ai-discovered (added when missing).
 //   jiraConfigured project and issue type set: until then nothing is filed.
-export const FIX_MODES = Object.freeze(['plan-only', 'approved-draft'])
+import { FIX_MODES } from '../../../../../lib/qa-review/index.mjs'
+
+// One source of truth: the HandoffPacket contract's fix modes (lib/qa-review/handoff.mjs).
+export { FIX_MODES }
 export const DEFAULT_FIX_MODE = 'plan-only'
 export const DEFAULT_MAX_FIXES = 3
 export const AI_LABEL = 'ai-discovered'

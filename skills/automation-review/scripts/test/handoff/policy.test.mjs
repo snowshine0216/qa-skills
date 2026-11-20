@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { AI_LABEL, DEFAULT_MAX_FIXES, fixPolicyOf, jiraConfigured, jiraFieldsOf } from '../../lib/handoff/policy.mjs'
+import { FIX_MODES as CONTRACT_FIX_MODES } from '../../../../../lib/qa-review/index.mjs'
+import { AI_LABEL, DEFAULT_MAX_FIXES, FIX_MODES, fixPolicyOf, jiraConfigured, jiraFieldsOf } from '../../lib/handoff/policy.mjs'
+import { FIX_MODES as PROFILE_FIX_MODES } from '../../lib/runstate/profile.mjs'
+
+describe('FIX_MODES: one source of truth (the HandoffPacket contract)', () => {
+  it('the profile validator and the policy use the contract list itself', () => {
+    expect(FIX_MODES).toBe(CONTRACT_FIX_MODES)
+    expect(PROFILE_FIX_MODES).toBe(CONTRACT_FIX_MODES)
+    expect(CONTRACT_FIX_MODES).toEqual(['plan-only', 'approved-draft'])
+  })
+})
 
 describe('fixPolicyOf (SPEC-actions "Switches")', () => {
   it('reads mode and maxPerRun', () => {
