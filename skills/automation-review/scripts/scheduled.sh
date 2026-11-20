@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # automation-review scheduled launcher (T24, ADR 0054; SPEC-scheduler "Headless sessions").
 #
-#   scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]
+#   scheduled.sh <profile> [--force] [--trigger grok-bot|terminal] [--test-seams]
 #
 # The automation-review Grok bot runs this script hourly per profile with --trigger grok-bot
 # (skills/automation-review/scheduled/grok-bot.md; SPEC-scheduler F2, ADR 0054 amendment); the weekday
@@ -19,8 +19,14 @@
 # → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
 # when A left the run at handed-off; 120 min) → session C (file the approved tickets, SPEC-actions F4: only
 # when the gate's fileReady lists cases; 30 min) → session D (one approved script fix per session, SPEC-actions
-# F5 / ADR 0055: once per case of the gate's fixReady, oldest approval first, at most MAX_FIXES (3) per fire;
-# 90 min each) → one schedule-log line per session or skip. A run of the
+# F5 / ADR 0055: once per case of the gate's fixReady, oldest approval first, at most MAX_FIXES (3) per fire)
+# → one schedule-log line per session or skip.
+# The agent writes, the scheduler acts (SPEC-actions "Clarified in F5"): sessions C and D have no shell; this script
+# runs their deterministic halves through scheduled.mjs with every argument derived from the case: after C,
+# finish-file (run.sh file per pre-session fileReady case); for D, prepare-fix (the fresh worktree) before the
+# session (agent part: TIMEOUT_D, 60 min) and finish-fix after it (validate → candidate → local-run → publish →
+# fix-record; TIMEOUT_D_CHAIN, 90 min, killed → settle-fix records failed). A case left without a result is
+# recorded failed and counts as a failure of the fire. The D session and its chain see AUTOMATION_REVIEW_SESSION_CASE. A run of the
 # slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only. Session C also
 # runs on a fire that is not due (or disabled), after A / B failed or stopped short, and after a
 # no-playwright-cli skip: filing an approved case does not depend on today's review; session D likewise, after C.
@@ -44,12 +50,11 @@ MCP_CONFIG="${CODE_ROOT}/skills/automation-review/scheduled/mcp-none.json"
 TIMEOUT_A="${AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S:-5400}"
 TIMEOUT_B="${AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S:-7200}"
 TIMEOUT_C="${AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S:-1800}"
-TIMEOUT_D="${AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S:-5400}"
+TIMEOUT_D="${AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S:-3600}"
+# The scheduler-run fix chain of one case (the local runs alone are bounded to 50 min by fix/chain.mjs).
+TIMEOUT_D_CHAIN="${AUTOMATION_REVIEW_SESSION_D_CHAIN_TIMEOUT_S:-5400}"
 # SPEC-actions Q4: at most 3 fixes per fire (schedule due already caps fixReady at handoff.fix.maxPerRun <= 3).
 MAX_FIXES=3
-# TEST SEAM only: tests/automation_review_scheduled.sh points the gate and the session helper at a profile
-# with handoff.jira (lib/runstate/loadProfile.mjs schedulerProfilesDir).
-PROFILES_DIR="${AUTOMATION_REVIEW_TEST_PROFILES_DIR:-${CODE_ROOT}/skills/automation-review/profiles}"
 KILL_GRACE_S=10
 # The session variables of the agent runtimes (lib/run-receipt/session.mjs, plus CLAUDECODE): set means
 # this script was started from inside an agent session, which would make the CLI a nested agent.
@@ -58,7 +63,7 @@ AGENT_SESSION_VARS="CLAUDECODE CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID CODEX_SESS
 GROK_TRIGGER_VAR="GROK_SESSION_ID"
 
 usage() {
-  printf 'usage: scheduled.sh <profile> [--force] [--trigger grok-bot|terminal]\n%s\n' "$1" >&2
+  printf 'usage: scheduled.sh <profile> [--force] [--trigger grok-bot|terminal] [--test-seams]\n%s\n' "$1" >&2
   exit 1
 }
 
@@ -67,9 +72,11 @@ PROFILE="${1:-}"
 shift
 FORCE=""
 TRIGGER="terminal"
+TEST_SEAMS=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --force) FORCE="--force" ;;
+    --test-seams) TEST_SEAMS=1 ;;
     --trigger)
       [ $# -ge 2 ] || usage "--trigger needs a value (grok-bot or terminal)"
       case "$2" in grok-bot | terminal) TRIGGER="$2" ;; *) usage "unknown trigger $2 (grok-bot or terminal)" ;; esac
@@ -79,6 +86,18 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "${PROFILE}" in -* | *[!a-z0-9-]*) usage "not a profile id: ${PROFILE}" ;; esac
+# Test seams (AUTOMATION_REVIEW_TEST_*: other profiles, a fake qa-wdio-fix-jobs) are honoured only with
+# --trigger terminal --test-seams (AUTOMATION_REVIEW_TEST_SEAMS=1); otherwise every one is removed, and a Grok fire
+# can never ask for them. No inherited session case reaches anything either.
+if [ "${TEST_SEAMS}" = 1 ]; then
+  [ "${TRIGGER}" = terminal ] || usage "--test-seams is for --trigger terminal only"
+  export AUTOMATION_REVIEW_TEST_SEAMS=1
+else
+  for name in $(env | sed -n 's/^\(AUTOMATION_REVIEW_TEST_[A-Za-z0-9_]*\)=.*/\1/p'); do unset "${name}"; done
+fi
+unset AUTOMATION_REVIEW_SESSION_CASE
+PROFILES_DIR="${CODE_ROOT}/skills/automation-review/profiles"
+[ "${TEST_SEAMS}" = 1 ] && [ -n "${AUTOMATION_REVIEW_TEST_PROFILES_DIR:-}" ] && PROFILES_DIR="${AUTOMATION_REVIEW_TEST_PROFILES_DIR}"
 [ -f "${PROFILES_DIR}/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
 
 # shellcheck disable=SC1091
@@ -182,38 +201,22 @@ fi
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
 
-# run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C), caseId (D)> <before run id>
-# <open run id> (C: the first ready case's run; D: its case's run, named on the log line). Sets S_RC (exit code,
-# or "null" when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
-run_session() {
-  local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt began
-  local target_args=(--open-run "${target}")
-  [ "${s}" = B ] && target_args=(--run-dir "${target}")
-  [ "${s}" = C ] && target_args=()
-  [ "${s}" = D ] && target_args=(--case "${target}")
-  node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session" || return 1
-  local args=() v
-  while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
-  model="${args[0]}"; prompt="${args[1]}"
-  local tools=("${args[@]:2}")
-  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-  mkdir -p "${SESSIONS_DIR}"
-  out="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.json"
-  err="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.err.log"
-  (umask 077 && : > "${out}" && : > "${err}")
-  local session_started timed_out=0
-  session_started="$(now_iso)"
-  set -m # the session gets its own process group, so a timeout kills its children too
-  claude -p "${prompt}" --model "${model}" --permission-mode dontAsk --output-format json \
-    --strict-mcp-config --mcp-config "${MCP_CONFIG}" --allowedTools "${tools[@]}" < /dev/null > "${out}" 2> "${err}" &
+# run_bounded <limit s> <stdout file> <stderr file> <command...>: runs the command in its own process group, kills the
+# group after <limit> seconds (TERM, then KILL after KILL_GRACE_S). Sets B_RC (exit code) and B_TIMED_OUT (0|1).
+run_bounded() {
+  local limit="$1" out="$2" err="$3" began grace
+  shift 3
+  B_TIMED_OUT=0
+  set -m # the command gets its own process group, so a timeout kills its children too
+  "$@" < /dev/null > "${out}" 2> "${err}" &
   CHILD=$!
   set +m
   began=${SECONDS}
   while kill -0 "${CHILD}" 2> /dev/null; do
     if [ $((SECONDS - began)) -ge "${limit}" ]; then
-      timed_out=1
+      B_TIMED_OUT=1
       kill -TERM -- "-${CHILD}" 2> /dev/null
-      local grace=0
+      grace=0
       while kill -0 "${CHILD}" 2> /dev/null && [ "${grace}" -lt "${KILL_GRACE_S}" ]; do sleep 1; grace=$((grace + 1)); done
       kill -KILL -- "-${CHILD}" 2> /dev/null
       break
@@ -221,22 +224,56 @@ run_session() {
     sleep 1
   done
   wait "${CHILD}" 2> /dev/null
-  local rc=$?
+  B_RC=$?
   CHILD=""
-  local result=(--exit-code "${rc}")
-  [ "${timed_out}" = 1 ] && result=(--exit-code null --reason timeout)
+}
+
+# run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C), caseId (D)> <before run id>
+# <open run id> (C: the first ready case's run; D: its case's run, named on the log line). Sets S_RC (exit code, or
+# "null" when timed out), S_EXIT ("<n>" or "timeout", for the finish verbs), S_STARTED, S_STATE, S_RUN_ID, S_RUN_DIR.
+# A session the helper refuses (e.g. a case no longer ready) is still a logged line (reason session-refused).
+run_session() {
+  local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt count
+  local target_args=(--open-run "${target}")
+  [ "${s}" = B ] && target_args=(--run-dir "${target}")
+  [ "${s}" = C ] && target_args=()
+  [ "${s}" = D ] && target_args=(--case "${target}")
+  S_STARTED="$(now_iso)"
+  if ! node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session"; then
+    log_line --session "${s}" --started-at "${S_STARTED}" --ended-at "$(now_iso)" --exit-code 1 --reason session-refused ${open:+--open-run-id "${open}"}
+    S_RC=1; S_EXIT=1
+    return 1
+  fi
+  local args=() v
+  while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
+  model="${args[0]}"; prompt="${args[1]}"; count="${args[2]}"
+  local allow=("${args[@]:3:${count}}")
+  local deny=("${args[@]:$((3 + count))}")
+  local deny_args=()
+  [ ${#deny[@]} -gt 0 ] && deny_args=(--disallowedTools "${deny[@]}")
+  local case_env=()
+  [ "${s}" = D ] && case_env=(env "AUTOMATION_REVIEW_SESSION_CASE=${target}")
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  mkdir -p "${SESSIONS_DIR}"
+  out="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.json"
+  err="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.err.log"
+  (umask 077 && : > "${out}" && : > "${err}")
+  run_bounded "${limit}" "${out}" "${err}" ${case_env[@]+"${case_env[@]}"} claude -p "${prompt}" --model "${model}" --permission-mode dontAsk --output-format json \
+    --strict-mcp-config --mcp-config "${MCP_CONFIG}" ${deny_args[@]+"${deny_args[@]}"} --allowedTools "${allow[@]}"
+  local result=(--exit-code "${B_RC}")
+  [ "${B_TIMED_OUT}" = 1 ] && result=(--exit-code null --reason timeout)
   local ids=()
   [ -n "${before}" ] && ids=(--before-run-id "${before}")
   [ -n "${open}" ] && ids=(${ids[@]+"${ids[@]}"} --open-run-id "${open}")
-  log_line --session "${s}" --started-at "${session_started}" --ended-at "$(now_iso)" "${result[@]}" ${ids[@]+"${ids[@]}"}
-  S_RC="${rc}"
-  [ "${timed_out}" = 1 ] && S_RC=null
+  log_line --session "${s}" --started-at "${S_STARTED}" --ended-at "$(now_iso)" "${result[@]}" ${ids[@]+"${ids[@]}"}
+  S_RC="${B_RC}"; S_EXIT="${B_RC}"
+  [ "${B_TIMED_OUT}" = 1 ] && S_RC=null && S_EXIT=timeout
   fields "${TMP}/log.json" line.state line.runId runDir || return 1
   S_STATE="${F[0]}"; S_RUN_ID="${F[1]}"; S_RUN_DIR="${F[2]}"
   echo "scheduled.sh: ${PROFILE} session ${s} exit ${S_RC} state ${S_STATE} run ${S_RUN_ID:-none} (output ${out})"
 }
 
-# session_exit [expected state]: the exit code after a session (no state to expect for C).
+# session_exit [expected state]: the exit code after a session (no state to expect for C or D).
 session_exit() {
   if [ "${S_RC}" = null ]; then return 124; fi
   if [ "${S_RC}" != 0 ]; then return 1; fi
@@ -244,38 +281,66 @@ session_exit() {
   return 0
 }
 
-# run_fixes: session D once per fixReady case (at most MAX_FIXES), one after the other; prints nothing, sets
-# FIX_CODE to the first D failure (124 timeout, 1 failure), else 0. A failed D does not stop the next one.
+# helper <verb> <args...>: one scheduler-run verb of scheduled.mjs (its JSON line to stdout); returns its exit code.
+helper() { node "${HELPER}" "$@" --profile "${PROFILE}"; }
+
+# first_failure <code...>: the first non-zero code (0 when all are).
+first_failure() {
+  local c
+  for c in "$@"; do [ "${c}" != 0 ] && { echo "${c}"; return; }; done
+  echo 0
+}
+
+# run_files: session C, then run.sh file for every pre-session fileReady case (finish-file). Sets FILE_CODE.
+run_files() {
+  local session_code=1 finish_code=0
+  FILE_CODE=0
+  [ "${READY_COUNT}" -gt 0 ] || return 0
+  if run_session C "${TIMEOUT_C}" none "" "${READY_RUN}"; then session_exit; session_code=$?; fi
+  helper finish-file --due "${TMP}/due.json" --started-at "${S_STARTED}" --session-exit "${S_EXIT}" || finish_code=1
+  FILE_CODE="$(first_failure "${session_code}" "${finish_code}")"
+}
+
+# fix_one <i>: prepare-fix, session D, finish-fix (bounded; killed → settle-fix). Echo nothing; sets ONE_CODE.
+fix_one() {
+  local c="${FIX_CASES[$1]}" run="${FIX_RUNS[$1]}" session_code=1 chain_code=0
+  if ! AUTOMATION_REVIEW_SESSION_CASE="${c}" helper prepare-fix --case "${c}"; then
+    log_line --session D --started-at "$(now_iso)" --ended-at "$(now_iso)" --exit-code 1 --reason prepare-failed --open-run-id "${run}"
+    ONE_CODE=1
+    return
+  fi
+  if run_session D "${TIMEOUT_D}" "${c}" "" "${run}"; then session_exit; session_code=$?; fi
+  run_bounded "${TIMEOUT_D_CHAIN}" "${TMP}/chain.out" "${TMP}/chain.err" \
+    env "AUTOMATION_REVIEW_SESSION_CASE=${c}" node "${HELPER}" finish-fix --profile "${PROFILE}" --case "${c}" --started-at "${S_STARTED}" --session-exit "${S_EXIT}"
+  cat "${TMP}/chain.out"
+  if [ "${B_TIMED_OUT}" = 1 ]; then
+    AUTOMATION_REVIEW_SESSION_CASE="${c}" helper settle-fix --case "${c}" --started-at "${S_STARTED}" --reason "fix chain timed out" > /dev/null
+    chain_code=124
+  elif [ "${B_RC}" != 0 ]; then
+    chain_code=1
+  fi
+  ONE_CODE="$(first_failure "${session_code}" "${chain_code}")"
+}
+
+# run_fixes: fix_one for each fixReady case (at most MAX_FIXES), one after the other; a failed one does not stop the
+# next. Sets FIX_CODE to the first failure (124 timeout, 1 failure), else 0.
 run_fixes() {
-  local i=0 rc
+  local i=0
   FIX_CODE=0
   while [ "${i}" -lt "${FIX_COUNT}" ]; do
-    if run_session D "${TIMEOUT_D}" "${FIX_CASES[${i}]}" "" "${FIX_RUNS[${i}]}"; then
-      session_exit
-      rc=$?
-    else
-      rc=1
-    fi
-    [ "${FIX_CODE}" = 0 ] && FIX_CODE="${rc}"
+    fix_one "${i}"
+    [ "${FIX_CODE}" = 0 ] && FIX_CODE="${ONE_CODE}"
     i=$((i + 1))
   done
 }
 
-# finish <exit code of the chain so far>: session C when the gate listed ready cases, then session D per ready
-# fix, then exit with the first failure (the chain's, else C's, else D's; a failed log write is 1).
+# finish <exit code of the chain so far>: sessions C and D (each with its scheduler-run half), then exit with the
+# first failure (the chain's, else C's, else D's; a failed log write is 1).
 finish() {
-  local code="$1" file_code=0
-  if [ "${READY_COUNT}" -gt 0 ]; then
-    if run_session C "${TIMEOUT_C}" none "" "${READY_RUN}"; then
-      session_exit
-      file_code=$?
-    else
-      file_code=1
-    fi
-  fi
+  run_files
   run_fixes
-  [ "${code}" = 0 ] && code="${file_code}"
-  [ "${code}" = 0 ] && code="${FIX_CODE}"
+  local code
+  code="$(first_failure "$1" "${FILE_CODE}" "${FIX_CODE}")"
   if [ "${code}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then code=1; fi
   exit "${code}"
 }
