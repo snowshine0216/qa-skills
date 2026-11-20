@@ -1,7 +1,8 @@
 // Pure argv parsing for the scheduled.sh helper (scripts/scheduled.mjs, T24):
 //   session --profile <p> --session A --open-run <run folder|none>
 //   session --profile <p> --session B --run-dir <run folder>
-//   log --profile <p> --session A|B|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
+//   session --profile <p> --session C             (file: the ready cases come from schedule due's fileReady)
+//   log --profile <p> --session A|B|C|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
 //       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>] [--trigger grok-bot|terminal]
 //   field <dot.path>...           (JSON on stdin)
 
@@ -22,16 +23,21 @@ const walk = (argv, state, i = 0) => {
 
 const need = (values, keys) => keys.filter((k) => values[k] === undefined).map((k) => `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} is required`)
 
+const SESSION_TARGET = Object.freeze({ A: 'openRun', B: 'runDir', C: null })
+const notFor = (v) => [['openRun', '--open-run'], ['runDir', '--run-dir']]
+  .filter(([key]) => v[key] !== undefined).map(([, flag]) => `${flag} does not apply to session C`)
+
 const sessionErrors = (v) => {
-  if (!['A', 'B'].includes(v.session)) return ['--session must be A or B']
-  return need(v, ['profile', v.session === 'A' ? 'openRun' : 'runDir'])
+  if (!Object.hasOwn(SESSION_TARGET, v.session ?? '')) return ['--session must be A, B or C']
+  if (v.session === 'C') return [...need(v, ['profile']), ...notFor(v)]
+  return need(v, ['profile', SESSION_TARGET[v.session]])
 }
 
 const exitCodeOf = (text) => (text === 'null' ? null : /^-?\d+$/.test(text ?? '') ? Number(text) : undefined)
 
 const logErrors = (v) => [
   ...need(v, ['profile', 'session', 'startedAt', 'endedAt', 'exitCode']),
-  ...(v.session !== undefined && !['A', 'B', 'none'].includes(v.session) ? ['--session must be A, B or none'] : []),
+  ...(v.session !== undefined && !['A', 'B', 'C', 'none'].includes(v.session) ? ['--session must be A, B, C or none'] : []),
   ...(v.exitCode !== undefined && exitCodeOf(v.exitCode) === undefined ? ['--exit-code must be an integer or null'] : []),
   ...(v.trigger !== undefined && !TRIGGERS.includes(v.trigger) ? [`--trigger must be ${TRIGGERS.join(' or ')}`] : []),
 ]

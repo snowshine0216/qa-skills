@@ -6,6 +6,13 @@ import { isProfileId, validateProfile } from './profile.mjs'
 
 export const PROFILES_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../../profiles')
 
+/**
+ * The profiles folder of the scheduler's helpers (schedule due, scripts/scheduled.mjs): the committed one,
+ * or AUTOMATION_REVIEW_TEST_PROFILES_DIR, a TEST SEAM only (tests/automation_review_scheduled.sh gives a
+ * profile handoff.jira there, which no committed profile has until the owner sets it).
+ */
+export const schedulerProfilesDir = (env) => env?.AUTOMATION_REVIEW_TEST_PROFILES_DIR || PROFILES_DIR
+
 const fail = (error, errors) => ({ ok: false, error, errors })
 
 const readText = (path) => readFile(path, 'utf8').then((text) => ({ text }), () => ({ text: null }))

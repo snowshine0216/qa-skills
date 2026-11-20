@@ -8,6 +8,11 @@ describe('parseScheduledArgs', () => {
     expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'B', '--run-dir', '/r'])).toMatchObject({ ok: true, args: { session: 'B', runDir: '/r' } })
   })
 
+  it('session C (file, SPEC-actions F4) takes the profile only', () => {
+    expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'C'])).toEqual({ ok: true, verb: 'session', args: { profile: 'afternoon', session: 'C' } })
+    expect(parseScheduledArgs(['log', '--profile', 'a', '--session', 'C', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0', '--open-run-id', 'a:2026-11-13'])).toMatchObject({ ok: true, args: { session: 'C', openRunId: 'a:2026-11-13' } })
+  })
+
   it('log: exit code as a number or null, --skip as a switch', () => {
     const base = ['log', '--profile', 'a', '--session', 'none', '--started-at', 's', '--ended-at', 'e']
     expect(parseScheduledArgs([...base, '--exit-code', '0', '--skip', '--reason', 'not-due']).args).toEqual({ profile: 'a', session: 'none', startedAt: 's', endedAt: 'e', exitCode: 0, skip: true, reason: 'not-due', trigger: 'terminal' })
@@ -31,7 +36,9 @@ describe('parseScheduledArgs', () => {
     [['session', '--profile', 'a', '--session', 'B'], '--run-dir is required'],
     [['session', '--profile', 'a', '--session', 'A', '--open-run'], '--open-run needs a value'],
     [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1.5'], '--exit-code must be an integer or null'],
-    [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B or none'],
+    [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B, C or none'],
+    [['session', '--profile', 'a', '--session', 'D'], '--session must be A, B or C'],
+    [['session', '--profile', 'a', '--session', 'C', '--run-dir', '/r'], '--run-dir does not apply to session C'],
     [['log', '--nope'], 'unknown argument --nope'],
     [['log', '--profile', 'a', '--session', 'A', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1', '--trigger', 'cron'], '--trigger must be grok-bot or terminal'],
   ])('%j → %s', (argv, message) => {
