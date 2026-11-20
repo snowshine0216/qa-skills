@@ -118,4 +118,22 @@ describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
     expect(template).toMatch(/"assertion_changes"/);
     expect(template).toMatch(/ai-qa\/v1/);
   });
+
+  // ADR 0055: the unattended mode is documented as automation-review session D only; the human path is unchanged.
+  it("documents the approved-draft mode without changing the human path", () => {
+    const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
+    expect(skill).toMatch(/^disable-model-invocation: true$/m);
+    const mode = skill.match(/## Approved-draft mode([\s\S]*?)## Telemetry/)?.[1] ?? "";
+    expect(mode).toMatch(/ADR 0055/);
+    expect(mode).toMatch(/human path[^.]*unchanged/i);
+    for (const verb of ["worktree", "validate", "candidate", "local-run", "publish"]) {
+      expect(mode).toContain(`run.sh ${verb} --mode approved-draft`);
+    }
+    expect(mode).toMatch(/locator and interaction-step changes only/i);
+    expect(mode).toMatch(/proposal-only/);
+    expect(mode).toMatch(/--draft/);
+    expect(mode).toMatch(/fix-record --run <dir> --case <id> --check/);
+    const runSh = read("skills/qa-wdio-fix-jobs/scripts/run.sh");
+    expect(runSh).toMatch(/--mode approved-draft/);
+  });
 });

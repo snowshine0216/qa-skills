@@ -213,6 +213,43 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Never:** fix a case without its `Approval { for: 'fix' }`; merge, mark ready for review, or push to a protected branch;
   implement a proposal; fix ENV, held or unresolved cases.
 
+### Clarified in F5 (implementation decisions the spec left open)
+
+- **The mode is explicit, the flag stays.** qa-wdio-fix-jobs keeps `disable-model-invocation: true` and its human path;
+  session D calls new verbs that all require `--mode approved-draft` (`worktree`, `validate`, `candidate`, `local-run`,
+  `publish`; ADR 0055). The limits are code: `validate` refuses a plan with an `assertion_changes` entry, a `delete` or a
+  config change (they go to the plan's `proposals`); `candidate` and `publish` end the attempt `proposal-only` on any
+  scan flag (the assertion flags included) and on any changed assertion line (`expect(…)`, `assert…(`, `.should`,
+  `takeScreenshot…(`) in a changed test script, a conservative rule (a locator inside an `expect` line is a proposal too).
+- **The session pushes nothing itself.** `publish` pushes, triggers the CI rerun and opens the draft PR, after it asked
+  `run.sh fix-record --run <dir> --case <id> --check` (read-only; exit 0 only for an approved case of an `approved-draft`
+  profile) and recomputed the whole gate from the files and the worktree. Session D's allow-list therefore has no git,
+  no gh and no Jenkins trigger (narrower than "push, trigger, open" by the agent).
+- **Local run.** Three clean headless runs of the committed candidate (the skill's 3/3 rule; stop at the first red), each
+  `HEADLESS=1 npm run regression -- --baseUrl --params.credentials.username --params.credentials.password= --tcList` with
+  the extracted base URL and tester; logs under `work/`. The sibling run of step 5 is not run unattended.
+- **CI rerun.** The failed job itself, `Branch = areview/<profile>/<tc>`, `tcList` = the plan's TCs and the job's stored
+  `ExtraArgs` / `ConfigFile` / `webServerUsername` (`jenkins.mjs job` → `parameters`), so no profile field is needed. A job
+  without a `Branch` or `tcList` parameter, or a failed trigger, is `failed` with no PR (Q3: before the draft PR). The CI
+  link is the build URL, else the queue item while it waits.
+- **Where.** The fresh worktree is `output/automation-review/fix-worktrees/<profile>/<tc>/` (a leftover one of the same path
+  is removed; the branch is reset to the fetched `origin/<base>`; `tests/wdio/node_modules` copied from the checkout); the
+  qa-wdio-fix-jobs run folder is the run's `handoff/fix/<slug>/` (`context/`, `work/`), kept by `approve` like every
+  non-packet entry there.
+- **`fix-record`.** Refusals write nothing: not approved (`NOT_APPROVED`), not `https://github.com/<owner>/web-dossier/pull/<n>`
+  (`BAD_PR`), an unreadable plan (`BAD_PLAN`), not a draft (`NOT_DRAFT`), a head other than `areview/<profile>/<tc>`
+  (`BAD_BRANCH`), gh failing (exit 2 `GH_FAILED`). `value.branch` is the verified head; `specs` and `proposals` come from the
+  plan. The result file of a draft PR is `{ status: draft-pr, pr, at }`; `--status proposal-only|failed --reason` writes
+  `{ status, reason, at, plan?, proposals? }` and no outcome.
+- **Ready is `approved` only** (as F4): a `failed` or `proposal-only` fix is not picked up again; the owner approves again.
+  One entry per TC: the run whose case the approval names, else the newest; oldest approval first; at most
+  `handoff.fix.maxPerRun`, and `scheduled.sh` caps at 3 on its own as well. The session helper refuses a `--case` that is
+  not in `fixReady` at that moment.
+- **Retry safety.** An open draft PR of the fix branch (an attempt whose `fix-record` did not run) is reused and its body
+  replaced; an open non-draft PR of it is `failed`.
+- **PR body.** The agent's `work/PR.md` (no password, no local path) plus the proposals, the evidence paths relative to the
+  run folder and the CI link. No `ai-qa/v1` block: the scorecard reads `fix-opened` for these PRs.
+
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
 - `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its

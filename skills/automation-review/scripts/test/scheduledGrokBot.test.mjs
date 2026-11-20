@@ -17,6 +17,11 @@ describe('scheduled/grok-bot.md', () => {
     expect(TEXT).toMatch(/primary checkout/)
   })
 
+  it('names the sessions scheduled.sh runs, D included (SPEC-actions F5), and its 90 min', () => {
+    expect(TEXT).toMatch(/sessions A, B, C and D/)
+    expect(TEXT).toMatch(/D up to 90 min/)
+  })
+
   it('creates one durable recurring task per profile with scheduler_create, interval 1h', () => {
     expect(TEXT).toContain('scheduler_create')
     expect(TEXT).toMatch(/interval:\s*"1h"/)

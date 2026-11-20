@@ -70,8 +70,19 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('ai-discovered')
     expect(TEXT).toMatch(/Session C[\s\S]*schedule\.tools\.file/)
     expect(TEXT).toContain('fileReady')
-    expect(TEXT).toContain('scheduled/prompts/session-{a,b,c}.md')
+    expect(TEXT).toContain('scheduled/prompts/session-{a,b,c,d}.md')
     expect(TEXT).toContain('AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S')
+  })
+
+  it('documents fixing (SPEC-actions F5): approve --for fix, session D, run.sh fix-record and fixReady', () => {
+    expect(TEXT).toContain('fix-record --run <run folder> --case <caseId>')
+    expect(TEXT).toContain('handoff/fix/<slug>.result.json')
+    expect(TEXT).toMatch(/Session D[\s\S]*schedule\.tools\.fix/)
+    expect(TEXT).toContain('fixReady')
+    expect(TEXT).toContain('AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S')
+    expect(TEXT).toMatch(/ADR 0055/)
+    expect(TEXT).toMatch(/--mode approved-draft/)
+    expect(TEXT).toMatch(/draft PR/)
   })
 
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {

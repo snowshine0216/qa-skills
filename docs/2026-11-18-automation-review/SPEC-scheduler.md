@@ -209,6 +209,14 @@ in `SPEC-actions.md`; the session enum of `validateScheduleLine` grows with them
   due or disabled, and also after an A / B failure or a `no-playwright-cli` skip. A not-due fire with nothing ready stays
   a fire-log line only. `validateScheduleLine` takes `session` ∈ `A | B | C | D | null`; a C line names the run of the first
   ready case with its state, and `areview.on-schedule` counts only A / B lines toward a slot (a C / D line never meets one).
+- **Session D exists (F5, 2026-11-20).** `schedule due` reports `fixReady` (the approved fixes of an `approved-draft`
+  profile's runs of the last 30 days, oldest approval first, one per TC, at most `handoff.fix.maxPerRun` = 3); `scheduled.sh`
+  then runs session D once per entry, each its own `claude -p` (`scheduled/prompts/session-d.md` filled for that one case,
+  `schedule.tools.fix`, the pinned model, 90 min, exit 124 on timeout), after A, B and C, also on a not-due or disabled fire
+  and after an A / B failure. A failed or timed-out D does not stop the next; the fire's exit code is the chain's first
+  failure, else C's, else the first D's. The fire's lock holds while the fixes run (a later fire logs `lock-held`). A D line
+  names the run of its case with its state. The unattended fix itself (qa-wdio-fix-jobs `--mode approved-draft`) is
+  ADR 0055.
 
 ### Testing (F2)
 
