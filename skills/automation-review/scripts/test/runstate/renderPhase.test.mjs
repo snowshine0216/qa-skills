@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { renderPhase } from '../../lib/runstate/renderPhase.mjs'
 import { PNG_1X1, shotCase } from '../render/fixtures/shots.mjs'
+import { approval, decidedCase } from '../handoff/fixtures.mjs'
 
 describe('renderPhase (I/O edge)', () => {
   it('reads the cases\' Spectre images from the run folder and passes them to the pure render', async () => {
@@ -29,5 +30,24 @@ describe('renderPhase (I/O edge)', () => {
     expect(seen[0].handNotices).toEqual(['n'])
     expect(out.run.state).toBe('re-rendered')
     expect(out.run.phases.at(-1).name).toBe('render')
+  })
+
+  it('passes the action inputs and the run folder (relative to the data root) to the render (SPEC-actions F3)', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'render-phase-root-'))
+    const runDir = join(dataRoot, 'output/automation-review/synth/2026-11-18')
+    const kase = decidedCase()
+    mkdirSync(join(dataRoot, 'output/automation-review/registry'), { recursive: true })
+    mkdirSync(join(runDir, 'hand/rep'), { recursive: true })
+    writeFileSync(join(dataRoot, 'output/automation-review/registry/approvals.jsonl'), `${JSON.stringify(approval(kase.caseId, 'jira'))}\n`)
+    writeFileSync(join(runDir, 'hand/rep/REPRO.md'), '# steps')
+    const seen = []
+    const renderRun = (input) => { seen.push(input); return { ok: false, errors: ['stop here'] } }
+    const ctx = { profile: {}, runDir, clock: () => new Date('2026-11-18T05:00:00Z'), renderRun }
+    const run = { errors: [], hand: { results: [{ caseId: kase.caseId, slug: 'rep', siblings: [] }] } }
+    await renderPhase(ctx, run, { snapshots: [], cases: [kase] })
+    expect(seen[0].runFolder).toBe('output/automation-review/synth/2026-11-18')
+    expect(seen[0].actionInputs.approvals.map((a) => a.for)).toEqual(['jira'])
+    expect(seen[0].actionInputs.repro).toEqual({ [kase.caseKey]: 'hand/rep/REPRO.md' })
+    expect(seen[0].actionInputs.results).toEqual({ [kase.caseId]: { jira: null, fix: null } })
   })
 })

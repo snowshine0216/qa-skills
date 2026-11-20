@@ -3,13 +3,17 @@
 // rendered from resume (renderStored, with run.json's synthesis: notes + headline, or the
 // "unavailable" fallback), or hand-done → re-rendered after hand-resume (renderStored with the
 // hand results: verdicts in the Hand check column, scope notices on top; decisions unchanged).
+// Every render reads the action inputs (approvals, outcomes, attempt results, hand REPRO.md paths:
+// actions/inputsIo.mjs) so the Action column and cases[].actions follow the run folder state (SPEC-actions F3).
 // Pure render, then the write edge. A failed self-check or summary
 // validation writes nothing, records the errors in run.json and leaves the state.
 import { renderRun as defaultRenderRun } from '../render/renderRun.mjs'
 import { writeRendered } from '../render/write.mjs'
 import { readEvidenceImages } from '../render/evidenceImages.mjs'
 import { handNotices as noticesOf, withHandChecks } from '../render/handCheck.mjs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
+import { readActionInputs } from '../actions/inputsIo.mjs'
+import { dataRootOfRun } from './handoffPhase.mjs'
 import { readCases, readJson, readJsonOrNull } from './runFiles.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { storedSynthesis } from './synthPhase.mjs'
@@ -29,7 +33,7 @@ const renderReport = (out, written, runDir) => ({
 })
 
 /**
- * @param {{ profile, runDir, clock, qe?, renderRun? }} ctx
+ * @param {{ profile, runDir, clock, qe?, renderRun?, dataRoot? }} ctx
  * @returns {Promise<{ run, render } | { run, renderErrors: string[] }>}
  */
 export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], expiredKnown = [], synthesis, handNotices = [], to = 'rendered' }) => {
@@ -37,8 +41,11 @@ export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], ex
   const startedAt = isoNow(ctx.clock)
   trace('render', 'open', startedAt)
   const images = await readEvidenceImages(ctx.runDir, cases)
+  const dataRoot = ctx.dataRoot ?? dataRootOfRun(ctx.runDir)
+  const actionInputs = await readActionInputs({ runDir: ctx.runDir, run, cases, dataRoot })
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
-  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, expiredKnown, qe: ctx.qe, times, images, synthesis, handNotices })
+  const runFolder = relative(dataRoot, ctx.runDir)
+  const out = (ctx.renderRun ?? defaultRenderRun)({ profile: ctx.profile, run, snapshots, cases, pending, expiredKnown, qe: ctx.qe, times, images, synthesis, handNotices, actionInputs, runFolder })
   if (!out.ok) {
     trace('render', 'fail', isoNow(ctx.clock), out.errors[0])
     return { run: addErrors(run, out.errors.map((e) => `render: ${e}`)), renderErrors: out.errors }
