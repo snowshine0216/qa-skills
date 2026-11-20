@@ -76,7 +76,47 @@ describe('createJenkinsIo', () => {
     const failure = Object.assign(new Error('Command failed'), { code: 10, stderr: '{"ok":false,"status":401,"url":"https://admin:pw@j/x"}' })
     const { run } = fakeRun({ console: failure })
     const io = createJenkinsIo({ ci: 'web_dossier_ci', proxy: PROXY, run, env: {} })
-    await expect(io.console('J', 23)).rejects.toThrow(/^jenkins console J#23 failed \(exit 10\)/)
+    await expect(io.console('J', 23)).rejects.toThrow(/^jenkins console J#23 failed \(HTTP 401\)$/)
     await expect(io.console('J', 23)).rejects.not.toThrow(/admin:pw/)
+  })
+
+  // jenkins.mjs exits 10 on a non-ok HTTP response and prints pretty JSON { ok, status, url, error } on stderr.
+  const httpFailure = (status, body = '<html><body>Not Found</body></html>') =>
+    Object.assign(new Error('Command failed'), { code: 10, stderr: `${JSON.stringify({ ok: false, status, url: `https://j/job/Reset_WDIO/54/consoleText`, error: body }, null, 2)}\n` })
+  const failedConsole = async (failure, verb = 'console') => {
+    const { run } = fakeRun({ [verb]: failure })
+    const io = createJenkinsIo({ ci: 'web_dossier_ci', proxy: PROXY, run, env: {} })
+    return (verb === 'console' ? io.console('Reset_WDIO', 54) : io.build('Reset_WDIO', 54)).catch((error) => error)
+  }
+
+  it('a console 404 states the HTTP status and is kind "discarded" (Jenkins dropped the build), never the body', async () => {
+    const error = await failedConsole(httpFailure(404))
+    expect(error.message).toBe('jenkins console Reset_WDIO#54 failed (HTTP 404)')
+    expect(error).toMatchObject({ kind: 'discarded', httpStatus: 404 })
+  })
+
+  it('another HTTP failure states its status and is kind "http"', async () => {
+    const error = await failedConsole(httpFailure(500, 'x'.repeat(5000)))
+    expect(error.message).toBe('jenkins console Reset_WDIO#54 failed (HTTP 500)')
+    expect(error).toMatchObject({ kind: 'http', httpStatus: 500 })
+  })
+
+  it('a 404 for a verb other than console is kind "http", not "discarded"', async () => {
+    const error = await failedConsole(httpFailure(404), 'status')
+    expect(error.message).toBe('jenkins status Reset_WDIO#54 failed (HTTP 404)')
+    expect(error.kind).toBe('http')
+  })
+
+  it('stderr that is not JSON keeps the exit code and its first line, redacted', async () => {
+    const error = await failedConsole(Object.assign(new Error('Command failed'), { code: 2, stderr: 'Error: connect ECONNREFUSED https://admin:pw@j\nmore' }))
+    expect(error.message).toMatch(/^jenkins console Reset_WDIO#54 failed \(exit 2\): Error: connect ECONNREFUSED/)
+    expect(error.message).not.toMatch(/admin:pw|more/)
+    expect(error).toMatchObject({ kind: 'exit', httpStatus: null })
+  })
+
+  it('a timed-out child is kind "timeout"', async () => {
+    const error = await failedConsole(Object.assign(new Error('Command failed'), { killed: true, signal: 'SIGTERM', stderr: '' }))
+    expect(error.message).toBe('jenkins console Reset_WDIO#54 failed (timeout)')
+    expect(error.kind).toBe('timeout')
   })
 })

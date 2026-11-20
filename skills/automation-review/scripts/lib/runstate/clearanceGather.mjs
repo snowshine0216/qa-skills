@@ -19,7 +19,17 @@ const failedLoad = (error) => ({
 })
 
 const consoleRecords = (raws) => raws.filter((r) => r.consolePath).map((r) => ({ job: r.job, build: r.build.number, path: r.consolePath, sha256: sha256(r.consoleText) }))
-const consoleWarnings = (raws) => raws.filter((r) => r.consoleError).map((r) => `clearance: console ${r.job}#${r.build.number} not read (${r.consoleError})`)
+const notRead = (r) => `clearance: console ${r.job}#${r.build.number} not read (${r.consoleError})`
+// SPEC-outcomes "Clarified in F0": a failing build Jenkins discarded leaves the commit unknown (never guessed).
+const failNote = (r) => (r.consoleErrorKind === 'discarded'
+  ? `clearance: console ${r.job}#${r.build.number} discarded by Jenkins (HTTP 404); commit stays unknown, no attribution`
+  : notRead(r))
+
+/** Pure: one warning per console not read (pass consoles, then the failing builds' consoles). */
+export const consoleWarnings = (passRaws, failRaws) => [
+  ...passRaws.filter((r) => r.consoleError).map(notRead),
+  ...failRaws.filter((r) => r.consoleError).map(failNote),
+]
 
 // A passing call's unknown commit / Library build, filled from its failing build's console.
 const withFailFacts = (calls, failObservations) => calls.map((call) => {
@@ -43,6 +53,6 @@ export const gatherClearance = async (ctx, { snapshots, gathered }) => {
   return {
     openCalls: withFailFacts(open.calls, observe(failRaws, specRoot)),
     observations, grok: open.grok, notes: open.notes,
-    warnings: [...open.warnings, ...consoleWarnings(fetched)], consoles: consoleRecords(fetched),
+    warnings: [...open.warnings, ...consoleWarnings(passRaws, failRaws)], consoles: consoleRecords(fetched),
   }
 }
