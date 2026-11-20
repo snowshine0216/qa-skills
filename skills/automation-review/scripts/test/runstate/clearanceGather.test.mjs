@@ -1,7 +1,7 @@
 // Gather-time clearance warnings (SPEC-outcomes "Clarified in F0"): a failing build's console that
 // Jenkins discarded (HTTP 404) is a reasoned outcome, not a read failure; attribution stays null.
 import { describe, it, expect } from 'vitest'
-import { consoleWarnings } from '../../lib/runstate/clearanceGather.mjs'
+import { consoleRecords, consoleWarnings } from '../../lib/runstate/clearanceGather.mjs'
 
 const raw = (job, number, over = {}) => ({ job, build: { number }, consolePath: null, consoleText: null, consoleError: null, ...over })
 const discarded = (job, number) => raw(job, number, { consoleError: `jenkins console ${job}#${number} failed (HTTP 404)`, consoleErrorKind: 'discarded' })
@@ -23,5 +23,16 @@ describe('consoleWarnings', () => {
 
   it('consoles that were read give no warning', () => {
     expect(consoleWarnings([raw('Menubar', 1040, { consolePath: 'p', consoleText: 't' })], [])).toEqual([])
+  })
+})
+
+describe('consoleRecords', () => {
+  it('lists each saved console (path, sha256); one reused from an earlier run names that run', () => {
+    const fetched = raw('Menubar', 1040, { consolePath: 'evidence/_consoles/Menubar_1040.txt', consoleText: 'a' })
+    const reused = raw('Reset_WDIO', 54, { consolePath: 'evidence/_consoles/Reset_WDIO_54.txt', consoleText: 'b', savedFrom: 'afternoon:2026-11-18' })
+    expect(consoleRecords([fetched, reused, discarded('X', 1)])).toEqual([
+      { job: 'Menubar', build: 1040, path: 'evidence/_consoles/Menubar_1040.txt', sha256: 'ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb' },
+      { job: 'Reset_WDIO', build: 54, path: 'evidence/_consoles/Reset_WDIO_54.txt', sha256: '3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d', savedFrom: 'afternoon:2026-11-18' },
+    ])
   })
 })

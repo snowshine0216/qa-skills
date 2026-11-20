@@ -41,7 +41,7 @@ because the scorecard derives both from its own sources and one fact must not ha
   open SCRIPT call as a correct one (owner, 2026-11-18). This applies to Grok `review.*` rows too:
   the scorecard reads the event by TC. The other attributions are shown, not settling.
 - One event per (open call, first passing run). A later pass doesn't add another event.
-- **Clarified in F0 (2026-11-20):** a failing build's console that Jenkins answers HTTP 404 for (build discarded) is warned as `clearance: console <job>#<n> discarded by Jenkins (HTTP 404); commit stays unknown, no attribution`; any other read failure stays `not read (… failed (HTTP <status>))`, never with the response body.
+- **Clarified in F0 (2026-11-20):** a failing build's console that Jenkins answers HTTP 404 for (build discarded) is warned as `clearance: console <job>#<n> discarded by Jenkins (HTTP 404); commit stays unknown, no attribution`; any other read failure stays `not read (… failed (HTTP <status>))`, never with the response body. Before Jenkins is asked, a copy an earlier run of the profile saved (named with its sha256 in that run's `gathered.json`, sha256 still matching) is reused and listed in `clearance.consoles` with `savedFrom: <runId>`.
 
 ## History API (pure, used by `review-run` → `rule-engine`)
 
