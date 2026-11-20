@@ -676,6 +676,27 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
     explicit, reasoned unavailability, never a silent skip).
   - Verify: unit test RED → GREEN; one live clearance pass on a scratch data root.
   - Deps: none.
+  - [x] Fix + tests (implementer)
+  - [ ] Live clearance pass on a scratch data root (coordinator)
+  - Done 2026-11-20: root cause (coordinator live probe): the 12 warnings in `afternoon:2026-11-19-2` are failing builds
+    of open calls with an unknown commit (mainly Grok calls). Jenkins discarded them (HTTP 404 on `consoleText`), and
+    `jenkinsIo.failureMessage` kept only the first stderr line of jenkins.mjs's pretty JSON (`{`), so the status was lost.
+    Changes: (1) `io/jenkinsIo.mjs` reads `status` from the JSON stderr (never the body) → `jenkins console J#n failed
+    (HTTP <status>)`, with `error.kind` `discarded` (console 404) | `http` | `timeout` | `exit` and `error.httpStatus`.
+    Non-JSON stderr keeps `exit <code>: <first line>`, redacted. (2) `gather.mjs` stores it as `consoleErrorKind`.
+    `runstate/clearanceGather.mjs` warns `clearance: console <job>#<n> discarded by Jenkins (HTTP 404); commit stays
+    unknown, no attribution` for a discarded failing-build console, and every other failure keeps `not read (…(HTTP
+    <status>))`. The commit and attribution stay null. (3) New `runstate/savedConsoles.mjs`: before asking Jenkins, it
+    looks for a copy an earlier run of the profile saved. The copy must be named with its sha256 in that run's
+    `gathered.json` (`raws[].consolePath` + `consoleSha256`, or `clearance.consoles[]`) and still match it. A match is
+    copied into this run and listed with `savedFrom: <runId>`. Anything else goes to Jenkins as before. Run folders that
+    cannot be listed never fail the run. The orphaned `passGather.gatherFailConsoles` is removed. SPEC-outcomes
+    "Clarified in F0" added. RED → GREEN: jenkinsIo 6 failed / 5 passed → 11 passed; gatherJob kind 2 failed → 15
+    passed; `consoleWarnings` 3 failed (not exported) → 3 passed; savedConsoles failed on the missing module → 6 passed,
+    unlistable runs 1 failed (ENOTDIR) → 7 passed; `consoleRecords` savedFrom 1 failed → 4 passed. Counts:
+    automation-review + lib suites 235 / 3030 → 237 / 3048; harness-scorecard 203 / 2555 unchanged; scheduled 41 and
+    hand-login 15 passed; both self-tests ok. Not covered by a test: `gatherClearance` end to end (no test drives it
+    with real open calls); the wiring is two call-site lines.
 
 - [ ] **F1 Hand repro always conclusive, evidence on disk** (L) — SPEC-hand-check "F1" (**draft, owner check-in first**)
   - Evidence: pilot run `afternoon:2026-11-19-2`, HAND-REPORT rows A–F all `INCONCLUSIVE (unresolved openUrl)`.
