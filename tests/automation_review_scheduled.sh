@@ -12,6 +12,9 @@
 # F4 (SPEC-actions): session C (file) runs after A and B, or alone on a not-due fire, when schedule due reports
 # fileReady (a profile with handoff.jira from AUTOMATION_REVIEW_TEST_PROFILES_DIR, an approved FAIL PRODUCT);
 # nothing ready → no C; its timeout is exit 124 like the others.
+# F5 (SPEC-actions): session D (one approved script fix per claude -p) runs after A, B and C, once per case of
+# schedule due's fixReady (approved SCRIPT cases of the approved-draft profile), at most 3 per fire; none ready →
+# no D; a failed D does not stop the next; its timeout is exit 124.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 SCRIPT="${ROOT}/skills/automation-review/scripts/scheduled.sh"
@@ -41,8 +44,15 @@ n=$(( $(ls "${FAKE_DIR}/calls" | grep -c '\.argv$') + 1 ))
 printf '%s\0' "$@" > "${FAKE_DIR}/calls/${n}.argv"
 pwd -P > "${FAKE_DIR}/calls/${n}.cwd"
 env | grep '^GROK_' > "${FAKE_DIR}/calls/${n}.grok"
-case "$2" in *"(session A, the review)"*) s=A ;; *"(session C, the approved tickets)"*) s=C ;; *) s=B ;; esac
+case "$2" in *"(session A, the review)"*) s=A ;; *"(session C, the approved tickets)"*) s=C ;; *"(session D, one approved script fix)"*) s=D ;; *) s=B ;; esac
 echo "${s}" > "${FAKE_DIR}/calls/${n}.session"
+if [ "${s}" = D ]; then
+  case "${FAKE_D:-ok}" in
+    ok) echo '{"type":"result","result":"SCHEDULED-RESULT: fix=draft-pr"}'; exit 0 ;;
+    fail) echo 'fake failure' >&2; exit 3 ;;
+    hang) sleep 60 & echo $! > "${FAKE_DIR}/calls/${n}.childpid"; wait; exit 0 ;;
+  esac
+fi
 if [ "${s}" = C ]; then
   case "${FAKE_C:-ok}" in
     ok) echo '{"type":"result","result":"SCHEDULED-RESULT: filed=1 linked=0 failed=0"}'; exit 0 ;;
@@ -331,6 +341,67 @@ fresh file-afail
 plant_ready > /dev/null
 sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" FAKE_A=fail -- afternoon; rc=$?
 check "exit 1, two calls: A then C" "[ ${rc} -eq 1 ] && [ $(calls) -eq 2 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = C ]"
+
+# F5: approved SCRIPT cases (fix approvals) in a run 3 days old; the committed afternoon profile is approved-draft.
+plant_fixes() { # plant_fixes <count> [approved=true]; prints the caseIds, oldest approval first
+  "${NODE_BIN}" --input-type=module -e "
+    import { plantFixable } from '${ROOT}/skills/automation-review/scripts/test/fix/readyFixture.mjs'
+    const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(Date.now() - 3 * 86400000))
+    const approved = process.argv[3] !== 'false'
+    for (let i = 1; i <= Number(process.argv[2]); i += 1) {
+      const approvedAt = approved ? new Date(Date.now() - (10 - i) * 3600000).toISOString().replace(/\\.\\d{3}Z\$/, 'Z') : null
+      console.log(plantFixable(process.argv[1], { date, tc: 'TC7000' + i, approvedAt }))
+    }
+  " "${DATA}" "$1" "${2:-true}"
+}
+d_calls() { local n=0 i; for i in $(seq 1 "$(calls)"); do [ "$(session_of "${i}")" = D ] && n=$((n + 1)); done; echo "${n}"; }
+
+echo "19. F5: sessions A → B → C → D on one fire when tickets and fixes are ready; D has its own prompt and tools, same model"
+fresh fix-chain
+plant_ready > /dev/null
+FIX_CASE="$(plant_fixes 1)"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" -- afternoon; rc=$?
+check "exit 0, four calls: A, B, C, D" "[ ${rc} -eq 0 ] && [ $(calls) -eq 4 ] && [ \"\$(session_of 1)\" = A ] && [ \"\$(session_of 2)\" = B ] && [ \"\$(session_of 3)\" = C ] && [ \"\$(session_of 4)\" = D ]"
+argv_of 4 > "${T}/d.txt"
+check "D: the session D prompt naming the case and its exact publish command" "grep -q 'session D, one approved script fix' \"${T}/d.txt\" && grep -qF \"case \\\`${FIX_CASE}\\\`\" \"${T}/d.txt\" && grep -qF 'run.sh publish --mode approved-draft' \"${T}/d.txt\""
+check "D: --model claude-opus-5-5, --permission-mode dontAsk" "grep -A1 -x -- '--model' \"${T}/d.txt\" | tail -1 | grep -qx claude-opus-5-5 && grep -A1 -x -- '--permission-mode' \"${T}/d.txt\" | tail -1 | grep -qx dontAsk"
+check "D: --allowedTools exactly the fix rules (17), no git / gh" "sed -n '/^--allowedTools\$/,\$p' \"${T}/d.txt\" | tail -n +2 > \"${T}/d-tools.txt\" && [ \$(wc -l < \"${T}/d-tools.txt\") -eq 17 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/fix-worktrees/afternoon/**)' \"${T}/d-tools.txt\" && ! grep -qE '^Bash\\((git|gh) ' \"${T}/d-tools.txt\""
+check "four log lines; the D line names its case's run, exit 0, and they validate" "[ $(log_count) -eq 4 ] && [ \"$(log_field 4 session)\" = D ] && [ \"$(log_field 4 runId)\" = \"\${FIX_CASE%%:wdio-jenkins:*}\" ] && [ \"$(log_field 4 exitCode)\" = 0 ] && logs_valid"
+
+echo "20. F5: at most 3 fixes per fire, oldest approval first; a not-due fire runs D alone"
+fresh fix-cap
+FIRST="$(plant_fixes 4 | head -1)"
+plant_rendered_now
+sched -- afternoon; rc=$?
+check "exit 0, three calls, all session D" "[ ${rc} -eq 0 ] && [ $(calls) -eq 3 ] && [ \"\$(d_calls)\" = 3 ]"
+check "the first D is the oldest approval" "argv_of 1 | grep -qF \"case \\\`${FIRST}\\\`\""
+check "three D lines in schedule-log, the not-due fire in the fire log" "[ $(log_count) -eq 3 ] && [ $(fires_count) -eq 1 ] && logs_valid"
+
+echo "21. F5: nothing approved → no session D; a not-due fire stays a fire-log line only"
+fresh fix-none
+plant_fixes 2 false > /dev/null
+plant_rendered_now
+sched -- afternoon; rc=$?
+check "no call, no schedule-log line, one fire-log line" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ] && [ $(fires_count) -eq 1 ]"
+
+echo "22. F5: a failed D does not stop the next; the fire exits 1"
+fresh fix-fail
+plant_fixes 2 > /dev/null
+plant_rendered_now
+sched FAKE_D=fail -- afternoon; rc=$?
+check "exit 1, two D calls, two D lines with exit code 3" "[ ${rc} -eq 1 ] && [ \"\$(d_calls)\" = 2 ] && [ \"$(log_field 1 exitCode)\" = 3 ] && [ \"$(log_field 2 exitCode)\" = 3 ] && logs_valid"
+
+echo "23. F5: session D timeout → killed, logged exitCode null / timeout, exit 124"
+fresh fix-hang
+plant_fixes 1 > /dev/null
+plant_rendered_now
+start=${SECONDS}
+sched FAKE_D=hang AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S=1 -- afternoon; rc=$?
+took=$((SECONDS - start))
+check "exit 124 within a few seconds (took ${took}s)" "[ ${rc} -eq 124 ] && [ ${took} -lt 15 ]"
+child="$(cat "${T}/fake/calls/1.childpid" 2>/dev/null)"
+check "the fake's own child is gone too" "[ -n \"${child}\" ] && ! kill -0 \"${child}\" 2>/dev/null"
+check "one D line: exitCode null, reason timeout" "[ $(log_count) -eq 1 ] && [ \"$(log_field 1 session)\" = D ] && [ -z \"$(log_field 1 exitCode)\" ] && [ \"$(log_field 1 reason)\" = timeout ] && logs_valid"
 
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

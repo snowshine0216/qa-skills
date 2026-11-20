@@ -18,11 +18,14 @@
 # removed before anything else starts) → per-profile lock → gate (run.sh schedule due) → binary check
 # → session A (review: run → judge/synth → resume → handed-off; 90 min) → session B (hand check, only
 # when A left the run at handed-off; 120 min) → session C (file the approved tickets, SPEC-actions F4: only
-# when the gate's fileReady lists cases; 30 min) → one schedule-log line per session or skip. A run of the
+# when the gate's fileReady lists cases; 30 min) → session D (one approved script fix per session, SPEC-actions
+# F5 / ADR 0055: once per case of the gate's fixReady, oldest approval first, at most MAX_FIXES (3) per fire;
+# 90 min each) → one schedule-log line per session or skip. A run of the
 # slot already at handed-off (an earlier B failed; gate phase 'hand') gets session B only. Session C also
 # runs on a fire that is not due (or disabled), after A / B failed or stopped short, and after a
-# no-playwright-cli skip: filing an approved case does not depend on today's review. The exit code is the
-# first failure of the chain, else C's. A not-due fire with nothing ready stays a fire-log line. Every line
+# no-playwright-cli skip: filing an approved case does not depend on today's review; session D likewise, after C.
+# The exit code is the first failure of the chain, else C's, else the first D's. The fire's lock holds while the
+# fixes run (a later fire logs lock-held). A not-due fire with nothing ready stays a fire-log line. Every line
 # carries the trigger; a not-due skip goes to the profile's quiet fire log (logs/sessions/<profile>-fires.jsonl),
 # not to schedule-log.jsonl, so hourly fires do not bury the slot lines.
 # Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
@@ -41,6 +44,9 @@ MCP_CONFIG="${CODE_ROOT}/skills/automation-review/scheduled/mcp-none.json"
 TIMEOUT_A="${AUTOMATION_REVIEW_SESSION_A_TIMEOUT_S:-5400}"
 TIMEOUT_B="${AUTOMATION_REVIEW_SESSION_B_TIMEOUT_S:-7200}"
 TIMEOUT_C="${AUTOMATION_REVIEW_SESSION_C_TIMEOUT_S:-1800}"
+TIMEOUT_D="${AUTOMATION_REVIEW_SESSION_D_TIMEOUT_S:-5400}"
+# SPEC-actions Q4: at most 3 fixes per fire (schedule due already caps fixReady at handoff.fix.maxPerRun <= 3).
+MAX_FIXES=3
 # TEST SEAM only: tests/automation_review_scheduled.sh points the gate and the session helper at a profile
 # with handoff.jira (lib/runstate/loadProfile.mjs schedulerProfilesDir).
 PROFILES_DIR="${AUTOMATION_REVIEW_TEST_PROFILES_DIR:-${CODE_ROOT}/skills/automation-review/profiles}"
@@ -160,25 +166,31 @@ if ! bash "${RUN_SH}" schedule due --profile "${PROFILE}" ${FORCE} > "${TMP}/due
   cat "${TMP}/due.json" >&2
   skip gate-error 1
 fi
-fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase fileReady.length fileReady.0.runId || skip gate-error 1
+fields "${TMP}/due.json" due reason open.runDir open.runId latest.runId open.phase fileReady.length fileReady.0.runId \
+  fixReady.length fixReady.0.caseId fixReady.0.runId fixReady.1.caseId fixReady.1.runId fixReady.2.caseId fixReady.2.runId || skip gate-error 1
 DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_ID="${F[4]}"; OPEN_PHASE="${F[5]}"
 READY_COUNT="${F[6]:-0}"; READY_RUN="${F[7]}"
+FIX_COUNT="${F[8]:-0}"
+FIX_CASES=("${F[9]}" "${F[11]}" "${F[13]}"); FIX_RUNS=("${F[10]}" "${F[12]}" "${F[14]}")
 case "${READY_COUNT}" in '' | *[!0-9]*) READY_COUNT=0 ;; esac
+case "${FIX_COUNT}" in '' | *[!0-9]*) FIX_COUNT=0 ;; esac
+[ "${FIX_COUNT}" -gt "${MAX_FIXES}" ] && FIX_COUNT="${MAX_FIXES}"
 if [ "${DUE}" != true ]; then
-  [ "${READY_COUNT}" -gt 0 ] || skip "${REASON}" 0
+  [ "${READY_COUNT}" -gt 0 ] || [ "${FIX_COUNT}" -gt 0 ] || skip "${REASON}" 0
   log_skip "${REASON}" 0
 fi
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
 
-# run_session <A|B|C> <timeout s> <open run folder|none (A), run folder (B), none (C)> <before run id> <open run id>
-# (C: the open run id is the first ready case's run, named on its log line). Sets S_RC (exit code, or "null"
-# when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
+# run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C), caseId (D)> <before run id>
+# <open run id> (C: the first ready case's run; D: its case's run, named on the log line). Sets S_RC (exit code,
+# or "null" when timed out), S_STATE, S_RUN_ID, S_RUN_DIR.
 run_session() {
   local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt began
   local target_args=(--open-run "${target}")
   [ "${s}" = B ] && target_args=(--run-dir "${target}")
   [ "${s}" = C ] && target_args=()
+  [ "${s}" = D ] && target_args=(--case "${target}")
   node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session" || return 1
   local args=() v
   while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
@@ -232,8 +244,25 @@ session_exit() {
   return 0
 }
 
-# finish <exit code of the chain so far>: session C when the gate listed ready cases, then exit with the
-# first failure (the chain's, else C's; a failed log write is 1).
+# run_fixes: session D once per fixReady case (at most MAX_FIXES), one after the other; prints nothing, sets
+# FIX_CODE to the first D failure (124 timeout, 1 failure), else 0. A failed D does not stop the next one.
+run_fixes() {
+  local i=0 rc
+  FIX_CODE=0
+  while [ "${i}" -lt "${FIX_COUNT}" ]; do
+    if run_session D "${TIMEOUT_D}" "${FIX_CASES[${i}]}" "" "${FIX_RUNS[${i}]}"; then
+      session_exit
+      rc=$?
+    else
+      rc=1
+    fi
+    [ "${FIX_CODE}" = 0 ] && FIX_CODE="${rc}"
+    i=$((i + 1))
+  done
+}
+
+# finish <exit code of the chain so far>: session C when the gate listed ready cases, then session D per ready
+# fix, then exit with the first failure (the chain's, else C's, else D's; a failed log write is 1).
 finish() {
   local code="$1" file_code=0
   if [ "${READY_COUNT}" -gt 0 ]; then
@@ -244,12 +273,14 @@ finish() {
       file_code=1
     fi
   fi
+  run_fixes
   [ "${code}" = 0 ] && code="${file_code}"
+  [ "${code}" = 0 ] && code="${FIX_CODE}"
   if [ "${code}" = 0 ] && [ "${LOG_FAILED}" = 1 ]; then code=1; fi
   exit "${code}"
 }
 
-# Not due (or disabled), but approved tickets are ready: session C alone.
+# Not due (or disabled), but approved tickets or fixes are ready: sessions C / D alone.
 [ "${DUE}" = true ] || finish 0
 
 # Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the trigger's PATH
