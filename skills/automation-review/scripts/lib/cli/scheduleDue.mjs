@@ -7,6 +7,8 @@
 // schedule is enabled and the slot's 24 h window is open (pilot 2026-11-19).
 // fileReady (SPEC-actions F4): session C's work list on every fire, due or not: the approved tickets of the
 // profile's runs of the last 30 days when handoff.jira is configured (file/readyIo.mjs), newest run first.
+// fixReady (SPEC-actions F5): session D's, likewise: the approved fixes of an approved-draft profile, oldest
+// approval first, one per TC, at most handoff.fix.maxPerRun (fix/readyIo.mjs).
 import { join } from 'node:path'
 import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -15,6 +17,7 @@ import { due } from '../schedule/due.mjs'
 import { handPendingRun, lastRenderedAt, logSlot, openRun, runFacts } from '../schedule/gateRuns.mjs'
 import { runFoldersNewestFirst } from './knownCandidates.mjs'
 import { fileReadyFor } from '../file/readyIo.mjs'
+import { fixReadyFor } from '../fix/readyIo.mjs'
 
 const RUN_LIMIT = 20
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -52,5 +55,6 @@ export const scheduleDue = async (c, d, args) => {
     due: isDue, reason: retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
     open: isDue ? openOf(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
     fileReady: await fileReadyFor({ dataRoot: c.dataRoot, profile: c.profile, now }),
+    fixReady: await fixReadyFor({ dataRoot: c.dataRoot, profile: c.profile, now }),
   }
 }

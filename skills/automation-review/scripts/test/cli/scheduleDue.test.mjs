@@ -10,6 +10,7 @@ import { scheduleCommand } from '../../lib/cli/schedule.mjs'
 import { main } from '../../run.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFailProduct, profilesWithJira } from '../file/readyFixture.mjs'
+import { plantFixable } from '../fix/readyFixture.mjs'
 
 let root, now
 beforeEach(() => {
@@ -37,7 +38,7 @@ describe('schedule due', () => {
       exitCode: 0, command: 'schedule due', profile: 'afternoon', timeZone: 'Asia/Shanghai',
       settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' },
       due: true, reason: 'due', slot: '2026-11-16T05:30:00Z', logSlot: '2026-11-16T05:30:00Z',
-      lastRendered: null, open: null, latest: null, fileReady: [],
+      lastRendered: null, open: null, latest: null, fileReady: [], fixReady: [],
     })
   })
 
@@ -121,5 +122,22 @@ describe('schedule due fileReady', () => {
   it('is empty while handoff.jira is not configured', async () => {
     plantFailProduct(root, { date: '2026-11-13' })
     expect((await due()).fileReady).toEqual([])
+  })
+})
+
+// SPEC-actions F5: session D's work list rides on the gate too: approved fixes of an approved-draft profile.
+describe('schedule due fixReady', () => {
+  it('lists the approved fixes of the last 30 days, oldest approval first, also on a not-due fire', async () => {
+    const late = plantFixable(root, { date: '2026-11-13', tc: 'TC2', approvedAt: '2026-11-14T09:00:00Z' })
+    const early = plantFixable(root, { date: '2026-11-13', tc: 'TC1', approvedAt: '2026-11-13T09:00:00Z' })
+    plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['rendered', '2026-11-16T05:55:00Z'], ['re-rendered', '2026-11-16T06:30:00Z']])
+    const out = await due()
+    expect(out).toMatchObject({ due: false, reason: 'not-due' })
+    expect(out.fixReady.map((e) => [e.caseId, e.approvedAt])).toEqual([[early, '2026-11-13T09:00:00Z'], [late, '2026-11-14T09:00:00Z']])
+  })
+
+  it('is empty when nothing is approved', async () => {
+    plantFixable(root, { date: '2026-11-13' })
+    expect((await due()).fixReady).toEqual([])
   })
 })
