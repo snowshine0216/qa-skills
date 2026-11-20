@@ -5,7 +5,8 @@
 // day of the profile's earliest logged slot; from that earliest logged slot (the first trigger after
 // install always logs a line) up to the end of the as-of day, in Asia/Shanghai (the profiles' zone).
 // A slot is met (hit) when a line of that profile and slot reached rendered or later with endedAt
-// within SLOT_WINDOW_HOURS of the slot. Unmet: pending while its window can still be open on the as-of
+// within SLOT_WINDOW_HOURS of the slot (a review session's line: A or B; sessions C and D act on earlier runs,
+// SPEC-actions F4 / F5, so their lines never meet a slot). Unmet: pending while its window can still be open on the as-of
 // day (it ends after the day starts), else a miss; a slot with no line at all (the Mac was off) is a
 // miss. No areview-schedule row at all = no schedule log yet: unavailable NO_SCHEDULE_LOG, never 0.
 import { SLOT_MET_STATES, SLOT_WINDOW_HOURS } from '../../../../../lib/qa-review/scheduleLog.mjs'
@@ -37,8 +38,10 @@ const dueSlots = (anchorMs, endMs, settingsRows) => {
   return slotsBetween(historyOf(settingsRows), TIME_ZONE, anchorMs, endMs - 1, defaults).map(Date.parse)
 }
 
+const REVIEW_SESSIONS = Object.freeze(['A', 'B'])
+
 const metBy = (line, slotMs) =>
-  Date.parse(line.facts.slot) === slotMs && SLOT_MET_STATES.includes(line.facts.state) && Date.parse(line.facts.endedAt) <= slotMs + WINDOW_MS
+  REVIEW_SESSIONS.includes(line.facts.session) && Date.parse(line.facts.slot) === slotMs && SLOT_MET_STATES.includes(line.facts.state) && Date.parse(line.facts.endedAt) <= slotMs + WINDOW_MS
 
 // One synthetic row per due slot, so a missed slot with no line still has a row to trace and filter.
 const slotRow = (profile, slotMs, lines) => {
