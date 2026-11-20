@@ -67,8 +67,24 @@ const keyFacts = (issue, link) => {
   return link?.jiraKey ? { jiraKey: link.jiraKey, jiraKeySource: 'filing-table' } : { jiraKey: null, jiraKeySource: null }
 }
 
+// The issue's "- Filing:" decision (SPEC-no-silent-pending §4.3): not filed as a false alarm or by
+// design is the run's verdict false-alarm, unless the Defect candidates table already has a verdict.
+const NOT_FILED = ['false-alarm', 'by-design']
+const FILING_WORDS = Object.freeze({ 'false-alarm': 'not filed: false alarm', 'by-design': 'not filed: by design' })
+const filingVerdict = (filing) => {
+  if (!NOT_FILED.includes(filing?.state)) return {}
+  const raw = `Filing: ${FILING_WORDS[filing.state]}${filing.text ? ` (${filing.text})` : ''}`
+  return { verdict: 'false-alarm', verdictRaw: raw }
+}
+const verdictFacts = (dc, filing) => {
+  const fromTable = candidateFacts(dc)
+  const decided = ['real', 'duplicate', 'false-alarm'].includes(fromTable.verdict)   // needs-info is no decision
+  return decided ? fromTable : { ...fromTable, ...filingVerdict(filing) }
+}
+const filingOf = (filing) => (filing?.state ? { state: filing.state, text: filing.text } : null)
+
 const issueFacts = (ctx, file, issue, link, dc) => ({
-  ...candidateFacts(dc), ...keyFacts(issue, link), severity: dc?.severity || issue.severity,
+  ...verdictFacts(dc, issue.filing), ...keyFacts(issue, link), filing: filingOf(issue.filing), severity: dc?.severity || issue.severity,
   issueId: file.id, title: issue.title, issueKind: issue.issueKind, cases: issue.cases, seen: issue.seen,
   sourceRef: `${ctx.runRef}/${file.rel}`, auditRef: runLocalRef(ctx, file.rel, issue.auditLink),
 })

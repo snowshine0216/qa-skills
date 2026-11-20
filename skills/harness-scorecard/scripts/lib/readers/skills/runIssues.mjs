@@ -3,6 +3,7 @@
 // An issue file is a finding when its kind is product (confirmed, suspected or intermittent);
 // blockers (B-xx) and exclusions (X-xx) are other files (SPEC-data-accuracy §4.1).
 import { firstJiraKey } from '../../jiraKey.mjs'
+import { parseFiling } from '../../../../../../lib/qa-plans/results/filing.mjs'
 
 const HEADING = /^#\s+(I-\d+):\s*(.+?)\s*$/m
 const PRODUCT = /^product\b/i
@@ -41,6 +42,7 @@ export const parseIssue = (text) => {
       severity: orNull(bullet(block, 'Severity(?:\\s*\\([^)]*\\))?')), seen: orNull(bullet(block, 'Seen')),
       cases: [...(bullet(block, 'Cases') ?? '').matchAll(/\bTC-\d+\b/g)].map((m) => m[0]),
       auditLink: linkTarget(bullet(block, 'Audit')), jiraKey: firstJiraKey(bullet(block, 'Jira')),
+      filing: parseFiling(bullet(block, 'Filing')),
     },
   }
 }

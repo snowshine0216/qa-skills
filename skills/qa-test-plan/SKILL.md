@@ -66,6 +66,11 @@ Add Environment and data with the environment URL/name, build, browsers, and req
 
 Keep case blocks in `test-plan.md` through 40 cases and about 600 lines. Above either limit, replace the affected category's blocks there with one relative link such as `[Functional cases](cases/functional.md)` and put those same blocks in `cases/functional.md`. Preserve the category tree and global IDs; each block lives in one place. Keep Context, Open questions, Assumptions, Scope, Risks, Coverage, Test objects, Environment and data, Regression, and Exit criteria in the main file. Set `Status: detailed` only after every listed case has a block, every object has a valid status and use, all environment and regression details are present, and the shared reader accepts the plan. Stop for the owner; only the owner opens final execution by setting `Status: approved`.
 
+## Closing a plan
+
+Set `Status: superseded` with a `Superseded by: <folder>` header line when the plan is split into platform folders or replaced by a new folder.
+Set `Status: abandoned` when the owner stops the plan. Neither status opens execution. Never delete the plan folder.
+
 ## Completion
 
 Optional: run `node skills/qa-test-plan/scripts/xmind.mjs <feature-dir> <output.xmind>` to export a one-way XMind copy; edits in XMind do not sync back.

@@ -10,7 +10,7 @@ import { chip } from './primitives.js';
 const KIND_LABEL = {
   'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod',
   'escape-candidate': 'Escape candidate', 'escape-reason': 'Escape: where was it missed?', 'escape-label-retry': 'Label not in Jira yet',
-  'escape-code': 'Escape code', 'finding-verdict': 'Run finding', 'finding-match': 'Run finding', 'escape-restep': 'Escape step',
+  'escape-code': 'Escape code', 'finding-verdict': 'Run finding', 'finding-match': 'Run finding', 'finding-unfiled': 'Run finding', 'escape-restep': 'Escape step',
 };
 const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code', 'escape-restep']);
 const titleOf = (item) => (ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`);

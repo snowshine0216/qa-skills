@@ -12,6 +12,13 @@ const STATUS = {
 }
 
 const firstToken = (value) => String(value ?? '').replace(/\*/g, '').trim().split(/[\s(]/)[0].toLowerCase() || null
+// "Superseded by: <folder>" in the plan header (SPEC-no-silent-pending §4.2), first token only.
+// Header only (before the first "## "), fields split on newlines and " · " as parsePlan does.
+const headerFields = (text) => String(text ?? '').split(/^## /m)[0].split(/\n| · /).map((s) => s.trim())
+export const supersededByOf = (text) => {
+  const value = headerFields(text).map((f) => /^\**Superseded by:?\**\s*(.+)$/i.exec(f)?.[1]).find(Boolean) ?? ''
+  return value.replace(/[*`[\]]/g, '').trim().split(/[\s(]/)[0].replace(/[^\w.-]/g, '') || null
+}
 const headerStatus = (text) => (text ? firstToken(/^\**Status:?\**\s*(.+)$/m.exec(text)?.[1]) : null)
 
 export const planStatus = ({ planText = null, currentRevision = null, skeletonApproval = null }) => {
@@ -75,7 +82,7 @@ export const buildPlanRows = (input, readAt) => {
   const key = planKeyOf(input.folder)
   const date = planDate({ ...input, planText, draftDir: input.draft?.dir ?? null })
   const plan = baseRow(rowId('plan-scenario', input.folder, 'plan'), date, key,
-    { kind: 'plan', key, folder: input.folder, status, statusRaw, caseCount: caseCountOf(input), hasFrozenDraft: Boolean(input.draft), freezeProvenance: freezeProvenanceOf(input.freezeProvenance) },
+    { kind: 'plan', key, folder: input.folder, status, statusRaw, supersededBy: supersededByOf(planText), caseCount: caseCountOf(input), hasFrozenDraft: Boolean(input.draft), freezeProvenance: freezeProvenanceOf(input.freezeProvenance) },
     { kind: 'qa-test-plan', ref: input.plan?.ref ?? folderRef, hash: input.plan?.hash ?? null, readAt })
   const ctx = { date, key, readAt, planApproved: status === 'approved' }
   return { rows: [plan, ...(input.draft ? scenarioRows(input, ctx) : [])], quarantine: [], noFrozenDraft: !input.draft }

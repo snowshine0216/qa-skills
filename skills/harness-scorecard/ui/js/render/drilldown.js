@@ -55,7 +55,18 @@ const labelConflictsNote = (keys = []) => (keys.length
   ? `<p class="note label-conflicts">Label conflicts (AI claim and ai-missed): ${keys.map(jiraLink).join(', ')}</p>`
   : '');
 
-export const renderCoverage = ({ sources, labelConflicts }) => {
+// Pending units no card, date or event settles (SPEC-no-silent-pending §3); nothing when there are none.
+const WHY = {
+  'card-missing': (u) => `card due ${u.due ?? 'now'} is missing from Needs your input`,
+  stale: (u) => `still waiting since ${u.due}: close the plan or finish the run`,
+  'no-route': () => 'nothing is set to settle it',
+};
+const stuckLine = (u) => `<li><span class="mono">${esc(u.rowId ?? '—')}</span> · ${esc(u.metricId)} · ${esc((WHY[u.why] ?? (() => u.why))(u))}${u.text ? ` · ${esc(u.text)}` : ''}</li>`;
+const stuckNote = (units = []) => (units.length
+  ? `<div class="note stuck-units" role="alert"><p>${units.length} pending unit${units.length === 1 ? ' is' : 's are'} stuck: no card, date or event settles ${units.length === 1 ? 'it' : 'them'}.</p><ul>${units.map(stuckLine).join('')}</ul></div>`
+  : '');
+
+export const renderCoverage = ({ sources, labelConflicts, stuckUnits }) => {
   if (!sources.length) return '<p class="empty" role="status">Nothing collected yet. Run Refresh (or <code>run.sh collect</code>).</p>';
   const body = sources.map((s) => `<tr>
     <th scope="row">${esc(s.sourceId)}</th>
@@ -66,5 +77,5 @@ export const renderCoverage = ({ sources, labelConflicts }) => {
   </tr>`).join('');
   return `<div class="table-scroll"><table>
     <thead><tr><th scope="col">Source</th><th scope="col">Status</th><th scope="col" class="num">Files read</th><th scope="col">Quarantine</th><th scope="col">Warnings</th></tr></thead>
-    <tbody>${body}</tbody></table></div>${labelConflictsNote(labelConflicts)}`;
+    <tbody>${body}</tbody></table></div>${labelConflictsNote(labelConflicts)}${stuckNote(stuckUnits)}`;
 };

@@ -1,4 +1,5 @@
-// "Which Jira defect is this?" cards (SPEC-data-accuracy §4.3). Pure. A finished run's issue with
+// "Which Jira defect is this?" cards (SPEC-data-accuracy §4.3). Pure. An issue nobody filed
+// (suspected, intermittent, or left to the owner) gets the unfiled card instead (unfiledItems.mjs). A finished run's issue with
 // no verdict, 7 days after the run, that names no Jira key, or only the run's own key with no
 // defect row, is asked which defect it is. Candidates: up to 3 defects on the same feature,
 // ranked by title overlap (ui/titleOverlap.mjs, `[Area]` tags ignored, 0.3 or more only), tied
@@ -11,7 +12,7 @@ import { effectiveEscapeState } from '../metrics/escape.mjs'
 import { defectIndex, findingVerdict } from '../metrics/runDetection.mjs'
 import { isJiraKey } from '../jiraKey.mjs'
 import { closestByTitle } from '../ui/titleOverlap.mjs'
-import { FINDING_AFTER_DAYS, isAskableFinding } from './findingItems.mjs'
+import { FINDING_AFTER_DAYS, isAskableFinding, isUnfiled } from '../metrics/findingRoutes.mjs'
 
 export const MATCH_KIND = 'finding-match'
 const MAX_CANDIDATES = 3
@@ -22,7 +23,7 @@ const ownerKey = (r) => r.facts.jiraKeySource === 'owner'
 const unlinked = (r, defects) => !r.facts.jiraKey || (!defects.has(r.facts.jiraKey) && !ownerKey(r))
 
 const needsMatch = (asOf, defects) => (r) =>
-  isAskableFinding(r) && unlinked(r, defects)
+  isAskableFinding(r) && unlinked(r, defects) && !isUnfiled(r)
   && findingVerdict(r, defects).verdict === null && daysAfter(r.date, asOf) >= FINDING_AFTER_DAYS
 
 const onFeature = (planKey) => (d) =>
@@ -43,7 +44,14 @@ const candidatesFor = (r, defects) => {
 
 const VERDICT_ANSWERS = Object.freeze([{ id: 'not-filed-real', label: 'Not filed, but real' }, { id: 'not-real', label: 'Not real' }])
 
-const keyNote = (r) => (r.facts.jiraKey ? `the run named ${r.facts.jiraKey}, not in the defect lane` : 'no Jira key')
+const keySource = (r) => (r.facts.jiraKeySource === 'earlier-run' && r.facts.recurrenceOf
+  ? `from the same issue in run ${r.facts.recurrenceOf.run} ${r.facts.recurrenceOf.issueId ?? ''}`.trimEnd()
+  : null)
+const keyNote = (r) => {
+  if (!r.facts.jiraKey) return 'no Jira key'
+  const from = keySource(r)
+  return from ? `${r.facts.jiraKey} ${from}, not in the defect lane` : `the run named ${r.facts.jiraKey}, not in the defect lane`
+}
 const matchDetail = (r) => [
   `"${r.facts.title ?? '—'}"`, `Run ${r.facts.run ?? '—'} on ${r.date}`, `${r.facts.issueKind ?? 'reported'} issue`,
   `severity ${r.facts.severity ?? '—'}`, keyNote(r),

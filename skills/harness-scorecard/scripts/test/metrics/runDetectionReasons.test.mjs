@@ -97,8 +97,8 @@ describe('run precision: each finding names why it counts', () => {
   const rows = [
     finding('I-01', { jiraKey: 'BCIN-10864', jiraKeySource: 'filing-table' }),
     finding('I-02', { jiraKey: 'BCIN-10867', jiraKeySource: 'issue-file' }),
-    finding('I-03'),
-    finding('I-04', { jiraKey: 'BCIN-404', jiraKeySource: 'issue-file' }),
+    finding('I-03', { inProgress: false, runState: 'finished' }),
+    finding('I-04', { jiraKey: 'BCIN-404', jiraKeySource: 'issue-file', inProgress: false, runState: 'finished' }),
     finding('I-05', { jiraKey: 'BCIN-3', jiraKeySource: 'filing-table' }),
     finding('DC-01', { verdict: 'duplicate' }),
     finding('DC-02', { verdict: 'false-alarm' }),
@@ -111,7 +111,7 @@ describe('run precision: each finding names why it counts', () => {
     const reasons = reasonsOf(precision(rows).units)
     expect(reasons[id('I-01')]).toEqual({ code: 'finding-real-defect', text: 'linked BCIN-10864 (filing table) · real (To Do)' })
     expect(reasons[id('I-02')]).toEqual({ code: 'finding-false-alarm-defect', text: 'linked BCIN-10867 (issue file) · Will Not Fix · false alarm' })
-    expect(reasons[id('I-03')]).toEqual({ code: 'pending-no-key', text: 'no Jira key and no answer' })
+    expect(reasons[id('I-03')]).toEqual({ code: 'pending-no-key', text: 'no Jira key and no filing decision · asked in Needs your input from 2026-11-08 ("Which Jira defect is this?")', due: '2026-11-08' })
     expect(reasons[id('I-04')].code).toBe('pending-key-no-defect')
     expect(reasons[id('I-05')].code).toBe('pending-defect-unconfirmed')
     expect(reasons[id('DC-01')]).toEqual({ code: 'finding-real-run', text: "the run's verdict: duplicate" })

@@ -8,15 +8,10 @@
 // which metrics/runDetection.mjs takes as the finding's verdict, so the card drops out at once.
 import { daysAfter } from '../metrics/joins.mjs'
 import { defectIndex, findingVerdict } from '../metrics/runDetection.mjs'
+import { FINDING_AFTER_DAYS, isAskableFinding } from '../metrics/findingRoutes.mjs'
 
+export { FINDING_AFTER_DAYS, isAskableFinding }
 export const FINDING_KIND = 'finding-verdict'
-export const FINDING_AFTER_DAYS = 7
-
-// A finding is askable once its run is done. A paused run counts as done too (owner default
-// 2026-11-18): every caller also waits FINDING_AFTER_DAYS, so a run paused that long is not coming
-// back, and its issues would otherwise stay pending forever (BCIN-9416, paused 2026-10-23).
-export const isAskableFinding = (r) => r.lane === 'run-finding' && r.facts.kind === 'finding'
-  && (r.facts.inProgress === false || r.facts.runState === 'paused')
 const ownerKeyNoDefectRow = (r, defects) => r.facts.jiraKeySource === 'owner' && Boolean(r.facts.jiraKey) && !defects.has(r.facts.jiraKey)
 
 const needsAnswer = (asOf, defects) => (r) =>

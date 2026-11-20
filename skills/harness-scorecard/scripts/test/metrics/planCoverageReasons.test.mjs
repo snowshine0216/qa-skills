@@ -23,7 +23,7 @@ describe('plan.coverage.precision reasons', () => {
     expect(reasonsOf('plan.coverage.precision')).toEqual({
       'TC-01': { code: 'case-kept', text: 'in the AI draft and kept in the approved plan (matched by id)' },
       'TC-02': { code: 'case-dropped', text: 'in the frozen AI draft, not in the approved plan (noise)' },
-      'TC-04': { code: 'plan-not-approved', text: 'in the AI draft · plan not approved yet' },
+      'TC-04': { code: 'plan-not-approved', text: 'in the AI draft · plan not approved yet · stuck if still open on 2026-11-15', due: '2026-11-15' },
     })
   })
 })

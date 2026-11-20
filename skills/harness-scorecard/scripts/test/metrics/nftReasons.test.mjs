@@ -30,14 +30,14 @@ describe('plan.approved reasons', () => {
   const plan = (folder, facts) => row(`plan-scenario:${folder}:plan`, 'plan-scenario', { kind: 'plan', key: 'BCIN-1', folder, caseCount: 20, ...facts })
   const rows = [
     plan('BCIN-1-web', { status: 'approved', statusRaw: 'approved' }),
-    plan('BCIN-1', { status: 'active', statusRaw: 'detailed', caseCount: null }),
-    plan('BCIN-2', { status: 'abandoned', statusRaw: 'superseded' }),
+    plan('BCIN-3', { key: 'BCIN-3', status: 'active', statusRaw: 'detailed', caseCount: null }),
+    plan('BCIN-2', { key: 'BCIN-2', status: 'abandoned', statusRaw: 'abandoned' }),
   ]
   it('approved, still active or abandoned, with the status the plan itself gives', () => {
     expect(reasons(SKILL_METRICS['plan.approved'](rows, ctx))).toEqual({
       'plan-scenario:BCIN-1-web:plan': [true, 'plan status approved · 20 cases'],
-      'plan-scenario:BCIN-1:plan': [null, 'plan status detailed: still in progress, not approved yet'],
-      'plan-scenario:BCIN-2:plan': [false, 'plan status superseded: abandoned before approval'],
+      'plan-scenario:BCIN-3:plan': [null, 'plan status detailed: still in progress, not approved yet · stuck if still open on 2026-11-15'],
+      'plan-scenario:BCIN-2:plan': [false, 'plan status abandoned: abandoned before approval'],
     })
   })
 })
