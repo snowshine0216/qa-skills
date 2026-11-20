@@ -31,8 +31,9 @@ describe('SKILL.md body', () => {
     }
   })
 
-  it('lists the schedule commands (T23): install, status, uninstall and set with weekdays, time and on/off', () => {
-    expect(TEXT).toContain('schedule install|status|uninstall --profile <id>')
+  it('lists the schedule commands (T23, F2): status and set with weekdays, time and on/off; no install / uninstall', () => {
+    expect(TEXT).toContain('schedule status --profile <id>')
+    expect(TEXT).not.toMatch(/schedule install|schedule uninstall|install\|status|LaunchAgent/)
     expect(TEXT).toMatch(/schedule set --profile <id> \[--days mon,wed,fri\] \[--at HH:MM\] \[--enable\|--disable\]/)
     expect(TEXT).toContain('schedule-settings.jsonl')
   })

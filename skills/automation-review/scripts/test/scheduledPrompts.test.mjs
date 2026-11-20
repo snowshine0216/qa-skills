@@ -18,4 +18,10 @@ describe('scheduled session prompts', () => {
     expect(text).toContain('pipes, redirections')
     expect(text).toContain('the tool result already shows the exit code')
   })
+
+  it.each(['session-a.md', 'session-b.md'])('%s: names the scheduler as it is since F2 (the launcher, not a LaunchAgent)', (name) => {
+    const text = prompt(name)
+    expect(text).not.toMatch(/LaunchAgent|launchd/)
+    expect(text).toContain('skills/automation-review/scripts/scheduled.sh')
+  })
 })

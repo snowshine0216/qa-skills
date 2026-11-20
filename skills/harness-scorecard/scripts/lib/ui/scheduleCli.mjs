@@ -1,5 +1,4 @@
-// I/O edge to the automation-review schedule CLI (the one writer of schedule-settings.jsonl and of
-// the LaunchAgent): `node <automation-review run.mjs> schedule <argv>` through execFile with an
+// I/O edge to the automation-review schedule CLI (the one writer of schedule-settings.jsonl): `node <automation-review run.mjs> schedule <argv>` through execFile with an
 // argument array (no shell), a timeout and QA_SKILLS_MAIN_ROOT set to the scorecard's data root, so
 // both skills read and write the same files. It never starts a review run: only status and set.
 import { execFile } from 'node:child_process'

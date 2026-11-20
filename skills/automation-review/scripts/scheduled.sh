@@ -154,7 +154,7 @@ DUE="${F[0]}"; REASON="${F[1]}"; OPEN_DIR="${F[2]}"; OPEN_ID="${F[3]}"; BEFORE_I
 
 command -v claude > /dev/null 2>&1 || skip no-binary 2
 
-# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the LaunchAgent PATH
+# Session B's hand agents drive the browser with playwright-cli (pilot 2026-11-19: the trigger's PATH
 # lacked it and every check came back BLOCKED). Missing → a logged skip before B; the run stays handed-off
 # and the next trigger retries its hand check (schedule due: hand-pending).
 need_browser() { command -v playwright-cli > /dev/null 2>&1 || skip no-playwright-cli 2; }

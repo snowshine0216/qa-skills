@@ -1,4 +1,4 @@
-// The Schedule panel's server side (SPEC-scheduler "Owner change 2026-11-19"), pure parts: the row
+// The Schedule panel's server side (SPEC-scheduler "Owner change 2026-11-19", "F2"), pure parts: the row
 // shown per profile, the POST body check and the automation-review CLI argv.
 import { describe, expect, it } from 'vitest'
 import { checkScheduleBody, scheduleRow, setArgv, statusArgv } from '../../lib/ui/scheduleApi.mjs'
@@ -6,17 +6,17 @@ import { checkScheduleBody, scheduleRow, setArgv, statusArgv } from '../../lib/u
 const status = (over = {}) => ({
   apiVersion: 'automation-review/v1', exitCode: 0, command: 'schedule status', profile: 'afternoon', timeZone: 'Asia/Shanghai',
   settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, settingsFrom: 'default',
-  agent: { label: 'com.qa-skills.automation-review.afternoon', installed: false, loaded: false, plist: '/h/p.plist', wrapper: '/h/w.sh', program: '/r/scheduled.sh', programExists: false },
+  trigger: 'grok-bot', lastFire: { at: '2026-11-19T07:00:01Z', source: 'fires', trigger: 'grok-bot', state: 'skipped', reason: 'not-due', session: null, runId: null }, program: '/r/scheduled.sh', programExists: false,
   latestSlot: '2026-11-18T05:30:00Z', nextSlot: '2026-11-20T05:30:00Z',
   scheduleLog: { path: '/r/schedule-log.jsonl', lines: [{ slot: '2026-11-18T05:30:00Z', state: 'skipped', reason: 'not-due' }], invalid: 0 },
   note: 'scheduled.sh not found', ...over,
 })
 
 describe('scheduleRow', () => {
-  it('keeps what the panel shows: settings, agent installed, scheduled.sh present, next slot, last lines', () => {
+  it('keeps what the panel shows: settings, the trigger and its last fire (F2), scheduled.sh present, next slot, last lines', () => {
     expect(scheduleRow(status())).toEqual({
       profile: 'afternoon', timeZone: 'Asia/Shanghai', settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' }, settingsFrom: 'default',
-      installed: false, loaded: false, scheduledShPresent: false, nextSlot: '2026-11-20T05:30:00Z',
+      trigger: 'grok-bot', lastFire: { at: '2026-11-19T07:00:01Z', source: 'fires', trigger: 'grok-bot', state: 'skipped', reason: 'not-due', session: null, runId: null }, scheduledShPresent: false, nextSlot: '2026-11-20T05:30:00Z',
       lastLines: [{ slot: '2026-11-18T05:30:00Z', state: 'skipped', reason: 'not-due' }],
     })
   })

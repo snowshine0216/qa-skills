@@ -12,7 +12,7 @@ const { scheduleSection } = await import('../../../ui/js/render/schedulePanel.js
 
 const row = (over = {}) => ({
   profile: 'afternoon', timeZone: 'Asia/Shanghai', settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' },
-  installed: false, loaded: false, scheduledShPresent: false, nextSlot: '2026-11-20T05:30:00Z', lastLines: [], ...over,
+  trigger: 'grok-bot', lastFire: null, scheduledShPresent: false, nextSlot: '2026-11-20T05:30:00Z', lastLines: [], ...over,
 })
 
 const $ = (selector) => document.querySelector(selector)
@@ -46,7 +46,7 @@ describe('schedule controller (jsdom)', () => {
 
   it('a save posts the row and repaints it from the new status, saying so', async () => {
     paint()
-    vi.mocked(saveSchedule).mockResolvedValue({ status: 200, body: { status: row({ settings: { enabled: false, days: ['mon', 'wed', 'fri'], at: '13:30' }, nextSlot: null }), reloaded: false } })
+    vi.mocked(saveSchedule).mockResolvedValue({ status: 200, body: { status: row({ settings: { enabled: false, days: ['mon', 'wed', 'fri'], at: '13:30' }, nextSlot: null }) } })
     flip('[data-schedule-field="enabled"]')
     save().click()
     await settle()

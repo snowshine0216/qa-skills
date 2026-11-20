@@ -30,7 +30,7 @@ bash skills/automation-review/scripts/run.sh handoff status --run <run folder>  
 bash skills/automation-review/scripts/run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]   # owner only (below)
 bash skills/automation-review/scripts/run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]   # gated (below)
 bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]   # outcomes.jsonl, read-only
-bash skills/automation-review/scripts/run.sh schedule install|status|uninstall --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]   # per-profile LaunchAgent, daily at the settings time; runs on the enabled weekdays (default Mon / Wed / Fri); `due` = the gate (read-only JSON)
+bash skills/automation-review/scripts/run.sh schedule status --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]   # runs on the enabled weekdays at the settings time (default Mon / Wed / Fri), fired by the Grok bot; `status` = settings, trigger, last fire, next slot; `due` = the gate (read-only JSON)
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```
 
@@ -105,7 +105,7 @@ dispatch). If the session must end mid-round, run `resume --finalize` (or `hand-
 
 Publish copy: `areview-<profile>-<reviewDate>.html` in `AUTOMATION_REVIEW_PUBLISH_DIR`, else the
 profile's `publish.dir`, else `~/Work/qa-runs/review-html`. Registries: `output/automation-review/registry/known-issues.json`,
-`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1), `schedule-settings.jsonl` (`schedule set` appends `by: cli`, or `by: scorecard` from the scorecard Schedule panel; a new `--at` reloads an installed agent; scheduler logs in `output/automation-review/logs/<profile>.{out,err}.log`), `schedule-log.jsonl` (`scheduled.sh` only: one line per session or skip; session JSON in `output/automation-review/logs/sessions/`). Set `AUTOMATION_REVIEW_QE` for a QE name.
+`approvals.jsonl` and `outcomes.jsonl` (append-only; an invalid file stops `run` with exit 1), `schedule-settings.jsonl` (`schedule set` appends `by: cli`, or `by: scorecard` from the scorecard Schedule panel; a new `--at` changes only that file), `schedule-log.jsonl` (`scheduled.sh` only: one line per session or skip; not-due fires and session JSON in `output/automation-review/logs/sessions/`). Set `AUTOMATION_REVIEW_QE` for a QE name.
 
 ## Telemetry
 

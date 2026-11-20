@@ -1,6 +1,6 @@
 // The Schedule panel on the Automation review tab (SPEC-scheduler "Owner change 2026-11-19"): one
 // row per automation-review profile with an on/off switch, weekday boxes, a time, the next run, the
-// last result and the LaunchAgent state. Pure HTML from GET /api/schedule rows; scheduleController.js
+// last result and the trigger with its last fire (SPEC-scheduler F2: the Grok bot fires scheduled.sh hourly). Pure HTML from GET /api/schedule rows; scheduleController.js
 // reads the controls, enables Save and posts a change. Saving never starts a review run.
 import { esc } from '../format.js';
 
@@ -56,14 +56,19 @@ const time = (row, readOnly) => {
       <span class="note">${esc(row.timeZone)}</span></div>`;
 };
 
-const agentText = (row) => (row.installed
-  ? `LaunchAgent installed${row.loaded ? '' : ' (not loaded)'}`
-  : `LaunchAgent not installed · <code>bash skills/automation-review/scripts/run.sh schedule install --profile ${esc(row.profile)}</code>`);
+const TRIGGER_NAMES = Object.freeze({ 'grok-bot': 'Grok bot', terminal: 'terminal' });
+
+export const triggerText = (row) => {
+  const name = TRIGGER_NAMES[row.trigger] ?? row.trigger ?? 'Grok bot';
+  const fire = row.lastFire;
+  if (!fire) return `${name} — no fire yet`;
+  return `${name} — last fire ${slotText(fire.at, row.timeZone)} (${fire.reason ?? fire.state})`;
+};
 
 const facts = (row) => `<dl class="schedule-facts">
       <div><dt>Next run</dt><dd>${esc(nextRunText(row))}</dd></div>
       <div><dt>Last result</dt><dd>${esc(lastResultText(row.lastLines, row.timeZone))}</dd></div>
-      <div><dt>Trigger</dt><dd>${agentText(row)}${row.scheduledShPresent ? '' : '<br><span class="note">scheduled.sh is missing: the agent fires but cannot run a review until it exists (T24).</span>'}</dd></div>
+      <div><dt>Trigger</dt><dd>${esc(triggerText(row))}${row.scheduledShPresent ? '' : '<br><span class="note">scheduled.sh is missing: the Grok bot fires but cannot run a review until it exists.</span>'}</dd></div>
     </dl>`;
 
 const feedbackHtml = (profile, feedback) => {
