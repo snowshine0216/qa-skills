@@ -2,6 +2,8 @@
 //   --for fix   refused unless the case's fix.state is awaiting-approval or failed (a held, ENV or
 //               unresolved case cannot be approved for an unattended fix);
 //   --for jira  refused unless its ticket.state is awaiting-approval or failed (hand FAIL PRODUCT is the gate).
+// An unreadable approvals.jsonl / outcomes.jsonl refuses (INVALID_APPROVALS / INVALID_OUTCOMES): read as
+// empty it could hide an approval, a filed ticket or a draft PR and let a second one through.
 // With --cluster the siblings in another state are skipped (listed), not approved. diagnose and
 // hand-action keep their own rules (approve.mjs, approveScope.mjs).
 import { readActionInputs } from '../actions/inputsIo.mjs'
@@ -40,6 +42,8 @@ export const gateDecision = (indicated, caseId, kind, cluster) => {
 export const gateApproval = async ({ runDir, run, cases, args, profile, dataRoot }) => {
   if (!ACTION_GATES[args.for]) return { cases, skipped: [] }
   const inputs = await readActionInputs({ runDir, run, cases, dataRoot })
+  const [bad] = inputs.invalid
+  if (bad) return { error: { exitCode: 1, error: `INVALID_${bad.registry.toUpperCase()}`, path: bad.path, errors: bad.errors } }
   const indicated = withIndicators(withHandChecks(cases, run.hand?.results ?? []), inputs, profile)
   return gateDecision(indicated, args.case, args.for, args.cluster)
 }

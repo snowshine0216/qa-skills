@@ -56,15 +56,24 @@ const reproOf = async (runDir, handResults) => {
   return Object.fromEntries(found.flat())
 }
 
-const registry = (read, key, name) => (read.ok ? { list: read[key], warnings: [] } : { list: [], warnings: [`${name} unreadable (${read.errors[0]}); read as empty`] })
+const registry = (read, key, name) => (read.ok
+  ? { list: read[key], warnings: [], invalid: [] }
+  : { list: [], warnings: [`${name}.jsonl unreadable (${read.errors[0]}); read as empty`], invalid: [{ registry: name, path: read.path, errors: read.errors }] })
 
-/** @returns {Promise<{ approvals, outcomes, results, repro, warnings }>} */
+/**
+ * `invalid` names each unreadable registry ({ registry, path, errors }): a render goes on with the warning,
+ * an approval refuses (cli/approveGate.mjs).
+ * @returns {Promise<{ approvals, outcomes, results, repro, warnings, invalid }>}
+ */
 export const readActionInputs = async ({ runDir, run, cases, dataRoot = dataRootOfRun(runDir) }) => {
   const [approvals, outcomes, results, repro] = await Promise.all([
-    readApprovals(dataRoot).then((r) => registry(r, 'approvals', 'approvals.jsonl')),
-    readOutcomes(dataRoot).then((r) => registry(r, 'outcomes', 'outcomes.jsonl')),
+    readApprovals(dataRoot).then((r) => registry(r, 'approvals', 'approvals')),
+    readOutcomes(dataRoot).then((r) => registry(r, 'outcomes', 'outcomes')),
     resultsOf(runDir, cases),
     reproOf(runDir, run?.hand?.results ?? []),
   ])
-  return { approvals: approvals.list, outcomes: outcomes.list, results, repro, warnings: [...approvals.warnings, ...outcomes.warnings] }
+  return {
+    approvals: approvals.list, outcomes: outcomes.list, results, repro,
+    warnings: [...approvals.warnings, ...outcomes.warnings], invalid: [...approvals.invalid, ...outcomes.invalid],
+  }
 }

@@ -117,6 +117,15 @@ describe('approve --for jira | fix: gated on the case action state (SPEC-actions
     expect(approvals()).toEqual([])
   })
 
+  it('refuses a jira / fix approval when outcomes.jsonl is unreadable (a draft PR or a ticket could be hidden); diagnose is not affected', async () => {
+    writeFileSync(join(dirname(approvalsPath(root)), 'outcomes.jsonl'), 'garbage\n')
+    const out = await approve(FIXABLE, 'fix')
+    expect(out).toMatchObject({ exitCode: 1, error: 'INVALID_OUTCOMES', path: join(dirname(approvalsPath(root)), 'outcomes.jsonl') })
+    expect(out.errors[0]).toMatch(/^outcomes\.jsonl:L1: not JSON/)
+    expect(approvals()).toEqual([])
+    expect((await approve(A, 'diagnose')).exitCode).toBe(0)
+  })
+
   it('--for jira approves a hand FAIL PRODUCT case once', async () => {
     asPossibleProd(A)
     expect((await approve(A, 'jira')).exitCode).toBe(0)

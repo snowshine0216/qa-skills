@@ -26,7 +26,7 @@ describe('readActionInputs (I/O edge)', () => {
   it('nothing on disk: empty registries, no results, no evidence', async () => {
     const { runDir } = setup()
     expect(await readActionInputs({ runDir, run: {}, cases: [kase] })).toEqual({
-      approvals: [], outcomes: [], results: { [kase.caseId]: { jira: null, fix: null } }, repro: {}, warnings: [],
+      approvals: [], outcomes: [], results: { [kase.caseId]: { jira: null, fix: null } }, repro: {}, warnings: [], invalid: [],
     })
   })
 
@@ -44,6 +44,7 @@ describe('readActionInputs (I/O edge)', () => {
     const out = await readActionInputs({ runDir, run: {}, cases: [kase] })
     expect(out.outcomes).toEqual([])
     expect(out.warnings).toEqual([expect.stringMatching(/^outcomes\.jsonl unreadable/)])
+    expect(out.invalid).toEqual([{ registry: 'outcomes', path: join(dataRoot, 'output/automation-review/registry/outcomes.jsonl'), errors: [expect.stringMatching(/^outcomes\.jsonl:L1: not JSON/)] }])
   })
 
   it('reads handoff/<jira|fix>/<slug>.result.json; an unreadable or unknown one is a failed attempt', async () => {
