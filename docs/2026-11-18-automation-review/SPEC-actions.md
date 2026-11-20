@@ -106,9 +106,13 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - The retired profile / packet fix mode `implement` (never set) is replaced by `approved-draft`.
 - `approve --cluster --for jira|fix` approves only the siblings whose state is approvable; the others are listed as `skipped`.
 - Links: Jira keys to `https://strategyagile.atlassian.net/browse/<key>`, PRs only when on `github.com`.
-- Open for F4 / F5: `approve` regenerates `handoff/` wholesale (packets swap in a fresh folder), which would drop
-  `handoff/<jira|fix>/*.result.json` and `*.ticket.json`; the writers must keep them across a regeneration. `approve` does not
-  re-render the report, so its Action cell shows the new state at the next render.
+- A handoff regeneration (`approve`) keeps every non-packet entry under `handoff/jira/` and `handoff/fix/` byte-identical
+  (`*.result.json`, `*.ticket.json`, other files and folders); stale packets still go.
+- `approve` re-renders the report in place after recording (state kept, earlier page in `versions/`); it does not refresh the
+  publish copy. An unreadable `approvals.jsonl` / `outcomes.jsonl` renders as empty with a red "Actions." notice at the top.
+- Open: `approve` needs a `handed-off` run, so after this run's hand check (`re-rendered`) a hand FAIL PRODUCT can only be
+  approved for jira on a later run of the same open call (matched by caseKey). F4 should decide whether `approve` accepts a
+  `re-rendered` run.
 
 ## F4: session C, approve then file
 
