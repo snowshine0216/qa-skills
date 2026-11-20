@@ -864,30 +864,35 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       harness-scorecard 203 / 2555 → 203 / 2556; `tests/automation_review_scheduled.sh` 41 → 53; hand_login 15; both
       self-tests ok; `agentLauncherPin` and `noBridgeSelector` green.
 
-- [ ] **F3 Per-finding action indicators + write-back** (M) — new `SPEC-actions.md` (**to write**)
-  - Acceptance: every finding carries derived `actions.ticket` (`not-needed | needed | awaiting-approval | filed <key> |
-    linked <key> | failed`) and `actions.fix` (`not-needed | needed | proposal-only | draft-pr <url> | merged | failed`) in
-    `review-summary.json` and an Action column in the report; derived from Decision + hand verdict + approvals + Outcome
-    events (Decisions stay immutable); the filed key / PR arrives as Outcome events (`jira-linked` activated; a fix event
-    kind) written by one writer each; re-render shows them.
-  - Verify: pure derivation table tests; contract validation; render tests; example-run fixture updated.
-  - Deps: F1c (REPRO.md and evidence paths are what "needed" points at).
+- [ ] **F3 Per-finding action indicators, fix approval, write-back** (M) — `SPEC-actions.md` (approved 2026-11-20)
+  - Acceptance: pure `actionsFor` derives `actions.ticket` (`not-needed | pending-hand | awaiting-approval | approved | filed |
+    linked | failed`) and `actions.fix` (`not-needed | held | awaiting-approval | approved | proposal-only | draft-pr | failed |
+    fixed`) from Decision + hand verdict + approvals + outcomes + result files (Decisions stay immutable);
+    `cases[].actions` in `review-summary.json` (contract-validated); report Action column after Hand check plus a card
+    "Actions" row (evidence path, approve command when awaiting approval); `run.sh approve --for fix` (gated on
+    `fix.state`), `--for jira` gated on `ticket.state`; contract kinds `jira-linked` (activated) and `fix-opened` (new);
+    profiles `handoff.fix = { mode: 'approved-draft', maxPerRun: 3 }` (both), `handoff.jira` shape with `ai-discovered` enforced.
+  - Verify: `actionsFor` table tests (both modes); approve gate tests; contract validation; render tests; scorecard parsers
+    still read the table; example-run fixture updated.
+  - Deps: F1c.
 
-- [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions + SPEC-handoff gate change
-  - Acceptance: `approve --for jira` → session C (pinned model, tool allow-list: `jira-cli` verbs only) files one ticket per
-    approved, hand-confirmed FAIL PRODUCT finding with REPRO.md + screenshots; searches Jira for the TC id first and links an
-    existing ticket instead of filing a duplicate; never rewrites an existing ticket; records `jira-linked`; the report shows
-    the key.
-  - Verify: bash test with fake `claude` / fake jira-cli; gate tests; live: one approved finding filed in a sandbox project
-    (or the owner's chosen project) and shown in the re-rendered report.
-  - Deps: F3, F2a.
+- [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions F4
+  - Acceptance: `run.sh file` (validate ticket JSON → search by TC id → linked + one evidence comment, or create + attach with
+    the profile's `handoff.jira` fields and label `ai-discovered` → `jira-linked` + result file + re-render); refuses
+    without approval or with `handoff.jira` unset; session C prompt + allow-list; `schedule due` `fileReady`; `scheduled.sh`
+    runs C after A / B or on its own.
+  - Verify: fake jira-cli tests; bash test with fake `claude`; live: one approved finding filed (or linked + commented) in the
+    owner's chosen project and shown in the re-rendered report.
+  - Deps: F3, F2a; owner supplies `handoff.jira` project / issue type per profile before the live check.
 
-- [ ] **F5 Fix session (D): unattended qa-wdio-fix, draft PR** (L) — SPEC-actions + ADR (qa-wdio-fix-jobs unattended mode)
-  - Acceptance: SCRIPT findings with `actions.fix = needed` go to session D, which runs qa-wdio-fix-jobs in an unattended mode
-    in a web-dossier worktree: locator / interaction-step changes only, safety-scan flags and assertion changes left as
-    proposals, a **draft** PR; records the fix event with the PR URL; the report shows it.
-  - Verify: qa-wdio-fix-jobs tests for the mode gate; bash test with fake `claude`; live: one SCRIPT finding → draft PR.
-  - Deps: F3; owner check-in on the ADR (it changes `disable-model-invocation` / "human-invoked only" for that mode).
+- [ ] **F5 Fix session (D): approved qa-wdio-fix, draft PR** (L) — SPEC-actions F5 + ADR (qa-wdio-fix-jobs unattended mode)
+  - Acceptance: `fix.state = approved` cases (oldest approval first, at most 3 per fire, one `claude -p` each, 90 min) run
+    qa-wdio-fix-jobs unattended in a fresh web-dossier worktree: locator / interaction-step changes only, scan flags and
+    assertion changes left as proposals, local headless green required, CI rerun triggered on the branch, **draft** PR;
+    `run.sh fix-record` checks draft and records `fix-opened`; `schedule due` `fixReady`; report shows the PR.
+  - Verify: qa-wdio-fix-jobs mode-gate tests; fake `gh` tests; bash test with fake `claude` (order, cap 3); live: one
+    approved SCRIPT finding → draft PR.
+  - Deps: F3; ADR written with F5 (owner decisions 2026-11-20 cover its content).
 
 - [ ] **Later: scorecard shows the indicators and links** — SPEC-scorecard-areview (owner: later).
 

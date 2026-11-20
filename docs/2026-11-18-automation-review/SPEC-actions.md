@@ -1,6 +1,6 @@
 # Spec: `actions` (automation-review, Phase 6: F3–F5)
 
-Status: **draft, awaiting owner check-in** (written 2026-11-20). Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md)
+Status: **approved 2026-11-20** (owner answers Q1–Q5 folded in below). Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md)
 (§9 "Dispatching Fix or Jira" moved into scope 2026-11-20). Depends on `review-contract`, `handoff`, `hand-check`
 ("F1" evidence), `outcomes`, `scheduler` ("F2").
 
@@ -8,13 +8,34 @@ Status: **draft, awaiting owner check-in** (written 2026-11-20). Module of [CAPA
 
 Every finding says whether it **needs a ticket** and whether it **needs a script fix**, and later **which ticket or PR
 answered it**, in the run folder's own files, so the report shows it now and the scorecard can read it later. Two
-unattended sessions act on it: **C** files an approved defect, **D** opens a draft PR for a script fix.
+unattended sessions act on it, both only after the owner approves the case: **C** files the defect, **D** opens a draft PR
+for the script fix.
 
-Owner decisions (2026-11-20): Jira = approve, then file; unattended fix = locator / interaction-step changes only, as a
-**draft** PR; assertion, timeout, retry and skip changes stay proposals until the owner approves each; hand repro ends
-conclusive with evidence (SPEC-hand-check "F1").
+Owner decisions (2026-11-20):
+- **On by default:** review (session A) and hand repro (session B) run unattended on each profile's schedule settings
+  (enabled by default; `run.sh schedule set --enable|--disable` or the Schedule panel). They write only into the run folder
+  (hand setup creates a test custom app and deletes it after each attempt).
+- **Approve, then act:** nothing leaves the run folder without an `Approval` for that case: Jira = approve, then file
+  (Q1, Q2); script fix = approve, then fix (Q5).
+- **Unattended fix scope:** locator / interaction-step changes only, as a **draft** PR; assertion, timeout, retry and skip
+  changes stay proposals until the owner approves each.
+- **Both profiles** (`afternoon`, `reporteditor`) run approved fixes unattended; **at most 3 fixes per fire** (Q4).
+- Hand repro ends conclusive with evidence (SPEC-hand-check "F1").
+- Manual paths stay: `run.sh run`, `run.sh hand` / `hand-resume`, and qa-wdio-fix by hand work in any mode and write the
+  same run folder.
 
-## F3: indicators and write-back
+## Switches (who turns what on)
+
+| Switch | Controls | Changed by |
+|---|---|---|
+| Grok bot task (`grok-bot.md`) | whether anything runs unattended (hourly fire of `scheduled.sh`) | owner, in Grok |
+| `schedule` settings per profile | whether a review is due (days, time, enabled) | `run.sh schedule set`, Schedule panel |
+| `handoff.fix.mode` per profile | `plan-only`: an approved fix waits for a person to run qa-wdio-fix; `approved-draft`: session D runs it | profile JSON (owner) |
+| `Approval` per case | whether this case's ticket / fix may happen | `run.sh approve --for jira|fix` (scorecard button later) |
+
+Both profiles: `handoff.fix = { mode: 'approved-draft', maxPerRun: 3 }`.
+
+## F3: indicators, fix approval and write-back
 
 ### Derived, never stored on the Decision
 
@@ -27,120 +48,141 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 | `not-needed` | class is not POSSIBLE PROD, or the hand verdict is PASS / FAIL SCRIPT |
 | `pending-hand` | POSSIBLE PROD with no conclusive hand verdict yet |
 | `awaiting-approval` | hand FAIL PRODUCT, no `Approval { for: 'jira' }` |
-| `approved` | approval recorded, not filed yet (session C picks it up) |
-| `filed` / `linked` | a `jira-linked` outcome: `ref` = the key (`linked` = an existing ticket found for the TC) |
+| `approved` | approval recorded, not filed yet (session C picks it up; `reason` set when `handoff.jira` is not configured) |
+| `filed` / `linked` | a `jira-linked` outcome: `ref` = the key (`linked` = an existing ticket found for the TC, commented on) |
 | `failed` | the last filing attempt failed (`reason`); retried on the next fire |
 
 | `fix.state` | When |
 |---|---|
 | `not-needed` | not SCRIPT and no hand FAIL SCRIPT; ENV and unresolved POSSIBLE PROD are never fix candidates (SPEC-handoff) |
-| `held` | a candidate with `couldBeProduct: true` (the doubt goes to the owner, no unattended fix) |
-| `needed` | SCRIPT with resolved spec, build and error, or a POSSIBLE PROD whose hand verdict is FAIL SCRIPT |
+| `held` | a candidate with `couldBeProduct: true` (the doubt goes to the owner; cannot be approved for fix) |
+| `awaiting-approval` | SCRIPT with resolved spec, build and error, or a POSSIBLE PROD whose hand verdict is FAIL SCRIPT; no `Approval { for: 'fix' }` |
+| `approved` | fix approval recorded, no attempt yet (session D picks it up in `approved-draft`; `reason: 'plan-only'` otherwise) |
 | `proposal-only` | session D found no change it may make unattended; the plan with its proposals is in the fix result |
 | `draft-pr` | a `fix-opened` outcome: `ref` = the PR URL, with the count of proposals left for the owner |
-| `failed` | the last fix attempt failed (`reason`) |
+| `failed` | the last fix attempt failed (`reason`); **not** retried automatically (an hour each): approving again retries |
 | `fixed` | reserved for the scorecard (`fix-green`: merged and green 14 days), later |
+
+### Fix approval
+
+- `run.sh approve --run <dir> --case <id> --for fix --note "<owner words>"`: new `for` value next to `diagnose | jira |
+  hand-action` (target `fix`). Refused unless `fix.state` is `awaiting-approval` or `failed`, so a held, ENV or
+  unresolved case cannot be approved for an unattended fix.
+- `--for jira` is refused unless `ticket.state` is `awaiting-approval` or `failed` (hand FAIL PRODUCT is the gate).
 
 ### Where it shows
 
 - `review-summary.json`: `cases[].actions = { ticket, fix }` (additive field; the contract validator checks the enums).
-- `report.html`: summary table gains an **Action** column after Hand check (`Class | Job | Test IDs | Hand check | Action | Notes`; the scorecard parser finds columns by header). The cell shows short labels (`ticket: awaiting approval`, `ticket: BCIN-1234`, `fix: draft PR #567`, `fix: held — doubt`); keys and PRs are links to the Jira / GitHub hosts only. Each card
-gets an "Actions" row with the same values and the evidence path (`hand/<slug>/REPRO.md`).
+- `report.html`: summary table gains an **Action** column after Hand check (`Class | Job | Test IDs | Hand check | Action | Notes`;
+  the scorecard parser finds columns by header). The cell shows short labels (`ticket: awaiting approval`, `ticket: BCIN-1234`,
+  `fix: awaiting approval`, `fix: draft PR #567`, `fix: held — doubt`); keys and PRs are links to the Jira / GitHub hosts
+  only. Each card gets an "Actions" row with the same values, the evidence path (`hand/<slug>/REPRO.md`) and the approve
+  command to copy when a state is `awaiting-approval`.
 - Every writer below re-renders the report (earlier version kept in `versions/`, as today).
 
 ### Facts, one writer each
 
-- `jira-linked` (reserved kind, now written): `value { key, url, mode: 'filed' | 'linked-existing', approval, evidence: [paths] }`,
-`source { kind: 'areview-file', ref: <session id> }`. Writer: `run.sh file` (F4).
-- `fix-opened` (new kind): `value { pr, branch, repo: 'web-dossier', specs: [...], proposals: [{ kind, flag?, summary }], draft: true }`, `source { kind: 'areview-fix', ref: <session id> }`. Writer: `run.sh fix-record` (F5).
+- `jira-linked` (reserved kind, now written): `value { key, url, mode: 'filed' | 'linked-existing', commented: boolean,
+  approval, evidence: [paths] }`, `source { kind: 'areview-file', ref: <session id> }`. Writer: `run.sh file` (F4).
+- `fix-opened` (new kind): `value { pr, branch, repo: 'web-dossier', specs: [...], ciBuild?, proposals: [{ kind, flag?, summary }],
+  draft: true }`, `source { kind: 'areview-fix', ref: <session id> }`. Writer: `run.sh fix-record` (F5).
 - Attempt results (success or failure, run-local): `handoff/<jira|fix>/<slug>.result.json`, written by the same two verbs.
-Outcome events carry facts only; failures stay in the run folder.
-- Indicators read outcomes by `caseKey`, so a later run that carries the same open call shows the same ticket / PR.
+  Outcome events carry facts only; failures stay in the run folder.
+- Indicators read approvals and outcomes by `caseKey`, so a later run that carries the same open call shows the same
+  ticket / PR and does not ask for approval again.
 
 ## F4: session C, approve then file
 
-- **Approval:** `run.sh approve --run <dir> --case <id> --for jira --note "<owner words>"` (exists). A scorecard button is
-later. No approval, no filing.
-- **Ready** = `ticket.state = approved`, across this profile's runs of the last 30 days.
-- **Trigger:** `scheduled.sh` runs session C after B, and on any hourly fire when `schedule due` reports ready cases
-(new field `fileReady`), even when no review is due. Timeout 30 min.
+- **Ready** = `ticket.state = approved` with `handoff.jira` configured, across this profile's runs of the last 30 days.
+- **Jira fields (Q1):** per profile `handoff.jira { project, issueType, components, priority, assignee, labels }`, confirmed by
+  the owner with each project's owner. `labels` always contains `ai-discovered` (the validator adds it if missing and refuses
+  a profile that removes it). Until `project` and `issueType` are set, nothing is filed: the case stays `approved` with
+  `reason: 'handoff.jira not configured'`. No field is guessed.
+- **Trigger:** `scheduled.sh` runs session C on any hourly fire when `schedule due` reports ready cases (new field
+  `fileReady`), after A and B when those run, even when no review is due. Timeout 30 min.
 - **Who writes what:** the session's agent writes the ticket text (repo rule: agents write documents) from the jira packet,
-`hand/<slug>/REPRO.md` and the screenshots, into `handoff/jira/<slug>.ticket.json`
-`{ summary, description, steps, expected, actual, environment }`. Then it runs the deterministic verb
-`run.sh file --run <dir> --case <id>`, which:
+  `hand/<slug>/REPRO.md` and the screenshots, into `handoff/jira/<slug>.ticket.json`
+  `{ summary, description, steps, expected, actual, environment, comment }` (`comment` = the short new-evidence note used when an
+  existing ticket is found). Then it runs the deterministic verb `run.sh file --run <dir> --case <id>`, which:
   1. validates the ticket JSON (no placeholders, no password, no secrets);
   2. searches Jira for an open ticket naming the TC id (`skills/jira-cli/scripts/search-jira.sh`, JQL from the profile's
-
-     project); found → records `linked-existing`, files nothing, writes nothing to that ticket;
+     project); found → **links and adds one comment (Q2)** with the new evidence (`comment`, run date, REPRO.md summary,
+     screenshots) through the jira-cli comment wrapper, records `linked-existing` with `commented: true`; no other change to
+     that ticket; a case already commented on for this run is not commented on again;
   3. otherwise creates the ticket through the jira-cli wrappers with the profile's `handoff.jira` fields, attaches the
-
      screenshots, and records `filed`;
   4. appends `jira-linked`, writes the result file, re-renders.
 - **Tools of session C:** `Read`, `Edit(<run>/handoff/jira/**)`, `Bash(run.sh file *)`, `Bash(run.sh status *)`. The agent never
-calls jira-cli itself.
-- **Never:** file without the approval; rewrite, transition or comment on an existing ticket; file a case whose hand verdict is
-not FAIL PRODUCT.
+  calls jira-cli itself.
+- **Never:** file without the approval; edit fields of, transition or reassign an existing ticket (one evidence comment is the
+  only write); file a case whose hand verdict is not FAIL PRODUCT.
 
-## F5: session D, unattended script fix as a draft PR
+## F5: session D, approved script fix as a draft PR
 
-- **Candidates:** `fix.state = needed`, newest first, capped by `handoff.fix.maxPerRun` (default 2). Profile
-`handoff.fix.mode: 'unattended-draft'` enables it (`plan-only` stays the default; switching a profile is the owner's call).
-- **Trigger:** after A (judge SCRIPT calls) and again after B (hand FAIL SCRIPT). Timeout 120 min. One fix at a time.
-- **qa-wdio-fix-jobs unattended mode** (needs an ADR: the skill is `disable-model-invocation: true` and human-invoked today):
+- **Candidates:** `fix.state = approved` in a profile with `handoff.fix.mode: 'approved-draft'`, oldest approval first, at most
+  `handoff.fix.maxPerRun` (**3**) per fire, one at a time.
+- **Trigger:** any hourly fire when `schedule due` reports approved fixes (new field `fixReady`), after A, B and C. Each fix is its
+  own `claude -p` session, timeout 90 min. The run lock holds while fixes run; later fires log "locked".
+- **qa-wdio-fix-jobs unattended mode** (ADR: the skill is `disable-model-invocation: true` and human-invoked today; the owner's
+  approval of the case stands in for the step-3 halt):
   - steps 1–2 (extract, diagnose, source inventory, reuse evidence) as today;
   - step 3 (plan halt): no human halt; the plan's authorization is limited to **locator and interaction-step changes**.
-  Every assertion change and every change the safety scan would flag (`wait_or_sleep_added`, `timeout_increased`,
-  `retry_added`, `test_skipped`, `product_code_touched`) goes into the plan as a proposal and is not implemented;
+    Every assertion change and every change the safety scan would flag (`wait_or_sleep_added`, `timeout_increased`,
+    `retry_added`, `test_skipped`, `product_code_touched`) goes into the plan as a proposal and is not implemented;
   - steps 4–5: `validate` and `scan` are mandatory; any scan flag on the candidate → no PR, `proposal-only`;
-  - local headless run of the TCs (step 5 command) must pass before the PR (open point Q3);
-  - a **draft** PR in web-dossier from a branch `areview/<profile>/<tc>` in a fresh web-dossier worktree; the PR body is the
-  agent-written plan plus the proposals list;
-  - then `run.sh fix-record --run <dir> --case <id> --pr <url> --plan <fix_plan.json>` checks the PR is a draft
-  (`gh pr view --json isDraft`), appends `fix-opened`, writes the result file and re-renders.
-- **Never:** merge, mark ready for review, or push to a protected branch; implement a proposal; fix ENV, held or unresolved
-cases.
+  - **local headless run of the TCs must pass (Q3)**, else no PR, `failed` with the run's evidence;
+  - push branch `areview/<profile>/<tc>` from a fresh web-dossier worktree, **trigger the CI rerun on that branch (Q3)**
+    (jenkins skill), open a **draft** PR in web-dossier whose body is the agent-written plan, the proposals list, the evidence
+    paths and the CI build link. Session D does not wait for the CI result (the scorecard reads it later);
+  - then `run.sh fix-record --run <dir> --case <id> --pr <url> --plan <fix_plan.json> [--ci-build <url>]` checks the PR is a
+    draft (`gh pr view --json isDraft`), appends `fix-opened`, writes the result file and re-renders.
+- **Never:** fix a case without its `Approval { for: 'fix' }`; merge, mark ready for review, or push to a protected branch;
+  implement a proposal; fix ENV, held or unresolved cases.
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
-- `scheduled.sh`: A → (D if fix candidates) → B → (D for new hand FAIL SCRIPT) → (C if file-ready). Each session is its own
-`claude -p` with its own allow-list from the profile (`schedule.tools.file`, `schedule.tools.fix`); same pinned model.
+- `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its
+  own `claude -p` with its own allow-list from the profile (`schedule.tools.file`, `schedule.tools.fix`); same pinned model.
+- A not-due fire with nothing ready stays a fire-log line only.
 - `validateScheduleLine`: `session` ∈ `A | B | C | D | null`.
 - Prompts: `skills/automation-review/scheduled/prompts/session-{c,d}.md`, exact commands, test-pinned like A and B.
 
-## Open points for the owner
+## Owner answers (2026-11-20)
 
-- **Q1 Jira fields:** project, issue type, components, labels, priority, assignee for filed defects (per profile).
-  -  i think it needs to be confirmed with the owner itself, however, label must be ai-discovered. 
-- **Q2 Existing ticket found:** link only (this draft), or also add a comment with the new evidence?
-  - link + add a comment 
-- **Q3 Before the draft PR:** require a local headless green run of the TCs (slower, needs Library access from this Mac)?
-Also trigger the CI rerun with the fix branch?
-  -  yes
-- **Q4 Profiles:** switch both `afternoon` and `reporteditor` to `unattended-draft`, or start with one? Cap per run 2?
-  - not sure the meaning, can you explain more?
+- **Q1 Jira fields:** "i think it needs to be confirmed with the owner itself, however, label must be ai-discovered." → F4
+  "Jira fields".
+- **Q2 Existing ticket found:** "link + add a comment" → F4 step 2.
+- **Q3 Before the draft PR:** local headless green run and CI rerun on the fix branch: "yes" → F5.
+- **Q4 Profiles and cap:** "both now", "cap at 3 fixes per run at most" → Switches, F5.
+- **Q5 Fix after approval** (proposed after the owner asked, confirmed "confirm Q5"): approve, then fix; review on by
+  default; `approved-draft` mode → Objective, F3 "Fix approval", F5.
 
 ## Testing strategy
 
-- Pure: `actionsFor` table (every row above); contract validation of `cases[].actions`, `jira-linked`, `fix-opened`; render of
-the Action column and card row; scorecard hand-report / summary parsers still read the table.
-- `run.sh file`: fake jira-cli on PATH (search hit → linked, no create; miss → create + attach; failure → result file, no
-outcome); refuses without approval; refuses a ticket JSON with a placeholder or a password.
+- Pure: `actionsFor` table (every row above, both modes); approve gate for `--for fix` / `--for jira`; contract validation of
+  `cases[].actions`, `jira-linked`, `fix-opened`; render of the Action column and card row; scorecard hand-report / summary
+  parsers still read the table.
+- `run.sh file`: fake jira-cli on PATH (search hit → linked + one comment, no create, no second comment; miss → create + attach;
+  failure → result file, no outcome); refuses without approval or with `handoff.jira` unset; refuses a ticket JSON with a
+  placeholder or a password; `ai-discovered` always in the labels.
 - `run.sh fix-record`: fake `gh` (draft → recorded; not draft → refused).
-- qa-wdio-fix-jobs unattended mode: plan authorization excludes assertion and flagged kinds; a flagged scan → `proposal-only`.
-- `scheduled.sh`: sessions C and D ordering and skips with a fake `claude`.
-- Live: one approved FAIL PRODUCT filed (or linked) and shown in the re-rendered report; one SCRIPT finding → draft PR shown.
+- qa-wdio-fix-jobs unattended mode: plan authorization excludes assertion and flagged kinds; a flagged scan → `proposal-only`;
+  a red local run → no PR.
+- `scheduled.sh`: sessions C and D ordering, the cap of 3 and the skips with a fake `claude`.
+- Live: one approved FAIL PRODUCT filed (or linked + commented) and shown in the re-rendered report; one approved SCRIPT
+  finding → draft PR shown.
 
 ## Boundaries
 
-- Always: approval before filing; draft PRs only; one writer per fact; evidence paths in every ticket and PR.
-- Ask first: a new action kind; filing without approval; non-draft PRs; raising `maxPerRun`.
-- Never: rewrite an existing ticket; merge; implement an assertion / timeout / retry / skip change without the owner's approval
-of that change.
+- Always: approval before filing or fixing; draft PRs only; one writer per fact; evidence paths in every ticket, comment and PR;
+  label `ai-discovered` on every filed ticket.
+- Ask first: a new action kind; acting without approval; non-draft PRs; raising `maxPerRun` above 3; a new Jira field default.
+- Never: change an existing ticket beyond one evidence comment; merge; implement an assertion / timeout / retry / skip change
+  without the owner's approval of that change.
 
 ## Success criteria
 
 1. Every case in `review-summary.json` has `actions`, and the report's Action column agrees with it.
 2. An approved FAIL PRODUCT ends `filed` or `linked` with the key in the report, without a person at the keyboard.
-3. A SCRIPT finding in an `unattended-draft` profile ends `draft-pr` or `proposal-only`, never with an unapproved assertion or
-
-   flagged change in the PR.
+3. An approved SCRIPT finding in an `approved-draft` profile ends `draft-pr`, `proposal-only` or `failed`, never with an
+   unapproved assertion or flagged change in the PR; an unapproved one is never attempted.
