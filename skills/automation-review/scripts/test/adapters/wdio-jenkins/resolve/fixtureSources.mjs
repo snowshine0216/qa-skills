@@ -8,14 +8,16 @@ export const SHA8 = '7989aecb'
 export const COMMIT = '7989aecb4670f49ea5afc42c7b54cf20c2dbc9d4'
 export const SPEC_ROOT = 'tests/wdio'
 export const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', SHA8)
+// Custom-app shapes from web-dossier m2021 (F1, 2026-11-20): see fixtures/README.md.
+export const CUSTOMAPP_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'm2021-customapp')
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
   return statSync(path).isDirectory() ? walk(path) : [path]
 })
 
-export const fixtureFiles = () =>
-  Object.fromEntries(walk(FIXTURE_DIR).map((p) => [relative(FIXTURE_DIR, p).split(sep).join('/').replace(/\.txt$/, ''), readFileSync(p, 'utf8')]))
+export const fixtureFiles = (dir = FIXTURE_DIR) =>
+  Object.fromEntries(walk(dir).map((p) => [relative(dir, p).split(sep).join('/').replace(/\.txt$/, ''), readFileSync(p, 'utf8')]))
 
 export const SPECS = Object.freeze({
   menubar: 'tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js',

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { gatherSpecSources, specPlan } from '../../../lib/adapters/wdio-jenkins/specSources.mjs'
+import { URL_HELPER_MODULES, gatherSpecSources, specPlan } from '../../../lib/adapters/wdio-jenkins/specSources.mjs'
 import { gatherRun } from '../../../lib/adapters/wdio-jenkins/gather.mjs'
 import { fixtureFiles } from './resolve/fixtureSources.mjs'
 
@@ -122,5 +122,11 @@ describe('gatherRun with io.git', () => {
     const io = { ...ioWith(fakeGit({ files: fixtureFiles() })), jenkins: { console: async () => MENUBAR_CONSOLE, viewSnapshot: async () => ({}), build: async () => ({}) } }
     const { raws } = await gatherRun([snapshot], PROFILE, io, RUN)
     expect(raws[0].specSources.files[MENUBAR]).toBeDefined()
+  })
+})
+
+describe('URL-helper modules', () => {
+  it('include BasePage.js, which holds openCustomAppById (SPEC-hand-check F1 shape (a))', () => {
+    expect(URL_HELPER_MODULES).toEqual(['pageObjects/library/LibraryPage.js', 'pageObjects/base/BasePage.js'])
   })
 })
