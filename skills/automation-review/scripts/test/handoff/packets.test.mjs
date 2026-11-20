@@ -136,4 +136,16 @@ describe('buildPacket: setup / cleanup steps (SPEC-hand-check F1 shape (b))', ()
     const { packet } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
     expect('setup' in packet || 'cleanup' in packet).toBe(false)
   })
+
+  it('never copies the setup account (F1d): no user, no password in any packet or packet markdown', () => {
+    const SETUP_PW = 'Setup-Pw-6612'
+    const setupAccount = { user: { value: 'setup_user_91', source: 'constant:info.mstrUser.credentials.username' }, password: { value: SETUP_PW, source: 'constant:info.mstrUser.credentials.password', secret: true } }
+    const kase = decidedCase({ openUrl: false, over: { setup: SETUP, cleanup: CLEANUP, setupAccount } })
+    const out = buildPackets([kase], ctx())
+    expect(out.packets.length).toBeGreaterThan(0)
+    for (const p of out.packets) {
+      expect(JSON.stringify(p.packet)).not.toMatch(/setupAccount|setup_user_91|Setup-Pw-6612/)
+      expect(p.markdown).not.toMatch(/setup_user_91|Setup-Pw-6612/)
+    }
+  })
 })

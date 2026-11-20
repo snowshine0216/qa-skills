@@ -113,3 +113,52 @@ describe('resolveSpecFields: a body changed after its declaration', () => {
     expect(out.setup).toBeUndefined()
   })
 })
+
+// F1d (2026-11-20): the setup call's own `credentials` argument is the account hand-setup logs in
+// with (the script creates the app as consts.mstrUser while the case logs in as consts.appUser).
+describe('resolveSpecFields: the setup account (F1d)', () => {
+  const synthetic = (credentials) => {
+    const SPEC = 'tests/wdio/specs/regression/customapp/SetupAccount.spec.js'
+    const text = [
+      "import * as consts from '../../../constants/customApp/info.js';",
+      "import createCustomApp from '../../../api/customApp/createCustomApp.js';",
+      "describe('s', () => {",
+      '    let { loginPage, libraryPage } = browsers.pageObj1;',
+      "    it('[TC10002] setup account', async () => {",
+      '        await loginPage.login(consts.appUser.credentials);',
+      `        const id = await createCustomApp({ credentials: ${credentials}, customAppInfo: consts.libraryHomeDisableRecent });`,
+      '        await libraryPage.openCustomAppById({ id });',
+      '    });',
+      '});',
+    ].join('\n')
+    const own = fixtureSpecSources({ ...fixtureFiles(CUSTOMAPP_DIR), [SPEC]: text })
+    return resolveSpecFields({ program: programOf(own, SPEC_ROOT), specSources: own, specPath: resolved(SPEC, 'console:L1'), tcId: 'TC10002', frames: [], env: ENV })
+  }
+
+  it('TC90192_04: the create call passes consts.mstrUser while the case logs in as consts.appUser', () => {
+    const out = fieldsOf(OTHERS, 'TC90192_04')
+    expect(out.user.value).toBe('app')
+    expect(out.setupAccount.user.value).toBe('mstr1')
+    expect(out.setupAccount.user).toEqual({ value: 'mstr1', source: 'constant:info.mstrUser.credentials.username' })
+    expect(out.setupAccount.password).toMatchObject({ value: '***', secret: true })
+  })
+
+  it('TC76714, TC78888 and TC76711 (created in beforeAll) also create as consts.mstrUser', () => {
+    for (const tc of ['TC76714', 'TC78888', 'TC76711']) expect(fieldsOf(TOOLBAR, tc).setupAccount.user.value).toBe('mstr1')
+  })
+
+  it('a credentials argument it cannot follow leaves the setup step with an unresolved account', () => {
+    const out = synthetic('makeCredentials()')
+    expect(out.setup).toHaveLength(1)
+    expect(out.setupAccount.user.unresolved).toBe('need makeCredentials() (setup call credentials): makeCredentials() is computed at runtime')
+  })
+
+  it('the CI credentials are the console CI user, like the case login', () => {
+    expect(synthetic('browsers.params.credentials').setupAccount.user).toEqual({ value: 'ci_user', source: 'derived:account.ciUser' })
+  })
+
+  it('no setup step, no setup account', () => {
+    expect(fieldsOf(PER_BUILD, 'TC82384').setupAccount).toBeUndefined()
+    expect(fieldsOf(TOOLBAR, 'TC76799_99').setupAccount).toBeUndefined()
+  })
+})

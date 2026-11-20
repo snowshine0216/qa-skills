@@ -8,6 +8,9 @@
 //        arguments, evaluated by hand-setup from the saved module at the failing commit),
 // and a `custom-app.delete` cleanup step when the spec deletes that id. No match → no steps (a
 // tool gap: the hand check reports it, it never guesses).
+// F1d: the steps come with setupAccount { user, password }, the create call's own `credentials`
+// argument resolved like the login's (unresolved → hand-setup falls back to the case account).
+import { resolveCredentials } from './account.mjs'
 import { collect, propName } from './ast.mjs'
 import { moduleAt, moduleScope } from './context.mjs'
 import { jsonOf } from './literal.mjs'
@@ -15,7 +18,10 @@ import { jsonOf } from './literal.mjs'
 export const SETUP_RECIPES = Object.freeze(['custom-app.create', 'custom-app.delete'])
 export const CUSTOM_APP_BODY_MODULE = 'constants/customApp/customAppBody.js'
 const BODY_FN = 'getCustomAppBody'
-const CREATE_CALLS = Object.freeze({ createCustomApp: { key: 'customAppInfo' }, createCustomAppAndOpenIt: { index: 1 } })
+const CREATE_CALLS = Object.freeze({
+  createCustomApp: { body: { key: 'customAppInfo' }, credentials: { key: 'credentials' } },
+  createCustomAppAndOpenIt: { body: { index: 1 }, credentials: { index: 0 } },
+})
 const DELETE_CALLS = new Set(['deleteCustomAppList', 'deleteCustomApp'])
 
 const unwrap = (n) => (n?.type === 'AwaitExpression' ? unwrap(n.argument) : n)
@@ -44,8 +50,8 @@ const findCreate = (ctx, name, openLine) => {
   return ctx.hooks.flatMap((h) => creates(h.body, name).map((call) => ({ call, scope: h.scope }))).at(-1) ?? null
 }
 
-const bodyArg = (call) => {
-  const how = CREATE_CALLS[calleeName(call)]
+const argOf = (call, part) => {
+  const how = CREATE_CALLS[calleeName(call)][part]
   return how.key ? property(call.arguments[0], how.key) : call.arguments[how.index]
 }
 
@@ -109,13 +115,16 @@ const cleanupOf = (ctx, name) => {
   return del ? { cleanup: [{ recipe: 'custom-app.delete', args: {}, source: ctx.source(del.loc.start.line) }] } : {}
 }
 
-/** { setup, cleanup? } for a custom-app open whose id the script creates over REST, else {}. */
-export const resolveSetup = (ctx, open) => {
+const setupAccountOf = (ctx, create, ciUser) =>
+  resolveCredentials({ program: ctx.program, scope: create.scope, node: argOf(create.call, 'credentials'), ciUser, role: 'setup call credentials' })
+
+/** { setup, setupAccount, cleanup? } for a custom-app open whose id the script creates over REST, else {}. */
+export const resolveSetup = (ctx, open, { ciUser } = {}) => {
   if (ctx.reason || open?.shape?.kind !== 'config' || !open.call) return {}
   const name = idNameOf(open)
   const create = name ? findCreate(ctx, name, open.line) : null
-  const body = create ? bodyOf(ctx.program, create.scope, bodyArg(create.call)) : null
+  const body = create ? bodyOf(ctx.program, create.scope, argOf(create.call, 'body')) : null
   if (!body || body.runtime) return {}
   const setup = [{ recipe: 'custom-app.create', args: { body }, source: ctx.source(create.call.loc.start.line) }]
-  return { setup, ...cleanupOf(ctx, name) }
+  return { setup, setupAccount: setupAccountOf(ctx, create, ciUser), ...cleanupOf(ctx, name) }
 }

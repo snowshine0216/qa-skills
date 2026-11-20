@@ -36,6 +36,14 @@ const sourceReason = (specSources, specPath) => {
   return missing ? `spec source unresolved: ${missing}` : null
 }
 
+// The setup steps and the account their call passes (F1d); its password falls back to the console's
+// CI password the same way the case account's does.
+const setupFields = (ctx, open, env) => {
+  const { setupAccount, ...steps } = resolveSetup(ctx, open, { ciUser: env.ciUser })
+  if (!setupAccount) return steps
+  return { ...steps, setupAccount: { user: setupAccount.user, password: setupAccount.password ?? ciPasswordFallback(env.password) } }
+}
+
 /**
  * @param {{ program, specSources, specPath: Field, tcId, frames, env: { baseUrl, ciUser, password } }} input
  * @returns {object|null} null when no spec sources were gathered (the case keeps its defaults).
@@ -60,6 +68,6 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,
     evidence: refEvidence(specSources, refs),
-    ...(isResolved(object.guid) ? {} : resolveSetup(ctx, open)),
+    ...(isResolved(object.guid) ? {} : setupFields(ctx, open, env)),
   }
 }
