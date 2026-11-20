@@ -33,6 +33,10 @@ case "${1:-}" in
     shift
     qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/candidateCommand.mjs" "$@"
     ;;
+  local-run)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/localRunCommand.mjs" "$@"
+    ;;
   *)
     echo "Usage:
   bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
@@ -41,6 +45,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
   bash skills/qa-wdio-fix-jobs/scripts/run.sh candidate --mode approved-draft --run-dir <dir> --worktree <path> --base <ref>
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh local-run --mode approved-draft --run-dir <dir> --worktree <path> --base-url <url> --tester <user>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
     ;;
