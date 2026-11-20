@@ -24,10 +24,12 @@ import { scheduleCommand } from './lib/cli/schedule.mjs'
 import { SCHEDULE_USAGE } from './lib/cli/scheduleArgs.mjs'
 import { fileCommand } from './lib/cli/file.mjs'
 import { FILE_USAGE } from './lib/cli/fileArgs.mjs'
+import { fixRecordCommand } from './lib/cli/fixRecord.mjs'
+import { FIX_RECORD_USAGE } from './lib/cli/fixRecordArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${FIX_RECORD_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -57,6 +59,7 @@ const COMMANDS = Object.freeze({
   'hand-resume': (args, deps) => handResumeCli(args, deps),
   schedule: (args, deps) => scheduleCommand(args, deps),
   file: (args, deps) => fileCommand(args, deps),
+  'fix-record': (args, deps) => fixRecordCommand(args, deps),
 })
 
 export const main = async (argv, deps = {}, write = (s) => process.stdout.write(s)) => {

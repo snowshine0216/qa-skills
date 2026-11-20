@@ -108,6 +108,13 @@ describe('run.mjs main guard', () => {
     expect(sh(['--help']).stdout).toContain('run.sh file --run <run folder> --case <caseId>')
   }, TWO_SPAWNS_BUDGET_MS)
 
+  it('fix-record without a form exits 1 USAGE (SPEC-actions F5), and --help names it', () => {
+    const out = node(['fix-record', '--run', '/r', '--case', 'x'])
+    expect(out.status).toBe(1)
+    expect(jsonLine(out.stdout)).toMatchObject({ command: 'fix-record', error: 'USAGE', errors: ['one of --pr, --status or --check is required'] })
+    expect(sh(['--help']).stdout).toContain('run.sh fix-record --run <run folder> --case <caseId>')
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('--help exits 0', () => {
     const out = node(['--help'])
     expect(out.status).toBe(0)

@@ -12,8 +12,7 @@
 // Exit 0 filed / linked · 1 refused, FILE_FAILED (validation) or RENDER_FAILED · 2 JIRA_FAILED or LOCK_HELD.
 import { dirname, join } from 'node:path'
 import { parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
-import { readActionInputs, resultPath } from '../actions/inputsIo.mjs'
-import { withIndicators } from '../actions/indicators.mjs'
+import { resultPath } from '../actions/inputsIo.mjs'
 import { latestApproval } from '../actions/match.mjs'
 import { fileAttempt } from '../file/attempt.mjs'
 import { jiraLinkedEvent, sessionRef } from '../file/compose.mjs'
@@ -21,12 +20,12 @@ import { createJiraIo } from '../file/jiraIo.mjs'
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
-import { withHandChecks } from '../render/handCheck.mjs'
 import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
-import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
+import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
+import { indicatedCase } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
 import { reRenderInPlace } from './approveWrite.mjs'
 import { FILE_USAGE, parseFileArgs } from './fileArgs.mjs'
@@ -42,14 +41,10 @@ const notApproved = (kase) => {
 
 // The case with its action indicators, as the report shows them, or a refusal body.
 const gatedCase = async (ctx, run, caseId) => {
-  const cases = await readCases(ctx.runDir)
-  if (!cases.some((c) => c.caseId === caseId)) return { error: refused('CASE_NOT_FOUND', `no case ${caseId} in ${ctx.runDir}`) }
-  const inputs = await readActionInputs({ runDir: ctx.runDir, run, cases, dataRoot: ctx.dataRoot })
-  const [bad] = inputs.invalid
-  if (bad) return { error: { exitCode: 1, error: `INVALID_${bad.registry.toUpperCase()}`, path: bad.path, errors: bad.errors } }
-  const kase = withIndicators(withHandChecks(cases, run.hand?.results ?? []), inputs, ctx.profile).find((c) => c.caseId === caseId)
-  if (kase.indicators.ticket.state !== 'approved') return { error: notApproved(kase) }
-  return { kase, approval: latestApproval(inputs.approvals, kase, 'jira') }
+  const found = await indicatedCase(ctx, run, caseId)
+  if (found.error) return found
+  if (found.kase.indicators.ticket.state !== 'approved') return { error: notApproved(found.kase) }
+  return { kase: found.kase, approval: latestApproval(found.inputs.approvals, found.kase, 'jira') }
 }
 
 const recordOutcome = async (ctx, gated, attempt, observedAt) => {

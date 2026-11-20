@@ -27,6 +27,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
   bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
   bash skills/automation-review/scripts/run.sh file --run <run folder> --case <caseId>   # session C: file an approved ticket
+  bash skills/automation-review/scripts/run.sh fix-record --run <run folder> --case <caseId> (--pr <url> --plan <fix_plan.json> [--ci-build <url>] | --status proposal-only|failed --reason "<words>" [--plan <fix_plan.json>] | --check)   # session D
   bash skills/automation-review/scripts/run.sh schedule status --profile <id>   # settings, trigger (Grok bot), last fire, next slot
   bash skills/automation-review/scripts/run.sh schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
   bash skills/automation-review/scripts/run.sh schedule due --profile <id> [--force]   # the scheduler gate (read-only)
