@@ -48,7 +48,8 @@ describe('actionsFor: ticket.state (SPEC-actions F3 table)', () => {
     ['filed (jira-linked outcome)', prod, { hand: handResult('FAIL PRODUCT'), outcomes: [linked(prod)] }, { state: 'filed', ref: 'BCIN-1234' }],
     ['linked to an existing ticket', prod, { hand: handResult('FAIL PRODUCT'), outcomes: [linked(prod, 'linked-existing')] }, { state: 'linked', ref: 'BCIN-1234' }],
     ['the last filing attempt failed', prod, { hand: handResult('FAIL PRODUCT'), approvals: [approval(prod.caseId, 'jira')], results: { jira: result('failed', '2026-11-18T07:00:00Z', 'jira-cli exit 2') } }, { state: 'failed', reason: 'jira-cli exit 2' }],
-    ['an unreadable result file', prod, { hand: handResult('FAIL PRODUCT'), approvals: [approval(prod.caseId, 'jira')], results: { jira: result('failed', null, 'unreadable result file') } }, { state: 'failed', reason: 'unreadable result file' }],
+    ['an unreadable result file, no approval', prod, { hand: handResult('FAIL PRODUCT'), results: { jira: result('failed', null, 'unreadable result file') } }, { state: 'failed', reason: 'unreadable result file' }],
+    ['an unreadable result file never outranks an approval', prod, { hand: handResult('FAIL PRODUCT'), approvals: [approval(prod.caseId, 'jira')], results: { jira: result('failed', null, 'unreadable result file') }, profile: JIRA_SET }, { state: 'approved' }],
     ['approved again after a failure', prod, { hand: handResult('FAIL PRODUCT'), approvals: [approval(prod.caseId, 'jira', { approvedAt: '2026-11-18T09:00:00Z' })], results: { jira: result('failed', '2026-11-18T07:00:00Z', 'x') }, profile: JIRA_SET }, { state: 'approved' }],
   ])('%s', (_, kase, opts, expected) => expect(ticket(kase, opts)).toEqual(expected))
 })
@@ -70,6 +71,7 @@ describe('actionsFor: fix.state (SPEC-actions F3 table)', () => {
     ['approved on an earlier run of the same open call', script, { approvals: [approval(earlier(script), 'fix')] }, { state: 'approved' }],
     ['proposal-only', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('proposal-only', '2026-11-18T07:00:00Z', 'only assertion changes') } }, { state: 'proposal-only', reason: 'only assertion changes' }],
     ['the last fix attempt failed', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('failed', '2026-11-18T07:00:00Z', 'local run red') } }, { state: 'failed', reason: 'local run red' }],
+    ['a truncated result file, then a later approval → approved (retried)', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('failed', null, 'unreadable result file handoff/fix/x.result.json') } }, { state: 'approved' }],
     ['approving again retries', script, { approvals: [approval(script.caseId, 'fix', { approvedAt: '2026-11-18T09:00:00Z' })], results: { fix: result('failed', '2026-11-18T07:00:00Z', 'x') } }, { state: 'approved' }],
     ['draft PR with proposals left', script, { approvals: [approval(script.caseId, 'fix')], outcomes: [opened(script, [{ kind: 'assertion', summary: 'a' }, { kind: 'flag', flag: 'timeout_increased', summary: 'b' }])] }, { state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/567', reason: '2 proposals left for the owner' }],
     ['draft PR without proposals', script, { outcomes: [opened(script)] }, { state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/567' }],

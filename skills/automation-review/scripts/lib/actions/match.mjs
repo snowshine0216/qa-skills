@@ -40,6 +40,12 @@ export const latestOutcome = (outcomes, kase, event) => {
   return outcomes.filter(counts).toSorted(byText('observedAt')).at(-1) ?? null
 }
 
-/** An attempt result that is the last word: no approval since it (an unreadable result has no time). */
-export const resultSince = (result, approval) =>
-  Boolean(result) && (result.at == null || approval === null || String(result.at) >= String(approval.approvedAt))
+/**
+ * An attempt result that is the last word: no approval newer than it. A result without a time (an
+ * unreadable file, or one without `at`) is older than every approval, so approving again retries.
+ */
+export const resultSince = (result, approval) => {
+  if (!result) return false
+  if (approval === null) return true
+  return result.at != null && String(result.at) >= String(approval.approvedAt)
+}
