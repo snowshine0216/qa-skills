@@ -892,6 +892,12 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
   - Verify: fake jira-cli tests; bash test with fake `claude`; live: one approved finding filed (or linked + commented) in the
     owner's chosen project and shown in the re-rendered report.
   - Deps: F3, F2a; owner supplies `handoff.jira` project / issue type per profile before the live check.
+  - Code done 2026-11-20 (16 commits, ..HEAD of that day): suites 712 / 9545 → 722 / 9662 green; scheduled 55 → 66;
+    attach-jira 13; hand_login 15; hand_setup 23; self-test ok. Read-only check against real Jira: a no-hit search prints
+    "No result found" and exits 1; `--plain --no-headers --columns key` prints one key per line. **Open (live):**
+    `handoff.jira` per profile (owner), then one approved FAIL PRODUCT filed or linked; `issue create --raw` key parsing and
+    markdown rendering are still unseen. Comment is plain text (`jira issue comment add`; the HTML evidence path needs the
+    Atlassian MCP, which unattended sessions don't have).
 
 - [ ] **F5 Fix session (D): approved qa-wdio-fix, draft PR** (L) — SPEC-actions F5 + ADR (qa-wdio-fix-jobs unattended mode)
   - Acceptance: `fix.state = approved` cases (oldest approval first, at most 3 per fire, one `claude -p` each, 90 min) run

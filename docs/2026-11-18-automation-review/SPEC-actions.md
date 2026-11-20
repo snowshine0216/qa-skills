@@ -50,7 +50,7 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 | `awaiting-approval` | hand FAIL PRODUCT, no `Approval { for: 'jira' }` |
 | `approved` | approval recorded, not filed yet (session C picks it up; `reason` set when `handoff.jira` is not configured) |
 | `filed` / `linked` | a `jira-linked` outcome: `ref` = the key (`linked` = an existing ticket found for the TC, commented on) |
-| `failed` | the last filing attempt failed (`reason`); retried on the next fire |
+| `failed` | the last filing attempt failed (`reason`); not retried automatically: approving again retries ("Clarified in F4") |
 
 | `fix.state` | When |
 |---|---|
