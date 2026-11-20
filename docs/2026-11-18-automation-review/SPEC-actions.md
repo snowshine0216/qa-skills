@@ -249,8 +249,11 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   are read before the push; the push uses `--force-with-lease` on the sha the previous automation push left; the PR must
   be in origin's own repository.
 - **Local run hardening.** `local-run` (scheduler-run) requires the script-written `candidate.json` at HEAD, the
-  recorded worktree `.git` pointer and `node_modules` hash, and runs with a scrubbed environment. It still executes the
-  agent-written specs and page objects as the user (ADR 0055 "Residual risk"); an OS sandbox is an open owner decision.
+  recorded worktree `.git` pointer and `node_modules` hash, and runs with a scrubbed environment under the macOS
+  sandbox (owner option A, 2026-11-20): reads of the home folder denied except the worktree, evidence, temp and node
+  install; credential stores, `.env` files, hand secrets and the registry denied; writes only to the worktree, temp and
+  evidence folder; network only to localhost and the egress proxy that admits the case's Library host (SBPL cannot filter
+  by host or IP); keychain services denied (ADR 0055 "Residual risk" lists what stays open).
 - **Test seams** (`AUTOMATION_REVIEW_TEST_*`) are honoured only under `AUTOMATION_REVIEW_TEST_SEAMS=1`, which
   `scheduled.sh` sets only with `--trigger terminal --test-seams` and refuses under `--trigger grok-bot`.
 

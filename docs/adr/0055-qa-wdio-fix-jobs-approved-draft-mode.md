@@ -75,14 +75,43 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
 - The prompt does not carry the limit: a plan with an assertion change is refused by `validate`, a diff with one by
   `candidate` and `publish`, and the agent has no shell, so it cannot push, open a PR or run a verb with other
   arguments.
-- **Residual risk (stated precisely).** `local-run` executes the agent-written specs and page objects with WDIO, as
-  the user, on this machine. Mitigations in place: the run happens only after `validate` and `candidate` accepted the
-  change (selected specs and page objects only, no scan flag, no assertion line, no credential in the patch), the
-  runner's environment is scrubbed (PATH, a temporary HOME / TMPDIR, LANG, `HEADLESS=1`: no tokens, no SSH agent, no
-  cloud keys, nothing of the qa-skills `.env`), `node_modules` must match the hash taken when it was copied, the
-  worktree's `.git` pointer must be the recorded one, and the script-written `candidate.json` must name the HEAD.
-  The code itself can still read the user's files and reach the network while it runs. Full isolation (an OS
-  sandbox for the local run) is pending an owner decision and is not built.
+- **Residual risk (stated precisely; OS sandbox added 2026-11-20, owner option A).** `local-run` executes the
+  agent-written specs and page objects with WDIO, as the user, on this machine, after `validate` and `candidate`
+  accepted the change (selected specs and page objects only, no scan flag, no assertion line, no credential in the
+  patch), with `node_modules` matching the hash taken when it was copied, the recorded worktree `.git` pointer and the
+  script-written `candidate.json` at HEAD. It now runs under macOS `sandbox-exec` with a generated SBPL profile
+  (`approved/sandboxProfile.mjs`) and a scrubbed environment (PATH, LANG, `HEADLESS=1`, a temporary HOME / TMPDIR /
+  `CFFIXED_USER_HOME`; no tokens, no SSH agent, no cloud keys). **Isolated now:**
+  - reads: the whole home folder is denied except the fix worktree, the evidence (fix run) folder, the temp dir and the
+    node install (metadata stays readable, path resolution needs it); denied last, whatever the allows: `~/.ssh`,
+    `~/.config/gh`, `~/.config/git`, `~/.gitconfig`, `~/.git-credentials`, `~/.netrc`, `~/.aws`,
+    `~/.docker/config.json`, `~/Library/Keychains`, `~/.npmrc`, `~/.claude*`, `~/.codex`, `~/.grok`, `~/.kube`,
+    `~/.gnupg`, every `.env*` under the qa-skills data root, the code checkout and the web-dossier checkout (the WDIO run
+    reads none: web-dossier has no `.env` it needs), `**/hand/secrets/**` and the registry;
+  - writes: denied everywhere except the worktree, the temp dir, the evidence folder, the standard devices and Chrome's
+    own scoped folders in the per-user temp dir (chromedriver ignores TMPDIR);
+  - network: outbound only to localhost and unix sockets in the temp dir; SBPL accepts only `*` or `localhost` as a host
+    ("host must be * or localhost in network address"), so name or IP filtering is impossible in the profile. The
+    tightest policy that works: everything leaves through a local egress proxy (outside the sandbox) that admits only
+    the case's Library host on its port (`https://<host>` → `<host>:443`) and refuses every other CONNECT with 403;
+    Chrome gets `--proxy-server`, node gets `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY`. DNS is not needed inside.
+  - keychain: mach-lookup of `com.apple.securityd`, `com.apple.SecurityServer`, `com.apple.secd` and the
+    `com.apple.security.*` agents is denied.
+  - Chrome runs with `--no-sandbox`: its own seatbelt cannot initialise inside `sandbox-exec` ("sandbox initialization
+    failed: Operation not permitted"); the outer sandbox replaces it. The flag (and `--proxy-server`) reach Chrome
+    through a chromedriver shim in front of WDIO's seeded chromedriver cache and a Chrome wrapper in the temporary HOME,
+    because the WDIO config, which a fix may not change, sets Chrome's arguments.
+  **Not isolated:** reads outside the home folder (system files, `/Applications`, `/private/tmp` of other processes,
+  the rest of the per-user temp dir) stay allowed by the default; the Library host itself is reachable (it is the system
+  under test; the run's account is a test account); a hostile spec could still try to abuse the Library host or keep
+  the browser busy until the run's timeout; processes outside the sandbox (the scheduler, the egress proxy) are not
+  confined. Without `sandbox-exec` (not macOS) the local run is refused: there is no unsandboxed fallback.
+  Live proof 2026-11-20 (`tasks/todo.md` F5, evidence in the gitignored `output/sandbox-trial/`): TC82384 passed
+  headless inside the sandbox (exit 0, 265 s; only the Library host admitted by the proxy), and every probe inside the
+  same profile was denied: the qa-skills `.env`, `~/.config/gh`, `~/.ssh`, `~/.gitconfig`, `~/Library/Keychains`,
+  the registry (EPERM), `gh auth token` (exit 1), a keychain read through `security` (exit 44, no output), direct
+  connections (`ENOTFOUND` / `EPERM`), `https://example.com` through the proxy (403), writes outside the worktree
+  (EPERM).
 - The assertion-line rule is conservative: a locator changed inside an `expect(...)` line also becomes a proposal.
   That errs toward no PR, which is the safe side.
 - Session D cannot run on a machine without the web-dossier checkout, its `tests/wdio/node_modules` (copied into

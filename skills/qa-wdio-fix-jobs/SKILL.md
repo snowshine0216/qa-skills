@@ -271,7 +271,11 @@ and `AUTOMATION_REVIEW_SESSION_CASE` refuses any other case. The limits are code
   scan flag or changed assertion line;
 - `run.sh local-run --mode approved-draft` needs the script-written `work/candidate.json` at HEAD, the recorded
   worktree `.git` pointer and `node_modules` hash, takes the base URL and tester from the case's redacted console, and
-  runs the plan's TCs headless three times with a scrubbed environment (fewer than 3 clean runs is `failed`);
+  runs the plan's TCs headless three times with a scrubbed environment (fewer than 3 clean runs is `failed`), under the
+  macOS sandbox (`sandbox-exec`, ADR 0055 option A): home reads denied except the worktree, writes only to the worktree,
+  a temp dir and the evidence folder, network only to localhost and an egress proxy that admits the case's Library
+  host, keychain denied; Chrome with `--no-sandbox` (the outer sandbox replaces its own) through a chromedriver shim.
+  Without `sandbox-exec` the run is refused;
 - `run.sh publish --mode approved-draft` asks automation-review first (`run.sh fix-record --run <dir> --case <id> --check`),
   recomputes the gate, reads the CI parameters before pushing, pushes only `areview/<profile>/<job>-<tc>` with
   `--force-with-lease`, reruns the failed job on that branch and opens the PR with `gh pr create --draft` in origin's

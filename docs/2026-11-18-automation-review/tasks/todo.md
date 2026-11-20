@@ -907,6 +907,24 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
   - Verify: qa-wdio-fix-jobs mode-gate tests; fake `gh` tests; bash test with fake `claude` (order, cap 3); live: one
     approved SCRIPT finding → draft PR.
   - Deps: F3; ADR written with F5 (owner decisions 2026-11-20 cover its content).
+  - OS sandbox for the local run (owner option A, 2026-11-20; ADR 0055 "Residual risk"): `local-run` executes WDIO under
+    macOS `sandbox-exec` (generated SBPL: home reads denied except worktree / evidence / temp / node install; credential
+    stores, `.env`, hand secrets, registry denied; writes only worktree / temp / evidence / Chrome's scoped temp
+    folders; network only localhost + a local egress proxy admitting the case's Library host (SBPL accepts only `*` or
+    `localhost` as a host); keychain mach services denied). Chrome: `--no-sandbox` (its seatbelt cannot start inside
+    sandbox-exec) + `--proxy-server`, via a chromedriver shim on WDIO's seeded driver cache and a Chrome wrapper in the
+    temp HOME. No sandbox-exec → refused.
+  - Live proof 2026-11-20 (evidence `output/sandbox-trial/`, gitignored): (a) worktree verb → fresh worktree on
+    `areview/afternoon/E2E-Tanzu-CustomApp-TC82384` at origin/m2021 (30 s); TC82384 headless through the sandboxed
+    `runOnce`: attempt 1 reached the browser and failed (search box absent; a devtools connection to 0.0.0.0 had gone
+    to the proxy → 0.0.0.0 added to NO_PROXY); attempt 2 **PASS**, exit 0, 👉✅ [TC82384], 265 s; the proxy admitted only
+    `mci-ac4b2-dev.hypernow.microstrategy.com:443` and refused 14 other hosts (Google update / autofill / leak check,
+    jfrog, Spectre 10.23.33.4:3000, S3, demo.microstrategy.com, …). (b) probes in the same profile: qa-skills `.env`,
+    `~/.config/gh/hosts.yml`, `~/.ssh`, `~/.gitconfig`, `~/Library/Keychains`, the registry (primary and in-checkout):
+    EPERM; `gh auth token`: exit 1 (no token / config EPERM); `security find-generic-password -s github.com -w`: exit
+    44, no output; direct `example.com:443`: ENOTFOUND, `1.1.1.1:443`: EPERM; `https://example.com` via the proxy:
+    refused (403); writes to `~/`, `/private/tmp`, the registry: EPERM; a write inside the worktree: allowed. (c) trial
+    worktree and branch removed, no remote branch. Not run: the session D chain (no push, PR or Jenkins).
 
 - [ ] **Later: scorecard shows the indicators and links** — SPEC-scorecard-areview (owner: later).
 
