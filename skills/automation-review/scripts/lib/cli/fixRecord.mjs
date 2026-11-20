@@ -2,7 +2,8 @@
 // approved-draft attempt. One case of one run, fix.state as the report shows it:
 //   --check   read-only: exit 0 only when fix.state is approved in an approved-draft profile (publish asks it
 //             before it pushes); FIX_MODE_PLAN_ONLY in a plan-only profile.
-//   --pr <url> --plan <fix_plan.json> [--ci-build <url>]: refused unless fix.state is approved (NOT_APPROVED), the
+//   --pr <url> --plan <fix_plan.json> [--ci-build <url>]: --plan must be the case's own handoff/fix/<slug>/work/fix_plan.json
+//             (BAD_PLAN); refused unless fix.state is approved (NOT_APPROVED), the
 //             URL is a github.com web-dossier PR (BAD_PR), the plan reads (BAD_PLAN) and `gh pr view` says it is
 //             a draft (NOT_DRAFT) of areview/<profile>/<tc> (BAD_BRANCH); gh failing is GH_FAILED (exit 2).
 //             Refusals write nothing. Then the fix-opened outcome (settles the case), the result file
@@ -15,7 +16,7 @@ import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { resultPath } from '../actions/inputsIo.mjs'
 import { latestApproval } from '../actions/match.mjs'
 import { fixOpenedEvent, fixSessionRef, prUrlErrors } from '../fix/compose.mjs'
-import { fixBranchOf } from '../../../../../lib/qa-review/fixLayout.mjs'
+import { fixBranchOf, fixDirOf } from '../../../../../lib/qa-review/fixLayout.mjs'
 import { createGhIo } from '../fix/ghIo.mjs'
 import { readPlanFacts } from '../fix/planIo.mjs'
 import { fixPolicyOf } from '../handoff/policy.mjs'
@@ -109,6 +110,8 @@ export const fixRecordCommand = async (argv, deps = {}) => {
   if (session) return { ...at, ...session }
   const [badPr] = parsed.args.mode === 'pr' ? prUrlErrors(parsed.args.pr) : []
   if (badPr) return { ...at, ...refused('BAD_PR', badPr) }
+  const expectedPlan = join(fixDirOf(runDir, parsed.args.case), 'work', 'fix_plan.json')
+  if (parsed.args.plan && resolve(parsed.args.plan) !== expectedPlan) return { ...at, ...refused('BAD_PLAN', `--plan must be the case's own ${expectedPlan}`) }
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = {

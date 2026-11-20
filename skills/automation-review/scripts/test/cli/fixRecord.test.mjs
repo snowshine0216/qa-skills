@@ -99,6 +99,17 @@ describe('run.sh fix-record --pr', () => {
     expect(existsSync(resultFile())).toBe(false)
   })
 
+  it('attack: a plan outside the case\'s derived fix folder is BAD_PLAN (gh not asked, nothing written)', async () => {
+    await approveFix()
+    const elsewhere = join(root, 'elsewhere', 'work', 'fix_plan.json')
+    mkdirSync(join(elsewhere, '..'), { recursive: true })
+    writeFileSync(elsewhere, readFileSync(planPath))
+    expect(await record(['--pr', PR, '--plan', elsewhere])).toMatchObject({ exitCode: 1, error: 'BAD_PLAN', message: expect.stringMatching(/handoff\/fix\//) })
+    expect(await record(['--status', 'failed', '--reason', 'x', '--plan', elsewhere])).toMatchObject({ exitCode: 1, error: 'BAD_PLAN' })
+    expect(ghCalls(fake)).toEqual([])
+    expect(existsSync(resultFile())).toBe(false)
+  })
+
   it('gh failing is exit 2 GH_FAILED with nothing written; an unreadable plan is BAD_PLAN', async () => {
     await approveFix()
     expect(await draft({ FAKE_GH: 'fail' })).toMatchObject({ exitCode: 2, error: 'GH_FAILED' })
