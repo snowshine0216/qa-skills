@@ -24,8 +24,8 @@ const sibling = decidedCase({ tcId: 'TC1001_02' })
 
 describe('readActionInputs (I/O edge)', () => {
   it('nothing on disk: empty registries, no results, no evidence', async () => {
-    const { runDir } = setup()
-    expect(await readActionInputs({ runDir, run: {}, cases: [kase] })).toEqual({
+    const { runDir, dataRoot } = setup()
+    expect(await readActionInputs({ runDir, run: {}, cases: [kase], dataRoot })).toEqual({
       approvals: [], outcomes: [], results: { [kase.caseId]: { jira: null, fix: null } }, repro: {}, warnings: [], invalid: [],
     })
   })
@@ -33,7 +33,7 @@ describe('readActionInputs (I/O edge)', () => {
   it('reads the approvals and outcomes registries of the data root', async () => {
     const { dataRoot, runDir } = setup()
     write(join(dataRoot, 'output/automation-review/registry/approvals.jsonl'), `${JSON.stringify(approval(kase.caseId, 'fix'))}\n`)
-    const out = await readActionInputs({ runDir, run: {}, cases: [kase] })
+    const out = await readActionInputs({ runDir, run: {}, cases: [kase], dataRoot })
     expect(out.approvals.map((a) => a.for)).toEqual(['fix'])
     expect(out.outcomes).toEqual([])
   })
@@ -41,19 +41,19 @@ describe('readActionInputs (I/O edge)', () => {
   it('an invalid registry is read as empty with a warning (the render goes on)', async () => {
     const { dataRoot, runDir } = setup()
     write(join(dataRoot, 'output/automation-review/registry/outcomes.jsonl'), 'not json\n')
-    const out = await readActionInputs({ runDir, run: {}, cases: [kase] })
+    const out = await readActionInputs({ runDir, run: {}, cases: [kase], dataRoot })
     expect(out.outcomes).toEqual([])
     expect(out.warnings).toEqual([expect.stringMatching(/^outcomes\.jsonl unreadable/)])
     expect(out.invalid).toEqual([{ registry: 'outcomes', path: join(dataRoot, 'output/automation-review/registry/outcomes.jsonl'), errors: [expect.stringMatching(/^outcomes\.jsonl:L1: not JSON/)] }])
   })
 
   it('reads handoff/<jira|fix>/<slug>.result.json; an unreadable or unknown one is a failed attempt', async () => {
-    const { runDir } = setup()
+    const { runDir, dataRoot } = setup()
     expect(resultPath('fix', kase.caseId)).toBe(`handoff/fix/${slug(kase.caseId)}.result.json`)
     write(join(runDir, resultPath('jira', kase.caseId)), JSON.stringify({ status: 'failed', reason: 'jira down', at: '2026-11-18T07:00:00Z' }))
     write(join(runDir, resultPath('fix', kase.caseId)), '{ nope')
     write(join(runDir, resultPath('fix', sibling.caseId)), JSON.stringify({ status: 'merged', at: '2026-11-18T07:00:00Z' }))
-    const { results } = await readActionInputs({ runDir, run: {}, cases: [kase, sibling] })
+    const { results } = await readActionInputs({ runDir, run: {}, cases: [kase, sibling], dataRoot })
     expect(results[kase.caseId]).toEqual({
       jira: { status: 'failed', reason: 'jira down', at: '2026-11-18T07:00:00Z' },
       fix: { status: 'failed', reason: `unreadable result file ${resultPath('fix', kase.caseId)}`, at: null },
@@ -62,21 +62,21 @@ describe('readActionInputs (I/O edge)', () => {
   })
 
   it('trims a result reason and drops a blank one (the summary validator refuses blank reasons)', async () => {
-    const { runDir } = setup()
+    const { runDir, dataRoot } = setup()
     write(join(runDir, resultPath('jira', kase.caseId)), JSON.stringify({ status: 'failed', reason: ' ', at: '2026-11-18T07:00:00Z' }))
     write(join(runDir, resultPath('fix', kase.caseId)), JSON.stringify({ status: 'failed', reason: '  local run red \n', at: '2026-11-18T07:00:00Z' }))
-    const { results } = await readActionInputs({ runDir, run: {}, cases: [kase] })
+    const { results } = await readActionInputs({ runDir, run: {}, cases: [kase], dataRoot })
     expect(results[kase.caseId]).toEqual({ jira: { status: 'failed', at: '2026-11-18T07:00:00Z' }, fix: { status: 'failed', reason: 'local run red', at: '2026-11-18T07:00:00Z' } })
   })
 
   it('maps each hand result\'s REPRO.md (when present) to the representative and its siblings by caseKey', async () => {
-    const { runDir } = setup()
+    const { runDir, dataRoot } = setup()
     write(join(runDir, 'hand/rep-slug/REPRO.md'), '# steps')
     const run = { hand: { results: [
       { caseId: kase.caseId, slug: 'rep-slug', siblings: [{ caseId: sibling.caseId, tcId: 'TC1001_02' }] },
       { caseId: 'synth:2026-11-18:wdio-jenkins:Other:TC9', slug: 'no-repro', siblings: [] },
     ] } }
-    const { repro } = await readActionInputs({ runDir, run, cases: [kase] })
+    const { repro } = await readActionInputs({ runDir, run, cases: [kase], dataRoot })
     expect(repro).toEqual({ [kase.caseKey]: 'hand/rep-slug/REPRO.md', [sibling.caseKey]: 'hand/rep-slug/REPRO.md' })
   })
 })

@@ -13,7 +13,7 @@ import { readEvidenceImages } from '../render/evidenceImages.mjs'
 import { handNotices as noticesOf, withHandChecks } from '../render/handCheck.mjs'
 import { join, relative } from 'node:path'
 import { readActionInputs } from '../actions/inputsIo.mjs'
-import { dataRootOfRun } from './handoffPhase.mjs'
+import { dataRootOf } from './dataRoot.mjs'
 import { readCases, readJson, readJsonOrNull } from './runFiles.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
 import { storedSynthesis } from './synthPhase.mjs'
@@ -43,7 +43,7 @@ export const renderPhase = async (ctx, run, { snapshots, cases, pending = [], ex
   const startedAt = isoNow(ctx.clock)
   trace('render', 'open', startedAt)
   const images = await readEvidenceImages(ctx.runDir, cases)
-  const dataRoot = ctx.dataRoot ?? dataRootOfRun(ctx.runDir)
+  const dataRoot = ctx.dataRoot ?? dataRootOf(ctx.env)
   const actionInputs = await readActionInputs({ runDir: ctx.runDir, run, cases, dataRoot })
   const times = { startedAt, endedAt: isoNow(ctx.clock) }
   const runFolder = relative(dataRoot, ctx.runDir)

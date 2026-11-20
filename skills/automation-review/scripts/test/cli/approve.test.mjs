@@ -236,7 +236,7 @@ describe('approve --for hand-action: an open call of an earlier run (Checkpoint 
 
 describe('approve under the lock (Checkpoint D 8)', () => {
   // approveLocked re-renders the report (SPEC-actions F3), so it needs the real profile.
-  const ctxOf = async (run) => ({ runDir: dir, run, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
+  const ctxOf = async (run) => ({ runDir: dir, run, dataRoot: root, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
   const args = { run: dir, case: A, for: 'diagnose', note: 'owner: go', cluster: false }
 
   it('repeats the state check on the run.json read inside the lock', async () => {

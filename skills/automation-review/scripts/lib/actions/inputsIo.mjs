@@ -10,7 +10,6 @@ import { join } from 'node:path'
 import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
 import { readApprovals } from '../handoff/io.mjs'
 import { readOutcomes } from '../outcomes/events.mjs'
-import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 
 export const RESULT_STATUSES = Object.freeze({ jira: ['filed', 'linked', 'failed'], fix: ['draft-pr', 'proposal-only', 'failed'] })
 
@@ -65,7 +64,7 @@ const registry = (read, key, name) => (read.ok
  * an approval refuses (cli/approveGate.mjs).
  * @returns {Promise<{ approvals, outcomes, results, repro, warnings, invalid }>}
  */
-export const readActionInputs = async ({ runDir, run, cases, dataRoot = dataRootOfRun(runDir) }) => {
+export const readActionInputs = async ({ runDir, run, cases, dataRoot }) => {
   const [approvals, outcomes, results, repro] = await Promise.all([
     readApprovals(dataRoot).then((r) => registry(r, 'approvals', 'approvals')),
     readOutcomes(dataRoot).then((r) => registry(r, 'outcomes', 'outcomes')),

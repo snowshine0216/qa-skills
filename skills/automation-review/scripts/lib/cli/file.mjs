@@ -20,7 +20,6 @@ import { createJiraIo } from '../file/jiraIo.mjs'
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
-import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -91,7 +90,7 @@ export const fileCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseFileArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'file', error: 'USAGE', errors: parsed.errors, usage: FILE_USAGE }
-  const opened = await openRun('file', parsed.args.run)
+  const opened = await openRun('file', parsed.args.run, d.env)
   if (opened.error) return { command: 'file', ...opened.error }
   const { runDir, run } = opened
   const at = { command: 'file', runDir, runId: run.runId, state: run.state }
@@ -100,7 +99,7 @@ export const fileCommand = async (argv, deps = {}) => {
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   if (!jiraConfigured(loaded.profile)) return { ...at, ...refused('JIRA_NOT_CONFIGURED', `profile ${run.profile}: handoff.jira needs project and issueType before anything is filed`) }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: dataRootOfRun(runDir),
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: opened.dataRoot,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, jira: (d.makeJiraIo ?? ((env) => createJiraIo({ env })))(d.env),
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, fileLocked(ctx, parsed.args))

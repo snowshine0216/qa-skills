@@ -23,7 +23,9 @@ import { dirname, join, resolve } from 'node:path'
 import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
 import { HANDOFF_DIR, readApprovals } from '../handoff/io.mjs'
 import { QUEUE_FILE } from '../handoff/queue.mjs'
-import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
+import { dataRootOf } from '../runstate/dataRoot.mjs'
+import { runFolderOf } from '../../../../../lib/qa-review/dataRoot.mjs'
+import { realpath } from 'node:fs/promises'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -37,11 +39,23 @@ const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
 
 /** run.json of the run folder, or a NOT_A_RUN body (also used by `file`). */
-export const openRun = async (command, runArg) => {
+const canonical = (path) => realpath(path).catch(() => resolve(path))
+
+/**
+ * A run folder a verb may act on: a readable run.json whose folder IS the data root's folder of its runId
+ * (<dataRoot>/output/automation-review/<profile>/<folder>, profile matching), the data root from the env only
+ * (runstate/dataRoot.mjs). Anything else is RUN_NOT_IN_DATA_ROOT, before any registry is read.
+ * @returns {Promise<{ runDir, run, dataRoot } | { error }>}
+ */
+export const openRun = async (command, runArg, env) => {
   const runDir = resolve(runArg)
   const run = await readJsonOrNull(join(runDir, 'run.json'))
   if (run?.apiVersion !== 'automation-review/v1') return { error: { exitCode: 1, command, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir } }
-  return { runDir, run }
+  const dataRoot = await canonical(dataRootOf(env))
+  const expected = runFolderOf(dataRoot, run.runId)
+  const own = expected !== null && run.profile === run.runId.split(':')[0] && (await canonical(runDir)) === (await canonical(expected))
+  if (!own) return { error: { exitCode: 1, command, error: 'RUN_NOT_IN_DATA_ROOT', message: `${runDir} is not the data root's folder of run ${run.runId} (${expected})`, runDir } }
+  return { runDir, run, dataRoot }
 }
 
 /** Pure: the Approval records for the approved case (and its cluster siblings with --cluster). */
@@ -70,7 +84,7 @@ const notHandedOff = (run, kind) => ({
 export const approveLocked = (d, ctx, args) => async () => {
   const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
   if (!approvableRun(run, args.for)) return notHandedOff(run, args.for)
-  const dataRoot = dataRootOfRun(ctx.runDir)
+  const { dataRoot } = ctx
   const current = await readApprovals(dataRoot)
   if (!current.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: current.path, errors: current.errors }
   const scope = caseScope(args.case, run, args.for)
@@ -96,7 +110,7 @@ export const approveCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseApproveArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'approve', error: 'USAGE', errors: parsed.errors, usage: APPROVE_USAGE }
-  const opened = await openRun('approve', parsed.args.run)
+  const opened = await openRun('approve', parsed.args.run, d.env)
   if (opened.error) return opened.error
   const { runDir, run } = opened
   const at = where('approve', runDir, run)
@@ -105,7 +119,7 @@ export const approveCommand = async (argv, deps = {}) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved,
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved, dataRoot: opened.dataRoot, env: d.env,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun,
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, approveLocked(d, ctx, parsed.args))
@@ -122,10 +136,10 @@ const readQueue = async (path) => {
   }
 }
 
-export const handoffCommand = async (argv) => {
+export const handoffCommand = async (argv, deps = {}) => {
   const parsed = parseHandoffArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'handoff', error: 'USAGE', errors: parsed.errors, usage: HANDOFF_USAGE }
-  const opened = await openRun('handoff status', parsed.args.run)
+  const opened = await openRun('handoff status', parsed.args.run, (deps.env ?? process.env))
   if (opened.error) return opened.error
   const at = where('handoff status', opened.runDir, opened.run)
   const queuePath = join(opened.runDir, HANDOFF_DIR, QUEUE_FILE)

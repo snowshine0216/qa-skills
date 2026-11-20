@@ -19,7 +19,6 @@ import { createGhIo } from '../fix/ghIo.mjs'
 import { readPlanFacts } from '../fix/planIo.mjs'
 import { fixPolicyOf } from '../handoff/policy.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
-import { dataRootOfRun } from '../runstate/handoffPhase.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -95,7 +94,7 @@ export const fixRecordCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseFixRecordArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'fix-record', error: 'USAGE', errors: parsed.errors, usage: FIX_RECORD_USAGE }
-  const opened = await openRun('fix-record', parsed.args.run)
+  const opened = await openRun('fix-record', parsed.args.run, d.env)
   if (opened.error) return { command: 'fix-record', ...opened.error }
   const { runDir, run } = opened
   const at = { command: 'fix-record', runDir, runId: run.runId, state: run.state }
@@ -105,7 +104,7 @@ export const fixRecordCommand = async (argv, deps = {}) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: dataRootOfRun(runDir),
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: opened.dataRoot,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, gh: (d.makeGhIo ?? ((env) => createGhIo({ env })))(d.env),
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, fixRecordLocked(ctx, parsed.args))
