@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // `run.sh publish --mode approved-draft --run-dir <dir> --worktree <fix worktree> --base <ref> --branch
 // areview/<profile>/<tc> --ci <label> --job <failed job>` (ADR 0055), the point of no return, in order:
-//   1. the plan's approval reference, then automation-review's own check that the case's fix.state is approved;
+//   1. the plan's approval reference, bound to the branch (areview/<profile>/<tc> of its case) and to the plan's
+//      selected cases, then automation-review's own check that the case's fix.state is approved;
 //   2. the whole gate again from the files and the worktree (validate, scan of HEAD, assertion lines, the
 //      local runs of that revision: approved/draftGate.mjs) → work/draft_gate.json; anything but ready stops
 //      here: no push, no PR (proposal-only or failed, with the reason, proposals and evidence);
@@ -38,9 +39,21 @@ const stop = (status, reason, extra = {}) => ({ ok: false, status, reason, ...ex
 const caseIdsOf = (plan) => (plan?.authorization?.selected_cases ?? []).map((c) => c?.id).filter(Boolean)
 const baseBranch = (base) => base.replace(/^origin\//, '')
 
-const approvalStop = async (plan, deps) => {
+// The approved case binds the branch and the plan: areview/<profile>/<tc> of its caseId
+// (<profile>:<date>:<adapter>:<job>:<tc>), and its TC among the plan's selected cases.
+const bindingStop = (plan, branch) => {
+  const parts = plan.approval.case_id.split(':')
+  const [profile, tc] = [parts[0], parts.at(-1)]
+  if (!caseIdsOf(plan).includes(tc)) return stop('refused', `the plan's selected_cases do not include ${tc} of ${plan.approval.case_id}`)
+  const expected = `areview/${profile}/${tc}`
+  return branch === expected ? null : stop('refused', `the branch must be ${expected} for ${plan.approval.case_id} (got ${branch})`)
+}
+
+const approvalStop = async (plan, deps, branch) => {
   const errors = approvedDraftApprovalErrors(plan?.approval)
   if (errors.length > 0) return stop('refused', `the plan carries no approved-draft approval: ${errors.join('; ')}`)
+  const unbound = bindingStop(plan, branch)
+  if (unbound) return unbound
   const checked = await deps.checkApproval({ run: plan.approval.areview_run, caseId: plan.approval.case_id })
   return checked.ok ? null : stop('refused', `${plan.approval.case_id} is not approved for an unattended fix (${checked.reason})`)
 }
@@ -121,7 +134,7 @@ const release = async (o, deps, { plan, decision, candidateRevision }) => {
 
 const attempt = async (o, deps) => {
   const plan = await readJsonOrNull(runFiles(o.runDir).plan)
-  const refused = await approvalStop(plan, deps)
+  const refused = await approvalStop(plan, deps, o.branch)
   if (refused) return refused
   const gated = await gate(o)
   if (gated.decision.status !== 'ready') return { ok: false, ...gated.decision, candidateRevision: gated.candidateRevision }

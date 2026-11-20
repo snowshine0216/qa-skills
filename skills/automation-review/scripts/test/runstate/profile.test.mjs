@@ -60,14 +60,18 @@ describe('committed profiles', () => {
     ])
   })
 
-  // SPEC-actions F5 / ADR 0055: session D edits only the fix worktree and the run's handoff/fix/, runs the
+  // SPEC-actions F5 / ADR 0055: session D edits only the fix worktree and, under the run's handoff/fix/<slug>/, the
+  // context/ evidence, the plan and the PR prose (never the scan, the local-run verdict or a result file), runs the
   // qa-wdio-fix-jobs verbs only with --mode approved-draft, and holds no git, no gh and no Jenkins trigger
   // (publish pushes, triggers and opens the draft PR in code).
   it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) exactly its rules (SPEC-actions F5)', (id) => {
     const tools = load(id).schedule.tools.fix
     expect(tools).toEqual([
       'Read', 'Glob', 'Grep',
-      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/**)`,
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/context/**)`,
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/fix_plan.md)`,
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/fix_plan.json)`,
+      `Edit(/{dataRoot}/output/automation-review/${id}/*/handoff/fix/*/work/PR.md)`,
       `Edit(/{dataRoot}/output/automation-review/fix-worktrees/${id}/**)`,
       'Bash(bash skills/automation-review/scripts/run.sh show *)',
       'Bash(bash skills/automation-review/scripts/run.sh status *)',

@@ -96,6 +96,16 @@ describe('publish --mode approved-draft', () => {
     expect(kinds(calls)).toEqual(['approval'])
   })
 
+  it('refuses a branch or plan that is not the approved case\'s: nothing asked, nothing pushed', async () => {
+    const input = await prepared()
+    const { deps, calls } = fakes()
+    expect(await publish({ ...options(input), branch: 'areview/afternoon/TC_OTHER' }, deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/branch must be areview\/afternoon\/TC_FIX_01/) })
+    const plan = JSON.parse(readFileSync(input.planPath, 'utf8'))
+    writeFileSync(input.planPath, JSON.stringify({ ...plan, approval: { ...plan.approval, case_id: 'afternoon:2026-11-19:wdio-jenkins:Menubar:TC_OTHER' } }))
+    expect(await publish({ ...options(input), branch: 'areview/afternoon/TC_OTHER' }, deps)).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/selected_cases do not include TC_OTHER/) })
+    expect(calls).toEqual([])
+  })
+
   it('a flagged candidate → proposal-only: no push, no CI, no PR', async () => {
     const input = await prepared({ edit: 'editor.existingMethod(); browser.pause(5000)\n' })
     const { deps, calls } = fakes()

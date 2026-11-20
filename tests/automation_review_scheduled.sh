@@ -365,7 +365,7 @@ check "exit 0, four calls: A, B, C, D" "[ ${rc} -eq 0 ] && [ $(calls) -eq 4 ] &&
 argv_of 4 > "${T}/d.txt"
 check "D: the session D prompt naming the case and its exact publish command" "grep -q 'session D, one approved script fix' \"${T}/d.txt\" && grep -qF \"case \\\`${FIX_CASE}\\\`\" \"${T}/d.txt\" && grep -qF 'run.sh publish --mode approved-draft' \"${T}/d.txt\""
 check "D: --model claude-opus-5-5, --permission-mode dontAsk" "grep -A1 -x -- '--model' \"${T}/d.txt\" | tail -1 | grep -qx claude-opus-5-5 && grep -A1 -x -- '--permission-mode' \"${T}/d.txt\" | tail -1 | grep -qx dontAsk"
-check "D: --allowedTools exactly the fix rules (17), no git / gh" "sed -n '/^--allowedTools\$/,\$p' \"${T}/d.txt\" | tail -n +2 > \"${T}/d-tools.txt\" && [ \$(wc -l < \"${T}/d-tools.txt\") -eq 17 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/fix-worktrees/afternoon/**)' \"${T}/d-tools.txt\" && ! grep -qE '^Bash\\((git|gh) ' \"${T}/d-tools.txt\""
+check "D: --allowedTools exactly the fix rules (20), no git / gh" "sed -n '/^--allowedTools\$/,\$p' \"${T}/d.txt\" | tail -n +2 > \"${T}/d-tools.txt\" && [ \$(wc -l < \"${T}/d-tools.txt\") -eq 20 ] && grep -qxF 'Edit(/${DATA}/output/automation-review/fix-worktrees/afternoon/**)' \"${T}/d-tools.txt\" && ! grep -qE '^Bash\\((git|gh) ' \"${T}/d-tools.txt\""
 check "four log lines; the D line names its case's run, exit 0, and they validate" "[ $(log_count) -eq 4 ] && [ \"$(log_field 4 session)\" = D ] && [ \"$(log_field 4 runId)\" = \"\${FIX_CASE%%:wdio-jenkins:*}\" ] && [ \"$(log_field 4 exitCode)\" = 0 ] && logs_valid"
 
 echo "20. F5: at most 3 fixes per fire, oldest approval first; a not-due fire runs D alone"

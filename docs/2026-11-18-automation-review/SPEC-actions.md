@@ -223,8 +223,11 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   `takeScreenshot…(`) in a changed test script, a conservative rule (a locator inside an `expect` line is a proposal too).
 - **The session pushes nothing itself.** `publish` pushes, triggers the CI rerun and opens the draft PR, after it asked
   `run.sh fix-record --run <dir> --case <id> --check` (read-only; exit 0 only for an approved case of an `approved-draft`
-  profile) and recomputed the whole gate from the files and the worktree. Session D's allow-list therefore has no git,
-  no gh and no Jenkins trigger (narrower than "push, trigger, open" by the agent).
+  profile) and recomputed the whole gate from the files and the worktree, bound to the case: the branch must be
+  `areview/<profile>/<tc>` of the plan's approved caseId and that TC one of the plan's selected cases. Session D's
+  allow-list therefore has no git, no gh and no Jenkins trigger (narrower than "push, trigger, open" by the agent), and
+  its `Edit` rules cover the worktree and, under `handoff/fix/<slug>/`, only `context/**`, the plan and `work/PR.md`: the
+  scan, the local-run verdict, the gate and the result files are written by the scripts alone.
 - **Local run.** Three clean headless runs of the committed candidate (the skill's 3/3 rule; stop at the first red), each
   `HEADLESS=1 npm run regression -- --baseUrl --params.credentials.username --params.credentials.password= --tcList` with
   the extracted base URL and tester; logs under `work/`. The sibling run of step 5 is not run unattended.
