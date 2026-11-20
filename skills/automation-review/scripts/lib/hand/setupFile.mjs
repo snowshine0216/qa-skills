@@ -1,7 +1,7 @@
 // hand/<slug>/setup.json (SPEC-hand-check F1 shape (b)), pure: what `hand-setup.sh` runs for a check
 // whose open URL comes from the script's own REST setup. Written by `hand` next to the screenshots
 // (the agent passes its path to hand-setup.sh and never writes it). No credential: hand-setup logs
-// in with the case's account from hand/secrets/<slug>.json.
+// in from hand/secrets/<slug>.json (its setupAccount when present, F1d; else the case's account).
 //   { apiVersion, kind: 'HandSetup', caseId, baseUrl, proxy, specFiles, testRepo: { path, specRoot },
 //     setup: [{ recipe, args, source }], cleanup: [...] }
 // specFiles is the run-relative folder of the spec sources saved at the failing commit

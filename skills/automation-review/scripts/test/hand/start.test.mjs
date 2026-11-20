@@ -1,6 +1,6 @@
 // hand hardening (Checkpoint D): the secrets never outlive a failed `hand`.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
 import { stageRecordsOf, traceFile } from '../../lib/runstate/measure.mjs'
@@ -62,6 +62,31 @@ describe('hand: the script\'s REST setup (SPEC-hand-check F1 shape (b))', () => 
     const request = readJson(t.manifestPath).requests.find((r) => r.caseId === PROD)
     expect(request.setup).toBe(`hand/${PROD_SLUG}/setup.json`)
     expect(request.dispatch.args.task).toContain('hand-setup.sh')
+  })
+
+  // F1d: the account the script passes to its setup call reaches the secrets file and nowhere else.
+  it('writes the setup account only into the 0600 secrets file; hand-resume scrubs and deletes it', async () => {
+    const SETUP_USER = 'setup_user_91'
+    const SETUP_PW = 'Setup-Pw-6612'
+    const packetFile = join(t.dir, 'handoff', 'qa-test', `${PROD_SLUG}.json`)
+    writeFileSync(packetFile, JSON.stringify({ ...readJson(packetFile), setup: SETUP }))
+    t.editCase(PROD, (k) => ({
+      ...k, openUrl: { unresolved: 'need object.guid' },
+      setupAccount: { user: { value: SETUP_USER, source: 'constant:info.mstrUser.credentials.username' }, password: { value: SETUP_PW, source: 'constant:info.mstrUser.credentials.password', secret: true } },
+    }))
+    await t.hand()
+    expect(readJson(join(t.secretsDir, `${PROD_SLUG}.json`)).setupAccount).toEqual({ user: SETUP_USER, password: SETUP_PW })
+    const leaks = (files) => files.map(readText).filter((s) => s.includes(SETUP_USER) || s.includes(SETUP_PW))
+    const publicFiles = () => [
+      ...readdirSync(join(t.dir, 'hand'), { recursive: true }).filter((n) => /\.(json|md)$/.test(n) && !n.startsWith('secrets')).map((n) => join(t.dir, 'hand', n)),
+      ...readdirSync(join(t.dir, 'handoff'), { recursive: true }).filter((n) => /\.(json|md)$/.test(n)).map((n) => join(t.dir, 'handoff', n)),
+      join(t.dir, 'run.json'),
+    ]
+    expect(leaks(publicFiles())).toEqual([])
+    t.writeOutput({ notes: `Setup ran with ${SETUP_PW}.` })
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(existsSync(t.secretsDir)).toBe(false)
+    expect(leaks([...publicFiles(), outcomesPath(t.root), join(t.dir, 'review-summary.json')])).toEqual([])
   })
 })
 

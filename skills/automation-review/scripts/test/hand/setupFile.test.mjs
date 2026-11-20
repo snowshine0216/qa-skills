@@ -25,6 +25,12 @@ describe('handSetupFile', () => {
     expect(JSON.stringify(handSetupFile({ group: g, profile: PROFILE_WITH_REPO, home: '/home/qa' }))).not.toContain(PASSWORD)
   })
 
+  it('holds no setup account (F1d: its user and password live only in the secrets file)', () => {
+    const setupAccount = { user: { value: 'setup_user_91', source: 's' }, password: { value: 'Setup-Pw-6612', source: 's', secret: true } }
+    const g = groupOf(setupItem({ tcId: 'TC76714', over: { setupAccount } }))
+    expect(JSON.stringify(handSetupFile({ group: g, profile: PROFILE_WITH_REPO, home: '/home/qa' }))).not.toMatch(/setupAccount|setup_user_91|Setup-Pw-6612/)
+  })
+
   it('is null for a check without setup steps, or without a base URL', () => {
     expect(handSetupFile({ group: groupOf(qaItem({ tcId: 'TC1001_01' })), profile: PROFILE_WITH_REPO, home: '/h' })).toBeNull()
     const item = setupItem({ tcId: 'TC76714' })
