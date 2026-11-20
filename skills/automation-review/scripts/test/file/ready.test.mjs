@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest'
+import { fileReadyOf } from '../../lib/file/ready.mjs'
+
+const kase = (runId, tc, state, evidence = 'hand/x/REPRO.md') => ({
+  caseId: `${runId}:wdio-jenkins:J:${tc}`, caseKey: `wdio-jenkins:J:${tc}`, tcId: tc, indicators: { ticket: { state }, evidence },
+})
+const run = (date, cases) => ({ runId: `afternoon:${date}`, runDir: `/d/afternoon/${date}`, reviewDate: date, cases: cases(`afternoon:${date}`) })
+
+describe('fileReadyOf: approved tickets across the last 30 days, newest run first', () => {
+  it('lists the approved cases with what session C needs', () => {
+    const runs = [run('2026-11-19', (id) => [kase(id, 'TC1', 'approved'), kase(id, 'TC2', 'awaiting-approval'), kase(id, 'TC3', 'filed')])]
+    expect(fileReadyOf(runs, '2026-11-20')).toEqual([
+      { runId: 'afternoon:2026-11-19', runDir: '/d/afternoon/2026-11-19', caseId: 'afternoon:2026-11-19:wdio-jenkins:J:TC1', tcId: 'TC1', evidence: 'hand/x/REPRO.md' },
+    ])
+  })
+
+  it('keeps runs reviewed 0..30 days before today only', () => {
+    const runs = [run('2026-11-20', (id) => [kase(id, 'TC1', 'approved')]), run('2026-10-21', (id) => [kase(id, 'TC2', 'approved')]), run('2026-10-20', (id) => [kase(id, 'TC3', 'approved')])]
+    expect(fileReadyOf(runs, '2026-11-20').map((e) => e.tcId)).toEqual(['TC1', 'TC2'])
+  })
+
+  it('one entry per TC: the newest run that holds the hand evidence, else the newest', () => {
+    const runs = [
+      run('2026-11-19', (id) => [kase(id, 'TC1', 'approved', null), kase(id, 'TC2', 'approved', null)]),
+      run('2026-11-17', (id) => [kase(id, 'TC1', 'approved')]),
+      run('2026-11-16', (id) => [kase(id, 'TC2', 'approved', null)]),
+    ]
+    expect(fileReadyOf(runs, '2026-11-20').map((e) => e.caseId)).toEqual(['afternoon:2026-11-19:wdio-jenkins:J:TC2', 'afternoon:2026-11-17:wdio-jenkins:J:TC1'])
+  })
+
+  it('nothing approved → []', () => {
+    expect(fileReadyOf([], '2026-11-20')).toEqual([])
+  })
+})

@@ -5,6 +5,8 @@
 // to resume (open, with phase 'review' for session A or 'hand' for session B only) and the newest run
 // (latest). A run of the slot waiting for its hand check makes the gate due ('hand-pending') while the
 // schedule is enabled and the slot's 24 h window is open (pilot 2026-11-19).
+// fileReady (SPEC-actions F4): session C's work list on every fire, due or not: the approved tickets of the
+// profile's runs of the last 30 days when handoff.jira is configured (file/readyIo.mjs), newest run first.
 import { join } from 'node:path'
 import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -12,6 +14,7 @@ import { listNames } from '../runstate/runFolder.mjs'
 import { due } from '../schedule/due.mjs'
 import { handPendingRun, lastRenderedAt, logSlot, openRun, runFacts } from '../schedule/gateRuns.mjs'
 import { runFoldersNewestFirst } from './knownCandidates.mjs'
+import { fileReadyFor } from '../file/readyIo.mjs'
 
 const RUN_LIMIT = 20
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -48,5 +51,6 @@ export const scheduleDue = async (c, d, args) => {
     exitCode: 0, command: 'schedule due', profile: c.profile.id, timeZone: c.profile.timeZone, settings: c.settings,
     due: isDue, reason: retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
     open: isDue ? openOf(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
+    fileReady: await fileReadyFor({ dataRoot: c.dataRoot, profile: c.profile, now }),
   }
 }
