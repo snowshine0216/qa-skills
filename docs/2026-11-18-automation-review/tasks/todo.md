@@ -864,7 +864,7 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       harness-scorecard 203 / 2555 → 203 / 2556; `tests/automation_review_scheduled.sh` 41 → 53; hand_login 15; both
       self-tests ok; `agentLauncherPin` and `noBridgeSelector` green.
 
-- [ ] **F3 Per-finding action indicators, fix approval, write-back** (M) — `SPEC-actions.md` (approved 2026-11-20)
+- [x] **F3 Per-finding action indicators, fix approval, write-back** (M) — `SPEC-actions.md` (approved 2026-11-20)
   - Acceptance: pure `actionsFor` derives `actions.ticket` (`not-needed | pending-hand | awaiting-approval | approved | filed |
     linked | failed`) and `actions.fix` (`not-needed | held | awaiting-approval | approved | proposal-only | draft-pr | failed |
     fixed`) from Decision + hand verdict + approvals + outcomes + result files (Decisions stay immutable);
@@ -875,6 +875,14 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
   - Verify: `actionsFor` table tests (both modes); approve gate tests; contract validation; render tests; scorecard parsers
     still read the table; example-run fixture updated.
   - Deps: F1c.
+  - Done 2026-11-20 (branch `areview-actions-f3-f5`, 23 commits 0decb4d96..bc62bee73): automation-review + lib +
+    harness-scorecard 694 / 9310 → 704 / 9500 green; self-test ok; scheduled 53 passed; reviewer pass (no blockers; its 6
+    findings fixed: re-approve retries over a timeless result, unreadable registries refuse jira/fix approve, blank reasons
+    dropped, no run.json write on a failed post-handoff render, 0..30-day window, one FIX_MODES). Also beyond the task text:
+    approve keeps `handoff/jira|fix` files, re-renders the report, and accepts jira/fix on awaiting-hand / re-rendered runs
+    (record + re-render only). Render check on the live run 2026-11-20-2 (scratch data root): TC78888 `ticket: approved
+    (handoff.jira not configured)`, TC76714 `fix: approved`, TC90192_04 `fix: awaiting approval`; Playwright 1440 + 390,
+    no horizontal overflow (`output/playwright/f3-action-*.png`). Open: the published copy is not refreshed by approve.
 
 - [ ] **F4 Defect session (C): approve, then file** (M) — SPEC-actions F4
   - Acceptance: `run.sh file` (validate ticket JSON → search by TC id → linked + one evidence comment, or create + attach with
