@@ -44,3 +44,17 @@ admin-rest#11784 (pin 11.6.1200.00457, bump 2026-11-20T15:18:29Z, merged
 unknown with its reason; binsource#1402 `requires.metadataUpdate` 11.06.12.0000 in
 JSON and text. `upgrade --env TEC_L_1183620 --version latest` (plan only, exit 4)
 reads branch m2021 from the env.
+
+Review (reviewer agent): six findings, all fixed in 5114eccdb. The binsource
+snapshot is now `unknown` when the first container that ran the image cannot be
+proven (unreadable version, start of line, step cap) or the image was built on an
+older line. A pin rollback is `unknown`. A PDS file without a patch gives
+`requires.unknown`. `branchError` is reported, and `evidence.test.mjs` was added.
+After the fixes: `--env TEC_L_1183620` gives the same result; `--container
+11.7.0100.0001` reads binsource `unknown` (11.7.0100.0000 unreadable), not a guess.
+
+Tests: `npx vitest run skills/build-inclusion` 34 files / 310 tests pass. Full
+`npx vitest run`: 19037 passed, 6 failed, all in
+`skills/fix-confirmation/.../installed` (INSTALLED_SOURCE_ESCAPE on this worktree's
+symlinked node_modules). Those 5 files pass in the main checkout (15/15).
+`bats tests/bash/agents-skill-links.bats` 4/4.
