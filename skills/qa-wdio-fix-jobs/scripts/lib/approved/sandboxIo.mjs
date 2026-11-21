@@ -13,17 +13,23 @@
 //   - the egress proxy admitting only the case's Library host(s) (egressProxy.mjs); node uses it through
 //     NODE_USE_ENV_PROXY=1 + HTTP(S)_PROXY, NO_PROXY=localhost;
 //   - `sandbox-exec -f <profile> <runner> <argv…>` with the SBPL profile (sandboxProfile.mjs), bounded by a timeout
-//     (the process group is killed); the profile and the proxy decisions are saved to the evidence folder.
+//     (the process group is killed); the profile and the proxy decisions are saved to the evidence folder;
+//   - the local TCP ports something already listens on (netstat, after the egress proxy started) are denied in the
+//     profile, the proxy's own port excepted (localListeners.mjs, Checkpoint F M4).
 // Only on macOS with /usr/bin/sandbox-exec: anywhere else the run is refused (no unsandboxed fallback).
-import { spawn } from 'node:child_process'
+import { execFile as execFileCallback, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { chmod, copyFile, cp, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { startEgressProxy } from './egressProxy.mjs'
+import { deniedLocalPorts, listeningPorts } from './localListeners.mjs'
 import { sandboxProfile } from './sandboxProfile.mjs'
 
+const execFile = promisify(execFileCallback)
+const NETSTAT = '/usr/sbin/netstat'
 export const SANDBOX_EXEC = '/usr/bin/sandbox-exec'
 export const REAL_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 export const CHROME_FLAGS = Object.freeze(['--no-sandbox'])
@@ -78,6 +84,9 @@ const bounded = (file, args, { cwd, env, timeoutMs }) => new Promise((resolve) =
   child.on('error', (error) => { clearTimeout(timer); resolve({ status: null, timedOut: false, output: error.message }) })
 })
 
+// The TCP ports something listens on now, before the run starts (every user's sockets: netstat, not lsof).
+const localListeningPorts = async () => listeningPorts((await execFile(NETSTAT, ['-an', '-p', 'tcp'], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout)
+
 /** The canonical paths of the profile (home, worktree, evidence, data root, the checkouts, the node install). */
 export const sandboxPaths = async ({ worktree, evidenceDir, dataRoot, envRoots }) => ({
   home: await canonical(homedir()), worktree: await canonical(worktree), evidenceDir: await canonical(evidenceDir),
@@ -97,7 +106,7 @@ export const runSandboxed = async ({ runner, argv, cwd, env, timeoutMs, paths, a
     const args = chromeArgs(proxy.port)
     await writeChromeWrapper(home, args)
     await seedDriverCache(tmp)
-    const profile = sandboxProfile({ ...paths, tmp })
+    const profile = sandboxProfile({ ...paths, tmp, deniedLocalPorts: deniedLocalPorts(await localListeningPorts(), [proxy.port]) })
     const profilePath = join(tmp, 'profile.sb')
     await writeFile(profilePath, profile)
     const runEnv = { ...env, HOME: home, CFFIXED_USER_HOME: home, TMPDIR: tmp, QA_WDIO_FIX_CHROME_ARGS: JSON.stringify(args), ...proxyEnv(proxy.port) }

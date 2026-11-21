@@ -5,6 +5,7 @@ import { realpathSync, statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { isolatedGit } from '../approved/repoIsolation.mjs'
 import { SCANNER_VERSION, scanPatch } from './diffScan.mjs'
 
 // `run.sh scan --worktree <web-dossier> --base <ref>`: scans the committed
@@ -20,19 +21,23 @@ const NOT_THE_CANDIDATE = 'the worktree has uncommitted changes or untracked fil
   'commit the candidate (or remove the files), then scan it'
 const EMPTY_PATCH = 'the candidate has no changes against the base; check --base'
 
-const git = async (worktreePath, args) => (await execFile('git', args, { cwd: worktreePath, env: READ_ONLY_ENV,
-  encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout
-const revisionOf = async (worktreePath, ref) => (await git(worktreePath, ['rev-parse', '--verify', `${ref}^{commit}`])).trim()
+// isolation (approved-draft, approved/repoIsolation.mjs): the recorded gitdir and no fsmonitor / hooks; none on the
+// human path.
+const git = async (worktreePath, args, isolation) => {
+  const call = isolatedGit(isolation, args, READ_ONLY_ENV)
+  return (await execFile('git', call.args, { cwd: worktreePath, env: call.env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })).stdout
+}
+const revisionOf = async (worktreePath, ref, isolation) => (await git(worktreePath, ['rev-parse', '--verify', `${ref}^{commit}`], isolation)).trim()
 const sha256 = text => createHash('sha256').update(text).digest('hex')
 
-export async function scanWorktree({ worktreePath, baseRef }) {
+export async function scanWorktree({ worktreePath, baseRef, gitIsolation }) {
   if (!isDirectory(worktreePath)) return refused(`worktree not found: ${worktreePath}`)
   try {
-    const candidateRevision = await revisionOf(worktreePath, 'HEAD')
-    const baseRevision = await revisionOf(worktreePath, baseRef)
-    if (await differsFromCandidate(worktreePath)) return refused(NOT_THE_CANDIDATE)
-    const base = (await git(worktreePath, ['merge-base', baseRevision, candidateRevision])).trim()
-    const patch = await candidatePatch(worktreePath, base, candidateRevision)
+    const candidateRevision = await revisionOf(worktreePath, 'HEAD', gitIsolation)
+    const baseRevision = await revisionOf(worktreePath, baseRef, gitIsolation)
+    if (await differsFromCandidate(worktreePath, gitIsolation)) return refused(NOT_THE_CANDIDATE)
+    const base = (await git(worktreePath, ['merge-base', baseRevision, candidateRevision], gitIsolation)).trim()
+    const patch = await candidatePatch(worktreePath, base, candidateRevision, gitIsolation)
     if (patch === '') return refused(EMPTY_PATCH)
     return { ok: true, base, ...scanResult(candidateRevision, patch) }
   } catch (error) {
@@ -41,13 +46,13 @@ export async function scanWorktree({ worktreePath, baseRef }) {
 }
 
 /** The patch the scan reads: the candidate against its merge base (approved-draft reuses it, ADR 0055). */
-export const candidatePatch = (worktreePath, base, candidateRevision) =>
-  git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'])
+export const candidatePatch = (worktreePath, base, candidateRevision, isolation) =>
+  git(worktreePath, [...DIFF_OPTIONS, base, candidateRevision, '--'], isolation)
 
 const isDirectory = path => statSync(path, { throwIfNoEntry: false })?.isDirectory() === true
 
-const differsFromCandidate = async worktreePath =>
-  (await git(worktreePath, ['status', '--porcelain', '--untracked-files=all'])).trim() !== ''
+const differsFromCandidate = async (worktreePath, isolation) =>
+  (await git(worktreePath, ['status', '--porcelain', '--untracked-files=all'], isolation)).trim() !== ''
 
 const refused = error => ({ ok: false, errors: [error] })
 

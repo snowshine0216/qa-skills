@@ -51,6 +51,29 @@ describe('run.sh candidate --mode approved-draft --case', () => {
     expect(head(f)).toBe(f.base)
   }, BUDGET_MS)
 
+  // Checkpoint F H2(a): the .git pointer and node_modules are checked before any git call or repository script.
+  it('attack: a rewritten .git pointer or a changed node_modules → failed before anything runs, nothing committed', () => {
+    const f = prepared()
+    const realHead = head(f)
+    writeFileSync(join(f.worktree, '.git'), `gitdir: ${join(f.root, 'evil')}\n`)
+    expect(body(candidate(f))).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/\.git file or its gitdir changed/) })
+    expect(git(f.repo, ['rev-parse', 'refs/heads/areview/afternoon/Menubar-TC_FIX_01'])).toBe(realHead)
+    const g = prepared()
+    writeFileSync(join(g.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
+    expect(body(candidate(g))).toMatchObject({ status: 'failed', reason: expect.stringMatching(/node_modules differs/) })
+    expect(head(g)).toBe(g.base)
+  }, BUDGET_MS)
+
+  // Checkpoint F H2(d): the repository's hook installer / checker run with the scrubbed environment and the pinned gitdir.
+  it('the repository hook installer gets no credential, no HOME, the recorded GIT_DIR and fsmonitor off', () => {
+    const f = prepared()
+    const dump = join(f.root, 'repo-env.json')
+    candidate(f, { FAKE_REPO_ENV: dump, GH_TOKEN: 'gh-secret-value-123', SSH_AUTH_SOCK: '/tmp/agent.sock', AWS_SECRET_ACCESS_KEY: 'aws-secret' })
+    const names = readJson(dump)
+    expect(names).toEqual(expect.arrayContaining(['PATH', 'GIT_DIR', 'GIT_WORK_TREE', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']))
+    for (const name of ['GH_TOKEN', 'SSH_AUTH_SOCK', 'AWS_SECRET_ACCESS_KEY', 'HOME', 'QA_SKILLS_MAIN_ROOT']) expect(names).not.toContain(name)
+  }, BUDGET_MS)
+
   it('attack: a credential in the patch (a token variable\'s value or a token shape) → failed, named, never echoed', () => {
     const f = prepared({ edit: 'editor.existingMethod(); editor.type("ghp_abcdefghijklmnopqrstuvwxyz0123456789")\n' })
     const result = candidate(f)
