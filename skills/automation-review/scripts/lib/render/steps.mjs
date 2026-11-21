@@ -2,7 +2,7 @@
 // (baseUrl, project, object, exact open URL, Library/server), "Steps (from spec)", "Actual:".
 // Steps: judge prose when present, else the spec action list. Actual: judge prose, else the
 // first attempt message. Unresolved values print `UNRESOLVED — …`. Pure; all escaped.
-import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { display, fieldsNotNeeded, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { esc, link, proseHtml } from './escape.mjs'
 
 const kvRow = (label, html) => `<tr><th>${esc(label)}</th><td>${html}</td></tr>`
@@ -17,11 +17,15 @@ const openUrlHtml = (field, hosts) => (isResolved(field) ? link(field.value, fie
 
 const serverText = ({ libraryVersion, iServerVersion }) => `Library ${display(libraryVersion)} / iServer ${display(iServerVersion)}`
 
+// A script that stays on the Library home needs no project or object (F1h decision b).
+const NOT_NEEDED = 'not needed (the script stays on the Library home)'
+const objectRow = (kase, key) => (fieldsNotNeeded(kase).includes(`${key}.guid`) ? NOT_NEEDED : nameGuid(kase[key]))
+
 const environment = (kase, hosts) => [
   '<table class="kv">',
   kvRow('baseUrl', esc(display(kase.baseUrl))),
-  kvRow('project', esc(nameGuid(kase.project))),
-  kvRow('object', esc(nameGuid(kase.object))),
+  kvRow('project', esc(objectRow(kase, 'project'))),
+  kvRow('object', esc(objectRow(kase, 'object'))),
   kvRow('exact open URL', openUrlHtml(kase.openUrl, hosts)),
   kvRow('Library/server', esc(serverText(kase.server))),
   '</table>',

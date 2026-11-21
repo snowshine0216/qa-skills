@@ -1,0 +1,42 @@
+import { customCredentials } from '../../../constants/index.js';
+import setWindowSize from '../../../config/setWindowSize.js';
+import runWithCleanState from '../../../utils/runWithCleanState.js';
+
+const specConfiguration = { ...customCredentials('_home') };
+
+describe('Library main page', () => {
+    const dossier = {
+        id: 'E4F211FF456BCA08EA6AD0B6DD869C0C',
+        name: 'Dossier General',
+        project: {
+            id: '9D8A49D54E04E0BE62C877ACC18A5A0A',
+            name: 'MicroStrategy Tutorial',
+        },
+    };
+
+    const browserWindow = {
+        width: 1600,
+        height: 1200,
+    };
+
+    let { dossierPage, infoWindow, libraryPage, loginPage } = browsers.pageObj1;
+
+    beforeAll(async () => {
+        await loginPage.login(specConfiguration.credentials);
+        await setWindowSize(browserWindow);
+    });
+
+    it('[TC23913] Verify E2E test of Recommendation in Library Main Page', async () => {
+        await libraryPage.moveDossierIntoViewPort(dossier.name);
+        await libraryPage.openDossierInfoWindow(dossier.name);
+        await infoWindow.clickViewMoreButton();
+        await infoWindow.openDossierFromRecommendationsListByIndex(1);
+        await dossierPage.goToLibrary();
+    });
+
+    it('[TC23913_98] synthetic: an inline body passed to a wrapper', async () => {
+        await runWithCleanState({ prepare: async () => {}, cleanup: async () => {} }, async () => {
+            await libraryPage.openDossierInfoWindow(dossier.name);
+        });
+    });
+});

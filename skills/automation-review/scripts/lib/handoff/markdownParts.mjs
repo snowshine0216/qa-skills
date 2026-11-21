@@ -1,7 +1,7 @@
 // Shared sections of the handoff markdown (markdown.mjs), pure. Login text: only the qa-test
 // packet fills `user / password` (render/login.mjs fillLogin); every other packet shows the user
 // and says the password is not in it.
-import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { display, fieldsNotNeeded, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { LOGIN_TOKEN, fillLogin } from '../render/login.mjs'
 
 export const NO_PASSWORD = '(password not in this packet)'
@@ -48,8 +48,10 @@ export const handLine = (hand) => (hand
 const fieldAt = (kase, path) => path.reduce((v, k) => v?.[k], kase)
 
 /** `path: UNRESOLVED — need …` for each unresolved case Field. */
+// Fields the open path does not need (a script that stays on the Library home: project, object) are left out.
 export const unresolvedLines = (kase) => FIELD_PATHS
   .map((path) => ({ path: path.join('.'), field: fieldAt(kase, path) }))
+  .filter(({ path }) => !fieldsNotNeeded(kase).includes(path))
   .filter(({ field }) => field && !isResolved(field) && typeof field.unresolved === 'string')
   .map(({ path, field }) => `${path}: ${display(field)}`)
 

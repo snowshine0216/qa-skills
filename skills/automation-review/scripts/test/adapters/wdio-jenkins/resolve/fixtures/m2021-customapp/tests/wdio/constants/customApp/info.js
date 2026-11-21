@@ -45,3 +45,9 @@ export const disableNewDossier = customApp.getCustomAppBody({
     name: 'auto_disableNewDossier',
     customizedItems: customizedItemsNewDossier,
 });
+
+// -------------PPT adds-in (web-dossier m2021 at bfcf6335)-----------------------
+export const LibraryAsHomeCustomAppObj = customApp.getCustomAppBody({
+    version: 'v1',
+    name: 'auto_PPT_Adds_in_test_LH',
+});

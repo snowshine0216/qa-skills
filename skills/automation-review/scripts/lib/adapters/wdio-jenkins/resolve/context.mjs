@@ -1,6 +1,8 @@
 // The program (saved spec-source files, parsed once) and one TC's context in it:
-// its it block, the scopes around it, and its before hooks. Pure.
+// its it block (with the body of a function it delegates to inlined: delegate.mjs, F1h), the
+// scopes around it, and its before hooks. Pure.
 import { FUNCTION_TYPES, collect, keyName, titleText, walk } from './ast.mjs'
+import { inlineDelegates } from './delegate.mjs'
 import { candidatePaths, importBindings, parseSource } from './imports.mjs'
 
 const IT_NAMES = new Set(['it', 'fit', 'xit', 'test'])
@@ -34,11 +36,15 @@ const declTargets = (decl) => {
     .map((p) => [p.value.name, { member: { object: decl.init, prop: p.key.name } }])
 }
 
+const statementTargets = (s) => {
+  if (s.type === 'VariableDeclaration') return s.declarations.flatMap(declTargets)
+  return s.type === 'FunctionDeclaration' && s.id ? [[s.id.name, { node: s }]] : []
+}
+
 const declarationsOf = (statements) =>
   statements
     .map((s) => (s.type === 'ExportNamedDeclaration' && s.declaration ? s.declaration : s))
-    .filter((s) => s.type === 'VariableDeclaration')
-    .flatMap((s) => s.declarations.flatMap(declTargets))
+    .flatMap(statementTargets)
 
 // First declaration of a name wins (reverse so Map keeps the first).
 const frameOf = (pairs, top = false) => ({ decls: new Map([...pairs].reverse()), top })
@@ -91,12 +97,14 @@ export const caseContext = (program, specPath, tcId) => {
   if (!found) return failure(base, `need the it block for [${tcId}] in ${specPath}`)
   const top = moduleScope(program, mod)
   const describeFrames = found.enclosing.map((f) => frameOf(declarationsOf(bodyStatements(f))))
+  const own = scopeWith(top, [frameOf(deepDeclarations(found.fn.body)), ...describeFrames])
+  const { body, delegates } = inlineDelegates(found.fn.body, own)
   return {
     ...base,
     reason: null,
     module: mod,
-    it: { call: found.call, body: found.fn.body, line: found.call.loc.start.line, endLine: found.call.loc.end.line },
-    scope: scopeWith(top, [frameOf(deepDeclarations(found.fn.body)), ...describeFrames]),
+    it: { call: found.call, body, line: found.call.loc.start.line, endLine: found.call.loc.end.line },
+    scope: scopeWith(own, delegates.map((fn) => frameOf(deepDeclarations(fn.body)))),
     hooks: hooksOf(found.enclosing, top),
   }
 }

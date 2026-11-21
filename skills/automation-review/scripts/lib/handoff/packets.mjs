@@ -5,8 +5,10 @@
 // any copied secret value scrubbed). Only the qa-test markdown fills `user / password`, and its
 // entry is flagged `secret: true` so the writer gives it mode 0600.
 // SPEC-hand-check F1 shape (b): the case's setup / cleanup steps (the script's own REST setup) are
-// copied into the packet when present.
+// copied into the packet when present. The steps show the literal values the case's actions take
+// from constants after their expression (F1f stepValues; F1h decision 3: the open-by-name step).
 import { display, isResolved, slug, toPublic, validatePacket } from '../../../../../lib/qa-review/index.mjs'
+import { stepsWithValues } from '../hand/stepValues.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { LOGIN_TOKEN } from '../render/login.mjs'
 import { TARGETS, fixModeOf, gateFor, handoffLists } from './gate.mjs'
@@ -33,7 +35,7 @@ const textOr = (value, field) => (typeof value === 'string' ? value : display(fi
 /** The packet body (Prose, public): the STR with the open line first, the judge's text kept. */
 export const packetBody = (kase) => scrubStrings(toPublic({
   notes: typeof kase.prose?.notes === 'string' ? kase.prose.notes : (kase.decision?.llm?.rationale ?? ''),
-  steps: [openLine(kase), ...restSteps(kase)],
+  steps: [openLine(kase), ...stepsWithValues(restSteps(kase), kase.stepValues)],
   expect: textOr(kase.prose?.expect, kase.expected),
   actual: textOr(kase.prose?.actual, kase.actual),
   authoredBy: kase.prose?.authoredBy ?? FALLBACK_AUTHOR,

@@ -38,6 +38,15 @@ describe('renderSteps (Manual verification block)', () => {
     expect(renderSteps(kase, hostsOf(kase))).toContain('<ol><li>open the report</li><li>click &lt;Save&gt;</li></ol>')
   })
 
+  // Coordinator decision (b): not needed, not UNRESOLVED.
+  it('says project and object are not needed when the script stays on the Library home', () => {
+    const base = makeCase({ job: 'X_WDIO', n: 3, tcId: 'TC1', title: 't', signature: 'aaaa1111' })
+    const kase = { ...base, openUrl: resolved(`${base.baseUrl.value}app`, 'library-home (script stays on the Library home)') }
+    const html = renderSteps(kase, hostsOf(kase))
+    expect(html).toContain('<tr><th>project</th><td>not needed (the script stays on the Library home)</td></tr>')
+    expect(html).toContain('<tr><th>object</th><td>not needed (the script stays on the Library home)</td></tr>')
+  })
+
   it('shows a GUID whose name is unresolved with both parts', () => {
     const base = makeCase({ job: 'X_WDIO', n: 3, tcId: 'TC1', title: 't', signature: 'aaaa1111' })
     const kase = { ...base, object: { name: unresolved('need reportConstants.x.name'), guid: resolved('C0FFEE00C0FFEE00C0FFEE00C0FFEE00', 'constant:reportConstants.x') } }

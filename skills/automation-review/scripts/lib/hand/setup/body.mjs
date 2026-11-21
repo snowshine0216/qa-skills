@@ -6,11 +6,13 @@
 // child process with a minimal env and no secret, on macOS under sandbox-exec (bodySandbox.mjs: no
 // network, no home reads but the stage, lodash and node, never hand/secrets; security audit H1 (b)).
 // Without sandbox-exec it runs as before and the result carries a warning. The temp folder is always removed.
+// The body's recorded literal assignments (decision 2, assign.mjs) are applied to the evaluated body.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyAssignments } from './assign.mjs'
 import { SANDBOX_EXEC, bodySandboxProfile, sandboxedCommand } from './bodySandbox.mjs'
 import { BODY_MARKER } from './evalBody.mjs'
 
@@ -80,7 +82,7 @@ export const evaluateBody = ({ runDir, setup, body, spawn = spawnSync, sandboxEx
     const out = spawn(child.command, child.args, { input: JSON.stringify(request.input), encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, cwd: dir, timeout: TIMEOUT_MS })
     const value = out.status === 0 ? parseBodyOutput(out.stdout) : null
     const warning = child.warning ? { warning: child.warning } : {}
-    return value ? { ok: true, value, ...warning } : { ok: false, status: 'body evaluation failed', ...warning }
+    return value ? { ...applyAssignments(value, body.assignments), ...warning } : { ok: false, status: 'body evaluation failed', ...warning }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
