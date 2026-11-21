@@ -331,6 +331,16 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
   password or token, refuses an unknown recipe, writes `setup.log.json`, cleanup path.
 - Live: F1d.
 
+### Clarified in F1x (2026-11-21)
+
+- **Login types only into a password input (Checkpoint F, security-auditor).** A hand agent passed a mistyped ref, the
+  password went into a visible field and a later snapshot printed it. `hand-login.sh` now runs, in order:
+  `playwright-cli [-s=<name>] --raw eval "el => el instanceof HTMLInputElement && el.type === 'password'" <ref>` (a
+  boolean, never the value); anything but `true` (false, or an `### Error` text, which playwright-cli prints with exit 0)
+  is refused with exit 1, nothing typed, the message naming the ref only. Then `--raw fill <ref> <password>` (raw: no
+  generated code echoing the value) and, only when the fill printed no error text and exited 0, `--raw press Enter`. The
+  field is never read back. Output is redacted for the password as written and in its JSON- and JS-escaped forms.
+
 ## Testing strategy
 
 - Pure: selection order and cap; immediate BLOCKED for an unresolved account; dispatch with a warning

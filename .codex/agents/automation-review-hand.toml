@@ -33,7 +33,11 @@ Type the user name with `playwright-cli fill <ref> <user>`. Type the password on
 `bash skills/automation-review/scripts/hand-login.sh <secrets file> <ref of the password field>`
 (add `--session <name>` when you use a named session `playwright-cli -s=<name> …`). The script
 reads the password, types it and then submits the form (it presses Enter in the password field),
-so the password never reaches your commands or this conversation. Fill the user name first and run
+so the password never reaches your commands or this conversation. It first checks that the ref is an
+input of type password and refuses a ref that is not a password input: it then types nothing and exits
+nonzero with `hand-login: refused: <ref> is not a password input`. Take a new snapshot (no field holds
+the password, since nothing was typed), find the password field's ref and run `hand-login.sh` again with
+it; never pass the user name field or any other field. Fill the user name first and run
 `hand-login.sh` last; do not click the log-in button afterwards. Never take a snapshot while a password
 field holds a value (a snapshot prints field values): take the next snapshot only after `hand-login.sh`
 has returned.
