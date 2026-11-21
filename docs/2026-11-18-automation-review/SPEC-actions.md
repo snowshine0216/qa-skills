@@ -335,8 +335,8 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   not mention an account (`[~accountid:…]`, `[~user]`, `@name`; a scoped package such as `@wdio/cli` and an e-mail
   address are not mentions). Errors: `<field>: links outside the allowed hosts`, `<field>: mentions a Jira account`.
 - **More secret shapes (L8).** A written password also counts in prose: "password is|was X" unless X describes it
-  (rejected, required, empty, not …, any -ed / -ing word), and "password X" / "password "X"" when X is quoted or holds a
-  digit or symbol. Local paths add `/var/folders/`, `~/`, `/Volumes/` and `/opt/`. The env secrets checked are the set
+  (rejected, required, empty, not …, any -ed / -ing word; a digit or symbol always counts), and "password X" /
+  "password "X"" when X is quoted or mixes letters with digits or symbols ("enter the password 3 times" passes). Local paths add `/var/folders/`, `~/`, `/Volumes/` and `/opt/`. The env secrets checked are the set
   values (8+ characters) of every `*_TOKEN`, `*_PASSWORD`, `*_SECRET` and `*_KEY` variable (`lib/tokenFindings.mjs`, also
   used by the qa-wdio-fix-jobs patch and PR checks).
 - **No second comment after a crash (L10).** `run.sh file` writes `handoff/jira/<slug>.attempt.json`

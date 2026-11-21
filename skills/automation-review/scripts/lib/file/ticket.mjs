@@ -34,11 +34,15 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string' && v.trim() !== ''
 const holdsSecret = (text, secrets) => secrets.length > 0 && scrubHand(text, secrets) !== text
 
+// After "is" / "was": any word that does not describe it. Without a verb: only a quoted or credential-shaped word
+// (letters mixed with digits or symbols), so "enter the password 3 times" passes.
 const givesPassword = ([, verb, quote, raw]) => {
-  const word = raw.replace(/[.!?:)\]]+$/, '')
-  if (quote || /[^A-Za-z]/.test(word)) return true
+  const word = raw.replace(/^[([]+/, '').replace(/[.!?:)\]]+$/, '')
+  if (quote) return true
+  const symbols = /[^A-Za-z]/.test(word)
+  if (verb === undefined) return symbols && /[A-Za-z]/.test(word)
   const plain = word.toLowerCase()
-  return verb !== undefined && !DESCRIBES.has(plain) && !DESCRIPTIVE_SUFFIX.test(plain)
+  return symbols || (!DESCRIBES.has(plain) && !DESCRIPTIVE_SUFFIX.test(plain))
 }
 
 const writesPassword = (text) => PASSWORD_ASSIGN.test(text) || [...text.matchAll(PASSWORD_PROSE)].some(givesPassword)

@@ -83,7 +83,7 @@ describe('ticketErrors: prose passwords and local paths (L8)', () => {
     expect(ticketErrors(ticket({ environment: text }), [])).toEqual(['environment: writes a password'])
   })
 
-  it.each(['the password is rejected', 'the password field is empty', 'Password is required', 'The password was not accepted', 'enter the password and log in'])('accepts prose about a password (%s)', (text) => {
+  it.each(['the password is rejected', 'the password field is empty', 'Password is required', 'The password was not accepted', 'enter the password and log in', 'enter the password 3 times', 'the password (masked) is shown'])('accepts prose about a password (%s)', (text) => {
     expect(ticketErrors(ticket({ actual: text }), [])).toEqual([])
   })
 
