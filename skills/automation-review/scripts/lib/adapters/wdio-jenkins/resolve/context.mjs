@@ -3,6 +3,7 @@
 // scopes around it, and its before hooks. Pure.
 import { FUNCTION_TYPES, collect, keyName, titleText, walk } from './ast.mjs'
 import { inlineDelegates } from './delegate.mjs'
+import { localFunction, paramsFrame, unknownParamsFrame } from './params.mjs'
 import { candidatePaths, importBindings, parseSource } from './imports.mjs'
 
 const IT_NAMES = new Set(['it', 'fit', 'xit', 'test'])
@@ -52,6 +53,9 @@ const frameOf = (pairs, top = false) => ({ decls: new Map([...pairs].reverse()),
 const deepDeclarations = (body) =>
   collect(body, (n) => n.type === 'VariableDeclarator', { skipFunctions: true }).flatMap(declTargets)
 
+/** A frame of the declarations anywhere in a function body (not inside nested functions). */
+export const localsFrame = (body) => frameOf(deepDeclarations(body))
+
 const bodyStatements = (fn) => (fn.body?.type === 'BlockStatement' ? fn.body.body : [])
 
 /** A scope: frames innermost first, then the module's imports. */
@@ -85,6 +89,14 @@ const hooksOf = (enclosing, base) =>
       .filter(Boolean)
       .map((hook) => ({ body: hook.body, scope: scopeWith(base, [frameOf(deepDeclarations(hook.body)), ...enclosing.slice(i).map((f) => frameOf(declarationsOf(bodyStatements(f))))]) })))
 
+// The frames an inlined function adds: its locals, then its parameters (bound to the call's arguments
+// when the it block calls it, unknown when it is a callback handed to a wrapper).
+const delegateFrames = (delegates, call, own) => delegates.flatMap((fn) => {
+  const callee = localFunction(own, call.callee.name)
+  const params = callee?.fn === fn ? paramsFrame(fn, call.arguments, own, callee.scope) : unknownParamsFrame(fn)
+  return [localsFrame(fn.body), params]
+})
+
 const failure = (base, reason) => ({ ...base, it: null, reason })
 
 /** One TC's context. `reason` is set (and `it` null) when the spec or its it block is missing. */
@@ -98,13 +110,13 @@ export const caseContext = (program, specPath, tcId) => {
   const top = moduleScope(program, mod)
   const describeFrames = found.enclosing.map((f) => frameOf(declarationsOf(bodyStatements(f))))
   const own = scopeWith(top, [frameOf(deepDeclarations(found.fn.body)), ...describeFrames])
-  const { body, delegates } = inlineDelegates(found.fn.body, own)
+  const { body, delegates, call } = inlineDelegates(found.fn.body, own)
   return {
     ...base,
     reason: null,
     module: mod,
     it: { call: found.call, body, line: found.call.loc.start.line, endLine: found.call.loc.end.line },
-    scope: scopeWith(own, delegates.map((fn) => frameOf(deepDeclarations(fn.body)))),
+    scope: scopeWith(own, delegateFrames(delegates, call, own)),
     hooks: hooksOf(found.enclosing, top),
   }
 }

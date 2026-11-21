@@ -8,6 +8,7 @@
 // BlockStatement of the original statement nodes, so source lines and texts stay those of the
 // spec). A body of several statements keeps its helper calls as they are. No delegate → unchanged.
 import { FUNCTION_TYPES } from './ast.mjs'
+import { localFunction } from './params.mjs'
 
 const unwrap = (n) => (n?.type === 'AwaitExpression' ? unwrap(n.argument) : n)
 
@@ -21,26 +22,22 @@ const callOf = (statement) => {
   return call?.type === 'CallExpression' && call.callee.type === 'Identifier' ? call : null
 }
 
-const localFunction = (scope, name) => {
-  const node = scope.frames.find((f) => f.decls.has(name))?.decls.get(name).node
-  return node && FUNCTION_TYPES.has(node.type) ? node : null
-}
-
 const delegatesOf = (call, scope) => {
-  const own = localFunction(scope, call.callee.name)
+  const own = localFunction(scope, call.callee.name)?.fn
   if (own) return [own]
-  return call.arguments.flatMap((a) => (FUNCTION_TYPES.has(a.type) ? [a] : a.type === 'Identifier' ? [localFunction(scope, a.name)].filter(Boolean) : []))
+  return call.arguments.flatMap((a) => (FUNCTION_TYPES.has(a.type) ? [a] : a.type === 'Identifier' ? [localFunction(scope, a.name)?.fn].filter(Boolean) : []))
 }
 
 /**
  * @param body the it block's function body
  * @param scope its scope (frames innermost first: the it block, the describes, the module)
- * @returns {{ body, delegates: object[] }} delegates = the function nodes inlined (their locals join the scope)
+ * @returns {{ body, delegates: object[], call: object|null }} delegates = the function nodes inlined (their
+ *   locals join the scope); call = the delegating call (it binds the parameters of the function it calls)
  */
 export const inlineDelegates = (body, scope) => {
   const statements = statementsOf(body)
   const call = statements.length === 1 ? callOf(statements[0]) : null
   const delegates = call ? delegatesOf(call, scope) : []
-  if (delegates.length === 0) return { body, delegates }
-  return { body: { type: 'BlockStatement', body: delegates.flatMap((fn) => statementsOf(fn.body)), start: body.start, end: body.end, loc: body.loc }, delegates }
+  if (delegates.length === 0) return { body, delegates, call: null }
+  return { body: { type: 'BlockStatement', body: delegates.flatMap((fn) => statementsOf(fn.body)), start: body.start, end: body.end, loc: body.loc }, delegates, call }
 }

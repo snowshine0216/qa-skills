@@ -52,3 +52,34 @@ describe('resolveSpecFields: delegated it bodies (F1h)', () => {
     ])
   })
 })
+
+// BCIN-9446_02 shape with a one-statement it block: the local function it calls is inlined, and its
+// parameters are bound to the call's arguments (absent: the default; destructured: unknown).
+const SEAMLESS = 'tests/wdio/specs/regression/reportEditor/seamless/l.spec.js'
+const SEAMLESS_GUID = '04232871734CDBC37766DAAD86F99BB0'
+const seamlessFields = (helper, itBody) => {
+  const files = {
+    ...fixtureFiles(),
+    'tests/wdio/specs/regression/reportEditor/seamless/objects.js': `export const localReport = { id: '${SEAMLESS_GUID}', name: 'RPT_LOCAL' };\n`,
+    [SEAMLESS]: "import * as reportConstants from '../../../../constants/report.js';\nimport { localReport } from './objects.js';\n" +
+      "describe('d', () => {\n  const project = reportConstants.tutorialProject;\n  const report = { id: 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA', name: 'Outer' };\n" +
+      `${helper}  it('[TC1] t', async () => {\n${itBody}\n  });\n});\n`,
+  }
+  const own = fixtureSpecSources(files)
+  return resolveSpecFields({ program: programOf(own, SPEC_ROOT), specSources: own, specPath: resolved(SEAMLESS, 'console:L1'), tcId: 'TC1', frames: [], env: ENV })
+}
+const OPEN_BY = (params) => `  const openReport = async (${params}) => {\n    await libraryPage.openReportByUrl({ projectId: project.id, documentId: report.id });\n  };\n`
+
+describe('resolveSpecFields: the parameters of an inlined local function', () => {
+  it('are bound to the call arguments', () => {
+    expect(seamlessFields(OPEN_BY('report, prompt = false'), '    await openReport(localReport, true);').object.guid.value).toBe(SEAMLESS_GUID)
+  })
+
+  it('take their default when the argument is absent', () => {
+    expect(seamlessFields(OPEN_BY('report = localReport'), '    await openReport();').object.guid.value).toBe(SEAMLESS_GUID)
+  })
+
+  it('stay unknown when destructured, never the outer binding of the same name', () => {
+    expect(seamlessFields(OPEN_BY('{ report }'), '    await openReport({ report: localReport });').object.guid.unresolved).toMatch(/^need report\.id \(/)
+  })
+})
