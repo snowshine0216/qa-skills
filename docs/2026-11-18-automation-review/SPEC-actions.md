@@ -231,6 +231,12 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Never:** fix a case without its `Approval { for: 'fix' }`; merge, mark ready for review, or push to a protected branch;
   implement a proposal; fix ENV, held or unresolved cases.
 
+**Amended 2026-11-21: fixes run from any session via `fix` / `fix-resume`.** Owner decision (verbatim): "fold in the
+handoff -> this session should be able to fix scripts, it should never ever be confined to scheduled.sh and it can be
+done anywhere any time." Session D stays one trigger of the same steps, never the only one; the limits below
+(approved cases only, the agent writes and the CLI acts, locator and interaction-step changes only, a draft PR only)
+hold for both. See "Amended 2026-11-21" at the end of F5 and ADR 0055 "Amendment (owner, 2026-11-21)".
+
 ### Amended after the F4 / F5 security audit and code review (2026-11-20)
 
 These override the F4 / F5 text above and the first bullets of "Clarified in F5" where they differ.
@@ -367,6 +373,30 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   which lets the next attempt go. Chosen over reading the ticket's comments for a run marker: no new Jira read, and a
   person decides the one ambiguous case. The marker is per run folder: an attempt from another run carrying the same TC
   does not see it (open).
+
+### Amended 2026-11-21: fixes run from any session via `fix` / `fix-resume`
+
+Owner decision (verbatim, 2026-11-21): "fold in the handoff -> this session should be able to fix scripts, it should
+never ever be confined to scheduled.sh and it can be done anywhere any time." This overrides "Trigger" above and every
+line that makes session D the only way to fix: the interactive session runs the same steps through two run.sh verbs.
+
+- **`run.sh fix --run <dir> --case <id>`**: the `fix-record --check` gate (fix state approved in an `approved-draft`
+  profile; else exit 1, nothing written), then `prepareFix` (the `worktree` verb and `work/case.public.json`, as before
+  session D; a failed worktree is recorded failed), then `handoff/fix/<slug>/manifest.json` with one
+  `automation-review-fix` request (task: the fix prompt; output: `work/fix_plan.json`) and the start stamp
+  `handoff/fix/<slug>/fix-session.json`. It prints `SPAWN_MANIFEST:` and `RESUME:` and stops: orchestrator dispatch.
+- **One prompt source.** The rules live in `skills/automation-review/prompts/fix-rules.md`; session D's
+  `scheduled/prompts/session-d.md` and the interactive `prompts/fix-interactive.md` are frames around them (result line
+  `SCHEDULED-RESULT` / `FIX-RESULT`). The agent (`automation-review-fix`: Read, Write, Edit, Glob, Grep; no Bash) writes;
+  the CLI acts.
+- **`run.sh fix-resume --run <dir> --case <id> [--finalize]`**: a plan written since the start runs `finishFix` (validate →
+  candidate → local-run → publish, then `fix-record`, as after session D), re-renders and refreshes the publish copy;
+  no plan is exit 1 `OUTPUTS_MISSING`; `--finalize` records failed ("session ended without a result (no fix output)");
+  an ending already recorded since the start is reported again.
+- **Unchanged:** the approval, the code-held limits of qa-wdio-fix-jobs `--mode approved-draft`, draft PRs only (never
+  merged or marked ready), the result file and `fix-opened`. `maxPerRun` caps session D per fire; the interactive verb
+  fixes one named case. Open: the interactive verb holds no lock across the dispatch, so a scheduled session D on the
+  same case at the same time is not excluded.
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
