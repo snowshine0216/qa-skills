@@ -131,6 +131,16 @@ describe('buildPacket: setup / cleanup steps (SPEC-hand-check F1 shape (b))', ()
     expect(packet.cleanup).toEqual(CLEANUP)
   })
 
+  // Guard (decision 2): the body's recorded assignments travel with the step into a valid packet.
+  it('keeps the body assignments of a setup step (the packet shows what hand-setup applies)', () => {
+    const assignments = [{ path: ['homeScreen', 'homeLibrary', 'showAllContents'], value: true, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L22' }]
+    const setup = [{ ...SETUP[0], args: { body: { ...SETUP[0].args.body, assignments } } }]
+    const kase = decidedCase({ openUrl: false, over: { setup, cleanup: CLEANUP } })
+    const { packet, errors } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
+    expect(errors).toEqual([])
+    expect(packet.setup[0].args.body.assignments).toEqual(assignments)
+  })
+
   it('a case without setup gives a packet without the fields', () => {
     const kase = decidedCase()
     const { packet } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())

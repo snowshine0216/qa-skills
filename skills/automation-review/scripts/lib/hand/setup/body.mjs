@@ -3,12 +3,14 @@
 // holds constants/customApp/customAppBody.js and the constants modules the spec imports). They are
 // copied to a temp folder with `"type": "module"` and a node_modules/lodash link to the test repo
 // checkout's lodash (customAppBody.js's only import), then evalBody.mjs imports the module in a
-// child process with a minimal env and no secret. The temp folder is always removed.
+// child process with a minimal env and no secret. The temp folder is always removed. The body's
+// recorded literal assignments (decision 2, assign.mjs) are applied to the evaluated body.
 import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { applyAssignments } from './assign.mjs'
 import { BODY_MARKER } from './evalBody.mjs'
 
 const EVAL_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'evalBody.mjs')
@@ -65,7 +67,7 @@ export const evaluateBody = ({ runDir, setup, body, spawn = spawnSync }) => {
   try {
     const out = spawn(process.execPath, [EVAL_SCRIPT, join(root, request.module)], { input: JSON.stringify(request.input), encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, cwd: dir, timeout: TIMEOUT_MS })
     const value = out.status === 0 ? parseBodyOutput(out.stdout) : null
-    return value ? { ok: true, value } : { ok: false, status: 'body evaluation failed' }
+    return value ? applyAssignments(value, body.assignments) : { ok: false, status: 'body evaluation failed' }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

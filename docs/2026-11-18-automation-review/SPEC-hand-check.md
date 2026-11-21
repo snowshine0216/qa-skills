@@ -298,6 +298,17 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
   or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
   unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
+- **Clarified in F1h, coordinator decision 2 (2026-11-21)**: a body variable the spec changes before the create call
+  (TC89557_* PPT add-in: `let customAppObj = consts.LibraryAsHomeCustomAppObj; customAppObj.homeScreen.homeLibrary.
+  contentBundleIds = [contentGroup.id]; customAppObj.homeScreen.homeLibrary.showAllContents = true;`) still gets its
+  setup step when every change is a plain member assignment (`=`, non-computed keys) of a literal or a constant the
+  evaluator resolves, standing in the same statement list as the declaration, after it and before the create call. The
+  body record gains `assignments: [{ path, value, source }]` in source order (the packet shows them); hand-setup applies
+  them to a deep copy of the evaluated body (`lib/hand/setup/assign.mjs`; identifier keys only, never `__proto__` /
+  `constructor` / `prototype`; a path through a missing object is `setup failed: body assignment path missing: <path>`).
+  Any other change keeps the refusal and the tool gap: a reassignment, `++` / `delete`, a computed key, a method call on
+  the body (`….icons.push(x)`, refused now; it slipped through the earlier check), passing it to another call, an
+  assignment inside a condition, loop or function, after the create call, or of a runtime value.
 
 ### Clarified in F1e (2026-11-21): carried open calls are re-resolved
 
