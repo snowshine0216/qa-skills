@@ -6,22 +6,26 @@
 // removed; any other folder or worktree there is refused, never removed. tests/wdio/node_modules is copied from the
 // checkout (clonefile where available) and hashed. The facts go to the script-written work/worktree.json
 // { sourceRevision, base, branch, worktree, gitFile, gitdir, nodeModules, at }: validate binds the plan's
-// source_revision to it, local-run checks the .git file and the node_modules hash against it.
+// source_revision to it; validate, candidate, local-run and publish check the .git file and the node_modules hash
+// against it (worktreeIntegrity.mjs) and run git with its gitdir (repoIsolation.mjs).
 import { execFile as execFileCallback } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
-import { mkdir, readFile, realpath } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { mkdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import { isMain, runCli } from './cli.mjs'
 import { parseCaseArgs, withCase } from './context.mjs'
 import { writeJson } from './gateIo.mjs'
 import { treeDigest } from './nodeModulesIo.mjs'
+import { ISOLATING_ARGS } from './repoIsolation.mjs'
+import { gitPointer } from './worktreeIntegrity.mjs'
 
 const execFile = promisify(execFileCallback)
 const NODE_MODULES = join('tests', 'wdio', 'node_modules')
 export const parseWorktreeArgs = parseCaseArgs('worktree')
 
-const git = async (cwd, args) => (await execFile('git', args, { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout.trim()
+// No hook and no fsmonitor of the checkout runs (Checkpoint F H2(c)); a leftover worktree may hold anything.
+const git = async (cwd, args) => (await execFile('git', [...ISOLATING_ARGS, ...args], { cwd, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 })).stdout.trim()
 const canonical = (path) => (existsSync(path) ? realpathSync(path) : path)
 const refused = (reason) => ({ ok: false, status: 'refused', reason })
 
@@ -38,13 +42,6 @@ const copyNodeModules = async (repo, path) => {
   if (!existsSync(source)) return null
   await execFile('cp', ['-cR', source, join(path, NODE_MODULES)]).catch(() => execFile('cp', ['-R', source, join(path, NODE_MODULES)]))
   return treeDigest(join(path, NODE_MODULES))
-}
-
-/** The .git file of the worktree and the gitdir it names (realpath). */
-export const gitPointer = async (worktree) => {
-  const gitFile = await readFile(join(worktree, '.git'), 'utf8')
-  const named = gitFile.match(/^gitdir: (.+)$/m)?.[1]?.trim()
-  return { gitFile, gitdir: named ? await realpath(resolve(worktree, named)).catch(() => null) : null }
 }
 
 const fresh = async (c) => {

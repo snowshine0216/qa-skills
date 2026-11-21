@@ -21,6 +21,15 @@ afterEach(() => {
 })
 
 describe('run.sh worktree --mode approved-draft --case', () => {
+  // Checkpoint F H2(c): the scheduler's git calls run with core.hooksPath=/dev/null and core.fsmonitor=false.
+  it('runs no git hook of the checkout (worktree add would run post-checkout)', () => {
+    const f = fixture()
+    const marker = join(f.root, 'hook-ran')
+    writeFileSync(join(f.repo, '.git', 'hooks', 'post-checkout'), `#!/bin/sh\ntouch '${marker}'\n`, { mode: 0o755 })
+    expect(runApproved(f, 'worktree').status).toBe(0)
+    expect(existsSync(marker)).toBe(false)
+  }, BUDGET_MS)
+
   it('adds the derived worktree on the derived branch at origin/<profile branch>, node_modules copied, facts recorded', () => {
     const f = fixture()
     const result = runApproved(f, 'worktree')

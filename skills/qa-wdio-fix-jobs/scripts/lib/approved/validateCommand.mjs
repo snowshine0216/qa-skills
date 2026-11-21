@@ -8,6 +8,6 @@ import { readJsonOrNull, validateCandidate } from './gateIo.mjs'
 
 export const parseValidateArgs = parseCaseArgs('validate')
 
-export const validateApproved = withCase(async (c) => (await validateCandidate(c, await readJsonOrNull(c.files.plan))).report)
+export const validateApproved = withCase(async (c, env) => (await validateCandidate(c, await readJsonOrNull(c.files.plan), env)).report)
 
 if (isMain(import.meta.url)) await runCli(parseValidateArgs, (o) => validateApproved({ caseId: o.case }))

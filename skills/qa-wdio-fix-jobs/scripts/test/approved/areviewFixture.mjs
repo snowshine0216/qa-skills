@@ -18,12 +18,15 @@ export const BRANCH = 'areview/afternoon/Menubar-TC_FIX_01'
 const RUN_SCRIPT = resolve('skills/qa-wdio-fix-jobs/scripts/run.sh')
 
 // The hook marker lives in the common git dir, so the fix worktree (a linked worktree) sees the checkout's hook.
+// FAKE_REPO_ENV (test seam; FAKE_* pass the scrubbed environment only under the test seams): the installer writes
+// the names of its environment variables there.
 const installerSource = `#!/usr/bin/env node
 import { execFileSync } from 'node:child_process'
 import { existsSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())
 const marker = join(common, 'fix-hook-installed')
+if (process.env.FAKE_REPO_ENV) writeFileSync(process.env.FAKE_REPO_ENV, JSON.stringify(Object.keys(process.env).sort()))
 if (process.argv[2] === '--install') writeFileSync(marker, 'installed')
 const ok = existsSync(marker)
 console.log(JSON.stringify({ ok, status: ok ? 'installed' : 'missing', hook: join(common, 'hooks', 'pre-commit'), backup: join(common, 'hooks', 'pre-commit.bak') }))

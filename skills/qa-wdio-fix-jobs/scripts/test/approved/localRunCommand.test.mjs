@@ -6,6 +6,7 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { runBatch } from '../../lib/approved/localRunCommand.mjs'
 import { createAreviewFixture, git, readJson, runApproved, writeAgentWork } from './areviewFixture.mjs'
 
 const BUDGET_MS = 60000
@@ -78,6 +79,7 @@ describe('run.sh local-run --mode approved-draft --case', () => {
   }, BUDGET_MS)
 
   it('attack: refused (nothing run) when node_modules changed, the .git file changed, or candidate.json is not the HEAD', () => {
+    // (Checkpoint F: the sandbox can no longer write either; the check also runs after every run, see runBatch below.)
     const f = ready()
     writeFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
     expect(body(localRun(f))).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/node_modules/) })
@@ -89,4 +91,24 @@ describe('run.sh local-run --mode approved-draft --case', () => {
     expect(body(localRun(h))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/candidate/) })
     expect([...calls(f), ...calls(g), ...calls(h)]).toEqual([])
   }, BUDGET_MS)
+})
+
+// Checkpoint F H2(a): the worktree's .git pointer and node_modules are checked again after every run; a change makes
+// that run red and stops the batch (whatever the run's own result).
+describe('runBatch', () => {
+  const green = (n) => ({ n, exitCode: 0, green: true, reason: 'local-green', log: `work/local-run-${n}.log` })
+
+  it('three green runs with the worktree intact after each', async () => {
+    const checks = []
+    const runs = await runBatch({ once: async (n) => green(n), integrity: async () => (checks.push('checked'), null) })
+    expect(runs.map((r) => r.green)).toEqual([true, true, true])
+    expect(checks).toHaveLength(3)
+  })
+
+  it('a changed worktree after run 2 makes run 2 red and stops the batch', async () => {
+    let n = 0
+    const runs = await runBatch({ once: async (k) => green(k), integrity: async () => (++n === 2 ? 'tests/wdio/node_modules differs' : null) })
+    expect(runs).toHaveLength(2)
+    expect(runs[1]).toMatchObject({ n: 2, green: false, reason: 'after run 2: tests/wdio/node_modules differs' })
+  })
 })
