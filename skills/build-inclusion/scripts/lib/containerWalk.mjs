@@ -14,6 +14,27 @@ export function candidateVersions(latest, steps) {
     `${prefix}${String(start - i).padStart(last.length, '0')}`)
 }
 
+// '11.6.1200.0146' -> '11.6.1200' (the release line), or null.
+export function versionLine(version) {
+  const m = String(version).match(/^(\d+(?:\.\d+)*)\.\d+$/)
+  return m ? m[1] : null
+}
+
+// Where to start counting down. A known build number (EKS spec.buildNumber)
+// is the only seed. Otherwise devops names two: the newest container and the
+// newest official build. After a release-line rollover the newest container
+// (11.7.0100.0001) is on a line an older env (11.6.1200.*) can never reach by
+// counting down, so seeds on the image tags' line go first.
+export function walkSeeds({ walkStart, latest, line }) {
+  if (walkStart) return [walkStart]
+  const seeds = [...new Set([latest?.latest_container_version, latest?.latest_official_build_number].filter(Boolean))]
+  return [...seeds.filter((s) => versionLine(s) === line), ...seeds.filter((s) => versionLine(s) !== line)]
+}
+
+export function walkVersions(seeds, steps) {
+  return [...new Set(seeds.flatMap((seed) => candidateVersions(seed, steps)))]
+}
+
 const allEntries = (tags) => IMAGE_LISTS.flatMap((list) => tags?.[list] ?? [])
 
 export function findImageEntry(tags, name, tag) {

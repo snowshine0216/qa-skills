@@ -1,13 +1,20 @@
 import { describe, it, expect } from 'vitest'
 import { containerTarget, envTarget, noImageTarget, failedTarget } from '../lib/targets.mjs'
 
-function fakeDevops(tagsByVersion, latest = '11.6.1200.0093') {
+function fakeDevops(tagsByVersion, latest = '11.6.1200.0093', { official = null, failing = [] } = {}) {
   const asked = []
   return {
     asked,
     dockerTagsUrl: (v) => `tags?${v}`,
-    latest: async (branch) => { asked.push(`latest:${branch}`); return { latest_container_version: latest } },
-    dockerTags: async (v) => { asked.push(v); return tagsByVersion[v] ?? { images: [] } },
+    latest: async (branch) => {
+      asked.push(`latest:${branch}`)
+      return { latest_container_version: latest, ...(official ? { latest_official_build_number: official } : {}) }
+    },
+    dockerTags: async (v) => {
+      asked.push(v)
+      if (failing.includes(v)) throw new Error(`devops-api tags?${v} returned HTTP 500`)
+      return tagsByVersion[v] ?? { images: [] }
+    },
   }
 }
 
@@ -40,6 +47,35 @@ describe('envTarget', () => {
     const hit = await target.entryFor('iserver')
     expect(hit.containerVersion).toBe('11.6.1200.0091')
     expect(devops.asked).toEqual(['latest:m2021', '11.6.1200.0093', '11.6.1200.0092', '11.6.1200.0091'])
+  })
+  it('finds an 11.6.1200 env after the branch rolled over to 11.7.0100 (issue #1242)', async () => {
+    const tag = 'm2021-.-11.6.1200.00680'
+    const devops = fakeDevops({ '11.6.1200.0146': { images: [iserver(tag, '40494bf7')] } }, '11.7.0100.0001', { official: '11.6.1200.0146', failing: ['11.7.0100.0000'] })
+    const hit = await envTarget({ label: 'env TEC', images: { iserver: tag } }, { devops }).entryFor('iserver')
+    expect(hit.containerVersion).toBe('11.6.1200.0146')
+    expect(devops.asked).toEqual(['latest:m2021', '11.6.1200.0146'])
+  })
+  it('skips an unreadable version instead of aborting the walk', async () => {
+    const devops = fakeDevops({ '11.6.1200.0146': { images: [iserver('t', 'c')] } }, '11.7.0100.0001', { official: '11.6.1200.0146', failing: ['11.7.0100.0000'] })
+    const hit = await envTarget({ label: 'env TEC', images: { iserver: 't' } }, { devops }).entryFor('iserver')
+    expect(hit.containerVersion).toBe('11.6.1200.0146')
+    expect(hit.skipped).toEqual(['11.7.0100.0000: devops-api tags?11.7.0100.0000 returned HTTP 500'])
+    expect(devops.asked).toEqual(['latest:m2021', '11.7.0100.0001', '11.7.0100.0000', '11.6.1200.0146'])
+  })
+  it('gives up after 5 unreadable versions in a row and says so', async () => {
+    const failing = ['11.6.1200.0093', '11.6.1200.0092', '11.6.1200.0091', '11.6.1200.0090', '11.6.1200.0089']
+    const devops = fakeDevops({}, '11.6.1200.0093', { failing })
+    const target = envTarget({ label: 'env TEC', images: { iserver: 'm2021-.-11.6.1200.00470' } }, { devops })
+    await expect(target.entryFor('iserver')).rejects.toThrow(/5 container versions in a row were unreadable \(last: 11\.6\.1200\.0089: devops-api .*HTTP 500\)/)
+    expect(devops.asked).toHaveLength(6)
+  })
+  it('names every walked range and the skipped versions when nothing matches', async () => {
+    const devops = fakeDevops({}, '11.7.0100.0001', { official: '11.6.1200.0001', failing: ['11.7.0100.0000'] })
+    const target = envTarget({ label: 'env TEC', images: { iserver: 'x' } }, { devops })
+    await expect(target.entryFor('iserver')).rejects.toThrow(
+      'iserver:x not found in container versions 11.7.0100.0001 down to 11.7.0100.0000, 11.6.1200.0001 down to 11.6.1200.0000; '
+      + 'unreadable: 11.7.0100.0000: devops-api tags?11.7.0100.0000 returned HTTP 500',
+    )
   })
   it('starts at walkStart when the slot names its build', async () => {
     const devops = fakeDevops({ '11.6.1200.0090': { images: [iserver('t', 'c')] } })
