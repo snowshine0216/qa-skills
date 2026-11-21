@@ -93,8 +93,12 @@ function latestSummary(target) {
 }
 
 const keyRequires = (prs) => prs
-  .filter((p) => p.requires?.metadataUpdate)
-  .map((p) => ({ pr: `${p.repo}#${p.number}`, metadataUpdate: p.requires.metadataUpdate }))
+  .filter((p) => p.requires?.metadataUpdate || p.requires?.unknown)
+  .map((p) => ({
+    pr: `${p.repo}#${p.number}`,
+    ...(p.requires.metadataUpdate ? { metadataUpdate: p.requires.metadataUpdate } : {}),
+    ...(p.requires.unknown ? { unknown: p.requires.unknown } : {}),
+  }))
 
 function assemble(opts, branch, deps, currentTarget, latestTarget, prs) {
   const nextAction = keyNextAction(prs.map((p) => p.action))
@@ -107,6 +111,7 @@ function assemble(opts, branch, deps, currentTarget, latestTarget, prs) {
     checkedAt: deps.now().toISOString(),
     branch: branch.branch,
     branchSource: branch.source,
+    ...(branch.error ? { branchError: branch.error } : {}),
     target: targetSummary(opts, currentTarget),
     latest,
     verdict: keyVerdict(prs.map((p) => p.verdict)),
@@ -123,16 +128,17 @@ function assemble(opts, branch, deps, currentTarget, latestTarget, prs) {
 // The branch a target runs; a failed read leaves it to --branch or the default.
 async function detectBranch(target) {
   try {
-    return await target.branch()
-  } catch {
-    return null
+    return { branch: await target.branch() }
+  } catch (error) {
+    return { branch: null, error: String(error.message ?? error) }
   }
 }
 
 export async function runCheck(opts, deps) {
   const built = buildCurrentTarget(opts, deps)
   if (built.error) return { exitCode: 1, error: built.error }
-  const branch = resolveBranch(opts.branch, await detectBranch(built.target))
+  const detected = opts.branch ? { branch: null } : await detectBranch(built.target)
+  const branch = { ...resolveBranch(opts.branch, detected.branch), ...(detected.error ? { error: detected.error } : {}) }
   const resolved = { ...opts, branch: branch.branch }
   const current = await Promise.all(opts.prs.map((url) => evaluateCurrent(url, built.target, deps)))
   const needLatest = current.some((item) => item.current.verdict === 'not-included')

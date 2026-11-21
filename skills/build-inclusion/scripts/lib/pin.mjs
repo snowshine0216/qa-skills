@@ -8,6 +8,7 @@
 //   merged >= PIN_MARGIN_HOURS before  -> included (the newest build at bump time)
 //   in between                         -> unknown
 import { branchFromTag } from './images.mjs'
+import { compareVersions } from './containerWalk.mjs'
 import { unknown, componentFor } from './evidence.mjs'
 
 export const PIN_MARGIN_HOURS = 6
@@ -38,8 +39,16 @@ export function pinnedVersion(text, artifact) {
 
 // Commits come newest first; the first match is the bump that is still in force.
 export function findPinBump(commits, artifact, version) {
-  const bump = new RegExp(`${escapeRegExp(artifact)}: from \\S+ to ${escapeRegExp(version)}(?![\\d.])`)
-  return commits.find((c) => bump.test(c.message ?? '')) ?? null
+  const bump = new RegExp(`${escapeRegExp(artifact)}: from (\\S+) to ${escapeRegExp(version)}(?![\\d.])`)
+  const hit = commits.map((c) => ({ c, m: String(c.message ?? '').match(bump) })).find(({ m }) => m)
+  return hit ? { ...hit.c, from: hit.m[1] } : null
+}
+
+// A bump back to an older build: the bump time then says nothing about when
+// that build was made.
+function rollbackProblem(bump, version) {
+  if (!EXACT.test(bump.from) || compareVersions(bump.from, version) <= 0) return null
+  return `the pin moved back from ${bump.from} to ${version}; the bump time does not date an older build`
 }
 
 export function pinVerdict({ mergedAt, bumpAt, marginHours = PIN_MARGIN_HOURS }) {
@@ -81,6 +90,8 @@ export async function evaluatePin({ route, merge, target, deps }) {
   if (!bump) {
     return unknown('pin', `no web-dossier commit in the last ${HISTORY_PAGES * PAGE_SIZE} changes to ${PIN_FILE} bumps ${route.artifact} to ${pin.version}`)
   }
+  const rollback = rollbackProblem(bump, pin.version)
+  if (rollback) return unknown('pin', rollback)
   const { verdict, reason } = pinVerdict({ mergedAt: merge.mergedAt, bumpAt: bump.date })
   const evidence = {
     ...found.evidence,

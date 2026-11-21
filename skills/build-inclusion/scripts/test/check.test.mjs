@@ -129,6 +129,13 @@ describe('runCheck', () => {
     expect(result.prs[0]).toMatchObject({ baseRef: 'm2021', warning: expect.stringMatching(/PR merged into m2021, but the target runs m2612/) })
   })
 
+  it('says why the branch fell back to the default', async () => {
+    const base = makeDeps()
+    const deps = { ...base, devops: { ...base.devops, dockerTags: async () => { throw new Error('devops-api tags?x returned HTTP 502') } } }
+    const { result } = await runCheck(opts({ env: null, container: '11.6.1200.0093' }), deps)
+    expect(result).toMatchObject({ branch: 'm2021', branchSource: 'default', branchError: 'devops-api tags?x returned HTTP 502' })
+  })
+
   it('UNKNOWN for an unmerged PR, and the hint says so', async () => {
     const { result } = await runCheck(opts(), makeDeps({ merged: false }))
     expect(result.prs[0]).toMatchObject({ verdict: 'unknown', reason: 'PR not merged', action: 'UNKNOWN' })
@@ -181,6 +188,7 @@ describe('runCheck', () => {
       requires: { metadataUpdate: '11.06.12.0000', files: ['CNFGPROP.PDS'] },
     })
     expect(result.requires).toEqual([{ pr: 'mstr-kiai/binsource#1402', metadataUpdate: '11.06.12.0000' }])
+    expect(result.branchError).toBeUndefined()
     expect(result.nextAction).toBe('VERIFY')
     expect(result.hint).toContain('requires: metadata update to 11.06.12.0000 (mstr-kiai/binsource#1402)')
   })

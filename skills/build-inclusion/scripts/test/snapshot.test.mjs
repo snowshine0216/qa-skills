@@ -98,8 +98,34 @@ describe('evaluateSnapshot', () => {
     const result = await evaluateSnapshot(input(target('11.6.1200.0145'), { ...d, devops: { ...d.devops, dockerTags: async (v) => (v === '11.6.1200.0145' ? same : d.devops.dockerTags(v)) } }))
     expect(result.evidence).toMatchObject({ imageBuiltAt: '11.6.1200.0143', snapshot: '11.6.1200.0142_installation_start' })
   })
+  it('unknown when the walk back cannot see where the image first ran (unreadable version)', async () => {
+    const d = deps({ refs: ['refs/tags/11.6.1200.0142_installation_start', 'refs/tags/11.6.1200.0144_installation_start'] })
+    const result = await evaluateSnapshot(input(target('11.6.1200.0145'), d))
+    expect(result).toMatchObject({
+      verdict: 'unknown',
+      reason: 'cannot tell which container first ran iserver m2021-.-11.6.1200.00680: 11.6.1200.0144 is unreadable (devops-api tags?11.6.1200.0144 returned HTTP 500)',
+    })
+    expect(d.calls.some((c) => c.startsWith('compare'))).toBe(false)
+  })
+  it('unknown when the image ran in every container the walk can read', async () => {
+    const same = { images: [iserver(ISERVER)] }
+    const d = deps({ tagsByVersion: { '11.6.1200.0001': same, '11.6.1200.0000': same } })
+    const result = await evaluateSnapshot(input(target('11.6.1200.0002'), d))
+    expect(result.reason).toBe('cannot tell which container first ran iserver m2021-.-11.6.1200.00680: no container before 11.6.1200.0000 on its line')
+  })
+  it('unknown when the image was built on an older line than the container that first ran it', async () => {
+    const d = deps({ tagsByVersion: { '11.7.0100.0000': { images: [iserver('m2021-.-11.6.1200.00680')] } }, refs: ['refs/tags/11.6.1200.0146_installation_start'] })
+    const newer = { images: [iserver('m2021-.-11.6.1200.00684')] }
+    const t = { label: 'container 11.7.0100.0001', entryFor: async () => ({ entry: newer.images[0], containerVersion: '11.7.0100.0001', source: 's' }) }
+    const result = await evaluateSnapshot(input(t, d))
+    expect(result).toMatchObject({
+      verdict: 'unknown',
+      reason: 'iserver m2021-.-11.6.1200.00684 was built on line 11.6.1200 but first ran in container 11.7.0100.0001; '
+        + 'that line may have newer installation snapshots than the image',
+    })
+  })
   it('unknown when no snapshot is at or below the image build', async () => {
-    const d = deps({ refs: ['refs/tags/11.6.1200.0150_installation_start'] })
+    const d = deps({ tagsByVersion: { '11.6.1200.0145': { images: [iserver('older')] } }, refs: ['refs/tags/11.6.1200.0150_installation_start'] })
     const result = await evaluateSnapshot(input(target('11.6.1200.0146'), d))
     expect(result).toMatchObject({
       verdict: 'unknown',

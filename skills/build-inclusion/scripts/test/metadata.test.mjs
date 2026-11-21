@@ -23,7 +23,17 @@ describe('metadataRequirement', () => {
     const patch = '-<X INCREMENTAL_UPDATE="11.06.10.0000" A="1">\n+<X INCREMENTAL_UPDATE="11.06.10.0000" A="2">'
     expect(metadataRequirement([{ filename: 'CNFGPROP.PDS', patch }])).toBeNull()
   })
-  it('ignores non-PDS files and files without a patch', () => {
-    expect(metadataRequirement([{ filename: 'README.md', patch: '+INCREMENTAL_UPDATE="11.06.12.0000"' }, { filename: 'A.PDS', patch: null }])).toBeNull()
+  it('ignores non-PDS files', () => {
+    expect(metadataRequirement([{ filename: 'README.md', patch: '+INCREMENTAL_UPDATE="11.06.12.0000"' }])).toBeNull()
+  })
+  it('a PDS file without a patch (GitHub omits large diffs) makes the requirement unknown, not absent', () => {
+    expect(metadataRequirement([{ filename: 'A.PDS', patch: null }])).toEqual({
+      unknown: 'GitHub sent no patch for A.PDS (large or binary diff); check its INCREMENTAL_UPDATE by hand',
+    })
+    expect(metadataRequirement([{ filename: 'CNFGPROP.PDS', patch: PATCH }, { filename: 'A.PDS' }])).toEqual({
+      metadataUpdate: '11.06.12.0000',
+      files: ['CNFGPROP.PDS'],
+      unknown: 'GitHub sent no patch for A.PDS (large or binary diff); check its INCREMENTAL_UPDATE by hand',
+    })
   })
 })

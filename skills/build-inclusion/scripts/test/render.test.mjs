@@ -52,6 +52,10 @@ describe('renderCheckText', () => {
     const text3 = renderCheckText({ ...RESULT, prs: [{ ...RESULT.prs[0], requires: { metadataUpdate: '11.06.12.0000', files: ['CNFGPROP.PDS'] } }] })
     expect(text3).toContain('    requires: metadata update to 11.06.12.0000 (CNFGPROP.PDS)')
   })
+  it('prints an unknown metadata requirement', () => {
+    const text4 = renderCheckText({ ...RESULT, prs: [{ ...RESULT.prs[0], requires: { unknown: 'GitHub sent no patch for A.PDS' } }] })
+    expect(text4).toContain('    requires: metadata update unknown: GitHub sent no patch for A.PDS')
+  })
   it('names the branch and prints a PR warning when present', () => {
     const withBranch = renderCheckText({
       ...RESULT,

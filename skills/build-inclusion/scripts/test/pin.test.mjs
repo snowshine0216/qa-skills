@@ -23,7 +23,7 @@ describe('findPinBump', () => {
     { sha: 'c1', date: '2026-11-20T12:18:54Z', message: 'admin-rest: from 11.6.1200.00451 to 11.6.1200.00456' },
   ]
   it('finds the newest commit that bumped the artifact to the pinned version', () => {
-    expect(findPinBump(commits, 'admin-rest', '11.6.1200.00457')).toEqual(commits[1])
+    expect(findPinBump(commits, 'admin-rest', '11.6.1200.00457')).toEqual({ ...commits[1], from: '11.6.1200.00456' })
   })
   it('does not match a longer version', () => {
     expect(findPinBump(commits, 'admin-rest', '11.6.1200.0045')).toBeNull()
@@ -108,6 +108,14 @@ describe('evaluatePin', () => {
     expect(result).toMatchObject({
       verdict: 'unknown',
       reason: 'no web-dossier commit in the last 300 changes to artifacts_info.json bumps admin-rest to 11.6.1200.00457',
+    })
+  })
+  it('unknown when the bump moved the pin back to an older build', async () => {
+    const rollback = [{ sha: 'r1', date: '2026-11-20T15:18:29Z', message: 'admin-rest: from 11.6.1200.00460 to 11.6.1200.00457' }]
+    const result = await evaluatePin(input(deps({ commits: rollback })))
+    expect(result).toMatchObject({
+      verdict: 'unknown',
+      reason: 'the pin moved back from 11.6.1200.00460 to 11.6.1200.00457; the bump time does not date an older build',
     })
   })
   it('unknown when the PR targets another branch than web-dossier pins', async () => {

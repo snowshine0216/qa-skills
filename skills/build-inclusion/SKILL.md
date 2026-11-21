@@ -45,7 +45,7 @@ and other release branches). Without `--branch`, `check` reads the branch
 from the target's image tags (`m2612-.-11.6.1200.00680` is `m2612`), and
 uses `m2021` only when no tag names one (an iOS-only target, say). The
 result reports `branch` and `branchSource` (`flag`, `target`, or
-`default`). The latest container, the upgrade hint, and the iOS fetch hint
+`default`), plus `branchError` when reading the target's branch failed. The latest container, the upgrade hint, and the iOS fetch hint
 all use that branch. A PR merged into a different branch gets a `warning`:
 a fix on another branch reaches the target only by a cherry-pick.
 
@@ -80,8 +80,12 @@ by repository, finds the deployed commit or fingerprint, and compares.
   `iserver` tag (container-only builds reuse it), then the newest installation
   tag at or below that container on the tag's version line, and compares.
   Container-only builds carry no installation tag and read the last one before
-  them, which is older: the route can miss a fix, not invent one. Evidence:
-  `imageBuiltAt`, `snapshot`.
+  them, which is older: the route can miss a fix, not invent one. When that
+  bound cannot be established the PR is `unknown`: the walk back hits an
+  unreadable version, the start of the line, or 21 containers with the same
+  tag, or the image was built on an older line than the container that first
+  ran it (that line may have newer snapshots). Evidence: `imageBuiltAt`,
+  `snapshot`.
 - **`pin`** (admin-rest): admin-rest ships in the Library REST jar of the
   web-dossier image, as the Nexus build pinned in web-dossier's
   `artifacts_info.json`. A Jenkins monitor bumps the pin about hourly
@@ -89,7 +93,9 @@ by repository, finds the deployed commit or fingerprint, and compares.
   commit, so the verdict rests on when the bump reached web-dossier (the last
   300 changes to the file are searched): merged after the bump is
   `not-included`; merged at least 6 hours before is `included`; in between is
-  `unknown`. A PR merged into another branch than the pin's is `unknown`.
+  `unknown`. A PR merged into another branch than the pin's is `unknown`, and
+  so is a bump that moved the pin back to an older build. This verdict comes
+  from timing, not from commit ancestry.
 - **`fingerprint`**: identifiers that the PR patch adds to a file and that are
   absent from its removed lines. The PR is included when each one occurs in the
   served (minified) file at least as often as in the file at the merge commit.
@@ -143,7 +149,9 @@ such PR in a top-level `requires[]`. The hint and the text report say so
 whatever the next action is: the new properties exist in a project only after
 "Update Metadata" to that version, a container upgrade does not run it, and
 admin-rest drops project settings the metadata does not define. `nextAction`
-is not changed, because the skill cannot read an env's metadata version.
+is not changed, because the skill cannot read an env's metadata version. A
+`*.PDS` file whose patch GitHub omits (large diff) makes it
+`requires.unknown`, never silently absent.
 
 If the target and the latest container run the same image tag, the latest
 verdict reuses the target's verdict (`sameBuild: true`). A mojojs PR that is

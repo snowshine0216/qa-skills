@@ -59,6 +59,10 @@ describe('nextActionHint', () => {
       + 'a container upgrade does not run it; inclusion says nothing about the env metadata version; run Update Metadata on the env (or confirm it ran) before verifying',
     )
   })
+  it('says when a metadata requirement could not be read', () => {
+    const requires = [{ pr: 'o/r#1', unknown: 'GitHub sent no patch for A.PDS' }]
+    expect(nextActionHint({ ...base, requires, nextAction: 'VERIFY' })).toMatch(/ \| requires: metadata update unknown \(o\/r#1\): GitHub sent no patch for A\.PDS$/)
+  })
   it('UNKNOWN lists the missing evidence', () => {
     expect(nextActionHint({ ...base, missing: ['a', 'b'], nextAction: 'UNKNOWN' })).toBe('missing evidence: a; b')
   })

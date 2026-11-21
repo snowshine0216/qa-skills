@@ -18,12 +18,24 @@ function bumpedVersions(patch) {
   return [...added].filter((v) => !removed.has(v))
 }
 
-export function metadataRequirement(files) {
-  const bumps = files
-    .filter((f) => PDS.test(f.filename) && f.patch)
-    .map((f) => ({ file: f.filename, versions: bumpedVersions(f.patch) }))
-    .filter((b) => b.versions.length > 0)
-  if (bumps.length === 0) return null
+const noPatch = (files) => (files.length === 0 ? {} : {
+  unknown: `GitHub sent no patch for ${files.join(', ')} (large or binary diff); check its INCREMENTAL_UPDATE by hand`,
+})
+
+function highestBump(bumps) {
+  if (bumps.length === 0) return {}
   const highest = bumps.flatMap((b) => b.versions).reduce((a, b) => (compareVersions(b, a) > 0 ? b : a))
   return { metadataUpdate: highest, files: bumps.map((b) => b.file) }
+}
+
+// -> null | { metadataUpdate, files } and/or { unknown }. A PDS file without a
+// patch is unread, not "no requirement".
+export function metadataRequirement(files) {
+  const pds = files.filter((f) => PDS.test(f.filename))
+  const bumps = pds
+    .filter((f) => f.patch)
+    .map((f) => ({ file: f.filename, versions: bumpedVersions(f.patch) }))
+    .filter((b) => b.versions.length > 0)
+  const result = { ...highestBump(bumps), ...noPatch(pds.filter((f) => !f.patch).map((f) => f.filename)) }
+  return Object.keys(result).length ? result : null
 }

@@ -33,6 +33,7 @@ function prLines(pr) {
     head,
     ...(pr.latest ? [`    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : []),
     ...(pr.requires?.metadataUpdate ? [`    requires: metadata update to ${pr.requires.metadataUpdate} (${pr.requires.files.join(', ')})`] : []),
+    ...(pr.requires?.unknown ? [`    requires: metadata update unknown: ${pr.requires.unknown}`] : []),
     ...(pr.requires?.error ? [`    requires: unknown (error: ${pr.requires.error})`] : []),
     ...(pr.warning ? [`    warning: ${pr.warning}`] : []),
   ]

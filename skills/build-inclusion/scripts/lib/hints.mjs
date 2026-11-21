@@ -47,11 +47,16 @@ function otherActions(prs, nextAction) {
 }
 
 // "Included" is code ancestry; a property set bump also needs Update Metadata.
-const requiresHint = (r) => `requires: metadata update to ${r.metadataUpdate} (${r.pr}): a container upgrade does not run it; `
+const updateHint = (r) => `requires: metadata update to ${r.metadataUpdate} (${r.pr}): a container upgrade does not run it; `
   + 'inclusion says nothing about the env metadata version; run Update Metadata on the env (or confirm it ran) before verifying'
+
+const requiresHint = (r) => [
+  ...(r.metadataUpdate ? [updateHint(r)] : []),
+  ...(r.unknown ? [`requires: metadata update unknown (${r.pr}): ${r.unknown}`] : []),
+]
 
 export function nextActionHint(input) {
   const others = otherActions(input.prs, input.nextAction).map((a) => `also ${a}: ${hintFor(a, input)}`)
-  const requires = (input.requires ?? []).map(requiresHint)
+  const requires = (input.requires ?? []).flatMap(requiresHint)
   return [hintFor(input.nextAction, input), ...others, ...requires].join(' | ')
 }
