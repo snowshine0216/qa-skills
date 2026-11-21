@@ -180,7 +180,7 @@ Any non-zero exit: do not start the run, and report the `REJECTED`/`ERROR` lines
 - [interaction-skills/browser-session-routing.md](interaction-skills/browser-session-routing.md) — choose one browser driver; reuse before launch; diagnose and recover named sessions
 - [interaction-skills/named-session.md](interaction-skills/named-session.md) — shared playwright-cli session: bootstrap, re-open after crash, cleanup
 - [interaction-skills/cost-recording.md](interaction-skills/cost-recording.md) — optional run-artifact helper for timing and run-level cost reports
-- [interaction-skills/rtt-verify-receipt.md](interaction-skills/rtt-verify-receipt.md) — verifying an RTT / fix-confirmation defect: stamp `output/rtt-verify/<KEY>/<run>/` at the primary checkout (`--skill rtt-verify`, `--phase start` / `end`) so the scorecard can price the session
+- [interaction-skills/defect-verify-receipt.md](interaction-skills/defect-verify-receipt.md) — verifying a defect fix for `defect-verify`: `run.sh start` / `step` / `end` open, trace and close `output/defect-verify/<KEY>/<run>/` at the primary checkout so every step's time, tokens and cost are recorded and the scorecard can price the session
 - [interaction-skills/login.md](interaction-skills/login.md) — login flow, credential slot usage
 - [interaction-skills/waits.md](interaction-skills/waits.md) — waits that the built-in navigation wait misses
 - [interaction-skills/dialogs.md](interaction-skills/dialogs.md) — modal dialogs (including parent-document modals from iframe SPAs)
