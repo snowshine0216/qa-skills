@@ -1,7 +1,7 @@
 // A fake `jira` (jira-cli) and a fake `curl` for the run.sh file tests: written into a temp bin that goes
 // first on PATH, so the real jira-cli wrappers (jira-run.sh, search-jira.sh, attach-jira.sh) run unchanged
 // and Jira is never reached. Every call is recorded under <dir>/calls (argv one per line, plus the body
-// file of create / comment). Behaviour per env: FAKE_JIRA_SEARCH hit | miss | fail, FAKE_JIRA_CREATE ok | fail,
+// file of create / comment). Behaviour per env: FAKE_JIRA_SEARCH hit | miss | fail, FAKE_JIRA_CREATE ok | fail | required (a multi-line "Error:"),
 // FAKE_JIRA_COMMENT ok | fail, FAKE_CURL ok | fail. Any other jira verb exits 99 (edit, move, assign…).
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -20,6 +20,7 @@ case "$1 $2" in
     esac ;;
   "issue create")
     body "$@"
+    [ "\${FAKE_JIRA_CREATE:-ok}" = required ] && { printf 'Error:\\ncustomfield_10040: Regression is required.\\n' >&2; exit 1; }
     [ "\${FAKE_JIRA_CREATE:-ok}" = ok ] || { echo 'Error: field priority is invalid' >&2; exit 1; }
     printf '{"id":"10001","key":"BCIN-777","self":"https://example.atlassian.net/rest/api/2/issue/10001"}\\n' ;;
   "issue comment")

@@ -14,6 +14,9 @@ export { FIX_MODES }
 const MAX_FIXES_CAP = 3
 const JIRA_TEXT_FIELDS = Object.freeze(['project', 'issueType', 'priority', 'assignee'])
 const JIRA_LIST_FIELDS = Object.freeze(['components', 'labels'])
+// A jira-cli custom field name: the configured field name lower-cased and hyphenated (jira issue create --custom).
+const CUSTOM_NAME = /^[a-z0-9][a-z0-9-]*$/
+const JIRA_SHAPE = '{ project, issueType, components, priority, assignee, labels, custom, buildNumber }'
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string' && v.trim() !== ''
@@ -75,7 +78,8 @@ const scheduleErrors = (schedule) => [
 ]
 
 // handoff (SPEC-actions "Switches", F4 "Jira fields"): the fix mode and cap; handoff.jira optional,
-// every field optional (ai-discovered is added to the labels when missing, handoff/policy.mjs).
+// every field optional (ai-discovered is added to the labels when missing, handoff/policy.mjs); custom is a
+// flat { <jira-cli custom name>: <non-empty string> }, buildNumber one more such name (not also in custom).
 const fixErrors = (fix) => [
   ...check(FIX_MODES.includes(fix?.mode), 'handoff.fix.mode', `must be one of ${FIX_MODES.join(', ')}`),
   ...check(fix?.maxPerRun === undefined || (Number.isInteger(fix.maxPerRun) && fix.maxPerRun >= 1 && fix.maxPerRun <= MAX_FIXES_CAP),
@@ -83,13 +87,31 @@ const fixErrors = (fix) => [
 ]
 
 const isTextList = (v) => Array.isArray(v) && v.every(isText)
+const isCustomName = (v) => typeof v === 'string' && CUSTOM_NAME.test(v)
+
+const customErrors = (custom) => {
+  if (custom === undefined) return []
+  if (!isObject(custom)) return ['handoff.jira.custom: must be { <jira-cli custom field name>: <value> } when present']
+  return Object.entries(custom).flatMap(([name, value]) => [
+    ...check(isCustomName(name), `handoff.jira.custom.${name}`, 'must be a jira-cli custom field name (lower case, digits, -)'),
+    ...check(isText(value), `handoff.jira.custom.${name}`, 'must be a non-empty string'),
+  ])
+}
+
+const buildNumberErrors = ({ buildNumber, custom }) => {
+  if (buildNumber === undefined) return []
+  if (!isCustomName(buildNumber)) return ['handoff.jira.buildNumber: must be a jira-cli custom field name (lower case, digits, -) when present']
+  return check(!(isObject(custom) && Object.hasOwn(custom, buildNumber)), 'handoff.jira.buildNumber', 'must not also be set in handoff.jira.custom')
+}
 
 const jiraErrors = (jira) => {
   if (jira === undefined) return []
-  if (!isObject(jira)) return ['handoff.jira: must be { project, issueType, components, priority, assignee, labels } (each optional)']
+  if (!isObject(jira)) return [`handoff.jira: must be ${JIRA_SHAPE} (each optional)`]
   return [
     ...JIRA_TEXT_FIELDS.flatMap((f) => check(jira[f] === undefined || isText(jira[f]), `handoff.jira.${f}`, 'must be a non-empty string when present')),
     ...JIRA_LIST_FIELDS.flatMap((f) => check(jira[f] === undefined || isTextList(jira[f]), `handoff.jira.${f}`, 'must be a list of non-empty strings when present')),
+    ...customErrors(jira.custom),
+    ...buildNumberErrors(jira),
   ]
 }
 

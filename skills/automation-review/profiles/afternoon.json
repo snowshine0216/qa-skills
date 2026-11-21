@@ -41,7 +41,12 @@
       "labels": [
         "ai-discovered"
       ],
-      "priority": "Low"
+      "priority": "Low",
+      "custom": {
+        "regression": "Yes",
+        "release": "26.12"
+      },
+      "buildNumber": "build-number"
     }
   },
   "handCheck": {

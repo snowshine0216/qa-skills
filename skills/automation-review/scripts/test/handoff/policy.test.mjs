@@ -27,7 +27,7 @@ describe('jiraFieldsOf: the ticket fields, ai-discovered always among the labels
   it('adds ai-discovered when the labels miss it, keeping the configured ones', () => {
     expect(AI_LABEL).toBe('ai-discovered')
     expect(jiraFieldsOf({ handoff: { jira: { project: 'BCIN', issueType: 'Defect', labels: ['report-editor'] } } }))
-      .toEqual({ project: 'BCIN', issueType: 'Defect', components: [], priority: null, assignee: null, labels: ['report-editor', 'ai-discovered'] })
+      .toEqual({ project: 'BCIN', issueType: 'Defect', components: [], priority: null, assignee: null, labels: ['report-editor', 'ai-discovered'], custom: {}, buildNumber: null })
   })
 
   it('keeps ai-discovered once when configured', () => {
@@ -35,7 +35,14 @@ describe('jiraFieldsOf: the ticket fields, ai-discovered always among the labels
   })
 
   it('a profile without handoff.jira still files with ai-discovered (and nothing else guessed)', () => {
-    expect(jiraFieldsOf({})).toEqual({ project: null, issueType: null, components: [], priority: null, assignee: null, labels: ['ai-discovered'] })
+    expect(jiraFieldsOf({})).toEqual({ project: null, issueType: null, components: [], priority: null, assignee: null, labels: ['ai-discovered'], custom: {}, buildNumber: null })
+  })
+
+  it('carries the jira-cli custom fields and the build number field name (a copy, never the profile object)', () => {
+    const custom = { regression: 'Yes', release: '26.12' }
+    const fields = jiraFieldsOf({ handoff: { jira: { project: 'BCIN', issueType: 'Defect', custom, buildNumber: 'build-number' } } })
+    expect(fields).toMatchObject({ custom: { regression: 'Yes', release: '26.12' }, buildNumber: 'build-number' })
+    expect(fields.custom).not.toBe(custom)
   })
 })
 

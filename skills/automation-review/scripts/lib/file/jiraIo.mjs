@@ -3,11 +3,13 @@
 // and attach-jira.sh (jira-cli has no attachment command). Credentials stay inside those wrappers (their
 // jira-env loader); nothing here reads or prints the token. Only these four verbs exist: an existing
 // ticket is never edited, moved or reassigned. Every call: bash <script> <args> without a shell, a time
-// limit, and { ok, … } | { ok: false, reason } back (the reason is the tool's own first error line).
-// createArgs / searchKeys / createdKey are pure (exported for tests).
+// limit, and { ok, … } | { ok: false, reason } back (the reason is the tool's own first error line; a line
+// ending in ':', like jira-cli's "Error:", is joined with the detail lines after it, capped at 300 characters).
+// createArgs / searchKeys / createdKey / reasonOf are pure (exported for tests).
 import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { customFlags } from './customFields.mjs'
 
 export const JIRA_SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'jira-cli', 'scripts')
 const TIMEOUT_MS = 120_000
@@ -18,11 +20,14 @@ const REASON_MAX = 300
 const flagPairs = (flag, values) => values.flatMap((v) => [flag, v])
 const optional = (flag, value) => (value ? [flag, value] : [])
 
-/** jira-cli flags for a new issue with the profile's handoff.jira fields (labels already hold ai-discovered). */
-export const createArgs = ({ fields, summary, bodyFile }) => [
+/**
+ * jira-cli flags for a new issue with the profile's handoff.jira fields (labels already hold ai-discovered), the
+ * custom fields as `--custom name=value` and, when configured, the case's Library build as the build number.
+ */
+export const createArgs = ({ fields, summary, bodyFile, libraryVersion = null }) => [
   'issue', 'create', '-p', fields.project, '-t', fields.issueType, '-s', summary, '-T', bodyFile, '--no-input', '--raw',
   ...optional('-y', fields.priority), ...optional('-a', fields.assignee),
-  ...flagPairs('-l', fields.labels), ...flagPairs('-C', fields.components),
+  ...flagPairs('-l', fields.labels), ...flagPairs('-C', fields.components), ...customFlags(fields, libraryVersion),
 ]
 
 export const searchKeys = (stdout) => stdout.split('\n').map((l) => l.trim()).filter((l) => KEY_LINE.test(l))
@@ -41,11 +46,17 @@ const rawKey = (stdout) => {
 export const createdKey = (stdout, project) =>
   rawKey(stdout.trim()) ?? new RegExp(`\\b${escape(project)}-\\d+\\b`).exec(stdout)?.[0] ?? null
 
-const firstLine = (text) => text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? ''
+const nonEmptyLines = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '')
 
-const reasonOf = (r) => {
-  const line = firstLine(r.stderr) || firstLine(r.stdout) || `exit ${r.code}`
-  return line.slice(0, REASON_MAX)
+// The first line, or a "label:" first line with the detail lines after it (jira-cli prints "Error:" then the details).
+const leadText = (text) => {
+  const [first = '', ...rest] = nonEmptyLines(text)
+  return first.endsWith(':') && rest.length > 0 ? [first, ...rest].join(' ') : first
+}
+
+export const reasonOf = (r) => {
+  const text = leadText(r.stderr) || leadText(r.stdout) || `exit ${r.code}`
+  return text.slice(0, REASON_MAX)
 }
 
 const runBash = (env) => (script, args) => new Promise((resolve) => {
@@ -63,8 +74,8 @@ export const createJiraIo = ({ env, run = runBash(env) }) => Object.freeze({
     if (r.code === 0) return { ok: true, keys: searchKeys(r.stdout) }
     return NO_RESULT.test(`${r.stderr}\n${r.stdout}`) ? { ok: true, keys: [] } : failed(r, 'jira search failed')
   },
-  create: async ({ fields, summary, bodyFile }) => {
-    const r = await run('jira-run.sh', createArgs({ fields, summary, bodyFile }))
+  create: async ({ fields, summary, bodyFile, libraryVersion = null }) => {
+    const r = await run('jira-run.sh', createArgs({ fields, summary, bodyFile, libraryVersion }))
     if (r.code !== 0) return failed(r, 'jira issue create failed')
     const key = createdKey(r.stdout, fields.project)
     return key ? { ok: true, key } : { ok: false, reason: 'jira issue create printed no issue key' }

@@ -316,6 +316,38 @@ describe('the ticket text is checked before Jira is touched', () => {
   })
 })
 
+// Owner decision 2026-11-21: BCIN Defects require Regression, Release and Build Number (jira-cli --custom).
+describe('handoff.jira custom fields and the build number field', () => {
+  const markerFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.attempt.json`)
+  const setLibraryVersion = (libraryVersion) => {
+    const casePath = join(dir, 'cases', `${PROD_SLUG}.json`)
+    const kase = readJson(casePath)
+    writeFileSync(casePath, JSON.stringify({ ...kase, server: { ...kase.server, libraryVersion } }))
+  }
+  beforeEach(async () => {
+    writeProfile({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low', custom: { regression: 'Yes', release: '26.12' }, buildNumber: 'build-number' })
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+  })
+
+  it('creates with --custom per profile entry and the case Library build as the build number', async () => {
+    setLibraryVersion({ value: '11.6.1200.01647', source: 'console:L12' })
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 0, status: 'filed', jira: 'BCIN-777' })
+    const create = fakeCalls(fake).find((c) => c.argv[1] === 'create')
+    expect(create.argv.filter((a, i) => create.argv[i - 1] === '--custom')).toEqual(['regression=Yes', 'release=26.12', 'build-number=11.6.1200.01647'])
+  })
+
+  it('no resolved Library build: FILE_FAILED before any Jira call, no pending marker, the result names the missing field', async () => {
+    setLibraryVersion({ unresolved: 'no Library version line in the console' })
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', status: 'failed' })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(existsSync(markerFile())).toBe(false)
+    expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: expect.stringContaining('server.libraryVersion') })
+    expect(linked()).toEqual([])
+  })
+})
+
 describe('refusals: nothing is attempted, no result file', () => {
   it('without the jira approval (ticket: awaiting approval)', async () => {
     writeTicket()

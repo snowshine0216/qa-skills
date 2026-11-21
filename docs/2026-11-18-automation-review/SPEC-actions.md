@@ -126,10 +126,19 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 ## F4: session C, approve then file
 
 - **Ready** = `ticket.state = approved` with `handoff.jira` configured, across this profile's runs of the last 30 days.
-- **Jira fields (Q1):** per profile `handoff.jira { project, issueType, components, priority, assignee, labels }`, confirmed by
+- **Jira fields (Q1):** per profile `handoff.jira { project, issueType, components, priority, assignee, labels, custom, buildNumber }`, confirmed by
   the owner with each project's owner. `labels` always contains `ai-discovered` (the validator adds it if missing and refuses
   a profile that removes it). Until `project` and `issueType` are set, nothing is filed: the case stays `approved` with
   `reason: 'handoff.jira not configured'`. No field is guessed.
+- **Required custom fields (owner decision 2026-11-21):** BCIN Defects require Regression (`customfield_10040`), Release
+  (`customfield_10422`) and Build Number (`customfield_10044`). `handoff.jira.custom` maps a jira-cli custom field name
+  (the operator's jira-cli config name lower-cased and hyphenated, `/^[a-z0-9][a-z0-9-]*$/`) to a fixed non-empty string;
+  `handoff.jira.buildNumber` names the custom field that receives the case's Library build
+  (`server.libraryVersion`, a dotted number). Both profiles: `custom { regression: "Yes", release: "26.12" }`,
+  `buildNumber: "build-number"`. `run.sh file` sends them as `jira issue create --custom name=value` (custom names
+  sorted, the build number last). A configured `buildNumber` with an unresolved Library build refuses before any Jira
+  call (`FILE_FAILED`, the result names `server.libraryVersion`; no pending marker). A Jira failure reason keeps the
+  detail after jira-cli's `Error:` line (joined, at most 300 characters).
 - **Trigger:** `scheduled.sh` runs session C on any hourly fire when `schedule due` reports ready cases (new field
   `fileReady`), after A and B when those run, even when no review is due. Timeout 30 min.
 - **Who writes what:** the session's agent writes the ticket text (repo rule: agents write documents) from the jira packet,

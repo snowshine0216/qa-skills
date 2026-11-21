@@ -1,8 +1,9 @@
 // The profile's action switches (SPEC-actions "Switches", F4 "Jira fields"), pure accessors:
 //   fixPolicyOf    handoff.fix { mode: plan-only | approved-draft, maxPerRun 1..3 (default 3) }
-//   jiraFieldsOf   handoff.jira { project, issueType, components, priority, assignee, labels }, every
-//                  field the owner did not set left empty (never guessed); labels always carry
-//                  ai-discovered (added when missing).
+//   jiraFieldsOf   handoff.jira { project, issueType, components, priority, assignee, labels, custom,
+//                  buildNumber }, every field the owner did not set left empty (never guessed); labels always
+//                  carry ai-discovered (added when missing); custom = jira-cli custom name → fixed value,
+//                  buildNumber = the jira-cli custom name that receives the case's Library build.
 //   jiraConfigured project and issue type set: until then nothing is filed.
 import { FIX_MODES } from '../../../../../lib/qa-review/index.mjs'
 
@@ -28,6 +29,8 @@ export const jiraFieldsOf = (profile) => {
     priority: jira.priority ?? null,
     assignee: jira.assignee ?? null,
     labels: withAiLabel(jira.labels ?? []),
+    custom: { ...(jira.custom ?? {}) },
+    buildNumber: jira.buildNumber ?? null,
   }
 }
 
