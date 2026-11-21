@@ -1,7 +1,7 @@
 // Subprocess tests for scripts/verify.mjs and run.sh: start / step / end against a temp data root.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync, execFileSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { NODE_TIMEOUT_MS, BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
@@ -123,6 +123,43 @@ describe('verify.mjs start without the override', () => {
     const runDir = runDirOf(r.stdout)
     expect(runDir.startsWith(`${main}/output/defect-verify/BCVE-2/`)).toBe(true)
     expect(existsSync(join(wt, 'output'))).toBe(false)
+  }, 70000)
+})
+
+// B1: jira-run.sh execs `jira`, so a stub `jira` first on PATH stands in for it. Fake Jira settings in the child
+// env stop jira-env.sh reading any .env, and QA_SKILLS_MAIN_ROOT/QA_SKILLS_HOME point loadDotenv at the temp dir.
+describe('verify.mjs apply against a stub jira', () => {
+  const stubEnv = (body, extra = {}) => {
+    const bin = join(tmp, 'bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'jira'), `#!/usr/bin/env bash\necho "$*" >> "${join(tmp, 'jira.log')}"\n${body}\n`, { mode: 0o755 })
+    const noJira = Object.fromEntries(Object.entries(env).filter(([k]) => !k.startsWith('JIRA_')))
+    return {
+      ...noJira,
+      PATH: `${bin}:${process.env.PATH}`,
+      JIRA_BASE_URL: 'https://jira.example.invalid',
+      JIRA_API_TOKEN: 'fake-token',
+      JIRA_EMAIL: 'fake@example.invalid',
+      ...extra,
+    }
+  }
+
+  it('--confirmed finishes when jira reads stdin until EOF (stdin is closed, not left open)', () => {
+    const r = verify(['apply', 'BCVE-9', '--verdict', 'blocked', '--confirmed'], {
+      env: stubEnv('cat >/dev/null; exit 0', { DEFECT_VERIFY_JIRA_TIMEOUT_MS: '8000' }),
+    })
+    expect(r.stderr).not.toMatch(/timed out/)
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain('Applied:')
+    expect(readFileSync(join(tmp, 'jira.log'), 'utf8')).toBe('issue edit BCVE-9 --label ai-verify-blocked --no-input\n')
+  }, 70000)
+
+  it('a jira command that outlives DEFECT_VERIFY_JIRA_TIMEOUT_MS is killed and apply exits 3', () => {
+    const r = verify(['apply', 'BCVE-9', '--verdict', 'failed', '--confirmed'], {
+      env: stubEnv('exec sleep 30', { DEFECT_VERIFY_JIRA_TIMEOUT_MS: '500' }),
+    })
+    expect(r.status).toBe(3)
+    expect(r.stderr).toMatch(/timed out after 500 ms/)
   }, 70000)
 })
 

@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 // Entry for the defect-verify queue: real Jira and filesystem I/O bound to the core in lib/verify/.
-import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, statSync } from 'node:fs'
-import { promisify } from 'node:util'
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
@@ -11,24 +9,23 @@ import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { appendTrace } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
+import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 
-const run = promisify(execFile)
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
-const MAX_BUFFER = 64 * 1024 * 1024
 
-const listIssues = async (where) => {
-  const { stdout } = await run(
-    'bash',
-    [resolve(JIRA_SCRIPTS, 'search-jira.sh'), '--jql', where, '--raw'],
-    { maxBuffer: MAX_BUFFER },
-  )
-  const issues = JSON.parse(stdout || '[]')
-  if (!Array.isArray(issues)) throw new Error('unexpected Jira search output')
-  return issues
-}
-
-const runJira = async (args) => {
-  await run('bash', [resolve(JIRA_SCRIPTS, 'jira-run.sh'), ...args], { maxBuffer: MAX_BUFFER })
+// Jira children run with stdin closed and a timeout (DEFECT_VERIFY_JIRA_TIMEOUT_MS); see jiraIo.mjs.
+const jiraDeps = (env) => {
+  const opts = { timeoutMs: jiraTimeoutMs(env), env: process.env }
+  const listIssues = async (where) => {
+    const stdout = await runBounded('bash', [resolve(JIRA_SCRIPTS, 'search-jira.sh'), '--jql', where, '--raw'], opts)
+    const issues = JSON.parse(stdout || '[]')
+    if (!Array.isArray(issues)) throw new Error('unexpected Jira search output')
+    return issues
+  }
+  const runJira = async (args) => {
+    await runBounded('bash', [resolve(JIRA_SCRIPTS, 'jira-run.sh'), ...args], opts)
+  }
+  return { listIssues, runJira, fetchTransitions }
 }
 
 // Run-folder I/O. The data root is always the primary checkout (or QA_SKILLS_MAIN_ROOT), never this clone.
@@ -39,11 +36,12 @@ const runFolderDeps = (env) => ({
   isDir: (path) => existsSync(path) && statSync(path).isDirectory(),
   writeStamp: ({ runDir, phase }) => stampMain(['--skill', 'defect-verify', '--run-dir', runDir, '--phase', phase], { env }),
   appendTrace,
+  writeJson: (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n'),
 })
 
 if (isMainModule(import.meta.url)) {
   const env = mergeConfig(process.env, loadDotenv())
-  const res = await runVerify(process.argv.slice(2), { env, listIssues, runJira, ...runFolderDeps(env) })
+  const res = await runVerify(process.argv.slice(2), { env, ...jiraDeps(env), ...runFolderDeps(env) })
   process.stdout.write(res.stdout)
   process.stderr.write(res.stderr)
   process.exit(res.code)

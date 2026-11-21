@@ -1,16 +1,15 @@
 // defect-verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
 import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
-import { buildApplyPlan } from './verdict.mjs'
-import { runStart, runEnd, runStep, applyRecorder } from './runVerbs.mjs'
-
-export const DEFAULT_CLOSE_TRANSITION = 'Done'
+import { runApply } from './apply.mjs'
+import { runStart, runEnd, runStep } from './runVerbs.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
   '  list  [--json]                                   Ready For Validation defects, oldest update first',
   '  apply <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]',
   '        Without --confirmed: print the plan and exit 4. With it: label (and, on pass, close).',
-  '        With --run-dir and --confirmed: records an apply step in <RUN_DIR>/trace.jsonl.',
+  '        On pass the close transition is the one leading to Done (DEFECT_VERIFY_CLOSE_TRANSITION overrides).',
+  '        With --run-dir: writes <RUN_DIR>/apply.json; with --confirmed also an apply step in trace.jsonl.',
   '  start <KEY>                                      Create the run folder at the main checkout, stamp start,',
   '                                                   print RUN_DIR=<path>',
   '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]',
@@ -32,50 +31,6 @@ const runList = async (args, { listIssues }) => {
   if (args.includes('--json')) return ok(JSON.stringify(rows, null, 2) + '\n')
   if (rows.length === 0) return ok('No defects in Ready For Validation.\n')
   return ok(rows.map(renderRow).join('\n') + '\n')
-}
-
-const flagValue = (args, flag) => {
-  const i = args.indexOf(flag)
-  return i < 0 ? undefined : args[i + 1]
-}
-
-const renderPlan = (plan) => plan.map((s) => `  ${s.kind}: jira ${s.args.join(' ')}`).join('\n')
-
-const runSteps = async (plan, runJira) => {
-  for (const step of plan) await runJira(step.args)
-}
-
-const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
-
-const positionals = (args) => args.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1]))
-
-const runConfirmed = async (plan, args, deps) => {
-  const recorder = applyRecorder(flagValue(args, '--run-dir'), deps)
-  const opened = recorder.invalid + (await recorder.record('open'))
-  try {
-    await runSteps(plan, deps.runJira)
-  } catch (e) {
-    const closed = await recorder.record('close', 'failed', e.message)
-    return fail(3, `Jira error: ${e.message}\n` + opened + closed)
-  }
-  const closed = await recorder.record('close')
-  return { code: 0, stdout: 'Applied:\n' + renderPlan(plan) + '\n', stderr: opened + closed }
-}
-
-const runApply = async (args, deps) => {
-  const { env } = deps
-  const [key] = positionals(args)
-  const closeTransition = env.JIRA_RTT_CLOSE_TRANSITION || DEFAULT_CLOSE_TRANSITION
-  let plan
-  try {
-    plan = buildApplyPlan({ key: key ?? '', verdict: flagValue(args, '--verdict') ?? '', closeTransition })
-  } catch (e) {
-    return fail(1, e.message + '\n')
-  }
-  if (!args.includes('--confirmed')) {
-    return fail(4, '', 'Plan (not applied; re-run with --confirmed after the human approves):\n' + renderPlan(plan) + '\n')
-  }
-  return runConfirmed(plan, args, deps)
 }
 
 const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep }
