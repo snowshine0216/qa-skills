@@ -365,12 +365,18 @@ Two resolver gaps found in the 2026-11-20 runs, closed with their general shape 
   local or inline functions it passes) is the effective body: actions, expected, the object candidate and the step values
   come from it (`libraryPage.openDossier(dossier3.name)` … with `dossier3.name = "Dossier sanity_General"`). A body of
   several statements keeps its helper calls as written.
-- **Known remaining gap (by design, not closed):** these TCs open the dossier by name from the Library home
-  (`openDossier(dossier3.name)`, `openDossierInfoWindow(dossier.name)`), not by an open helper, so their project / object
-  stay a named candidate ("not confirmed as the opened object") and the open URL stays unresolved. The check is
-  dispatched with that warning and starts at the Library home; the Actions and step values reach the dossier the way the
-  script does. Confirming a by-name open as the object (and a Library-home open URL) would change the candidate rule
-  and is left to the owner.
+- **Open by name from the Library home (coordinator decision 3):** when the script's only way into the object is
+  opening it by name from the Library home (no open helper call, no URL navigation — `browser.url`, `…WithUrl`,
+  `…ByUrl`, `…ById` or a learned open helper — in the it block or its before hooks, and a
+  `libraryPage.<…Dossier…>(<name>)` call whose name is a string constant), the case gets the script's own navigation as
+  its open path: `openUrl` = `<baseUrl>app` (LibraryPage builds the home route as `${baseUrl}/app`), sourced
+  `library-home (script opens "<name>" by name)` (a new Field source; the Case contract accepts it only as
+  `baseUrl + "app"`). Project and object stay named candidates ("not confirmed as the opened object"; the candidate rule
+  is unchanged). The open URL is then resolved, so these checks are no longer sent with an `unresolved openUrl`
+  warning. The by-name action keeps its place in the script's order (first for TC84221; TC83617 sorts the list
+  first) and shows the resolved name: packet steps and the hand task write the case's step values after their
+  expression (`libraryPage.openDossier(dossier3.name = "Dossier sanity_General")`). The hand agent text says an
+  `Open:` line that is the Library home means the script opens the object by name from there.
 
 ### Evidence on disk
 

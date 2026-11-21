@@ -154,6 +154,8 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     // SPEC-hand-check F1f: the literal values the script takes from its constants, never guessed.
     '`Values the script passes` block',
     'is never guessed',
+    // SPEC-hand-check F1h decision 3: an Open line that is the Library home means the script opens the object by name.
+    'When the `Open:` line is the Library home (`…/app`)',
   ])('carries %j', (phrase) => {
     expect(body()).toContain(phrase)
   })

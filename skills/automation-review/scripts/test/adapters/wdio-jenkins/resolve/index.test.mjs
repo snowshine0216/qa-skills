@@ -57,10 +57,11 @@ describe('resolveSpecFields', () => {
     expect(runtimeLogin({ env }).password).toEqual({ value: 'ci-pw', source: 'derived:account.ciPassword', secret: true })
   })
 
-  it('no helper call: object, project and open URL stay unresolved, the candidate named', () => {
+  // F1h decision 3: the script opens dossier3 by name from the Library home; the candidate rule is unchanged.
+  it('no helper call: object and project stay candidates; the open path is the Library home it opens dossier3 from', () => {
     const out = fieldsOf(SPECS.reset, 'TC56739')
     expect(out.object.guid.unresolved).toMatch(/^no open\/edit helper call in the it block; first referenced constant: dossier3/)
-    expect(out.openUrl).toEqual({ unresolved: 'need project.guid, object.guid' })
+    expect(out.openUrl).toEqual({ value: `${BASE}app`, source: 'library-home (script opens "Reset - New" by name)' })
   })
 
   it('no spec sources gathered → null (the case keeps its default reasons)', () => {

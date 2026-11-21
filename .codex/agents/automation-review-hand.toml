@@ -78,6 +78,10 @@ without a GUID). The check still runs:
 - If the Actions reach the object, check as usual. If they do not, stop and close the browser: the
   verdict is `INCONCLUSIVE (unresolved <field>)` (the field as the block names it), not BLOCKED, with
   what you tried in `notes`.
+
+When the `Open:` line is the Library home (`…/app`), the script opens the object by name from
+there: open the Library home, then reach the object through the Actions with the name the Values
+block gives (the steps show it too). That is the script's own way in, not a missing URL.
 - Creating the object the way the script does is allowed (it is an action in the list); an action
   that is not in the list is not, also when it looks like the only way to reach the object.
 

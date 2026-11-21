@@ -27,4 +27,5 @@ from a live run's saved `evidence/_spec/7a3df0ed/`: `MainPage.spec.js` (TC23913,
 `{ ...customCredentials('_home') }.credentials`), `Reset.spec.js` (TC84221, an it block that runs a local
 function through `runWithCleanState(state, runTC84221)`) and `constants/index.js` (`customCredentials`).
 Trimmed, passwords `***`. Synthetic: `TC23913_98` (an inline body passed to a wrapper),
-`Synthetic_credentials.spec.js` (a given password; a helper with two returns) and `branchyCredentials`.
+`Synthetic_credentials.spec.js` (a given password; a helper with two returns), `branchyCredentials` and
+`Synthetic_libraryHome.spec.js` (F1h decision 3: Library home open paths that do and do not apply).

@@ -119,6 +119,17 @@ describe('buildPackets', () => {
   })
 })
 
+// F1h decision 3: the open-by-name step shows the resolved name (the case's step values, F1f).
+describe('buildPacket: step values in the steps', () => {
+  it('writes each resolved value after its expression in the packet steps', () => {
+    const stepValues = [{ expr: 'dossier3.name', value: { value: 'Dossier sanity_General', source: 'spec:tests/wdio/specs/r.spec.js@7a3df0ed:L30' } }]
+    const kase = decidedCase({ p: null, over: { actions: { value: ['libraryPage.openDossier(dossier3.name)'], source: 'spec:tests/wdio/specs/r.spec.js@7a3df0ed:L431' }, stepValues } })
+    const { packet, errors } = buildPacket(kase, gateOf(kase, 'qa-test'), ctx())
+    expect(errors).toEqual([])
+    expect(packet.body.steps[1]).toBe('1. libraryPage.openDossier(dossier3.name = "Dossier sanity_General")')
+  })
+})
+
 describe('buildPacket: setup / cleanup steps (SPEC-hand-check F1 shape (b))', () => {
   const SETUP = [{ recipe: 'custom-app.create', args: { body: { export: 'disableNewDossier', module: 'tests/wdio/constants/customApp/info.js' } }, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L26' }]
   const CLEANUP = [{ recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L17' }]
