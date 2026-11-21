@@ -326,9 +326,11 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
 - **Session C's case list (O2).** The prompt's ready list and `finish-file` both come from the pre-session `due.json`
   (`scheduled.mjs session --session C --due <due.json>`; unreadable → the session is refused), so the agent writes ticket
   files for exactly the cases the scheduler then files; a case approved after the gate ran waits for the next fire.
-- **Search only the bot's tickets (L9).** The search JQL adds `labels = "ai-discovered"` (`search-jira.sh` passes the JQL
-  through), so the one evidence comment only ever goes to a ticket the bot could have filed; an open ticket a person
-  filed for the TC is not commented on (a new `ai-discovered` ticket is filed instead).
+- **Any open ticket naming the TC is linked (L9, not adopted).** The audit suggested searching only `ai-discovered`
+  tickets, so a ticket anyone opens naming the TC cannot draw the evidence comment. Not adopted: owner answer Q2 (an
+  existing ticket → link + one comment) covers tickets people filed, and filing a second ticket for the same TC is the
+  worse outcome. Residual risk: anyone with create rights in the project can receive the one comment and screenshots
+  (the same evidence the report shows).
 - **Links and mentions (M5).** The ticket text is agent-written from product-shaped input after the approval, so every
   field and composed body may link only to the Jira host, the case's Library host (its resolved `baseUrl`) and its Jenkins
   build host (user info and port ignored; `javascript:`, `data:`, `file:`, `mailto:` and other schemes refused), and may
