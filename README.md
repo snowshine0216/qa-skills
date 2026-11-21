@@ -49,6 +49,7 @@ QA skills are available immediately after checkout:
 | `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
+| `automation-review` | Review a Jenkins view's failed WDIO jobs into a report, hand-check, and queue owner-approved Jira / fix actions |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
 | `jira-cli` | Jira command-line wrapper |
 | `confluence` | Read and publish Confluence content |
