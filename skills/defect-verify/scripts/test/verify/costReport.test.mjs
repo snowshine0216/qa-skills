@@ -45,6 +45,24 @@ describe('writeCostReport', () => {
 })
 
 describe('runReport', () => {
+  it('counts only usage inside the run (stamp start to end), not the rest of the session', async () => {
+    const d = fakeDeps({
+      loadSession: () => ({
+        runtime: 'claude', sessionId: 'sess-1', startedAt: T('09:59:50'), endedAt: T('10:06:00'),
+        main: { measured: true, usage: [usage('09:00:00', 999), usage('10:00:30', 10), usage('10:05:00', 20), usage('10:07:00', 500)] },
+        subagents: [],
+      }),
+    })
+    const { report } = await writeCostReport(RUN_DIR, d)
+    expect(report.totals.tokens.output).toBe(30)
+  })
+  it('without a stamp start, the run starts at its first step', async () => {
+    const d = fakeDeps({
+      loadSession: () => ({ runtime: 'claude', sessionId: 'sess-1', main: { measured: true, usage: [usage('09:00:00', 999), usage('10:00:30', 10)] }, subagents: [] }),
+    })
+    const { report } = await writeCostReport(RUN_DIR, d)
+    expect(report.totals.tokens.output).toBe(10)
+  })
   it('prints the markdown and exits 0', async () => {
     const res = await runReport([RUN_DIR], fakeDeps())
     expect(res.code).toBe(0)

@@ -64,6 +64,8 @@ const claudeUsage = ({ runDir, sessionId, projectsDir }) => {
   return { main: { measured: true, usage }, subagents: readSubagents(projDir, sessionId, runDir) }
 }
 
+const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
+
 export const projectsDirOf = (env) => env?.CLAUDE_PROJECTS_DIR || join(homedir(), '.claude', 'projects')
 
 export const loadSessionUsage = ({ runDir, env }) => {
@@ -71,8 +73,9 @@ export const loadSessionUsage = ({ runDir, env }) => {
   if (!stamp) return { runtime: 'unknown', sessionId: null, main: notMeasured('no session stamp in receipts/'), subagents: [] }
   const { runtime } = stamp
   const sessionId = typeof stamp.sessionId === 'string' ? stamp.sessionId : null
+  const times = { startedAt: isoOrNull(stamp.startedAt), endedAt: isoOrNull(stamp.endedAt) }
   if (runtime !== 'claude') {
-    return { runtime, sessionId, main: notMeasured(`${runtime} session: no token log reader for this runtime`), subagents: [] }
+    return { runtime, sessionId, ...times, main: notMeasured(`${runtime} session: no token log reader for this runtime`), subagents: [] }
   }
-  return { runtime, sessionId, ...claudeUsage({ runDir, sessionId, projectsDir: projectsDirOf(env) }) }
+  return { runtime, sessionId, ...times, ...claudeUsage({ runDir, sessionId, projectsDir: projectsDirOf(env) }) }
 }

@@ -54,6 +54,19 @@ describe('rollupCost attribution by step window', () => {
     expect(r.totals.tokens.output).toBe(853 * 3 + 1)
   })
 
+  it('drops usage outside the run window entirely (the session before start / after end is not this run)', () => {
+    const usage = [entry('09:59:00', { output: 1 }), entry('10:00:30'), entry('10:08:00'), entry('10:09:30', { output: 7 })]
+    const r = run({ main: { measured: true, usage }, runWindow: { startedAt: T('10:00:00'), endedAt: T('10:09:00') } })
+    expect(row(r, BETWEEN_STEPS)).toBeUndefined()
+    expect(r.totals.tokens.output).toBe(853 * 2)
+  })
+
+  it('an open run window ends at now', () => {
+    const usage = [entry('10:08:00'), entry('10:11:00', { output: 7 })]
+    const r = run({ main: { measured: true, usage }, runWindow: { startedAt: T('10:00:00'), endedAt: null } })
+    expect(r.totals.tokens.output).toBe(853)
+  })
+
   it('has no (between steps) row when every entry falls in a window', () => {
     const r = run({ main: { measured: true, usage: [entry('10:00:30')] } })
     expect(row(r, BETWEEN_STEPS)).toBeUndefined()

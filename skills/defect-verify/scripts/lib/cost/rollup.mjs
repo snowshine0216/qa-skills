@@ -111,10 +111,20 @@ function costTotals(rows) {
   return { tokens, usd, unpricedModels }
 }
 
-export function rollupCost({ steps, main, subagents = [], rates, now }) {
+// runWindow { startedAt, endedAt|null }: usage outside it belongs to the rest of the session, not this run.
+const inRunWindow = (runWindow, nowMs) => {
+  if (!runWindow?.startedAt) return () => true
+  const start = Date.parse(runWindow.startedAt)
+  const end = runWindow.endedAt ? Date.parse(runWindow.endedAt) : nowMs
+  return (e) => { const t = Date.parse(e.ts); return t >= start && t <= end }
+}
+
+const clipToRun = (selected, keep) => (selected.notMeasured ? selected : { ...selected, usage: selected.usage.filter(keep) })
+
+export function rollupCost({ steps, main, subagents = [], rates, now, runWindow = null }) {
   const nowMs = Date.parse(now)
   const windows = steps.map((step) => windowOf(step, nowMs))
-  const selected = selectUsage(main, subagents)
+  const selected = clipToRun(selectUsage(main, subagents), inRunWindow(runWindow, nowMs))
   const rateAsOf = rates?.as_of ?? null
   if (selected.notMeasured) {
     const reason = selected.notMeasured

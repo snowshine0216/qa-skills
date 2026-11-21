@@ -27,7 +27,9 @@ export const runRefOf = (path) => {
 
 // PURE: trace records + session usage -> rollup result with meta.
 export const buildCostReport = ({ runDir, records, session, now, rates = LLM_RATE_AUTHORITY }) => {
-  const rollup = rollupCost({ steps: stepsFromTrace(records), main: session.main, subagents: session.subagents, rates, now })
+  const steps = stepsFromTrace(records)
+  const runWindow = { startedAt: session.startedAt ?? steps[0]?.openedAt ?? null, endedAt: session.endedAt ?? null }
+  const rollup = rollupCost({ steps, main: session.main, subagents: session.subagents, rates, now, runWindow })
   const meta = { ...runRefOf(runDir), runtime: session.runtime, sessionId: session.sessionId, generatedAt: now, rateAsOf: rollup.rateAsOf }
   return { ...rollup, meta }
 }

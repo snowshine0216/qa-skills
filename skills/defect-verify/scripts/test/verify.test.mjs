@@ -126,7 +126,7 @@ describe('verify.mjs report and end write the cost report', () => {
   }
   const makeRun = (runtime, sessionId) => {
     const runDir = join(tmp, 'output', 'defect-verify', 'BCVE-7', `20261121T1000Z-${runtime}`)
-    write(join(runDir, 'receipts', `session-${runtime}-${sessionId}.json`), [JSON.stringify({ schema: 1, runtime, sessionId, startedAt: '2026-11-21T10:00:00Z' })])
+    write(join(runDir, 'receipts', `session-${runtime}-${sessionId}.json`), [JSON.stringify({ schema: 1, runtime, sessionId, startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T10:05:00Z' })])
     write(join(runDir, 'trace.jsonl'), [
       stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:01:00'),
       stage('verdict', 'open', '10:02:00'), stage('verdict', 'close', '10:04:00'),
