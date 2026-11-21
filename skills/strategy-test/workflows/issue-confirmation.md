@@ -39,7 +39,10 @@ Verify the fix against every case implied by the ticket and its linked PR, then 
 4. Wait for explicit approval of which cases to run. Do not invent skips for SE/PR cases without that approval.
 5. Only then open the env and execute the approved `run` cases.
 
-Home layout: put run artifacts under `~/Work/qa-runs/<ticket>/`, never a new top-level folder under `$HOME`.
+Run folder: every artifact (screenshots, results, notes, raw/PDF evidence) goes in one folder under the **primary checkout's** `output/`, never a managed clone, a scratchpad or a folder under `$HOME`:
+
+- called from `defect-verify`: the `RUN_DIR` its `run.sh start <KEY>` printed (see [defect-verify-receipt](../interaction-skills/defect-verify-receipt.md));
+- run on its own: `output/strategy-test/<KEY>/<yyyymmddThhmmZ>-<runtime>/`, with the root resolved by `source lib/run-trace/mainRoot.sh && qa_skills_main_repo_root "$PWD"` (`QA_SKILLS_MAIN_ROOT` overrides it).
 
 ## During testing
 
@@ -53,7 +56,7 @@ Return to the requester:
 
 - approved case list with verdicts and observed results
 - env / build / UI path / original report ids / QA copy path
-- screenshot paths under `~/Work/qa-runs/<ticket>/`
+- screenshot paths under the run folder (`<RUN_DIR>/screenshots/`)
 - Scope line naming any approved skips
 
 Do **not** post to Jira, transition the ticket, or file follow-up bugs unless the user explicitly asks. When they ask to post Done, Jira Bot / `jira-cli` uses the BCIN-10451 comment shape.

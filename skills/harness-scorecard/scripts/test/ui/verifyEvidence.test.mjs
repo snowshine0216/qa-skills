@@ -1,5 +1,5 @@
 // Evidence for one RTT verify (SPEC-unit-details §2.7): the Jira state and each strategy-test run
-// folder under output/rtt-verify/<KEY>/ (results.md, screenshots, session receipt with its cost).
+// folder under output/defect-verify/<KEY>/ (results.md, screenshots, session receipt with its cost).
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -24,7 +24,7 @@ describe('listVerifyRuns (temp output folder)', () => {
   let out
   beforeEach(() => {
     out = mkdtempSync(join(tmpdir(), 'harness-verify-ev-'))
-    const run = join(out, 'rtt-verify', 'BCED-8036', '20261118T0604Z-claude')
+    const run = join(out, 'defect-verify', 'BCED-8036', '20261118T0604Z-claude')
     mkdirSync(join(run, 'receipts'), { recursive: true })
     mkdirSync(join(run, 'screenshots'), { recursive: true })
     writeFileSync(join(run, 'results.md'), '# BCED-8036 fix confirmation: Pass\n\n| ID | Case |\n')
@@ -37,25 +37,31 @@ describe('listVerifyRuns (temp output folder)', () => {
 
   it('lists each run with its results file and headline, screenshots and receipts; never the network logs', () => {
     expect(listVerifyRuns({ outputDir: out, key: 'BCED-8036' })).toEqual([{
-      run: '20261118T0604Z-claude', ref: 'rtt-verify/BCED-8036/20261118T0604Z-claude',
-      results: 'rtt-verify/BCED-8036/20261118T0604Z-claude/results.md', headline: 'BCED-8036 fix confirmation: Pass',
-      shots: ['rtt-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png'],
-      receipts: [{ file: 'rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.243Z' }],
+      run: '20261118T0604Z-claude', ref: 'defect-verify/BCED-8036/20261118T0604Z-claude',
+      results: 'defect-verify/BCED-8036/20261118T0604Z-claude/results.md', headline: 'BCED-8036 fix confirmation: Pass',
+      shots: ['defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png'],
+      receipts: [{ file: 'defect-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.243Z' }],
     }])
+  })
+  it('a run left under the retired output/rtt-verify/<KEY>/ is not listed', () => {
+    const old = join(out, 'rtt-verify', 'BCIN-7', '20261117T0900Z-claude')
+    mkdirSync(old, { recursive: true })
+    writeFileSync(join(old, 'results.md'), '# BCIN-7 fix confirmation: Pass\n')
+    expect(listVerifyRuns({ outputDir: out, key: 'BCIN-7' })).toEqual([])
   })
   it('a bad key, a missing folder or a symlinked run lists nothing', () => {
     expect(listVerifyRuns({ outputDir: out, key: '../x' })).toEqual([])
     expect(listVerifyRuns({ outputDir: out, key: 'BCIN-1' })).toEqual([])
     const outside = mkdtempSync(join(tmpdir(), 'harness-verify-out-'))
-    mkdirSync(join(out, 'rtt-verify', 'BCIN-2'))
-    symlinkSync(outside, join(out, 'rtt-verify', 'BCIN-2', 'run'))
+    mkdirSync(join(out, 'defect-verify', 'BCIN-2'))
+    symlinkSync(outside, join(out, 'defect-verify', 'BCIN-2', 'run'))
     expect(listVerifyRuns({ outputDir: out, key: 'BCIN-2' })).toEqual([])
     rmSync(outside, { recursive: true, force: true })
   })
 })
 
 describe('verifyBundle', () => {
-  const runs = [{ run: 'r1', ref: 'rtt-verify/BCED-8036/r1', results: 'rtt-verify/BCED-8036/r1/results.md', headline: 'Pass', shots: [], receipts: [{ file: 'f.json', runtime: 'claude', sessionId: 'df5ecbea', startedAt: null, endedAt: null }] }]
+  const runs = [{ run: 'r1', ref: 'defect-verify/BCED-8036/r1', results: 'defect-verify/BCED-8036/r1/results.md', headline: 'Pass', shots: [], receipts: [{ file: 'f.json', runtime: 'claude', sessionId: 'df5ecbea', startedAt: null, endedAt: null }] }]
   const bundle = verifyBundle(verifyRow, [verifyRow, defectRow, session], runs)
   it('header: the defect, its Jira state, the verify label and why', () => {
     expect(bundle).toMatchObject({ id: 'verify:BCED-8036', kind: 'verify' })
@@ -66,7 +72,7 @@ describe('verifyBundle', () => {
     })
   })
   it('each run keeps its files and shows its session with the reported cost and model', () => {
-    expect(bundle.runs[0]).toMatchObject({ run: 'r1', results: 'rtt-verify/BCED-8036/r1/results.md', headline: 'Pass' })
+    expect(bundle.runs[0]).toMatchObject({ run: 'r1', results: 'defect-verify/BCED-8036/r1/results.md', headline: 'Pass' })
     expect(bundle.runs[0].sessions[0]).toMatchObject({ sessionId: 'df5ecbea', costUsd: 14.47, model: 'claude-opus-5-5' })
   })
 })

@@ -1,0 +1,108 @@
+// The `apply` verb: label a defect (and on pass, close it) once the human has approved the verdict.
+// All I/O arrives through deps:
+//   env   runJira(args)   fetchTransitions(key, env) -> transitions[]   now()
+//   appendTrace(runDir, record)   writeJson(path, value)
+// Only a pass reads the transitions; a transition problem exits 3 before any Jira write.
+import { join } from 'node:path'
+import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
+import { pickCloseTransition } from './transition.mjs'
+import { applyRecorder } from './runVerbs.mjs'
+import { isVerifyRunDir } from './runDir.mjs'
+
+const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
+
+const flagValue = (args, flag) => {
+  const i = args.indexOf(flag)
+  return i < 0 ? undefined : args[i + 1]
+}
+
+const positionals = (args) => args.filter((a, i) => !a.startsWith('--') && !VALUE_FLAGS.includes(args[i - 1]))
+
+const result = (code, stdout, stderr) => ({ code, stdout, stderr })
+const warning = (text) => `defect-verify warning: ${text}\n`
+
+const renderStep = (s) => {
+  const line = `  ${s.kind}: jira ${s.args.join(' ')}`
+  const t = s.transition
+  return t ? `${line}   (transition ${t.id}: ${t.name} -> ${t.to})` : line
+}
+
+export const renderPlan = (plan) => plan.map(renderStep).join('\n')
+
+const resolveTransition = async (key, verdict, { env, fetchTransitions }) => {
+  if (verdict !== 'pass') return null
+  return pickCloseTransition(await fetchTransitions(key, env), env.DEFECT_VERIFY_CLOSE_TRANSITION)
+}
+
+// Pure: the apply.json record.
+export const buildApplyRecord = ({ key, verdict, confirmed }, { plan, transition, outcome, error }, exitCode, at) => ({
+  key,
+  verdict,
+  plan,
+  confirmed,
+  transition,
+  outcome,
+  exitCode,
+  ...(error === undefined ? {} : { error }),
+  at,
+})
+
+// Best effort: returns '' when written, else warning text. Never throws.
+const writeApplyJson = (req, outcome, res, deps) => {
+  if (req.runDir === undefined) return ''
+  if (!isVerifyRunDir(req.runDir)) return warning('apply.json not written: --run-dir is not below output/defect-verify/')
+  try {
+    deps.writeJson(join(req.runDir, 'apply.json'), buildApplyRecord(req, outcome, res.code, deps.now().toISOString()))
+    return ''
+  } catch (e) {
+    return warning(`apply.json not written: ${e instanceof Error ? e.message : String(e)}`)
+  }
+}
+
+const finish = (req, outcome, res, deps) => ({ ...res, stderr: res.stderr + writeApplyJson(req, outcome, res, deps) })
+
+const runSteps = async (plan, runJira) => {
+  for (const step of plan) await runJira(step.args)
+}
+
+const runConfirmed = async (plan, runDir, deps) => {
+  const recorder = applyRecorder(runDir, deps)
+  const opened = recorder.invalid + (await recorder.record('open'))
+  try {
+    await runSteps(plan, deps.runJira)
+  } catch (e) {
+    const closed = await recorder.record('close', 'failed', e.message)
+    return { error: e.message, res: result(3, '', `Jira error: ${e.message}\n` + opened + closed) }
+  }
+  const closed = await recorder.record('close')
+  return { res: result(0, 'Applied:\n' + renderPlan(plan) + '\n', opened + closed) }
+}
+
+const PLAN_HEADER = 'Plan (not applied; re-run with --confirmed after the human approves):\n'
+
+export const runApply = async (args, deps) => {
+  const req = {
+    key: positionals(args)[0] ?? '',
+    verdict: flagValue(args, '--verdict') ?? '',
+    runDir: flagValue(args, '--run-dir'),
+    confirmed: args.includes('--confirmed'),
+  }
+  try {
+    assertApplyInputs(req.key, req.verdict)
+  } catch (e) {
+    return result(1, '', e.message + '\n')
+  }
+  let transition
+  try {
+    transition = await resolveTransition(req.key, req.verdict, deps)
+  } catch (e) {
+    const res = result(3, '', `Close transition for ${req.key}: ${e.message}\nNothing was changed in Jira.\n`)
+    return finish(req, { plan: null, transition: null, outcome: 'failed', error: e.message }, res, deps)
+  }
+  const plan = buildApplyPlan({ key: req.key, verdict: req.verdict, transition })
+  if (!req.confirmed) {
+    return finish(req, { plan, transition, outcome: 'planned' }, result(4, PLAN_HEADER + renderPlan(plan) + '\n', ''), deps)
+  }
+  const { res, error } = await runConfirmed(plan, req.runDir, deps)
+  return finish(req, { plan, transition, outcome: res.code === 0 ? 'applied' : 'failed', error }, res, deps)
+}

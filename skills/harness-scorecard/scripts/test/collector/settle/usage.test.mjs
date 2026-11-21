@@ -1,5 +1,9 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { attachUsage } from '../../../lib/collector/settle/usage.mjs'
+import { readStamps } from '../../../lib/readers/usage/stamps.mjs'
 
 const READ_AT = '2026-11-16T02:00:00.000Z'
 const deepFreeze = (value) => {
@@ -66,11 +70,44 @@ describe('attachUsage: which run rows can match', () => {
     expect(byId['fix:grok:TC9:2026-11-15'].facts.usage.sessions).toEqual(['session-usage:claude:s1'])
   })
 
-  it('an rtt-verify run pays for the verify row of the defect its folder names (owner 2026-11-17)', () => {
-    const verify = (key) => row(`verify:${key}`, 'verify', 'jira-issue', `jira:${key}`, { facts: { label: 'pass' } })
-    const rtt = { ...sess('s9', []), facts: { ...sess('s9', []).facts, runs: [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-152/20261117T0200Z-jira-bot' }] } }
-    const { byId } = settle([rtt, verify('BCIN-152'), verify('BCIN-15')])
+  const verify = (key) => row(`verify:${key}`, 'verify', 'jira-issue', `jira:${key}`, { facts: { label: 'pass' } })
+  const verifySession = (id, runs) => ({ ...sess(id, []), facts: { ...sess(id, []).facts, runs } })
+
+  it('a defect-verify run pays for the verify row of the defect its folder names (owner 2026-11-17)', () => {
+    const run = verifySession('s9', [{ skill: 'defect-verify', runDir: 'defect-verify/BCIN-152/20261117T0200Z-claude' }])
+    const { byId } = settle([run, verify('BCIN-152'), verify('BCIN-15')])
     expect(byId['session-usage:claude:s9'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['verify:BCIN-152'] })
+  })
+
+  it('a migrated stamp under defect-verify/ that still says skill rtt-verify settles to verify:<KEY>', () => {
+    const root = mkdtempSync(join(tmpdir(), 'hs-settle-migrated-'))
+    try {
+      const uuid = '0f9e2c4a-1b2c-4d5e-8f90-123456789abc'
+      const receipts = join(root, 'defect-verify', 'BCIN-1', '20261119T0107Z-claude', 'receipts')
+      mkdirSync(receipts, { recursive: true })
+      writeFileSync(join(receipts, `session-claude-${uuid}.json`), JSON.stringify({ schema: 1, skill: 'rtt-verify', runtime: 'claude', sessionId: uuid, startedAt: '2026-11-19T01:07:00Z', endedAt: null }))
+      const { stamps, quarantine } = readStamps(root)
+      expect(quarantine).toEqual([])
+      const { byId } = settle([verifySession(uuid, stamps.map(({ skill, runDir }) => ({ skill, runDir }))), verify('BCIN-1'), verify('BCIN-10')])
+      expect(byId[`session-usage:claude:${uuid}`].facts.attribution).toMatchObject({ class: 'single', rowIds: ['verify:BCIN-1'] })
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('a carried-forward ledger row whose run still says skill rtt-verify settles to verify:<KEY>', () => {
+    const run = verifySession('s10', [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-152/20261117T0200Z-claude' }])
+    const { byId } = settle([run, verify('BCIN-152'), verify('BCIN-15')])
+    expect(byId['session-usage:claude:s10'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['verify:BCIN-152'] })
+  })
+
+  it('a session with legacy rtt-verify and defect-verify runs is one skill, not shared-cross-skill', () => {
+    const run = verifySession('s11', [
+      { skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-1/20261117T0200Z-claude' },
+      { skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/20261118T0200Z-claude' },
+    ])
+    const { byId } = settle([run, verify('BCIN-1'), verify('BCIN-2')])
+    expect(byId['session-usage:claude:s11'].facts.attribution).toMatchObject({ class: 'shared-skill', rowIds: ['verify:BCIN-1', 'verify:BCIN-2'] })
   })
 
   it('a run row (kind run) is never a cost unit: the session pays for the findings only', () => {

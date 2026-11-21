@@ -38,7 +38,7 @@ describe('GET /api/evidence-bundle (real server, temp output folder)', () => {
     put('qa-test-plan/BCIN-1-web/test-plan.md', '# web plan')
     put('qa-wdio-author/BCIN-1/runs/r1/HANDOFF.md', '# handoff')
     put('qa-wdio-author/BCIN-1/runs/r1/task.json', JSON.stringify({ stages: { pr: { status: 'completed' } } }))
-    put('rtt-verify/BCIN-9/20261112T0100Z-claude/results.md', '# BCIN-9 fix confirmation: Blocked')
+    put('defect-verify/BCIN-9/20261112T0100Z-claude/results.md', '# BCIN-9 fix confirmation: Blocked')
     const store = openStore(paths.store)
     store.appendRows(ROWS, '2026-11-14T00:00:00Z', { receipts: [] })
     store.close()
@@ -93,12 +93,12 @@ describe('GET /api/evidence-bundle (real server, temp output folder)', () => {
     expect(body.run).toMatchObject({ runId: 'r1', handoff: 'qa-wdio-author/BCIN-1/runs/r1/HANDOFF.md', stages: [['pr', 'completed']] })
   })
 
-  it('returns the bundle of a verify with its rtt-verify run folder (SPEC-unit-details §2.7)', async () => {
+  it('returns the bundle of a verify with its defect-verify run folder (SPEC-unit-details §2.7)', async () => {
     const res = await get('?id=verify%3ABCIN-9')
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(body).toMatchObject({ kind: 'verify', header: { key: 'BCIN-9', label: 'block' } })
-    expect(body.runs.map((r) => [r.run, r.results, r.headline])).toEqual([['20261112T0100Z-claude', 'rtt-verify/BCIN-9/20261112T0100Z-claude/results.md', 'BCIN-9 fix confirmation: Blocked']])
+    expect(body.runs.map((r) => [r.run, r.results, r.headline])).toEqual([['20261112T0100Z-claude', 'defect-verify/BCIN-9/20261112T0100Z-claude/results.md', 'BCIN-9 fix confirmation: Blocked']])
   })
 
   it('404 for an unknown id; 400 for a run row, no id or two ids; 405 for a POST', async () => {

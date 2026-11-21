@@ -32,7 +32,7 @@ const runBlock = (r) => `<details class="evidence-run" open>
 
 const runsSection = (b) => `<section class="evidence-section" aria-label="Verify runs"><h3>strategy-test runs</h3>
     ${(b.runs ?? []).length ? b.runs.map(runBlock).join('')
-    : `<p class="note">No strategy-test run folder under output/rtt-verify/${esc(b.header.key)}/: the verify left no stamped run, so it has no files or session here.</p>`}
+    : `<p class="note">No strategy-test run folder under output/defect-verify/${esc(b.header.key)}/: the verify left no stamped run, so it has no files or session here.</p>`}
   </section>`;
 
 export const verifyPanel = (bundle) => `${header(bundle.header)}${runsSection(bundle)}`;

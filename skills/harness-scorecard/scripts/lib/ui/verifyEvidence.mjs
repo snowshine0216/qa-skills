@@ -1,5 +1,5 @@
 // Evidence for one RTT verify (SPEC-unit-details §2.7). `listVerifyRuns` is the I/O boundary: the
-// strategy-test run folders under output/rtt-verify/<KEY>/, read with the same bounded, symlink-safe
+// strategy-test run folders under output/defect-verify/<KEY>/, read with the same bounded, symlink-safe
 // folder reader as the other evidence (evidenceListing.mjs). `verifyBundle` is pure: the verify row,
 // its defect's Jira state, why it counts, and each run with its files and its session (reported cost
 // and model from the usage row). Network logs (*-network.txt) are never listed or served.
@@ -8,7 +8,7 @@ import { decisionReason } from '../metrics/verify.mjs'
 import { HEAD_BYTES, IMAGE, KEY, folderReader, headingTitle, readCapped, receiptsIn } from './evidenceListing.mjs'
 import { list, receiptView } from './evidenceParts.mjs'
 
-const ROOT = 'rtt-verify'
+const ROOT = 'defect-verify'
 const RESULTS = 'results.md'
 const day = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null)
 const firstHeading = (text) => headingTitle(text, '\u0000')

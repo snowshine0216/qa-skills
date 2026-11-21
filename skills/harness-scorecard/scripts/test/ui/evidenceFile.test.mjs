@@ -41,13 +41,13 @@ describe('checkEvidencePath (pure)', () => {
 
   // SPEC-unit-details §2.7: an RTT verify run's results, screenshots and session receipt. Its network
   // logs (*.txt) and any other JSON are never served.
-  it('rtt-verify/: markdown, images and session receipts only', () => {
-    ;['rtt-verify/BCED-8036/20261118T0604Z-claude/results.md', 'rtt-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png',
-      'rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json']
-      .forEach((p) => expect(checkEvidencePath(p)).toEqual({ ok: true, root: 'rtt-verify', rel: p }))
-    expect(rejected('rtt-verify/BCED-8036/20261118T0604Z-claude/tc01-network.txt')).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' })
-    expect(rejected('rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/evidence.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
-    expect(rejected('rtt-verify/BCED-8036/state.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+  it('defect-verify/: markdown, images and session receipts only', () => {
+    ;['defect-verify/BCED-8036/20261118T0604Z-claude/results.md', 'defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png',
+      'defect-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json']
+      .forEach((p) => expect(checkEvidencePath(p)).toEqual({ ok: true, root: 'defect-verify', rel: p }))
+    expect(rejected('defect-verify/BCED-8036/20261118T0604Z-claude/tc01-network.txt')).toEqual({ status: 403, code: 'EXTENSION_NOT_ALLOWED' })
+    expect(rejected('defect-verify/BCED-8036/20261118T0604Z-claude/receipts/evidence.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
+    expect(rejected('defect-verify/BCED-8036/state.json')).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' })
   })
 
   // SPEC-unit-details §2.7: an author run's HANDOFF.md, reports and halt notes; never its JSON or logs.

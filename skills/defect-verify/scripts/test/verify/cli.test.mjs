@@ -1,0 +1,292 @@
+import { describe, it, expect } from 'vitest'
+import { spawnSync } from 'node:child_process'
+import { resolve } from 'node:path'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { runVerify } from '../../lib/verify/cli.mjs'
+
+const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
+
+const issue = (key, updated) => ({
+  key,
+  fields: { summary: key + ' s', status: { name: 'Ready For Validation' }, updated, labels: [] },
+})
+
+// GET /rest/api/3/issue/<KEY>/transitions .transitions for a BCVE defect in Ready For Validation.
+const BCVE_TRANSITIONS = Object.freeze([
+  { id: '31', name: 'Resolve', to: { name: 'Done' } },
+  { id: '41', name: 'Validation In Progress', to: { name: 'Validation In Progress' } },
+  { id: '11', name: 'To Do', to: { name: 'To Do' } },
+  { id: '21', name: 'In Progress', to: { name: 'In Progress' } },
+])
+
+const deps = (over = {}) => {
+  const calls = []
+  const fetched = []
+  return {
+    calls,
+    fetched,
+    env: {},
+    listIssues: async () => [issue('B-2', '2026-11-02T00:00:00.000+0000'), issue('A-1', '2026-11-01T00:00:00.000+0000')],
+    runJira: async (args) => { calls.push(args) },
+    fetchTransitions: async (key) => { fetched.push(key); return BCVE_TRANSITIONS },
+    ...over,
+  }
+}
+
+const RESOLVE_LINE = 'close: jira issue move BCIN-1 Resolve   (transition 31: Resolve -> Done)'
+
+describe('runVerify list', () => {
+  it('prints the oldest-updated defect first', async () => {
+    const res = await runVerify(['list'], deps())
+    expect(res.code).toBe(0)
+    expect(res.stdout.indexOf('A-1')).toBeLessThan(res.stdout.indexOf('B-2'))
+  })
+  it('--json emits summaries', async () => {
+    const res = await runVerify(['list', '--json'], deps())
+    expect(JSON.parse(res.stdout).map((i) => i.key)).toEqual(['A-1', 'B-2'])
+  })
+  it('reports an empty queue', async () => {
+    const res = await runVerify(['list'], deps({ listIssues: async () => [] }))
+    expect(res.code).toBe(0)
+    expect(res.stdout).toMatch(/no defects/i)
+  })
+  it('exits 3 when Jira fails', async () => {
+    const res = await runVerify(['list'], deps({ listIssues: async () => { throw new Error('401') } }))
+    expect(res.code).toBe(3)
+    expect(res.stderr).toContain('401')
+  })
+  it('names the verb and keeps the Jira wording when Jira fails', async () => {
+    const res = await runVerify(['list'], deps({ listIssues: async () => { throw new Error('401') } }))
+    expect(res.stderr).toBe('list failed: Jira error: 401\n')
+  })
+})
+
+describe('runVerify apply', () => {
+  it('without --confirmed prints the plan naming the transition from Jira, touches nothing, exits 4', async () => {
+    const d = deps()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass'], d)
+    expect(res.code).toBe(4)
+    expect(res.stdout).toContain('ai-verify-pass')
+    expect(res.stdout).toContain(RESOLVE_LINE)
+    expect(d.fetched).toEqual(['BCIN-1'])
+    expect(d.calls).toEqual([])
+  })
+  it('--confirmed on pass labels then closes with the transition that leads to Done', async () => {
+    const d = deps()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(0)
+    expect(res.stdout).toContain(RESOLVE_LINE)
+    expect(d.calls).toEqual([
+      ['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-pass', '--no-input'],
+      ['issue', 'move', 'BCIN-1', 'Resolve'],
+    ])
+  })
+  it('DEFECT_VERIFY_CLOSE_TRANSITION overrides the transition by name', async () => {
+    const d = deps({ env: { DEFECT_VERIFY_CLOSE_TRANSITION: 'to do' } })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(0)
+    expect(d.calls[1]).toEqual(['issue', 'move', 'BCIN-1', 'To Do'])
+  })
+  it('the old JIRA_RTT_CLOSE_TRANSITION is ignored', async () => {
+    const d = deps({ env: { JIRA_RTT_CLOSE_TRANSITION: 'Closed' } })
+    await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(d.calls[1]).toEqual(['issue', 'move', 'BCIN-1', 'Resolve'])
+  })
+  it('failed and blocked never fetch transitions', async () => {
+    for (const args of [['--verdict', 'failed'], ['--verdict', 'blocked', '--confirmed']]) {
+      const d = deps({ fetchTransitions: async () => { throw new Error('should not fetch') } })
+      const res = await runVerify(['apply', 'BCIN-1', ...args], d)
+      expect(res.code).not.toBe(3)
+      expect(res.stdout).not.toMatch(/close:/)
+    }
+  })
+  it('no transition to Done exits 3 before any Jira write and lists the transitions', async () => {
+    const d = deps({ fetchTransitions: async () => BCVE_TRANSITIONS.slice(1) })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(3)
+    expect(d.calls).toEqual([])
+    expect(res.stderr).toMatch(/no transition leads to Done/)
+    expect(res.stderr).toContain('To Do -> To Do (11)')
+  })
+  it('an override that matches nothing exits 3 before any Jira write', async () => {
+    const d = deps({ env: { DEFECT_VERIFY_CLOSE_TRANSITION: 'Done' } })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(3)
+    expect(d.calls).toEqual([])
+    expect(res.stderr).toContain('Resolve -> Done (31)')
+  })
+  it('a transitions fetch error exits 3 before any Jira write, with or without --confirmed', async () => {
+    for (const extra of [[], ['--confirmed']]) {
+      const d = deps({ fetchTransitions: async () => { throw new Error('timed out after 50 ms') } })
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', ...extra], d)
+      expect(res.code).toBe(3)
+      expect(res.stderr).toMatch(/timed out after 50 ms/)
+      expect(d.calls).toEqual([])
+    }
+  })
+  it('--confirmed on blocked only labels', async () => {
+    const d = deps()
+    await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed'], d)
+    expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-blocked', '--no-input']])
+  })
+  it('does not close when labelling fails', async () => {
+    const calls = []
+    const d = deps({
+      runJira: async (args) => { calls.push(args); throw new Error('label denied') },
+    })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(3)
+    expect(calls).toHaveLength(1)
+  })
+  it('exits 1 on a bad verdict or missing key', async () => {
+    expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'maybe'], deps())).code).toBe(1)
+    expect((await runVerify(['apply', '--verdict', 'pass'], deps())).code).toBe(1)
+  })
+})
+
+describe('runVerify apply --run-dir', () => {
+  const RUN_DIR = '/main/output/defect-verify/BCIN-1/20261121T0905Z-claude'
+  const traced = (over = {}) => {
+    const traces = []
+    const written = []
+    return deps({
+      traces,
+      written,
+      now: () => new Date('2026-11-21T09:05:30.000Z'),
+      appendTrace: async (runDir, record) => { traces.push({ runDir, record }); return { written: true, errors: [] } },
+      writeJson: (path, value) => { written.push({ path, value }) },
+      ...over,
+    })
+  }
+  const applyJson = (d) => {
+    expect(d.written.map((w) => w.path)).toEqual([`${RUN_DIR}/apply.json`])
+    return d.written[0].value
+  }
+
+  it('writes apply.json with the plan and outcome "planned" when not confirmed', async () => {
+    const d = traced()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(4)
+    expect(applyJson(d)).toEqual({
+      key: 'BCIN-1',
+      verdict: 'pass',
+      plan: [
+        { kind: 'label', args: ['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-pass', '--no-input'] },
+        { kind: 'close', args: ['issue', 'move', 'BCIN-1', 'Resolve'], transition: { id: '31', name: 'Resolve', to: 'Done' } },
+      ],
+      confirmed: false,
+      transition: { id: '31', name: 'Resolve', to: 'Done' },
+      outcome: 'planned',
+      exitCode: 4,
+      at: '2026-11-21T09:05:30.000Z',
+    })
+  })
+  it('writes apply.json with outcome "applied" after a confirmed apply', async () => {
+    const d = traced()
+    await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(applyJson(d)).toMatchObject({ verdict: 'blocked', confirmed: true, transition: null, outcome: 'applied', exitCode: 0 })
+  })
+  it('writes apply.json with outcome "failed" and the error when Jira fails', async () => {
+    const d = traced({ runJira: async () => { throw new Error('label denied') } })
+    await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(applyJson(d)).toMatchObject({ outcome: 'failed', exitCode: 3, error: 'label denied' })
+  })
+  it('writes apply.json with outcome "failed" when no close transition is found', async () => {
+    const d = traced({ fetchTransitions: async () => [] })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(3)
+    expect(applyJson(d)).toMatchObject({ outcome: 'failed', exitCode: 3, plan: null, transition: null })
+    expect(applyJson(d).error).toMatch(/no transition leads to Done/)
+  })
+  it('a failed apply.json write only warns', async () => {
+    const d = traced({ writeJson: () => { throw new Error('read-only fs') } })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'failed', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(4)
+    expect(res.stderr).toMatch(/warning.*apply\.json.*read-only fs/i)
+  })
+  it('a --run-dir outside output/defect-verify writes no apply.json and warns', async () => {
+    const d = traced()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'failed', '--run-dir', '/tmp/elsewhere'], d)
+    expect(res.code).toBe(4)
+    expect(d.written).toEqual([])
+    expect(res.stderr).toMatch(/warning.*apply\.json/i)
+  })
+  it('writes no apply.json without --run-dir', async () => {
+    const d = traced()
+    await runVerify(['apply', 'BCIN-1', '--verdict', 'failed'], d)
+    expect(d.written).toEqual([])
+  })
+
+  it('records apply open before the Jira steps and close after', async () => {
+    const order = []
+    const d = traced()
+    const base = d.appendTrace
+    d.appendTrace = async (r, rec) => { order.push(`trace:${rec.lifecycle}`); return base(r, rec) }
+    d.runJira = async (args) => { order.push(`jira:${args[1]}`) }
+    const res = await runVerify(['apply', '--run-dir', RUN_DIR, 'BCIN-1', '--verdict', 'pass', '--confirmed'], d)
+    expect(res.code).toBe(0)
+    expect(order).toEqual(['trace:open', 'jira:edit', 'jira:move', 'trace:close'])
+    expect(d.traces.map((t) => t.record.stage)).toEqual(['apply', 'apply'])
+    expect(d.traces[0].runDir).toBe(RUN_DIR)
+  })
+  it('records fail and keeps exit 3 when Jira fails', async () => {
+    const d = traced({ runJira: async () => { throw new Error('label denied') } })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(3)
+    expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'fail'])
+    expect(d.traces[1].record.reason).toContain('label denied')
+  })
+  it('records nothing without --confirmed and still exits 4', async () => {
+    const d = traced()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(4)
+    expect(d.traces).toEqual([])
+  })
+  it('a failed recording only warns; apply still succeeds', async () => {
+    const d = traced({ appendTrace: async () => { throw new Error('disk gone') } })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(0)
+    expect(d.calls).toHaveLength(1)
+    expect(res.stderr).toMatch(/warning.*disk gone/i)
+  })
+})
+
+describe('runVerify usage', () => {
+  it('exits 1 on an unknown verb', async () => {
+    expect((await runVerify(['nope'], deps())).code).toBe(1)
+  })
+  it('lists the run verbs in the usage text', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    for (const verb of ['start <KEY>', 'end <RUN_DIR>', 'step <RUN_DIR>', 'report <RUN_DIR> [--json]', '--run-dir']) expect(stderr).toContain(verb)
+  })
+  it('a non-Jira verb that throws exits 1 and names the verb, not Jira', async () => {
+    const res = await runVerify(['migrate'], deps({ mainRoot: () => { throw new Error('no primary checkout') } }))
+    expect(res).toMatchObject({ code: 1, stderr: 'migrate failed: no primary checkout\n' })
+  })
+  it('start with an unusable clock exits 1 and names the verb', async () => {
+    const res = await runVerify(['start', 'BCIN-1'], deps({ mainRoot: () => '/m', now: () => new Date('x') }))
+    expect(res.code).toBe(1)
+    expect(res.stderr).toMatch(/^start failed: invalid now/)
+  })
+  it('the usage text documents exit 2 for a migrate conflict or copy error', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toMatch(/Exit: 0 ok, 1 usage\/config, 2 migrate conflict or copy error, 3 Jira failure/)
+  })
+  it('routes report to the report verb', async () => {
+    const res = await runVerify(['report', '/tmp/not-a-run'], deps())
+    expect(res.code).toBe(1)
+    expect(res.stderr).toMatch(/report needs an existing RUN_DIR/)
+  })
+})
+
+describe('verify.mjs entry', () => {
+  it('apply without --confirmed exits 4 and prints the plan', () => {
+    const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'apply', 'BCIN-1', '--verdict', 'failed'], {
+      cwd: SKILL_ROOT,
+      encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS,
+    })
+    expect(r.status).toBe(4)
+    expect(r.stdout).toContain('ai-verify-failed')
+  })
+})

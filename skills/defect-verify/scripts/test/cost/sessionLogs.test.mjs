@@ -1,0 +1,103 @@
+// Integration tests for the session-log reader against real temp folders.
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { loadSessionUsage } from '../../lib/cost/sessionLogs.mjs'
+
+// Numbers-only lines in the real Claude Code shape.
+const assistant = (ts, mid, output, model = 'claude-opus-5-5') => JSON.stringify({
+  type: 'assistant', timestamp: ts, requestId: `req_${mid}`,
+  message: { id: `msg_${mid}`, model, usage: { input_tokens: 2, output_tokens: output, cache_read_input_tokens: 100, cache_creation_input_tokens: 10 } },
+})
+const user = (text) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } })
+
+let tmp
+let runDir
+let projects
+beforeEach(() => {
+  tmp = realpathSync(mkdtempSync(join(tmpdir(), 'dv-sessionlogs-')))
+  runDir = join(tmp, 'main', 'output', 'defect-verify', 'BCVE-1', '20261121T1000Z-claude')
+  projects = join(tmp, 'projects')
+  mkdirSync(join(runDir, 'receipts'), { recursive: true })
+  mkdirSync(projects)
+})
+afterEach(() => rmSync(tmp, { recursive: true, force: true }))
+
+const stamp = (runtime, sessionId, startedAt = '2026-11-21T10:00:00Z') => writeFileSync(
+  join(runDir, 'receipts', `session-${runtime}-${sessionId}.json`),
+  JSON.stringify({ schema: 1, skill: 'defect-verify', runtime, sessionId, startedAt, endedAt: null }),
+)
+const writeLines = (path, lines) => {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, lines.join('\n') + '\n')
+}
+const load = () => loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: projects } })
+
+describe('loadSessionUsage for a Claude session', () => {
+  it('reads the main log and the subagent logs of the stamped session', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('hi'), assistant('2026-11-21T10:00:30.000Z', 'a', 853)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [
+      user(`RUN_DIR=${runDir}`), assistant('2026-11-21T10:01:30.000Z', 'b', 7),
+    ])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-y.jsonl'), [
+      user('RUN_DIR=/m/output/defect-verify/BCVE-2/20261121T0900Z-claude'), assistant('2026-11-21T10:01:40.000Z', 'c', 9),
+    ])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'notes.txt'), ['ignored'])
+    const res = load()
+    expect(res).toMatchObject({ runtime: 'claude', sessionId: 'sess-1' })
+    expect(res.main.measured).toBe(true)
+    expect(res.main.usage.map((u) => u.output)).toEqual([853])
+    const byOutput = Object.fromEntries(res.subagents.map((s) => [s.usage[0].output, s]))
+    expect(byOutput[7]).toMatchObject({ namesThisRun: true, namesOtherRun: false })
+    expect(byOutput[9]).toMatchObject({ namesThisRun: false, namesOtherRun: true })
+    expect(res.subagents).toHaveLength(2)
+  })
+
+  it('keeps no message text', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET PROMPT'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    expect(JSON.stringify(load())).not.toContain('SECRET')
+  })
+
+  it('no log for the session -> not measured with a reason', () => {
+    stamp('claude', 'sess-1')
+    const res = load()
+    expect(res.main).toEqual({ measured: false, reason: 'no Claude session log found for session sess-1' })
+    expect(res.subagents).toEqual([])
+  })
+
+  it('a missing projects dir is not measured, not an error', () => {
+    stamp('claude', 'sess-1')
+    const res = loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: join(tmp, 'nope') } })
+    expect(res.main.measured).toBe(false)
+  })
+
+  it('picks the most recently started stamp when there are several', () => {
+    stamp('claude', 'old', '2026-11-21T09:00:00Z')
+    stamp('claude', 'new', '2026-11-21T10:00:00Z')
+    expect(load().sessionId).toBe('new')
+  })
+})
+
+describe('loadSessionUsage for other runtimes', () => {
+  it('codex -> not measured with the runtime in the reason', () => {
+    stamp('codex', 'thread-1')
+    const res = load()
+    expect(res).toMatchObject({ runtime: 'codex', sessionId: 'thread-1', subagents: [] })
+    expect(res.main).toEqual({ measured: false, reason: 'codex session: no token log reader for this runtime' })
+  })
+
+  it('no stamp -> not measured', () => {
+    const res = load()
+    expect(res).toMatchObject({ runtime: 'unknown', sessionId: null, subagents: [] })
+    expect(res.main).toEqual({ measured: false, reason: 'no session stamp in receipts/' })
+  })
+
+  it('an unsafe session id is not used as a path', () => {
+    stamp('claude', 'ok')
+    writeFileSync(join(runDir, 'receipts', 'session-claude-ok.json'), JSON.stringify({ runtime: 'claude', sessionId: '../x', startedAt: '2026-11-21T10:00:00Z' }))
+    expect(load().main).toMatchObject({ measured: false })
+  })
+})

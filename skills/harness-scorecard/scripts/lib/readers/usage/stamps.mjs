@@ -1,9 +1,9 @@
 // Session stamps under the primary checkout's output/ (SPEC-stage-2-receipts §4.1).
-// `parseStamp` is pure; `readStamps` walks the skill folders (the four skills, plus rtt-verify:
-// strategy-test sessions stamp output/rtt-verify/<KEY>/<run>/receipts/, SPEC-unit-details §2.3, plus
+// `parseStamp` is pure; `readStamps` walks the skill folders (the four skills, plus defect-verify:
+// strategy-test sessions stamp output/defect-verify/<KEY>/<run>/receipts/, SPEC-unit-details §2.3, plus
 // automation-review/<profile>/<run>/receipts/ with skill automation-review or automation-review-hand)
 // (bounded depth, no symlinks) and reads each `receipts/session-*.json` (and a bot's
-// `receipts/evidence.json`, evidence.mjs, except under rtt-verify where the bots are retired)
+// `receipts/evidence.json`, evidence.mjs, except under defect-verify where the bots are retired)
 // through the size-capped candidate reader.
 // Only plain values pass: a runtime or session id outside [A-Za-z0-9._-]{1,128}, or a time that is
 // not strict ISO-8601 UTC (e.g. 2026-10-27T03:00:00.000Z), quarantines the whole stamp as
@@ -15,11 +15,19 @@ import { readCandidate } from '../grok/files.mjs'
 import { EVIDENCE_FILE, evidenceDetail, evidenceStamp } from './evidence.mjs'
 import { isIsoUtc, isSafeSessionId } from './values.mjs'
 
-export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run', 'rtt-verify'])
+export const STAMP_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-plan', 'qa-test-run', 'defect-verify'])
 // Output folders whose stamps carry another skill name too: an automation-review run folder is
-// stamped by its review stage and by its hand stage (T21).
-const FOLDER_SKILLS = Object.freeze({ 'automation-review': Object.freeze(['automation-review', 'automation-review-hand']) })
-const STAMP_FOLDERS = Object.freeze([...STAMP_SKILLS, ...Object.keys(FOLDER_SKILLS)])
+// stamped by its review stage and by its hand stage (T21); a defect-verify run folder migrated from the
+// old rtt-verify folder keeps stamps that still say "skill": "rtt-verify" (the migration moves files only).
+const FOLDER_SKILLS = Object.freeze({
+  'automation-review': Object.freeze(['automation-review', 'automation-review-hand']),
+  'defect-verify': Object.freeze(['defect-verify', 'rtt-verify']),
+})
+const STAMP_FOLDERS = Object.freeze([...new Set([...STAMP_SKILLS, ...Object.keys(FOLDER_SKILLS)])])
+// A skill name written before its rename → the current name, so every reader sees one skill per run.
+// Exported for the ledger consumers: session rows stored before the rename keep the old name.
+export const RENAMED_SKILLS = Object.freeze({ 'rtt-verify': 'defect-verify' })
+export const currentSkill = (skill) => RENAMED_SKILLS[skill] ?? skill
 const skillsOfFolder = (folder) => FOLDER_SKILLS[folder] ?? [folder]
 const SCHEMA = 1
 const MAX_DEPTH = 6
@@ -69,9 +77,13 @@ export const parseStamp = ({ rel, text }) => {
   const isEvidence = parts.at(-1) === EVIDENCE_FILE
   const detail = isEvidence ? commonDetail(parsed.value, parts[0]) ?? evidenceDetail(parsed.value) : invalidDetail(parsed.value, parts[0])
   if (detail) return { quarantine: { ref: rel, reason: 'STAMP_INVALID', detail } }
-  if (isEvidence) return { stamp: evidenceStamp(parsed.value, parts.slice(0, -2).join('/')) }
+  const runDir = parts.slice(0, -2).join('/')
+  if (isEvidence) {
+    const evidence = evidenceStamp(parsed.value, runDir)
+    return { stamp: { ...evidence, skill: currentSkill(evidence.skill) } }
+  }
   const { skill, runtime, sessionId, startedAt = null, endedAt = null } = parsed.value
-  return { stamp: { skill, runtime, sessionId: sessionId ?? null, startedAt, endedAt, runDir: parts.slice(0, -2).join('/') } }
+  return { stamp: { skill: currentSkill(skill), runtime, sessionId: sessionId ?? null, startedAt, endedAt, runDir } }
 }
 
 const entriesOf = (dir) => {
@@ -83,8 +95,8 @@ const entriesOf = (dir) => {
 }
 
 // A bot's evidence.json is a fallback: a real session stamp in the same folder wins (spec §3).
-// Under rtt-verify only session stamps count (SPEC-unit-details §2.3).
-const STAMPS_ONLY = new Set(['rtt-verify'])
+// Under defect-verify only session stamps count (SPEC-unit-details §2.3).
+const STAMPS_ONLY = new Set(['defect-verify'])
 const stampFilesIn = (entries, segments) => {
   if (segments.at(-1) !== 'receipts') return []
   const files = entries.filter((e) => e.isFile() && !e.isSymbolicLink() && STAMP_FILE.test(e.name)).map((e) => e.name)

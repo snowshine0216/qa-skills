@@ -1,0 +1,37 @@
+// Pure helpers for the defect-verify Ready For Validation queue.
+
+export const QUEUE_JQL =
+  'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC'
+
+const ORDER_BY = /\s+order\s+by\s+/i
+
+// search-jira.sh wraps the JQL in a project scope, so ORDER BY must be split
+// off first and applied in code (see sortByUpdatedAsc).
+export const splitOrderBy = (jql) => {
+  const m = ORDER_BY.exec(jql)
+  if (!m) return { where: jql.trim(), orderBy: '' }
+  return {
+    where: jql.slice(0, m.index).trim(),
+    orderBy: jql.slice(m.index + m[0].length).trim(),
+  }
+}
+
+const updatedMs = (issue) => Date.parse(issue.fields?.updated ?? '') || 0
+
+export const sortByUpdatedAsc = (issues) =>
+  [...issues].sort((a, b) => updatedMs(a) - updatedMs(b))
+
+const VERIFY_LABEL = /^ai-verify-/
+
+export const summarizeIssue = (issue) => {
+  const labels = issue.fields?.labels ?? []
+  return {
+    key: issue.key,
+    summary: issue.fields?.summary ?? '',
+    status: issue.fields?.status?.name ?? '',
+    priority: issue.fields?.priority?.name ?? '',
+    updated: issue.fields?.updated ?? '',
+    labels,
+    priorVerify: labels.filter((l) => VERIFY_LABEL.test(l)),
+  }
+}

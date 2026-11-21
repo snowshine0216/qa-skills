@@ -24,7 +24,7 @@ export const SECTIONS = Object.freeze({
     { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
   ],
   'rtt-verify': [
-    { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/rtt-verify)', ids: ['verify.precision', 'verify.fallback', 'verify.coverage'] },
+    { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/defect-verify)', ids: ['verify.precision', 'verify.fallback', 'verify.coverage'] },
   ],
   'new-feature-test': [
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },

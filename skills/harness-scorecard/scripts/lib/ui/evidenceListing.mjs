@@ -79,7 +79,7 @@ const byName = (a, b) => a.localeCompare(b, 'en', { numeric: true })
 // Dirents never follow symlinks: a symlinked file or folder is neither isFile() nor isDirectory().
 const direntsOf = (abs) => { try { return readdirSync(abs, { withFileTypes: true }).filter((e) => SAFE_NAME.test(e.name)) } catch { return [] } }
 
-// The folder reader for one root (output/qa-test-run, output/qa-test-plan or output/rtt-verify): a folder whose real
+// The folder reader for one root (output/qa-test-run, output/qa-test-plan or output/defect-verify): a folder whose real
 // path is outside the root's real path reads as empty, so a symlinked folder is never followed out.
 export const folderReader = (rootAbs) => {
   const rootReal = realOr(rootAbs)

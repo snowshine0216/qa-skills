@@ -1,0 +1,92 @@
+// Claude Code session-log readers — PURE (lines in, numbers out).
+//
+// Keeps only timestamps, model ids and token counts. Message text is never
+// returned. One API response is written on several lines (one per content
+// block) with the same message.id and requestId and identical usage, so it is
+// counted once, at its first line's timestamp.
+
+const SYNTHETIC_MODEL = '<synthetic>'
+
+function parseLine(line) {
+  try {
+    return JSON.parse(line)
+  } catch {
+    return null
+  }
+}
+
+const count = (value) => (Number.isFinite(value) ? value : 0)
+
+function isObject(value) {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function usageEntryOf(record) {
+  if (record?.type !== 'assistant' || !isObject(record.message?.usage)) return null
+  const { model, usage } = record.message
+  if (typeof model !== 'string' || model === SYNTHETIC_MODEL) return null
+  const entry = {
+    ts: record.timestamp,
+    model,
+    input: count(usage.input_tokens),
+    output: count(usage.output_tokens),
+    cacheRead: count(usage.cache_read_input_tokens),
+    cacheCreation: count(usage.cache_creation_input_tokens),
+  }
+  const total = entry.input + entry.output + entry.cacheRead + entry.cacheCreation
+  return total > 0 ? entry : null
+}
+
+function responseKey(record) {
+  const id = record.message?.id
+  return typeof id === 'string' && id ? `${id}|${record.requestId ?? ''}` : null
+}
+
+function keyedEntryOf(line) {
+  const record = parseLine(line)
+  const entry = usageEntryOf(record)
+  return entry ? { entry, key: responseKey(record) } : null
+}
+
+export function parseAssistantUsage(lines) {
+  const seen = new Set() // local to this call: first line of each response wins
+  return lines
+    .map(keyedEntryOf)
+    .filter((keyed) => {
+      if (!keyed) return false
+      if (!keyed.key) return true
+      if (seen.has(keyed.key)) return false
+      seen.add(keyed.key)
+      return true
+    })
+    .map(({ entry }) => entry)
+}
+
+function textOf(content) {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content.map((part) => (typeof part?.text === 'string' ? part.text : '')).join('\n')
+}
+
+function firstUserMessage(lines) {
+  for (const line of lines) {
+    const record = parseLine(line)
+    if (record?.type === 'user') return record
+  }
+  return null
+}
+
+export function namesRunDir(lines, runDir) {
+  if (typeof runDir !== 'string' || !runDir) return false
+  const first = firstUserMessage(lines)
+  return Boolean(first) && textOf(first.message?.content).includes(runDir)
+}
+
+// Any defect-verify run folder: output/defect-verify/<KEY>/<run>.
+const ANY_RUN_DIR = /output\/defect-verify\/[A-Z][A-Z0-9]+-\d+\/[^\s/'"`]+/
+
+// True when the first user message names some run folder (this one or another).
+export function namesAnyRunDir(lines) {
+  const first = firstUserMessage(lines)
+  return Boolean(first) && ANY_RUN_DIR.test(textOf(first.message?.content))
+}

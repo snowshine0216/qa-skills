@@ -7,7 +7,7 @@ import { sourceOfKind } from './families.mjs'
 // run rows a session can pay for when their source (grok, fixjobs, skills) was not read. They are
 // joined again and written back (an unchanged digest is a no-op). Their old usage facts are
 // dropped first, so the join recomputes them from the current sessions. Verify rows come from Jira
-// and an rtt-verify session pays for them, so they are carried when Jira was not read (or failed).
+// and a defect-verify session pays for them, so they are carried when Jira was not read (or failed).
 const RUN_LANES = ['fix', 'author-pr', 'plan-scenario', 'run-finding', 'pipeline-tc']
 const RUN_SOURCES = ['grok', 'fixjobs', 'skills']
 

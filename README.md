@@ -49,7 +49,7 @@ QA skills are available immediately after checkout:
 | `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
-| `ready-defects` | Human-invoked: verify your Ready For Validation defects (fix in env, browser check) and, once you approve, comment, label and close |
+| `defect-verify` | Human-invoked: verify your Ready For Validation defects (fix in env, browser check), record each step's time, tokens and cost, and, once you approve, comment, label and close |
 | `automation-review` | Review a Jenkins view's failed WDIO jobs into a report, hand-check, and queue owner-approved Jira / fix actions |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
 | `jira-cli` | Jira command-line wrapper |
@@ -97,7 +97,7 @@ node lib/qa-plans/cli.mjs validate-run <run-directory>
 
 ## Verify Ready For Validation defects
 
-`/ready-defects` is human-invoked only. It lists your Ready For Validation defects (assignee or reporter, oldest update first), then for the one you pick it:
+`/defect-verify` is human-invoked only. It lists your Ready For Validation defects (assignee or reporter, oldest update first), then for the one you pick it:
 
 1. proves the fix is in the test env with `build-inclusion`;
 2. confirms it in the browser with `strategy-test`, using a case list you approve;
@@ -105,13 +105,18 @@ node lib/qa-plans/cli.mjs validate-run <run-directory>
    `ai-verify-pass` (and closes it), `ai-verify-failed`, or `ai-verify-blocked` (both stay open).
 
 ```bash
-bash skills/ready-defects/scripts/run.sh list
-bash skills/ready-defects/scripts/run.sh apply BCIN-1 --verdict pass            # prints the plan, writes nothing
-bash skills/ready-defects/scripts/run.sh apply BCIN-1 --verdict pass --confirmed # after you approve
+bash skills/defect-verify/scripts/run.sh list
+bash skills/defect-verify/scripts/run.sh start BCIN-1                             # RUN_DIR under <main checkout>/output/defect-verify/
+bash skills/defect-verify/scripts/run.sh step "$RUN_DIR" read-ticket open        # …close --status ok; one pair per step
+bash skills/defect-verify/scripts/run.sh apply BCIN-1 --verdict pass --run-dir "$RUN_DIR"             # prints the plan, writes nothing
+bash skills/defect-verify/scripts/run.sh apply BCIN-1 --verdict pass --run-dir "$RUN_DIR" --confirmed # after you approve
+bash skills/defect-verify/scripts/run.sh end "$RUN_DIR"                           # end stamp + cost_report.md
 ```
 
-Set `JIRA_RTT_CLOSE_TRANSITION` if your workflow's close transition is not `Done`. See
-[`skills/ready-defects/SKILL.md`](skills/ready-defects/SKILL.md).
+Every run writes to the main checkout's `output/defect-verify/<KEY>/<run>/` (evidence, trace, and
+`cost_report.md` with per-step time, tokens and USD). A pass closes the ticket with the transition that
+leads to Done; set `DEFECT_VERIFY_CLOSE_TRANSITION` to force a name. See
+[`skills/defect-verify/SKILL.md`](skills/defect-verify/SKILL.md).
 
 ## Mobile app testing (iOS Simulator and Android emulator)
 

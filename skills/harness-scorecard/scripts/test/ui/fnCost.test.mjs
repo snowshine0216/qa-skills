@@ -4,7 +4,7 @@ import { sessionsBlock } from '../../../ui/js/render/fnCost.js'
 
 const member = (patch = {}) => ({
   rowId: 'session-usage:claude:df5ecbea', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.302Z',
-  skills: ['rtt-verify'], runs: ['rtt-verify/BCED-8036/20261118T0604Z-claude'], keys: ['BCED-8036', 'BCVE-11686'],
+  skills: ['defect-verify'], runs: ['defect-verify/BCED-8036/20261118T0604Z-claude'], keys: ['BCED-8036', 'BCVE-11686'],
   model: 'claude-opus-5-5', costUsd: 14.47, activeMs: 3580870, costNote: null, timeNote: null, ...patch,
 })
 
@@ -14,7 +14,7 @@ describe('sessionsBlock', () => {
     expect(html).toContain('<details class="cost-sessions">')
     expect(html).toContain('Sessions behind this (1)')
     expect(html).toContain('2026-11-18 06:04 UTC')
-    expect(html).toContain('rtt-verify')
+    expect(html).toContain('defect-verify')
     expect(html).toContain('BCED-8036')
     expect(html).toContain('$14.47')
     expect(html).toContain('claude-opus-5-5')
