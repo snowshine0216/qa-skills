@@ -15,7 +15,7 @@ import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { handActionApproved } from './approvals.mjs'
 import { stepsWithValues, valueLines } from './stepValues.mjs'
-import { startLine, unresolvedBlock, usesSetup } from './unresolved.mjs'
+import { metBySetup, startLine, unresolvedBlock, usesSetup } from './unresolved.mjs'
 
 export const HAND_AGENT = 'automation-review-hand'
 export const HAND_DIR = 'hand'
@@ -72,8 +72,13 @@ const setupLines = (group, runDir) => {
     `Setup: ${call}; open the openUrl it prints.`,
     'Each attempt runs its own setup first (a fresh object, as the script does per run).',
     ...(group.packet.cleanup?.length > 0 ? [`Cleanup: after each attempt, ${call} --cleanup (a cleanup failure is a note, not a verdict change).`] : []),
+    ...metBySetup(group.kase, group.packet).map(metLine),
   ]
 }
+
+// A judge step marker the setup step meets: say where the id comes from (coordinator decision, 2026-11-21).
+const metLine = ({ field, missing }) =>
+  `${field[0].toUpperCase()}${field.slice(1)} names the custom app the setup creates (${missing}): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.`
 
 // Owner decision B: an unresolved open URL names the best known start; each unresolved input gets its block.
 const openLines = (group, runDir) => {

@@ -403,6 +403,13 @@ Two resolver gaps found in the 2026-11-20 runs, closed with their general shape 
   REST setup provides it, and `UNRESOLVED —` markers in the judge's steps) and the BLOCK only from an unresolved account,
   so project and object never warned or blocked; with the open URL resolved these checks go out without a warning. The
   hand agent text says such a check works on the Library home itself.
+- **Step markers a setup step meets (coordinator decision, 2026-11-21):** a judge step marker (`UNRESOLVED — need …`)
+  counts as met, not as an unresolved input, when the check runs a REST setup step whose recipe creates the object it
+  names (`hand/unresolved.mjs` `metBySetup`; `custom-app.create`: markers mentioning a custom app, customAppId, an app
+  id or a config id). The task then says, per met step: `Step <n> names the custom app the setup creates (<marker>):
+  its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.` Any other marker still
+  warns. Live: TC78888 (`need customAppIdLibraryHomeDisableFavorite GUID`) and TC89557_01 (`need customAppId value`)
+  no longer warn.
 
 ### Evidence on disk
 

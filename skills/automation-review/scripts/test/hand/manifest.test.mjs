@@ -213,4 +213,15 @@ describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shap
     expect(m.requests[0].setup).toBe(paths().setup)
     expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: WHEN, approvals: [] }).requests[0].setup).toBeUndefined()
   })
+
+  // Coordinator decision (2026-11-21): a judge step marker the setup step meets is no UNRESOLVED block;
+  // the task says the id is in the openUrl hand-setup prints.
+  it('a step marker naming the created custom app id: no UNRESOLVED block, the task says where the id comes from', () => {
+    const steps = ['Open x as {{login}}', '1. Create the custom app; UNRESOLVED — need customAppIdLibraryHomeDisableFavorite GUID', '2. Expect total 42']
+    const grp = groupOf(setupItem({ tcId: 'TC78888', p: prose({ steps }) }))
+    expect(grp.warnings).toEqual([])
+    const t = handTask({ group: grp, runDir: RUN_DIR, repeats: 3, when: WHEN })
+    expect(t).not.toContain('UNRESOLVED step 1')
+    expect(t.split('\n')).toContain('Step 1 names the custom app the setup creates (need customAppIdLibraryHomeDisableFavorite GUID): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.')
+  })
 })
