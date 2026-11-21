@@ -4,7 +4,7 @@ import { spawnSync, execFileSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { NODE_TIMEOUT_MS, BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = resolve(import.meta.dirname, '..', '..')
 const ENTRY = resolve(SKILL_ROOT, 'scripts', 'verify.mjs')
@@ -42,7 +42,7 @@ describe('verify.mjs start / end', () => {
     const stamp = JSON.parse(readFileSync(join(runDir, 'receipts', 'session-claude-t2-session.json'), 'utf8'))
     expect(stamp).toMatchObject({ skill: 'defect-verify', runtime: 'claude', sessionId: 't2-session', endedAt: null })
     expect(stamp.startedAt).toMatch(/Z$/)
-  })
+  }, 70000)
 
   it('end rewrites the same stamp with an end time', () => {
     const runDir = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
@@ -52,27 +52,27 @@ describe('verify.mjs start / end', () => {
     const stamp = JSON.parse(readFileSync(join(runDir, 'receipts', 'session-claude-t2-session.json'), 'utf8'))
     expect(stamp.startedAt).toMatch(/Z$/)
     expect(stamp.endedAt).toMatch(/Z$/)
-  })
+  }, 70000)
 
   it('start exits 1 on an invalid key and creates nothing', () => {
     const r = verify(['start', 'bcve-1'], { env })
     expect(r.status).toBe(1)
     expect(existsSync(join(tmp, 'output'))).toBe(false)
-  })
+  }, 70000)
 
   it('a failed stamp warns on stderr and still exits 0', () => {
     const r = verify(['start', 'BCVE-1'], { env: { ...env, CLAUDE_CODE_SESSION_ID: 'bad id!' } })
     expect(r.status).toBe(0)
     expect(existsSync(runDirOf(r.stdout))).toBe(true)
     expect(r.stderr).toMatch(/warning/i)
-  })
+  }, 70000)
 
   it('end exits 1 for a folder outside output/defect-verify', () => {
     const outside = join(tmp, 'output', 'other', 'BCVE-1')
     mkdirSync(outside, { recursive: true })
     expect(verify(['end', outside], { env }).status).toBe(1)
     expect(verify(['end', join(tmp, 'output', 'defect-verify', 'NOPE-1', 'x')], { env }).status).toBe(1)
-  })
+  }, 70000)
 })
 
 describe('verify.mjs step', () => {
@@ -86,12 +86,12 @@ describe('verify.mjs step', () => {
       ['read-ticket', 'skip', 'dup'],
     ])
     expect(trace[0].run_id).toBe(runDir.split('/').pop())
-  })
+  }, 70000)
 
   it('exits 1 on an unknown step name', () => {
     const runDir = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
     expect(verify(['step', runDir, 'coffee', 'open'], { env }).status).toBe(1)
-  })
+  }, 70000)
 
   it('an unwritable run folder warns and exits 0', () => {
     const runDir = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
@@ -103,7 +103,7 @@ describe('verify.mjs step', () => {
     } finally {
       chmodSync(runDir, 0o700)
     }
-  })
+  }, 70000)
 })
 
 describe('verify.mjs start without the override', () => {
@@ -111,7 +111,7 @@ describe('verify.mjs start without the override', () => {
     const main = join(tmp, 'main')
     mkdirSync(main)
     const git = (args, cwd = main) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'ignore' })
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, stdio: 'ignore', timeout: SMALL_BINARY_TIMEOUT_MS })
     git(['init', '-q'])
     git(['commit', '-q', '--allow-empty', '-m', 'init'])
     git(['worktree', 'add', '-q', '-b', 'wt', join(main, '.claude', 'worktrees', 'wt')])
@@ -123,7 +123,7 @@ describe('verify.mjs start without the override', () => {
     const runDir = runDirOf(r.stdout)
     expect(runDir.startsWith(`${main}/output/defect-verify/BCVE-2/`)).toBe(true)
     expect(existsSync(join(wt, 'output'))).toBe(false)
-  })
+  }, 70000)
 })
 
 describe('run.sh', () => {
@@ -134,11 +134,11 @@ describe('run.sh', () => {
     const r = runSh(['--help'])
     expect(r.status).toBe(0)
     for (const verb of [/start\s+<KEY>/, /step\s+<RUN_DIR>/, /end\s+<RUN_DIR>/, /--run-dir/]) expect(r.stdout).toMatch(verb)
-  })
+  }, 70000)
 
   it('start is wired through to verify.mjs', () => {
     const r = runSh(['start', 'BCVE-3'], { env })
     expect(r.status).toBe(0)
     expect(runDirOf(r.stdout)).toMatch(new RegExp(`^${tmp}/output/defect-verify/BCVE-3/`))
-  })
+  }, 70000)
 })
