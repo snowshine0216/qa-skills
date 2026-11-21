@@ -107,3 +107,57 @@ describe('resolveObjects never guesses a GUID', () => {
     expect(out.object.guid.unresolved).toBe('need an open/edit helper call or a constant shaped { id, name, project } in the it block for [TC1]')
   })
 })
+
+// TC97485_18 shape (reportUndoRedo, 2026-11-21): the it block opens nothing; its beforeEach does.
+const H = 'tests/wdio/specs/regression/h.spec.js'
+const OTHER = "const other = { id: '99DCD77DDE4C75E5E82C14B55C2998A5', name: 'Other', project: reportConstants.tutorialProject };\n"
+const hookSpec = (itBody, describeHead = '') => buildProgram({
+  files: {
+    ...fixtureFiles(),
+    [H]: "import * as reportConstants from '../../constants/report.js';\ndescribe('d', () => {\n" + describeHead +
+      '  beforeAll(async () => { await loginPage.login(reportConstants.reportUser); });\n' +
+      '  beforeEach(async () => {\n' +
+      '    await libraryPage.editReportByUrl({ projectId: reportConstants.tutorialProject.id, dossierId: reportConstants.UIReportProductWithPageBy.id });\n' +
+      '    await reportToolbar.switchToDesignMode();\n' +
+      '  });\n' +
+      `  it('[TC1] t', async () => {\n${itBody}\n  });\n});\n`,
+  },
+  sha8: SHA8,
+  specRoot: SPEC_ROOT,
+})
+
+describe('resolveObjects: an open call in a before hook', () => {
+  it('the beforeEach open helper call gives the project and object, and the open records its hook', () => {
+    const out = objectsOf(H, 'TC1', hookSpec('    await reportTOC.switchToFormatPanel();'))
+    expect(out.object).toEqual({
+      guid: { value: '3BD964B01F4D3233EA24C095FC4B4EB1', source: 'constant:report.UIReportProductWithPageBy.id' },
+      name: { value: 'r01-UI.products sales with page by', source: 'constant:report.UIReportProductWithPageBy.name' },
+    })
+    expect(out.project.guid).toEqual({ value: 'B7CA92F04B9FAE8D941C3E9B7E0CD754', source: 'constant:report.tutorialProject.id' })
+    expect(out.open).toMatchObject({ method: 'editReportByUrl', line: 5, hook: { line: 4 } })
+  })
+
+  it('an open helper call in the it block wins over the hook', () => {
+    const out = objectsOf(H, 'TC1', hookSpec('    await libraryPage.openReportByUrl({ projectId: other.project.id, documentId: other.id });', OTHER))
+    expect(out.object.guid).toEqual({ value: '99DCD77DDE4C75E5E82C14B55C2998A5', source: `spec:${H}@${SHA8}:L3` })
+    expect(out.open).toMatchObject({ method: 'openReportByUrl', line: 10 })
+    expect(out.open.hook).toBeUndefined()
+  })
+
+  it('the hook open call wins over a constant the it block only references', () => {
+    const out = objectsOf(H, 'TC1', hookSpec('    await dossierCreator.selectTemplate(other.name);', OTHER))
+    expect(out.object.guid).toEqual({ value: '3BD964B01F4D3233EA24C095FC4B4EB1', source: 'constant:report.UIReportProductWithPageBy.id' })
+    expect(out.open).toMatchObject({ method: 'editReportByUrl', hook: { line: 5 } })
+  })
+
+  it('the innermost describe hook wins, evaluated in its own scope', () => {
+    const inner = "  describe('inner', () => {\n    const mine = other;\n    beforeEach(async () => { await libraryPage.openReportByUrl({ projectId: mine.project.id, documentId: mine.id }); });\n  });\n"
+    const text = "import * as reportConstants from '../../constants/report.js';\ndescribe('d', () => {\n" + OTHER +
+      "  beforeEach(async () => { await libraryPage.editReportByUrl({ projectId: reportConstants.tutorialProject.id, dossierId: reportConstants.UIReportProductWithPageBy.id }); });\n" +
+      inner.replace('  });\n', "    it('[TC1] t', async () => { await reportTOC.switchToFormatPanel(); });\n  });\n") + '});\n'
+    const prog = buildProgram({ files: { ...fixtureFiles(), [H]: text }, sha8: SHA8, specRoot: SPEC_ROOT })
+    const out = objectsOf(H, 'TC1', prog)
+    expect(out.object.guid.value).toBe('99DCD77DDE4C75E5E82C14B55C2998A5')
+    expect(out.open).toMatchObject({ method: 'openReportByUrl', line: 7, hook: { line: 7 } })
+  })
+})

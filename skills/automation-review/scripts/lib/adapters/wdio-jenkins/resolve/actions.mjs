@@ -1,5 +1,7 @@
 // Actions and expected of a TC: the it block's statement sequence as calls with their
 // literal arguments, and its expect/since lines. Extraction only; the judge writes steps. Pure.
+// When the object is opened in a before hook (objects.mjs `open.hook`), the hand check opens it
+// there, so that hook's action calls from the open call onward (never a login) lead the list.
 import { resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { chainRoot, compact, neutralize, propName, sourceText, titleText } from './ast.mjs'
 
@@ -78,12 +80,22 @@ const visualText = (text, call) => {
 const capLines = (lines, max) =>
   lines.reduce((acc, line) => (acc.length + line.length + 1 > max ? acc : acc ? `${acc}\n${line}` : line), '')
 
-/** @returns {{ actions: Field<string[]>, expected: Field<string> }} */
-export const resolveActions = (ctx) => {
+// The hook's action calls from the open call (or the local-function call that leads to it) onward.
+const hookCalls = (open) => {
+  if (!open?.hook) return []
+  const from = (open.via?.call ?? open.call).loc.start.line
+  return actionCalls(open.hook.body).filter((c) => c.loc.start.line >= from && propName(c.callee) !== 'login')
+}
+
+/**
+ * @param {{ open?: object }} [options] open = the open found (resolveObjects); only a hook open adds actions.
+ * @returns {{ actions: Field<string[]>, expected: Field<string> }}
+ */
+export const resolveActions = (ctx, { open } = {}) => {
   if (ctx.reason) return { actions: unresolved(ctx.reason), expected: unresolved(ctx.reason) }
   const { text } = ctx.module
   const calls = callsOf(ctx.it.body)
-  const actions = actionCalls(ctx.it.body).map((c) => actionText(text, c))
+  const actions = [...hookCalls(open), ...actionCalls(ctx.it.body)].slice(0, MAX_ACTIONS).map((c) => actionText(text, c))
   const expected = calls.filter((c) => isAssertion(c) || isVisual(c)).map((c) => (isVisual(c) ? visualText(text, c) : expectedText(text, c)))
   const source = ctx.source(ctx.it.line)
   return {

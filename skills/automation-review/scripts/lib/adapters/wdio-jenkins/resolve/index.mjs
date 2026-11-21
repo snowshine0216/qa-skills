@@ -58,7 +58,7 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
   const ctx = caseContext(program, path, tcId)
   const account = resolveAccount(ctx, { ciUser: env.ciUser })
   const found = resolveObjects(ctx)
-  const { project, object, openUrl } = openPath({ ctx, env, found })
+  const { project, object, openUrl, open } = openPath({ ctx, env, found })
   const refs = ctx.reason ? { itBlock: null, helpers: [] } : specRefs({ program, specSources, specPath: path, ctx, frames })
   return {
     user: account.user,
@@ -66,7 +66,7 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
     project,
     object,
     openUrl,
-    ...resolveActions(ctx),
+    ...resolveActions(ctx, { open }),
     ...resolveStepValues(ctx),
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,

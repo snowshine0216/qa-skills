@@ -1,5 +1,6 @@
 // Project and object of a TC: the first open/edit/create helper call in its it block (directly or
-// through a local function it calls: helperCall.mjs), arguments followed to constants; else the
+// through a local function it calls: helperCall.mjs), else the first one in its before hooks
+// (innermost describe first; the open records the hook), arguments followed to constants; else the
 // first constant shaped { id, name, project } it references (a candidate only). Names come from
 // the constant beside the GUID, or a project table. Pure.
 import { GUID_PATTERN, resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
@@ -98,8 +99,13 @@ const fromCall = (ctx, helper) => {
   return { ...pair(program, p.val, p.expr, o.val, o.expr), open }
 }
 
-// The it block's open helper call.
-const openHelper = (ctx) => helperCall(ctx.program, { body: ctx.it.body, scope: ctx.scope })
+// The it block's open helper call, else the first in its before hooks (`hook`: its line and body).
+const openHelper = (ctx) =>
+  helperCall(ctx.program, { body: ctx.it.body, scope: ctx.scope }) ??
+  firstMapped(ctx.hooks, (h) => {
+    const found = helperCall(ctx.program, h)
+    return found ? { ...found, hook: { line: h.body.loc.start.line, body: h.body } } : null
+  })
 
 const isReference = (n, anc) => {
   const parent = anc.at(-1)

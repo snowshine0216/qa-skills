@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { PLACEHOLDER_PATTERN } from '../../../../../../../lib/qa-review/index.mjs'
 import { buildProgram, caseContext } from '../../../../lib/adapters/wdio-jenkins/resolve/context.mjs'
 import { resolveActions } from '../../../../lib/adapters/wdio-jenkins/resolve/actions.mjs'
+import { resolveObjects } from '../../../../lib/adapters/wdio-jenkins/resolve/objects.mjs'
 import { SHA8, SPECS, SPEC_ROOT, fixtureFiles, spec } from './fixtureSources.mjs'
 
 const program = buildProgram({ files: fixtureFiles(), sha8: SHA8, specRoot: SPEC_ROOT })
@@ -70,5 +71,50 @@ describe('resolveActions bounds and hygiene', () => {
     const out = actionsOf(X, 'TC1', inline(''))
     expect(out.actions).toEqual({ unresolved: 'need page-object calls in the it block for [TC1] (none found)' })
     expect(out.expected).toEqual({ unresolved: 'need an expect/since assertion in the it block for [TC1] (none found)' })
+  })
+})
+
+// TC97485_18 shape: the hand check opens the hook's object, so the hook's steps from its open call come first.
+const H = 'tests/wdio/specs/regression/h.spec.js'
+const hookProgram = (hookBody) => buildProgram({
+  files: {
+    ...fixtureFiles(),
+    [H]: "import * as reportConstants from '../../constants/report.js';\ndescribe('d', () => {\n" +
+      '  beforeAll(async () => { await loginPage.login(reportConstants.reportUser); });\n' +
+      `  beforeEach(async () => {\n${hookBody}\n  });\n` +
+      "  it('[TC1] t', async () => {\n    await reportTOC.switchToFormatPanel();\n    await since('m').expect(1).toBe(1);\n  });\n});\n",
+  },
+  sha8: SHA8,
+  specRoot: SPEC_ROOT,
+})
+const EDIT = '    await libraryPage.editReportByUrl({ projectId: reportConstants.tutorialProject.id, dossierId: reportConstants.UIReportProductWithPageBy.id });'
+const withHookOpen = (prog) => {
+  const ctx = caseContext(prog, H, 'TC1')
+  return resolveActions(ctx, { open: resolveObjects(ctx).open })
+}
+
+describe('resolveActions: the actions of the hook that opens the object come first', () => {
+  it('prepends the hook calls from its open call onward; expected stays the it block', () => {
+    const prog = hookProgram(`    await resetState();\n${EDIT}\n    await reportToolbar.switchToDesignMode();`)
+    const out = withHookOpen(prog)
+    expect(out.actions.value).toEqual([
+      'libraryPage.editReportByUrl({ projectId: reportConstants.tutorialProject.id, dossierId: reportConstants.UIReportProductWithPageBy.id })',
+      'reportToolbar.switchToDesignMode()',
+      'reportTOC.switchToFormatPanel()',
+    ])
+    expect(out.expected.value).toBe('m (toBe(1))')
+  })
+
+  it('never lists a login call of the hook', () => {
+    const out = withHookOpen(hookProgram(`${EDIT}\n    await loginPage.login(reportConstants.reportUser);\n    await reportToolbar.switchToDesignMode();`))
+    expect(out.actions.value.some((a) => a.includes('login'))).toBe(false)
+    expect(out.actions.value).toHaveLength(3)
+  })
+
+  it('without the open option (or with an it-block open) the actions stay the it block', () => {
+    const prog = hookProgram(`${EDIT}\n    await reportToolbar.switchToDesignMode();`)
+    expect(actionsOf(H, 'TC1', prog).actions.value).toEqual(['reportTOC.switchToFormatPanel()'])
+    const ctx = caseContext(prog, H, 'TC1')
+    expect(resolveActions(ctx, { open: { ...resolveObjects(ctx).open, hook: undefined } }).actions.value).toEqual(['reportTOC.switchToFormatPanel()'])
   })
 })
