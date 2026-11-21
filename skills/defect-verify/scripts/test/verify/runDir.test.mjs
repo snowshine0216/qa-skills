@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isIssueKey, runFolderName, isVerifyRunDir, VERIFY_OUTPUT } from '../../lib/verify/runDir.mjs'
+import { isIssueKey, runFolderName, isVerifyRunDir, parseRunDir, VERIFY_OUTPUT } from '../../lib/verify/runDir.mjs'
 
 describe('isIssueKey', () => {
   it('accepts project-number keys', () => {
@@ -26,6 +26,9 @@ describe('runFolderName', () => {
   it('throws on an invalid key', () => {
     expect(() => runFolderName({ key: 'bad', now, runtime: 'claude' })).toThrow(/key/)
   })
+  it('throws on a runtime the run-folder rule would not accept', () => {
+    expect(() => runFolderName({ key: 'BCVE-1', now, runtime: 'c1' })).toThrow(/runtime/)
+  })
   it('throws on a runtime that could escape the folder', () => {
     expect(() => runFolderName({ key: 'BCVE-1', now, runtime: '../x' })).toThrow(/runtime/)
   })
@@ -35,9 +38,18 @@ describe('runFolderName', () => {
 })
 
 describe('isVerifyRunDir', () => {
-  it('accepts a folder below output/defect-verify/', () => {
+  it('accepts a run folder output/defect-verify/<KEY>/<ts>-<runtime>[-n]', () => {
     expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/20261121T0905Z-claude')).toBe(true)
-    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1')).toBe(true)
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/20261121T0905Z-claude-2')).toBe(true)
+  })
+  it('rejects the key folder, _migrated, a bad run name and anything below a run folder', () => {
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/_migrated/20261121T0930Z.json')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/_migrated/20261121T0905Z-claude')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/run1')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/20261121T0905Z-Claude')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/20261121T0905Z-claude/receipts')).toBe(false)
+    expect(isVerifyRunDir('/m/output/defect-verify/BCVE-1/20261121T0905Z-claude/x/output/defect-verify')).toBe(false)
   })
   it('rejects the root itself, other skills and relative paths', () => {
     expect(isVerifyRunDir('/m/output/defect-verify')).toBe(false)
@@ -49,5 +61,17 @@ describe('isVerifyRunDir', () => {
   })
   it('exposes the output segments', () => {
     expect(VERIFY_OUTPUT).toEqual(['output', 'defect-verify'])
+  })
+})
+
+describe('parseRunDir', () => {
+  it('splits a run folder into key and run', () => {
+    expect(parseRunDir('/main/output/defect-verify/BCVE-1/20261121T1000Z-claude')).toEqual({ key: 'BCVE-1', run: '20261121T1000Z-claude' })
+  })
+  it('is null for a key folder, an outside path, a relative one or a bad key', () => {
+    expect(parseRunDir('/main/output/defect-verify/BCVE-1')).toBeNull()
+    expect(parseRunDir('/tmp/x/y/z')).toBeNull()
+    expect(parseRunDir('output/defect-verify/BCVE-1/20261121T1000Z-claude')).toBeNull()
+    expect(parseRunDir('/main/output/defect-verify/bad/20261121T1000Z-claude')).toBeNull()
   })
 })

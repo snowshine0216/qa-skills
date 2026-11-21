@@ -5,7 +5,9 @@ import { isAbsolute, sep } from 'node:path'
 export const VERIFY_OUTPUT = Object.freeze(['output', 'defect-verify'])
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/
-const RUNTIME = /^[a-z0-9-]+$/
+const RUNTIME = /^[a-z]+$/
+// <yyyymmddThhmmZ>-<runtime>, with -2, -3 ... when that minute's name is taken.
+const RUN_NAME = /^\d{8}T\d{4}Z-[a-z]+(?:-\d+)?$/
 
 export const isIssueKey = (value) => typeof value === 'string' && ISSUE_KEY.test(value)
 
@@ -21,11 +23,15 @@ export const runFolderName = ({ key, now, runtime }) => {
   return `${key}/${utcMinute(now)}-${runtime}`
 }
 
-// True when `path` is absolute, has no `..`, and names a folder strictly below output/defect-verify/.
-export const isVerifyRunDir = (path) => {
-  if (typeof path !== 'string' || !isAbsolute(path)) return false
+// { key, run } for an absolute path ending in output/defect-verify/<KEY>/<run>, else null.
+// The one rule for a run folder: the key folder, _migrated/ and paths below a run are not runs.
+export const parseRunDir = (path) => {
+  if (typeof path !== 'string' || !isAbsolute(path)) return null
   const parts = path.split(sep).filter(Boolean)
-  if (parts.includes('..') || parts.includes('.')) return false
-  const at = parts.findIndex((p, i) => p === VERIFY_OUTPUT[0] && parts[i + 1] === VERIFY_OUTPUT[1])
-  return at >= 0 && parts.length > at + 2
+  if (parts.length < 4 || parts.includes('..') || parts.includes('.')) return null
+  const [out, skill, key, run] = parts.slice(-4)
+  if (out !== VERIFY_OUTPUT[0] || skill !== VERIFY_OUTPUT[1]) return null
+  return isIssueKey(key) && RUN_NAME.test(run) ? { key, run } : null
 }
+
+export const isVerifyRunDir = (path) => parseRunDir(path) !== null

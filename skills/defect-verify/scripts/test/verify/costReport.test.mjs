@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { runReport, writeCostReport, runRefOf } from '../../lib/verify/costReport.mjs'
+import { runReport, writeCostReport } from '../../lib/verify/costReport.mjs'
 
 const RUN_DIR = '/main/output/defect-verify/BCVE-1/20261121T1000Z-claude'
 const T = (hhmmss) => `2026-11-21T${hhmmss}.000Z`
@@ -18,18 +18,6 @@ const fakeDeps = (over = {}) => {
     ...over,
   }
 }
-
-describe('runRefOf', () => {
-  it('splits a run folder into key and run', () => {
-    expect(runRefOf(RUN_DIR)).toEqual({ key: 'BCVE-1', run: '20261121T1000Z-claude' })
-  })
-  it('is null for a key folder, an outside path or a relative one', () => {
-    expect(runRefOf('/main/output/defect-verify/BCVE-1')).toBeNull()
-    expect(runRefOf('/tmp/x/y/z')).toBeNull()
-    expect(runRefOf('output/defect-verify/BCVE-1/r')).toBeNull()
-    expect(runRefOf('/main/output/defect-verify/bad/r')).toBeNull()
-  })
-})
 
 describe('writeCostReport', () => {
   it('attributes tokens to steps and writes cost_report.json and .md', async () => {
