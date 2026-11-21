@@ -4,6 +4,8 @@
 //     nothing settled them, so no conclusive hand verdict) with the earlier run's case file and its
 //     qa-test packet, or, for a run handed off before packets existed, a packet built from that
 //     case with the current pack's permission patterns. Grok calls have no case file: not selected.
+//     F1e: each such call is re-resolved with the current resolver from that run's saved console and
+//     spec sources (reresolveIo.mjs); missing sources keep the stored resolution with a warning.
 //   - approvals.jsonl (hand-action approvals; invalid → the caller stops with exit 1).
 import { dirname, join } from 'node:path'
 import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
@@ -12,6 +14,7 @@ import { buildPacket } from '../handoff/packets.mjs'
 import { loadOpenCalls } from '../outcomes/openCallsIo.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
+import { reresolveEarlier } from './reresolveIo.mjs'
 
 export const QA_TEST_GATE = Object.freeze({ target: 'qa-test', required: [], satisfied: [] })
 
@@ -50,11 +53,12 @@ export const loadHandInputs = async (ctx) => {
   const open = await loadOpenCalls({ dataRoot: ctx.dataRoot, profile: ctx.profile, runId: ctx.run.runId })
   const calls = open.calls.filter((c) => c.origin === 'areview' && c.class === 'POSSIBLE PROD')
   const read = await Promise.all(calls.map(earlierItem(ctx.runDir, ctx)))
+  const fresh = await reresolveEarlier({ ...ctx, items: read.filter((r) => r.item).map((r) => r.item), folderOf: (id) => runFolderOf(ctx.runDir, id), gate: QA_TEST_GATE })
   return {
     current: await currentItems(ctx.runDir),
-    earlier: read.filter((r) => r.item).map((r) => r.item),
+    earlier: fresh.items,
     approvals: approvals.approvals,
-    warnings: [...open.warnings, ...read.filter((r) => r.warning).map((r) => r.warning)],
+    warnings: [...open.warnings, ...read.filter((r) => r.warning).map((r) => r.warning), ...fresh.warnings],
     notes: open.notes,
   }
 }

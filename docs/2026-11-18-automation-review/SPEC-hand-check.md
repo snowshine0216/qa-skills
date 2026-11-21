@@ -299,6 +299,23 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
   unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
 
+### Clarified in F1e (2026-11-21): carried open calls are re-resolved
+
+An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but
+not its resolution: before selection, its case is extracted again with the **current** resolver from that run's own saved
+console and spec sources (its `gathered.json` raw for the case's job and build; only that raw's files are read, each checked
+against its sha256), and its qa-test packet is rebuilt from the result (open line, setup / cleanup, actions, account).
+The earlier run folder is never written. When the sources cannot be used (no `gathered.json`, a changed or missing saved
+file, no spec sources for the job, the TC not found again), the stored resolution stays and `hand` warns
+`hand: open call <caseId> keeps the resolution of <runId>: <reason>`; the run goes on. A re-resolution can only use the
+files that run saved: when the open helper's URL shape is still unknown and that run saved no URL-helper page object the
+current gather reads (e.g. `pageObjects/base/BasePage.js`, added to the gather by F1a), `hand` warns
+`… re-resolved, open URL still unresolved: <runId> saved no <path>`. The test repo is not read at `hand`. Live
+(2026-11-21, read-only over `afternoon:2026-11-20-2`'s inputs): TC82384 / TC82385 carried from `2026-11-19(-2)` now open
+`<baseUrl>app/config/<id>`; TC89557_* (PPT add-in, commit `bfcf6335`) stay unresolved with that warning, and even with
+BasePage their create body is mutated after its declaration (`customAppObj.homeScreen.homeLibrary.… = …`), which shape (b)
+does not take (tool gap).
+
 ### Evidence on disk
 
 Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/secrets/` is deleted):
