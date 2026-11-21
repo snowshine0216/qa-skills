@@ -48,11 +48,21 @@ export const redirectOf = (stderr) => {
 
 const mb = (bytes) => Math.round(bytes / (1024 * 1024))
 
+/** The HTTP status curl reported on stderr (any code), or null. */
+export const statusOf = (stderr) => {
+  const m = STATUS_LINE.exec(String(stderr ?? ''))
+  return m && m[1] !== '000' ? Number(m[1]) : null
+}
+
+// A failed GET keeps its HTTP status (`error.status`) when curl reported one: a run page that
+// Spectre no longer keeps answers 404 (spectreGather.mjs words that reason).
 const failure = (label, cap, error) => {
   if (error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || error.code === 63) return new Error(`${label}: over the ${mb(cap)} MB cap`)
   const exit = error.killed || error.signal ? 'timeout' : `exit ${error.code ?? '?'}`
   const detail = String(error.stderr ?? '').trim().split('\n')[0].slice(0, 200)
-  return new Error(`spectre fetch failed (${exit})${detail ? `: ${detail}` : ''}`)
+  const status = statusOf(error.stderr)
+  const out = new Error(`spectre fetch failed (${exit})${detail ? `: ${detail}` : ''}`)
+  return status === null ? out : Object.assign(out, { status })
 }
 
 const isInside = (root, path) => resolve(path).startsWith(`${resolve(root)}${sep}`)

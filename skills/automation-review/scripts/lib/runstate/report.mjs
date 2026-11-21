@@ -8,10 +8,12 @@ export const gatherRecord = (gathered) => ({
   childBuilds: gathered.raws.filter((r) => r.parent !== null).map((r) => ({ job: r.job, source: r.source, parent: r.parent, build: r.build })),
   triggerFailures: gathered.triggerFailures,
   consoleErrors: gathered.raws.filter((r) => r.consoleError).map((r) => ({ job: r.job, build: r.build.number, error: r.consoleError })),
-  // Spectre shots (L0.5): the render reads each shot's reason from here ("Spectre images missing").
+  // Spectre shots (L0.5): the render reads each shot's reason from here ("Spectre images missing");
+  // savedFrom = the earlier run whose saved images were copied in (F1i).
   spectre: gathered.raws.flatMap((r) => (r.spectre ?? []).map((s) => ({
     caseId: s.caseId, job: r.job, build: r.build.number, tcId: s.tcId, name: s.name, url: s.url, images: s.images.length, reason: s.reason,
     ...(s.unconverted?.length > 0 ? { unconverted: s.unconverted } : {}),
+    ...(s.savedFrom ? { savedFrom: s.savedFrom } : {}),
   }))),
 })
 

@@ -35,6 +35,7 @@ pipeline can replay them later.
   history: { [caseKey]: [{ runId, class, hand, clearance }] },
   priors: { [caseId]: { prior, rulesFired } },
   images: [{ caseId, role: 'baseline'|'test'|'diff', path }],
+  imagesMissing?: [{ caseId, count, reason }],   // F1i, only when some Spectre images could not be fetched
   allowedClasses: ['POSSIBLE PROD', 'SCRIPT', 'IMAGE', 'ENV', 'NOT ASSESSED'] }
 ```
 

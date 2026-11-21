@@ -27,6 +27,18 @@ export const imagesOf = (cases, existing) => cases.flatMap((kase) => (kase.evide
   .filter(({ e, view }) => existing.has(view) || existing.has(e.path))
   .map(({ e, view }) => ({ caseId: kase.caseId, role: ROLE[e.kind], path: existing.has(view) ? view : e.path })))
 
+const distinct = (items) => [...new Set(items)]
+
+/**
+ * run.json gather.spectre → [{ caseId, count, reason }] for the cases whose screenshot mismatches
+ * lack some Spectre images (F1i): how many shots, and why (distinct reasons). Empty when none.
+ */
+export const imagesMissingOf = (cases, shots = []) => cases.flatMap((kase) => {
+  const missing = shots.filter((s) => s.caseId === kase.caseId && s.images < 3)
+  if (missing.length === 0) return []
+  return [{ caseId: kase.caseId, count: missing.length, reason: distinct(missing.map((s) => s.reason).filter(Boolean)).join('; ') || null }]
+})
+
 const latestHand = (hands, call) => {
   const own = hands.filter((h) => h.caseId === call.caseId || h.runId === call.runId).toSorted((a, b) => (a.when < b.when ? 1 : -1))[0]
   return own ? { verdict: own.verdict, when: own.when, class: own.class ?? null, jira: own.jira ?? null } : null
@@ -52,10 +64,12 @@ export const priorsOf = (cases, pending) => {
 /**
  * @param {{ runId, cluster: { id, cases }, versions, history, priors, sources, existing: Set<string>, contextOf }} args
  *   history = history.json `cases`; priors = rules.json `pending`; sources = saved spec file → text;
- *   existing = run-relative paths of image files present; contextOf = adapter judgeContext(case, sources)
+ *   existing = run-relative paths of image files present; contextOf = adapter judgeContext(case, sources);
+ *   shots = run.json gather.spectre (the optional `imagesMissing` field, F1i)
  */
-export const buildJudgeInput = ({ runId, cluster, versions, history, priors, sources, existing, contextOf }) => {
+export const buildJudgeInput = ({ runId, cluster, versions, history, priors, sources, existing, contextOf, shots = [] }) => {
   const cases = cluster.cases
+  const missing = imagesMissingOf(cases, shots)
   const input = {
     apiVersion: API_VERSION, kind: 'JudgeInput', runId, cluster: cluster.id, versions,
     cases: cases.map(toPublic),
@@ -63,6 +77,7 @@ export const buildJudgeInput = ({ runId, cluster, versions, history, priors, sou
     history: historyOf(cases, history),
     priors: priorsOf(cases, priors),
     images: imagesOf(cases, existing),
+    ...(missing.length > 0 ? { imagesMissing: missing } : {}),
     allowedClasses: ALLOWED_CLASSES,
   }
   return scrubStrings(toPublic(input), cases.flatMap(secretValues))
