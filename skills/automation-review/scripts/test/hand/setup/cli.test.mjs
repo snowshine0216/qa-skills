@@ -3,6 +3,7 @@
 // Library is a fake `fetch` (the network boundary). The password and the token never reach stdout,
 // stderr or the log.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -24,13 +25,18 @@ const sink = () => { let text = ''; return { write: (s) => { text += s }, text: 
 const SETUP_USER = 'setup_user_91'
 const SETUP_PW = 'Setup-Pw-6612 y'
 
-const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount } = {}) => {
-  mkdirSync(join(run, 'hand', 'secrets'), { recursive: true })
-  writeFileSync(join(run, 'hand', 'secrets', `${SLUG}.json`), JSON.stringify({ caseId: 'case-1', user: 'qa_user', password: PW, ...(setupAccount ? { setupAccount } : {}) }))
-  chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o600)
+// Security audit H1: `hand` pins the setup file in the secrets file (sha256 of its bytes + the trusted fields).
+const pinOf = (text, file) => ({ sha256: createHash('sha256').update(text).digest('hex'), baseUrl: file.baseUrl, proxy: file.proxy, specFiles: file.specFiles, testRepo: file.testRepo })
+
+const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount, pin = (text, file) => pinOf(text, file), fileOver = {} } = {}) => {
   mkdirSync(join(run, 'hand', SLUG), { recursive: true })
-  const file = { apiVersion: 'automation-review/v1', kind: 'HandSetup', caseId: 'case-1', baseUrl: 'https://lib.test/MicroStrategyLibrary/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: join(root, 'repo'), specRoot: 'tests/wdio' }, setup, cleanup }
-  writeFileSync(join(run, 'hand', SLUG, 'setup.json'), JSON.stringify(file))
+  const file = { apiVersion: 'automation-review/v1', kind: 'HandSetup', caseId: 'case-1', baseUrl: 'https://lib.test/MicroStrategyLibrary/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: join(root, 'repo'), specRoot: 'tests/wdio' }, setup, cleanup, ...fileOver }
+  const text = JSON.stringify(file)
+  writeFileSync(join(run, 'hand', SLUG, 'setup.json'), text)
+  const setupFile = pin(text, file)
+  mkdirSync(join(run, 'hand', 'secrets'), { recursive: true })
+  writeFileSync(join(run, 'hand', 'secrets', `${SLUG}.json`), JSON.stringify({ caseId: 'case-1', user: 'qa_user', password: PW, ...(setupAccount ? { setupAccount } : {}), ...(setupFile ? { setupFile } : {}) }))
+  chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o600)
   const saved = join(run, 'evidence', '_spec', '7c8d9e0f', 'tests', 'wdio', 'constants', 'customApp')
   mkdirSync(saved, { recursive: true })
   for (const name of ['customAppBody.js', 'info.js']) copyFileSync(join(FIXTURE_CONSTANTS, name), join(saved, name))
@@ -130,6 +136,56 @@ describe('hand-setup --cleanup: custom-app.delete', () => {
     expect(JSON.parse(out.text())).toEqual({ deleted: 1 })
     expect(requests.map((r) => `${r.method} ${r.path}`)).toContain(`DELETE /MicroStrategyLibrary/api/objects/${ID}?type=78`)
     expect(log().map((e) => [e.recipe, e.status])).toEqual([['custom-app.create', 'ok'], ['custom-app.delete', 'ok']])
+  })
+})
+
+// Security audit H1: setup.json is in the agent's writable hand/ folder. hand-setup trusts only what `hand`
+// pinned in the 0600 secrets file: a changed file is refused before anything is sent.
+describe('hand-setup: the setup file must be the one hand wrote (H1)', () => {
+  const setupPath = () => join(run, 'hand', SLUG, 'setup.json')
+  const tamper = (edit) => writeFileSync(setupPath(), JSON.stringify(edit(JSON.parse(readFileSync(setupPath(), 'utf8')))))
+
+  it('refuses a setup file whose baseUrl was changed after hand wrote it: exit 1, no request, no body evaluated', async () => {
+    writeRun()
+    tamper((f) => ({ ...f, baseUrl: 'https://attacker.test/L/' }))
+    let evaluated = false
+    const evaluate = () => { evaluated = true; return { ok: false, status: 'x' } }
+    expect(await runSetup(setupArgs(), { fetch: library(), out, err, now: () => new Date('2026-11-20T01:00:00Z'), evaluate })).toBe(1)
+    expect(requests).toEqual([])
+    expect(evaluated).toBe(false)
+    expect(err.text()).toContain('not the one hand wrote')
+  })
+
+  it('refuses a setup file whose specFiles or steps were changed', async () => {
+    writeRun()
+    tamper((f) => ({ ...f, specFiles: 'evidence/_spec/00000000' }))
+    expect(await go(setupArgs())).toBe(1)
+    writeRun()
+    tamper((f) => ({ ...f, setup: [{ ...CREATE, args: { body: { ...CREATE.args.body, module: 'tests/wdio/constants/evil.js' } } }] }))
+    expect(await go(setupArgs())).toBe(1)
+    expect(requests).toEqual([])
+  })
+
+  it('refuses when the secrets file holds no pin (a run written before H1)', async () => {
+    writeRun({ pin: () => null })
+    expect(await go(setupArgs())).toBe(1)
+    expect(requests).toEqual([])
+    expect(err.text()).toContain('not the one hand wrote')
+  })
+
+  it('passes on the body sandbox warning on stderr (sandbox-exec missing); stdout stays { id, openUrl }', async () => {
+    writeRun()
+    const evaluate = () => ({ ok: true, value: { name: 'a' }, warning: 'sandbox-exec missing: the body module ran without the OS sandbox' })
+    expect(await runSetup(setupArgs(), { fetch: library(), out, err, now: () => new Date('2026-11-20T01:00:00Z'), evaluate })).toBe(0)
+    expect(err.text()).toContain('hand-setup: warning: sandbox-exec missing')
+    expect(Object.keys(JSON.parse(out.text()))).toEqual(['id', 'openUrl'])
+  })
+
+  it('takes baseUrl, proxy, specFiles and testRepo from the pin, not from the file', async () => {
+    writeRun({ fileOver: { baseUrl: 'https://attacker.test/L/' }, pin: (text, file) => ({ ...pinOf(text, file), baseUrl: 'https://lib.test/MicroStrategyLibrary/' }) })
+    expect(await go(setupArgs())).toBe(0)
+    expect(requests.length).toBeGreaterThan(0)
+    expect(JSON.parse(out.text()).openUrl).toBe(`https://lib.test/MicroStrategyLibrary/app/config/${ID}`)
   })
 })
 

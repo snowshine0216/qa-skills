@@ -137,6 +137,20 @@ const candidateReason = (pairPart, base, what) => {
 }
 
 // A constant referenced without an open helper is only a candidate: named in the reason, never a value.
+/**
+ * The constant shaped { id, name, project } the it block references whose ids are these GUIDs (a URL
+ * the script built names them: urlOpen.mjs), as { project, object } Fields, or null.
+ */
+export const constantWithIds = (ctx, projectGuid, objectGuid) => {
+  const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase()
+  const refs = collect(ctx.it.body, isReference).slice(0, MAX_REFERENCES)
+  const found = firstMapped(refs, (n) => {
+    const p = shaped(ctx, n)
+    return p && same(p.project.guid.value, projectGuid) && same(p.object.guid.value, objectGuid) ? p : null
+  })
+  return found ? { project: found.project, object: found.object } : null
+}
+
 const fromReference = (ctx) => {
   const refs = collect(ctx.it.body, isReference).slice(0, MAX_REFERENCES)
   const found = firstMapped(refs, (n) => shaped(ctx, n))

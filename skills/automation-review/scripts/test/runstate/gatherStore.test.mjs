@@ -85,4 +85,13 @@ describe('readGathered', () => {
     expect(isRunRelative('/abs')).toBe(false)
     expect(isRunRelative('evidence/a.txt')).toBe(true)
   })
+
+  it('pick reads only the chosen raws: another raw\'s changed file is not an error (F1e)', async () => {
+    const g = gathered()
+    g.raws[0].specSources.files['tests/a.js'].sha256 = 'not-the-sha'
+    save(g)
+    const out = await readGathered(dir, { pick: (raw) => raw.job === 'B' })
+    expect(out.ok).toBe(true)
+    expect(out.gathered.raws.map((r) => r.job)).toEqual(['B'])
+  })
 })

@@ -217,6 +217,47 @@ describe('approved, an open ticket names the TC → one comment → linked', () 
   })
 })
 
+// Security L10: a crash after the Jira write but before the result file must not comment (or create) twice.
+describe('a crash after the Jira write leaves a pending marker; the retry stops for the owner', () => {
+  const markerFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.attempt.json`)
+  beforeEach(async () => {
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+  })
+
+  it('the marker is written before the comment: { at, approval, action, key }, older than the result', async () => {
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit' })).toMatchObject({ exitCode: 0, status: 'linked' })
+    expect(readJson(markerFile())).toEqual({ at: '2026-11-19T07:00:00Z', approval: '2026-11-19T06:00:00Z', action: 'comment', key: 'BCIN-99' })
+  })
+
+  it('a marker without a newer result: UNSETTLED_ATTEMPT, no Jira call, a failed result naming the ticket; approving again files', async () => {
+    writeFileSync(markerFile(), JSON.stringify({ at: '2026-11-19T06:30:00Z', approval: '2026-11-19T06:00:00Z', action: 'comment', key: 'BCIN-99' }))
+    const out = await file({ FAKE_JIRA_SEARCH: 'hit' })
+    expect(out).toMatchObject({ exitCode: 1, error: 'UNSETTLED_ATTEMPT', status: 'failed' })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: expect.stringMatching(/BCIN-99.*approve again/) })
+    expect(linked()).toEqual([])
+    const later = { ...baseDeps(), profilesDir, now: () => new Date('2026-11-19T08:00:00Z') }
+    expect(await approveCommand(['--run', dir, '--case', PROD, '--for', 'jira', '--note', 'checked BCIN-99: no comment, file again'], later)).toMatchObject({ exitCode: 0 })
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit' }, { now: () => new Date('2026-11-19T09:00:00Z') })).toMatchObject({ exitCode: 0, status: 'linked', jira: 'BCIN-99' })
+    expect(jiraVerbs()).toEqual(['issue list', 'issue comment', 'curl'])
+  })
+
+  it('a create crash is caught the same way (no second ticket)', async () => {
+    writeFileSync(markerFile(), JSON.stringify({ at: '2026-11-19T06:30:00Z', approval: '2026-11-19T06:00:00Z', action: 'create' }))
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 1, error: 'UNSETTLED_ATTEMPT' })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(readJson(resultFile()).reason).toMatch(/may have created a ticket in BCIN/)
+  })
+
+  it('a marker settled by a newer result does not stop the next approved attempt', async () => {
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit', FAKE_JIRA_COMMENT: 'fail' })).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED' })
+    const later = { ...baseDeps(), profilesDir, now: () => new Date('2026-11-19T08:00:00Z') }
+    expect((await approveCommand(['--run', dir, '--case', PROD, '--for', 'jira', '--note', 'retry'], later)).exitCode).toBe(0)
+    expect(await file({ FAKE_JIRA_SEARCH: 'hit' }, { now: () => new Date('2026-11-19T09:00:00Z') })).toMatchObject({ exitCode: 0, status: 'linked' })
+  })
+})
+
 describe('the ticket text is checked before Jira is touched', () => {
   beforeEach(async () => { expect(await approveJira()).toMatchObject({ exitCode: 0 }) })
 
@@ -258,6 +299,9 @@ describe('the ticket text is checked before Jira is touched', () => {
   it.each([
     ['a token shape', { description: 'Logged in with ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123 and opened it.' }, {}, 'description: holds an Atlassian API token', 'ATATT3xFfGF0'],
     ['a token variable\'s value', { comment: 'token jira-env-token-31415 seen' }, { JIRA_API_TOKEN: 'jira-env-token-31415' }, 'comment: holds a secret value', 'jira-env-token-31415'],
+    ['a password variable\'s value (L8)', { comment: 'typed mstr-env-pass-2718 again' }, { MSTR_PASSWORD: 'mstr-env-pass-2718' }, 'comment: holds a secret value', 'mstr-env-pass-2718'],
+    ['a link to another host (M5)', { description: 'Details: https://evil.example.net/steal' }, {}, 'description: links outside the allowed hosts', 'evil.example.net'],
+    ['a Jira mention (M5)', { comment: 'cc [~accountid:5b10a2844c20165700ede21g]' }, {}, 'comment: mentions a Jira account', '5b10a2844c'],
   ])('attack: %s in the ticket is refused, named, never echoed', async (_, over, env, error, secret) => {
     writeTicket(over)
     const out = await file({ FAKE_JIRA_SEARCH: 'miss', ...env })

@@ -799,20 +799,44 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
       (`afternoon:2026-11-20-2` re-rendered). Run 1 stays at `awaiting-hand`: moving the data root rewrote its manifest
       paths, and hand-resume correctly refused the changed sha256.
   - **Follow-ups found in the live check (not built):**
-    - [ ] **F1e** carried open calls are re-resolved with the current resolver when selected for a hand check (today they
+    - [x] **F1e** carried open calls are re-resolved with the current resolver when selected for a hand check (today they
       keep the resolution of the run that extracted them).
-    - [ ] **F1f** step values from consts (`consts.testedDossier.name`) are resolved into the task; two agents guessed
+    - [x] **F1f** step values from consts (`consts.testedDossier.name`) are resolved into the task; two agents guessed
       `Dossier-CustomApp-Test`.
-    - [ ] **F1g** `hand` preflights that the run folder is inside playwright-cli's allowed roots (the cwd); a data root
+    - [x] **F1g** `hand` preflights that the run folder is inside playwright-cli's allowed roots (the cwd); a data root
       outside it makes every screenshot fail (seen with a /private/tmp data root; production runs from the primary
       checkout are inside).
-    - [ ] **F1h** TC23913 `BLOCKED (unresolved account)` and TC84221 (ColorTheme, unresolved project / object) remain
+    - [x] **F1h** TC23913 `BLOCKED (unresolved account)` and TC84221 (ColorTheme, unresolved project / object) remain
       outside "always conclusive": resolver gaps to close.
-    - [ ] **F1i** run 2's judge inputs had no images for TC84221 Dark / Red (run 1 had them for the same builds): check
+    - [x] **F1i** run 2's judge inputs had no images for TC84221 Dark / Red (run 1 had them for the same builds): check
       Spectre evidence in a same-day second run.
-    - [ ] **Security (Checkpoint F, security-auditor):** a hand agent mistyped a field ref during login and a snapshot then
+    - [x] **Security (Checkpoint F, security-auditor):** a hand agent mistyped a field ref during login and a snapshot then
       printed the `web.customapp` password into its transcript (not into any file), despite the no-snapshot rule. Candidate
       fix: `hand-login.sh` verifies the ref is a password input before typing. **Owner: rotate that password again.**
+  - **Follow-ups done 2026-11-21** (branch `areview-f1-followups`; merged branches `areview-f1-resolve`, `areview-f1-hand`,
+    `areview-f1-spectre`; RED → GREEN per slice in the commit series; SPEC-hand-check "Clarified in F1e / F1f / F1h / F1x",
+    SPEC-wdio-jenkins-adapter + SPEC-judgment "F1i"):
+    - **F1e** `hand` re-extracts each carried call with the current resolver from its run's `gathered.json` + saved
+      `evidence/_spec/`; a missing URL-helper module is read read-only from the test repo (`git show <commit>:<path>`) and
+      saved into this run's evidence (`run.json` `hand.sources`); unusable → old resolution kept with a warning.
+    - **F1f** `stepValues` on the Case: constant members passed to actions resolved to literals ("1.Dossier with multi-layer
+      links", "Financial Analysis"); the hand task shows them; the agent never guesses.
+    - **F1g** `hand` refuses a run folder outside its cwd (exit 1 `HAND_ROOT_OUTSIDE_CWD`, nothing written): run `hand`
+      from the primary checkout (or a checkout that contains the data root).
+    - **F1h** credentials helpers evaluated (single-return / const-local helpers, `?:`, `||`, templates): TC23913 →
+      `tester_auto_home` (+6 cases); delegated it bodies (`runWithCleanState(…, runTC84221)`); open paths: by-name open from
+      the Library home → `<baseUrl>app`; Library-home-only tests → `<baseUrl>app` (project / object not needed); URLs built
+      by `+` / templates / `generateViewDossierLink` (TC84217_01/02, TC84218); custom-app body literal assignments
+      (TC89557_01); judge step markers naming the id a setup creates count as met. Live re-extraction over the four
+      areview-live runs: all 24 TC groups `ok` at dispatch (none blocked, none warned). TC23913 still has no expected
+      result (its spec has no assertion).
+    - **F1i** not a code bug: Spectre keeps only the newest ~10 runs per suite and had deleted run 1's pages before run 2
+      (live 404s). Fix: 404 named as "Spectre run <id> is gone"; a failed Spectre fetch reuses an earlier run's saved
+      images (sha256-checked, `savedFrom`; live: 5 of 7 shots recovered); a "Spectre images" notice under the report title;
+      judge input `imagesMissing`.
+    - **Security** `hand-login.sh` types only into `input[type=password]` (checked via `--raw eval`, refused otherwise),
+      `--raw` fill / press, a fill error is never submitted, escaped password forms redacted (hand_login 33/0).
+    - Not run live: a `hand` dispatch with the new resolution (F1d's 6th case, TC89557_01) → next live hand run.
 
 - [ ] **F2 Grok bot triggers scheduled runs; no LaunchAgent** (M) — SPEC-scheduler "F2" + ADR 0054 amendment (**draft,
   owner check-in first**). Done so far: afternoon LaunchAgent uninstalled 2026-11-19.
@@ -932,3 +956,25 @@ are built. Each spec gets an owner check-in before its build; one plan approval 
 - [ ] All CAPABILITY-MAP success criteria checked with evidence; `code-reviewer` on Phases 4–6 and `security-auditor` on F1b
   (REST setup), F4 (Jira) and F5 (PRs); docs (SKILL.md, scorecard SKILL.md) updated; telemetry run. Report to owner with
   artifact paths. Owner: rotate the `web.customapp` test password (pilot security finding).
+- **Progress 2026-11-21:** `security-auditor` (F1b, F4, F5, hand stage: 3 High, 4 Medium, 4 Low) and `code-reviewer`
+  (Phases 4–6: 3 Required) ran on main `a634a0267`; all fixed on `areview-f1-followups` except L9 (not adopted: owner Q2,
+  SPEC-actions "Clarified at Checkpoint F"):
+  - H1 hand-setup trusts only the `setup.json` `hand` pinned (sha256 + fields in the 0600 secrets file), created ids in
+    `hand/secrets/`, body child under `sandbox-exec` (no network); session B deny rules for `hand/secrets`.
+  - H2 / H3 / M4 / M6 / L11 (ADR 0055 "Clarified at Checkpoint F"): integrity re-checked in validate / candidate / publish /
+    local-run; sandbox denies writes to `.git`, `tests/wdio/node_modules`, `tests/wdio/scripts`, the evidence folder;
+    `lsopen` / Apple events / `com.apple.lsd.*` / `open` / `osascript` denied; pre-existing localhost listeners denied;
+    scheduler git isolated (`core.fsmonitor=false`, `core.hooksPath=/dev/null`, pinned GIT_DIR, `--no-verify`); spec paths
+    only `tests/wdio/specs/…`; exact PR repo match. **Live re-proof:** TC82384 3/3 green under the new profile through
+    the real `worktree` + `local-run` verbs; all probes denied (`output/sandbox-trial/checkpoint-f/`, gitignored).
+  - M5 / L8 / L10: ticket and proposal text checked for links outside the case's hosts, mentions, prose passwords, more
+    local paths and env secrets; a pending marker stops a duplicate Jira write after a crash (`UNSETTLED_ATTEMPT`).
+  - R1 `proposal-only` fixes can be approved again; R2 deny rules for every session (C / D never Read `cases/` or qa-test
+    markdown; A / B base set), placeholder checks; R3 CAPABILITY-MAP §4.8a / criteria 4a + 5 amended; O1 filed ticket / PR
+    shown before hand gates, `schedule due` `fileHeld`; O2 session C list from the saved `due.json`; O3 runs read once.
+  - Checks on the integrated branch: automation-review + lib + qa-wdio-fix-jobs + jira-cli + harness-scorecard 781 files /
+    10308 tests; scheduled 93, hand_login 33, hand_setup 34; `run.sh --self-test` ok.
+  - **Still open for Checkpoint F:** F4 / F5 / F2c live checks (owner); a live hand run with the new resolution; owner
+    rotates `web.customapp`; maintainability items from the review (shared `isoNow` / window helpers, one action-verb
+    runner, `openRun` module, `scheduled.sh` size, long SKILL.md lines) left as backlog; watch the first scheduled
+    session B that its `hand/secrets` deny rule does not block `hand-login.sh` (revert `ada2a4fce` if it does).

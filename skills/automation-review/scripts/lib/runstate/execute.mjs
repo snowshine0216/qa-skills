@@ -21,6 +21,7 @@ import { addErrors, addPhase, newRun, transition, withFields } from './state.mjs
 import { gatherRecord, rulesReport, runReport, spectreWarnings } from './report.mjs'
 import { renderPhase } from './renderPhase.mjs'
 import { saveRun, writeJsonAtomic, writeTextAtomic } from './runFolder.mjs'
+import { loadShotRecovery } from './savedSpectre.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -42,7 +43,8 @@ const gatherPhase = async (ctx, run) => {
   await writeJsonAtomic(join(ctx.runDir, 'snapshot.json'), snapshots)
   const others = ctx.others ?? { profiles: [], warnings: [] }
   const { covered, warnings } = await coveredByOthers(ctx.profile, others.profiles, ctx.io)
-  const raw = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId })
+  const recoverShot = ctx.dataRoot ? loadShotRecovery(ctx) : undefined // F1i: an earlier run's Spectre images
+  const raw = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId, recoverShot })
   const gathered = { ...raw, clearance: await (ctx.gatherClearance ?? gatherClearance)(ctx, { snapshots, gathered: raw }) }
   await writeJsonAtomic(join(ctx.runDir, GATHERED_FILE), storedGather(gathered))
   const base = gatherRecord(gathered)

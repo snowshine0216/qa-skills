@@ -91,8 +91,44 @@ describe('resolveSpecFields: setup / cleanup steps (shape b)', () => {
   })
 })
 
-describe('resolveSpecFields: a body changed after its declaration', () => {
-  it('gives no setup step (the initializer is not what the script sends)', () => {
+// Coordinator decision 2 (2026-11-21): plain member assignments of literal values (or constants the
+// evaluator resolves) between the body's declaration and the create call are applied in source order
+// (recorded as `assignments` on the body); any other change keeps the refusal (no setup, tool gap).
+describe('resolveSpecFields: a body changed after its declaration (decision 2)', () => {
+  const PPT = 'tests/wdio/specs/regression/customapp/CustomApp_PPT_AddsIn.spec.js'
+  const BODY = { call: 'getCustomAppBody', module: `${SPEC_ROOT}/${CUSTOM_APP_BODY_MODULE}`, args: { version: 'v1', name: 'auto_PPT_Adds_in_test_LH' } }
+
+  it('TC89557_01: the literal assignments are recorded on the body, in source order, with their lines', () => {
+    const out = fieldsOf(PPT, 'TC89557_01')
+    expect(out.setup).toEqual([{
+      recipe: 'custom-app.create',
+      args: {
+        body: {
+          ...BODY,
+          assignments: [
+            { path: ['homeScreen', 'homeLibrary', 'contentBundleIds'], value: ['2A026748A44410F3A72FF89BF2B0FFFC'], source: at(PPT, 21) },
+            { path: ['homeScreen', 'homeLibrary', 'showAllContents'], value: true, source: at(PPT, 22) },
+          ],
+        },
+      },
+      source: at(PPT, 27),
+    }])
+    expect(out.cleanup).toEqual(DELETE(PPT, 32))
+  })
+
+  it.each([
+    ['TC89557_91', 'an assignment inside a condition'],
+    ['TC89557_92', 'a value computed at runtime'],
+    ['TC89557_93', 'a method call on the body'],
+    ['TC89557_94', 'a computed key'],
+    ['TC89557_95', 'an assignment after the create call'],
+  ])('%s: %s keeps the refusal (no setup step)', (tcId) => {
+    const out = fieldsOf(PPT, tcId)
+    expect(out.setup).toBeUndefined()
+    expect(out.openUrl.unresolved).toMatch(/object\.guid/)
+  })
+
+  it('a literal assignment in the it block before the create call is applied too', () => {
     const MUTATED = 'tests/wdio/specs/regression/customapp/Mutated.spec.js'
     const text = [
       "import * as customApp from '../../../constants/customApp/customAppBody.js';",
@@ -109,8 +145,7 @@ describe('resolveSpecFields: a body changed after its declaration', () => {
     ].join('\n')
     const own = fixtureSpecSources({ ...fixtureFiles(CUSTOMAPP_DIR), [MUTATED]: text })
     const out = resolveSpecFields({ program: programOf(own, SPEC_ROOT), specSources: own, specPath: resolved(MUTATED, 'console:L1'), tcId: 'TC10001', frames: [], env: ENV })
-    expect(out.openUrl.unresolved).toMatch(/object\.guid/)
-    expect(out.setup).toBeUndefined()
+    expect(out.setup[0].args.body.assignments).toEqual([{ path: ['name'], value: 'changed', source: at(MUTATED, 7) }])
   })
 })
 

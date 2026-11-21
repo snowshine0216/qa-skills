@@ -298,6 +298,137 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
   or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
   unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
+- **Security audit H1 (2026-11-21)**: `hand/<slug>/setup.json` sits in the hand agent's writable area (session B's
+  `Edit(…/hand/**)`, the agent's Write), so hand-setup trusts nothing in it that `hand` did not pin:
+  - `hand` writes the file's exact bytes and records, in the 0600 secrets file, `setupFile { sha256, baseUrl, proxy,
+    specFiles, testRepo }` (`setupFile.mjs` `setupPin`). hand-setup checks the sha256 of the file it is given against that
+    pin before anything else: any other bytes, or no pin (a run written before H1), is refused (exit 1, `the setup file is
+    not the one hand wrote`, nothing sent, no body evaluated). `baseUrl`, `proxy`, `specFiles` and `testRepo` come from the
+    pin, never from the file; `specFiles` must be `evidence/_spec/<sha8>`.
+  - The created-app ids live in `hand/secrets/<slug>.ids.json` (0600), not `hand/<slug>/setup.ids.json`: `--cleanup` deletes
+    only ids this check's setup created; a forged `hand/<slug>/setup.ids.json` is never read.
+  - On macOS the body child (`evalBody.mjs`, which imports web-dossier code) runs under `sandbox-exec`
+    (`lib/hand/setup/bodySandbox.mjs`, a minimal copy of the qa-wdio-fix-jobs sandbox rules): all network denied, reads in
+    the home folder denied except the staged copy, the lodash link target, the node install and `evalBody.mjs`;
+    `hand/secrets` anywhere and the home credential stores (`.ssh`, `.config/gh`, …) denied; writes only to the stage
+    and the standard devices. Without `sandbox-exec` it runs as before and hand-setup prints
+    `hand-setup: warning: sandbox-exec missing: …` on stderr.
+  - Session B's `--disallowedTools` (in code, `sessionTools.mjs`) denies `Read` and `Edit` of `…/hand/secrets/**`, so the
+    passwords, the pins and the ids are out of its file tools (its profile allows `Read` and `Edit(…/hand/**)`).
+    hand-login.sh and hand-setup.sh read the folder themselves (Claude Code deny rules do not apply to a script's own
+    file reads). An interactive session has no such rule: there the 0600 file only keeps other users out.
+- **Clarified in F1h, coordinator decision 2 (2026-11-21)**: a body variable the spec changes before the create call
+  (TC89557_* PPT add-in: `let customAppObj = consts.LibraryAsHomeCustomAppObj; customAppObj.homeScreen.homeLibrary.
+  contentBundleIds = [contentGroup.id]; customAppObj.homeScreen.homeLibrary.showAllContents = true;`) still gets its
+  setup step when every change is a plain member assignment (`=`, non-computed keys) of a literal or a constant the
+  evaluator resolves, standing in the same statement list as the declaration, after it and before the create call. The
+  body record gains `assignments: [{ path, value, source }]` in source order (the packet shows them); hand-setup applies
+  them to a deep copy of the evaluated body (`lib/hand/setup/assign.mjs`; identifier keys only, never `__proto__` /
+  `constructor` / `prototype`; a path through a missing object is `setup failed: body assignment path missing: <path>`).
+  Any other change keeps the refusal and the tool gap: a reassignment, `++` / `delete`, a computed key, a method call on
+  the body (`….icons.push(x)`, refused now; it slipped through the earlier check), passing it to another call, an
+  assignment inside a condition, loop or function, after the create call, or of a runtime value.
+
+### Clarified in F1e (2026-11-21): carried open calls are re-resolved
+
+An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but
+not its resolution: before selection, its case is extracted again with the **current** resolver from that run's own saved
+console and spec sources (its `gathered.json` raw for the case's job and build; only that raw's files are read, each checked
+against its sha256), and its qa-test packet is rebuilt from the result (open line, setup / cleanup, actions, account).
+The earlier run folder is never written. When the sources cannot be used (no `gathered.json`, a changed or missing saved
+file, no spec sources for the job, the TC not found again), the stored resolution stays and `hand` warns
+`hand: open call <caseId> keeps the resolution of <runId>: <reason>`; the run goes on.
+
+Coordinator decision 1 (2026-11-21): a URL-helper page object the current gather reads (`URL_HELPER_MODULES`, e.g.
+`pageObjects/base/BasePage.js`, added by F1a) that the earlier run did not save is read from the test repo at the case's
+commit through the git io's read-only `hasCommit` / `show` (`git -C <testRepo.path> show <commit>:<specRoot>/<path>`;
+never fetch, checkout or write there). A commit the clone does not have (or no clone) reads nothing and `hand` warns
+`… re-resolved, open URL still unresolved: <runId> saved no <path>` when the URL shape stays unknown. Every spec file a
+re-resolved case used (the earlier run's saved copies and what was read from the test repo) is saved into THIS run's
+`evidence/_spec/<sha8>/` when absent and listed in run.json `hand.sources` as `{ file, sha256, from: <runId> | "test-repo" }`,
+so later stages see the same bytes (hand-setup evaluates the custom-app body from this run's evidence); a file this run
+already holds with other bytes is never overwritten (warning). Extraction at `run` has no such gap: the gather reads the
+URL-helper modules at the failing commit already (`specSources.mjs`).
+### Clarified in F1f (2026-11-21): step values from constants
+
+The resolver records `stepValues` on the Case: for each member expression the it block's action calls pass as an
+argument (`libraryPage.openDossierInfoWindow(consts.testedDossier.name)`) whose root is a spec const or an import that
+evaluates to an object or module, `{ expr, value }` with the literal value from the saved sources (string, number or
+boolean, sourced at the constant), or the expression unresolved with the evaluator's reason. Runtime objects (page objects,
+`browsers.*`), whole objects, login calls and credential paths (`pass`, `secret`, `token`, `credential`) are not listed.
+The hand task writes each resolved value after its expression in the context Steps (`consts.testedDossier.name =
+"1.Dossier with multi-layer links"`) and lists all of them in a `Values the script passes` block (unresolved ones as
+`<expr>: unresolved (<reason>)`); the Actions keep the exact script text, which the scope audit matches. The hand agent
+uses the values exactly and never guesses one the task does not give. Live (2026-11-20 runs): TC76714 / TC78888
+`consts.testedDossier.name` = "1.Dossier with multi-layer links" (two agents had guessed "Dossier-CustomApp-Test"),
+TC90192_04 `consts.financialAnalysisDossier.name` = "Financial Analysis".
+
+### Clarified in F1h (2026-11-21): credentials helpers and delegated it bodies
+
+Two resolver gaps found in the 2026-11-20 runs, closed with their general shape (web-dossier m2021 at `7a3df0ed`):
+
+- **Account from a credentials helper** (TC23913 `BLOCKED (unresolved account)`; the same shape in TC84217_01/02,
+  TC81427, TC70842, TC72230, TC72236): `MainPage.spec.js` logs in with `{ ...customCredentials('_home') }.credentials`,
+  and `constants/index.js` defines `customCredentials = (customSuffix, pwd) => { try { return { credentials: { username:
+  \`${browsers.params.credentials.username}${customSuffix}\`, password: pwd ? pwd : '…' } } } catch … }`. The static
+  evaluator now calls a function value of the saved sources when its body is one returned expression (an expression body,
+  `return …`, or `try { return … } catch …`), with the parameters bound to the call's literal arguments (missing →
+  `undefined` or the default); it decides `c ? a : b` / `||` / `&&` / `??` on a constant, joins template literals of
+  constants, and knows `browsers.params.credentials` (`.username`, `.password`) as the CI login: a template joining the
+  CI user resolves once the console names it (`tester_auto` + `_home` → `tester_auto_home`, sourced at the template
+  line), a CI password stays the console's CI password. A function with any other statement (a second return, an
+  assignment, a local) stays `… is computed at runtime`.
+- **Delegated it body** (TC84221 under ColorThemeDark / ColorThemeRed / Reset: actions were only
+  `runWithCleanState(dossier3CleanState, runTC84221)`, no expected, no object; same shape TC84218, TC83617): when the
+  it body is one statement calling a plain function, the body of the function it runs (a local function it calls, or the
+  local or inline functions it passes) is the effective body: actions, expected, the object candidate and the step values
+  come from it (`libraryPage.openDossier(dossier3.name)` … with `dossier3.name = "Dossier sanity_General"`). A body of
+  several statements keeps its helper calls as written.
+- **Open by name from the Library home (coordinator decision 3):** when the script's only way into the object is
+  opening it by name from the Library home (no open helper call, no URL navigation — `browser.url`, `openUrl`,
+  `navigateTo`, `…WithUrl`, `…ByUrl`, `…ById` or a learned open helper; reading the URL with `currentURL()` /
+  `getUrl()` is not one — in the it block or its before hooks, and a
+  `libraryPage.<…Dossier…>(<name>)` call whose name is a string constant), the case gets the script's own navigation as
+  its open path: `openUrl` = `<baseUrl>app` (LibraryPage builds the home route as `${baseUrl}/app`), sourced
+  `library-home (script opens "<name>" by name)` (a new Field source; the Case contract accepts it only as
+  `baseUrl + "app"`). Project and object stay named candidates ("not confirmed as the opened object"; the candidate rule
+  is unchanged). The open URL is then resolved, so these checks are no longer sent with an `unresolved openUrl`
+  warning. The by-name action keeps its place in the script's order (first for TC84221; TC83617 sorts the list
+  first) and shows the resolved name: packet steps and the hand task write the case's step values after their
+  expression (`libraryPage.openDossier(dossier3.name = "Dossier sanity_General")`). The hand agent text says an
+  `Open:` line that is the Library home means the script opens the object by name from there.
+- **A URL the script builds (coordinator decisions (a), (c)):** the it block's first navigation call (`browser.url(x)`,
+  `openUrl(x)`, `navigateTo(x)`, `…WithUrl(x)`) whose argument evaluates to a URL from constants and the base URL opens
+  that URL, sourced at the call (`resolve/urlOpen.mjs`; order in `resolve/openPath.mjs`: open helper, then this, then
+  the Library home). The evaluator now joins `+` chains and template literals of constants and the base URL
+  (`browser.options.baseUrl` = the case's baseUrl; `resolve/pieces.mjs`, `operators.mjs`), `[a, b].join(sep)`,
+  `await` of a static call, default-exported functions, and function bodies of `const` locals before the one return.
+  The project and object are the constant `{ id, name, project }` of the it block whose ids the URL carries
+  (`<baseUrl>app/<project>/<object>…`); none → the open URL stays unresolved with that reason. TC84217_01/_02 open
+  `<baseUrl>app/<project>/<id>[/edit]` from `browser.options.baseUrl + 'app/' + dossierPublish1.project.id + '/' +
+  dossierPublish1.id`. TC84218's `generateViewDossierLink(dossier3)` (web-dossier `api/generateViewDossierLink.js`) makes
+  no network call: `urlParser(browser.options.baseUrl) + ['app', dossier.project.id, dossier.id].join('/')`. The test
+  repo's `api/urlParser.js` default export is not evaluated (loops and conditions); it is taken as the base URL marked
+  parsed, and the open URL resolves only when urlParser would leave the case's base URL unchanged (no `?`, `#` or
+  `app/config/`, ends with `/`); otherwise `need the URL … opens (urlParser would change the base URL …)`.
+- **Staying on the Library home (coordinator decision (b)):** a script that navigates by no URL (it block and before
+  hooks), opens no object (no by-name call) and acts on the Library page or its sidebar (`libraryPage.*`, `sidebar.*`;
+  TC81427, TC70842, TC72230) gets `openUrl` = `<baseUrl>app` sourced `library-home (script stays on the Library home)`
+  (contract: exactly `baseUrl + "app"`, `STAYS_HOME_SOURCE`). Its project and object are `not needed: the script stays
+  on the Library home`; `fieldsNotNeeded(kase)` (lib/qa-review) names them, and they are left out wherever unresolved
+  fields are reported: the rule facts (`rules/caseFacts.mjs` `unresolvedOf`), the handoff markdown Uncertainties
+  (`handoff/markdownParts.mjs`) and the report card rows (`render/steps.mjs`: "not needed (the script stays on the
+  Library home)"). The dispatch warning comes only from `hand/unresolved.mjs` `unresolvedInputs` (the open URL, unless a
+  REST setup provides it, and `UNRESOLVED —` markers in the judge's steps) and the BLOCK only from an unresolved account,
+  so project and object never warned or blocked; with the open URL resolved these checks go out without a warning. The
+  hand agent text says such a check works on the Library home itself.
+- **Step markers a setup step meets (coordinator decision, 2026-11-21):** a judge step marker (`UNRESOLVED — need …`)
+  counts as met, not as an unresolved input, when the check runs a REST setup step whose recipe creates the object it
+  names (`hand/unresolved.mjs` `metBySetup`; `custom-app.create`: markers mentioning a custom app, customAppId, an app
+  id or a config id). The task then says, per met step: `Step <n> names the custom app the setup creates (<marker>):
+  its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.` Any other marker still
+  warns. Live: TC78888 (`need customAppIdLibraryHomeDisableFavorite GUID`) and TC89557_01 (`need customAppId value`)
+  no longer warn.
 
 ### Evidence on disk
 
@@ -330,6 +461,27 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
 - Bash: `tests/automation_review_hand_setup.sh` with a fake Library HTTP server: prints only `{ id, openUrl }`, never the
   password or token, refuses an unknown recipe, writes `setup.log.json`, cleanup path.
 - Live: F1d.
+
+### Clarified in F1x (2026-11-21)
+
+- **F1g: the run folder must be under playwright-cli's allowed roots.** playwright-cli writes a file only under the cwd
+  its session starts in or `<cwd>/.playwright-cli` (playwright-core `checkFile`, a lexical check of the resolved path:
+  "File access denied: … is outside allowed roots"). The hand agent runs playwright-cli in the session's cwd, the
+  checkout its relative `bash skills/automation-review/scripts/…` commands need, which is also where `run.sh hand` runs.
+  A data root under /private/tmp made every screenshot fail. `hand` now checks, under the lock and before the stamp, the
+  secrets, the setup files and the manifest, that `<run>/hand` resolves inside `process.cwd()`; otherwise exit 1
+  `HAND_ROOT_OUTSIDE_CWD` with `handDir` and `allowedRoots`, nothing written, the run left at `handed-off`. Production
+  (the primary checkout as both cwd and data root) passes. A managed clone using the primary data root is refused, as
+  playwright-cli would refuse its screenshots: run `hand` from the primary checkout. A playwright config `outputDir` or
+  unrestricted file access is not taken into account (the check is stricter, never looser). An `awaiting-hand` run with
+  nothing dispatched is still finished by `hand` without the check, because it dispatches nothing.
+- **Login types only into a password input (Checkpoint F, security-auditor).** A hand agent passed a mistyped ref, the
+  password went into a visible field and a later snapshot printed it. `hand-login.sh` now runs, in order:
+  `playwright-cli [-s=<name>] --raw eval "el => el instanceof HTMLInputElement && el.type === 'password'" <ref>` (a
+  boolean, never the value); anything but `true` (false, or an `### Error` text, which playwright-cli prints with exit 0)
+  is refused with exit 1, nothing typed, the message naming the ref only. Then `--raw fill <ref> <password>` (raw: no
+  generated code echoing the value) and, only when the fill printed no error text and exited 0, `--raw press Enter`. The
+  field is never read back. Output is redacted for the password as written and in its JSON- and JS-escaped forms.
 
 ## Testing strategy
 

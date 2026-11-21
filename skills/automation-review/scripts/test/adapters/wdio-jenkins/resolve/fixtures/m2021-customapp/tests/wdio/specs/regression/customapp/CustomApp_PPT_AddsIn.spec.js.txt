@@ -1,0 +1,85 @@
+import * as consts from '../../../constants/customApp/info.js';
+import createCustomApp from '../../../api/customApp/createCustomApp.js';
+import { deleteCustomAppList } from '../../../api/customApp/deleteCustomApp.js';
+
+describe('PPT adds-in End to End test', () => {
+    let { libraryPage, libraryAuthoringPage } = browsers.pageObj1;
+
+    const mstrUser = {
+        credentials: {
+            username: 'mstr1',
+            password: '***',
+        },
+    };
+
+    const contentGroup = {
+        name: '-3.Auto_web_content_group',
+        id: '2A026748A44410F3A72FF89BF2B0FFFC',
+    };
+
+    let customAppObj = consts.LibraryAsHomeCustomAppObj;
+    customAppObj.homeScreen.homeLibrary.contentBundleIds = [contentGroup.id];
+    customAppObj.homeScreen.homeLibrary.showAllContents = true;
+
+    let customAppId;
+
+    beforeAll(async () => {
+        customAppId = await createCustomApp({ credentials: mstrUser.credentials, customAppInfo: customAppObj });
+        await browsers.pageObj1.loginPage.login(browsers.params.credentials);
+    });
+
+    afterAll(async () => {
+        await deleteCustomAppList({ credentials: mstrUser.credentials, customAppIdList: [customAppId] });
+    });
+
+    it('[TC89557_01] Library Home toolbar icon check in PPT adds-in', async () => {
+        await libraryPage.openCustomAppById({ id: customAppId });
+        await libraryPage.openHamburgerMenu();
+    });
+});
+
+// Synthetic (F1h decision 2 tests): changes to the body that are not plain literal assignments.
+describe('PPT synthetic refusals', () => {
+    let { libraryPage } = browsers.pageObj1;
+    const cred = { credentials: { username: 'mstr1', password: '***' } };
+
+    let inCondition = consts.LibraryAsHomeCustomAppObj;
+    if (cred) {
+        inCondition.homeScreen.homeLibrary.showAllContents = true;
+    }
+    let fromCall = consts.LibraryAsHomeCustomAppObj;
+    fromCall.homeScreen.homeLibrary.contentBundleIds = readIds();
+    let methodCall = consts.LibraryAsHomeCustomAppObj;
+    methodCall.homeScreen.homeLibrary.icons.push('extra');
+    let computedKey = consts.LibraryAsHomeCustomAppObj;
+    const key = 'showAllContents';
+    computedKey.homeScreen.homeLibrary[key] = true;
+    let afterCreate = consts.LibraryAsHomeCustomAppObj;
+
+    let idA, idB, idC, idD, idE;
+
+    beforeAll(async () => {
+        idA = await createCustomApp({ credentials: cred.credentials, customAppInfo: inCondition });
+        idB = await createCustomApp({ credentials: cred.credentials, customAppInfo: fromCall });
+        idC = await createCustomApp({ credentials: cred.credentials, customAppInfo: methodCall });
+        idD = await createCustomApp({ credentials: cred.credentials, customAppInfo: computedKey });
+        idE = await createCustomApp({ credentials: cred.credentials, customAppInfo: afterCreate });
+        afterCreate.homeScreen.homeLibrary.showAllContents = true;
+    });
+
+    it('[TC89557_91] an assignment inside a condition', async () => {
+        await libraryPage.openCustomAppById({ id: idA });
+    });
+    it('[TC89557_92] a value computed at runtime', async () => {
+        await libraryPage.openCustomAppById({ id: idB });
+    });
+    it('[TC89557_93] a method call on the body', async () => {
+        await libraryPage.openCustomAppById({ id: idC });
+    });
+    it('[TC89557_94] a computed key', async () => {
+        await libraryPage.openCustomAppById({ id: idD });
+    });
+    it('[TC89557_95] an assignment after the create call', async () => {
+        await libraryPage.openCustomAppById({ id: idE });
+    });
+});

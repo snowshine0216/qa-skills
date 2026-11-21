@@ -3,6 +3,8 @@
 // several runs (a later run carries the same open call) is listed once, and only when the newest run carrying it
 // says approved; then the newest run that holds its hand evidence (hand/<slug>/REPRO.md), else the newest. The I/O
 // (file/readyIo.mjs) only calls this when the profile's handoff.jira is configured.
+// fileHeldOf (Checkpoint F O1): a TC an older run says approved while the newest run carrying it says not-needed,
+// pending-hand or awaiting-approval (a reclassification, not an attempt) is not ready but listed, never dropped silently.
 import { OPEN_CALL_MAX_DAYS } from '../outcomes/openCalls.mjs'
 import { daysBetween } from '../rules/dates.mjs'
 
@@ -27,8 +29,24 @@ const pick = (list) => {
   return approved.find((e) => e.evidence !== null) ?? approved[0]
 }
 
+const inWindowRuns = (runs, today) => runs.filter((r) => inWindow(r.reviewDate, today))
+const byRunOrder = (runs) => (a, b) => runs.findIndex((r) => r.runId === a.runId) - runs.findIndex((r) => r.runId === b.runId)
+
 /** runs: [{ runId, runDir, reviewDate, cases }] newest first, each case with its action `indicators`. */
-export const fileReadyOf = (runs, today) => {
-  const order = (e) => runs.findIndex((r) => r.runId === e.runId)
-  return decided(runs.filter((r) => inWindow(r.reviewDate, today))).map(pick).toSorted((a, b) => order(a) - order(b))
+export const fileReadyOf = (runs, today) => decided(inWindowRuns(runs, today)).map(pick).toSorted(byRunOrder(runs))
+
+const RECLASSIFIED = Object.freeze(['not-needed', 'pending-hand', 'awaiting-approval'])
+const ticketState = (x) => x.kase.indicators?.ticket?.state
+
+const heldEntry = (list) => {
+  const approved = list.find((x) => ticketState(x) === 'approved')
+  if (!approved || !RECLASSIFIED.includes(ticketState(list[0]))) return null
+  const { run, kase } = approved
+  return { caseId: kase.caseId, tcId: kase.tcId, runId: run.runId, newestRunId: list[0].run.runId, newestState: ticketState(list[0]) }
+}
+
+/** The approved filings the newest run holds back: [{ caseId, tcId, runId, newestRunId, newestState }], run order. */
+export const fileHeldOf = (runs, today) => {
+  const byKey = Map.groupBy(inWindowRuns(runs, today).flatMap((r) => r.cases.map((c) => ({ run: r, kase: c }))), (x) => x.kase.caseKey)
+  return [...byKey.values()].map(heldEntry).filter(Boolean).toSorted(byRunOrder(runs))
 }

@@ -54,12 +54,14 @@ export const ciPasswordFallback = (f) => (isResolved(f) ? resolved(f.value, 'der
 
 // Optional spec-source parts: password (from the spec's login), open URL, evidence, judge refs, and
 // the hand check's setup / cleanup steps (SPEC-hand-check F1 shape (b)) with the account the setup
-// call passes (F1d: { user, password }, the password a secret field; packets never copy it).
+// call passes (F1d: { user, password }, the password a secret field; packets never copy it), and the
+// literal values the actions take from constants (F1f: [{ expr, value: Field }]).
 const specExtras = (spec) => ({
   ...(spec.specRefs ? { specRefs: spec.specRefs } : {}),
   ...(spec.setup ? { setup: spec.setup } : {}),
   ...(spec.cleanup ? { cleanup: spec.cleanup } : {}),
   ...(spec.setupAccount ? { setupAccount: spec.setupAccount } : {}),
+  ...(spec.stepValues ? { stepValues: spec.stepValues } : {}),
 })
 
 // The console's CI and web-server passwords stay on the case as secret fields even when the spec

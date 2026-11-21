@@ -6,6 +6,7 @@
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { runBatch } from '../../lib/approved/localRunCommand.mjs'
 import { createAreviewFixture, git, readJson, runApproved, writeAgentWork } from './areviewFixture.mjs'
 
 const BUDGET_MS = 60000
@@ -29,8 +30,8 @@ const ready = () => {
   const runner = join(f.root, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
-  // The sandbox lets the runner write only in the worktree, its temp dir and the evidence (fix run) folder.
-  const work = join(f.fixDir, 'work')
+  // The sandbox lets the runner write only in the worktree and its temp dir (never the evidence folder: Checkpoint F).
+  const work = join(f.worktree, 'tests', 'wdio')
   return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), ...SECRETS } }
 }
 const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
@@ -42,7 +43,7 @@ afterEach(() => {
 })
 
 describe('run.sh local-run --mode approved-draft --case', () => {
-  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp / evidence is denied; the profile is saved', () => {
+  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp is denied; the profile is saved', () => {
     const f = ready()
     expect(localRun(f).status).toBe(0)
     expect(readFileSync(f.seams.FAKE_PROBE, 'utf8').trim().split('\n')).toEqual(['write-denied', 'write-denied', 'write-denied'])
@@ -78,6 +79,7 @@ describe('run.sh local-run --mode approved-draft --case', () => {
   }, BUDGET_MS)
 
   it('attack: refused (nothing run) when node_modules changed, the .git file changed, or candidate.json is not the HEAD', () => {
+    // (Checkpoint F: the sandbox can no longer write either; the check also runs after every run, see runBatch below.)
     const f = ready()
     writeFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
     expect(body(localRun(f))).toMatchObject({ ok: false, status: 'refused', reason: expect.stringMatching(/node_modules/) })
@@ -89,4 +91,24 @@ describe('run.sh local-run --mode approved-draft --case', () => {
     expect(body(localRun(h))).toMatchObject({ status: 'refused', reason: expect.stringMatching(/candidate/) })
     expect([...calls(f), ...calls(g), ...calls(h)]).toEqual([])
   }, BUDGET_MS)
+})
+
+// Checkpoint F H2(a): the worktree's .git pointer and node_modules are checked again after every run; a change makes
+// that run red and stops the batch (whatever the run's own result).
+describe('runBatch', () => {
+  const green = (n) => ({ n, exitCode: 0, green: true, reason: 'local-green', log: `work/local-run-${n}.log` })
+
+  it('three green runs with the worktree intact after each', async () => {
+    const checks = []
+    const runs = await runBatch({ once: async (n) => green(n), integrity: async () => (checks.push('checked'), null) })
+    expect(runs.map((r) => r.green)).toEqual([true, true, true])
+    expect(checks).toHaveLength(3)
+  })
+
+  it('a changed worktree after run 2 makes run 2 red and stops the batch', async () => {
+    let n = 0
+    const runs = await runBatch({ once: async (k) => green(k), integrity: async () => (++n === 2 ? 'tests/wdio/node_modules differs' : null) })
+    expect(runs).toHaveLength(2)
+    expect(runs[1]).toMatchObject({ n: 2, green: false, reason: 'after run 2: tests/wdio/node_modules differs' })
+  })
 })

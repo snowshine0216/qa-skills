@@ -1,14 +1,19 @@
 // hand-setup's files in hand/<slug>/ (SPEC-hand-check F1 "Evidence on disk"), I/O edge.
 //   setup.log.json  a JSON list of { recipe, status, at, account? }: nothing else (no token, cookie,
 //                   user or password; account is the role word 'setup account' | 'case account', F1d).
-//   setup.ids.json  { created, deleted }: the app ids this check's setup made, for its cleanup.
+// The created-app state { created, deleted } (the app ids this check's setup made, for its cleanup) lives in
+// hand/secrets/<slug>.ids.json (0600), next to the secrets file and outside the agent's hand/<slug>/ folder
+// (security audit H1 (c): a forged hand/<slug>/setup.ids.json once made --cleanup delete any app).
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJsonAtomic } from '../../runstate/runFolder.mjs'
 import { ACCOUNT_ROLES } from './account.mjs'
 
 export const SETUP_LOG = 'setup.log.json'
-export const SETUP_STATE = 'setup.ids.json'
+export const SETUP_STATE_SUFFIX = '.ids.json'
+
+/** The state file of a check: hand/secrets/<slug>.ids.json next to its secrets file hand/secrets/<slug>.json. */
+export const setupStatePath = (secretsFile) => `${secretsFile.replace(/\.json$/, '')}${SETUP_STATE_SUFFIX}`
 
 const readJson = async (path) => {
   try {
@@ -29,10 +34,10 @@ export const appendSetupLog = async (dir, { recipe, status, at, account }) => {
   await writeJsonAtomic(join(dir, SETUP_LOG), [...list, { recipe: String(recipe), status: String(status), at: String(at), ...roleOf(account) }])
 }
 
-/** { created, deleted } (empty when missing or unreadable). */
-export const readSetupState = async (dir) => {
-  const state = await readJson(join(dir, SETUP_STATE))
+/** { created, deleted } of the state file (empty when missing or unreadable). */
+export const readSetupState = async (file) => {
+  const state = await readJson(file)
   return { created: strings(state?.created), deleted: strings(state?.deleted) }
 }
 
-export const writeSetupState = (dir, state) => writeJsonAtomic(join(dir, SETUP_STATE), { created: [...state.created], deleted: [...state.deleted] })
+export const writeSetupState = (file, state) => writeJsonAtomic(file, { created: [...state.created], deleted: [...state.deleted] })

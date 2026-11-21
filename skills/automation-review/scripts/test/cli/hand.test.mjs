@@ -86,6 +86,27 @@ describe('hand: selection, secrets, manifest', () => {
     expect(stamps).toEqual([{ skill: 'automation-review-hand', runDir: dir, phase: 'start' }])
   })
 
+  // F1g: playwright-cli writes only under the cwd its session starts in; a run folder outside it made every
+  // screenshot fail (live, a /private/tmp data root). The refusal comes before any secret, manifest or stamp.
+  it('refuses a run folder outside the cwd: exit 1 HAND_ROOT_OUTSIDE_CWD, nothing written, lock released', async () => {
+    const elsewhere = realpathSync(mkdtempSync(join(tmpdir(), 'ar-cwd-')))
+    try {
+      const out = await hand({ cwd: elsewhere })
+      expect(out).toMatchObject({ exitCode: 1, command: 'hand', error: 'HAND_ROOT_OUTSIDE_CWD', handDir: join(dir, 'hand'), allowedRoots: [elsewhere, join(elsewhere, '.playwright-cli')] })
+      expect(existsSync(join(dir, 'hand', 'secrets'))).toBe(false)
+      expect(existsSync(join(dir, 'hand', 'manifest.json'))).toBe(false)
+      expect(readJson(join(dir, 'run.json')).state).toBe('handed-off')
+      expect(stamps).toEqual([])
+      expect((await hand({ cwd: root })).state).toBe('awaiting-hand')
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true })
+    }
+  })
+
+  it('takes the process cwd when no cwd is injected (the test runner cwd is not the temp data root)', async () => {
+    expect(await hand({ cwd: undefined })).toMatchObject({ exitCode: 1, error: 'HAND_ROOT_OUTSIDE_CWD', allowedRoots: [process.cwd(), join(process.cwd(), '.playwright-cli')] })
+  })
+
   it('refuses a run that is not handed off, and a second hand while one waits', async () => {
     await hand()
     expect(await hand()).toMatchObject({ exitCode: 1, error: 'HAND_PENDING', state: 'awaiting-hand' })

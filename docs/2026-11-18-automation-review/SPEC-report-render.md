@@ -21,6 +21,7 @@ single file, because you need a self-contained page.
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>…</title><style>[ref CSS verbatim]</style></head>
 <body><div class="wrap">
   <h1>{Profile title} automation review — {reviewDate} ({timeZone})</h1>
+  [Hand check / Actions / Spectre images notices]       (only when non-empty; Spectre images: F1i)
   <p class="muted">QE · view links · Library {versions} · web-dossier <code>{sha12}</code> ({branch}) · running-now note</p>
   <div class="counts"> pills: Overall {n} jobs · Passed · Failed · Unstable · Not assessed (· Running when > 0) </div>
   <p><b>Pattern notes.</b> A) … B) … </p>

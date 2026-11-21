@@ -10,6 +10,8 @@ export const SPEC_ROOT = 'tests/wdio'
 export const FIXTURE_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', SHA8)
 // Custom-app shapes from web-dossier m2021 (F1, 2026-11-20): see fixtures/README.md.
 export const CUSTOMAPP_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'm2021-customapp')
+// Library shapes from web-dossier m2021 at 7a3df0ed (F1h, 2026-11-21): see fixtures/README.md.
+export const LIBRARY_DIR = join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'm2021-library')
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)

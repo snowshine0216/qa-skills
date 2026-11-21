@@ -1,5 +1,5 @@
 // The facts rule predicates and note templates read from one Case. Pure.
-import { CASE_FIELD_PATHS, isJobLevelTcId, isResolved } from '../../../../../lib/qa-review/index.mjs'
+import { CASE_FIELD_PATHS, fieldsNotNeeded, isJobLevelTcId, isResolved } from '../../../../../lib/qa-review/index.mjs'
 
 export const EXCERPT_MAX = 4096
 
@@ -9,9 +9,10 @@ const readConsole = (kase) => (kase.evidence ?? []).some((e) => e.kind === 'cons
 
 const consoleReason = (kase) => kase.title?.unresolved ?? 'console unreadable'
 
-/** Unresolved things by key: `console` (job-level case without a read console) and contract field paths. */
+/** Unresolved things by key: `console` (job-level case without a read console) and contract field paths (not the ones its open path does not need). */
 export const unresolvedOf = (kase) => {
-  const fields = CASE_FIELD_PATHS.map((path) => [path, at(kase, path)])
+  const notNeeded = fieldsNotNeeded(kase)
+  const fields = CASE_FIELD_PATHS.filter((path) => !notNeeded.includes(path)).map((path) => [path, at(kase, path)])
     .filter(([, field]) => field != null && !isResolved(field))
     .map(([path, field]) => [path, field.unresolved])
   const unread = isJobLevelTcId(kase.tcId, kase.job) && !readConsole(kase) ? [['console', consoleReason(kase)]] : []

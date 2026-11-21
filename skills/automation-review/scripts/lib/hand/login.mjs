@@ -1,14 +1,19 @@
 // hand-login (Checkpoint D 4): the only way the automation-review-hand agent types a password.
 //   bash skills/automation-review/scripts/hand-login.sh <secrets file> <element ref> [--session <name>]
 // Reads the password from a hand/secrets/<slug>.json file (resolved real path inside a
-// `hand/secrets/` directory, a regular file of mode 0600) and runs
-// `playwright-cli [-s=<name>] fill <ref> <password>` with an argument array (never a shell string), then,
-// when the fill succeeded, `playwright-cli [-s=<name>] press Enter` to submit the form in the same step
-// (pilot 2026-11-19: a snapshot taken between the fill and the agent's own submit printed the filled
-// password field into the agent's transcript; with no gap, no snapshot can see it).
-// playwright-cli prints the code it ran, so its stdout and stderr are passed on with the password
-// replaced by ***; no message of this script names the password or the file content.
-// Exit: playwright-cli's status · 1 usage or refused file · 2 playwright-cli could not start.
+// `hand/secrets/` directory, a regular file of mode 0600), then, each with an argument array (never a
+// shell string):
+//   1. `playwright-cli [-s=<name>] --raw eval <PASSWORD_CHECK> <ref>`: the ref must be an input of type
+//      password (the check returns a boolean, never the value). Anything but `true` (false, or an error
+//      text: playwright-cli exits 0 on errors) is refused, exit 1, nothing typed; the message names the
+//      ref only (Checkpoint F: a mistyped ref put the password into a visible field a snapshot printed).
+//   2. `playwright-cli [-s=<name>] --raw fill <ref> <password>` (raw: no generated code echoing the value);
+//   3. when the fill succeeded (exit 0 and no error text), `--raw press Enter` to submit in the same step
+//      (pilot 2026-11-19: a snapshot taken between the fill and the agent's own submit printed the filled
+//      password field into the agent's transcript; with no gap, no snapshot can see it).
+// The field is never read back after typing. stdout and stderr are passed on with the password (also its
+// JSON- and JS-escaped forms) replaced by ***; no message of this script names the password or the file.
+// Exit: playwright-cli's status · 1 usage, refused file or ref, failed fill · 2 playwright-cli could not start.
 import { spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
@@ -31,14 +36,35 @@ export const parseLoginArgs = (argv) => {
 /** Pure: a real path directly inside a hand/secrets/ directory, ending in .json. */
 export const isSecretsPath = (real) => real.endsWith('.json') && basename(dirname(real)) === 'secrets' && basename(dirname(dirname(real))) === 'hand'
 
+/** The element check run on the ref before typing: a boolean only, never the field's value. */
+export const PASSWORD_CHECK = "el => el instanceof HTMLInputElement && el.type === 'password'"
+
+const raw = (session) => [...(session ? [`-s=${session}`] : []), '--raw']
+
+/** Pure: the playwright-cli argument array that checks the ref is an input of type password. */
+export const checkArgs = ({ ref, session }) => [...raw(session), 'eval', PASSWORD_CHECK, ref]
+
 /** Pure: the playwright-cli argument array. */
-export const fillArgs = ({ ref, session }, password) => [...(session ? [`-s=${session}`] : []), 'fill', ref, password]
+export const fillArgs = ({ ref, session }, password) => [...raw(session), 'fill', ref, password]
 
 /** Pure: the playwright-cli argument array that submits the form (Enter in the focused password field). */
-export const submitArgs = ({ session }) => [...(session ? [`-s=${session}`] : []), 'press', 'Enter']
+export const submitArgs = ({ session }) => [...raw(session), 'press', 'Enter']
 
-/** Pure: `text` with every occurrence of the password replaced by ***. */
-export const redact = (text, password) => (password === '' ? String(text ?? '') : String(text ?? '').split(password).join('***'))
+/** Pure: the raw check printed exactly `true`. */
+export const isPasswordAnswer = (stdout) => String(stdout ?? '').trim() === 'true'
+
+/** Pure: playwright-cli reports a failed command as an `### Error` text with exit 0. */
+export const failedOutput = (stdout) => /^### Error/m.test(String(stdout ?? ''))
+
+/** Pure: the password as written, JSON-escaped and JS-single-quote-escaped (the code playwright-cli prints). */
+export const secretForms = (password) => {
+  const json = JSON.stringify(password).slice(1, -1)
+  const single = json.replaceAll('\\"', '"').replaceAll("'", "\\'")
+  return [...new Set([password, json, single])].filter((form) => form !== '')
+}
+
+/** Pure: `text` with every form of the password replaced by ***. */
+export const redact = (text, password) => secretForms(password).reduce((acc, form) => acc.split(form).join('***'), String(text ?? ''))
 
 const readPassword = (file) => {
   let real
@@ -58,21 +84,43 @@ const readPassword = (file) => {
   }
 }
 
+const runCli = (spawn, argv) => spawn('playwright-cli', argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: false, timeout: PLAYWRIGHT_TIMEOUT_MS })
+
+const startFailure = (err, result) => {
+  err.write(`hand-login: playwright-cli could not start (${result.error.code ?? 'error'})\n`)
+  return 2
+}
+
+// Step 1: nothing of the check's output is passed on (the message names the ref only).
+const checkRef = (io, args) => {
+  const result = runCli(io.spawn, checkArgs(args))
+  if (result.error) return startFailure(io.err, result)
+  if (result.status === 0 && isPasswordAnswer(result.stdout)) return 0
+  io.err.write(`hand-login: refused: ${args.ref} is not a password input (input type=password); nothing typed. Take a new snapshot and pass the password field's ref.\n`)
+  return 1
+}
+
+// Steps 2 and 3: output passed on redacted; an error text with exit 0 counts as a failure.
+const typed = (io, argv, password) => {
+  const result = runCli(io.spawn, argv)
+  if (result.error) return startFailure(io.err, result)
+  io.out.write(redact(result.stdout, password))
+  io.err.write(redact(result.stderr, password))
+  if (result.status !== 0) return result.status ?? 1
+  return failedOutput(result.stdout) ? 1 : 0
+}
+
 /** I/O edge. @returns {number} the exit code */
 export const runLogin = (argv, { spawn = spawnSync, out = process.stdout, err = process.stderr } = {}) => {
+  const io = { spawn, out, err }
   const args = parseLoginArgs(argv)
   if (!args.ok) { err.write(`hand-login: ${args.error}\nusage: ${LOGIN_USAGE}\n`); return 1 }
   const secret = readPassword(args.file)
   if (secret.error) { err.write(`hand-login: ${secret.error}\n`); return 1 }
-  const step = (argv) => {
-    const result = spawn('playwright-cli', argv, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], shell: false, timeout: PLAYWRIGHT_TIMEOUT_MS })
-    if (result.error) { err.write(`hand-login: playwright-cli could not start (${result.error.code ?? 'error'})\n`); return 2 }
-    out.write(redact(result.stdout, secret.password))
-    err.write(redact(result.stderr, secret.password))
-    return result.status ?? 1
-  }
-  const filled = step(fillArgs(args, secret.password))
-  return filled === 0 ? step(submitArgs(args)) : filled
+  const checked = checkRef(io, args)
+  if (checked !== 0) return checked
+  const filled = typed(io, fillArgs(args, secret.password), secret.password)
+  return filled === 0 ? typed(io, submitArgs(args), secret.password) : filled
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) process.exitCode = runLogin(process.argv.slice(2))

@@ -1,0 +1,44 @@
+// TC84217_01 / _02 from web-dossier m2021 MainPage.spec.js at 7a3df0ed (trimmed into their own file).
+import { customCredentials } from '../../../constants/index.js';
+
+const specConfiguration = { ...customCredentials('_home') };
+
+describe('Library main page (publish entrances)', () => {
+    const dossierPublish1 = {
+        id: '751C330C44471F34BF0081AFEE3B1120',
+        name: 'Dossier sanity_MDX RA',
+        project: {
+            id: '9D8A49D54E04E0BE62C877ACC18A5A0A',
+            name: 'MicroStrategy Tutorial',
+        },
+    };
+
+    let { dossierPage, libraryPage, loginPage, userAccount } = browsers.pageObj1;
+
+    beforeAll(async () => {
+        await loginPage.login(specConfiguration.credentials);
+    });
+
+    it('[TC84217_01] Verify Library homepage displays as expected from different entrance - open from dossier page', async () => {
+        await userAccount.openUserAccountMenu();
+        await userAccount.logout();
+        const dossierPublishUrl =
+            browser.options.baseUrl + 'app/' + dossierPublish1.project.id + '/' + dossierPublish1.id;
+        await browser.url(dossierPublishUrl, 30000);
+        await loginPage.login(specConfiguration.credentials);
+        await dossierPage.goToLibrary();
+    });
+
+    it('[TC84217_02] Verify Library homepage displays as expected from different entrance - open from edit mode', async () => {
+        await userAccount.openUserAccountMenu();
+        await userAccount.logout();
+        const dossierPublishUrl =
+            browser.options.baseUrl + 'app/' + dossierPublish1.project.id + '/' + dossierPublish1.id + '/edit';
+        await browser.url(dossierPublishUrl, 30000);
+        await loginPage.loginToEditMode(specConfiguration.credentials);
+    });
+
+    it('[TC84217_99] synthetic: a URL that names no constant object', async () => {
+        await browser.url(browser.options.baseUrl + 'app/' + readProject() + '/x');
+    });
+});

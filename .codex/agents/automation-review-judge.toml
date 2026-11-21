@@ -30,6 +30,9 @@ The task names three things: the input file, the output file, and the run folder
    - `priors`: what the rules leaned towards (`prior`) and which rules fired (`rulesFired`).
    - `images`: `{ caseId, role: "baseline" | "test" | "diff", path }`. Paths are relative to the
      run folder named in the task.
+   - `imagesMissing` (only when some Spectre images could not be fetched): `{ caseId, count, reason }`,
+     how many of the case's screenshot mismatches have no images and why (e.g. Spectre no longer keeps
+     that run). Name it in the rationale; it says nothing about what the images would show.
    - `allowedClasses`: the only class tokens you may output.
 2. Read every image listed under `images` before deciding. Use the Read tool on the run folder +
    `path`. Describe what each image shows in `visual`.

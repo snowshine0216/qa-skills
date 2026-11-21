@@ -58,11 +58,14 @@ const loadRaw = async (runDir, { consoleSha256, ...raw }) => {
   return { errors, raw: { ...rest, consoleText: consoleRead.text ?? null, ...(sources.value ? { specSources: sources.value } : {}) } }
 }
 
-/** @returns {Promise<{ ok: true, gathered } | { ok: false, errors: string[] }>} */
-export const readGathered = async (runDir) => {
+/**
+ * `pick` (optional) chooses the stored raws to read; only their files are checked (F1e reads one case's raw).
+ * @returns {Promise<{ ok: true, gathered } | { ok: false, errors: string[] }>}
+ */
+export const readGathered = async (runDir, { pick = () => true } = {}) => {
   const stored = await readJsonOrNull(join(runDir, GATHERED_FILE))
   if (stored?.kind !== 'GatherResult' || !Array.isArray(stored.raws)) return { ok: false, errors: [`${GATHERED_FILE} missing or unreadable`] }
-  const loaded = await Promise.all(stored.raws.map((raw) => loadRaw(runDir, raw)))
+  const loaded = await Promise.all(stored.raws.filter(pick).map((raw) => loadRaw(runDir, raw)))
   const errors = loaded.flatMap((l) => l.errors)
   if (errors.length > 0) return { ok: false, errors }
   return { ok: true, gathered: { raws: loaded.map((l) => l.raw), children: stored.children ?? [], triggerFailures: stored.triggerFailures ?? [], clearance: stored.clearance ?? null } }

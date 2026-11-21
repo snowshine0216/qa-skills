@@ -7,6 +7,8 @@
 // specFiles is the run-relative folder of the spec sources saved at the failing commit
 // (evidence/_spec/<sha8>, the sha8 of the step's spec source); hand-setup evaluates
 // web-dossier's own getCustomAppBody from there, with lodash from the test repo checkout.
+// H1: `hand` pins the file in the secrets file (setupPin); hand-setup refuses any other bytes.
+import { createHash } from 'node:crypto'
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { expandHome } from '../runstate/profile.mjs'
 import { usesSetup } from './unresolved.mjs'
@@ -31,3 +33,16 @@ export const handSetupFile = ({ group, profile, home }) => {
     cleanup: Array.isArray(packet.cleanup) ? packet.cleanup : [],
   }
 }
+
+/** The exact bytes `hand` writes for a setup file. */
+export const setupText = (file) => `${JSON.stringify(file, null, 2)}\n`
+
+/**
+ * Security audit H1: the setup file lies in the agent's writable hand/ folder, so `hand` pins it in the 0600
+ * secrets file: the sha256 of its bytes and the fields hand-setup takes from the pin, never from the file.
+ * Null for a check without a setup file.
+ */
+export const setupPin = (file) => (file === null ? null : {
+  sha256: createHash('sha256').update(setupText(file)).digest('hex'),
+  baseUrl: file.baseUrl, proxy: file.proxy, specFiles: file.specFiles, testRepo: file.testRepo,
+})

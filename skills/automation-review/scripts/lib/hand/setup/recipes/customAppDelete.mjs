@@ -1,6 +1,6 @@
 // Recipe custom-app.delete (SPEC-hand-check F1 shape (b)): deleteCustomApp's REST call,
 // `DELETE api/objects/<id>?type=78`, for every app this check's setup created and did not delete
-// yet (hand/<slug>/setup.ids.json). The agent passes no id.
+// yet (hand/secrets/<slug>.ids.json, outside the agent's hand/<slug>/ folder: security audit H1). The agent passes no id.
 export const customAppDelete = Object.freeze({
   name: 'custom-app.delete',
   phase: 'cleanup',

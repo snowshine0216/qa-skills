@@ -2,7 +2,7 @@
 // assertion changes, deletes and config changes are refused and belong in `proposals`.
 import { describe, expect, it } from 'vitest'
 import {
-  APPROVED_DRAFT, approvalBindingErrors, approvedDraftApprovalErrors, planModeErrors, proposalsErrors,
+  APPROVED_DRAFT, approvalBindingErrors, approvedDraftApprovalErrors, inScope, planModeErrors, proposalsErrors,
 } from '../../lib/approved/planMode.mjs'
 
 const SPEC = 'tests/wdio/specs/feature/example.spec.js'
@@ -110,5 +110,30 @@ describe('approved-draft scope and binding', () => {
     expect(approvalBindingErrors(approval(), { caseId: `${CASE}_2`, runDir: '/x' })).toEqual([
       expect.stringMatching(/approval\.case_id must be/), expect.stringMatching(/approval\.areview_run must be/),
     ])
+  })
+})
+
+// Checkpoint F M6: a listed spec path is in scope only under tests/wdio/specs/ as .js / .ts, without a .. segment;
+// page objects only under tests/wdio/pageObjects/.
+describe('inScope', () => {
+  const scoped = (specPaths, path) => inScope({ spec_paths: specPaths })(path)
+
+  it('accepts a listed spec under tests/wdio/specs/ and a page object', () => {
+    expect(scoped([SPEC], SPEC)).toBe(true)
+    expect(scoped(['tests/wdio/specs/a/b.ts'], 'tests/wdio/specs/a/b.ts')).toBe(true)
+    expect(scoped([SPEC], 'tests/wdio/pageObjects/Menu.js')).toBe(true)
+  })
+
+  it('refuses a listed path outside tests/wdio/specs/, of another type or with a .. segment', () => {
+    for (const path of ['tests/wdio/wdio.conf.ts', 'tests/wdio/scripts/spec-architecture/check.spec.js', 'tests/wdio/config/x.spec.js',
+      'tests/wdio/specs/a/data.json', 'tests/wdio/specs/../scripts/x.spec.js', 'tests/wdio/specs/a/../../package.json',
+      '/tests/wdio/specs/a.spec.js', 'tests/wdio/specs/a\\b.spec.js', 'tests/wdio/specs//a.spec.js']) {
+      expect(scoped([path], path), path).toBe(false)
+    }
+  })
+
+  it('refuses a page-object path with a .. segment or outside tests/wdio/pageObjects/', () => {
+    expect(scoped([SPEC], 'tests/wdio/pageObjects/../scripts/x.js')).toBe(false)
+    expect(scoped([SPEC], 'tests/wdio/pageObjectsX/Menu.js')).toBe(false)
   })
 })
