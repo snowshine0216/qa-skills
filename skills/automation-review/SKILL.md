@@ -1,6 +1,7 @@
 ---
 name: automation-review
-description: Review a Jenkins view's failed WDIO jobs into a qa-review/v1 report (rules, then judge and synth agents) with resumable runs.
+disable-model-invocation: true
+description: Review a Jenkins view's failed WDIO jobs into a qa-review/v1 report (rules, then judge and synth agents) with resumable runs. Human-invoked only.
 command: bash skills/automation-review/scripts/run.sh
 ---
 
@@ -13,8 +14,8 @@ asks the `automation-review-synth` agent for pattern notes, renders `report.html
 publish folder, then hands off: one packet per eligible case and target under `handoff/` and a
 `handoff/QUEUE.md` (state `handed-off`). `hand` then sends the QA-Test packets to the
 `automation-review-hand` agent for a real-browser check, and `hand-resume` records the verdicts and
-re-renders (state `re-rendered`). The script never runs an agent: it prints `SPAWN_MANIFEST:` and
-stops. It never sends, files or fixes anything.
+re-renders (state `re-rendered`). The script never runs an agent: it prints `SPAWN_MANIFEST:` and stops. It never sends, files or fixes anything.
+Human-invoked only: `/automation-review [<verb> <args>]` (Codex `$automation-review`); with no arguments run `status` per profile and ask. Interactively: `run --profile <id>` → dispatch each manifest and run `RESUME:` until `handed-off` → optional `hand` / `hand-resume`; `approve` only on the owner's word (filing and draft PRs happen on the next scheduled fire; an agent session never starts `scheduled.sh`).
 
 ## Commands
 
@@ -39,8 +40,7 @@ bash skills/automation-review/scripts/run.sh --self-test               # materia
 - `--no-judge`: render at once; pending cases show as NOT ASSESSED "pending judgment". `--dry-run`: temp data root, no publish copy.
 - `--finalize` (`awaiting-repair` / `awaiting-synthesis`): close an unfinished round without dispatch (missing judge repair
   outputs become NOT ASSESSED (G4); missing synthesis renders "Pattern notes unavailable"). For `hand-resume`: a missing hand output becomes `INCONCLUSIVE (no output)`.
-- `resume` continues a run from any stored state (after a crash at `gathered`, `extracted` or `decided-by-rules`, from the saved
-  files; a changed file or rule pack is exit 1, never redone silently). A run at `rendered` is handed off. A `handed-off` run is a no-op.
+- `resume` continues a run from any stored state (after a crash at `gathered`, `extracted` or `decided-by-rules`, from the saved files; a changed file or rule pack is exit 1, never redone silently). A run at `rendered` is handed off. A `handed-off` run is a no-op.
 - Clearance (every run): open calls = earlier unsettled calls ≤ 30 days (this profile's, and Grok's from the scorecard ledger, read-only;
   missing or locked: `GROK_OPEN_CALLS_UNAVAILABLE`). A TC seen passing (its spec ran, not failed) gets one clearance event per open call in `outcomes.jsonl`.
 - Hand check: one check per cluster, this run's QA-Test packets first, then the oldest open POSSIBLE PROD call, up to `handCheck.maxCases`

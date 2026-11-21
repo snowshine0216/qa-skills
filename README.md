@@ -50,6 +50,7 @@ QA skills are available immediately after checkout:
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
 | `ready-defects` | Human-invoked: verify your Ready For Validation defects (fix in env, browser check) and, once you approve, comment, label and close |
+| `automation-review` | Review a Jenkins view's failed WDIO jobs into a report, hand-check, and queue owner-approved Jira / fix actions |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
 | `jira-cli` | Jira command-line wrapper |
 | `confluence` | Read and publish Confluence content |
