@@ -29,8 +29,8 @@ const ready = () => {
   const runner = join(f.root, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
-  // The sandbox lets the runner write only in the worktree, its temp dir and the evidence (fix run) folder.
-  const work = join(f.fixDir, 'work')
+  // The sandbox lets the runner write only in the worktree and its temp dir (never the evidence folder: Checkpoint F).
+  const work = join(f.worktree, 'tests', 'wdio')
   return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), ...SECRETS } }
 }
 const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
@@ -42,7 +42,7 @@ afterEach(() => {
 })
 
 describe('run.sh local-run --mode approved-draft --case', () => {
-  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp / evidence is denied; the profile is saved', () => {
+  it('owner option A: the runner runs under sandbox-exec: a write outside the worktree / temp is denied; the profile is saved', () => {
     const f = ready()
     expect(localRun(f).status).toBe(0)
     expect(readFileSync(f.seams.FAKE_PROBE, 'utf8').trim().split('\n')).toEqual(['write-denied', 'write-denied', 'write-denied'])
