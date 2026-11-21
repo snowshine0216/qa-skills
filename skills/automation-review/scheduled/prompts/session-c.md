@@ -32,7 +32,8 @@ The data root is `{{DATA_ROOT}}` (`QA_SKILLS_MAIN_ROOT` is already set; never pa
    - `comment`: one or two sentences of new evidence, used only when an open ticket for the test already
      exists (the script adds the run date, the REPRO summary and the screenshot names).
    Facts from those files only. No placeholder (`<…>`, TODO, TBD, FIXME, double-brace tokens),
-   no password, token, credential or account secret, no local file path. Leave out the test-case id, the run
+   no password, token, credential or account secret, no local file path, no link except to the case's Library,
+   Jenkins or Jira hosts, no mention of a person or account (`@name`, `[~…]`). Leave out the test-case id, the run
    date and the evidence file names: the script adds them.
 3. Go on with the next case. A case you cannot write a ticket for (no evidence, nothing to describe): leave its
    ticket file unwritten; the scheduler records it failed with the reason and the owner decides.

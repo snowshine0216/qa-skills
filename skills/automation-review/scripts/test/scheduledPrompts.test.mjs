@@ -42,6 +42,9 @@ describe('scheduled session prompts', () => {
       for (const field of ['summary', 'description', 'steps', 'expected', 'actual', 'environment', 'comment']) expect(text).toContain(`\`${field}\``)
       expect(text).toMatch(/no placeholder/i)
       expect(text).toMatch(/no password/i)
+      // Checkpoint F M5: run.sh file refuses foreign links and mentions, so the agent is told the rule.
+      expect(text).toMatch(/no link except to the case's Library,\s+Jenkins or Jira hosts/i)
+      expect(text).toMatch(/no mention of a person or account/i)
     })
 
     it('reads the jira packet, REPRO.md and the screenshots; never hand/secrets or cases/*.json', () => {
