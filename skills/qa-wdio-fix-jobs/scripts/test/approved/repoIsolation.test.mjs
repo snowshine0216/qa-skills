@@ -42,6 +42,8 @@ describe('repoIsolation', () => {
   })
 })
 
+// Each case builds a checkout, a worktree and a clone: about 10 bounded git spawns.
+const BUDGET_MS = 60000
 const roots = []
 afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }) })
 
@@ -80,14 +82,14 @@ describe('scan and changed paths with the isolation (attack: a rewritten .git po
     const t = tampered()
     await scanWorktree({ worktreePath: t.worktree, baseRef: 'main' })
     expect(existsSync(t.marker)).toBe(true)
-  })
+  }, BUDGET_MS)
 
   it('with the isolation, scanWorktree reads the recorded gitdir and runs nothing of the evil config', async () => {
     const t = tampered()
     const scan = await scanWorktree({ worktreePath: t.worktree, baseRef: 'main', gitIsolation: t.isolation })
     expect(scan).toMatchObject({ ok: true, safetyScan: { candidateRevision: git(t.worktree, ['--git-dir', t.gitdir, 'rev-parse', 'HEAD']) } })
     expect(existsSync(t.marker)).toBe(false)
-  })
+  }, BUDGET_MS)
 
   it('with the isolation, readChangedPaths reads the recorded gitdir and runs nothing of the evil config', async () => {
     const t = tampered()
@@ -95,5 +97,5 @@ describe('scan and changed paths with the isolation (attack: a rewritten .git po
     const changed = await readChangedPaths({ worktreePath: t.worktree, sourceRevision: base, gitIsolation: t.isolation })
     expect(changed).toMatchObject({ ok: true, changes: [{ path: 'a.js', action: 'modify' }] })
     expect(existsSync(t.marker)).toBe(false)
-  })
+  }, BUDGET_MS)
 })
