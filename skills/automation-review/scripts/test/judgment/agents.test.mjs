@@ -74,6 +74,10 @@ describe('automation-review-judge policy (reference/review-policy.md)', () => {
     expect(body()).toContain('"selector-changed" | "flaky-retries" | "element-visible" | "hand-pass"')
   })
 
+  it('describes the optional imagesMissing input field (F1i)', () => {
+    expect(body()).toContain('`imagesMissing` (only when some Spectre images could not be fetched): `{ caseId, count, reason }`')
+  })
+
   it.each(Object.entries(JUDGE_FIELD_LIMITS))('states the limit of %s (%i) as in limits.mjs', (field, max) => {
     expect(body()).toContain(`| \`${field}\` | ${max} |`)
   })

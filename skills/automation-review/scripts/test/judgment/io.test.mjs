@@ -79,6 +79,15 @@ describe('prepareJudgment (I/O edge)', () => {
     expect(readJson(inputOf(secretCase('TC1')))).toMatchObject({ versions: { pack: 'feedf00d' }, priors: { [a.caseId]: { prior: 'SCRIPT', rulesFired: ['R-SEL-INVALID'] } } })
   })
 
+  it('passes run.json gather.spectre on, so a case whose images could not be fetched says why (imagesMissing); no run.json, no field', async () => {
+    const shot = shotCase({ tcId: 'TC3001' })
+    await prepare([shot])
+    expect(readJson(inputOf(shot))).not.toHaveProperty('imagesMissing')
+    put('run.json', JSON.stringify({ gather: { spectre: [{ caseId: shot.caseId, tcId: 'TC3001', images: 0, reason: 'Spectre run 4 is gone (HTTP 404)' }] } }))
+    await prepare([shot])
+    expect(readJson(inputOf(shot)).imagesMissing).toEqual([{ caseId: shot.caseId, count: 1, reason: 'Spectre run 4 is gone (HTTP 404)' }])
+  })
+
   it('defaults to the repo judge agent file', () => {
     expect(JUDGE_AGENT_PATH.endsWith('.github/agents/automation-review-judge.agent.md')).toBe(true)
   })

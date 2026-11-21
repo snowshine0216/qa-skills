@@ -43,6 +43,17 @@ const readJson = async (path) => {
   return JSON.parse(text)
 }
 
+// run.json gather.spectre (the shots and why some have no images); none when unreadable.
+const spectreShots = async (runDir) => {
+  const text = await readFile(join(runDir, 'run.json'), 'utf8').catch(() => null)
+  try {
+    const shots = JSON.parse(text)?.gather?.spectre
+    return Array.isArray(shots) ? shots : []
+  } catch {
+    return []
+  }
+}
+
 const writeAll = async (runDir, plan) => {
   const texts = plan.inputs.map((i) => ({ path: i.path, text: `${JSON.stringify(i.input, null, 2)}\n` }))
   await Promise.all(texts.map((t) => writeTextAtomic(join(runDir, t.path), t.text)))
@@ -61,7 +72,8 @@ export const prepareJudgment = async ({ runDir, runId, cases, contextOf, agentPa
     readJson(join(runDir, 'rules.json')), readJson(join(runDir, 'history.json')),
     readJudgeSources(runDir, cases), existingImages(runDir, cases), readFile(agentPath, 'utf8'),
   ])
-  const plan = planJudgment({ runId, runDir, cases, rules, history, sources, existing, agentText, contextOf, ...(limits ? { limits } : {}) })
+  const shots = await spectreShots(runDir)
+  const plan = planJudgment({ runId, runDir, cases, rules, history, sources, existing, agentText, contextOf, shots, ...(limits ? { limits } : {}) })
   const written = await writeAll(runDir, plan)
   return { manifestPath: written.manifestPath, manifest: plan.manifest, report: judgmentReport(plan, written) }
 }
