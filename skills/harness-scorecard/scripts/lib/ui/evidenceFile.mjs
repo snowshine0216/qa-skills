@@ -1,5 +1,5 @@
 // Evidence file viewer (SPEC-data-accuracy §4.7): serves only what the evidence panel links to,
-// under output/qa-test-run/, output/qa-test-plan/, output/rtt-verify/ (SPEC-unit-details §2.7;
+// under output/qa-test-run/, output/qa-test-plan/, output/defect-verify/ (SPEC-unit-details §2.7;
 // its network logs are .txt and never served) and output/qa-wdio-author/ (markdown only): `.md` files, session receipts
 // (`…/receipts/session-*.json`), the plan's frozen draft (`qa-test-plan/<KEY>/draft.frozen.json`)
 // and images. Other run artifacts (step JSON, postman collections) can hold auth tokens and are
@@ -14,7 +14,7 @@ import { lstat, open, realpath } from 'node:fs/promises'
 import { join, posix, relative, sep } from 'node:path'
 import { AREVIEW_ROOT, areviewExcluded, areviewJsonAllowed, isAreviewReport } from './evidenceAreview.mjs'
 
-const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'rtt-verify', 'qa-wdio-author', AREVIEW_ROOT])
+const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'defect-verify', 'qa-wdio-author', AREVIEW_ROOT])
 // qa-wdio-author/ serves only what the author evidence lists (SPEC-unit-details §2.7): a run's
 // HANDOFF.md, reports/*.md and halt_*.md. Its context, work folders, JSON, logs and diffs never are.
 const AUTHOR_FILE = /^qa-wdio-author\/[A-Z][A-Z0-9_]*-\d+\/runs\/[A-Za-z0-9][A-Za-z0-9._-]{0,127}\/(?:HANDOFF\.md|reports\/[^/]+\.md|halt_[A-Za-z0-9_-]+\.md)$/
@@ -27,7 +27,7 @@ const TYPES = Object.freeze({
 })
 // The only JSON files the panel links to (exact lowercase `.json`).
 const ALLOWED_JSON = Object.freeze([
-  /^(?:qa-test-(?:run|plan)|rtt-verify)\/(?:[^/]+\/)*receipts\/session-[^/]+\.json$/,
+  /^(?:qa-test-(?:run|plan)|defect-verify)\/(?:[^/]+\/)*receipts\/session-[^/]+\.json$/,
   /^qa-test-plan\/[A-Z][A-Z0-9_]*-\d+\/draft\.frozen\.json$/,
 ])
 const jsonAllowed = (relPath) => ALLOWED_JSON.some((re) => re.test(relPath)) || areviewJsonAllowed(relPath)

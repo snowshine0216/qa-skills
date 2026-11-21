@@ -50,7 +50,7 @@ const staticPath = (pathname) => {
 
 const nowIso = () => new Date().toISOString()
 
-// Evidence files (§4.7) come from output/qa-test-run/, qa-test-plan/, rtt-verify/, qa-wdio-author/ and
+// Evidence files (§4.7) come from output/qa-test-run/, qa-test-plan/, defect-verify/, qa-wdio-author/ and
 // automation-review/ beside the ledger. The file CSP forbids scripts outright; CORP stops another site
 // embedding them as images. An automation-review report.html (the only HTML) is sandboxed with no
 // script and only its own data: images, and goes to this machine only (it shows the spec password).
@@ -67,7 +67,7 @@ const handleEvidenceFile = async (req, res, url, { paths, port }) => {
   return send(res, 200, file.body, file.contentType, localOnly ? REPORT_HEADERS : FILE_HEADERS)
 }
 
-// The evidence bundle of one defect, run finding, plan case, plan, authored PR, verify (rtt-verify run folders) or automation-review call (its public case): ledger rows plus a listing of that
+// The evidence bundle of one defect, run finding, plan case, plan, authored PR, verify (defect-verify run folders) or automation-review call (its public case): ledger rows plus a listing of that
 // feature's plan and run folders (and, for a plan case, its text). Paths in it are relative to
 // output/, for the evidence-file route.
 const handleEvidenceBundle = (req, res, url, paths) => {

@@ -110,30 +110,47 @@ describe('readStamps (real temp output root)', () => {
     expect(out.quarantine.map((q) => [q.ref.split('/').at(-1), q.detail])).toEqual([['session-claude-x1.json', 'SKILL_FOLDER_MISMATCH'], ['session-claude-y1.json', 'SKILL_FOLDER_MISMATCH']])
   })
 
+  it('a migrated stamp under defect-verify/ that still says skill rtt-verify is read as defect-verify, not quarantined', () => {
+    const uuid = '0f9e2c4a-1b2c-4d5e-8f90-123456789abc'
+    put(`defect-verify/BCIN-1/20261119T0107Z-claude/receipts/session-claude-${uuid}.json`, stamp({ skill: 'rtt-verify', sessionId: uuid }))
+    put('defect-verify/BCIN-2/20261121T0900Z-claude/receipts/session-claude-n1.json', stamp({ skill: 'defect-verify', sessionId: 'n1' }))
+    const out = readStamps(root)
+    expect(out.quarantine).toEqual([])
+    expect(out.stamps.map((s) => [s.skill, s.sessionId, s.runDir])).toEqual([
+      ['defect-verify', uuid, 'defect-verify/BCIN-1/20261119T0107Z-claude'],
+      ['defect-verify', 'n1', 'defect-verify/BCIN-2/20261121T0900Z-claude'],
+    ])
+  })
+
+  it('the retired rtt-verify/ folder is no longer read', () => {
+    put('rtt-verify/BCIN-1/20261117T0900Z-claude/receipts/session-claude-o1.json', stamp({ skill: 'rtt-verify', sessionId: 'o1' }))
+    expect(readStamps(root)).toEqual({ stamps: [], quarantine: [] })
+  })
+
   it('a missing output root reads nothing', () => {
     expect(readStamps(join(root, 'nope'))).toEqual({ stamps: [], quarantine: [] })
   })
 })
 
-describe('an RTT verify run stamped by the real stamp CLI (strategy-test rtt-verify-receipt topic)', () => {
+describe('a defect-verify run stamped by the real stamp CLI (strategy-test receipt topic)', () => {
   let primary
   beforeEach(() => { primary = mkdtempSync(join(tmpdir(), 'hs-rtt-stamp-')) })
   afterEach(() => { rmSync(primary, { recursive: true, force: true }) })
 
   // Only the Claude Code session variable, so no other runtime variable leaks in from the host.
   const stampCli = (runDir, phase) => spawnSync(process.execPath, [
-    'lib/run-receipt/stamp.mjs', '--skill', 'rtt-verify', '--run-dir', runDir, '--phase', phase,
+    'lib/run-receipt/stamp.mjs', '--skill', 'defect-verify', '--run-dir', runDir, '--phase', phase,
   ], { cwd: REPO_ROOT, env: { PATH: process.env.PATH, CLAUDE_CODE_SESSION_ID: 'rtt-sess-1' }, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 
-  it('readStamps returns the stamp as skill rtt-verify with its run dir', () => {
-    const runDir = join(primary, 'output', 'rtt-verify', 'BCIN-1', '20261117T0900Z-claude')
+  it('readStamps returns the stamp as skill defect-verify with its run dir', () => {
+    const runDir = join(primary, 'output', 'defect-verify', 'BCIN-1', '20261117T0900Z-claude')
     mkdirSync(runDir, { recursive: true })
     expect(stampCli(runDir, 'start').status).toBe(0)
     expect(stampCli(runDir, 'end').status).toBe(0)
     const out = readStamps(join(primary, 'output'))
     expect(out.quarantine).toEqual([])
     expect(out.stamps).toEqual([expect.objectContaining({
-      skill: 'rtt-verify', runtime: 'claude', sessionId: 'rtt-sess-1', runDir: 'rtt-verify/BCIN-1/20261117T0900Z-claude',
+      skill: 'defect-verify', runtime: 'claude', sessionId: 'rtt-sess-1', runDir: 'defect-verify/BCIN-1/20261117T0900Z-claude',
       startedAt: expect.stringMatching(/Z$/), endedAt: expect.stringMatching(/Z$/),
     })])
   }, NODE_TIMEOUT_MS * 2 + 5000)

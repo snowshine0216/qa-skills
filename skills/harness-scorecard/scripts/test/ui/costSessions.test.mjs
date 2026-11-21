@@ -14,7 +14,7 @@ const session = (id, runs, facts = {}, date = '2026-11-18') => ({
   },
 })
 const rtt = functionById('rtt-verify')
-const verifyRuns = [['rtt-verify', 'rtt-verify/BCED-8036/20261118T0604Z-claude'], ['rtt-verify', 'rtt-verify/BCVE-11686/20261118T0604Z-claude']]
+const verifyRuns = [['defect-verify', 'defect-verify/BCED-8036/20261118T0604Z-claude'], ['defect-verify', 'defect-verify/BCVE-11686/20261118T0604Z-claude']]
 
 describe('costSessions', () => {
   it('lists the function\'s sessions with runs, tickets, model, cost and active time', () => {
@@ -22,7 +22,7 @@ describe('costSessions', () => {
     expect(shared).toEqual([])
     expect(members).toEqual([{
       rowId: 'session-usage:claude:df5ecbea', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.302Z',
-      skills: ['rtt-verify'], runs: ['rtt-verify/BCED-8036/20261118T0604Z-claude', 'rtt-verify/BCVE-11686/20261118T0604Z-claude'], keys: ['BCED-8036', 'BCVE-11686'],
+      skills: ['defect-verify'], runs: ['defect-verify/BCED-8036/20261118T0604Z-claude', 'defect-verify/BCVE-11686/20261118T0604Z-claude'], keys: ['BCED-8036', 'BCVE-11686'],
       model: 'claude-opus-5-5', costUsd: 14.47, activeMs: 3580870, costNote: null, timeNote: null,
     }])
   })

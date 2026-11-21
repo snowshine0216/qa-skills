@@ -42,7 +42,7 @@ describe('/api/functions', () => {
 
   // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
   it('each function lists the sessions behind its Spend', () => {
-    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
     const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session], receipts }, AS_OF).body.functions
     const rtt = fns.find((f) => f.id === 'rtt-verify')
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])

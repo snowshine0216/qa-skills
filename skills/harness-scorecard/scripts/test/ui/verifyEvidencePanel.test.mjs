@@ -10,9 +10,9 @@ const bundle = (patch = {}) => ({
     labelDay: '2026-11-18', labelDateBasis: 'changelog', reopened: false, eligible: false, features: ['BCED-87'], why: 'ai-verify-pass on 2026-11-18: decided by the AI (pass)',
   },
   runs: [{
-    run: '20261118T0604Z-claude', ref: 'rtt-verify/BCED-8036/20261118T0604Z-claude', results: 'rtt-verify/BCED-8036/20261118T0604Z-claude/results.md',
-    headline: 'BCED-8036 fix confirmation: Pass', shots: ['rtt-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png'],
-    sessions: [{ file: 'rtt-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', model: 'claude-opus-5-5', costUsd: 14.47, transcript: '~/.claude/projects/…/df5ecbea.jsonl', startedAt: '2026-11-18T06:04:59.812Z' }],
+    run: '20261118T0604Z-claude', ref: 'defect-verify/BCED-8036/20261118T0604Z-claude', results: 'defect-verify/BCED-8036/20261118T0604Z-claude/results.md',
+    headline: 'BCED-8036 fix confirmation: Pass', shots: ['defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png'],
+    sessions: [{ file: 'defect-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', model: 'claude-opus-5-5', costUsd: 14.47, transcript: '~/.claude/projects/…/df5ecbea.jsonl', startedAt: '2026-11-18T06:04:59.812Z' }],
   }],
   ...patch,
 })
@@ -28,13 +28,13 @@ describe('evidencePanel for a verify', () => {
   })
   it('each run: headline, results file and screenshots as viewer buttons, the session with its cost', () => {
     expect(html).toContain('BCED-8036 fix confirmation: Pass')
-    expect(html).toContain('data-evidence-open="rtt-verify/BCED-8036/20261118T0604Z-claude/results.md"')
-    expect(html).toContain('data-evidence-open="rtt-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png"')
+    expect(html).toContain('data-evidence-open="defect-verify/BCED-8036/20261118T0604Z-claude/results.md"')
+    expect(html).toContain('data-evidence-open="defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png"')
     expect(html).toContain('$14.47')
     expect(html).toContain('df5ecbea')
   })
-  it('no run folder: says the verify left no strategy-test run under output/rtt-verify', () => {
-    expect(evidencePanel(bundle({ runs: [] }))).toContain('No strategy-test run folder under output/rtt-verify/BCED-8036/')
+  it('no run folder: says the verify left no strategy-test run under output/defect-verify', () => {
+    expect(evidencePanel(bundle({ runs: [] }))).toContain('No strategy-test run folder under output/defect-verify/BCED-8036/')
   })
 })
 

@@ -57,20 +57,20 @@ describe('readStamps: a real stamp wins over evidence.json', () => {
 
 // RTT verify is done by strategy-test sessions that stamp their runs (SPEC-unit-details §2.3); the
 // Grok bots' evidence.json is retired there and never read, not even quarantined.
-describe('readStamps under rtt-verify/', () => {
+describe('readStamps under defect-verify/', () => {
   let root
   afterEach(() => root && rmSync(root, { recursive: true, force: true }))
 
   it('reads the session stamp and ignores a bot evidence.json', () => {
     root = mkdtempSync(join(tmpdir(), 'harness-evidence-'))
-    const bot = join(root, 'rtt-verify', 'BCIN-152', '20261117T0200Z-jira-bot', 'receipts')
-    const run = join(root, 'rtt-verify', 'BCIN-153', '20261118T0604Z-claude', 'receipts')
+    const bot = join(root, 'defect-verify', 'BCIN-152', '20261117T0200Z-jira-bot', 'receipts')
+    const run = join(root, 'defect-verify', 'BCIN-153', '20261118T0604Z-claude', 'receipts')
     mkdirSync(bot, { recursive: true })
     mkdirSync(run, { recursive: true })
-    writeFileSync(join(bot, 'evidence.json'), JSON.stringify(evidence({ skill: 'rtt-verify', engine: 'claude', sessionId: 's-1' })))
-    writeFileSync(join(run, 'session-claude-s2.json'), JSON.stringify({ schema: 1, skill: 'rtt-verify', runtime: 'claude', sessionId: 's2', startedAt: '2026-11-18T06:04:59.812Z', endedAt: null }))
+    writeFileSync(join(bot, 'evidence.json'), JSON.stringify(evidence({ skill: 'defect-verify', engine: 'claude', sessionId: 's-1' })))
+    writeFileSync(join(run, 'session-claude-s2.json'), JSON.stringify({ schema: 1, skill: 'defect-verify', runtime: 'claude', sessionId: 's2', startedAt: '2026-11-18T06:04:59.812Z', endedAt: null }))
     const { stamps, quarantine } = readStamps(root)
-    expect(stamps.map((s) => [s.sessionId, s.runDir])).toEqual([['s2', 'rtt-verify/BCIN-153/20261118T0604Z-claude']])
+    expect(stamps.map((s) => [s.sessionId, s.runDir])).toEqual([['s2', 'defect-verify/BCIN-153/20261118T0604Z-claude']])
     expect(quarantine).toEqual([])
   })
 })

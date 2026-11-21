@@ -47,9 +47,10 @@ const GROK_UNITS = Object.freeze({
 })
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
-// A run folder rtt-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly.
-const RTT_SKILL = 'rtt-verify'
-const verifyKeysOf = (runs) => new Set(runs.filter((r) => r.skill === RTT_SKILL).map((r) => r.runDir.split('/')[1]).filter(Boolean))
+// A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
+// stamp that still says skill rtt-verify reaches here as defect-verify (readers/usage/stamps.mjs).
+const VERIFY_SKILL = 'defect-verify'
+const verifyKeysOf = (runs) => new Set(runs.filter((r) => r.skill === VERIFY_SKILL).map((r) => r.runDir.split('/')[1]).filter(Boolean))
 const verifyUnits = (rows, runs) => {
   const keys = verifyKeysOf(runs)
   return keys.size ? rows.filter((row) => row.lane === 'verify' && keys.has(row.id.slice('verify:'.length))) : []
@@ -74,7 +75,7 @@ const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UN
 
 const matchedRowIds = (session, runRows, rows) => {
   const runs = session.facts.runs ?? []
-  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== RTT_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
+  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
   const grokRuns = runs.filter(isGrokRun)
   const day = session.facts.reportDay ?? null
   const local = runRows.filter((row) => underAny(row, localDirs))
