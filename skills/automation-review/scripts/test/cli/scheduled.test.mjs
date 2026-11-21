@@ -45,9 +45,15 @@ describe('scheduled session', () => {
     expect(prompt).toContain('bash skills/automation-review/scripts/run.sh run --profile afternoon')
     expect(prompt).toContain(`The data root is \`${root}\``)
     expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
-    expect(tools).toContain(`Edit(/${root}/output/automation-review/afternoon/*/judgment/**)`)
-    expect(tools).toContain('Agent(automation-review-judge)')
-    expect(tools.some((t) => t.includes('hand'))).toBe(false)
+    const [count, ...rules] = tools
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toContain(`Edit(/${root}/output/automation-review/afternoon/*/judgment/**)`)
+    expect(allow).toContain('Agent(automation-review-judge)')
+    expect(allow.some((t) => t.includes('hand'))).toBe(false)
+    // Checkpoint F R2: A carries the base deny set (secrets, .env, ~/.ssh, ~/.config/gh), not the writers' Bash deny.
+    const deny = rules.slice(Number(count))
+    expect(deny).toEqual(expect.arrayContaining([`Read(/${root}/output/automation-review/**/hand/secrets/**)`, 'Read(//**/.env*)', 'Read(~/.ssh/**)', 'Read(~/.config/gh/**)']))
+    expect(deny).not.toContain('Bash')
   })
 
   it('A with an open run names it; B names the handed-off run and gets the hand tools', async () => {

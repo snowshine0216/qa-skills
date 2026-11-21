@@ -303,6 +303,14 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   `proposal-only` (`--for jira` keeps `awaiting-approval` or `failed`). An approval newer than the `proposal-only` result makes
   the case `approved` (ready), the same rule as a `failed` one.
 
+- **Deny rules for every session (R2).** Sessions C and D also deny `Read` / `Edit` of `<dataRoot>/output/automation-review/*/*/cases/**`
+  and `…/handoff/qa-test/*.md` (both hold passwords). Sessions A and B get a base deny set in code: `.env*`, `hand/secrets/**`,
+  `.npmrc`, `~/.config/gh/**`, `~/.ssh/**` (no Bash deny: their own `run.sh`, `hand-login.sh` and `hand-setup.sh` rules
+  stand). Deny rules bind the Read / Edit / Grep / Glob tools, not processes a Bash rule starts, so `hand-login.sh` /
+  `hand-setup.sh` still read `hand/secrets/` (the hand agent only passes the path). A rule placeholder must be one the
+  session fills (`{dataRoot}` everywhere; `{runDir}`, `{worktree}`, `{fixDir}` only in `fix`): the profile validator
+  refuses another, and `sessionTools` throws on a placeholder without a value instead of writing "undefined".
+
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
 - `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its

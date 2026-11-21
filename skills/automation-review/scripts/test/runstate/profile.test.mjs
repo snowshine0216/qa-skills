@@ -117,6 +117,8 @@ describe('validateProfile rejects', () => {
     ['a Bash rule starting codex', set(base, 'schedule.tools.hand', ['Bash(codex exec *)']), 'reporteditor', 'schedule.tools.hand[0]'],
     ['a malformed rule', set(base, 'schedule.tools.review', ['read files']), 'reporteditor', 'schedule.tools.review[0]'],
     ['a repeated rule', set(base, 'schedule.tools.review', ['Read', 'Read']), 'reporteditor', 'schedule.tools.review'],
+    ['a {runDir} placeholder outside session D (R2)', set(base, 'schedule.tools.file', ['Read(/{runDir}/**)']), 'reporteditor', 'schedule.tools.file[0]'],
+    ['an unknown placeholder (R2)', set(base, 'schedule.tools.fix', ['Read(/{caseDir}/**)']), 'reporteditor', 'schedule.tools.fix[0]'],
     ['zero hand repeats', set(base, 'handCheck.repeats', 0), 'reporteditor', 'handCheck.repeats'],
     ['a non-boolean publish.copy', set(base, 'publish.copy', 'yes'), 'reporteditor', 'publish.copy'],
     ['an empty publish.dir', set(base, 'publish.dir', ' '), 'reporteditor', 'publish.dir'],
