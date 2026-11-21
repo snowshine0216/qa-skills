@@ -1,18 +1,42 @@
-# Handoff: harness-scorecard, no silent pending merged (2026-11-20)
+# Handoff: harness-scorecard, no silent pending and its follow-ups merged (2026-11-21)
 
 Start here in a new session. Read this file (§ Current, then § Next: area 1, cost and time), then
-run `git status` and `git log --oneline main..HEAD`. The last shipped work is
+run `git status` and `git log --oneline main..HEAD`. The last shipped work is #1238 (owner follow-ups
+to no silent pending, recorded in `SPEC-no-silent-pending.md` §8) on top of
 `SPEC-no-silent-pending.md` with `tasks/plan-no-silent-pending.md` and `tasks/todo-no-silent-pending.md`
 (all in `docs/2026-11-14-claim-ledger/`). For background: `SPEC-data-accuracy.md` §4.5–4.9 (units
 panel, evidence) and `METRICS-CATALOG.md`.
 
-**State (2026-11-20):** no silent pending is merged as #1235 (see § Current). **Earlier (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
+**State (2026-11-21):** nothing in flight. #1238 is merged and live; every New feature test pending unit
+is settled (see § Current). The next work is § Next: area 1, cost and time. **2026-11-20:** no silent
+pending merged as #1235. **Earlier (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
 2026-11-18); the owner signed the answer-key amendment. Follow-up on branch
 `harness-scorecard-escape-population` (from `main` 6702c60a7): `escape.rate` counts only defects on
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
-Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
+Owner steps from then are done (confirmed 2026-11-21).
 
-## Current (2026-11-20): owner follow-ups to #1235 (branch `harness-scorecard-handoff-1235`)
+## Current (2026-11-21): owner follow-ups to #1235, merged to `main` as #1238 (`44dc81c44`)
+
+- **Branch:** `harness-scorecard-unfiled-now` (from `main` 8de119a3a), squash-merged 2026-11-20. Gate on
+  that base: 4,377 pass, 0 fail; pre-push core suites 2,301 pass. No CI checks run on this repo's PRs.
+- **Live state (server on 8126, read 2026-11-21 ~03:00 UTC):** the owner pulled and restarted.
+  - Run precision `run.detection.precision` = 55 / 76, **0 pending**, 0 stuck, 0 violations.
+  - The owner answered 9 of the 11 unfiled cards on 2026-11-20 (05:26–05:41 UTC). Real: BCIN-6386 I-08
+    (report editor accessibility), I-13 (intermittent); BCVE-11350 I-01, I-08, I-13, I-14 (existing
+    issues or limitations). Not real: BCVE-11350 I-06 (by design), I-23 (current limitation), I-25 (same
+    as the developer's behaviour). BCIN-1140-web I-01: not real (2026-11-20 03:33).
+  - BCIN-6386 I-14 and I-15 needed no answer: they were filed as BCIN-10935 and BCIN-10936 (To Do) and
+    read "linked … (issue file) · real".
+  - Needs your input now: 6 cards (5 possible-prod calls: BCIN-6422_05, BCIN-6585_02, BCIN-8868_14,
+    BCIN-9445_12, TC85100_3; 1 escape-reason card: BCVE-11831).
+  - Other live numbers: `author.merged` 6 / 6, `escape.recall` 34 / 41 (0 pending).
+- **Earlier owner steps, now confirmed done:** the three `record-pr` backfills (pr.json written
+  2026-11-18 12:09 UTC for 25313, 25357, 25162), and `ai-discovered` on BCIN-10421, BCIN-10425,
+  BCIN-10665, BCIN-10666 and BCSA-5982 (in the live ledger's latest rows).
+- **Owner steps left:** answer the 6 cards; optional: delete the merged remote branches
+  `harness-scorecard-unfiled-now` and `harness-scorecard-escape-population`.
+
+### What #1238 changed
 
 - **1. Unfiled issues asked now:** the 11 suspected or intermittent issues with no key (BCIN-6386 run
   0952 I-08, I-13..I-15; BCVE-11350 run 1132 I-01, I-06, I-08, I-13, I-14, I-23, I-25) waited for
@@ -26,8 +50,7 @@ Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
   file this issue. Is it real?"; run precision 47 / 64, 11 pending; 0 violations. Screenshots
   `output/playwright/harness-scorecard/unfiled-now-{queue,nft}-{desktop,mobile}.png`, 0 console errors,
   no sideways scroll.
-- **Owner steps:** merge, pull `main` in the primary checkout, restart the server (no collect needed: the
-  cards are computed at read time), then answer the 11 cards.
+- Done by the owner: merged, pulled, restarted; cards answered (see above).
 
 ## Previous (2026-11-20): no silent pending, merged to `main` as #1235 (`3a8f978bc`)
 
