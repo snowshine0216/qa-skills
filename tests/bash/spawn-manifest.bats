@@ -10,7 +10,6 @@
 #   skills/defects-analysis/scripts/orchestrate.sh    — glob *SPAWN_MANIFEST:* + sed extraction
 #   skills/single-defects-analysis/scripts/orchestrate.sh — grep -q "SPAWN_MANIFEST:" + sed
 #   skills/fix-script-failure/scripts/orchestrate.sh  — grep -q "^SPAWN_MANIFEST:"
-#   skills/ready-defects/scripts/orchestrate.sh       — glob *SPAWN_MANIFEST:* + sed extraction
 
 load helpers/test_helper
 
@@ -29,14 +28,14 @@ make_plain_output() {
   printf 'Phase output line 1\nPhase output line 2\nPhase complete\n'
 }
 
-# Extract the manifest path using the qa-summary / ready-defects sed pattern
+# Extract the manifest path using the qa-summary sed pattern
 extract_manifest_path() {
   # mirrors: sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1
   printf '%s' "$1" | sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1
 }
 
 # ---------------------------------------------------------------------------
-# 1. qa-summary / ready-defects glob pattern: [[ "$output" == *"SPAWN_MANIFEST:"* ]]
+# 1. qa-summary glob pattern: [[ "$output" == *"SPAWN_MANIFEST:"* ]]
 # ---------------------------------------------------------------------------
 
 @test "glob pattern: detects SPAWN_MANIFEST in multi-line output" {
@@ -57,7 +56,7 @@ extract_manifest_path() {
 }
 
 # ---------------------------------------------------------------------------
-# 2. sed extraction pattern (qa-summary, ready-defects, defects-analysis)
+# 2. sed extraction pattern (qa-summary, defects-analysis)
 #    sed -n 's/^SPAWN_MANIFEST:[[:space:]]*//p' | head -n1
 # ---------------------------------------------------------------------------
 
