@@ -298,6 +298,25 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
   or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
   unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
+- **Security audit H1 (2026-11-21)**: `hand/<slug>/setup.json` sits in the hand agent's writable area (session B's
+  `Edit(…/hand/**)`, the agent's Write), so hand-setup trusts nothing in it that `hand` did not pin:
+  - `hand` writes the file's exact bytes and records, in the 0600 secrets file, `setupFile { sha256, baseUrl, proxy,
+    specFiles, testRepo }` (`setupFile.mjs` `setupPin`). hand-setup checks the sha256 of the file it is given against that
+    pin before anything else: any other bytes, or no pin (a run written before H1), is refused (exit 1, `the setup file is
+    not the one hand wrote`, nothing sent, no body evaluated). `baseUrl`, `proxy`, `specFiles` and `testRepo` come from the
+    pin, never from the file; `specFiles` must be `evidence/_spec/<sha8>`.
+  - The created-app ids live in `hand/secrets/<slug>.ids.json` (0600), not `hand/<slug>/setup.ids.json`: `--cleanup` deletes
+    only ids this check's setup created; a forged `hand/<slug>/setup.ids.json` is never read.
+  - On macOS the body child (`evalBody.mjs`, which imports web-dossier code) runs under `sandbox-exec`
+    (`lib/hand/setup/bodySandbox.mjs`, a minimal copy of the qa-wdio-fix-jobs sandbox rules): all network denied, reads in
+    the home folder denied except the staged copy, the lodash link target, the node install and `evalBody.mjs`;
+    `hand/secrets` anywhere and the home credential stores (`.ssh`, `.config/gh`, …) denied; writes only to the stage
+    and the standard devices. Without `sandbox-exec` it runs as before and hand-setup prints
+    `hand-setup: warning: sandbox-exec missing: …` on stderr.
+  - Session B's `--disallowedTools` (in code, `sessionTools.mjs`) denies `Read` and `Edit` of `…/hand/secrets/**`, so the
+    passwords, the pins and the ids are out of its file tools (its profile allows `Read` and `Edit(…/hand/**)`).
+    hand-login.sh and hand-setup.sh read the folder themselves (Claude Code deny rules do not apply to a script's own
+    file reads). An interactive session has no such rule: there the 0600 file only keeps other users out.
 
 ### Evidence on disk
 
@@ -330,6 +349,27 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
 - Bash: `tests/automation_review_hand_setup.sh` with a fake Library HTTP server: prints only `{ id, openUrl }`, never the
   password or token, refuses an unknown recipe, writes `setup.log.json`, cleanup path.
 - Live: F1d.
+
+### Clarified in F1x (2026-11-21)
+
+- **F1g: the run folder must be under playwright-cli's allowed roots.** playwright-cli writes a file only under the cwd
+  its session starts in or `<cwd>/.playwright-cli` (playwright-core `checkFile`, a lexical check of the resolved path:
+  "File access denied: … is outside allowed roots"). The hand agent runs playwright-cli in the session's cwd, the
+  checkout its relative `bash skills/automation-review/scripts/…` commands need, which is also where `run.sh hand` runs.
+  A data root under /private/tmp made every screenshot fail. `hand` now checks, under the lock and before the stamp, the
+  secrets, the setup files and the manifest, that `<run>/hand` resolves inside `process.cwd()`; otherwise exit 1
+  `HAND_ROOT_OUTSIDE_CWD` with `handDir` and `allowedRoots`, nothing written, the run left at `handed-off`. Production
+  (the primary checkout as both cwd and data root) passes. A managed clone using the primary data root is refused, as
+  playwright-cli would refuse its screenshots: run `hand` from the primary checkout. A playwright config `outputDir` or
+  unrestricted file access is not taken into account (the check is stricter, never looser). An `awaiting-hand` run with
+  nothing dispatched is still finished by `hand` without the check, because it dispatches nothing.
+- **Login types only into a password input (Checkpoint F, security-auditor).** A hand agent passed a mistyped ref, the
+  password went into a visible field and a later snapshot printed it. `hand-login.sh` now runs, in order:
+  `playwright-cli [-s=<name>] --raw eval "el => el instanceof HTMLInputElement && el.type === 'password'" <ref>` (a
+  boolean, never the value); anything but `true` (false, or an `### Error` text, which playwright-cli prints with exit 0)
+  is refused with exit 1, nothing typed, the message naming the ref only. Then `--raw fill <ref> <password>` (raw: no
+  generated code echoing the value) and, only when the fill printed no error text and exited 0, `--raw press Enter`. The
+  field is never read back. Output is redacted for the password as written and in its JSON- and JS-escaped forms.
 
 ## Testing strategy
 

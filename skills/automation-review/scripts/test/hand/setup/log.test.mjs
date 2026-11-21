@@ -1,9 +1,9 @@
 // hand/<slug>/setup.log.json ({ recipe, status, at } only) and the created-app ids (SPEC-hand-check F1).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { SETUP_LOG, SETUP_STATE, appendSetupLog, readSetupState, writeSetupState } from '../../../lib/hand/setup/log.mjs'
+import { SETUP_LOG, appendSetupLog, readSetupState, setupStatePath, writeSetupState } from '../../../lib/hand/setup/log.mjs'
 
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'setup-log-')) })
@@ -36,9 +36,15 @@ describe('setup log', () => {
 
 describe('setup state', () => {
   it('is empty when missing and round-trips the created / deleted ids', async () => {
-    expect(await readSetupState(dir)).toEqual({ created: [], deleted: [] })
-    await writeSetupState(dir, { created: ['A'], deleted: [] })
-    expect(SETUP_STATE).toBe('setup.ids.json')
-    expect(await readSetupState(dir)).toEqual({ created: ['A'], deleted: [] })
+    const file = join(dir, 'c1.ids.json')
+    expect(await readSetupState(file)).toEqual({ created: [], deleted: [] })
+    await writeSetupState(file, { created: ['A'], deleted: [] })
+    expect(await readSetupState(file)).toEqual({ created: ['A'], deleted: [] })
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+  })
+
+  // Security audit H1 (c): next to the secrets file, outside the agent's hand/<slug>/ folder.
+  it('lives at hand/secrets/<slug>.ids.json next to the secrets file', () => {
+    expect(setupStatePath('/r/run/hand/secrets/c1.json')).toBe('/r/run/hand/secrets/c1.ids.json')
   })
 })

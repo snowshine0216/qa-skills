@@ -68,5 +68,14 @@ const DENIED = Object.freeze([
   'Edit(/{dataRoot}/output/automation-review/fix-worktrees/**/tests/wdio/scripts/**)',
 ])
 
-/** The --disallowedTools rules of a session: C and D get DENIED, A and B none. */
-export const sessionDenyRules = (session, dataRoot) => (['C', 'D'].includes(session) ? DENIED.map((rule) => expand(rule, { dataRoot })) : [])
+// Session B (security audit H1): its profile allows Read and Edit of hand/**, so hand/secrets (the passwords, the
+// setup file pins, the created-app ids) is denied to its file tools. hand-login.sh and hand-setup.sh read it
+// themselves (deny rules do not reach a script's own file reads). B keeps Bash for its allowlisted commands.
+const DENIED_B = Object.freeze([
+  'Read(/{dataRoot}/output/automation-review/**/hand/secrets/**)', 'Edit(/{dataRoot}/output/automation-review/**/hand/secrets/**)',
+])
+
+const DENY_OF = Object.freeze({ B: DENIED_B, C: DENIED, D: DENIED })
+
+/** The --disallowedTools rules of a session: B the hand/secrets denials, C and D DENIED, A none. */
+export const sessionDenyRules = (session, dataRoot) => (DENY_OF[session] ?? []).map((rule) => expand(rule, { dataRoot }))

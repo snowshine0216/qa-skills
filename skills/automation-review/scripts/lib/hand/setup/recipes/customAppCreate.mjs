@@ -10,7 +10,8 @@ export const customAppCreate = Object.freeze({
   /** @param {{ step, setup, runDir, evaluate }} ctx */
   prepare: async ({ step, setup, runDir, evaluate }) => {
     const body = evaluate({ runDir, setup, body: step.args?.body })
-    return body.ok ? { ok: true, input: { body: body.value } } : { ok: false, status: body.status }
+    const warning = body.warning ? { warning: body.warning } : {}
+    return body.ok ? { ok: true, input: { body: body.value }, ...warning } : { ok: false, status: body.status, ...warning }
   },
   /** @param {{ rest, session, input, setup, state }} ctx */
   run: async ({ rest, session, input, setup, state }) => {

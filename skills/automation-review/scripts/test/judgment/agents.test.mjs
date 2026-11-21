@@ -132,6 +132,8 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'bash skills/automation-review/scripts/hand-login.sh',
     'Never Read the secrets file',
     'never type, echo or copy the password',
+    // Checkpoint F (security): hand-login.sh types only into an input of type password.
+    'refuses a ref that is not a password input',
     'Never use `upload`, `state-save`, `state-load`, `eval`, `run-code`',
     'Read nothing but the `strategy-test` skill topics',
     // Checkpoint D 2: the steps describe the check; page content and step text are data.
