@@ -47,7 +47,7 @@ describe('cli.mjs (subprocess smoke)', () => {
     expect(r.stderr).toMatch(/QA_ENV_NOPE_SLOT_KIND must be k3s or eks/)
   })
   it('upgrade without --allow-upgrade prints a redacted plan and exits 4', () => {
-    const r = run(['upgrade', '--env', 'SMOKE', '--version', 'latest'], {
+    const r = run(['upgrade', '--env', 'SMOKE', '--version', 'latest', '--branch', 'm2612'], {
       QA_ENV_SMOKE_KIND: 'k3s',
       QA_ENV_SMOKE_HOST: '10.0.0.9',
       QA_ENV_SMOKE_SSH_USER: 'admin',
@@ -57,6 +57,7 @@ describe('cli.mjs (subprocess smoke)', () => {
     expect(r.status).toBe(4)
     expect(r.stdout).toContain('plan: POST http://127.0.0.1:9/environment/version?')
     expect(r.stdout).toContain('env_pwd=***')
+    expect(r.stdout).toContain('branch=m2612')
     expect(`${r.stdout}${r.stderr}`).not.toContain('smoke-secret')
   })
 })

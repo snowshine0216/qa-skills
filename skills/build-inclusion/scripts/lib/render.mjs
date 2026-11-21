@@ -4,7 +4,11 @@ const short = (sha) => String(sha ?? '').slice(0, 8)
 
 function evidenceText(e) {
   if (e.files) return e.files.map((f) => `${f.path} ${f.verdict}`).join(', ')
+  if (e.pinnedVersion) {
+    return `${e.pinnedArtifact} ${e.pinnedVersion} pinned by web-dossier ${short(e.webDossierCommit)} since ${e.pinBumpAt}; PR merged ${e.mergedAt}`
+  }
   const compare = `(compare ${e.compareStatus})`
+  if (e.snapshot) return `${e.image} ${e.tag} (first in container ${e.imageBuiltAt}) snapshot ${e.snapshot} ${compare}`
   if (e.app) return `app ${e.appVersion} commit ${short(e.deployed)} ${compare}`
   if (e.rreVersion) return `RRE ${e.rreVersion} via web-dossier ${short(e.webDossierCommit)} ${compare}`
   if (e.image) return `${e.image} ${e.tag} commit ${short(e.deployed)} ${compare}`
@@ -19,17 +23,25 @@ function detail(record) {
 
 function latestDetail(latest) {
   const e = latest.evidence ?? {}
-  if (latest.error || latest.reason || e.deployed || e.files) return detail(latest)
+  if (latest.error || latest.reason || e.deployed || e.files || e.pinnedVersion) return detail(latest)
   return `${e.tag ?? e.app ?? ''}${latest.sameBuild ? ' (same build as the target)' : ''}`
 }
 
 function prLines(pr) {
   const head = `  ${pr.repo}#${pr.number}  ${pr.method}  ${pr.verdict}  ${detail(pr)}`
-  return pr.latest ? [head, `    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : [head]
+  return [
+    head,
+    ...(pr.latest ? [`    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : []),
+    ...(pr.requires?.metadataUpdate ? [`    requires: metadata update to ${pr.requires.metadataUpdate} (${pr.requires.files.join(', ')})`] : []),
+    ...(pr.requires?.unknown ? [`    requires: metadata update unknown: ${pr.requires.unknown}`] : []),
+    ...(pr.requires?.error ? [`    requires: unknown (error: ${pr.requires.error})`] : []),
+    ...(pr.warning ? [`    warning: ${pr.warning}`] : []),
+  ]
 }
 
 export function renderCheckText(result) {
-  const title = ['build-inclusion', result.key, 'on', result.target.label].filter(Boolean).join(' ')
+  const branch = result.branch ? `(branch ${result.branch})` : null
+  const title = ['build-inclusion', result.key, 'on', result.target.label, branch].filter(Boolean).join(' ')
   return [
     title,
     ...result.prs.flatMap(prLines),

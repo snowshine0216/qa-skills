@@ -6,13 +6,13 @@ const VERB_FLAGS = Object.freeze({
     values: { '--pr': 'prs', '--key': 'key', '--env': 'env', '--container': 'container', '--ios-app': 'iosApp', '--ios-device': 'iosDevice', '--branch': 'branch' },
     booleans: { '--json': 'json' },
     repeated: new Set(['prs']),
-    defaults: { prs: [], key: null, env: null, container: null, iosApp: null, iosDevice: null, branch: 'm2021', json: false },
+    defaults: { prs: [], key: null, env: null, container: null, iosApp: null, iosDevice: null, branch: null, json: false },
   },
   upgrade: {
     values: { '--env': 'env', '--version': 'version', '--branch': 'branch' },
     booleans: { '--allow-upgrade': 'allowUpgrade' },
     repeated: new Set(),
-    defaults: { env: null, version: null, branch: 'm2021', allowUpgrade: false },
+    defaults: { env: null, version: null, branch: null, allowUpgrade: false },
   },
 })
 
@@ -49,13 +49,16 @@ function checkError(o) {
   if (o.iosApp && o.iosDevice) return 'use --ios-app or --ios-device, not both'
   if (o.key && !KEY.test(o.key)) return `--key ${o.key} is not an issue key like BCIN-123`
   if (o.container && !CONTAINER.test(o.container)) return `--container ${o.container} is not a container version`
-  return BRANCH.test(o.branch) ? null : `--branch ${o.branch} is not a branch name`
+  return branchError(o.branch)
 }
+
+// No default: an absent --branch is resolved from the target later.
+const branchError = (branch) => (branch === null || BRANCH.test(branch) ? null : `--branch ${branch} is not a branch name`)
 
 function upgradeError(o) {
   if (!o.env) return 'upgrade needs --env <SLOT>'
   if (!o.version) return 'upgrade needs --version <container-version|latest>'
-  return BRANCH.test(o.branch) ? null : `--branch ${o.branch} is not a branch name`
+  return branchError(o.branch)
 }
 
 const VALIDATORS = Object.freeze({ check: checkError, upgrade: upgradeError })

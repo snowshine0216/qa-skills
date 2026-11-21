@@ -17,7 +17,7 @@ function upgradeHint({ opts, latest }) {
   const v = latest?.containerVersion
   if (!opts.env) return `latest container ${v} includes it; test on an env running container ${v}`
   return `latest container ${v} includes it; default is to wait for the env's scheduled upgrade; `
-    + `on-demand upgrade requires owner approval; plan only: ${RUN} upgrade --env ${opts.env} --version ${v}`
+    + `on-demand upgrade requires owner approval; plan only: ${RUN} upgrade --env ${opts.env} --version ${v} --branch ${opts.branch}`
 }
 
 function installHint({ opts, latest }) {
@@ -46,7 +46,17 @@ function otherActions(prs, nextAction) {
   return ACTION_PRECEDENCE.filter((a) => a !== nextAction && a !== 'VERIFY' && present.has(a))
 }
 
+// "Included" is code ancestry; a property set bump also needs Update Metadata.
+const updateHint = (r) => `requires: metadata update to ${r.metadataUpdate} (${r.pr}): a container upgrade does not run it; `
+  + 'inclusion says nothing about the env metadata version; run Update Metadata on the env (or confirm it ran) before verifying'
+
+const requiresHint = (r) => [
+  ...(r.metadataUpdate ? [updateHint(r)] : []),
+  ...(r.unknown ? [`requires: metadata update unknown (${r.pr}): ${r.unknown}`] : []),
+]
+
 export function nextActionHint(input) {
   const others = otherActions(input.prs, input.nextAction).map((a) => `also ${a}: ${hintFor(a, input)}`)
-  return [hintFor(input.nextAction, input), ...others].join(' | ')
+  const requires = (input.requires ?? []).flatMap(requiresHint)
+  return [hintFor(input.nextAction, input), ...others, ...requires].join(' | ')
 }

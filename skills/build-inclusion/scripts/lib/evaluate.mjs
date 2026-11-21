@@ -1,42 +1,12 @@
 // One PR against one target, by route. Read failures become `unknown` with an
 // `error`, so one bad read never hides the other PRs' evidence.
-import { componentCommit } from './containerWalk.mjs'
 import { rrePin, rreTag, RRE_PACKAGE_JSON } from './rre.mjs'
-import { verdictFromCompareStatus } from './verdict.mjs'
 import { evaluateMojo } from './mojo.mjs'
-import { refProblem } from './refs.mjs'
+import { evaluateSnapshot } from './snapshot.mjs'
+import { evaluatePin } from './pin.mjs'
+import { unknown, compared, componentFor } from './evidence.mjs'
 
 const WEB_DOSSIER_REPO = 'mstr-kiai/web-dossier'
-
-const unknown = (method, reason) => ({ method, verdict: 'unknown', evidence: {}, reason })
-
-function compared({ github, repoFull, mergeSha, head, evidence }) {
-  const problem = refProblem(mergeSha, head)
-  if (problem) return unknown('sha', problem)
-  const c = github.compare(repoFull, mergeSha, head)
-  return {
-    method: 'sha',
-    verdict: verdictFromCompareStatus(c.status),
-    evidence: {
-      ...evidence,
-      deployed: head,
-      compareStatus: c.status,
-      aheadBy: c.aheadBy,
-      behindBy: c.behindBy,
-      compareUrl: `https://github.com/${repoFull}/compare/${mergeSha}...${head}`,
-    },
-  }
-}
-
-async function componentFor(image, gitRepo, target) {
-  const hit = await target.entryFor(image)
-  if (!hit) return { reason: `${target.label} has no ${image} image` }
-  const cc = componentCommit(hit.entry, gitRepo)
-  if (!cc) return { reason: `${image} ${hit.entry.tag} has no single ${gitRepo} component commit` }
-  const { tag } = hit.entry
-  const evidence = { image, tag, containerVersion: hit.containerVersion, component: cc.component, source: hit.source }
-  return { commit: cc.commit, evidence }
-}
 
 async function evaluateImage({ pr, route, merge, target, deps }) {
   const found = await componentFor(route.image, route.gitRepo, target)
@@ -63,7 +33,18 @@ async function evaluateIos({ pr, merge, target, deps }) {
   return compared({ github: deps.github, repoFull: pr.repoFull, mergeSha: merge.mergeSha, head: info.commit, evidence })
 }
 
-const HANDLERS = Object.freeze({ image: evaluateImage, rre: evaluateRre, mojo: evaluateMojo, ios: evaluateIos })
+// A repository that never ships in a server image: say where it does ship.
+const evaluateClient = async ({ route }) => unknown('unknown', route.reason)
+
+const HANDLERS = Object.freeze({
+  image: evaluateImage,
+  rre: evaluateRre,
+  mojo: evaluateMojo,
+  ios: evaluateIos,
+  snapshot: evaluateSnapshot,
+  pin: evaluatePin,
+  client: evaluateClient,
+})
 
 export async function evaluatePr(input) {
   const { pr, route } = input

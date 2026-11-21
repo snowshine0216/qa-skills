@@ -11,6 +11,16 @@ const ROUTES = Object.freeze({
   'mstr-modules/react-report-editor': { method: 'sha', kind: 'rre', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier' },
   'mstr-kiai/mojojs': { method: 'fingerprint', kind: 'mojo', image: 'web-dossier' },
   'mstr-kiai/dossier-mobile': { method: 'sha', kind: 'ios', mobile: true },
+  // CNFGPROP.PDS and friends ship in the iserver image without a component
+  // commit; devops tags the repo at each installation build.
+  'mstr-kiai/binsource': { method: 'sha', kind: 'snapshot', image: 'iserver', snapshotRepo: 'mstr-kiai/binsource', metadata: true },
+  // Built into the Library REST jar from the Nexus build web-dossier pins.
+  'mstr-kiai/admin-rest': { method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier', artifact: 'admin-rest' },
+  'mstr-kiai/workstation-settings': {
+    method: 'unknown',
+    kind: 'client',
+    reason: 'mstr-kiai/workstation-settings ships in the Workstation app, not in a server image or container; check the Workstation build',
+  },
 })
 
 const isSafeSegment = (segment) => !/^\.+$/.test(segment)
