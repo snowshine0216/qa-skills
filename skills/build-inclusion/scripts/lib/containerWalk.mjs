@@ -20,6 +20,14 @@ export function versionLine(version) {
   return m ? m[1] : null
 }
 
+// Numeric, segment by segment: '11.6.1200.0146' < '11.7.0100.0001'.
+export function compareVersions(a, b) {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  const i = pa.findIndex((n, k) => n !== pb[k])
+  return i < 0 ? pa.length - pb.length : pa[i] - (pb[i] ?? 0)
+}
+
 // Where to start counting down. A known build number (EKS spec.buildNumber)
 // is the only seed. Otherwise devops names two: the newest container and the
 // newest official build. After a release-line rollover the newest container

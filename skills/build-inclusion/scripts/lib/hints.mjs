@@ -46,7 +46,12 @@ function otherActions(prs, nextAction) {
   return ACTION_PRECEDENCE.filter((a) => a !== nextAction && a !== 'VERIFY' && present.has(a))
 }
 
+// "Included" is code ancestry; a property set bump also needs Update Metadata.
+const requiresHint = (r) => `requires: metadata update to ${r.metadataUpdate} (${r.pr}): a container upgrade does not run it; `
+  + 'inclusion says nothing about the env metadata version; run Update Metadata on the env (or confirm it ran) before verifying'
+
 export function nextActionHint(input) {
   const others = otherActions(input.prs, input.nextAction).map((a) => `also ${a}: ${hintFor(a, input)}`)
-  return [hintFor(input.nextAction, input), ...others].join(' | ')
+  const requires = (input.requires ?? []).map(requiresHint)
+  return [hintFor(input.nextAction, input), ...others, ...requires].join(' | ')
 }

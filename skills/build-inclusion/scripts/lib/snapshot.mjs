@@ -6,7 +6,7 @@
 // first ran the deployed iserver image. A container-only build carries no
 // installation tag, so it reads the last installation before it: older, never
 // newer, so the route can miss a fix but not invent one.
-import { candidateVersions, findImageEntry, versionLine } from './containerWalk.mjs'
+import { candidateVersions, findImageEntry, versionLine, compareVersions } from './containerWalk.mjs'
 import { lineFromTag } from './images.mjs'
 import { unknown, compared, imageEvidence } from './evidence.mjs'
 
@@ -15,13 +15,6 @@ const BUILT_AT_STEPS = 20
 const REF = /^refs\/tags\/(\d+(?:\.\d+)+)_installation_start$/
 
 export const installTag = (version) => `${version}${SUFFIX}`
-
-export function compareVersions(a, b) {
-  const pa = a.split('.').map(Number)
-  const pb = b.split('.').map(Number)
-  const i = pa.findIndex((n, k) => n !== pb[k])
-  return i < 0 ? pa.length - pb.length : pa[i] - (pb[i] ?? 0)
-}
 
 export function snapshotVersion(refs, builtAt) {
   return refs

@@ -4,6 +4,8 @@ import { runCheck } from '../lib/check.mjs'
 const SERVER_PR = 'https://github.com/mstr-kiai/server/pull/15127'
 const IOS_PR = 'https://github.com/mstr-kiai/dossier-mobile/pull/3248'
 const MOJO_PR = 'https://github.com/mstr-kiai/mojojs/pull/10752'
+const BINSOURCE_PR = 'https://github.com/mstr-kiai/binsource/pull/1402'
+const PDS_PATCH = '-<P INCREMENTAL_UPDATE="11.06.10.0000">\n+<P INCREMENTAL_UPDATE="11.06.12.0000">\n+<PROPERTYDEF NAME="ApplyAll"/>'
 
 const iserver = (tag, commit) => ({ name: 'iserver', tag, components: { BIN: { git_repo: 'mstr-kiai/server', commit_hash: commit } } })
 const webDossier = (tag) => ({ name: 'web-dossier', tag, components: { wd: { git_repo: 'mstr-kiai/web-dossier', commit_hash: 'dd00000' } } })
@@ -27,6 +29,7 @@ function makeDeps({ tags = {}, latest = '11.6.1200.0093', images = { iserver: 'a
       pull: () => ({ merged, mergeSha: merged ? mergeSha : null, baseRef }),
       compare: (repo, base, head) => ({ status: included.includes(head) ? 'ahead' : 'behind', aheadBy: 1, behindBy: 1 }),
       prFiles: () => files,
+      tagRefs: () => ['refs/tags/11.6.1200.0093_installation_start'],
       fileAtRef: () => "a('isVizCopyContentEnabled')",
     },
     devops: {
@@ -161,6 +164,40 @@ describe('runCheck', () => {
     expect(result.prs[0].verdict).toBe('not-included')
     expect(result.nextAction).toBe('UNKNOWN')
     expect(result.missing[0]).toMatch(/mstr-kiai\/mojojs#10752: .*web-dossier wd680/)
+  })
+
+  it('VERIFY for an included binsource PR, with the metadata update it needs (issue #1242)', async () => {
+    const deps = makeDeps({
+      images: { iserver: 'm2021-.-11.6.1200.00477' },
+      tags: { '11.6.1200.0093': { images: [iserver('m2021-.-11.6.1200.00477', 'bfc5000')] } },
+      included: ['11.6.1200.0093_installation_start'],
+      files: [{ filename: 'CNFGPROP.PDS', status: 'modified', patch: PDS_PATCH }],
+    })
+    const { result, exitCode } = await runCheck(opts({ prs: [BINSOURCE_PR] }), deps)
+    expect(exitCode).toBe(0)
+    expect(result.prs[0]).toMatchObject({
+      verdict: 'included',
+      evidence: { snapshot: '11.6.1200.0093_installation_start' },
+      requires: { metadataUpdate: '11.06.12.0000', files: ['CNFGPROP.PDS'] },
+    })
+    expect(result.requires).toEqual([{ pr: 'mstr-kiai/binsource#1402', metadataUpdate: '11.06.12.0000' }])
+    expect(result.nextAction).toBe('VERIFY')
+    expect(result.hint).toContain('requires: metadata update to 11.06.12.0000 (mstr-kiai/binsource#1402)')
+  })
+
+  it('exits 3 when the PR files for the metadata check cannot be read', async () => {
+    const base = makeDeps({ images: { iserver: 't' }, tags: { '11.6.1200.0093': { images: [iserver('t', 'c')] } }, included: ['11.6.1200.0093_installation_start'] })
+    const deps = { ...base, github: { ...base.github, prFiles: () => { throw new Error('gh api repos/mstr-kiai/binsource/pulls/1402/files failed: HTTP 502') } } }
+    const { result, exitCode } = await runCheck(opts({ prs: [BINSOURCE_PR] }), deps)
+    expect(exitCode).toBe(3)
+    expect(result.prs[0].requires).toEqual({ error: 'gh api repos/mstr-kiai/binsource/pulls/1402/files failed: HTTP 502' })
+  })
+
+  it('no metadata requirement for routes that do not ship PDS files', async () => {
+    const deps = makeDeps({ images: { iserver: 't477' }, tags: { '11.6.1200.0093': { images: [iserver('t477', 'bfc5000')] } }, included: ['bfc5000'], files: [{ filename: 'CNFGPROP.PDS', patch: PDS_PATCH }] })
+    const { result } = await runCheck(opts(), deps)
+    expect(result.prs[0].requires).toBeUndefined()
+    expect(result.requires).toEqual([])
   })
 
   it('exits 3 when an evidence read fails, still returning a result', async () => {

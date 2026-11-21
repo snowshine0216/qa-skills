@@ -48,6 +48,10 @@ describe('renderCheckText', () => {
     expect(text2).toContain('mstr-kiai/binsource#1402  sha  included  iserver t680 (first in container 11.6.1200.0146) snapshot 11.6.1200.0146_installation_start (compare ahead)')
     expect(text2).toContain('mstr-kiai/admin-rest#11784  pin  included  admin-rest 11.6.1200.00457 pinned by web-dossier d502d61a since 2026-11-20T15:18:29Z; PR merged 2026-11-19T10:37:30Z')
   })
+  it('prints the metadata update a PR needs', () => {
+    const text3 = renderCheckText({ ...RESULT, prs: [{ ...RESULT.prs[0], requires: { metadataUpdate: '11.06.12.0000', files: ['CNFGPROP.PDS'] } }] })
+    expect(text3).toContain('    requires: metadata update to 11.06.12.0000 (CNFGPROP.PDS)')
+  })
   it('names the branch and prints a PR warning when present', () => {
     const withBranch = renderCheckText({
       ...RESULT,

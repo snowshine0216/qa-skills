@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { compareVersions, snapshotVersion, installTag, evaluateSnapshot } from '../lib/snapshot.mjs'
+import { snapshotVersion, installTag, evaluateSnapshot } from '../lib/snapshot.mjs'
+import { compareVersions } from '../lib/containerWalk.mjs'
 import { routeFor } from '../lib/routes.mjs'
 
 describe('compareVersions', () => {
