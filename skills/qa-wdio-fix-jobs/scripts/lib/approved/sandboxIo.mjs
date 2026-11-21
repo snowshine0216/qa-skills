@@ -5,9 +5,10 @@
 //     itself): --no-sandbox because Chrome's own seatbelt cannot initialise inside sandbox-exec ("sandbox
 //     initialization failed: Operation not permitted"); the outer sandbox replaces it. They reach Chrome two ways,
 //     because the WDIO config (which a fix may not change) sets the Chrome arguments itself:
-//       * WDIO's chromedriver cache (os.tmpdir()/chromedriver, seeded from the user's own cache: no download, the
-//         sandbox has no route to Google) holds the chromedriver shim (chromedriverShim.mjs) in front of the real
-//         binary, adding the arguments to every new-session request;
+//       * WDIO's chromedriver cache (os.tmpdir()/chromedriver = TMPDIR/chromedriver) holds the driver provisioned
+//         outside the sandbox (driverCacheIo.mjs: WDIO's launcher downloads one when missing, and the sandbox has no
+//         route to Google), copied in WDIO's layout, behind the chromedriver shim (chromedriverShim.mjs) that adds the
+//         arguments to every new-session request; the shared cache itself stays out of the sandbox's reach;
 //       * HOME/Applications/Google Chrome.app/…/Google Chrome, a wrapper a plain chromedriver finds before
 //         /Applications (through CFFIXED_USER_HOME), starting the real Chrome with the arguments;
 //   - the egress proxy admitting only the case's Library host(s) (egressProxy.mjs); node uses it through
@@ -19,11 +20,12 @@
 // Only on macOS with /usr/bin/sandbox-exec: anywhere else the run is refused (no unsandboxed fallback).
 import { execFile as execFileCallback, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { chmod, copyFile, cp, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, readdir, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { driverLayout } from './driverCache.mjs'
 import { startEgressProxy } from './egressProxy.mjs'
 import { deniedLocalPorts, listeningPorts } from './localListeners.mjs'
 import { sandboxProfile } from './sandboxProfile.mjs'
@@ -56,11 +58,16 @@ const writeChromeWrapper = (home, args) => writeExecutable(join(home, 'Applicati
 const driverBinaries = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true }).catch(() => []))
   .filter((e) => e.isFile() && e.name === 'chromedriver').map((e) => join(e.parentPath ?? e.path, e.name))
 
-// WDIO's chromedriver cache, copied from the user's (os.tmpdir()/chromedriver), each binary behind the shim.
-const seedDriverCache = async (tmp) => {
-  const from = join(await canonical(tmpdir()), 'chromedriver')
+// WDIO's chromedriver cache (TMPDIR = os.tmpdir() of the run): the provisioned driver (stage, driverCacheIo.mjs)
+// copied in WDIO's layout, each binary behind the shim.
+const seedDriverCache = async (tmp, stage) => {
   const to = join(tmp, 'chromedriver')
-  await cp(from, to, { recursive: true }).catch(() => null)
+  if (stage) {
+    const target = driverLayout({ root: tmp, build: stage.build, platform: stage.platform }).executable
+    await mkdir(dirname(target), { recursive: true })
+    await copyFile(stage.executable, target)
+    await chmod(target, 0o755)
+  }
   await copyFile(SHIM, join(tmp, 'chromedriverShim.mjs'))
   for (const binary of await driverBinaries(to)) {
     await rename(binary, `${binary}.real`)
@@ -95,17 +102,18 @@ export const sandboxPaths = async ({ worktree, evidenceDir, dataRoot, envRoots }
 })
 
 /**
- * Runs `runner argv…` (cwd, env) inside the sandbox. paths: sandboxPaths(); allow: the egress allow list.
+ * Runs `runner argv…` (cwd, env) inside the sandbox. paths: sandboxPaths(); allow: the egress allow list; driver: the
+ * provisioned chromedriver to stage ({ executable, build, platform }, driverCacheIo.mjs) or null.
  * @returns {Promise<{ status, timedOut, output, profile, decisions }>}
  */
-export const runSandboxed = async ({ runner, argv, cwd, env, timeoutMs, paths, allow }) => {
+export const runSandboxed = async ({ runner, argv, cwd, env, timeoutMs, paths, allow, driver = null }) => {
   const tmp = await canonical(await mkdtemp(join(tmpdir(), 'qa-wdio-fix-sbx-')))
   const home = join(tmp, 'home')
   const proxy = await startEgressProxy({ allow })
   try {
     const args = chromeArgs(proxy.port)
     await writeChromeWrapper(home, args)
-    await seedDriverCache(tmp)
+    await seedDriverCache(tmp, driver)
     const profile = sandboxProfile({ ...paths, tmp, deniedLocalPorts: deniedLocalPorts(await localListeningPorts(), [proxy.port]) })
     const profilePath = join(tmp, 'profile.sb')
     await writeFile(profilePath, profile)

@@ -3,9 +3,11 @@
 // candidate; refused unless the script-written candidate.json is the HEAD, the node_modules copy matches its hash
 // and the worktree's .git file is the one the worktree verb recorded; the runner gets a scrubbed environment
 // (no tokens, no SSH agent, a temporary HOME). A fake runner (QA_WDIO_FIX_RUNNER, a test seam) stands in for npm.
-import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runBatch } from '../../lib/approved/localRunCommand.mjs'
 import { createAreviewFixture, git, readJson, runApproved, writeAgentWork } from './areviewFixture.mjs'
 
@@ -14,11 +16,15 @@ const roots = []
 const RUNNER = `#!/bin/bash
 echo "$(pwd -P)|$*" >> "$FAKE_LOG"
 env > "$FAKE_ENV"
+( cd "$TMPDIR" && find chromedriver -type f 2>/dev/null | sort > "$FAKE_STAGED" )
 ( echo x > "$FAKE_OUTSIDE" ) 2>/dev/null && echo wrote >> "$FAKE_PROBE" || echo write-denied >> "$FAKE_PROBE"
 n=$(wc -l < "$FAKE_LOG" | tr -d ' ')
 if [ "\${FAKE_RED_AT:-0}" = "$n" ]; then echo "👉❌ [TC_FIX_01] fails"; exit 1; fi
 echo "👉✅ [TC_FIX_01] passes"
 `
+const CHROME_BUILD = '999.0.0.1'
+const FOLDER = process.arch === 'arm64' ? 'mac-arm64' : 'mac-x64'
+const CACHE = process.arch === 'arm64' ? 'mac_arm' : 'mac'
 const SECRETS = { GH_TOKEN: 'gh-secret-value-123', GITHUB_TOKEN: 'gh-secret-value-456', JIRA_API_TOKEN: 'jira-secret-789', SSH_AUTH_SOCK: '/tmp/agent.sock', AWS_SECRET_ACCESS_KEY: 'aws-secret' }
 
 const ready = () => {
@@ -30,9 +36,22 @@ const ready = () => {
   const runner = join(f.root, 'wdio-runner')
   writeFileSync(runner, RUNNER)
   chmodSync(runner, 0o755)
+  // The system Chrome (a fake of a known build) and the Chrome for Testing download base (test seams): no network.
+  const chrome = join(f.root, 'fake-chrome')
+  writeFileSync(chrome, `#!/bin/sh\necho "Google Chrome ${CHROME_BUILD} "\n`)
+  chmodSync(chrome, 0o755)
   // The sandbox lets the runner write only in the worktree and its temp dir (never the evidence folder: Checkpoint F).
   const work = join(f.worktree, 'tests', 'wdio')
-  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), ...SECRETS } }
+  return { ...f, seams: { QA_WDIO_FIX_RUNNER: runner, FAKE_LOG: join(work, 'calls.log'), FAKE_ENV: join(work, 'runner.env'), FAKE_PROBE: join(work, 'probe.log'), FAKE_OUTSIDE: join(f.root, 'outside.txt'), FAKE_STAGED: join(work, 'staged.log'), QA_WDIO_FIX_CHROME: chrome, QA_WDIO_FIX_CFT_BASE_URL: `file://${join(f.root, 'cft')}`, ...SECRETS } }
+}
+// A Chrome for Testing chromedriver zip of CHROME_BUILD under the fixture's file:// download base.
+const publishDriverZip = (f) => {
+  const src = join(f.root, 'cft-src', `chromedriver-${FOLDER}`)
+  mkdirSync(src, { recursive: true })
+  writeFileSync(join(src, 'chromedriver'), '#!/bin/sh\necho driver\n')
+  chmodSync(join(src, 'chromedriver'), 0o755)
+  mkdirSync(join(f.root, 'cft', CHROME_BUILD, FOLDER), { recursive: true })
+  execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', src, join(f.root, 'cft', CHROME_BUILD, FOLDER, `chromedriver-${FOLDER}.zip`)], { timeout: SMALL_BINARY_TIMEOUT_MS })
 }
 const localRun = (f, env = {}) => runApproved(f, 'local-run', [], { ...f.seams, ...env })
 const calls = (f) => (existsSync(f.seams.FAKE_LOG) ? readFileSync(f.seams.FAKE_LOG, 'utf8').trim().split('\n') : [])
@@ -69,6 +88,28 @@ describe('run.sh local-run --mode approved-draft --case', () => {
     for (const value of Object.values(SECRETS)) expect(env).not.toContain(value)
     expect(env).toMatch(/^HEADLESS=1$/m)
     expect(env).not.toContain(`HOME=${process.env.HOME}\n`)
+  }, BUDGET_MS)
+
+  it('live 2026-11-21 (403): the chromedriver of the system Chrome\'s build is provisioned outside the sandbox and staged in the run\'s TMPDIR in WDIO\'s cache layout; local_runs.json records it', () => {
+    const f = ready()
+    publishDriverZip(f)
+    expect(localRun(f).status).toBe(0)
+    const dir = `chromedriver/${CACHE}-${CHROME_BUILD}/chromedriver-${FOLDER}`
+    // (the staged binary sits behind the chromedriver shim: chromedriver is the wrapper, chromedriver.real the driver)
+    expect(readFileSync(f.seams.FAKE_STAGED, 'utf8').trim().split('\n')).toEqual([`${dir}/chromedriver`, `${dir}/chromedriver.real`])
+    const shared = join(f.root, 'output', 'qa-wdio-fix-jobs', 'browser-cache', dir, 'chromedriver')
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json')).browser).toEqual({
+      chrome: { path: f.seams.QA_WDIO_FIX_CHROME, build: CHROME_BUILD },
+      chromedriver: { build: CHROME_BUILD, exact: true, source: 'download', path: shared },
+    })
+    expect(readFileSync(shared, 'utf8')).toBe('#!/bin/sh\necho driver\n')
+  }, BUDGET_MS)
+
+  it('no driver to provision (no download, no service driver): the runs still happen, the reason is recorded', () => {
+    const f = ready()
+    expect(localRun(f).status).toBe(0)
+    expect(readFileSync(f.seams.FAKE_STAGED, 'utf8').trim()).toBe('')
+    expect(readJson(join(f.fixDir, 'work', 'local_runs.json')).browser).toMatchObject({ chromedriver: null, reason: expect.stringMatching(/download failed/) })
   }, BUDGET_MS)
 
   it('a red run stops the batch: exit 3, the red run recorded', () => {

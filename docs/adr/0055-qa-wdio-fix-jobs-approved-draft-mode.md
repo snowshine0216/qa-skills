@@ -106,6 +106,15 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
     failed: Operation not permitted"); the outer sandbox replaces it. The flag (and `--proxy-server`) reach Chrome
     through a chromedriver shim in front of WDIO's seeded chromedriver cache and a Chrome wrapper in the temporary HOME,
     because the WDIO config, which a fix may not change, sets Chrome's arguments.
+  - the chromedriver (amended 2026-11-21, live 403): WDIO's launcher looks for a chromedriver of the system Chrome's
+    build in its cache (`os.tmpdir()`, the run's TMPDIR) and downloads it from Chrome for Testing when missing, which
+    the egress proxy refuses. Before the first run, outside the sandbox, the local-run process provisions it into a
+    shared versioned cache (`<dataRoot>/output/qa-wdio-fix-jobs/browser-cache`): an exact-build driver already on the
+    machine (shared, WDIO's or Selenium's cache), else the Chrome for Testing download, else the WDIO chromedriver
+    service's own driver (`node_modules/chromedriver`, the driver the session actually uses; the launcher only checks
+    the file exists). The driver is copied into each run's TMPDIR in WDIO's layout, so the sandbox needs no new read
+    rule and cannot touch the shared cache; `local_runs.json` records `browser` (Chrome build, driver source / build /
+    path, the fallback's reason).
   **Not isolated:** reads outside the home folder (system files, `/Applications`, `/private/tmp` of other processes,
   the rest of the per-user temp dir) stay allowed by the default; the Library host itself is reachable (it is the system
   under test; the run's account is a test account); a hostile spec could still try to abuse the Library host or keep
