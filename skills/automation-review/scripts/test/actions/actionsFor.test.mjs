@@ -72,6 +72,7 @@ describe('actionsFor: fix.state (SPEC-actions F3 table)', () => {
     ['proposal-only', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('proposal-only', '2026-11-18T07:00:00Z', 'only assertion changes') } }, { state: 'proposal-only', reason: 'only assertion changes' }],
     ['the last fix attempt failed', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('failed', '2026-11-18T07:00:00Z', 'local run red') } }, { state: 'failed', reason: 'local run red' }],
     ['a truncated result file, then a later approval → approved (retried)', script, { approvals: [approval(script.caseId, 'fix')], results: { fix: result('failed', null, 'unreadable result file handoff/fix/x.result.json') } }, { state: 'approved' }],
+    ['approving again after proposal-only retries (R1)', script, { approvals: [approval(script.caseId, 'fix', { approvedAt: '2026-11-18T09:00:00Z' })], results: { fix: result('proposal-only', '2026-11-18T07:00:00Z', 'only assertion changes') } }, { state: 'approved' }],
     ['approving again retries', script, { approvals: [approval(script.caseId, 'fix', { approvedAt: '2026-11-18T09:00:00Z' })], results: { fix: result('failed', '2026-11-18T07:00:00Z', 'x') } }, { state: 'approved' }],
     ['draft PR with proposals left', script, { approvals: [approval(script.caseId, 'fix')], outcomes: [opened(script, [{ kind: 'assertion', summary: 'a' }, { kind: 'flag', flag: 'timeout_increased', summary: 'b' }])] }, { state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/567', reason: '2 proposals left for the owner' }],
     ['draft PR without proposals', script, { outcomes: [opened(script)] }, { state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/567' }],
@@ -106,5 +107,31 @@ describe('actionsFor: a successful result without its outcome is settled', () =>
   it('fix draft-pr result newer than the approval → draft-pr, ref, outcome not recorded', () => {
     expect(fix(script, { approvals: approved('fix', script), results: { fix: filedResult('draft-pr', 'https://github.com/mstr-kiai/web-dossier/pull/9') } }))
       .toEqual({ state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/9', reason: 'outcome not recorded' })
+  })
+})
+
+// Checkpoint F O1: a later run (its hand verdict outside handWindowDays, or the TC reclassified) still shows the filed
+// ticket / the open PR: the facts of a success are looked up before the verdict and class gates.
+describe('actionsFor: a filed ticket or an opened PR outranks the verdict and class gates (O1)', () => {
+  it('ticket: POSSIBLE PROD without a hand verdict but a jira-linked outcome → filed with the key, not pending-hand', () => {
+    expect(ticket(prod, { outcomes: [linked(prod)] })).toEqual({ state: 'filed', ref: 'BCIN-1234' })
+  })
+
+  it('ticket: a TC reclassified SCRIPT on the later run still shows the linked ticket', () => {
+    expect(ticket(script, { outcomes: [linked(script, 'linked-existing')] })).toEqual({ state: 'linked', ref: 'BCIN-1234' })
+  })
+
+  it('ticket: a filed result newer than the approval, no hand verdict on this run → filed, outcome not recorded', () => {
+    const results = { jira: { status: 'filed', at: '2099-01-01T00:00:00Z', ref: 'BCIN-77' } }
+    expect(ticket(prod, { approvals: [approval(prod.caseId, 'jira')], results })).toEqual({ state: 'filed', ref: 'BCIN-77', reason: 'outcome not recorded' })
+  })
+
+  it('fix: a POSSIBLE PROD without its hand FAIL SCRIPT on this run but a fix-opened outcome → draft-pr', () => {
+    expect(fix(prod, { outcomes: [opened(prod)] })).toEqual({ state: 'draft-pr', ref: 'https://github.com/mstr-kiai/web-dossier/pull/567' })
+  })
+
+  it('fix: a SCRIPT now held (could be product) with an open draft PR → draft-pr', () => {
+    const held = decidedCase({ cls: 'SCRIPT', d: { couldBeProduct: true } })
+    expect(fix(held, { outcomes: [opened(held)] }).state).toBe('draft-pr')
   })
 })

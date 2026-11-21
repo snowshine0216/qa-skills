@@ -5,6 +5,7 @@
 // run-local attempt results { jira, fix } (handoff/<jira|fix>/<slug>.result.json: { status, reason?, at }).
 // Clarified in F3: `held` applies to SCRIPT decisions only (a POSSIBLE PROD whose hand check says
 // FAIL SCRIPT is resolved by the hand verdict), and `fixed` is never derived here (scorecard, later).
+// Checkpoint F O1: a filed / linked ticket and an open draft PR are looked up first, before the verdict and class gates.
 import { gateFor } from '../handoff/gate.mjs'
 import { fixPolicyOf, jiraConfigured } from '../handoff/policy.mjs'
 import { isConclusive } from '../rules/hand.mjs'
@@ -23,15 +24,22 @@ const settledResult = (result, approval, statuses) => (statuses.includes(result?
 
 const failedTicket = (result, approval) => (result?.status === 'failed' && resultSince(result, approval) ? result : null)
 
-const ticketAction = ({ kase, hand, approvals, outcomes, results, profile }) => {
+// A filed / linked ticket shows on every run carrying the call, whatever this run's verdict or class (Checkpoint F O1):
+// a later run whose hand verdict is outside handWindowDays shows the key, not "pending hand".
+const ticketSettled = ({ kase, approvals, outcomes, results }) => {
+  const linked = latestOutcome(outcomes, kase, 'jira-linked')
+  if (linked) return state(linked.value.mode === 'linked-existing' ? 'linked' : 'filed', { ref: linked.value.jira })
+  return settledResult(results.jira, latestApproval(approvals, kase, 'jira'), ['filed', 'linked'])
+}
+
+const ticketAction = (input) => {
+  const { kase, hand, approvals, results, profile } = input
+  const settled = ticketSettled(input)
+  if (settled) return settled
   const verdict = verdictOf(hand)
   if (classOf(kase) !== 'POSSIBLE PROD' || verdict === 'PASS' || verdict === 'FAIL SCRIPT') return state('not-needed')
   if (verdict === null) return state('pending-hand')
-  const linked = latestOutcome(outcomes, kase, 'jira-linked')
-  if (linked) return state(linked.value.mode === 'linked-existing' ? 'linked' : 'filed', { ref: linked.value.jira })
   const approval = latestApproval(approvals, kase, 'jira')
-  const settled = settledResult(results.jira, approval, ['filed', 'linked'])
-  if (settled) return settled
   const failed = failedTicket(results.jira, approval)
   if (failed) return withReason('failed', failed.reason)
   if (approval) return withReason('approved', jiraConfigured(profile) ? null : 'handoff.jira not configured')
@@ -58,15 +66,21 @@ const draftPr = (opened) => {
   return state('draft-pr', { ref: opened.value.pr, ...(left > 0 ? { reason: `${plural(left, 'proposal')} left for the owner` } : {}) })
 }
 
-const fixAction = ({ kase, hand, approvals, outcomes, results, profile }) => {
+// An open draft PR shows on every run carrying the call, before the candidate and held gates (Checkpoint F O1).
+const fixSettled = ({ kase, approvals, outcomes, results }) => {
+  const opened = latestOutcome(outcomes, kase, 'fix-opened')
+  if (opened) return draftPr(opened)
+  return settledResult(results.fix, latestApproval(approvals, kase, 'fix'), ['draft-pr'])
+}
+
+const fixAction = (input) => {
+  const { kase, hand, approvals, results, profile } = input
+  const settled = fixSettled(input)
+  if (settled) return settled
   const skipped = notCandidate(kase, hand, profile)
   if (skipped) return skipped
   if (classOf(kase) === 'SCRIPT' && kase.decision.couldBeProduct) return state('held', { reason: kase.decision.doubt ?? 'could be product' })
-  const opened = latestOutcome(outcomes, kase, 'fix-opened')
-  if (opened) return draftPr(opened)
   const approval = latestApproval(approvals, kase, 'fix')
-  const settled = settledResult(results.fix, approval, ['draft-pr'])
-  if (settled) return settled
   const last = results.fix
   if (FIX_RESULTS.includes(last?.status) && resultSince(last, approval)) return withReason(last.status, last.reason)
   if (approval) return withReason('approved', fixPolicyOf(profile).mode === 'approved-draft' ? null : 'plan-only')

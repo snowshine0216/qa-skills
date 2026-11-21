@@ -1,5 +1,6 @@
 // What `run.sh file` sends and records (SPEC-actions F4), pure:
-//   searchJql       an open ticket of the profile project naming the TC id in its summary or description
+//   searchJql       an open ticket of the profile project labelled ai-discovered (one the bot could have filed; a
+//                   person's ticket is never commented on, security L9) naming the TC id in its summary or description
 //   pickExisting    the ticket a hit links to: the oldest (lowest number) of the keys found
 //   reproSummary    the REPRO.md line a comment quotes: its "Actual" line, else its first line
 //   commentBody     the one evidence comment on an existing ticket: the agent's note, the run date, the
@@ -11,13 +12,14 @@
 import { basename } from 'node:path'
 import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
+import { AI_LABEL } from '../handoff/policy.mjs'
 import { JIRA_BROWSE } from '../render/actions.mjs'
 
 const quoted = (text) => `"${String(text).replace(/[\\"]/g, (c) => `\\${c}`)}"`
 
 export const searchJql = ({ project, tcId }) => {
   const phrase = quoted(quoted(tcId))
-  return `project = ${quoted(project)} AND statusCategory != Done AND (summary ~ ${phrase} OR description ~ ${phrase})`
+  return `project = ${quoted(project)} AND statusCategory != Done AND labels = ${quoted(AI_LABEL)} AND (summary ~ ${phrase} OR description ~ ${phrase})`
 }
 
 const keyNumber = (key) => Number(key.slice(key.lastIndexOf('-') + 1))

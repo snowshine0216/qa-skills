@@ -1,7 +1,7 @@
 // Pure argv parsing for the scheduled.sh helper (scripts/scheduled.mjs, T24):
 //   session --profile <p> --session A --open-run <run folder|none>
 //   session --profile <p> --session B --run-dir <run folder>
-//   session --profile <p> --session C             (file: the ready cases come from schedule due's fileReady)
+//   session --profile <p> --session C --due <due.json>   (file: the ready cases of the pre-session due.json, as finish-file)
 //   session --profile <p> --session D --case <caseId>   (fix: one case of schedule due's fixReady)
 //   log --profile <p> --session A|B|C|D|none --started-at <iso> --ended-at <iso> --exit-code <n|null>
 //       [--reason <words>] [--skip] [--before-run-id <id>] [--open-run-id <id>] [--trigger grok-bot|terminal]
@@ -28,15 +28,15 @@ const walk = (argv, state, i = 0) => {
 
 const need = (values, keys) => keys.filter((k) => values[k] === undefined).map((k) => `--${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)} is required`)
 
-const SESSION_TARGET = Object.freeze({ A: 'openRun', B: 'runDir', C: null, D: 'case' })
-const TARGET_FLAGS = Object.freeze([['openRun', '--open-run'], ['runDir', '--run-dir'], ['case', '--case']])
+const SESSION_TARGET = Object.freeze({ A: 'openRun', B: 'runDir', C: 'due', D: 'case' })
+const TARGET_FLAGS = Object.freeze([['openRun', '--open-run'], ['runDir', '--run-dir'], ['case', '--case'], ['due', '--due']])
 const notFor = (v) => TARGET_FLAGS.filter(([key]) => key !== SESSION_TARGET[v.session] && v[key] !== undefined)
   .map(([, flag]) => `${flag} does not apply to session ${v.session}`)
 
 const sessionErrors = (v) => {
   if (!Object.hasOwn(SESSION_TARGET, v.session ?? '')) return ['--session must be A, B, C or D']
   const target = SESSION_TARGET[v.session]
-  return [...need(v, target ? ['profile', target] : ['profile']), ...(['C', 'D'].includes(v.session) ? notFor(v) : [])]
+  return [...need(v, ['profile', target]), ...(['C', 'D'].includes(v.session) ? notFor(v) : [])]
 }
 
 const exitCodeOf = (text) => (text === 'null' ? null : /^-?\d+$/.test(text ?? '') ? Number(text) : undefined)

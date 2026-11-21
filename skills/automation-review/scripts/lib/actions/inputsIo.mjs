@@ -32,19 +32,30 @@ const registry = (read, key, name) => (read.ok
   : { list: [], warnings: [`${name}.jsonl unreadable (${read.errors[0]}); read as empty`], invalid: [{ registry: name, path: read.path, errors: read.errors }] })
 
 /**
- * `invalid` names each unreadable registry ({ registry, path, errors }): a render goes on with the warning,
- * an approval refuses (cli/approveGate.mjs).
- * @returns {Promise<{ approvals, outcomes, results, repro, warnings, invalid }>}
+ * approvals.jsonl and outcomes.jsonl, read once: { approvals, outcomes, warnings, invalid }. A caller that reads many
+ * runs (actions/recentRunsIo.mjs) passes them to readActionInputs as `registries` (Checkpoint F O3).
  */
-export const readActionInputs = async ({ runDir, run, cases, dataRoot }) => {
-  const [approvals, outcomes, results, repro] = await Promise.all([
+export const readActionRegistries = async (dataRoot) => {
+  const [approvals, outcomes] = await Promise.all([
     readApprovals(dataRoot).then((r) => registry(r, 'approvals', 'approvals')),
     readOutcomes(dataRoot).then((r) => registry(r, 'outcomes', 'outcomes')),
+  ])
+  return {
+    approvals: approvals.list, outcomes: outcomes.list,
+    warnings: [...approvals.warnings, ...outcomes.warnings], invalid: [...approvals.invalid, ...outcomes.invalid],
+  }
+}
+
+/**
+ * `invalid` names each unreadable registry ({ registry, path, errors }): a render goes on with the warning,
+ * an approval refuses (cli/approveGate.mjs). `registries` = readActionRegistries' result when already read.
+ * @returns {Promise<{ approvals, outcomes, results, repro, warnings, invalid }>}
+ */
+export const readActionInputs = async ({ runDir, run, cases, dataRoot, registries = null }) => {
+  const [reg, results, repro] = await Promise.all([
+    registries ?? readActionRegistries(dataRoot),
     resultsAcrossWindow({ dataRoot, run, runDir, cases }),
     reproOf(runDir, run?.hand?.results ?? []),
   ])
-  return {
-    approvals: approvals.list, outcomes: outcomes.list, results, repro,
-    warnings: [...approvals.warnings, ...outcomes.warnings], invalid: [...approvals.invalid, ...outcomes.invalid],
-  }
+  return { approvals: reg.approvals, outcomes: reg.outcomes, results, repro, warnings: reg.warnings, invalid: reg.invalid }
 }

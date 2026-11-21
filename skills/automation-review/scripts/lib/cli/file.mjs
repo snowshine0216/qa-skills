@@ -5,19 +5,24 @@
 //   registry, or a ticket state other than approved (NOT_APPROVED: no approval, or already filed / linked,
 //   so a case is never commented on twice). Lock held: exit 2.
 //   Otherwise, under the profile lock, one attempt (file/attempt.mjs): validate → search → one comment on an
-//   open ticket naming the TC (linked) or create + attach (filed). Then the jira-linked outcome (settles the
+//   open ai-discovered ticket naming the TC (linked) or create + attach (filed), the pending marker
+//   handoff/jira/<slug>.attempt.json written right before that write (file/pending.mjs). A marker of the same
+//   approval without a newer result (a crash after the write) stops the attempt: UNSETTLED_ATTEMPT, a failed
+//   result naming what to check, no Jira call (security L10). Then the jira-linked outcome (settles the
 //   case, value.jira = the key, approval = the approvedAt acted on), handoff/jira/<slug>.result.json
 //   { status: filed | linked | failed, reason?, at } (a failure: the result file only, no outcome), and the
 //   report re-rendered in place (state kept; run.json never written).
-// Exit 0 filed / linked · 1 refused, FILE_FAILED (validation) or RENDER_FAILED · 2 JIRA_FAILED or LOCK_HELD.
+// Exit 0 filed / linked · 1 refused, FILE_FAILED (validation), UNSETTLED_ATTEMPT or RENDER_FAILED · 2 JIRA_FAILED or LOCK_HELD.
 import { dirname, join } from 'node:path'
 import { parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { resultPath } from '../actions/inputsIo.mjs'
+import { readResult } from '../actions/resultsIo.mjs'
 import { latestApproval } from '../actions/match.mjs'
 import { fileAttempt } from '../file/attempt.mjs'
 import { jiraLinkedEvent, sessionRef } from '../file/compose.mjs'
 import { secretEnvValues } from '../../../../../lib/tokenFindings.mjs'
 import { createJiraIo } from '../file/jiraIo.mjs'
+import { readPending, unsettledAttempt, unsettledReason, writePending } from '../file/pending.mjs'
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
@@ -72,11 +77,12 @@ const attemptBody = (attempt, recorded) => {
   }
 }
 
-// `--status failed --reason`: the scheduler's record of a session that ended without a result; no Jira call.
-const recordStatus = async (ctx, run, args) => {
+// `--status failed --reason`: the scheduler's record of a session that ended without a result; no Jira call. Also the
+// record of an unsettled pending marker (exit 1 UNSETTLED_ATTEMPT).
+const recordStatus = async (ctx, run, args, extra = { exitCode: 0 }) => {
   const rel = resultPath('jira', args.case)
   await writeJsonAtomic(join(ctx.runDir, rel), { status: 'failed', reason: args.reason.trim(), at: isoNow(ctx.clock) })
-  const body = { exitCode: 0, caseId: args.case, status: 'failed', reason: args.reason.trim(), resultPath: rel, state: run.state }
+  const body = { ...extra, caseId: args.case, status: 'failed', reason: args.reason.trim(), resultPath: rel, state: run.state }
   const rendered = await reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
 }
@@ -87,9 +93,15 @@ export const fileLocked = (ctx, args) => async () => {
   const gated = await gatedCase(ctx, run, args.case)
   if (gated.error) return gated.error
   if (args.status) return recordStatus(ctx, run, args)
+  const pending = await readPending(ctx.runDir, args.case)
+  if (unsettledAttempt({ marker: pending, approval: gated.approval, result: await readResult(ctx.runDir, 'jira', args.case) })) {
+    const reason = unsettledReason(pending, { project: jiraFieldsOf(ctx.profile).project, tcId: gated.kase.tcId })
+    return recordStatus(ctx, run, { ...args, reason }, { exitCode: 1, error: 'UNSETTLED_ATTEMPT' })
+  }
   const attempt = await fileAttempt({
     runDir: ctx.runDir, kase: gated.kase, where: { runId: run.runId, reviewDate: parseRunId(run.runId).reviewDate },
     fields: jiraFieldsOf(ctx.profile), jira: ctx.jira, secrets: [...(await handSecretValues(ctx.runDir, [args.case])), ...secretEnvValues(ctx.env)],
+    beforeWrite: (info) => writePending(ctx.runDir, args.case, { at: isoNow(ctx.clock), approval: gated.approval.approvedAt, ...info }),
   })
   const at = isoNow(ctx.clock)
   const rel = resultPath('jira', args.case)

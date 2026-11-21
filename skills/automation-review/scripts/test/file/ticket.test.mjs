@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TICKET_FIELDS, textErrors, ticketErrors } from '../../lib/file/ticket.mjs'
+import { TICKET_FIELDS, linkHosts, textErrors, ticketErrors } from '../../lib/file/ticket.mjs'
 
 const ticket = (over = {}) => ({
   summary: 'Report Editor: File menu has no Close item',
@@ -74,5 +74,73 @@ describe('textErrors (a composed comment or description)', () => {
     expect(textErrors('comment', 'Repro: <step>', [])).toEqual(['comment: contains a template placeholder'])
     expect(textErrors('comment', 'password=1', [])).toEqual(['comment: writes a password'])
     expect(textErrors('comment', 'with s3cret-value', ['s3cret-value'])).toEqual(['comment: holds a secret value'])
+  })
+})
+
+// Security L8: a password written as prose, more local-path shapes.
+describe('ticketErrors: prose passwords and local paths (L8)', () => {
+  it.each(['the password is S3cret-Pw-42', 'Password was hunter22', 'logged in with password "abc"', 'using password Abc123!', 'the passcode is 4711'])('refuses a written password (%s)', (text) => {
+    expect(ticketErrors(ticket({ environment: text }), [])).toEqual(['environment: writes a password'])
+  })
+
+  it.each(['the password is rejected', 'the password field is empty', 'Password is required', 'The password was not accepted', 'enter the password and log in', 'enter the password 3 times', 'the password (masked) is shown'])('accepts prose about a password (%s)', (text) => {
+    expect(ticketErrors(ticket({ actual: text }), [])).toEqual([])
+  })
+
+  it.each(['/var/folders/xy/T/shot.png', 'see ~/Work/qa-runs/x.html', 'on /Volumes/data/run', 'tool at /opt/homebrew/bin/x'])('refuses a local file path (%s)', (text) => {
+    expect(ticketErrors(ticket({ actual: text }), [])).toEqual(['actual: holds a local file path'])
+  })
+})
+
+// Security M5: the ticket text is agent-written from product-shaped input: links only to the case's Library host, its
+// Jenkins host and the Jira host; no Jira mentions.
+describe('ticketErrors: links and mentions (M5)', () => {
+  const hosts = ['strategyagile.atlassian.net', 'lib.example.com', 'ci.example']
+
+  it('accepts links to the allowed hosts (any case, port or path)', () => {
+    const text = 'See https://lib.example.com:8443/MicroStrategyLibrary/app and HTTPS://CI.EXAMPLE/job/J/812/ and https://strategyagile.atlassian.net/browse/BCIN-1'
+    expect(ticketErrors(ticket({ description: text }), [], hosts)).toEqual([])
+  })
+
+  it.each([
+    ['another host', 'details at https://evil.example.net/x'],
+    ['a look-alike host', 'see https://lib.example.com.evil.net/x'],
+    ['user info before the host', 'see https://lib.example.com@evil.net/x'],
+    ['a Jira wiki link', '[click here|http://evil.example.net]'],
+    ['a markdown link', '[docs](https://evil.example.net/a)'],
+    ['a javascript: link', '[x](javascript:alert(1))'],
+    ['a mailto: link', 'write to mailto:someone@example.net'],
+  ])('refuses %s', (_, text) => {
+    expect(ticketErrors(ticket({ description: text }), [], hosts)).toEqual(['description: links outside the allowed hosts'])
+  })
+
+  it('without hosts, only the Jira host is allowed', () => {
+    expect(ticketErrors(ticket({ description: 'https://strategyagile.atlassian.net/browse/BCIN-1' }), [])).toEqual([])
+    expect(ticketErrors(ticket({ description: 'https://lib.example.com/x' }), [])).toEqual(['description: links outside the allowed hosts'])
+  })
+
+  it.each([
+    ['an account-id mention', 'cc [~accountid:5b10a2844c20165700ede21g]'],
+    ['a user mention', 'cc [~jdoe]'],
+    ['an @ mention', '@jdoe please look'],
+    ['an @ mention mid-text', 'assigning to (@john.doe) now'],
+  ])('refuses %s', (_, text) => {
+    expect(ticketErrors(ticket({ comment: text }), [], hosts)).toEqual(['comment: mentions a Jira account'])
+  })
+
+  it.each(['WDIO @wdio/cli 8.40', 'mail qa@example.com', 'an @ sign alone'])('accepts %s (no account mention)', (text) => {
+    expect(ticketErrors(ticket({ environment: text }), [], hosts)).toEqual([])
+  })
+})
+
+describe('linkHosts (M5)', () => {
+  it('the Jira host, the case Library host (resolved baseUrl) and its Jenkins build host', () => {
+    const kase = { baseUrl: { value: 'https://Lib.Example.com:8443/MicroStrategyLibrary/' }, build: { url: 'https://ci.example/job/J/812/' } }
+    expect(linkHosts(kase)).toEqual(['strategyagile.atlassian.net', 'lib.example.com', 'ci.example'])
+  })
+
+  it('an unresolved or malformed URL adds nothing', () => {
+    expect(linkHosts({ baseUrl: { value: null }, build: { url: 'not a url' } })).toEqual(['strategyagile.atlassian.net'])
+    expect(linkHosts({})).toEqual(['strategyagile.atlassian.net'])
   })
 })
