@@ -5,9 +5,13 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readScheduledFixTemplate } from '../lib/fix/promptIo.mjs'
 
 const PROMPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'scheduled', 'prompts')
-const prompt = (name) => readFileSync(join(PROMPTS, name), 'utf8')
+// Session D's frame takes the fix rules shared with the interactive `run.sh fix` (prompts/fix-rules.md) at
+// {{FIX_RULES}}: the prompt the scheduler sends is the composed one.
+const SESSION_D = await readScheduledFixTemplate()
+const prompt = (name) => (name === 'session-d.md' ? SESSION_D : readFileSync(join(PROMPTS, name), 'utf8'))
 
 describe('scheduled session prompts', () => {
   it.each(['session-a.md', 'session-b.md', 'session-c.md', 'session-d.md'])('%s: every command runs exactly as written, as one plain command', (name) => {

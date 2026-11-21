@@ -3,7 +3,8 @@
 //   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b,c,d}.md), the session's allow
 //            rules and its deny rules, NUL-separated: model \0 prompt \0 <n allow> \0 allow… \0 deny…; C's prompt
 //            lists the ready cases of the pre-session due.json (--due; the same list finish-file files, Checkpoint F O2);
-//            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5)
+//            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5); its frame
+//            takes the fix rules shared with the interactive `run.sh fix` (fix/promptIo.mjs)
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
 //            the session worked on and the state it left it at, read from the profile's runs; trigger),
 //            validated before it is appended; a not-due skip (and a repeated disabled skip of a logged
@@ -30,6 +31,7 @@ import { readyBlock } from '../file/readyPrompt.mjs'
 import { readDueFileReady } from './dueFile.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
+import { readScheduledFixTemplate } from '../fix/promptIo.mjs'
 import { readCaseFile } from './knownCase.mjs'
 import { CHAIN_VERBS } from './scheduledChain.mjs'
 import { profileRunFacts } from './scheduleDue.mjs'
@@ -75,7 +77,7 @@ const sessionVars = async (d, a, profile, dataRoot) => {
 const session = async (d, a, dataRoot) => {
   const loaded = await loadProfile(a.profile, d.profilesDir)
   if (!loaded.ok) return fail(d, loaded.errors)
-  const template = await readFile(join(d.promptsDir, `session-${a.session.toLowerCase()}.md`), 'utf8')
+  const template = a.session === 'D' ? await readScheduledFixTemplate(d.promptsDir) : await readFile(join(d.promptsDir, `session-${a.session.toLowerCase()}.md`), 'utf8')
   const own = await sessionVars(d, a, loaded.profile, dataRoot)
   if (own === null) return fail(d, [`${a.case} is not in fixReady (not approved, not approved-draft, or past the cap)`])
   if (own.refused) return fail(d, [own.refused])
