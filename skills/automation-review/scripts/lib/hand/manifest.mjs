@@ -5,7 +5,8 @@
 // hand-login.sh types the password from (the agent never reads it); it never holds the password
 // (the task text is scrubbed of every secret value of the case as well). Owner decision C
 // (2026-11-19): every action of the script is allowed (data-changing ones are flagged as
-// information); the judge-written prose steps are context only and authorize nothing. Each request
+// information); the judge-written prose steps are context only and authorize nothing. The task
+// carries the literal values the script takes from its constants (F1f: stepValues.mjs). Each request
 // keeps what hand-resume audits against (`audit`: the allowed actions, the data-changing ones and
 // the steps a hand-action approval covers, recorded as information).
 import { join } from 'node:path'
@@ -13,6 +14,7 @@ import { buildDispatchRequest } from '../../../../../lib/dispatchEnvelope.mjs'
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { scrubStrings, secretValues } from '../judgment/scrub.mjs'
 import { handActionApproved } from './approvals.mjs'
+import { stepsWithValues, valueLines } from './stepValues.mjs'
 import { startLine, unresolvedBlock, usesSetup } from './unresolved.mjs'
 
 export const HAND_AGENT = 'automation-review-hand'
@@ -92,7 +94,7 @@ export const handTask = ({ group, runDir, repeats, when }) => {
     ...siblingLines(group),
     ...openLines(group, runDir),
     `Account: ${display(kase.account.user)}. Type the user yourself; type the password only with: ${LOGIN_SH} ${join(runDir, paths.secrets)} <ref of the password field> [--session <name>]. It types the password for you: never Read the secrets file and never type the password yourself.`,
-    STEPS_HEADER, ...packet.body.steps.slice(1),
+    STEPS_HEADER, ...stepsWithValues(packet.body.steps.slice(1), kase.stepValues), ...valueLines(kase.stepValues),
     `Expect: ${packet.body.expect}`,
     ACTIONS_HEADER, ...actionLines(actionList(kase, packet)),
     `Repeat the whole sequence ${repeats} times, each in a fresh browser session, with a screenshot at the Expect step and a step log of what you did:`, ...shotLines(runDir, slug, repeats),

@@ -48,6 +48,12 @@ describe('withFreshResolution (pure)', () => {
     expect(withFreshResolution(OLD, { ...FRESH_NO_SETUP, setup: [{ recipe: 'x' }] }).setup).toEqual([{ recipe: 'x' }])
     expect(JSON.stringify(OLD)).toBe(before)
   })
+
+  it('takes the step values of the fresh resolution (F1f), dropping stale ones', () => {
+    const values = [{ expr: 'consts.testedDossier.name', value: { value: 'D', source: 'constant:info.testedDossier.name' } }]
+    expect(withFreshResolution(OLD, { ...FRESH_NO_SETUP, stepValues: values }).stepValues).toEqual(values)
+    expect(withFreshResolution({ ...OLD, stepValues: values }, FRESH_NO_SETUP)).not.toHaveProperty('stepValues')
+  })
 })
 
 describe('missingHelpers (pure)', () => {

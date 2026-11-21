@@ -8,7 +8,7 @@ import { URL_HELPER_MODULES } from '../adapters/wdio-jenkins/specSources.mjs'
 /** The spec-derived fields a fresh extraction replaces (the judgment, `actual` and evidence stay). */
 export const SPEC_FIELDS = Object.freeze(['project', 'object', 'openUrl', 'actions', 'expected'])
 /** Optional spec-derived fields: taken from the fresh case when present, dropped when it has none. */
-export const OPTIONAL_SPEC_FIELDS = Object.freeze(['specRefs', 'setup', 'cleanup', 'setupAccount'])
+export const OPTIONAL_SPEC_FIELDS = Object.freeze(['specRefs', 'setup', 'cleanup', 'setupAccount', 'stepValues'])
 
 const pick = (obj, keys) => Object.fromEntries(keys.filter((k) => Object.hasOwn(obj, k)).map((k) => [k, obj[k]]))
 const omit = (obj, keys) => Object.fromEntries(Object.entries(obj).filter(([k]) => !keys.includes(k)))

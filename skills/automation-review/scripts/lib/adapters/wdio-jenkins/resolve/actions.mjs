@@ -34,6 +34,11 @@ const expressionsOf = (statements) =>
 const callsOf = (body) =>
   (body.type === 'BlockStatement' ? expressionsOf(body.body) : [body]).map(unwrap).filter((n) => n?.type === 'CallExpression')
 
+const isAssertion = (c) => ASSERTION_ROOTS.has(chainRoot(c))
+
+/** The it block's action calls (its calls that are not since/expect assertions), in order, capped like the action list. */
+export const actionCalls = (body) => callsOf(body).filter((c) => !isAssertion(c)).slice(0, MAX_ACTIONS)
+
 const actionText = (text, call) => {
   const callee = compact(sourceText(text, call.callee))
   if (propName(call.callee) === 'login') return `${callee}(***)`
@@ -78,8 +83,7 @@ export const resolveActions = (ctx) => {
   if (ctx.reason) return { actions: unresolved(ctx.reason), expected: unresolved(ctx.reason) }
   const { text } = ctx.module
   const calls = callsOf(ctx.it.body)
-  const isAssertion = (c) => ASSERTION_ROOTS.has(chainRoot(c))
-  const actions = calls.filter((c) => !isAssertion(c)).slice(0, MAX_ACTIONS).map((c) => actionText(text, c))
+  const actions = actionCalls(ctx.it.body).map((c) => actionText(text, c))
   const expected = calls.filter((c) => isAssertion(c) || isVisual(c)).map((c) => (isVisual(c) ? visualText(text, c) : expectedText(text, c)))
   const source = ctx.source(ctx.it.line)
   return {

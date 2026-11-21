@@ -151,6 +151,9 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'run its cleanup after each attempt',
     'Never write or edit the setup file',
     'INCONCLUSIVE (setup failed: <status>)',
+    // SPEC-hand-check F1f: the literal values the script takes from its constants, never guessed.
+    '`Values the script passes` block',
+    'is never guessed',
   ])('carries %j', (phrase) => {
     expect(body()).toContain(phrase)
   })

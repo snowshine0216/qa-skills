@@ -316,6 +316,20 @@ current gather reads (e.g. `pageObjects/base/BasePage.js`, added to the gather b
 BasePage their create body is mutated after its declaration (`customAppObj.homeScreen.homeLibrary.… = …`), which shape (b)
 does not take (tool gap).
 
+### Clarified in F1f (2026-11-21): step values from constants
+
+The resolver records `stepValues` on the Case: for each member expression the it block's action calls pass as an
+argument (`libraryPage.openDossierInfoWindow(consts.testedDossier.name)`) whose root is a spec const or an import that
+evaluates to an object or module, `{ expr, value }` with the literal value from the saved sources (string, number or
+boolean, sourced at the constant), or the expression unresolved with the evaluator's reason. Runtime objects (page objects,
+`browsers.*`), whole objects, login calls and credential paths (`pass`, `secret`, `token`, `credential`) are not listed.
+The hand task writes each resolved value after its expression in the context Steps (`consts.testedDossier.name =
+"1.Dossier with multi-layer links"`) and lists all of them in a `Values the script passes` block (unresolved ones as
+`<expr>: unresolved (<reason>)`); the Actions keep the exact script text, which the scope audit matches. The hand agent
+uses the values exactly and never guesses one the task does not give. Live (2026-11-20 runs): TC76714 / TC78888
+`consts.testedDossier.name` = "1.Dossier with multi-layer links" (two agents had guessed "Dossier-CustomApp-Test"),
+TC90192_04 `consts.financialAnalysisDossier.name` = "Financial Analysis".
+
 ### Evidence on disk
 
 Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/secrets/` is deleted):

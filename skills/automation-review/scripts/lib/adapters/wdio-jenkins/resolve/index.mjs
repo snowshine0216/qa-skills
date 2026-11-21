@@ -1,5 +1,5 @@
-// Spec-source resolution for one TC: account, project, object, open URL, actions,
-// expected, judge refs, spec-source evidence and, for a custom app the script creates over REST
+// Spec-source resolution for one TC: account, project, object, open URL, actions (with the literal
+// values they take from constants: F1f), expected, judge refs, spec-source evidence and, for a custom app the script creates over REST
 // first, the hand check's setup / cleanup steps (SPEC-hand-check F1 shape (b)). Pure over raw.specSources
 // ({ commit, sha8, files: { [repoPath]: { text, file, sha256 } }, missing, error }).
 import { isResolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
@@ -11,6 +11,7 @@ import { resolveObjects } from './objects.mjs'
 import { resolveOpenUrl } from './openUrl.mjs'
 import { refEvidence, specRefs } from './refs.mjs'
 import { resolveSetup } from './setup.mjs'
+import { resolveStepValues } from './stepValues.mjs'
 
 export const JUDGMENT_PENDING = 'not extracted yet (judgment)'
 
@@ -65,6 +66,7 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
     object,
     openUrl: ctx.reason ? unresolved(ctx.reason) : resolveOpenUrl({ baseUrl: env.baseUrl, project, object, shape: open?.shape ?? null, callSource }),
     ...resolveActions(ctx),
+    ...resolveStepValues(ctx),
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,
     evidence: refEvidence(specSources, refs),
