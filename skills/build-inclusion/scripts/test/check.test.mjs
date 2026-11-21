@@ -17,19 +17,21 @@ const SLOT = {
 }
 
 // `included` lists the deployed heads that contain the merge commit.
-function makeDeps({ tags = {}, latest = '11.6.1200.0093', images = { iserver: 'abc0000' }, included = [], merged = true, mergeSha = '1111111', apps = {}, latestApp = null, slotError, files = [] } = {}) {
+function makeDeps({ tags = {}, latest = '11.6.1200.0093', images = { iserver: 'abc0000' }, included = [], merged = true, mergeSha = '1111111', baseRef = 'm2021', apps = {}, latestApp = null, slotError, files = [] } = {}) {
+  const asked = []
   return {
+    asked,
     config: SLOT,
     now: () => new Date('2026-11-17T12:00:00Z'),
     github: {
-      pull: () => ({ merged, mergeSha: merged ? mergeSha : null, baseRef: 'm2021' }),
+      pull: () => ({ merged, mergeSha: merged ? mergeSha : null, baseRef }),
       compare: (repo, base, head) => ({ status: included.includes(head) ? 'ahead' : 'behind', aheadBy: 1, behindBy: 1 }),
       prFiles: () => files,
       fileAtRef: () => "a('isVizCopyContentEnabled')",
     },
     devops: {
       dockerTagsUrl: (v) => `tags?${v}`,
-      latest: async () => ({ latest_container_version: latest }),
+      latest: async (branch) => { asked.push(`latest:${branch}`); return { latest_container_version: latest } },
       dockerTags: async (v) => tags[v] ?? { images: [] },
     },
     readSlotImages: () => {
@@ -46,7 +48,7 @@ function makeDeps({ tags = {}, latest = '11.6.1200.0093', images = { iserver: 'a
   }
 }
 
-const opts = (over) => ({ prs: [SERVER_PR], key: 'BCFR-6784', env: 'TEC', container: null, iosApp: null, iosDevice: null, branch: 'm2021', json: true, ...over })
+const opts = (over) => ({ prs: [SERVER_PR], key: 'BCFR-6784', env: 'TEC', container: null, iosApp: null, iosDevice: null, branch: null, json: true, ...over })
 
 describe('runCheck', () => {
   it('VERIFY when the env includes every PR; latest is not consulted', async () => {
@@ -90,6 +92,38 @@ describe('runCheck', () => {
     expect(result.prs[0].latest).toMatchObject({ verdict: 'not-included', sameBuild: true })
     expect(result.nextAction).toBe('WAITING_FOR_BUILD')
     expect(result.hint).toMatch(/not BLOCKED/)
+  })
+
+  it('takes the branch from the env image tags, not a fixed m2021 (m2612 env)', async () => {
+    const tag = 'm2612-.-11.6.1200.00477'
+    const deps = makeDeps({
+      latest: '11.6.1200.0094',
+      baseRef: 'm2612',
+      images: { iserver: tag },
+      tags: {
+        '11.6.1200.0094': { images: [iserver('m2612-.-11.6.1200.00480', 'abc0001')] },
+        '11.6.1200.0093': { images: [iserver(tag, 'bfc5000')] },
+      },
+      included: ['abc0001'],
+    })
+    const { result } = await runCheck(opts(), deps)
+    expect(result).toMatchObject({ branch: 'm2612', branchSource: 'target', nextAction: 'AWAIT_ENV_UPGRADE' })
+    expect(deps.asked.every((q) => q === 'latest:m2612')).toBe(true)
+    expect(result.prs[0].warning).toBeUndefined()
+    expect(result.hint).toMatch(/--branch m2612$/)
+  })
+
+  it('--branch overrides the detected branch', async () => {
+    const deps = makeDeps({ images: { iserver: 'm2612-.-x' }, tags: { '11.6.1200.0093': { images: [iserver('m2612-.-x', 'bfc5000')] } } })
+    const { result } = await runCheck(opts({ branch: 'm2603' }), deps)
+    expect(result).toMatchObject({ branch: 'm2603', branchSource: 'flag' })
+    expect(deps.asked).toContain('latest:m2603')
+  })
+
+  it('warns when the PR was merged into another branch than the target runs', async () => {
+    const deps = makeDeps({ images: { iserver: 'm2612-.-x' }, tags: { '11.6.1200.0093': { images: [iserver('m2612-.-x', 'bfc5000')] } } })
+    const { result } = await runCheck(opts(), deps)
+    expect(result.prs[0]).toMatchObject({ baseRef: 'm2021', warning: expect.stringMatching(/PR merged into m2021, but the target runs m2612/) })
   })
 
   it('UNKNOWN for an unmerged PR, and the hint says so', async () => {

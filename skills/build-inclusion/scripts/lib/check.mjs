@@ -7,6 +7,7 @@ import { buildCurrentTarget, buildLatestTarget } from './buildTargets.mjs'
 import { prAction, keyVerdict, keyNextAction } from './verdict.mjs'
 import { nextActionHint, missingEvidence } from './hints.mjs'
 import { isCommitSha } from './refs.mjs'
+import { resolveBranch, baseRefWarning } from './branch.mjs'
 
 export const CHECK_SCHEMA = 'build-inclusion/check/v1'
 
@@ -40,8 +41,9 @@ async function attachLatest(item, currentTarget, latestTarget, deps) {
   return { ...item, latest }
 }
 
-function toRecord({ pr, route, merge, current, latest }) {
+function toRecord({ pr, route, merge, current, latest }, branch) {
   const mobile = Boolean(route.mobile)
+  const warning = baseRefWarning(merge.baseRef, branch)
   return {
     url: pr.url,
     repo: pr.repoFull,
@@ -55,6 +57,7 @@ function toRecord({ pr, route, merge, current, latest }) {
     evidence: current.evidence,
     ...(current.reason ? { reason: current.reason } : {}),
     ...(current.error ? { error: current.error } : {}),
+    ...(warning ? { warning } : {}),
     ...(latest ? { latest } : {}),
     action: prAction({ current: current.verdict, latest: latest?.verdict, mobile }),
   }
@@ -76,7 +79,7 @@ function latestSummary(target) {
   return { label: target.label, containerVersion: target.containerVersion ?? null, iosApp: target.ios?.path ?? null }
 }
 
-function assemble(opts, deps, currentTarget, latestTarget, prs) {
+function assemble(opts, branch, deps, currentTarget, latestTarget, prs) {
   const nextAction = keyNextAction(prs.map((p) => p.action))
   const latest = latestSummary(latestTarget)
   const missing = missingEvidence(prs)
@@ -84,7 +87,8 @@ function assemble(opts, deps, currentTarget, latestTarget, prs) {
     schema: CHECK_SCHEMA,
     key: opts.key,
     checkedAt: deps.now().toISOString(),
-    branch: opts.branch,
+    branch: branch.branch,
+    branchSource: branch.source,
     target: targetSummary(opts, currentTarget),
     latest,
     verdict: keyVerdict(prs.map((p) => p.verdict)),
@@ -97,12 +101,23 @@ function assemble(opts, deps, currentTarget, latestTarget, prs) {
   return { result, exitCode: failed ? 3 : 0 }
 }
 
+// The branch a target runs; a failed read leaves it to --branch or the default.
+async function detectBranch(target) {
+  try {
+    return await target.branch()
+  } catch {
+    return null
+  }
+}
+
 export async function runCheck(opts, deps) {
   const built = buildCurrentTarget(opts, deps)
   if (built.error) return { exitCode: 1, error: built.error }
+  const branch = resolveBranch(opts.branch, await detectBranch(built.target))
+  const resolved = { ...opts, branch: branch.branch }
   const current = await Promise.all(opts.prs.map((url) => evaluateCurrent(url, built.target, deps)))
   const needLatest = current.some((item) => item.current.verdict === 'not-included')
-  const latestTarget = needLatest ? await buildLatestTarget(opts, deps) : null
+  const latestTarget = needLatest ? await buildLatestTarget(resolved, deps) : null
   const items = await Promise.all(current.map((item) => attachLatest(item, built.target, latestTarget, deps)))
-  return assemble(opts, deps, built.target, latestTarget, items.map(toRecord))
+  return assemble(resolved, branch, deps, built.target, latestTarget, items.map((item) => toRecord(item, branch)))
 }

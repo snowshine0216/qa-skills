@@ -11,9 +11,13 @@ describe('nextActionHint', () => {
     const hint = nextActionHint({ ...base, nextAction: 'AWAIT_ENV_UPGRADE' })
     expect(hint).toBe(
       "latest container 11.6.1200.0094 includes it; default is to wait for the env's scheduled upgrade; "
-      + 'on-demand upgrade requires owner approval; plan only: bash skills/build-inclusion/scripts/run.sh upgrade --env TEC --version 11.6.1200.0094',
+      + 'on-demand upgrade requires owner approval; plan only: bash skills/build-inclusion/scripts/run.sh upgrade --env TEC --version 11.6.1200.0094 --branch m2021',
     )
     expect(hint).not.toContain('--allow-upgrade')
+  })
+  it('AWAIT_ENV_UPGRADE names the resolved branch, not a fixed m2021', () => {
+    const hint = nextActionHint({ ...base, opts: { ...base.opts, branch: 'm2612' }, nextAction: 'AWAIT_ENV_UPGRADE' })
+    expect(hint).toMatch(/upgrade --env TEC --version 11\.6\.1200\.0094 --branch m2612$/)
   })
   it('AWAIT_ENV_UPGRADE on a container target', () => {
     expect(nextActionHint({ ...base, opts: { ...base.opts, env: null }, nextAction: 'AWAIT_ENV_UPGRADE' })).toMatch(/test on an env running container 11.6.1200.0094/)

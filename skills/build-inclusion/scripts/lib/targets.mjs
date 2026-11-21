@@ -2,10 +2,13 @@
 // A target is plain data plus async lookups over an injected devops client.
 import { candidateVersions, findImageEntry, entryByName } from './containerWalk.mjs'
 import { branchFromTag } from './images.mjs'
+import { branchFromImages, DEFAULT_BRANCH } from './branch.mjs'
 
 export const WALK_STEPS = 40
 
-const NO_IMAGES = { tagFor: async () => null, entryFor: async () => null }
+const NO_IMAGES = { tagFor: async () => null, entryFor: async () => null, branch: async () => null }
+
+const imageMap = (tags) => Object.fromEntries((tags?.images ?? []).map((e) => [e.name, e.tag]))
 
 export function containerTarget(version, devops, extra = {}) {
   const tags = () => devops.dockerTags(version)
@@ -14,6 +17,7 @@ export function containerTarget(version, devops, extra = {}) {
     label: `container ${version}`,
     containerVersion: version,
     tagFor: async (name) => entryByName(await tags(), name)?.tag ?? null,
+    branch: async () => branchFromImages(imageMap(await tags())),
     async entryFor(name) {
       const entry = entryByName(await tags(), name)
       return entry ? { entry, containerVersion: version, source: devops.dockerTagsUrl(version) } : null
@@ -32,7 +36,7 @@ async function walkForEntry(name, tag, versions, devops) {
 
 async function walkStartFor(tag, { walkStart }, { devops, branch }) {
   if (walkStart) return walkStart
-  const latest = await devops.latest(branchFromTag(tag) ?? branch)
+  const latest = await devops.latest(branchFromTag(tag) ?? branch ?? DEFAULT_BRANCH)
   return latest.latest_container_version
 }
 
@@ -44,6 +48,7 @@ export function envTarget(spec, deps) {
     label: spec.label,
     images: spec.images,
     tagFor: async (name) => spec.images[name] ?? null,
+    branch: async () => branchFromImages(spec.images),
     async entryFor(name) {
       const tag = spec.images[name]
       if (!tag) return null
@@ -64,5 +69,5 @@ export function noImageTarget(extra = {}) {
 
 export function failedTarget(label, message, extra = {}) {
   const fail = async () => { throw new Error(message) }
-  return { kind: 'failed', label, tagFor: fail, entryFor: fail, ...extra }
+  return { kind: 'failed', label, tagFor: fail, entryFor: fail, branch: async () => null, ...extra }
 }

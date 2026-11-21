@@ -22,9 +22,17 @@ describe('containerTarget', () => {
     expect(await target.entryFor('iserver')).toEqual({ entry: iserver('t93', 'c93'), containerVersion: '11.6.1200.0093', source: 'tags?11.6.1200.0093' })
     expect(await target.entryFor('biweb')).toBeNull()
   })
+  it('reports the branch its images were built from', async () => {
+    const devops = fakeDevops({ '11.6.1200.0093': { images: [iserver('m2612-.-11.6.1200.00680', 'c93')] } })
+    expect(await containerTarget('11.6.1200.0093', devops).branch()).toBe('m2612')
+  })
 })
 
 describe('envTarget', () => {
+  it('reports the branch of the deployed image tags', async () => {
+    const target = envTarget({ label: 'env TEC', images: { iserver: 'm2612-.-11.6.1200.00680' } }, { devops: fakeDevops({}) })
+    expect(await target.branch()).toBe('m2612')
+  })
   it('walks container versions down from the latest for the tag branch until name+tag match', async () => {
     const devops = fakeDevops({ '11.6.1200.0091': { images: [iserver('m2021-.-11.6.1200.00470', 'c91')] } })
     const target = envTarget({ label: 'env TEC', images: { iserver: 'm2021-.-11.6.1200.00470' } }, { devops, branch: 'm2026' })
@@ -57,11 +65,13 @@ describe('noImageTarget / failedTarget', () => {
   it('noImageTarget has no images', async () => {
     const target = noImageTarget({ ios: { path: '/a.app' } })
     expect(await target.entryFor('iserver')).toBeNull()
+    expect(await target.branch()).toBeNull()
     expect(target.ios).toEqual({ path: '/a.app' })
   })
   it('failedTarget rethrows its read error for every image', async () => {
     const target = failedTarget('env TEC', 'k3s image read failed (exit 255): denied')
     await expect(target.entryFor('iserver')).rejects.toThrow(/denied/)
     await expect(target.tagFor('iserver')).rejects.toThrow(/denied/)
+    expect(await target.branch()).toBeNull()
   })
 })

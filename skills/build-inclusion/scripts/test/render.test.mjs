@@ -31,6 +31,15 @@ describe('renderCheckText', () => {
     expect(text).toContain('    latest: included  t480')
     expect(text).toContain('mstr-kiai/mojojs#10752  fingerprint  unknown  error: curl failed')
   })
+  it('names the branch and prints a PR warning when present', () => {
+    const withBranch = renderCheckText({
+      ...RESULT,
+      branch: 'm2612',
+      prs: [{ ...RESULT.prs[0], warning: 'PR merged into m2021, but the target runs m2612' }],
+    })
+    expect(withBranch.split('\n')[0]).toBe('build-inclusion BCFR-6784 on env TEC (branch m2612)')
+    expect(withBranch).toContain('    warning: PR merged into m2021, but the target runs m2612')
+  })
   it('ends with verdict, next action, and hint', () => {
     expect(text).toContain('verdict: not-included   nextAction: AWAIT_ENV_UPGRADE')
     expect(text.trim().split('\n').at(-1)).toBe('hint: latest container X includes it')

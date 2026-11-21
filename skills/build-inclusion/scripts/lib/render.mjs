@@ -25,11 +25,16 @@ function latestDetail(latest) {
 
 function prLines(pr) {
   const head = `  ${pr.repo}#${pr.number}  ${pr.method}  ${pr.verdict}  ${detail(pr)}`
-  return pr.latest ? [head, `    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : [head]
+  return [
+    head,
+    ...(pr.latest ? [`    latest: ${pr.latest.verdict}  ${latestDetail(pr.latest)}`] : []),
+    ...(pr.warning ? [`    warning: ${pr.warning}`] : []),
+  ]
 }
 
 export function renderCheckText(result) {
-  const title = ['build-inclusion', result.key, 'on', result.target.label].filter(Boolean).join(' ')
+  const branch = result.branch ? `(branch ${result.branch})` : null
+  const title = ['build-inclusion', result.key, 'on', result.target.label, branch].filter(Boolean).join(' ')
   return [
     title,
     ...result.prs.flatMap(prLines),

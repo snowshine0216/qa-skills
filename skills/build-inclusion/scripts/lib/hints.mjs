@@ -17,7 +17,7 @@ function upgradeHint({ opts, latest }) {
   const v = latest?.containerVersion
   if (!opts.env) return `latest container ${v} includes it; test on an env running container ${v}`
   return `latest container ${v} includes it; default is to wait for the env's scheduled upgrade; `
-    + `on-demand upgrade requires owner approval; plan only: ${RUN} upgrade --env ${opts.env} --version ${v}`
+    + `on-demand upgrade requires owner approval; plan only: ${RUN} upgrade --env ${opts.env} --version ${v} --branch ${opts.branch}`
 }
 
 function installHint({ opts, latest }) {
