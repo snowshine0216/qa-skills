@@ -9,13 +9,23 @@ import {
 } from './html.mjs'
 import { assertSafeCommentText } from './secrets.mjs'
 
-function greetingHtml({ to, cc, opening }) {
-  const toHtml = to.map((person) => mentionHtml(person)).join(' ')
+function mentionsHtml(people) {
+  return people.map((person) => mentionHtml(person)).join(' ')
+}
+
+function ccSuffixHtml(cc) {
   const ccList = cc ?? []
-  const ccHtml = ccList.length === 0
-    ? ''
-    : ` cc ${ccList.map((person) => mentionHtml(person)).join(' ')}`
-  return `<p>Hi ${toHtml}, ${htmlEscape(opening ?? '')}${ccHtml}</p>`
+  return ccList.length === 0 ? '' : ` cc ${mentionsHtml(ccList)}`
+}
+
+function untaggedOpeningHtml({ cc, opening }) {
+  const text = `${htmlEscape(opening ?? '')}${ccSuffixHtml(cc)}`.trim()
+  return text === '' ? '' : `<p>${text}</p>`
+}
+
+function greetingHtml({ to, cc, opening }) {
+  if (to.length === 0) return untaggedOpeningHtml({ cc, opening })
+  return `<p>Hi ${mentionsHtml(to)}, ${htmlEscape(opening ?? '')}${ccSuffixHtml(cc)}</p>`
 }
 
 function verdictPanelHtml(verdict) {
@@ -77,8 +87,8 @@ export function buildEvidenceCommentHtml({
   tables = [],
   screenshots = [],
 }) {
-  if (!Array.isArray(to) || to.length === 0) {
-    throw new Error('to must contain at least one mention')
+  if (!Array.isArray(to)) {
+    throw new Error('to must be an array of mentions (use [] for no mentions)')
   }
   if (!verdict) throw new Error('verdict is required')
   const html = [

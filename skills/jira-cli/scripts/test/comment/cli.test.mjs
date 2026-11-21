@@ -51,6 +51,32 @@ describe('build-comment-payload.sh', () => {
     expect(result.stderr).toMatch(/Usage:/)
   })
 
+  it('accepts an empty to list and prints no mention or greeting', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jira-comment-'))
+    dirs.push(dir)
+    const input = join(dir, 'no-tags.json')
+    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8'))
+    writeFileSync(input, JSON.stringify({ ...fixture, to: [], cc: [] }))
+    const result = run([input])
+    expect(result.stderr).toBe('')
+    expect(result.status).toBe(0)
+    expect(result.stdout).not.toContain('data-type="mention"')
+    expect(result.stdout).not.toMatch(/Hi\s*,/)
+    expect(result.stdout).toContain('<p>validation completed on 2026-10-28.</p>')
+    expect(result.stdout).toContain('data-type="panel-success"')
+  })
+
+  it('still exits 1 when to is missing', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jira-comment-'))
+    dirs.push(dir)
+    const input = join(dir, 'no-to.json')
+    const { to: _to, ...fixture } = JSON.parse(readFileSync(FIXTURE, 'utf8'))
+    writeFileSync(input, JSON.stringify(fixture))
+    const result = run([input])
+    expect(result.status).toBe(1)
+    expect(result.stderr).toMatch(/to/)
+  })
+
   it('drains stdout larger than 64KiB including the last row', () => {
     const dir = mkdtempSync(join(tmpdir(), 'jira-comment-'))
     dirs.push(dir)

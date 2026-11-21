@@ -42,8 +42,28 @@ describe('buildEvidenceCommentHtml', () => {
     expect(body.querySelector('figcaption')).toBeNull()
   })
 
-  it('throws when to is empty', () => {
-    expect(() => buildEvidenceCommentHtml({ ...fixture, to: [] })).toThrow(/to/i)
+  it('throws when to is missing', () => {
+    const { to: _to, ...withoutTo } = fixture
+    expect(() => buildEvidenceCommentHtml(withoutTo)).toThrow(/to/i)
+  })
+
+  it('renders no greeting or mention when to and cc are empty', () => {
+    const html = buildEvidenceCommentHtml({ ...fixture, to: [], cc: [] })
+    expect(html).not.toContain('data-type="mention"')
+    expect(html).not.toMatch(/Hi\s*,/)
+    expect(html.startsWith('<p>validation completed on 2026-10-28.</p>')).toBe(true)
+  })
+
+  it('keeps cc mentions without a greeting when to is empty', () => {
+    const html = buildEvidenceCommentHtml({ ...fixture, to: [] })
+    expect(html).not.toMatch(/Hi\s*,/)
+    expect(html).toContain('>@Wei (Irene) Jiang</span>')
+    expect(html).not.toContain('>@Mengya Peng</span>')
+  })
+
+  it('omits the opening paragraph when to, cc and opening are all empty', () => {
+    const html = buildEvidenceCommentHtml({ ...fixture, to: [], cc: [], opening: '' })
+    expect(html.startsWith('<div data-type="panel-success"')).toBe(true)
   })
 
   it('throws when a screenshot is missing collection', () => {
