@@ -297,6 +297,12 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
 - **PR body.** The agent's `work/PR.md` (no password, no local path) plus the proposals, the evidence paths relative to the
   run folder and the CI link. No `ai-qa/v1` block: the scorecard reads `fix-opened` for these PRs.
 
+### Clarified at Checkpoint F (2026-11-21)
+
+- **Approve again after `proposal-only` (R1).** `approve --for fix` accepts `fix.state` `awaiting-approval`, `failed` or
+  `proposal-only` (`--for jira` keeps `awaiting-approval` or `failed`). An approval newer than the `proposal-only` result makes
+  the case `approved` (ready), the same rule as a `failed` one.
+
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
 - `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its
