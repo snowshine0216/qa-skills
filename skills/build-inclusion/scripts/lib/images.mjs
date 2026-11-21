@@ -35,6 +35,12 @@ export function imagesFromMstrEnvironment(json) {
   return { images: { ...(spec.imageTags ?? {}) }, buildNumber: spec.buildNumber ?? null }
 }
 
+// 'm2021-.-11.6.1200.00680' -> '11.6.1200' (the release line the image was built on).
+export function lineFromTag(tag) {
+  const m = String(tag).match(/^m\d+-\.-(\d+\.\d+\.\d+)\.\d+$/)
+  return m ? m[1] : null
+}
+
 export function branchFromTag(tag) {
   const m = String(tag).match(/^(m\d+)-\.-/)
   return m ? m[1] : null

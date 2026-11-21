@@ -4,6 +4,7 @@ load 'helpers/test_helper'
 
 EXPECTED_SKILLS=(
   automation-review
+  build-inclusion
   confluence
   customer-defect-analysis
   customer-defect-triage

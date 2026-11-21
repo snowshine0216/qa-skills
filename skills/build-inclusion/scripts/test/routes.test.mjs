@@ -32,8 +32,17 @@ describe('routeFor', () => {
     ['mstr-modules/react-report-editor', { method: 'sha', kind: 'rre', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier' }],
     ['mstr-kiai/mojojs', { method: 'fingerprint', kind: 'mojo', image: 'web-dossier' }],
     ['mstr-kiai/dossier-mobile', { method: 'sha', kind: 'ios', mobile: true }],
+    ['mstr-kiai/binsource', { method: 'sha', kind: 'snapshot', image: 'iserver', snapshotRepo: 'mstr-kiai/binsource', metadata: true }],
+    ['mstr-kiai/admin-rest', { method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier', artifact: 'admin-rest' }],
   ])('%s', (repoFull, expected) => {
     expect(routeFor(repoFull)).toEqual(expected)
+  })
+  it('workstation-settings is a client-only repository with a stated reason', () => {
+    expect(routeFor('mstr-kiai/workstation-settings')).toEqual({
+      method: 'unknown',
+      kind: 'client',
+      reason: 'mstr-kiai/workstation-settings ships in the Workstation app, not in a server image or container; check the Workstation build',
+    })
   })
   it('unknown for any other repository', () => {
     expect(routeFor('someone/else')).toEqual({ method: 'unknown', kind: 'none' })

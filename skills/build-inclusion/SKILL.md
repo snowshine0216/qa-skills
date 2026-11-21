@@ -1,7 +1,7 @@
 ---
 name: build-inclusion
 disable-model-invocation: true
-description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, the web-dossier RRE pin, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), and say what to do when it is not (VERIFY, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated).
+description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE and admin-rest pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
 version: 0.1.0
 command: bash skills/build-inclusion/scripts/run.sh
 ---
@@ -23,7 +23,9 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 Before you verify a fix, run `check` to prove the merged PR is in the build
 you will test. "Not deployed yet" is a decision (`AWAIT_ENV_UPGRADE`,
 `INSTALL_APP`, `WAITING_FOR_BUILD`), not a blocker. The caller passes the PR
-URLs; this skill does not read Jira.
+URLs; this skill does not read Jira. It runs only when a human asks for it
+(`disable-model-invocation: true` for Claude Code, `agents/openai.yaml`
+`allow_implicit_invocation: false` for Codex).
 
 ```bash
 bash skills/build-inclusion/scripts/run.sh check --env TEC_L_1183620 --key BCFR-6784 \
@@ -35,8 +37,17 @@ bash skills/build-inclusion/scripts/run.sh check --env TEC_L_1183620 --key BCFR-
 ```
 check --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]
       --env <SLOT> | --container <version>
-      [--ios-app <path> | --ios-device <name|udid>] [--branch m2021] [--json]
+      [--ios-app <path> | --ios-device <name|udid>] [--branch <branch>] [--json]
 ```
+
+**Branch.** Envs run different release branches (`m2021` mainline, `m2612`
+and other release branches). Without `--branch`, `check` reads the branch
+from the target's image tags (`m2612-.-11.6.1200.00680` is `m2612`), and
+uses `m2021` only when no tag names one (an iOS-only target, say). The
+result reports `branch` and `branchSource` (`flag`, `target`, or
+`default`), plus `branchError` when reading the target's branch failed. The latest container, the upgrade hint, and the iOS fetch hint
+all use that branch. A PR merged into a different branch gets a `warning`:
+a fix on another branch reaches the target only by a cherry-pick.
 
 For each PR it reads the merge commit (an unmerged PR is `unknown`, reason
 `PR not merged`), picks the route
@@ -50,6 +61,9 @@ by repository, finds the deployed commit or fingerprint, and compares.
 | `mstr-modules/react-report-editor` | web-dossier commit, `production/src/react/package.json` exact `@mstr/react-report-editor` pin, tag `v<ver>` | `sha` |
 | `mstr-kiai/mojojs` | served `<LIBRARY_URL>/javascript/mojo/js/source/<path>` for each PR file under `production/code/mojo/js/source/` | `fingerprint` |
 | `mstr-kiai/dossier-mobile` | iOS `.app` `Info.plist` `commit_id` | `sha` |
+| `mstr-kiai/binsource` | `iserver` image (`*.PDS`, no component commit), devops tag `<container>_installation_start` | `sha` (snapshot) |
+| `mstr-kiai/admin-rest` | web-dossier commit, `artifacts_info.json` `dependencies.admin-rest` Nexus pin, time of the pin bump | `pin` |
+| `mstr-kiai/workstation-settings` | none: ships in the Workstation app | `unknown` with that reason |
 | anything else | none | `unknown` |
 
 - **`sha`**: GitHub `compare/<merge>...<deployed>`. `ahead` or `identical`
@@ -57,7 +71,31 @@ by repository, finds the deployed commit or fingerprint, and compares.
   ancestry test, not an identity test, so a newer deployed build still passes.
   Both refs are checked first: the merge SHA must be 7-40 lower-case hex, and
   the deployed ref such a SHA or a `v<digits and dots>` tag. Anything else
-  (including a prerelease RRE pin) is `unknown` with the reason.
+  (including a prerelease RRE pin) is `unknown` with the reason. A
+  `<version>_installation_start` tag is also accepted (binsource).
+- **snapshot** (binsource): devops tags every repository at each full
+  installation build as `<container>_installation_start`. For 11.6.1200.0146
+  those tags equal the server, web-dossier, and biweb image commits exactly.
+  The skill finds the oldest consecutive container that ran the deployed
+  `iserver` tag (container-only builds reuse it), then the newest installation
+  tag at or below that container on the tag's version line, and compares.
+  Container-only builds carry no installation tag and read the last one before
+  them, which is older: the route can miss a fix, not invent one. When that
+  bound cannot be established the PR is `unknown`: the walk back hits an
+  unreadable version, the start of the line, or 21 containers with the same
+  tag, or the image was built on an older line than the container that first
+  ran it (that line may have newer snapshots). Evidence: `imageBuiltAt`,
+  `snapshot`.
+- **`pin`** (admin-rest): admin-rest ships in the Library REST jar of the
+  web-dossier image, as the Nexus build pinned in web-dossier's
+  `artifacts_info.json`. A Jenkins monitor bumps the pin about hourly
+  ("admin-rest: from A to B"). No GitHub source maps a build number to a
+  commit, so the verdict rests on when the bump reached web-dossier (the last
+  300 changes to the file are searched): merged after the bump is
+  `not-included`; merged at least 6 hours before is `included`; in between is
+  `unknown`. A PR merged into another branch than the pin's is `unknown`, and
+  so is a bump that moved the pin back to an older build. This verdict comes
+  from timing, not from commit ancestry.
 - **`fingerprint`**: identifiers that the PR patch adds to a file and that are
   absent from its removed lines. The PR is included when each one occurs in the
   served (minified) file at least as often as in the file at the merge commit.
@@ -67,9 +105,15 @@ by repository, finds the deployed commit or fingerprint, and compares.
   token left is `unknown` (never `included`), and any `unknown` file makes the
   PR `unknown` unless another file is `not-included`.
 - **Image tags to commits**: an env slot gives image tags only. The skill walks
-  devops `docker/tags` down from the newest container version (at most 40
-  versions) until an entry with the same name and tag appears. That entry's
-  components carry the commits. `--container <ver>` reads that version directly.
+  devops `docker/tags` down (at most 40 versions per start) until an entry
+  with the same name and tag appears. That entry's components carry the
+  commits. It starts from devops' newest container and newest official build
+  for the tag's branch, the one on the tag's version line first: after a
+  release-line rollover (newest container 11.7.0100.0001) an env on
+  11.6.1200.* is found from the official build 11.6.1200.0146. An EKS slot's
+  `spec.buildNumber` is the only start. A version devops cannot read (HTTP
+  500 for an unknown version) is skipped and listed in `walkSkipped`; five
+  in a row stop the walk. `--container <ver>` reads that version directly.
 - **iOS**: `--ios-app` reads a `.app` directly. `--ios-device` finds
   `com.microstrategy.ipad` on that simulator. A booted device answers through
   `simctl get_app_container`. On a shut-down device the skill reads the bundle
@@ -82,8 +126,8 @@ evidence (merge SHA, deployed commit or token counts, compare status, and
 source URLs). A key is `included` only when every PR is included.
 
 When something is missing, `check` also evaluates the newest build: the latest
-container for `--branch` (devops `version/official/latest`) and the newest iOS
-build fetched by `mobile-app` (`output/mobile-builds/ios/<branch>/latest`).
+container for the resolved branch (devops `version/official/latest`) and the
+newest iOS build fetched by `mobile-app` (`output/mobile-builds/ios/<branch>/latest`).
 
 | Condition | nextAction |
 |---|---|
@@ -97,6 +141,17 @@ When PRs disagree, the key's action follows this precedence:
 `WAITING_FOR_BUILD` > `UNKNOWN` > `AWAIT_ENV_UPGRADE` > `INSTALL_APP` > `VERIFY`.
 The printed hint still lists every distinct per-PR action (after the winner,
 as `| also <ACTION>: ...`), so an env upgrade and an app install both show.
+
+**Metadata update.** A binsource PR that adds or bumps
+`INCREMENTAL_UPDATE="<ver>"` in a `*.PDS` file carries
+`requires: { metadataUpdate: "<ver>", files }`, and the result lists every
+such PR in a top-level `requires[]`. The hint and the text report say so
+whatever the next action is: the new properties exist in a project only after
+"Update Metadata" to that version, a container upgrade does not run it, and
+admin-rest drops project settings the metadata does not define. `nextAction`
+is not changed, because the skill cannot read an env's metadata version. A
+`*.PDS` file whose patch GitHub omits (large diff) makes it
+`requires.unknown`, never silently absent.
 
 If the target and the latest container run the same image tag, the latest
 verdict reuses the target's verdict (`sameBuild: true`). A mojojs PR that is
@@ -120,8 +175,12 @@ The result goes to stdout as text, or as JSON (schema
 ## `upgrade`
 
 ```
-upgrade --env <SLOT> --version <container-version|latest> [--branch m2021] [--allow-upgrade]
+upgrade --env <SLOT> --version <container-version|latest> [--branch <branch>] [--allow-upgrade]
 ```
+
+Without `--branch`, the plan stays on the branch the env already runs (read
+from its image tags, like `check`). If that read fails, the verb exits 1 and
+asks for `--branch`. An EKS upgrade to an explicit build needs no branch.
 
 The default is to wait for the env's own scheduled upgrade. Without
 `--allow-upgrade` the verb prints the plan and exits **4**. An on-demand
@@ -138,6 +197,14 @@ own because `check` said `AWAIT_ENV_UPGRADE`.
 
 ## Limits
 
+- Inclusion is a code-ancestry test. It says nothing about metadata or
+  configuration state: an `included` PR whose property set needs a metadata
+  update (see `requires`) is still invisible until the env's metadata is
+  updated.
+- The `pin` route trusts that the pinned admin-rest build was the newest one
+  when the bump landed. If admin-rest builds failed for more than 6 hours
+  before a bump, a PR merged in that window can read `included` while
+  missing.
 - Image tags come from the requested spec (the k3s deployment/statefulset
   template, or EKS `spec.imageTags`), not from running pods. During a rollout
   the requested tag may not be running yet, so right after an upgrade check pod

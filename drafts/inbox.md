@@ -1914,3 +1914,10 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - Direct user requests “so can you go with implemention?” and “continue” supersede the October28 draft-only boundary for the same accepted thirteen-case suite. BCIN-9416 remains the feature scope; implementation and local validation are authorized, with no inferred publication or release authority.
 - User separately approved correcting conflicting older derived-element public registrations/titles/configuration to BCIN-152_01–13 so the selected BCIN-9416_01–13 cannot be silently skipped by duplicate-ID selection. Existing internal aliases stay compatible.
 - All mutable metadata objects still require original-report duplication first, owned copies before stored-definition edits, and exact-ID guarded cleanup of every disposable object. The accepted plan and execution evidence remain in output/qa-wdio-author/BCIN-9416/runs/20261028T041420Z-400844eb. These are run-scoped drafts, not permanent skill changes.
+
+## 2026-11-21 — Release branches and devops build snapshots (build-inclusion #1242, operator draft)
+
+- Owner: envs do not all run `m2021`; release branches such as `m2612` exist, so nothing should default to `m2021` when the env's image tags (`m2612-.-…`) name the branch.
+- Observed (live, 2026-11-21): devops tags each repository at a container build: `<ver>_installation_start` for full installation builds, `<ver>_container_start` for container-only ones (server). For 11.6.1200.0146 the server, web-dossier and biweb installation tags equal the image component commits. binsource and admin-rest have installation tags only.
+- Observed: web-dossier pins admin-rest as a Nexus build in `artifacts_info.json`, bumped about hourly by the `monitor_admin_rest` Jenkins job; no GitHub source maps an admin-rest build number to a commit.
+- Draft capture only; the build-inclusion SKILL.md documents what the skill relies on.

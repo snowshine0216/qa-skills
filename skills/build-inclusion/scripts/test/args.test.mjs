@@ -14,7 +14,7 @@ describe('parseArgs check', () => {
         container: null,
         iosApp: null,
         iosDevice: null,
-        branch: 'm2021',
+        branch: null,
         json: true,
       },
     })
@@ -38,6 +38,10 @@ describe('parseArgs check', () => {
     expect(parseArgs(['check', '--pr', PR, '--env', 'A', '--key', '../etc']).error).toMatch(/--key/)
     expect(parseArgs(['check', '--pr', PR, '--container', 'latest']).error).toMatch(/--container/)
   })
+  it('has no default branch: it comes from the target unless --branch is given', () => {
+    expect(parseArgs(['check', '--pr', PR, '--env', 'A', '--branch', 'm2612']).opts.branch).toBe('m2612')
+    expect(parseArgs(['check', '--pr', PR, '--env', 'A', '--branch', 'm26;12']).error).toMatch(/--branch/)
+  })
   it('rejects unknown flags and missing values', () => {
     expect(parseArgs(['check', '--bogus']).error).toMatch(/unknown option --bogus/)
     expect(parseArgs(['check', '--pr']).error).toMatch(/--pr needs a value/)
@@ -48,7 +52,7 @@ describe('parseArgs upgrade', () => {
   it('parses the gate flag', () => {
     expect(parseArgs(['upgrade', '--env', 'TEC', '--version', 'latest', '--allow-upgrade'])).toEqual({
       verb: 'upgrade',
-      opts: { env: 'TEC', version: 'latest', branch: 'm2021', allowUpgrade: true },
+      opts: { env: 'TEC', version: 'latest', branch: null, allowUpgrade: true },
     })
   })
   it('requires --env and --version', () => {

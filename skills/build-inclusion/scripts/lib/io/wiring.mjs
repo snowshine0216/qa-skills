@@ -31,15 +31,19 @@ function latestAppPathFor(mainRoot) {
   }
 }
 
+function slotImagesReader({ config, env, run }) {
+  const eksDir = config.EKS_DIR || join(homedir(), 'Documents', 'Repository', 'eks')
+  return (slot) => readSlotImages(slot, { run, env, eksDir, resolveScript: join(EKS_SCRIPTS, 'resolve-ns.sh') })
+}
+
 export function realCheckDeps({ config, env, mainRoot }) {
   const run = binRunner()
-  const eksDir = config.EKS_DIR || join(homedir(), 'Documents', 'Repository', 'eks')
   return {
     config,
     now: () => new Date(),
     github: githubClient(run, 'gh'),
     devops: devopsClient(globalThis.fetch),
-    readSlotImages: (slot) => readSlotImages(slot, { run, env, eksDir, resolveScript: join(EKS_SCRIPTS, 'resolve-ns.sh') }),
+    readSlotImages: slotImagesReader({ config, env, run }),
     readAppInfo: (path) => readAppInfo(path, run),
     installedApp: (query) => installedAppPath(query, { run, devicesRoot: SIM_DEVICES }),
     latestAppPath: latestAppPathFor(mainRoot),
@@ -47,9 +51,10 @@ export function realCheckDeps({ config, env, mainRoot }) {
   }
 }
 
-export function realUpgradeDeps({ config }) {
+export function realUpgradeDeps({ config, env }) {
   return {
     config,
+    readSlotImages: slotImagesReader({ config, env, run: binRunner() }),
     fetchFn: globalThis.fetch,
     run: runInherit,
     scriptPath: join(EKS_SCRIPTS, 'apply-jfrog-images.sh'),

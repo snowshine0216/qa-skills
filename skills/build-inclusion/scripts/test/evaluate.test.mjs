@@ -68,13 +68,25 @@ describe('evaluatePr sha image route', () => {
   })
 })
 
+describe('evaluatePr client-only route', () => {
+  it('unknown with the route reason, without reading anything', async () => {
+    const result = await evalFor('https://github.com/mstr-kiai/workstation-settings/pull/974', { label: 'env TEC', entryFor: async () => { throw new Error('must not read') } }, { github: github() })
+    expect(result).toEqual({
+      method: 'unknown',
+      verdict: 'unknown',
+      evidence: {},
+      reason: 'mstr-kiai/workstation-settings ships in the Workstation app, not in a server image or container; check the Workstation build',
+    })
+  })
+})
+
 describe('evaluatePr compare-ref validation', () => {
   it('unknown, without calling GitHub, when the deployed ref is not a SHA or v-tag', async () => {
     const gh = github()
     const t = target({}, { ios: { path: '/a.app', source: '--ios-app' } })
     const deps = { github: gh, readAppInfo: () => ({ commit: '../../evil', version: '1' }) }
     const result = await evalFor('https://github.com/mstr-kiai/dossier-mobile/pull/1', t, deps)
-    expect(result).toMatchObject({ method: 'sha', verdict: 'unknown', reason: 'deployed ref "../../evil" is neither a commit SHA nor a v<version> tag' })
+    expect(result).toMatchObject({ method: 'sha', verdict: 'unknown', reason: 'deployed ref "../../evil" is not a commit SHA, a v<version> tag, or a <version>_installation_start tag' })
     expect(gh.compares).toEqual([])
   })
   it('unknown when the merge SHA is malformed', async () => {
@@ -103,7 +115,7 @@ describe('evaluatePr RRE route', () => {
     })
     const t = target({ 'web-dossier': entry('web-dossier', 't', 'mstr-kiai/web-dossier', '3342000') })
     const result = await evalFor('https://github.com/mstr-modules/react-report-editor/pull/1', t, { github: gh })
-    expect(result).toMatchObject({ verdict: 'unknown', reason: 'deployed ref "v1.2.3-rc.1" is neither a commit SHA nor a v<version> tag' })
+    expect(result).toMatchObject({ verdict: 'unknown', reason: 'deployed ref "v1.2.3-rc.1" is not a commit SHA, a v<version> tag, or a <version>_installation_start tag' })
     expect(gh.compares).toEqual([])
   })
   it('unknown when the pin is a range', async () => {

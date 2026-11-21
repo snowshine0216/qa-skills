@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
+import { lineFromTag,
   parseImageRef,
   imagesFromK3sJson,
   imagesFromMstrEnvironment,
@@ -76,5 +76,15 @@ describe('branchFromTag', () => {
   })
   it('null when absent', () => {
     expect(branchFromTag('1.2.3')).toBeNull()
+  })
+})
+
+describe('lineFromTag', () => {
+  it('reads the release line of a product image tag', () => {
+    expect(lineFromTag('m2021-.-11.6.1200.00680')).toBe('11.6.1200')
+    expect(lineFromTag('m2612-.-11.7.0100.00010')).toBe('11.7.0100')
+  })
+  it('null for tags without a line', () => {
+    expect(lineFromTag('cgr-tag')).toBeNull()
   })
 })
