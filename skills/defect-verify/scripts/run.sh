@@ -21,6 +21,9 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   report  <RUN_DIR> [--json]                              Rebuild <RUN_DIR>/cost_report.json and cost_report.md from
                                                           trace.jsonl and the session log; print the markdown (or JSON)
 
+  migrate [--apply]                                       One-off: move today's verify output and output/rtt-verify
+                                                          into <MAIN>/output/defect-verify/ (dry-run unless --apply)
+
 <MAIN> is QA_SKILLS_MAIN_ROOT or the primary checkout, never a worktree or managed clone.
 Claude Code session logs are read from CLAUDE_PROJECTS_DIR (default ~/.claude/projects);
 other runtimes report tokens and cost as not measured.
@@ -36,7 +39,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | start | step | end | report)
+  list | apply | start | step | end | report | migrate)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;

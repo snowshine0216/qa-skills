@@ -3,6 +3,7 @@ import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './que
 import { runApply } from './apply.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
+import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
@@ -20,6 +21,8 @@ export const USAGE = [
   '                                                   write the cost report and print its totals line',
   '  report <RUN_DIR> [--json]                        Rebuild <RUN_DIR>/cost_report.json and .md from trace.jsonl',
   '                                                   and the session log; print the markdown (or the JSON)',
+  '  migrate [--apply]                                One-off: move today\'s verify output and output/rtt-verify into',
+  '                                                   <main>/output/defect-verify/ (dry-run unless --apply; exit 2 on conflict)',
   'Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed, not applied.',
   'Recording problems (stamp, trace, cost report) print a warning on stderr and never change the exit code.',
 ].join('\n')
@@ -37,7 +40,13 @@ const runList = async (args, { listIssues }) => {
   return ok(rows.map(renderRow).join('\n') + '\n')
 }
 
-const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport }
+// The data root comes from deps.mainRoot (QA_SKILLS_MAIN_ROOT or the primary checkout), never this clone.
+const runMigrateVerb = async (args, deps) => {
+  if (args.some((a) => a !== '--apply')) return fail(1, MIGRATE_USAGE + '\n')
+  return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
+}
+
+const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb }
 
 export const runVerify = async (argv, deps) => {
   const [verb, ...rest] = argv

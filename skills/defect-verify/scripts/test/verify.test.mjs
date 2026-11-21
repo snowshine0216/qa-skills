@@ -255,6 +255,18 @@ describe('run.sh', () => {
     expect(r.stderr).toMatch(/report needs an existing RUN_DIR/)
   }, 70000)
 
+  it('migrate is wired through and dry-runs by default (writes nothing)', () => {
+    const run = join(tmp, 'output', 'rtt-verify', 'BCVE-9', '20261119T0107Z-claude')
+    mkdirSync(run, { recursive: true })
+    writeFileSync(join(run, 'results.md'), '# BCVE-9: Pass\n')
+    const r = runSh(['migrate'], { env: { ...env, HOME: join(tmp, 'home') } })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/DRY RUN/)
+    expect(r.stdout).toMatch(/would-move\s+main\/BCVE-9\/20261119T0107Z-claude/)
+    expect(existsSync(join(run, 'results.md'))).toBe(true)
+    expect(existsSync(join(tmp, 'output', 'defect-verify'))).toBe(false)
+  }, 70000)
+
   it('start is wired through to verify.mjs', () => {
     const r = runSh(['start', 'BCVE-3'], { env })
     expect(r.status).toBe(0)
