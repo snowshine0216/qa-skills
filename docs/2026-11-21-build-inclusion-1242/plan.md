@@ -31,3 +31,16 @@ into `.agents/skills` as human-only.
 | D | Routes: binsource = `snapshot` (iserver container → oldest container with that iserver tag → newest binsource `_installation_start` at or below it → ancestry); admin-rest = `pin` (web-dossier commit → admin-rest pin → time of the pin bump; merged after the bump = not-included, ≥6 h before = included, else unknown); workstation-settings = unknown with "not in a server image" | vitest (routes, snapshot, pin, evaluate, check) |
 | E | Metadata: a binsource PR that adds or bumps `INCREMENTAL_UPDATE` in a `*.PDS` file gets `requires.metadataUpdate`; key-level `requires`; hint and text say so; SKILL.md Limits | vitest (metadata, check, render, hints) |
 | F | Docs (SKILL.md, SPEC), live acceptance run on TEC_L_1183620 with the five PRs, review | live run output |
+
+## Status (2026-11-21)
+
+All slices done: A 50edd45b9, B 51f4f5970, C 0c21e1e59, D 523f11b18, E e6eafd217, F docs.
+
+Live acceptance (`check --env TEC_L_1183620` with the five PRs): exit 0 (was 3);
+every image resolves to container 11.6.1200.0146; server#15265, RRE#1918,
+admin-rest#11784 (pin 11.6.1200.00457, bump 2026-11-20T15:18:29Z, merged
+2026-11-19T10:37:30Z) and binsource#1402 (snapshot
+11.6.1200.0146_installation_start, compare ahead) included; workstation-settings#974
+unknown with its reason; binsource#1402 `requires.metadataUpdate` 11.06.12.0000 in
+JSON and text. `upgrade --env TEC_L_1183620 --version latest` (plan only, exit 4)
+reads branch m2021 from the env.
