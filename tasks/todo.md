@@ -61,7 +61,7 @@ Record the proof (commands + results) under each task when it's done.
   - Proof: f18b86ad9; RED 4/38 ("to must contain at least one mention"); GREEN jira-cli + lib/jira 118/118.
   - Verify: RED test in `skills/jira-cli/scripts/test/comment/cli.test.mjs`; existing jira-cli tests green
 - [x] **T10 B5 version walk** (S/M): a candidate that errors (5xx) is skipped; when nothing is found, fall back to the previous version line, then `latest_official_build_number`
-  - Proof: f701d206b; RED HTTP 500 aborted the walk (exit 3 UNKNOWN); GREEN build-inclusion 238/238. Assumes latest_official_build_number is on the previous line: confirm against devops-api (T16).
+  - Proof: f701d206b; RED HTTP 500 aborted the walk (exit 3 UNKNOWN); GREEN build-inclusion 238/238. Confirmed live 2026-11-21: devops latest(m2021) = {latest_container_version 11.7.0100.0001, latest_official_build_number 11.6.1200.0146}.
   - Verify: RED test in `containerWalk.test.mjs` / `latest.test.mjs` reproducing `11.7.0100.0001` → 500
   - Files: `skills/build-inclusion/scripts/lib/{targets,buildTargets,containerWalk}.mjs` (whichever owns the walk), tests
 

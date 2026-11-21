@@ -38,7 +38,7 @@ User: the owner, running `/defect-verify` by hand against their Ready For Valida
 
 ```text
 <MAIN>/output/defect-verify/
-  <KEY>/<yyyymmddThhmmZ>-<runtime>/        one verify run (runtime: claude|codex|grok|copilot|unknown)
+  <KEY>/<yyyymmddThhmmZ>-<runtime>[-N]/    one verify run (runtime: claude|codex|grok|unknown; -2, -3… when the minute is taken)
     receipts/session-<runtime>-<id>.json   start/end stamp (lib/run-receipt/stamp.mjs --skill defect-verify)
     inclusion.json                         copy of the build-inclusion --json result
     cases.json                             approved case list

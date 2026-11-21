@@ -1,0 +1,4 @@
+{"schema_version":1,"kind":"stage","ts":"2026-11-21T07:32:05.959Z","run_id":"20261121T0732Z-claude","stage":"read-ticket","attempt":1,"lifecycle":"open","reason":null,"error":null}
+{"schema_version":1,"kind":"stage","ts":"2026-11-21T07:32:23.961Z","run_id":"20261121T0732Z-claude","stage":"read-ticket","attempt":1,"lifecycle":"close","reason":null,"error":null}
+{"schema_version":1,"kind":"stage","ts":"2026-11-21T07:32:25.676Z","run_id":"20261121T0732Z-claude","stage":"approve-verdict","attempt":1,"lifecycle":"open","reason":null,"error":null}
+{"schema_version":1,"kind":"stage","ts":"2026-11-21T07:32:33.863Z","run_id":"20261121T0732Z-claude","stage":"approve-verdict","attempt":1,"lifecycle":"fail","reason":"not closed","error":null}
