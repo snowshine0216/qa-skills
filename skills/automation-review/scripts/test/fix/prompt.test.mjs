@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIX_RULES_SLOT, withFixRules } from '../../lib/fix/prompt.mjs'
 import { FIX_RULES_FILE, readInteractiveFixTemplate, readScheduledFixTemplate } from '../../lib/fix/promptIo.mjs'
+import { handEvidenceLines } from '../../lib/fix/handEvidence.mjs'
 import { fixSessionVars } from '../../lib/fix/readyPrompt.mjs'
 import { renderPrompt } from '../../lib/schedule/sessionPlan.mjs'
 
@@ -27,7 +28,7 @@ describe('withFixRules', () => {
 describe('the composed fix templates', () => {
   const rules = readFileSync(FIX_RULES_FILE, 'utf8')
   const vars = {
-    PROFILE: 'afternoon', DATA_ROOT: '/data',
+    PROFILE: 'afternoon', DATA_ROOT: '/data', HAND_EVIDENCE: handEvidenceLines(null),
     ...fixSessionVars({ entry: { caseId: 'afternoon:2026-11-19:wdio-jenkins:LibraryHome:TC76714', tcId: 'TC76714', job: 'LibraryHome', approvedAt: '2026-11-20T09:00:00Z' }, profileId: 'afternoon', dataRoot: '/data', build: 812 }),
   }
 
@@ -59,6 +60,22 @@ describe('the composed fix templates', () => {
       const prompt = renderPrompt(template, vars)
       expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
       expect(prompt).toContain('/data/output/automation-review/fix-worktrees/afternoon/LibraryHome-TC76714')
+    }
+  })
+
+  it('"The case" lists the hand evidence; step 1 reads it first and takes a FAIL SCRIPT\'s notes as the primary diagnosis', () => {
+    const theCase = rules.slice(rules.indexOf('## The case'), rules.indexOf('## Steps'))
+    expect(theCase).toContain('\n{{HAND_EVIDENCE}}\n')
+    const step1 = rules.slice(rules.indexOf('1. '), rules.indexOf('\n2. '))
+    expect(step1).toMatch(/read the hand result and its REPRO\.md first/i)
+    expect(step1).toMatch(/verdict is `FAIL SCRIPT`, its `notes` are the primary\s+diagnosis/)
+    expect(step1).toContain('`attempt-<n>.json`')
+    expect(step1).toMatch(/Read nothing under `hand\/secrets\/`, no `cases\/\*\.json`/)
+  })
+
+  it('the filled prompt carries the hand evidence line (or "hand evidence: none") in both triggers', async () => {
+    for (const template of [await readInteractiveFixTemplate(), await readScheduledFixTemplate()]) {
+      expect(renderPrompt(template, vars)).toContain('\n- hand evidence: none\n')
     }
   })
 })

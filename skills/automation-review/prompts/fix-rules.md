@@ -13,7 +13,8 @@ The data root is `{{DATA_ROOT}}`.
 
 - case `{{CASE_ID}}` (TC `{{TC}}`, job `{{JOB}}`), run folder `{{RUN_DIR}}`
 - fix packet: `{{FIX_PACKET}}` and the `.json` next to it (only when the run handed it off)
-- the public case (spec, build, error, steps): `{{PUBLIC_CASE}}`
+- the public case (spec, build, error, steps; its `hand` is the newest hand check below): `{{PUBLIC_CASE}}`
+{{HAND_EVIDENCE}}
 - the failed build's console (redacted): `{{CONSOLE}}`
 - fix run folder (yours to write): `{{FIX_DIR}}`: `context/`, `work/fix_plan.md`, `work/fix_plan.json` (`{{PLAN}}`)
   and `work/PR.md`; nothing else there
@@ -22,9 +23,11 @@ The data root is `{{DATA_ROOT}}`.
 
 ## Steps, in order
 
-1. Read `skills/qa-wdio-fix-jobs/SKILL.md`, its `references/methodology.md` and `references/plan-template.md`,
-   the fix packet, the public case and the console. Read nothing under `hand/secrets/`, no `cases/*.json` and no
-   `.env` file.
+1. Read the hand result and its REPRO.md first, when "The case" names them, and the `attempt-<n>.json` step logs and
+   `attempt-<n>.png` screenshots next to them as you need: when its verdict is `FAIL SCRIPT`, its `notes` are the primary
+   diagnosis (the steps replayed by hand show where the script goes wrong). Then read `skills/qa-wdio-fix-jobs/SKILL.md`,
+   its `references/methodology.md` and `references/plan-template.md`, the fix packet, the public case and the console.
+   Read nothing under `hand/secrets/`, no `cases/*.json` and no `.env` file.
 2. Diagnose as the skill's steps 1–2 say, reading the specs and page objects in the worktree. Write
    `{{FIX_DIR}}/context/source_inventory.json` (`checkout_root` = the worktree) and
    `{{FIX_DIR}}/context/page_object_reuse.json` (its `sourceRevision` = the worktree's `sourceRevision`).

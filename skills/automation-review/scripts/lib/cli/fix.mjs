@@ -4,12 +4,14 @@
 //      written: NOT_APPROVED, FIX_MODE_PLAN_ONLY, CASE_NOT_FOUND, CASE_NOT_IN_RUN, SESSION_CASE; LOCK_HELD exit 2);
 //   2. prepareFix (fix/chainIo.mjs: qa-wdio-fix-jobs `worktree --mode approved-draft --case`, work/case.public.json);
 //      a failed worktree is recorded failed (exit 1 PREPARE_FAILED, no manifest);
-//   3. the fix prompt (the rules shared with session D, fix/promptIo.mjs) filled from the case, the one-request
-//      manifest handoff/fix/<slug>/manifest.json (fix/manifest.mjs) and the start stamp (fix/sessionIo.mjs).
+//   3. the fix prompt (the rules shared with session D, fix/promptIo.mjs) filled from the case and its newest hand
+//      evidence (fix/handEvidenceIo.mjs), the one-request manifest handoff/fix/<slug>/manifest.json (fix/manifest.mjs)
+//      and the start stamp (fix/sessionIo.mjs).
 // It then stops for dispatch: the JSON line, SPAWN_MANIFEST and RESUME (run.sh fix-resume). The agent writes; the
 // CLI acts.
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { prepareFix } from '../fix/chainIo.mjs'
+import { handPromptVars } from '../fix/handEvidenceIo.mjs'
 import { buildFixManifest, fixManifestPath } from '../fix/manifest.mjs'
 import { readInteractiveFixTemplate } from '../fix/promptIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
@@ -29,7 +31,8 @@ const casePrompt = async ({ dataRoot, run }, caseId, approvedAt) => {
   const found = await readCaseFile(dataRoot, caseId)
   if (!found.ok) return { error: { exitCode: 1, error: found.error, message: found.message } }
   const entry = { caseId, tcId: found.kase.tcId, job: found.kase.job, approvedAt }
-  const vars = fixSessionVars({ entry, profileId: run.profile, dataRoot, build: found.kase.build?.number })
+  const base = fixSessionVars({ entry, profileId: run.profile, dataRoot, build: found.kase.build?.number })
+  const vars = { ...base, HAND_EVIDENCE: (await handPromptVars(dataRoot, caseId, base.RUN_DIR)).HAND_EVIDENCE }
   const prompt = renderPrompt(await readInteractiveFixTemplate(), { PROFILE: run.profile, DATA_ROOT: dataRoot, ...vars })
   return { vars, prompt }
 }

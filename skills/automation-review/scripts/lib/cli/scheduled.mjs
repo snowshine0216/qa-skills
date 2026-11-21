@@ -32,6 +32,7 @@ import { readDueFileReady } from './dueFile.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
 import { readScheduledFixTemplate } from '../fix/promptIo.mjs'
+import { handPromptVars } from '../fix/handEvidenceIo.mjs'
 import { readCaseFile } from './knownCase.mjs'
 import { CHAIN_VERBS } from './scheduledChain.mjs'
 import { profileRunFacts } from './scheduleDue.mjs'
@@ -63,7 +64,9 @@ const nul = (values) => values.map((v) => `${v}\0`).join('')
 const fixVars = async (d, a, profile, dataRoot) => {
   const entry = (await fixReadyFor({ dataRoot, profile, now: d.now() })).find((e) => e.caseId === a.case)
   const found = entry ? await readCaseFile(dataRoot, entry.caseId) : null
-  return found?.ok ? fixSessionVars({ entry, profileId: profile.id, dataRoot, build: found.kase.build?.number }) : null
+  if (!found?.ok) return null
+  const vars = fixSessionVars({ entry, profileId: profile.id, dataRoot, build: found.kase.build?.number })
+  return { ...vars, ...(await handPromptVars(dataRoot, entry.caseId, vars.RUN_DIR)) }
 }
 
 const sessionVars = async (d, a, profile, dataRoot) => {
@@ -83,7 +86,7 @@ const session = async (d, a, dataRoot) => {
   if (own.refused) return fail(d, [own.refused])
   const vars = { PROFILE: a.profile, DATA_ROOT: dataRoot, ...own }
   const prompt = renderPrompt(template, vars)
-  const allow = sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR })
+  const allow = [...sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR }), ...(own.handReads ?? [])]
   d.write(nul([loaded.profile.schedule.model, prompt, String(allow.length), ...allow, ...sessionDenyRules(a.session, dataRoot)]))
   return 0
 }

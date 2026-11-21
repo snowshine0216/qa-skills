@@ -77,6 +77,19 @@ describe('prepareFix and settleFix', () => {
     expect(view).toMatchObject({ caseId: other, job: 'LibraryHome' })
   })
 
+  it('the public case view\'s hand is the newest hand result of the TC (verdict, when, notes), not the stale case file\'s', async () => {
+    const later = runFolder(root, 'afternoon', '2026-11-19')
+    const laterCase = caseId.replace('2026-11-18', '2026-11-19')
+    mkdirSync(join(later, 'hand'), { recursive: true })
+    writeFileSync(join(later, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'afternoon:2026-11-19', hand: { results: [
+      { caseId: laterCase, slug: slug(laterCase), siblings: [{ caseId }], verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', status: 'checked' },
+    ] } }))
+    writeFileSync(join(later, 'hand', `${slug(laterCase)}.json`), JSON.stringify({ kind: 'HandResult', caseId: laterCase, verdict: 'FAIL SCRIPT' }))
+    expect(await prepareFix(ctx, caseId)).toMatchObject({ exitCode: 0 })
+    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId), 'work', 'case.public.json'), 'utf8'))
+    expect(view.hand).toMatchObject({ verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', source: 'hand-check', runId: 'afternoon:2026-11-19' })
+  })
+
   it('settleFix records failed only when no result is newer than the session start', async () => {
     expect(await settleFix(ctx, caseId, { since, reason: 'fix chain timed out' })).toMatchObject({ exitCode: 1, status: 'failed' })
     expect(result()).toMatchObject({ status: 'failed', reason: 'fix chain timed out' })

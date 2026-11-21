@@ -3,7 +3,8 @@
 // fixContextIo.mjs inside the verbs); the qa-wdio-fix-jobs verbs run as subprocesses (skills share code only
 // through lib/), each bounded (fix/chain.mjs) and with AUTOMATION_REVIEW_SESSION_CASE set to the case:
 //   prepareFix  before the session: `worktree --mode approved-draft --case`, and the case's public view
-//               (work/case.public.json) for the prompt; a failed worktree records the case failed
+//               (work/case.public.json) for the prompt, its `hand` the newest hand result of the TC
+//               (fix/handEvidenceIo.mjs; the case file's is the decide-time one); a failed worktree records the case failed
 //   finishFix   after the session: a session that did not exit 0 records failed ("session ended without a result");
 //               else validate → candidate → local-run → publish, then `fix-record` with the ending (draft PR, or
 //               proposal-only / failed with the reason); a step that leaves no result is recorded failed too
@@ -23,6 +24,8 @@ import { fixRecordCommand } from '../cli/fixRecord.mjs'
 import { publicCase } from '../cli/show.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
 import { CHAIN, VERB_TIMEOUT_MS, endingOfSession, nextStep } from './chain.mjs'
+import { withNewestHand } from './handEvidence.mjs'
+import { readHandEvidence } from './handEvidenceIo.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const FIX_RUN_SH = resolve(HERE, '..', '..', '..', '..', 'qa-wdio-fix-jobs', 'scripts', 'run.sh')
@@ -71,7 +74,9 @@ export const prepareFix = async (ctx, caseId) => {
   const step = worktree.exitCode === 0 && worktree.body?.ok ? { next: true } : { record: { status: 'failed', reason: `worktree: ${worktree.body?.reason ?? `exit ${worktree.exitCode}`}` } }
   if (step.record) return { exitCode: 1, status: 'failed', recorded: await record(ctx, caseId, step.record) }
   const found = await readCaseFile(ctx.dataRoot, caseId)
-  if (found.ok) await writeJsonAtomic(join(fixDirOf(runDirOf(ctx.dataRoot, caseId), caseId), 'work', 'case.public.json'), publicCase(found.kase))
+  if (!found.ok) return { exitCode: 0, status: 'ready' }
+  const kase = withNewestHand(found.kase, await readHandEvidence(ctx.dataRoot, caseId))
+  await writeJsonAtomic(join(fixDirOf(runDirOf(ctx.dataRoot, caseId), caseId), 'work', 'case.public.json'), publicCase(kase))
   return { exitCode: 0, status: 'ready' }
 }
 

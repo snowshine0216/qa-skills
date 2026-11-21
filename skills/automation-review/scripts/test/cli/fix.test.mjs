@@ -103,6 +103,7 @@ describe('run.sh fix: an approved case', () => {
     expect(dispatch.args.task).toContain(join(root, 'output/automation-review/fix-worktrees/reporteditor/LibraryWeb_Report_DerivedElements-BCIN-152_02'))
     expect(dispatch.args.task).toContain('FIX-RESULT: fix=<planned|proposals-only>')
     expect(dispatch.args.task).not.toContain('scheduled.sh')
+    expect(dispatch.args.task).toContain('\n- hand evidence: none\n')
     expect(dispatch.args.task).not.toMatch(/\{\{[A-Z_]+\}\}/)
     expect(readJson(join(fixDir(), 'work', 'case.public.json'))).toMatchObject({ caseId: FIXABLE })
     expect(readJson(join(fixDir(), 'fix-session.json'))).toMatchObject({ caseId: FIXABLE, startedAt: '2026-11-19T07:00:00Z' })
