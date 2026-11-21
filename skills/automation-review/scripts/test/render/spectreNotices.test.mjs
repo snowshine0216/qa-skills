@@ -32,6 +32,23 @@ describe('spectreNotices (run.json gather.spectre → one notice per case with m
   })
 })
 
+describe('spectreNotices with shots reused from an earlier run (F1i)', () => {
+  it('every shot of a case recovered → no notice', () => {
+    expect(spectreNotices([shot({ images: 3, reason: null, savedFrom: 'afternoon:2026-11-20' })])).toEqual([])
+  })
+
+  it('some still missing → the notice also says how many were reused and from which run', () => {
+    const shots = [
+      shot({ images: 3, reason: null, savedFrom: 'afternoon:2026-11-20' }),
+      shot({ images: 3, reason: null, savedFrom: 'afternoon:2026-11-19' }),
+      shot({ name: 'TC84221 - b' }),
+    ]
+    expect(spectreNotices(shots)).toEqual([
+      `TC84221 (ColorThemeRed_WDIO #74): 1 of 3 screenshot mismatches have no Spectre images; 2 reused from afternoon:2026-11-20, afternoon:2026-11-19. ${GONE}`,
+    ])
+  })
+})
+
 describe('the page shows the Spectre notice under the title', () => {
   it('renders the notice box when run.json gather.spectre has missing images, none otherwise', () => {
     const plain = syntheticInput()

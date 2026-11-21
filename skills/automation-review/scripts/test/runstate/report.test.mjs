@@ -15,6 +15,12 @@ describe('gatherRecord.spectre (run.json)', () => {
     ])
   })
 
+  it('a shot copied from an earlier run names it (savedFrom); fresh shots carry no such field', () => {
+    const rec = gatherRecord({ raws: [raw([shot({ savedFrom: 'r:2026-11-17' }), shot()])], children: [], triggerFailures: [] })
+    expect(rec.spectre.map((s) => s.savedFrom)).toEqual(['r:2026-11-17', undefined])
+    expect(rec.spectre[1]).not.toHaveProperty('savedFrom')
+  })
+
   it('spectreWarnings: one line per shot with a reason', () => {
     const rec = gatherRecord({ raws: [raw([shot(), shot({ images: [], reason: 'Spectre run page not read (timeout)' })])], children: [], triggerFailures: [] })
     expect(spectreWarnings(rec.spectre)).toEqual(['spectre: A_WDIO #4 TC1 "TC1 - a": Spectre run page not read (timeout)'])

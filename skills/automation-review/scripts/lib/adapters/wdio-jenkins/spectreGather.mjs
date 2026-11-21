@@ -7,7 +7,8 @@
 // copies next to the image (lib/media/derivatives.mjs naming); the record's images stay the
 // full-size originals. Roles whose copies were not made are listed in `unconverted`.
 // Shots run SHOT_CONCURRENCY at a time (each shot: its run page once, then its downloads and
-// conversions in order); records keep the input order.
+// conversions in order); records keep the input order. A shot whose Spectre GET failed takes an
+// earlier run's saved copy when options.recover finds one (F1i; the record names it: savedFrom).
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { caseId, caseKey, slug } from '../../../../../../lib/qa-review/index.mjs'
@@ -91,22 +92,40 @@ export const pageReason = (page, runId) => (page.status === 404
   ? `Spectre run ${runId} is gone (HTTP 404): Spectre keeps only the newest runs of a suite, so its images can no longer be fetched`
   : `Spectre run page not read (${page.error})`)
 
-const fetchShot = async (io, runDir, readPage, shot) => {
+// getFailed: a Spectre GET (the page or an image) failed, so an earlier run's copy may stand in.
+const fetchFresh = async (io, runDir, readPage, shot) => {
   const page = await readPage(shot.runUrl, shot.runId)
-  if (page.error) return shotRecord(shot, null, [], pageReason(page, shot.runId))
+  if (page.error) return { getFailed: true, record: shotRecord(shot, null, [], pageReason(page, shot.runId)) }
   const pageRef = { path: page.path, sha256: page.sha256 }
   const found = shotUrls(page.html, shot.runUrl, shot.testId)
-  if (!found.ok) return shotRecord(shot, pageRef, [], found.reason)
+  if (!found.ok) return { getFailed: false, record: shotRecord(shot, pageRef, [], found.reason) }
   const { images, failed, unconverted } = await downloadAll(io, runDir, shot, found.urls)
-  return shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null, unconverted)
+  return { getFailed: failed.length > 0, record: shotRecord(shot, pageRef, images, failed.length > 0 ? failed.join('; ') : null, unconverted) }
 }
 
-/** Raws with `spectre` records attached (raws without Spectre sentences are returned unchanged). */
-export const gatherSpectre = async (raws, io, runDir, runId) => {
+// The shot from an earlier run (runstate/savedSpectre.mjs): its page JPEG copies are made again here.
+const savedRecord = async (io, shot, saved) => {
+  const made = await Promise.all(saved.files.map((path) => converted(io, path)))
+  const unconverted = saved.images.filter((_, i) => !made[i]).map((i) => i.role)
+  return { ...shotRecord(shot, saved.page, saved.images, null, unconverted), savedFrom: saved.savedFrom }
+}
+
+const fetchShot = async (io, runDir, readPage, shot, recover) => {
+  const fresh = await fetchFresh(io, runDir, readPage, shot)
+  if (!fresh.getFailed || typeof recover !== 'function') return fresh.record
+  const saved = await recover(shot).catch(() => null)
+  return saved ? savedRecord(io, shot, saved) : fresh.record
+}
+
+/**
+ * Raws with `spectre` records attached (raws without Spectre sentences are returned unchanged).
+ * options.recover(shot) → an earlier run's saved copy of a shot whose Spectre GET failed, or null.
+ */
+export const gatherSpectre = async (raws, io, runDir, runId, { recover } = {}) => {
   const readPage = createPageReader(io, runDir)
   const plans = raws.map((raw) => spectrePlan(raw, runId))
   const jobs = plans.flatMap((plan, r) => plan.map((shot) => ({ r, shot })))
-  const records = await mapLimit(jobs, SHOT_CONCURRENCY, ({ shot }) => fetchShot(io, runDir, readPage, shot))
+  const records = await mapLimit(jobs, SHOT_CONCURRENCY, ({ shot }) => fetchShot(io, runDir, readPage, shot, recover))
   return raws.map((raw, r) => {
     if (plans[r].length === 0) return raw
     return { ...raw, spectre: records.filter((_, i) => jobs[i].r === r) }

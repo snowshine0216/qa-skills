@@ -150,6 +150,46 @@ describe('gatherSpectre: JPEG copies for the page (io.spectre.derive)', () => {
   })
 })
 
+describe('gatherSpectre: an earlier run\'s saved images when a Spectre GET fails (F1i)', () => {
+  const gone = Object.assign(new Error('spectre fetch failed (exit 22): curl: (22) The requested URL returned error: 404'), { status: 404 })
+  const saved = (shot) => ({
+    savedFrom: 'afternoon:2026-11-20', page: { path: runPageFile(shot.runId), sha256: 'p' },
+    images: ['baseline', 'test', 'diff'].map((role) => ({ role, path: `evidence/x/spectre/${role}.png`, url: `u/${role}`, sha256: role })),
+    files: ['baseline', 'test', 'diff'].map((role) => `/run/evidence/x/spectre/${role}.png`),
+  })
+
+  it('a page that is gone → the saved images, savedFrom named, no reason; the page copies are made for each file', async () => {
+    const asked = []
+    const recover = async (shot) => { asked.push([shot.url, shot.k]); return saved(shot) }
+    const derived = []
+    const spectre = { ...fakeSpectre({}), fetchPage: async () => { throw gone }, derive: async (p) => { derived.push(p); return { thumb: {}, view: {} } } }
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID, { recover })
+    expect(asked).toEqual([[`${S}/4975#test_8112343`, 0], [`${S}/4975#test_8112348`, 1]])
+    expect(out.spectre[0]).toMatchObject({ tcId: 'TC56748', url: `${S}/4975#test_8112343`, reason: null, savedFrom: 'afternoon:2026-11-20', unconverted: [], page: { path: runPageFile(4975), sha256: 'p' } })
+    expect(out.spectre[0].images.map((i) => Object.keys(i))).toEqual(Array(3).fill(['role', 'path', 'url', 'sha256']))
+    expect(derived).toHaveLength(6)
+  })
+
+  it('a failed image download also asks for the saved shot', async () => {
+    const recover = async (shot) => saved(shot)
+    const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }, { failRole: 'diff' })
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID, { recover })
+    expect(out.spectre[0]).toMatchObject({ reason: null, savedFrom: 'afternoon:2026-11-20' })
+  })
+
+  it('nothing saved (or the lookup throws) → the fresh reason stands; a complete fetch never asks', async () => {
+    const asked = []
+    const none = async (shot) => { asked.push(shot.k); return shot.k === 0 ? null : Promise.reject(new Error('disk')) }
+    const spectre = { ...fakeSpectre({}), fetchPage: async () => { throw gone } }
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID, { recover: none })
+    expect(out.spectre.map((s) => [s.reason?.startsWith('Spectre run 4975 is gone'), s.savedFrom])).toEqual([[true, undefined], [true, undefined]])
+    const ok = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
+    const never = async () => { throw new Error('not expected') }
+    const [fresh] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre: ok, fs: createFsIo() }, runDir(), RUN_ID, { recover: never })
+    expect(fresh.spectre.every((s) => s.reason === null && s.savedFrom === undefined)).toBe(true)
+  })
+})
+
 describe('gatherSpectre: bounded concurrency', () => {
   const JOBS = ['A_WDIO', 'B_WDIO', 'C_WDIO', 'D_WDIO', 'E_WDIO']
   const raws = () => JOBS.map((job) => raw(fixture('reset-72.console.txt'), job))
@@ -187,5 +227,14 @@ describe('gatherRun wiring', () => {
     const io = { jenkins: { console: async () => fixture('reset-72.console.txt') }, fs: createFsIo(), spectre }
     const { raws } = await gatherRun(snapshots, { sources: [] }, io, runDir(), new Map(), { runId: RUN_ID })
     expect(raws[0].spectre).toHaveLength(2)
+  })
+
+  it('passes options.recoverShot to the Spectre step', async () => {
+    const snapshots = [{ kind: 'JobSnapshot', source: 'LibraryHome', job: 'Reset_WDIO', url: 'http://j.test/job/Reset_WDIO/', state: 'failed',
+      lastBuild: null, assessedBuild: { number: 72, url: 'http://j.test/job/Reset_WDIO/72/', timestamp: 1, result: 'FAILURE' }, olderCompleted: false, notAssessedReason: null }]
+    const asked = []
+    const io = { jenkins: { console: async () => fixture('reset-72.console.txt') }, fs: createFsIo(), spectre: fakeSpectre({}) }
+    await gatherRun(snapshots, { sources: [] }, io, runDir(), new Map(), { runId: RUN_ID, recoverShot: async (shot) => { asked.push(shot.k); return null } })
+    expect(asked).toEqual([0, 1])
   })
 })

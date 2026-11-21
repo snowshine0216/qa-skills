@@ -113,7 +113,8 @@ const childRecord = (c) => ({
 
 /**
  * Selected jobs plus their failed MultiJob children (once each), except children another profile covers.
- * With io.spectre and options.runId, screenshot mismatches get their Spectre images (spectreGather.mjs).
+ * With io.spectre and options.runId, screenshot mismatches get their Spectre images (spectreGather.mjs);
+ * options.recoverShot supplies an earlier run's saved shot when a Spectre GET fails.
  */
 export const gatherRun = async (snapshots, profile, io, runDir, covered = new Map(), options = {}) => {
   const selected = selectJobs(snapshots).map((s) => ({ job: s.job, source: s.source, parent: null, build: s.assessedBuild }))
@@ -122,6 +123,6 @@ export const gatherRun = async (snapshots, profile, io, runDir, covered = new Ma
   const childRaws = await mapSeries(children.filter((c) => !c.skipped), (c) => gatherChild(io, runDir, c))
   const consoles = [...viewRaws, ...childRaws]
   const sourced = io.git ? await gatherSpecSources(consoles, profile, io, runDir) : consoles
-  const raws = io.spectre && options.runId ? await gatherSpectre(sourced, io, runDir, options.runId) : sourced
+  const raws = io.spectre && options.runId ? await gatherSpectre(sourced, io, runDir, options.runId, { recover: options.recoverShot }) : sourced
   return { raws, children: children.map(childRecord), triggerFailures: triggerFailuresOf(viewRaws) }
 }
