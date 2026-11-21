@@ -4,12 +4,15 @@
 //                                     once when nothing can be dispatched (lib/hand/start.mjs)
 //   hand-resume --run <dir> [--finalize]  awaiting-hand or hand-done → re-rendered
 //                                     (lib/hand/resume.mjs); a re-rendered run is a no-op
-// Both take the profile lock (held → exit 2). Exit 0 ok (also "stopped for dispatch") · 1 usage /
-// state / validation (OUTPUTS_MISSING, RENDER_FAILED, INVALID_*) · 2 environment.
+// Both take the profile lock (held → exit 2). Under it, `hand` first checks that the run's hand/ folder
+// is under the cwd playwright-cli writes in (F1g: exit 1 HAND_ROOT_OUTSIDE_CWD before any secret,
+// manifest or stamp; lib/hand/handRoot.mjs). Exit 0 ok (also "stopped for dispatch") · 1 usage /
+// state / validation (OUTPUTS_MISSING, RENDER_FAILED, INVALID_*, HAND_ROOT_OUTSIDE_CWD) · 2 environment.
 import { dirname, join, resolve } from 'node:path'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
+import { handRootRefusal } from '../hand/handRoot.mjs'
 import { resumeHand } from '../hand/resume.mjs'
 import { startHand } from '../hand/start.mjs'
 import { HAND_RESUME_USAGE, HAND_USAGE, parseHandArgs, parseHandResumeArgs } from './handArgs.mjs'
@@ -74,6 +77,8 @@ const locked = async (command, d, args, step, extra = {}) => {
 
 const withPatterns = async (ctx, run) => {
   if (isUndispatched(run)) return resumeHand(ctx, run)
+  const outside = handRootRefusal({ runDir: ctx.runDir, cwd: ctx.deps.cwd ?? process.cwd() })
+  if (outside) return outside
   const pack = await permissionPatterns(ctx)
   return pack.ok ? startHand({ ...ctx, patterns: pack.patterns }, run) : pack.body
 }

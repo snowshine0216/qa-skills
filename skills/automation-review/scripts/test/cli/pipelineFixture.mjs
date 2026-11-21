@@ -15,6 +15,8 @@ export const pipelineDeps = (root, env = {}) => ({
   home: '/Users/u',
   makeJenkinsIo: () => fakeJenkins(),
   makeGitIo: () => fakeGit(),
+  // F1g: `hand` refuses a run folder outside the cwd playwright-cli writes in; the temp root stands in for it.
+  cwd: root,
 })
 
 export const runDirOf = (root) => join(root, 'output/automation-review/reporteditor/2026-11-18')

@@ -333,6 +333,17 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
 
 ### Clarified in F1x (2026-11-21)
 
+- **F1g: the run folder must be under playwright-cli's allowed roots.** playwright-cli writes a file only under the cwd
+  its session starts in or `<cwd>/.playwright-cli` (playwright-core `checkFile`, a lexical check of the resolved path:
+  "File access denied: … is outside allowed roots"). The hand agent runs playwright-cli in the session's cwd, the
+  checkout its relative `bash skills/automation-review/scripts/…` commands need, which is also where `run.sh hand` runs.
+  A data root under /private/tmp made every screenshot fail. `hand` now checks, under the lock and before the stamp, the
+  secrets, the setup files and the manifest, that `<run>/hand` resolves inside `process.cwd()`; otherwise exit 1
+  `HAND_ROOT_OUTSIDE_CWD` with `handDir` and `allowedRoots`, nothing written, the run left at `handed-off`. Production
+  (the primary checkout as both cwd and data root) passes. A managed clone using the primary data root is refused, as
+  playwright-cli would refuse its screenshots: run `hand` from the primary checkout. A playwright config `outputDir` or
+  unrestricted file access is not taken into account (the check is stricter, never looser). An `awaiting-hand` run with
+  nothing dispatched is still finished by `hand` without the check, because it dispatches nothing.
 - **Login types only into a password input (Checkpoint F, security-auditor).** A hand agent passed a mistyped ref, the
   password went into a visible field and a later snapshot printed it. `hand-login.sh` now runs, in order:
   `playwright-cli [-s=<name>] --raw eval "el => el instanceof HTMLInputElement && el.type === 'password'" <ref>` (a
