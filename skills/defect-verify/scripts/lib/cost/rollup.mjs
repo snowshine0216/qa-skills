@@ -7,6 +7,7 @@ import { rateRowFor } from '../../../../../lib/run-trace/metrics/rateAuthority.m
 
 export const BETWEEN_STEPS = '(between steps)'
 const GATE_STEPS = new Set(['approve-cases', 'approve-verdict'])
+const SUBAGENT_STEP = 'browser-confirm'
 // Family fallback is limited to Claude ids, so `mystery-opus` stays unpriced.
 const CLAUDE_FAMILY = /^claude-(?:.*-)?(opus|sonnet|haiku)(?:-|$)/
 const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheCreation']
@@ -35,9 +36,20 @@ function usdOf(tokens, rate) {
   return sum / 1_000_000
 }
 
-function selectUsage(main, subagents) {
+// In an owned run the parent's own work counts only inside this run's step
+// windows; browser-confirm is the subagent's step, and usage outside every
+// window belongs to the orchestration or to other runs.
+function mainInOwnSteps(main, windows) {
+  if (!main.measured) return []
+  return main.usage.filter((e) => {
+    const i = stepIndexFor(e.ts, windows)
+    return i !== -1 && windows[i].name !== SUBAGENT_STEP
+  })
+}
+
+function selectUsage(main, subagents, windows) {
   const owners = subagents.filter((s) => s.namesThisRun)
-  if (owners.length > 0) return { usage: owners.flatMap((s) => s.usage) }
+  if (owners.length > 0) return { usage: [...mainInOwnSteps(main, windows), ...owners.flatMap((s) => s.usage)] }
   const free = subagents.filter((s) => !s.namesThisRun && !s.namesOtherRun)
   if (!main.measured && free.length === 0) return { notMeasured: main.reason ?? 'not measured' }
   const mainUsage = main.measured ? main.usage : []
@@ -124,7 +136,7 @@ const clipToRun = (selected, keep) => (selected.notMeasured ? selected : { ...se
 export function rollupCost({ steps, main, subagents = [], rates, now, runWindow = null }) {
   const nowMs = Date.parse(now)
   const windows = steps.map((step) => windowOf(step, nowMs))
-  const selected = clipToRun(selectUsage(main, subagents), inRunWindow(runWindow, nowMs))
+  const selected = clipToRun(selectUsage(main, subagents, windows), inRunWindow(runWindow, nowMs))
   const rateAsOf = rates?.as_of ?? null
   if (selected.notMeasured) {
     const reason = selected.notMeasured

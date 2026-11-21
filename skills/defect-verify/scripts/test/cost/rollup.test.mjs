@@ -98,7 +98,7 @@ describe('rollupCost attribution by step window', () => {
 describe('rollupCost subagents', () => {
   const sub = (namesThisRun, namesOtherRun, usage) => ({ namesThisRun, namesOtherRun, usage })
 
-  it('a subagent naming this run owns it: only those subagents count', () => {
+  it('an owned run counts its subagents plus main usage inside its own non-browser step windows', () => {
     const r = run({
       main: { measured: true, usage: [entry('10:00:10', { output: 1000 })] },
       subagents: [
@@ -107,8 +107,28 @@ describe('rollupCost subagents', () => {
         sub(false, true, [entry('10:00:40', { output: 200 })]),
       ],
     })
-    expect(row(r, 'read-ticket').tokens.output).toBe(7)
-    expect(r.totals.tokens.output).toBe(7)
+    expect(row(r, 'read-ticket').tokens.output).toBe(1007)
+    expect(r.totals.tokens.output).toBe(1007)
+  })
+
+  it('an owned run drops main usage inside a browser-confirm window (that step is the subagent)', () => {
+    const r = run({
+      main: { measured: true, usage: [entry('10:07:00', { output: 1000 }), entry('10:03:00', { output: 3 })] },
+      subagents: [sub(true, false, [entry('10:07:30', { output: 7 })])],
+    })
+    expect(row(r, 'browser-confirm').tokens.output).toBe(7)
+    expect(row(r, 'approve-cases').tokens.output).toBe(3)
+    expect(r.totals.tokens.output).toBe(10)
+  })
+
+  it('an owned run drops main usage outside its step windows (orchestration / other runs)', () => {
+    const r = run({
+      main: { measured: true, usage: [entry('09:59:00', { output: 1000 }), entry('10:00:30', { output: 3 })] },
+      subagents: [sub(true, false, [entry('09:59:30', { output: 7 })])],
+    })
+    expect(row(r, 'read-ticket').tokens.output).toBe(3)
+    expect(row(r, BETWEEN_STEPS).tokens.output).toBe(7)
+    expect(r.totals.tokens.output).toBe(10)
   })
 
   it('without an owner: main plus subagents that name no run, by ts', () => {

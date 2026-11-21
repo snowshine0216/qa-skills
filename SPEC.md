@@ -88,8 +88,11 @@ Every step of a run is recorded, so the owner can see where the time and tokens 
   Claude Code, sum the `usage` of the assistant messages in `~/.claude/projects/<proj>/<session>.jsonl`
   whose timestamps fall inside each step's window (input, output, cache read, cache creation, by model).
   Add the subagent logs in `<session>/subagents/agent-*.jsonl`, attributing each one to the run whose
-  `RUN_DIR` appears in its first prompt. For Codex/Grok sessions, or when no log is found, tokens and
-  cost are reported as `not measured` with the reason, never as 0.
+  `RUN_DIR` appears in its first prompt. A run that a subagent names counts that subagent's usage plus
+  the main session's usage inside the run's own step windows except `browser-confirm` (that step is the
+  subagent's); main-session usage outside those windows belongs to the orchestration or other runs.
+  For Codex/Grok sessions, or when no log is found, tokens and cost are reported as `not measured`
+  with the reason, never as 0.
 - **Cost:** tokens × `lib/run-trace/metrics/rateAuthority.mjs` (the repo's rate table; the model id maps to
   its family). A model with no rate gets its tokens shown and no USD.
 - **Output:** `cost_report.json` (machine-readable) and `cost_report.md` (a table: step, status, wall
