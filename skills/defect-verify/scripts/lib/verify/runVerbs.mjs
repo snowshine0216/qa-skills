@@ -1,11 +1,11 @@
 // Run lifecycle verbs: start, end, step. All filesystem I/O arrives through deps:
-//   mainRoot() -> primary checkout path   makeDir(path)   isDir(path)
+//   mainRoot() -> primary checkout path   makeDir(path)   isDir(path)   listDir(path) -> names ([] if missing)
 //   writeStamp({ runDir, phase }) -> { code, stderr }   appendTrace(runDir, record) -> { written, errors }
 //   end also uses readTrace, loadSession and writeFile (see costReport.mjs).
 // Recording (stamps, trace) never fails a run: problems become stderr warnings with exit 0.
 import { join } from 'node:path'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
-import { isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUTPUT } from './runDir.mjs'
+import { firstFreeRunName, isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUTPUT } from './runDir.mjs'
 import { parseStepArgs, buildStepTraceRecord } from './steps.mjs'
 import { stepsFromTrace } from '../cost/traceSteps.mjs'
 import { reportSummary } from './costReport.mjs'
@@ -33,18 +33,25 @@ const resolveRoot = (mainRoot) => {
   }
 }
 
+// A same-minute start must not reuse a folder: the old stamp's end would clip the new run's window.
+const makeRunDir = (keyDir, base, deps) => {
+  try {
+    const runDir = join(keyDir, firstFreeRunName(base, deps.listDir(keyDir)))
+    deps.makeDir(runDir)
+    return { runDir }
+  } catch (err) {
+    return { error: `could not create a run folder in ${keyDir}: ${describe(err)}` }
+  }
+}
+
 export const runStart = async (args, deps) => {
   const [key] = args
   if (!isIssueKey(key)) return usageError(`start needs an issue key like BCVE-123, got ${JSON.stringify(key ?? '')}`)
   const { root, error } = resolveRoot(deps.mainRoot)
   if (error) return usageError(error)
-  const name = runFolderName({ key, now: deps.now(), runtime: runtimeOf(deps.env).runtime })
-  const runDir = join(root, ...VERIFY_OUTPUT, name)
-  try {
-    deps.makeDir(runDir)
-  } catch (err) {
-    return usageError(`could not create ${runDir}: ${describe(err)}`)
-  }
+  const [, base] = runFolderName({ key, now: deps.now(), runtime: runtimeOf(deps.env).runtime }).split('/')
+  const { runDir, error: dirError } = makeRunDir(join(root, ...VERIFY_OUTPUT, key), base, deps)
+  if (dirError) return usageError(dirError)
   return ok(`RUN_DIR=${runDir}\n`, warning(stampWarning({ runDir, phase: 'start' }, deps.writeStamp)))
 }
 

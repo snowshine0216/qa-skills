@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isIssueKey, runFolderName, isVerifyRunDir, parseRunDir, VERIFY_OUTPUT } from '../../lib/verify/runDir.mjs'
+import { isIssueKey, runFolderName, isVerifyRunDir, parseRunDir, firstFreeRunName, VERIFY_OUTPUT } from '../../lib/verify/runDir.mjs'
 
 describe('isIssueKey', () => {
   it('accepts project-number keys', () => {
@@ -73,5 +73,23 @@ describe('parseRunDir', () => {
     expect(parseRunDir('/tmp/x/y/z')).toBeNull()
     expect(parseRunDir('output/defect-verify/BCVE-1/20261121T1000Z-claude')).toBeNull()
     expect(parseRunDir('/main/output/defect-verify/bad/20261121T1000Z-claude')).toBeNull()
+  })
+})
+
+describe('firstFreeRunName', () => {
+  const base = '20261121T0905Z-claude'
+  it('keeps the minute name when nothing has it', () => {
+    expect(firstFreeRunName(base, [])).toBe(base)
+    expect(firstFreeRunName(base, ['20261121T0904Z-claude', '20261121T0905Z-codex'])).toBe(base)
+  })
+  it('adds -2, -3 ... until the name is free', () => {
+    expect(firstFreeRunName(base, [base])).toBe(`${base}-2`)
+    expect(firstFreeRunName(base, [`${base}-2`, base])).toBe(`${base}-3`)
+  })
+  it('fills the first gap', () => {
+    expect(firstFreeRunName(base, [base, `${base}-3`])).toBe(`${base}-2`)
+  })
+  it('does not mutate the listing', () => {
+    expect(() => firstFreeRunName(base, Object.freeze([base]))).not.toThrow()
   })
 })

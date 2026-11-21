@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry for the defect-verify queue: real Jira and filesystem I/O bound to the core in lib/verify/.
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
@@ -49,6 +49,7 @@ const runFolderDeps = (env) => ({
   now: () => new Date(),
   mainRoot: () => resolveMainRepoRoot({ env }),
   makeDir: (path) => mkdirSync(path, { recursive: true }),
+  listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
   isDir: (path) => existsSync(path) && statSync(path).isDirectory(),
   writeStamp: ({ runDir, phase }) => stampMain(['--skill', 'defect-verify', '--run-dir', runDir, '--phase', phase], { env }),
   appendTrace,

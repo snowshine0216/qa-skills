@@ -12,6 +12,7 @@ const fakeDeps = (over = {}) => {
     now: () => new Date('2026-11-21T09:05:30.000Z'),
     mainRoot: () => ROOT,
     makeDir: (p) => { log.dirs.push(p) },
+    listDir: () => [],
     isDir: () => true,
     writeStamp: (req) => { log.stamps.push(req); return { code: 0, stdout: 'x', stderr: '' } },
     appendTrace: async (runDir, record) => { log.traces.push({ runDir, record }); return { written: true, errors: [] } },
@@ -26,6 +27,14 @@ describe('runStart', () => {
     expect(res).toEqual({ code: 0, stdout: `RUN_DIR=${RUN_DIR}\n`, stderr: '' })
     expect(d.log.dirs).toEqual([RUN_DIR])
     expect(d.log.stamps).toEqual([{ runDir: RUN_DIR, phase: 'start' }])
+  })
+  it('a second start in the same minute gets the next free name, not the existing folder', async () => {
+    const listed = []
+    const d = fakeDeps({ listDir: (p) => { listed.push(p); return ['20261121T0905Z-claude'] } })
+    const res = await runStart(['BCVE-1'], d)
+    expect(listed).toEqual(['/main/output/defect-verify/BCVE-1'])
+    expect(res.stdout).toBe(`RUN_DIR=${RUN_DIR}-2\n`)
+    expect(d.log.dirs).toEqual([`${RUN_DIR}-2`])
   })
   it('names the runtime from the env', async () => {
     const d = fakeDeps({ env: { CODEX_THREAD_ID: 't' } })

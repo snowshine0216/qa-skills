@@ -23,6 +23,15 @@ export const runFolderName = ({ key, now, runtime }) => {
   return `${key}/${utcMinute(now)}-${runtime}`
 }
 
+// PURE: the first of base, base-2, base-3 ... not in `existing` (the names already in the key folder).
+// Among existing.length + 1 suffixed candidates at least one is free.
+export const firstFreeRunName = (base, existing) => {
+  const taken = new Set(existing)
+  if (!taken.has(base)) return base
+  const n = Array.from({ length: taken.size + 1 }, (_, i) => i + 2).find((i) => !taken.has(`${base}-${i}`))
+  return `${base}-${n}`
+}
+
 // { key, run } for an absolute path ending in output/defect-verify/<KEY>/<run>, else null.
 // The one rule for a run folder: the key folder, _migrated/ and paths below a run are not runs.
 export const parseRunDir = (path) => {

@@ -48,6 +48,13 @@ describe('verify.mjs start / end', () => {
     expect(stamp.startedAt).toMatch(/Z$/)
   }, 70000)
 
+  it('two starts for one key never share a run folder (same minute gets -2)', () => {
+    const first = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
+    const second = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
+    expect(second).not.toBe(first)
+    expect(second).toMatch(new RegExp(`^${tmp}/output/defect-verify/BCVE-1/\\d{8}T\\d{4}Z-claude(-2)?$`))
+  }, 70000)
+
   it('end rewrites the same stamp with an end time', () => {
     const runDir = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
     const r = verify(['end', runDir], { env })
