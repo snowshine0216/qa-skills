@@ -1,0 +1,98 @@
+import { describe, it, expect } from 'vitest'
+import { parseAssistantUsage, namesRunDir } from '../../lib/cost/usageLines.mjs'
+
+// Numbers and ids copied from a real Claude Code session log. No message text.
+const usage = (input, output, cacheRead, cacheCreation) => ({
+  input_tokens: input,
+  output_tokens: output,
+  cache_read_input_tokens: cacheRead,
+  cache_creation_input_tokens: cacheCreation,
+})
+
+const assistant = ({ ts, mid, rid, model = 'claude-opus-5-5', u }) => JSON.stringify({
+  type: 'assistant',
+  timestamp: ts,
+  requestId: rid,
+  message: { id: mid, model, usage: u },
+})
+
+const A1 = { mid: 'msg_011Ch9uJfKEFH6oxARWEbAJs', rid: 'req_011Ch9uJegnA3q32w6qcT4WC', u: usage(2, 853, 28261, 43757) }
+const A2 = { mid: 'msg_011Ch9uKNw1U5eShc5qaFbVs', rid: 'req_011Ch9uKNjcAmE43YQbvkGnq', u: usage(2, 777, 72018, 10813) }
+
+describe('parseAssistantUsage', () => {
+  it('maps an assistant line to ts, model and the four token counts', () => {
+    const lines = [assistant({ ...A1, ts: '2026-11-18T06:15:05.288Z' })]
+    expect(parseAssistantUsage(lines)).toEqual([
+      { ts: '2026-11-18T06:15:05.288Z', model: 'claude-opus-5-5', input: 2, output: 853, cacheRead: 28261, cacheCreation: 43757 },
+    ])
+  })
+
+  it('counts one API response once when it spans several lines (same message.id and requestId)', () => {
+    const lines = [
+      assistant({ ...A1, ts: '2026-11-18T06:15:05.288Z' }),
+      assistant({ ...A1, ts: '2026-11-18T06:15:06.039Z' }),
+      assistant({ ...A1, ts: '2026-11-18T06:15:07.642Z' }),
+      assistant({ ...A2, ts: '2026-11-18T06:15:15.139Z' }),
+      assistant({ ...A2, ts: '2026-11-18T06:15:15.692Z' }),
+    ]
+    const out = parseAssistantUsage(lines)
+    expect(out.map((e) => e.ts)).toEqual(['2026-11-18T06:15:05.288Z', '2026-11-18T06:15:15.139Z'])
+    expect(out.map((e) => e.output)).toEqual([853, 777])
+  })
+
+  it('skips unparseable lines, non-assistant lines and lines without usage', () => {
+    const lines = [
+      '{not json',
+      '',
+      JSON.stringify({ type: 'user', timestamp: '2026-11-18T06:15:00.000Z', message: { role: 'user' } }),
+      JSON.stringify({ type: 'assistant', timestamp: '2026-11-18T06:15:01.000Z', message: { id: 'm', model: 'claude-opus-5-5' } }),
+      assistant({ ...A2, ts: '2026-11-18T06:15:15.139Z' }),
+    ]
+    expect(parseAssistantUsage(lines)).toHaveLength(1)
+  })
+
+  it('skips synthetic and zero-usage entries', () => {
+    const lines = [
+      assistant({ ts: '2026-11-21T02:25:54.349Z', mid: 'c4d06271-72c8-4b40-9b6b-a30d68ca1046', rid: null, model: '<synthetic>', u: usage(0, 0, 0, 0) }),
+      assistant({ ts: '2026-11-21T02:25:55.000Z', mid: 'msg_zero', rid: 'req_zero', u: usage(0, 0, 0, 0) }),
+      assistant({ ts: '2026-11-21T02:25:56.000Z', mid: 'msg_syn2', rid: 'req_syn2', model: '<synthetic>', u: usage(5, 5, 0, 0) }),
+    ]
+    expect(parseAssistantUsage(lines)).toEqual([])
+  })
+
+  it('does not mutate its input', () => {
+    const lines = Object.freeze([assistant({ ...A1, ts: '2026-11-18T06:15:05.288Z' })])
+    expect(() => parseAssistantUsage(lines)).not.toThrow()
+  })
+})
+
+const userLine = (content) => JSON.stringify({ type: 'user', message: { role: 'user', content } })
+const RUN = '/repo/output/defect-verify/BCVE-1/20261121T0100Z-claude'
+
+describe('namesRunDir', () => {
+  it('is true when the first user message (string content) contains the runDir', () => {
+    expect(namesRunDir([userLine(`work in ${RUN} please`)], RUN)).toBe(true)
+  })
+
+  it('reads text parts of array content', () => {
+    expect(namesRunDir([userLine([{ type: 'text', text: `RUN_DIR=${RUN}` }])], RUN)).toBe(true)
+  })
+
+  it('looks at the first user message only', () => {
+    const lines = [
+      JSON.stringify({ type: 'attachment' }),
+      userLine('a different run'),
+      userLine(`later mention of ${RUN}`),
+    ]
+    expect(namesRunDir(lines, RUN)).toBe(false)
+  })
+
+  it('is false for no user message, an empty runDir, or unparseable lines', () => {
+    expect(namesRunDir(['{bad', JSON.stringify({ type: 'assistant' })], RUN)).toBe(false)
+    expect(namesRunDir([userLine(`x ${RUN}`)], '')).toBe(false)
+  })
+
+  it('returns a plain boolean', () => {
+    expect(typeof namesRunDir([userLine(RUN)], RUN)).toBe('boolean')
+  })
+})
