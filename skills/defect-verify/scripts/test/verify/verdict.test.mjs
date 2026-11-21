@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { VERDICT_LABELS, buildApplyPlan } from '../../lib/rtt/verdict.mjs'
+import { VERDICT_LABELS, buildApplyPlan } from '../../lib/verify/verdict.mjs'
 
 describe('VERDICT_LABELS', () => {
   it('maps each verdict to its ai-verify label', () => {

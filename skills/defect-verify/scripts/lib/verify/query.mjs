@@ -1,6 +1,6 @@
-// Pure helpers for the Ready For Validation (RTT) verify queue.
+// Pure helpers for the defect-verify Ready For Validation queue.
 
-export const RTT_JQL =
+export const QUEUE_JQL =
   'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC'
 
 const ORDER_BY = /\s+order\s+by\s+/i

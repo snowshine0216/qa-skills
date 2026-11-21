@@ -1,16 +1,16 @@
 ---
-name: ready-defects
+name: defect-verify
 disable-model-invocation: true
 description: Human-invoked verify queue for Ready For Validation defects. Lists the current user's defects, proves the fix is in the test env (build-inclusion), confirms it with strategy-test, then, after human approval, posts the comment and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked.
 version: 2.0.0
-command: bash skills/ready-defects/scripts/run.sh
+command: bash skills/defect-verify/scripts/run.sh
 ---
 
 ## Preamble (run first)
 
 ```bash
 # <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-ready-defects" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-ready-defects" 2>/dev/null || true
+python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-defect-verify" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-defect-verify" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -18,14 +18,14 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 **BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
 
-# Ready Defects Skill
+# Defect Verify Skill
 
-Works through the defects waiting for validation. **Run only when a human invokes it** (`/ready-defects`). The agent never starts it on its own, and it never writes to Jira without the human's explicit go-ahead.
+Works through the defects waiting for validation. **Run only when a human invokes it** (`/defect-verify`). The agent never starts it on its own, and it never writes to Jira without the human's explicit go-ahead.
 
 ## Queue
 
 ```bash
-bash skills/ready-defects/scripts/run.sh list [--json]
+bash skills/defect-verify/scripts/run.sh list [--json]
 ```
 
 JQL (reporter or assignee is you, oldest update first):
@@ -62,7 +62,7 @@ Each row shows key, priority, last update, summary, and any earlier `ai-verify-*
 Before any Jira write, show the human, in one message: the verdict, the case table with observed results, the build-inclusion result, the screenshots, the draft comment, and the exact plan:
 
 ```bash
-bash skills/ready-defects/scripts/run.sh apply <KEY> --verdict pass|failed|blocked
+bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked
 ```
 
 That prints the label (and, on pass, the close) and exits **4** without touching Jira. Wait for an explicit approval or a correction. Approval of one defect does not cover the next one.
@@ -73,7 +73,7 @@ That prints the label (and, on pass, the close) and exits **4** without touching
 2. **Then apply:**
 
    ```bash
-   bash skills/ready-defects/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --confirmed
+   bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --confirmed
    ```
 
    The label goes on first; on `pass` the ticket is then moved with the transition named by `JIRA_RTT_CLOSE_TRANSITION` (default `Done`). If the move fails the label stays and the command exits 3: tell the human, do not retry with a guessed transition name.
@@ -94,7 +94,7 @@ That prints the label (and, on pass, the close) and exits **4** without touching
 After completing this skill's workflow, run this to record usage:
 
 ```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "ready-defects" "success" 2>/dev/null || true
+"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "defect-verify" "success" 2>/dev/null || true
 ```
 
 If the skill errored, replace "success" with "error". If unsure, use "unknown".

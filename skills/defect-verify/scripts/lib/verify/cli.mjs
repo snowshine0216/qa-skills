@@ -1,11 +1,11 @@
-// RTT verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
-import { RTT_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
+// defect-verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
+import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
 import { buildApplyPlan } from './verdict.mjs'
 
 export const DEFAULT_CLOSE_TRANSITION = 'Done'
 
 export const USAGE = [
-  'Usage: rtt.mjs <verb> [options]',
+  'Usage: verify.mjs <verb> [options]',
   '  list  [--json]                                   Ready For Validation defects, oldest update first',
   '  apply <KEY> --verdict pass|failed|blocked [--confirmed]',
   '        Without --confirmed: print the plan and exit 4. With it: label (and, on pass, close).',
@@ -19,7 +19,7 @@ const renderRow = (s) =>
   [s.key, s.priority || '-', s.updated.slice(0, 10), s.summary, ...(s.priorVerify.length ? [`[${s.priorVerify.join(',')}]`] : [])].join('\t')
 
 const runList = async (args, { listIssues }) => {
-  const rows = sortByUpdatedAsc(await listIssues(splitOrderBy(RTT_JQL).where)).map(summarizeIssue)
+  const rows = sortByUpdatedAsc(await listIssues(splitOrderBy(QUEUE_JQL).where)).map(summarizeIssue)
   if (args.includes('--json')) return ok(JSON.stringify(rows, null, 2) + '\n')
   if (rows.length === 0) return ok('No defects in Ready For Validation.\n')
   return ok(rows.map(renderRow).join('\n') + '\n')
@@ -54,7 +54,7 @@ const runApply = async (args, { env, runJira }) => {
 
 const VERBS = { list: runList, apply: runApply }
 
-export const runRtt = async (argv, deps) => {
+export const runVerify = async (argv, deps) => {
   const [verb, ...rest] = argv
   const handler = VERBS[verb]
   if (!handler) return fail(1, USAGE + '\n')

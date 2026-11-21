@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import {
-  RTT_JQL,
+  QUEUE_JQL,
   splitOrderBy,
   sortByUpdatedAsc,
   summarizeIssue,
-} from '../../lib/rtt/query.mjs'
+} from '../../lib/verify/query.mjs'
 
-describe('RTT_JQL', () => {
+describe('QUEUE_JQL', () => {
   it('is the agreed Ready For Validation query', () => {
-    expect(RTT_JQL).toBe(
+    expect(QUEUE_JQL).toBe(
       'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC',
     )
   })

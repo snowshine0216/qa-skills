@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Entry for the RTT verify queue: real Jira I/O bound to the pure core in lib/rtt/.
+// Entry for the defect-verify queue: real Jira I/O bound to the pure core in lib/verify/.
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
-import { runRtt } from './lib/rtt/cli.mjs'
+import { runVerify } from './lib/verify/cli.mjs'
 
 const run = promisify(execFile)
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
@@ -29,7 +29,7 @@ const runJira = async (args) => {
 
 if (isMainModule(import.meta.url)) {
   const env = mergeConfig(process.env, loadDotenv())
-  const res = await runRtt(process.argv.slice(2), { env, listIssues, runJira })
+  const res = await runVerify(process.argv.slice(2), { env, listIssues, runJira })
   process.stdout.write(res.stdout)
   process.stderr.write(res.stderr)
   process.exit(res.code)

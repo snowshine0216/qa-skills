@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# ready-defects: Ready For Validation verify queue (list, apply).
+# defect-verify: Ready For Validation verify queue (list, apply).
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 usage() {
   cat <<'EOF'
-Usage: bash skills/ready-defects/scripts/run.sh <verb> [options]
+Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
 
   list    [--json]                                        Ready For Validation defects, oldest update first
   apply   <KEY> --verdict pass|failed|blocked [--confirmed]
@@ -25,6 +25,6 @@ case "$verb" in
   list | apply)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
-    exec node "${SCRIPT_DIR}/rtt.mjs" "$verb" "$@" ;;
+    exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;
   *) usage >&2; exit 1 ;;
 esac
