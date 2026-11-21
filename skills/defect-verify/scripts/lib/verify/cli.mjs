@@ -47,6 +47,14 @@ const runMigrateVerb = async (args, deps) => {
 }
 
 const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb }
+const JIRA_VERBS = new Set(['list', 'apply'])
+
+// A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).
+const thrown = (verb, e) => {
+  const message = e instanceof Error ? e.message : String(e)
+  if (JIRA_VERBS.has(verb)) return fail(3, `${verb} failed: Jira error: ${message}\n`)
+  return fail(1, `${verb} failed: ${message}\n`)
+}
 
 export const runVerify = async (argv, deps) => {
   const [verb, ...rest] = argv
@@ -55,6 +63,6 @@ export const runVerify = async (argv, deps) => {
   try {
     return await handler(rest, deps)
   } catch (e) {
-    return fail(3, `Jira error: ${e.message}\n`)
+    return thrown(verb, e)
   }
 }

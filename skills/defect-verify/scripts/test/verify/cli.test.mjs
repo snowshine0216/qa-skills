@@ -55,6 +55,10 @@ describe('runVerify list', () => {
     expect(res.code).toBe(3)
     expect(res.stderr).toContain('401')
   })
+  it('names the verb and keeps the Jira wording when Jira fails', async () => {
+    const res = await runVerify(['list'], deps({ listIssues: async () => { throw new Error('401') } }))
+    expect(res.stderr).toBe('list failed: Jira error: 401\n')
+  })
 })
 
 describe('runVerify apply', () => {
@@ -254,6 +258,15 @@ describe('runVerify usage', () => {
   it('lists the run verbs in the usage text', async () => {
     const { stderr } = await runVerify(['nope'], deps())
     for (const verb of ['start <KEY>', 'end <RUN_DIR>', 'step <RUN_DIR>', 'report <RUN_DIR> [--json]', '--run-dir']) expect(stderr).toContain(verb)
+  })
+  it('a non-Jira verb that throws exits 1 and names the verb, not Jira', async () => {
+    const res = await runVerify(['migrate'], deps({ mainRoot: () => { throw new Error('no primary checkout') } }))
+    expect(res).toMatchObject({ code: 1, stderr: 'migrate failed: no primary checkout\n' })
+  })
+  it('start with an unusable clock exits 1 and names the verb', async () => {
+    const res = await runVerify(['start', 'BCIN-1'], deps({ mainRoot: () => '/m', now: () => new Date('x') }))
+    expect(res.code).toBe(1)
+    expect(res.stderr).toMatch(/^start failed: invalid now/)
   })
   it('routes report to the report verb', async () => {
     const res = await runVerify(['report', '/tmp/not-a-run'], deps())
