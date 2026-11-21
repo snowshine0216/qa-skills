@@ -12,9 +12,10 @@ const evidence = { repro: 'hand/x/REPRO.md', shots: ['hand/x/attempt-1.png', 'ha
 const where = { runId: 'reporteditor:2026-11-18', reviewDate: '2026-11-18' }
 
 describe('searchJql: an open ticket naming the TC id, in the profile project', () => {
-  it('scopes to the project and unresolved tickets, matching summary or description', () => {
+  // Security L9: only a ticket the bot could have filed (label ai-discovered) is commented on, never a person's ticket.
+  it('scopes to the project, unresolved tickets labelled ai-discovered, matching summary or description', () => {
     expect(searchJql({ project: 'BCIN', tcId: 'TC85654' }))
-      .toBe('project = "BCIN" AND statusCategory != Done AND (summary ~ "\\"TC85654\\"" OR description ~ "\\"TC85654\\"")')
+      .toBe('project = "BCIN" AND statusCategory != Done AND labels = "ai-discovered" AND (summary ~ "\\"TC85654\\"" OR description ~ "\\"TC85654\\"")')
   })
 
   it('escapes quotes and backslashes', () => {
