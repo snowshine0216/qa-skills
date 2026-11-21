@@ -91,3 +91,15 @@ describe('cost.per-run divides by distinct stamped runs, not run rows', () => {
     expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ value: 6, successes: 1, runs: 1 })
   })
 })
+
+describe('legacy skill names in carried-forward session rows', () => {
+  const verifyCtx = { sources: new Map([...COST_SOURCES, ['jira', { status: 'ok' }]]), asOf: '2026-11-30' }
+  const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
+  const verify = { id: 'verify:BCIN-152', lane: 'verify', date: '2026-11-17', project: 'BCIN', view: null, job: null, model: null, source, facts: { label: 'pass', eligible: true }, corrections: [], verdictOverride: null }
+
+  it('a session row whose run says rtt-verify counts as verify spend, not another skill', () => {
+    const session = sessionRow('s1', [verify.id], { costUsd: 2, runs: run1('rtt-verify', 'rtt-verify/BCIN-152/20261117T0200Z-claude'), date: '2026-11-17' })
+    const result = METRIC_FUNCTIONS['cost.per-success:verify']([verify, session], verifyCtx)
+    expect(result).toMatchObject({ state: 'ok', value: 2, spendUsd: 2, sessions: 1 })
+  })
+})

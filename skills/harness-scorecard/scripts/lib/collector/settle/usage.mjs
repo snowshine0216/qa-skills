@@ -6,6 +6,7 @@
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
 import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
+import { currentSkill } from '../../readers/usage/stamps.mjs'
 
 const COVERED = 'reported'
 const TOKEN_STATUSES = ['reported', 'tokens-only']
@@ -48,7 +49,8 @@ const GROK_UNITS = Object.freeze({
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
 // A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
-// stamp that still says skill rtt-verify reaches here as defect-verify (readers/usage/stamps.mjs).
+// stamp that still says skill rtt-verify reaches here as defect-verify (readers/usage/stamps.mjs); a
+// session row stored before the rename still names rtt-verify, so runsOf maps it too.
 const VERIFY_SKILL = 'defect-verify'
 const verifyKeysOf = (runs) => new Set(runs.filter((r) => r.skill === VERIFY_SKILL).map((r) => r.runDir.split('/')[1]).filter(Boolean))
 const verifyUnits = (rows, runs) => {
@@ -73,8 +75,11 @@ const AREVIEW_UNITS = Object.freeze({
 const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UNITS, r.skill) && areviewRunIdOf(r.runDir))
   .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
 
+// A session's stamped runs with each skill under its current name.
+const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: currentSkill(r.skill) }))
+
 const matchedRowIds = (session, runRows, rows) => {
-  const runs = session.facts.runs ?? []
+  const runs = runsOf(session)
   const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
   const grokRuns = runs.filter(isGrokRun)
   const day = session.facts.reportDay ?? null
@@ -97,7 +102,7 @@ const featuresPaid = (rowIds, byId) => [...new Set(rowIds.flatMap((id) => (byId.
 // → the session rows, each with facts.attribution = { class, rowIds, features }
 const attributeSessions = (sessions, runRows, rows, byId = new Map(rows.map((r) => [r.id, r]))) => sessions.map((session) => {
   const rowIds = matchedRowIds(session, runRows, rows)
-  const attribution = { class: classOf(session.facts.runs ?? [], rowIds), rowIds, features: featuresPaid(rowIds, byId) }
+  const attribution = { class: classOf(runsOf(session), rowIds), rowIds, features: featuresPaid(rowIds, byId) }
   return { ...session, facts: { ...session.facts, attribution } }
 })
 

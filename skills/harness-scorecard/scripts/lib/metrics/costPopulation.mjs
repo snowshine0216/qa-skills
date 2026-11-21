@@ -3,6 +3,7 @@
 // `session-usage` rows, and the row filter. Spend is counted per SESSION, never per row.
 // Everything here is the per-skill view: a row's sessions are only those of this skill
 // (settle's facts.usage summarises every session on the row and is not read here).
+import { currentSkill } from '../readers/usage/stamps.mjs'
 import { RECEIPTS_SINCE } from './costSkills.mjs'
 
 const SPEND_CLASSES = ['single', 'shared-skill'] // §4.3: shared-cross-skill is never skill spend
@@ -23,15 +24,16 @@ const spends = (s) => SPEND_CLASSES.includes(s.facts.attribution.class)
 
 // A Review Bot day and a Test Bot day can touch the same pipeline rows, and a local fix-jobs run
 // can share a fix:grok row with a Fix Bot session: a session belongs to the skill whose run it
-// stamped. A session that names no run skill (old fixtures) is not excluded.
-const skillsOf = (session) => (session.facts.runs ?? []).map((r) => r.skill).filter(Boolean)
+// stamped. A session that names no run skill (old fixtures) is not excluded. A row stored before a
+// skill rename names the old skill; it is read as the current one.
+const skillsOf = (session) => (session.facts.runs ?? []).map((r) => r.skill).filter(Boolean).map(currentSkill)
 const otherSkill = (session, runSkill) => Boolean(runSkill) && skillsOf(session).length > 0 && !skillsOf(session).includes(runSkill)
 const ownSkill = (session, runSkill) => Boolean(runSkill) && skillsOf(session).includes(runSkill)
 
 // One stamped run = one (skill, run folder); a session that names no run is one run of its own.
 const runKeysOf = (session) => {
   const runs = session.facts.runs ?? []
-  return runs.length ? runs.map((r) => `${r.skill}\u0000${r.runDir}`) : [session.id]
+  return runs.length ? runs.map((r) => `${currentSkill(r.skill)}\u0000${r.runDir}`) : [session.id]
 }
 
 // Why a session with success units is (not) skill spend, checked in order. Only rows that are

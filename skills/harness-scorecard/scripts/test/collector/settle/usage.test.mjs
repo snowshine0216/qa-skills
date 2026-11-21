@@ -95,6 +95,21 @@ describe('attachUsage: which run rows can match', () => {
     }
   })
 
+  it('a carried-forward ledger row whose run still says skill rtt-verify settles to verify:<KEY>', () => {
+    const run = verifySession('s10', [{ skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-152/20261117T0200Z-claude' }])
+    const { byId } = settle([run, verify('BCIN-152'), verify('BCIN-15')])
+    expect(byId['session-usage:claude:s10'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['verify:BCIN-152'] })
+  })
+
+  it('a session with legacy rtt-verify and defect-verify runs is one skill, not shared-cross-skill', () => {
+    const run = verifySession('s11', [
+      { skill: 'rtt-verify', runDir: 'rtt-verify/BCIN-1/20261117T0200Z-claude' },
+      { skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/20261118T0200Z-claude' },
+    ])
+    const { byId } = settle([run, verify('BCIN-1'), verify('BCIN-2')])
+    expect(byId['session-usage:claude:s11'].facts.attribution).toMatchObject({ class: 'shared-skill', rowIds: ['verify:BCIN-1', 'verify:BCIN-2'] })
+  })
+
   it('a run row (kind run) is never a cost unit: the session pays for the findings only', () => {
     const runRow = row('run-finding:BCIN-3:r1:run', 'run-finding', 'qa-test-run', 'qa-test-run/BCIN-3/runs/r1/test-results.md', { facts: { kind: 'run' } })
     const { byId } = settle([sess('s1', ['qa-test-run/BCIN-3/runs/r1']), finding(1), runRow])

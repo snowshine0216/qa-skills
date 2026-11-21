@@ -25,8 +25,9 @@ const FOLDER_SKILLS = Object.freeze({
 })
 const STAMP_FOLDERS = Object.freeze([...new Set([...STAMP_SKILLS, ...Object.keys(FOLDER_SKILLS)])])
 // A skill name written before its rename → the current name, so every reader sees one skill per run.
-const RENAMED_SKILLS = Object.freeze({ 'rtt-verify': 'defect-verify' })
-const currentSkill = (skill) => RENAMED_SKILLS[skill] ?? skill
+// Exported for the ledger consumers: session rows stored before the rename keep the old name.
+export const RENAMED_SKILLS = Object.freeze({ 'rtt-verify': 'defect-verify' })
+export const currentSkill = (skill) => RENAMED_SKILLS[skill] ?? skill
 const skillsOfFolder = (folder) => FOLDER_SKILLS[folder] ?? [folder]
 const SCHEMA = 1
 const MAX_DEPTH = 6
