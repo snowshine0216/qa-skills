@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# defect-verify: Ready For Validation verify queue (list, apply).
+# defect-verify: Ready For Validation verify queue (list, apply) and run recording (start, step, end).
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -8,10 +8,19 @@ usage() {
 Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
 
   list    [--json]                                        Ready For Validation defects, oldest update first
-  apply   <KEY> --verdict pass|failed|blocked [--confirmed]
-          Print the plan (exit 4) or, with --confirmed, add the ai-verify label (pass also closes)
+  apply   <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]
+          Print the plan (exit 4) or, with --confirmed, add the ai-verify label (pass also closes).
+          With --run-dir and --confirmed, records an apply step in <RUN_DIR>/trace.jsonl
+  start   <KEY>                                           Create <MAIN>/output/defect-verify/<KEY>/<ts>-<runtime>/,
+                                                          stamp the start and print RUN_DIR=<path>
+  step    <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]
+          Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,
+          approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch
+  end     <RUN_DIR>                                       Stamp the end of the run
 
+<MAIN> is QA_SKILLS_MAIN_ROOT or the primary checkout, never a worktree or managed clone.
 Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed and not applied.
+Recording problems (stamp, trace) print a warning and never change the exit code.
 EOF
 }
 
@@ -22,7 +31,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply)
+  list | apply | start | step | end)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;
