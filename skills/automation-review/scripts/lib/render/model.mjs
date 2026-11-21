@@ -8,6 +8,7 @@ import { withIndicators } from '../actions/indicators.mjs'
 import { buildCards } from './cards.mjs'
 import { withLoginFilled } from './login.mjs'
 import { countJobs, summaryJobs } from './counts.mjs'
+import { spectreNotices } from './spectreNotices.mjs'
 import { notAssessedJobs } from './summaryTable.mjs'
 
 const distinct = (values) => [...new Set(values)].toSorted()
@@ -61,6 +62,7 @@ export const buildModel = (input) => {
     handNotices: input.handNotices ?? [],
     runFolder: input.runFolder ?? null,
     actionWarnings: input.actionInputs?.warnings ?? [],
+    spectreNotices: spectreNotices(run.gather?.spectre ?? []),
     children: run.gather?.children ?? [],
     cases,
     environment: environmentOf(cases),
