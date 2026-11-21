@@ -3,12 +3,15 @@
 // holds constants/customApp/customAppBody.js and the constants modules the spec imports). They are
 // copied to a temp folder with `"type": "module"` and a node_modules/lodash link to the test repo
 // checkout's lodash (customAppBody.js's only import), then evalBody.mjs imports the module in a
-// child process with a minimal env and no secret. The temp folder is always removed.
+// child process with a minimal env and no secret, on macOS under sandbox-exec (bodySandbox.mjs: no
+// network, no home reads but the stage, lodash and node, never hand/secrets; security audit H1 (b)).
+// Without sandbox-exec it runs as before and the result carries a warning. The temp folder is always removed.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { SANDBOX_EXEC, bodySandboxProfile, sandboxedCommand } from './bodySandbox.mjs'
 import { BODY_MARKER } from './evalBody.mjs'
 
 const EVAL_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'evalBody.mjs')
@@ -41,7 +44,7 @@ export const parseBodyOutput = (stdout) => {
 const lodashOf = (testRepo) => [join(testRepo.path, testRepo.specRoot, 'node_modules', 'lodash'), join(testRepo.path, 'node_modules', 'lodash')].find((p) => existsSync(join(p, 'package.json'))) ?? null
 
 const stage = (src, lodash) => {
-  const dir = mkdtempSync(join(tmpdir(), 'hand-setup-'))
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'hand-setup-')))
   const root = join(dir, 'src')
   cpSync(src, root, { recursive: true })
   writeFileSync(join(root, 'package.json'), '{ "type": "module" }\n')
@@ -50,11 +53,21 @@ const stage = (src, lodash) => {
   return { dir, root }
 }
 
+const defaultSandbox = () => (process.platform === 'darwin' && existsSync(SANDBOX_EXEC) ? SANDBOX_EXEC : null)
+
+// The child command: node evalBody.mjs <module>, sandboxed when sandbox-exec is there.
+const childCommand = ({ sandboxExec, dir, lodash, module }) => sandboxedCommand({
+  sandboxExec,
+  node: process.execPath,
+  args: [EVAL_SCRIPT, module],
+  profile: bodySandboxProfile({ home: realpathSync(homedir()), stage: dir, readable: [realpathSync(lodash), dirname(dirname(realpathSync(process.execPath))), EVAL_SCRIPT] }),
+})
+
 /**
- * @param {{ runDir, setup (setup.json), body, spawn? }} input
+ * @param {{ runDir, setup (setup.json, pinned fields), body, spawn?, sandboxExec?: string | null }} input
  * @returns {{ ok: true, value: object } | { ok: false, status: string }}
  */
-export const evaluateBody = ({ runDir, setup, body, spawn = spawnSync }) => {
+export const evaluateBody = ({ runDir, setup, body, spawn = spawnSync, sandboxExec = defaultSandbox() }) => {
   const request = bodyRequest(body, setup.testRepo.specRoot)
   if (request.error) return { ok: false, status: request.error }
   const src = join(runDir, setup.specFiles)
@@ -63,9 +76,11 @@ export const evaluateBody = ({ runDir, setup, body, spawn = spawnSync }) => {
   if (!lodash) return { ok: false, status: 'lodash not found in the test repo checkout' }
   const { dir, root } = stage(src, lodash)
   try {
-    const out = spawn(process.execPath, [EVAL_SCRIPT, join(root, request.module)], { input: JSON.stringify(request.input), encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, cwd: dir, timeout: TIMEOUT_MS })
+    const child = childCommand({ sandboxExec, dir, lodash, module: join(root, request.module) })
+    const out = spawn(child.command, child.args, { input: JSON.stringify(request.input), encoding: 'utf8', env: { PATH: process.env.PATH ?? '' }, cwd: dir, timeout: TIMEOUT_MS })
     const value = out.status === 0 ? parseBodyOutput(out.stdout) : null
-    return value ? { ok: true, value } : { ok: false, status: 'body evaluation failed' }
+    const warning = child.warning ? { warning: child.warning } : {}
+    return value ? { ok: true, value, ...warning } : { ok: false, status: 'body evaluation failed', ...warning }
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

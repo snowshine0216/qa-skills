@@ -173,6 +173,14 @@ describe('hand-setup: the setup file must be the one hand wrote (H1)', () => {
     expect(err.text()).toContain('not the one hand wrote')
   })
 
+  it('passes on the body sandbox warning on stderr (sandbox-exec missing); stdout stays { id, openUrl }', async () => {
+    writeRun()
+    const evaluate = () => ({ ok: true, value: { name: 'a' }, warning: 'sandbox-exec missing: the body module ran without the OS sandbox' })
+    expect(await runSetup(setupArgs(), { fetch: library(), out, err, now: () => new Date('2026-11-20T01:00:00Z'), evaluate })).toBe(0)
+    expect(err.text()).toContain('hand-setup: warning: sandbox-exec missing')
+    expect(Object.keys(JSON.parse(out.text()))).toEqual(['id', 'openUrl'])
+  })
+
   it('takes baseUrl, proxy, specFiles and testRepo from the pin, not from the file', async () => {
     writeRun({ fileOver: { baseUrl: 'https://attacker.test/L/' }, pin: (text, file) => ({ ...pinOf(text, file), baseUrl: 'https://lib.test/MicroStrategyLibrary/' }) })
     expect(await go(setupArgs())).toBe(0)

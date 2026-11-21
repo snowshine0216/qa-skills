@@ -307,6 +307,12 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
     pin, never from the file; `specFiles` must be `evidence/_spec/<sha8>`.
   - The created-app ids live in `hand/secrets/<slug>.ids.json` (0600), not `hand/<slug>/setup.ids.json`: `--cleanup` deletes
     only ids this check's setup created; a forged `hand/<slug>/setup.ids.json` is never read.
+  - On macOS the body child (`evalBody.mjs`, which imports web-dossier code) runs under `sandbox-exec`
+    (`lib/hand/setup/bodySandbox.mjs`, a minimal copy of the qa-wdio-fix-jobs sandbox rules): all network denied, reads in
+    the home folder denied except the staged copy, the lodash link target, the node install and `evalBody.mjs`;
+    `hand/secrets` anywhere and the home credential stores (`.ssh`, `.config/gh`, …) denied; writes only to the stage
+    and the standard devices. Without `sandbox-exec` it runs as before and hand-setup prints
+    `hand-setup: warning: sandbox-exec missing: …` on stderr.
   - Session B's `--disallowedTools` (in code, `sessionTools.mjs`) denies `Read` and `Edit` of `…/hand/secrets/**`, so the
     passwords, the pins and the ids are out of its file tools (its profile allows `Read` and `Edit(…/hand/**)`).
     hand-login.sh and hand-setup.sh read the folder themselves (Claude Code deny rules do not apply to a script's own

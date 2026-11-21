@@ -26,9 +26,10 @@ import { appendSetupLog, readSetupState, writeSetupState } from './log.mjs'
 import { recipeFor } from './recipes/index.mjs'
 import { libraryRest } from './rest.mjs'
 
-const runRecipe = async ({ recipe, step, files, account, rest, evaluate }) => {
+const runRecipe = async ({ recipe, step, files, account, rest, evaluate, err }) => {
   const state = await readSetupState(files.statePath)
   const prepared = await recipe.prepare({ step, setup: files.setup, runDir: files.runDir, evaluate, state })
+  if (prepared.warning) err.write(`hand-setup: warning: ${prepared.warning}\n`)
   if (!prepared.ok) return { ok: false, status: prepared.status }
   if (recipe.phase === 'cleanup' && prepared.input.ids.length === 0) return { ok: true, status: 'ok', deleted: 0 }
   const login = await rest.login(account)
@@ -60,7 +61,7 @@ export const runSetup = async (argv, { fetch = globalThis.fetch, out = process.s
     err.write('hand-setup: refused: unknown recipe\n')
     return 1
   }
-  const result = await runRecipe({ recipe, step, files, account, rest: libraryRest({ baseUrl: files.setup.baseUrl, fetch }), evaluate })
+  const result = await runRecipe({ recipe, step, files, account, rest: libraryRest({ baseUrl: files.setup.baseUrl, fetch }), evaluate, err })
   const status = plainStatus(result.status)
   await appendSetupLog(files.dir, { recipe: recipe.name, status, at, account: account.role })
   if (!result.ok) { err.write(`hand-setup: setup failed: ${status}\n`); return 3 }
