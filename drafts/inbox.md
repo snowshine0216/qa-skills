@@ -1915,6 +1915,17 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - User separately approved correcting conflicting older derived-element public registrations/titles/configuration to BCIN-152_01–13 so the selected BCIN-9416_01–13 cannot be silently skipped by duplicate-ID selection. Existing internal aliases stay compatible.
 - All mutable metadata objects still require original-report duplication first, owned copies before stored-definition edits, and exact-ID guarded cleanup of every disposable object. The accepted plan and execution evidence remain in output/qa-wdio-author/BCIN-9416/runs/20261028T041420Z-400844eb. These are run-scoped drafts, not permanent skill changes.
 
+## 2026-11-04 — BCIN-10482 API edge coverage requested by owner
+
+- Owner requested explicit API cases for dashboards/users with no public comments, dashboards containing only private discussions, removed or disabled users/topics, missing application IDs, and exact topic counts at 999, 1,000, and 1,001.
+- Owner requested privilege variants for inherited administrator access, both projects granted, no projects granted, one project granted with another denied, and GET/DELETE behavior when the owning project is unloaded.
+- Owner requested that omitted `applicationId` use the default application settings for moderation email, and that `GET /admin/topics` cover no parameters plus supported filter combinations.
+- Owner also requested verification of how the moderation endpoints are presented in Swagger/OpenAPI. Captured for BCIN-10482 plan revision; draft knowledge only.
+
+## 2026-11-19 — BCIN-6386 WDIO objects on u6btx (owner-supplied)
+
+- Owner supplied the BCIN-6386 automation objects on mci-u6btx-dev, project MicroStrategy Tutorial, folder BCIN-6386 (Public Objects/Reports, ID 5D078F27E34F3FA2F407DBAD10C111E5): RPT_BCIN6386_NoDeps 0DAA9C668B4921FB3172AC883B4CC147 and RPT_BCIN6386_Standard 028C001A4645A59FE710A4B317CBFB74. The automation user is `app`. Run: output/qa-wdio-author/BCIN-6386/runs/20261119T014955Z-3841e9d0. Draft knowledge only.
+
 ## 2026-11-21 — Release branches and devops build snapshots (build-inclusion #1242, operator draft)
 
 - Owner: envs do not all run `m2021`; release branches such as `m2612` exist, so nothing should default to `m2021` when the env's image tags (`m2612-.-…`) name the branch.
