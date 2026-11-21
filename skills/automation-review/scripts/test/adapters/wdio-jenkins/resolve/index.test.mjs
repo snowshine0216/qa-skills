@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { programOf, resolveSpecFields } from '../../../../lib/adapters/wdio-jenkins/resolve/index.mjs'
-import { CUSTOMAPP_DIR, SHA8, SPECS, SPEC_ROOT, fixtureFiles, fixtureSpecSources, spec } from './fixtureSources.mjs'
+import { CUSTOMAPP_DIR, LIBRARY_DIR, SHA8, SPECS, SPEC_ROOT, fixtureFiles, fixtureSpecSources, spec } from './fixtureSources.mjs'
 
 const BASE = 'https://lib.example/MicroStrategyLibrary/'
 const ENV = Object.freeze({
@@ -44,13 +44,17 @@ describe('resolveSpecFields', () => {
     expect(out.openUrl).toEqual({ value: `${BASE}app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3BD964B01F4D3233EA24C095FC4B4EB1/edit`, source: 'derived:baseUrl,project.guid,object.guid' })
   })
 
+  // F1h: TC56739's customCredentials('_new') login now resolves; a helper with two returns still cannot be followed.
+  const LIBRARY = fixtureSpecSources(fixtureFiles(LIBRARY_DIR))
+  const runtimeLogin = (extra = {}) => fieldsOf('tests/wdio/specs/regression/library/Synthetic_credentials.spec.js', 'TC23913_97', { program: programOf(LIBRARY, SPEC_ROOT), specSources: LIBRARY, ...extra })
+
   it('a login the resolver cannot follow keeps the console CI password', () => {
-    expect(fieldsOf(SPECS.reset, 'TC56739').password).toBe(ENV.password)
+    expect(runtimeLogin().password).toBe(ENV.password)
   })
 
   it('that CI-password fallback says so in its source', () => {
     const env = { ...ENV, password: resolved('ci-pw', 'console:L349', { secret: true }) }
-    expect(fieldsOf(SPECS.reset, 'TC56739', { env }).password).toEqual({ value: 'ci-pw', source: 'derived:account.ciPassword', secret: true })
+    expect(runtimeLogin({ env }).password).toEqual({ value: 'ci-pw', source: 'derived:account.ciPassword', secret: true })
   })
 
   it('no helper call: object, project and open URL stay unresolved, the candidate named', () => {

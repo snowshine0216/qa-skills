@@ -18,3 +18,10 @@ concatenation), `CustomApp_perBuild.spec.js` (ids as members of a spec-level `co
 `constants/customApp/info.js` and `customAppBody.js` (`getCustomAppBody`). Trimmed to the parts
 the tests need, same sanitizing rules: passwords `***`, the default e-mail address replaced.
 `TC82385_99` in `CustomApp_perBuild.spec.js` is synthetic (an id computed at runtime).
+
+`m2021-library/` (F1h, 2026-11-21) holds library shapes from web-dossier `m2021` at commit `7a3df0ed`, copied
+from a live run's saved `evidence/_spec/7a3df0ed/`: `MainPage.spec.js` (TC23913, login with
+`{ ...customCredentials('_home') }.credentials`), `Reset.spec.js` (TC84221, an it block that runs a local
+function through `runWithCleanState(state, runTC84221)`) and `constants/index.js` (`customCredentials`).
+Trimmed, passwords `***`. Synthetic: `TC23913_98` (an inline body passed to a wrapper),
+`Synthetic_credentials.spec.js` (a given password; a helper with two returns) and `branchyCredentials`.

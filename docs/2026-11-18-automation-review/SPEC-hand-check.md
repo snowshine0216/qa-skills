@@ -330,6 +330,34 @@ uses the values exactly and never guesses one the task does not give. Live (2026
 `consts.testedDossier.name` = "1.Dossier with multi-layer links" (two agents had guessed "Dossier-CustomApp-Test"),
 TC90192_04 `consts.financialAnalysisDossier.name` = "Financial Analysis".
 
+### Clarified in F1h (2026-11-21): credentials helpers and delegated it bodies
+
+Two resolver gaps found in the 2026-11-20 runs, closed with their general shape (web-dossier m2021 at `7a3df0ed`):
+
+- **Account from a credentials helper** (TC23913 `BLOCKED (unresolved account)`; the same shape in TC84217_01/02,
+  TC81427, TC70842, TC72230, TC72236): `MainPage.spec.js` logs in with `{ ...customCredentials('_home') }.credentials`,
+  and `constants/index.js` defines `customCredentials = (customSuffix, pwd) => { try { return { credentials: { username:
+  \`${browsers.params.credentials.username}${customSuffix}\`, password: pwd ? pwd : '…' } } } catch … }`. The static
+  evaluator now calls a function value of the saved sources when its body is one returned expression (an expression body,
+  `return …`, or `try { return … } catch …`), with the parameters bound to the call's literal arguments (missing →
+  `undefined` or the default); it decides `c ? a : b` / `||` / `&&` / `??` on a constant, joins template literals of
+  constants, and knows `browsers.params.credentials` (`.username`, `.password`) as the CI login: a template joining the
+  CI user resolves once the console names it (`tester_auto` + `_home` → `tester_auto_home`, sourced at the template
+  line), a CI password stays the console's CI password. A function with any other statement (a second return, an
+  assignment, a local) stays `… is computed at runtime`.
+- **Delegated it body** (TC84221 under ColorThemeDark / ColorThemeRed / Reset: actions were only
+  `runWithCleanState(dossier3CleanState, runTC84221)`, no expected, no object; same shape TC84218, TC83617): when the
+  it body is one statement calling a plain function, the body of the function it runs (a local function it calls, or the
+  local or inline functions it passes) is the effective body: actions, expected, the object candidate and the step values
+  come from it (`libraryPage.openDossier(dossier3.name)` … with `dossier3.name = "Dossier sanity_General"`). A body of
+  several statements keeps its helper calls as written.
+- **Known remaining gap (by design, not closed):** these TCs open the dossier by name from the Library home
+  (`openDossier(dossier3.name)`, `openDossierInfoWindow(dossier.name)`), not by an open helper, so their project / object
+  stay a named candidate ("not confirmed as the opened object") and the open URL stays unresolved. The check is
+  dispatched with that warning and starts at the Library home; the Actions and step values reach the dossier the way the
+  script does. Confirming a by-name open as the object (and a Library-home open URL) would change the candidate rule
+  and is left to the owner.
+
 ### Evidence on disk
 
 Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/secrets/` is deleted):

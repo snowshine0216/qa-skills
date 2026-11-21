@@ -15,19 +15,33 @@ const firstLogin = (ctx) => {
   return sites.map((s) => ({ call: collect(s.body, isLoginCall)[0], scope: s.scope })).find((s) => s.call) ?? null
 }
 
-const stringField = (program, val, expr, opts) => {
+// A template joining the CI user (`${browsers.params.credentials.username}_home`, F1h): resolved
+// at the template's line once the console names the CI user.
+const ciTemplateField = (program, val, expr, ciUser) => {
+  if (!isResolved(ciUser)) return unresolved(`need the CI user for ${expr}: ${ciUser?.unresolved ?? 'not in the console'}`)
+  const value = val.pieces.map((p) => (p.ci ? ciUser.value : p.text)).join('')
+  return resolved(value, `spec:${val.module}@${program.sha8}:L${val.line}`)
+}
+
+const stringField = (program, val, expr, opts, ciUser) => {
   if (val.kind === 'lit' && typeof val.value === 'string') return resolved(val.value, sourceOf(program, val), opts)
+  if (val.kind === 'ciTemplate' && !opts?.secret) return ciTemplateField(program, val, expr, ciUser)
+  if (val.kind === 'ci' && val.field === 'username' && !opts?.secret) return ciAccount(ciUser).user
   if (val.kind === 'unknown') return unresolved(`need ${expr} (${val.reason})`, opts)
   return unresolved(`need ${expr}: not a string constant`, opts)
 }
 
-const credentialsOf = (program, scope, val, expr) => {
+// The CI password stands in when a credentials object takes it from the CI login (null = console's CI password).
+const passwordField = (program, val, expr) => (val.kind === 'ci' ? null : stringField(program, val, expr, { secret: true }))
+
+const credentialsOf = (program, scope, val, expr, ciUser) => {
+  if (val.kind === 'ci' && val.field === 'credentials') return ciAccount(ciUser)
   const user = memberValue(program, scope, val, 'username')
   if (user.kind !== 'unknown' || !user.missing) {
-    return { user: stringField(program, user, `${expr}.username`), password: stringField(program, memberValue(program, scope, val, 'password'), `${expr}.password`, { secret: true }) }
+    return { user: stringField(program, user, `${expr}.username`, undefined, ciUser), password: passwordField(program, memberValue(program, scope, val, 'password'), `${expr}.password`) }
   }
   const nested = memberValue(program, scope, val, 'credentials')
-  if (nested.kind === 'obj') return credentialsOf(program, scope, nested, `${expr}.credentials`)
+  if (nested.kind === 'obj' || nested.kind === 'ci') return credentialsOf(program, scope, nested, `${expr}.credentials`, ciUser)
   return { user: unresolved(`need ${expr}: no username or credentials property`), password: null }
 }
 
@@ -45,7 +59,7 @@ export const resolveCredentials = ({ program, scope, node, ciUser, role }) => {
   const expr = node ? exprText(program, scope, node) : ''
   if (expr === CI_CREDENTIALS) return ciAccount(ciUser)
   const val = evaluate(program, scope, node)
-  if (val.kind === 'obj') return credentialsOf(program, scope, val, expr)
+  if (val.kind === 'obj' || val.kind === 'ci') return credentialsOf(program, scope, val, expr, ciUser)
   if (val.kind === 'unknown') return { user: unresolved(`need ${expr} (${role}): ${val.reason}`), password: null }
   return { user: unresolved(`need ${expr} (${role}): not a credentials constant`), password: null }
 }
