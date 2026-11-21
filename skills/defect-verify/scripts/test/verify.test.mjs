@@ -256,6 +256,11 @@ describe('run.sh', () => {
     for (const verb of [/start\s+<KEY>/, /step\s+<RUN_DIR>/, /end\s+<RUN_DIR>/, /report\s+<RUN_DIR> \[--json\]/, /--run-dir/]) expect(r.stdout).toMatch(verb)
   }, 70000)
 
+  it('--help documents exit 2 for a migrate conflict or copy error', () => {
+    const r = runSh(['--help'])
+    expect(r.stdout).toMatch(/Exit: 0 ok, 1 usage\/config, 2 migrate conflict or copy error, 3 Jira failure/)
+  }, 70000)
+
   it('report is wired through to verify.mjs', () => {
     const r = runSh(['report', join(tmp, 'not-a-run')], { env })
     expect(r.status).toBe(1)

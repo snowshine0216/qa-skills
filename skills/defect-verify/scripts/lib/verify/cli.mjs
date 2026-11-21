@@ -23,7 +23,7 @@ export const USAGE = [
   '                                                   and the session log; print the markdown (or the JSON)',
   '  migrate [--apply]                                One-off: move today\'s verify output and output/rtt-verify into',
   '                                                   <main>/output/defect-verify/ (dry-run unless --apply; exit 2 on conflict)',
-  'Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed, not applied.',
+  'Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, 3 Jira failure, 4 plan printed, not applied.',
   'Recording problems (stamp, trace, cost report) print a warning on stderr and never change the exit code.',
 ].join('\n')
 

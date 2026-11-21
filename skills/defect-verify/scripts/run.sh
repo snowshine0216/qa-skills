@@ -22,12 +22,12 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
                                                           trace.jsonl and the session log; print the markdown (or JSON)
 
   migrate [--apply]                                       One-off: move today's verify output and output/rtt-verify
-                                                          into <MAIN>/output/defect-verify/ (dry-run unless --apply)
+                                                          into <MAIN>/output/defect-verify/ (dry-run unless --apply; exit 2 on conflict)
 
 <MAIN> is QA_SKILLS_MAIN_ROOT or the primary checkout, never a worktree or managed clone.
 Claude Code session logs are read from CLAUDE_PROJECTS_DIR (default ~/.claude/projects);
 other runtimes report tokens and cost as not measured.
-Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed and not applied.
+Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, 3 Jira failure, 4 plan printed and not applied.
 Recording problems (stamp, trace, cost report) print a warning and never change the exit code.
 EOF
 }

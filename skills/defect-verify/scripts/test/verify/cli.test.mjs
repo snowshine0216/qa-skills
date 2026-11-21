@@ -268,6 +268,10 @@ describe('runVerify usage', () => {
     expect(res.code).toBe(1)
     expect(res.stderr).toMatch(/^start failed: invalid now/)
   })
+  it('the usage text documents exit 2 for a migrate conflict or copy error', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toMatch(/Exit: 0 ok, 1 usage\/config, 2 migrate conflict or copy error, 3 Jira failure/)
+  })
   it('routes report to the report verb', async () => {
     const res = await runVerify(['report', '/tmp/not-a-run'], deps())
     expect(res.code).toBe(1)
