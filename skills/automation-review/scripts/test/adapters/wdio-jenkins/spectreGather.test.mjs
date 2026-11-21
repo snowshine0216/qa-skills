@@ -87,6 +87,14 @@ describe('gatherSpectre', () => {
     ])
   })
 
+  it('a run page Spectre no longer keeps (HTTP 404) → the reason says the run is gone, not a raw curl error', async () => {
+    const gone = Object.assign(new Error('spectre fetch failed (exit 22): curl: (22) The requested URL returned error: 404'), { status: 404 })
+    const spectre = { ...fakeSpectre({}), fetchPage: async () => { throw gone } }
+    const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)
+    const reason = 'Spectre run 4975 is gone (HTTP 404): Spectre keeps only the newest runs of a suite, so its images can no longer be fetched'
+    expect(out.spectre.map((s) => [s.page, s.images, s.reason])).toEqual([[null, [], reason], [null, [], reason]])
+  })
+
   it('a rejected download keeps the other images and names the failed role', async () => {
     const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') }, { failRole: 'diff' })
     const [out] = await gatherSpectre([raw(fixture('reset-72.console.txt'))], { spectre, fs: createFsIo() }, runDir(), RUN_ID)

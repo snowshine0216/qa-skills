@@ -48,7 +48,7 @@ const createPageReader = (io, runDir) => {
       await io.fs.writeText(join(runDir, path), html)
       return { html, path, sha256: sha256(html) }
     } catch (error) {
-      return { error: error.message }
+      return { error: error.message, status: error.status ?? null }
     }
   }
   return (runUrl, runId) => {
@@ -85,9 +85,15 @@ const shotRecord = (shot, page, images, reason, unconverted = []) => ({
   testId: shot.testId, line: shot.line, page, images, reason, unconverted,
 })
 
+// Spectre keeps only the newest runs of a suite: a run page that answers 404 was purged (a
+// second run of the day can find the first run's pages gone). Say so instead of the curl text.
+export const pageReason = (page, runId) => (page.status === 404
+  ? `Spectre run ${runId} is gone (HTTP 404): Spectre keeps only the newest runs of a suite, so its images can no longer be fetched`
+  : `Spectre run page not read (${page.error})`)
+
 const fetchShot = async (io, runDir, readPage, shot) => {
   const page = await readPage(shot.runUrl, shot.runId)
-  if (page.error) return shotRecord(shot, null, [], `Spectre run page not read (${page.error})`)
+  if (page.error) return shotRecord(shot, null, [], pageReason(page, shot.runId))
   const pageRef = { path: page.path, sha256: page.sha256 }
   const found = shotUrls(page.html, shot.runUrl, shot.testId)
   if (!found.ok) return shotRecord(shot, pageRef, [], found.reason)
