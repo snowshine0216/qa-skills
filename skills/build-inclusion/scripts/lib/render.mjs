@@ -4,7 +4,11 @@ const short = (sha) => String(sha ?? '').slice(0, 8)
 
 function evidenceText(e) {
   if (e.files) return e.files.map((f) => `${f.path} ${f.verdict}`).join(', ')
+  if (e.pinnedVersion) {
+    return `${e.pinnedArtifact} ${e.pinnedVersion} pinned by web-dossier ${short(e.webDossierCommit)} since ${e.pinBumpAt}; PR merged ${e.mergedAt}`
+  }
   const compare = `(compare ${e.compareStatus})`
+  if (e.snapshot) return `${e.image} ${e.tag} (first in container ${e.imageBuiltAt}) snapshot ${e.snapshot} ${compare}`
   if (e.app) return `app ${e.appVersion} commit ${short(e.deployed)} ${compare}`
   if (e.rreVersion) return `RRE ${e.rreVersion} via web-dossier ${short(e.webDossierCommit)} ${compare}`
   if (e.image) return `${e.image} ${e.tag} commit ${short(e.deployed)} ${compare}`
@@ -19,7 +23,7 @@ function detail(record) {
 
 function latestDetail(latest) {
   const e = latest.evidence ?? {}
-  if (latest.error || latest.reason || e.deployed || e.files) return detail(latest)
+  if (latest.error || latest.reason || e.deployed || e.files || e.pinnedVersion) return detail(latest)
   return `${e.tag ?? e.app ?? ''}${latest.sameBuild ? ' (same build as the target)' : ''}`
 }
 

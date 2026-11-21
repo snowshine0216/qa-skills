@@ -31,6 +31,23 @@ describe('renderCheckText', () => {
     expect(text).toContain('    latest: included  t480')
     expect(text).toContain('mstr-kiai/mojojs#10752  fingerprint  unknown  error: curl failed')
   })
+  it('describes snapshot and pin evidence', () => {
+    const text2 = renderCheckText({
+      ...RESULT,
+      prs: [
+        {
+          repo: 'mstr-kiai/binsource', number: 1402, method: 'sha', verdict: 'included', action: 'VERIFY',
+          evidence: { image: 'iserver', tag: 't680', imageBuiltAt: '11.6.1200.0146', snapshot: '11.6.1200.0146_installation_start', deployed: '11.6.1200.0146_installation_start', compareStatus: 'ahead' },
+        },
+        {
+          repo: 'mstr-kiai/admin-rest', number: 11784, method: 'pin', verdict: 'included', action: 'VERIFY',
+          evidence: { image: 'web-dossier', tag: 't878', webDossierCommit: 'd502d61aab05', pinnedArtifact: 'admin-rest', pinnedVersion: '11.6.1200.00457', pinBumpAt: '2026-11-20T15:18:29Z', mergedAt: '2026-11-19T10:37:30Z' },
+        },
+      ],
+    })
+    expect(text2).toContain('mstr-kiai/binsource#1402  sha  included  iserver t680 (first in container 11.6.1200.0146) snapshot 11.6.1200.0146_installation_start (compare ahead)')
+    expect(text2).toContain('mstr-kiai/admin-rest#11784  pin  included  admin-rest 11.6.1200.00457 pinned by web-dossier d502d61a since 2026-11-20T15:18:29Z; PR merged 2026-11-19T10:37:30Z')
+  })
   it('names the branch and prints a PR warning when present', () => {
     const withBranch = renderCheckText({
       ...RESULT,

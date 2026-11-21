@@ -1,0 +1,96 @@
+// admin-rest route: admin-rest reaches an env inside the Library REST jar of
+// the web-dossier image, as the Nexus build web-dossier pins in
+// artifacts_info.json. A Jenkins monitor bumps the pin ("admin-rest: from A to
+// B"), about hourly. No GitHub source maps a build number to a commit, so the
+// verdict rests on time: the pinned build was made from the branch head before
+// the bump reached web-dossier.
+//   merged after the bump              -> not-included (certain)
+//   merged >= PIN_MARGIN_HOURS before  -> included (the newest build at bump time)
+//   in between                         -> unknown
+import { branchFromTag } from './images.mjs'
+import { unknown, componentFor } from './evidence.mjs'
+
+export const PIN_MARGIN_HOURS = 6
+export const PIN_FILE = 'artifacts_info.json'
+const WEB_DOSSIER_REPO = 'mstr-kiai/web-dossier'
+const HISTORY_PAGES = 3
+const PAGE_SIZE = 100
+const EXACT = /^\d+(?:\.\d+)+$/
+const HOUR_MS = 3_600_000
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+
+function parseJson(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+export function pinnedVersion(text, artifact) {
+  const info = parseJson(text)
+  if (!info) return { error: `${PIN_FILE} is not valid JSON` }
+  const version = info.dependencies?.[artifact]?.nexus_info?.version
+  if (!version) return { error: `${PIN_FILE} pins no ${artifact} version` }
+  return EXACT.test(version) ? { version } : { error: `${artifact} pin "${version}" is not an exact version` }
+}
+
+// Commits come newest first; the first match is the bump that is still in force.
+export function findPinBump(commits, artifact, version) {
+  const bump = new RegExp(`${escapeRegExp(artifact)}: from \\S+ to ${escapeRegExp(version)}(?![\\d.])`)
+  return commits.find((c) => bump.test(c.message ?? '')) ?? null
+}
+
+export function pinVerdict({ mergedAt, bumpAt, marginHours = PIN_MARGIN_HOURS }) {
+  const lead = (Date.parse(bumpAt) - Date.parse(mergedAt)) / HOUR_MS
+  if (Number.isNaN(lead)) return { verdict: 'unknown', reason: 'merge time or pin bump time unavailable' }
+  if (lead < 0) return { verdict: 'not-included' }
+  if (lead >= marginHours) return { verdict: 'included' }
+  return {
+    verdict: 'unknown',
+    reason: `merged ${lead.toFixed(1)} h before the pinned build reached web-dossier (margin ${marginHours} h); the build may predate the merge`,
+  }
+}
+
+// Pages run newest first, so the first page with a match holds the bump in
+// force; a short page is the end of the history.
+function findBump(github, commit, artifact, version) {
+  for (let page = 1; page <= HISTORY_PAGES; page += 1) {
+    const commits = github.fileCommits(WEB_DOSSIER_REPO, PIN_FILE, commit, page)
+    const bump = findPinBump(commits, artifact, version)
+    if (bump || commits.length < PAGE_SIZE) return bump
+  }
+  return null
+}
+
+function branchProblem(merge, tag, artifact) {
+  const pinned = branchFromTag(tag)
+  if (!merge.baseRef || !pinned || merge.baseRef === pinned) return null
+  return `PR merged into ${merge.baseRef}; web-dossier ${tag} pins ${pinned} builds of ${artifact}`
+}
+
+export async function evaluatePin({ route, merge, target, deps }) {
+  const found = await componentFor(route.image, route.gitRepo, target)
+  if (found.reason) return unknown('pin', found.reason)
+  const problem = branchProblem(merge, found.evidence.tag, route.artifact)
+  if (problem) return unknown('pin', problem)
+  const pin = pinnedVersion(deps.github.fileAtRef(WEB_DOSSIER_REPO, PIN_FILE, found.commit), route.artifact)
+  if (pin.error) return unknown('pin', pin.error)
+  const bump = findBump(deps.github, found.commit, route.artifact, pin.version)
+  if (!bump) {
+    return unknown('pin', `no web-dossier commit in the last ${HISTORY_PAGES * PAGE_SIZE} changes to ${PIN_FILE} bumps ${route.artifact} to ${pin.version}`)
+  }
+  const { verdict, reason } = pinVerdict({ mergedAt: merge.mergedAt, bumpAt: bump.date })
+  const evidence = {
+    ...found.evidence,
+    webDossierCommit: found.commit,
+    pinnedArtifact: route.artifact,
+    pinnedVersion: pin.version,
+    pinBumpCommit: bump.sha,
+    pinBumpAt: bump.date,
+    mergedAt: merge.mergedAt,
+    marginHours: PIN_MARGIN_HOURS,
+  }
+  return { method: 'pin', verdict, evidence, ...(reason ? { reason } : {}) }
+}
