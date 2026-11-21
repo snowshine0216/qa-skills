@@ -10,12 +10,14 @@ import { evaluate } from './evaluate.mjs'
 import { learnUrlShape } from './openUrl.mjs'
 
 const BY_NAME = /Dossier/
-const NAVIGATES = /url|ById$/i
+// Going to a page: browser.url(x), openUrl(x), navigateTo(x), …WithUrl(x), …ByUrl(x), …ById(x).
+// Reading the URL (currentURL(), getUrl()) is not a navigation.
+const NAVIGATES = /^(url|openUrl|navigateTo)$|WithUrl$|ByUrl$|ById$/i
 
 const methodOf = (call) => (call.callee.type === 'Identifier' ? call.callee.name : propName(call.callee) ?? '')
 const callsIn = (body) => collect(body, (n) => n.type === 'CallExpression')
 
-// A call that goes to a page by URL: browser.url, switchToNewWindowWithUrl, …ByUrl, …ById, or a learned open helper.
+// A call that goes to a page by URL (NAVIGATES) or a learned open helper.
 const navigates = (program) => (call) => {
   const method = methodOf(call)
   return NAVIGATES.test(method) || learnUrlShape(program, method) !== null

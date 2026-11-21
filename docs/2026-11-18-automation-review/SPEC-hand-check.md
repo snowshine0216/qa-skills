@@ -366,8 +366,9 @@ Two resolver gaps found in the 2026-11-20 runs, closed with their general shape 
   come from it (`libraryPage.openDossier(dossier3.name)` … with `dossier3.name = "Dossier sanity_General"`). A body of
   several statements keeps its helper calls as written.
 - **Open by name from the Library home (coordinator decision 3):** when the script's only way into the object is
-  opening it by name from the Library home (no open helper call, no URL navigation — `browser.url`, `…WithUrl`,
-  `…ByUrl`, `…ById` or a learned open helper — in the it block or its before hooks, and a
+  opening it by name from the Library home (no open helper call, no URL navigation — `browser.url`, `openUrl`,
+  `navigateTo`, `…WithUrl`, `…ByUrl`, `…ById` or a learned open helper; reading the URL with `currentURL()` /
+  `getUrl()` is not one — in the it block or its before hooks, and a
   `libraryPage.<…Dossier…>(<name>)` call whose name is a string constant), the case gets the script's own navigation as
   its open path: `openUrl` = `<baseUrl>app` (LibraryPage builds the home route as `${baseUrl}/app`), sourced
   `library-home (script opens "<name>" by name)` (a new Field source; the Case contract accepts it only as

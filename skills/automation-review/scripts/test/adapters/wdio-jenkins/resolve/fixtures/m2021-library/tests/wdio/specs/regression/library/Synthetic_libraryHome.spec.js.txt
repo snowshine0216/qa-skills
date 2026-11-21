@@ -31,6 +31,12 @@ describe('Library home open paths', () => {
     it('[TC70001_04] a literal name', async () => {
         await libraryPage.openDossierInfoWindow('Dossier Literal');
     });
+
+    it('[TC70001_06] reading the URL is not a navigation', async () => {
+        await libraryPage.openDossierContextMenu(dossier.name);
+        await since('url is #{actual}').expect(await libraryPage.currentURL()).toContain('app');
+        await since('url is #{actual}').expect(await browser.getUrl()).toContain('app');
+    });
 });
 
 describe('Library home behind a hook that opens a URL', () => {

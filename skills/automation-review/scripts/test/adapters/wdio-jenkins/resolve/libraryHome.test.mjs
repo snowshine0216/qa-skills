@@ -37,6 +37,10 @@ describe('resolveSpecFields: Library home open by name (decision 3)', () => {
     expect(fieldsOf(SYNTH, 'TC70001_04').openUrl).toEqual(home('Dossier Literal'))
   })
 
+  it('reading the current URL (currentURL, getUrl) is not a navigation (live BCIN-8733_05 shape)', () => {
+    expect(fieldsOf(SYNTH, 'TC70001_06').openUrl).toEqual(home('Dossier General'))
+  })
+
   it.each([
     ['TC70001_01', 'a URL navigation in the it block'],
     ['TC70001_02', 'no object opened by name'],
