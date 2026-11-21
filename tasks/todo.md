@@ -88,7 +88,8 @@ Record the proof (commands + results) under each task when it's done.
   - Acceptance: the planner covers the SPEC table (today's 7 qa-runs folders + worktree jira-bot receipts → `<KEY>/<ts>-claude/`, `tc-*.png` → `screenshots/`; MAIN `rtt-verify/<KEY>/<run>` → `defect-verify/<KEY>/<run>`); the executor copies, checks sha256, removes the source, and removes empty `rtt-verify` roots; identical destination → skip; a differing one → conflict, nothing changed; manifest written; dry-run default
   - Verify: temp-dir integration tests (dry-run writes nothing; apply then apply again = all skipped; a conflict leaves both sides byte-identical)
 - [ ] **T15 Real migration** (ask first): dry-run output saved to `tasks/evidence/t15-dry-run.txt` and shown to the owner → `--apply` (timing per Q-A) → second run all skipped → `listVerifyRuns` with the new code equals the T0 baseline apart from the folder prefix
-- [ ] **T16 End to end**: `run.sh list`; `run.sh apply <real KEY> --verdict pass` → exit 4, the plan names the transition from Jira; `npm test` full; review + simplify pass
+- [x] **T16 End to end**: `run.sh list`; `run.sh apply <real KEY> --verdict pass` → exit 4, the plan names the transition from Jira; `npm test` full; review + simplify pass
+  - Proof: run.sh list → real queue (BCVE-11808); apply BCVE-11757 --verdict pass → exit 4, "close: jira issue move BCVE-11757 Resolve (transition 31: Resolve -> Done)", nothing written; full vitest 19135 passed / 6 failed (all fix-confirmation installed tests: INSTALLED_SOURCE_ESCAPE because this worktree's node_modules symlinks to the main checkout; branch has 0 lines in skills/fix-confirmation); bats + cleanup-strays passed; reviewer: no blockers, 6 findings fixed (75ccc5f2c..3e007532e).
 
 ## Checkpoint: Complete
 - [ ] SPEC success criteria 1–7 with evidence · [ ] review findings resolved
