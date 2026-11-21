@@ -298,6 +298,15 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   (`setupAccount`, 0600, deleted after hand-resume), never into setup.json, the manifest, packets, run.json, HAND-REPORT
   or logs. hand-setup logs in with it when present, else with the case's account (also when the credentials argument is
   unresolvable), and `setup.log.json` entries name which as a role word only: `account: "setup account" | "case account"`.
+- **Security audit H1 (2026-11-21)**: `hand/<slug>/setup.json` sits in the hand agent's writable area (session B's
+  `Edit(…/hand/**)`, the agent's Write), so hand-setup trusts nothing in it that `hand` did not pin:
+  - `hand` writes the file's exact bytes and records, in the 0600 secrets file, `setupFile { sha256, baseUrl, proxy,
+    specFiles, testRepo }` (`setupFile.mjs` `setupPin`). hand-setup checks the sha256 of the file it is given against that
+    pin before anything else: any other bytes, or no pin (a run written before H1), is refused (exit 1, `the setup file is
+    not the one hand wrote`, nothing sent, no body evaluated). `baseUrl`, `proxy`, `specFiles` and `testRepo` come from the
+    pin, never from the file; `specFiles` must be `evidence/_spec/<sha8>`.
+  - The created-app ids live in `hand/secrets/<slug>.ids.json` (0600), not `hand/<slug>/setup.ids.json`: `--cleanup` deletes
+    only ids this check's setup created; a forged `hand/<slug>/setup.ids.json` is never read.
 
 ### Evidence on disk
 

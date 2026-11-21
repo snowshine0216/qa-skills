@@ -33,6 +33,9 @@ describe('setupFileErrors', () => {
     ['a non-http base URL', { ...FILE, baseUrl: 'file:///etc' }],
     ['a socks proxy', { ...FILE, proxy: 'socks5://p:1' }],
     ['spec files outside the run', { ...FILE, specFiles: '../x' }],
+    // Security audit H1 (b): only the saved spec sources, never a folder the agent can write.
+    ['spec files in the hand folder', { ...FILE, specFiles: 'hand/c1/x' }],
+    ['spec files not a saved sha8 folder', { ...FILE, specFiles: 'evidence/_spec/7c8d9e0f/../../hand' }],
     ['malformed steps', { ...FILE, setup: [{ recipe: 'x' }] }],
     ['another kind', { ...FILE, kind: 'Other' }],
   ])('refuses %s', (_, file) => {

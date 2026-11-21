@@ -1,5 +1,6 @@
 // hand hardening (Checkpoint D): the secrets never outlive a failed `hand`.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
@@ -62,6 +63,21 @@ describe('hand: the script\'s REST setup (SPEC-hand-check F1 shape (b))', () => 
     const request = readJson(t.manifestPath).requests.find((r) => r.caseId === PROD)
     expect(request.setup).toBe(`hand/${PROD_SLUG}/setup.json`)
     expect(request.dispatch.args.task).toContain('hand-setup.sh')
+  })
+
+  // Security audit H1: the setup file sits in the agent's writable hand/ folder; its sha256 and the fields
+  // hand-setup trusts are pinned in the 0600 secrets file when `hand` writes it.
+  it('pins the setup file in the secrets file: the sha256 of its bytes and the trusted fields', async () => {
+    const packetFile = join(t.dir, 'handoff', 'qa-test', `${PROD_SLUG}.json`)
+    writeFileSync(packetFile, JSON.stringify({ ...readJson(packetFile), setup: SETUP }))
+    t.editCase(PROD, (k) => ({ ...k, openUrl: { unresolved: 'need object.guid' } }))
+    await t.hand()
+    const text = readText(join(t.dir, 'hand', PROD_SLUG, 'setup.json'))
+    const file = JSON.parse(text)
+    expect(readJson(join(t.secretsDir, `${PROD_SLUG}.json`)).setupFile).toEqual({
+      sha256: createHash('sha256').update(text).digest('hex'),
+      baseUrl: file.baseUrl, proxy: file.proxy, specFiles: file.specFiles, testRepo: file.testRepo,
+    })
   })
 
   // F1d: the account the script passes to its setup call reaches the secrets file and nowhere else.
