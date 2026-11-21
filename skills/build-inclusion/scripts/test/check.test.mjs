@@ -84,6 +84,26 @@ describe('runCheck', () => {
     expect(result.hint).not.toContain('--allow-upgrade')
   })
 
+  it('VERIFY across a version rollover: the new line answers HTTP 500, the env entry is on the previous line', async () => {
+    const deps = makeDeps({ images: { iserver: 't878' }, included: ['cc14500'] })
+    const http500 = Object.assign(new Error('devops-api tags returned HTTP 500'), { status: 500 })
+    const devops = {
+      ...deps.devops,
+      latest: async () => ({ latest_container_version: '11.7.0100.0001', latest_official_build_number: '11.6.1200.0146' }),
+      dockerTags: async (v) => {
+        if (v.startsWith('11.7.0100.')) throw http500
+        return v === '11.6.1200.0145' ? { images: [iserver('t878', 'cc14500')] } : { images: [] }
+      },
+    }
+    const { result, exitCode } = await runCheck(opts(), { ...deps, devops })
+    expect(exitCode).toBe(0)
+    expect(result.nextAction).toBe('VERIFY')
+    expect(result.prs[0].evidence).toMatchObject({
+      containerVersion: '11.6.1200.0145',
+      skippedVersions: ['11.7.0100.0001: devops-api tags returned HTTP 500', '11.7.0100.0000: devops-api tags returned HTTP 500'],
+    })
+  })
+
   it('WAITING_FOR_BUILD when the latest container runs the same image', async () => {
     const deps = makeDeps({ images: { iserver: 't477' }, tags: { '11.6.1200.0093': { images: [iserver('t477', 'bfc5000')] } } })
     const { result } = await runCheck(opts(), deps)

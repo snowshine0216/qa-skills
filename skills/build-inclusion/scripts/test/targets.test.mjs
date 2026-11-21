@@ -53,6 +53,59 @@ describe('envTarget', () => {
   })
 })
 
+const httpError = (status) => Object.assign(new Error(`devops-api tags returned HTTP ${status}`), { status })
+
+// devops-api on a version rollover: the new line's docker/tags answer HTTP 500.
+function rolloverDevops(tagsByVersion, { failing = /^11\.7\.0100\./, status = 500, official = '11.6.1200.0146' } = {}) {
+  const asked = []
+  return {
+    asked,
+    dockerTagsUrl: (v) => `tags?${v}`,
+    latest: async (branch) => {
+      asked.push(`latest:${branch}`)
+      return { latest_container_version: '11.7.0100.0001', ...(official ? { latest_official_build_number: official } : {}) }
+    },
+    dockerTags: async (v) => {
+      asked.push(v)
+      if (failing.test(v)) throw httpError(status)
+      return tagsByVersion[v] ?? { images: [] }
+    },
+  }
+}
+
+describe('envTarget on a version rollover', () => {
+  const tag = 'm2021-.-11.6.1200.00878'
+  const spec = { label: 'env TEC', images: { iserver: tag } }
+
+  it('skips versions that answer 5xx and continues from the previous line (latest_official_build_number)', async () => {
+    const devops = rolloverDevops({ '11.6.1200.0145': { images: [iserver(tag, 'c145')] } })
+    const hit = await envTarget(spec, { devops, branch: 'm2021' }).entryFor('iserver')
+    expect(hit).toMatchObject({ containerVersion: '11.6.1200.0145', source: 'tags?11.6.1200.0145' })
+    expect(hit.skipped).toEqual(['11.7.0100.0001: devops-api tags returned HTTP 500', '11.7.0100.0000: devops-api tags returned HTTP 500'])
+    expect(devops.asked).toEqual(['latest:m2021', '11.7.0100.0001', '11.7.0100.0000', '11.6.1200.0146', '11.6.1200.0145'])
+  })
+  it('a hit with nothing skipped carries no skipped field', async () => {
+    const devops = fakeDevops({ '11.6.1200.0093': { images: [iserver('t', 'c')] } })
+    const hit = await envTarget({ label: 'env E', images: { iserver: 't' } }, { devops, branch: 'm2021' }).entryFor('iserver')
+    expect(hit).not.toHaveProperty('skipped')
+  })
+  it.each([401, 403])('HTTP %i is an auth failure: it surfaces instead of being skipped', async (status) => {
+    const devops = rolloverDevops({}, { status })
+    await expect(envTarget(spec, { devops, branch: 'm2021' }).entryFor('iserver')).rejects.toThrow(`HTTP ${status}`)
+    expect(devops.asked).toEqual(['latest:m2021', '11.7.0100.0001'])
+  })
+  it('an error without an HTTP status (config, network) surfaces', async () => {
+    const devops = { ...rolloverDevops({}), dockerTags: async () => { throw new Error('fetch failed') } }
+    await expect(envTarget(spec, { devops, branch: 'm2021' }).entryFor('iserver')).rejects.toThrow('fetch failed')
+  })
+  it('names every walked range and the skipped versions when nothing matches', async () => {
+    const devops = rolloverDevops({}, { official: '11.6.1200.0001' })
+    await expect(envTarget(spec, { devops, branch: 'm2021' }).entryFor('iserver'))
+      .rejects.toThrow(`iserver:${tag} not found in container versions 11.7.0100.0001 down to 11.7.0100.0000, `
+        + '11.6.1200.0001 down to 11.6.1200.0000 (skipped after HTTP 5xx: 11.7.0100.0001, 11.7.0100.0000)')
+  })
+})
+
 describe('noImageTarget / failedTarget', () => {
   it('noImageTarget has no images', async () => {
     const target = noImageTarget({ ios: { path: '/a.app' } })

@@ -1,9 +1,8 @@
 // Targets answer "which image (and component commits) does this build run?".
 // A target is plain data plus async lookups over an injected devops client.
-import { candidateVersions, findImageEntry, entryByName } from './containerWalk.mjs'
+import { entryByName } from './containerWalk.mjs'
 import { branchFromTag } from './images.mjs'
-
-export const WALK_STEPS = 40
+import { walkForEntry } from './versionWalk.mjs'
 
 const NO_IMAGES = { tagFor: async () => null, entryFor: async () => null }
 
@@ -22,18 +21,13 @@ export function containerTarget(version, devops, extra = {}) {
   }
 }
 
-async function walkForEntry(name, tag, versions, devops) {
-  for (const version of versions) {
-    const entry = findImageEntry(await devops.dockerTags(version), name, tag)
-    if (entry) return { entry, containerVersion: version, source: devops.dockerTagsUrl(version) }
-  }
-  return null
-}
-
-async function walkStartFor(tag, { walkStart }, { devops, branch }) {
-  if (walkStart) return walkStart
+// On a version rollover latest_container_version starts a new line whose
+// first builds may not answer; latest_official_build_number is then still on
+// the previous line, so the walk continues from there.
+async function walkStartsFor(tag, { walkStart }, { devops, branch }) {
+  if (walkStart) return [walkStart]
   const latest = await devops.latest(branchFromTag(tag) ?? branch)
-  return latest.latest_container_version
+  return [latest.latest_container_version, latest.latest_official_build_number].filter(Boolean)
 }
 
 // Deployed image tags -> docker/tags entry: devops looks entries up only by
@@ -47,12 +41,7 @@ export function envTarget(spec, deps) {
     async entryFor(name) {
       const tag = spec.images[name]
       if (!tag) return null
-      const start = await walkStartFor(tag, spec, deps)
-      const versions = candidateVersions(start, WALK_STEPS)
-      if (versions.length === 0) throw new Error(`cannot parse build number '${start}'`)
-      const hit = await walkForEntry(name, tag, versions, deps.devops)
-      if (hit) return hit
-      throw new Error(`${name}:${tag} not found in container versions ${versions[0]} down to ${versions.at(-1)}`)
+      return walkForEntry(name, tag, await walkStartsFor(tag, spec, deps), deps.devops)
     },
     ...spec.extra,
   }

@@ -34,7 +34,10 @@ async function componentFor(image, gitRepo, target) {
   const cc = componentCommit(hit.entry, gitRepo)
   if (!cc) return { reason: `${image} ${hit.entry.tag} has no single ${gitRepo} component commit` }
   const { tag } = hit.entry
-  const evidence = { image, tag, containerVersion: hit.containerVersion, component: cc.component, source: hit.source }
+  const evidence = {
+    image, tag, containerVersion: hit.containerVersion, component: cc.component, source: hit.source,
+    ...(hit.skipped ? { skippedVersions: hit.skipped } : {}),
+  }
   return { commit: cc.commit, evidence }
 }
 

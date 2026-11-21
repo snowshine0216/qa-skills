@@ -70,6 +70,11 @@ by repository, finds the deployed commit or fingerprint, and compares.
   devops `docker/tags` down from the newest container version (at most 40
   versions) until an entry with the same name and tag appears. That entry's
   components carry the commits. `--container <ver>` reads that version directly.
+  A version whose lookup answers HTTP 5xx is skipped and listed in the
+  evidence's `skippedVersions` (a version rollover leaves the new line's first
+  builds unanswerable). If the newest line has no match, the walk continues
+  from `latest_official_build_number`, which is still on the previous line.
+  HTTP 401/403 and network or config errors still fail the read.
 - **iOS**: `--ios-app` reads a `.app` directly. `--ios-device` finds
   `com.microstrategy.ipad` on that simulator. A booted device answers through
   `simctl get_app_container`. On a shut-down device the skill reads the bundle

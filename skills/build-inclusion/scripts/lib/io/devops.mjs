@@ -5,7 +5,9 @@ export const DEVOPS_BASE = 'https://devops-api.internal.microstrategy.com'
 
 async function getJson(fetchFn, url) {
   const response = await fetchFn(url, { signal: AbortSignal.timeout(60_000) })
-  if (!response.ok) throw new Error(`devops-api ${url} returned HTTP ${response.status}`)
+  if (!response.ok) {
+    throw Object.assign(new Error(`devops-api ${url} returned HTTP ${response.status}`), { status: response.status })
+  }
   return response.json()
 }
 
