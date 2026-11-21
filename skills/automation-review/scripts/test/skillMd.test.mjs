@@ -85,6 +85,24 @@ describe('SKILL.md body', () => {
     expect(TEXT).toMatch(/draft PR/)
   })
 
+  // Owner decision 2026-11-21: a fix runs from any session, any time; scheduled.sh session D is one trigger, never the only one.
+  it('folds fixes into the interactive flow: fix → dispatch → fix-resume, any session; session D one trigger of the same verbs', () => {
+    expect(TEXT).toContain('fix --run <run folder> --case <caseId>')
+    expect(TEXT).toContain('fix-resume --run <run folder> --case <caseId> [--finalize]')
+    expect(TEXT).toMatch(/approve --for fix` → `fix` → dispatch → `fix-resume`/)
+    expect(TEXT).toMatch(/any session, any time/)
+    expect(TEXT).toContain('automation-review-fix')
+    expect(TEXT).not.toMatch(/draft PRs happen on the next scheduled fire/)
+    expect(TEXT).not.toMatch(/Never edit, fix or commit the test repo/)
+  })
+
+  it('states the fix gate: only through fix / fix-resume or session D, approved cases, draft PRs only, never merged', () => {
+    expect(TEXT).toMatch(/only through `fix` \/ `fix-resume` or session D/)
+    expect(TEXT).toMatch(/approved cases only/)
+    expect(TEXT).toMatch(/draft PRs only, never merged or marked ready/)
+    expect(TEXT).toMatch(/never edits web-dossier outside the fix worktree/)
+  })
+
   it('says what to do at SPAWN_MANIFEST for Claude Code, Copilot, Codex and Grok, then RESUME', () => {
     expect(TEXT).toContain('SPAWN_MANIFEST:')
     expect(TEXT).toContain('RESUME:')
@@ -97,13 +115,18 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('docs/reference/grok-subagent-dispatch.md')
   })
 
-  it('names the three manifests in order: judge, optional repair, synth', () => {
+  it('names the manifests in order: judge, optional repair, synth, hand, fix', () => {
     const judge = TEXT.indexOf('judgment/manifest.json')
     const repair = TEXT.indexOf('judgment/repair/manifest.json')
     const synth = TEXT.indexOf('judgment/synth-manifest.json')
+    const at = TEXT.indexOf('## At `SPAWN_MANIFEST:`')
+    const hand = TEXT.indexOf('`hand/manifest.json`', at)
+    const fix = TEXT.indexOf('`handoff/fix/<slug>/manifest.json`', at)
     expect(judge).toBeGreaterThan(-1)
     expect(repair).toBeGreaterThan(judge)
     expect(synth).toBeGreaterThan(repair)
+    expect(hand).toBeGreaterThan(synth)
+    expect(fix).toBeGreaterThan(hand)
   })
 
   it('documents the handoff: approve only when the owner asks (own words as --note), handoff status, handoff/ (T15)', () => {

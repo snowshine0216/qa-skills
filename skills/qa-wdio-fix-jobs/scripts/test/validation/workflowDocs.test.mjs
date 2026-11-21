@@ -119,7 +119,8 @@ describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
     expect(template).toMatch(/ai-qa\/v1/);
   });
 
-  // ADR 0055: the unattended mode is documented as automation-review session D only; the human path is unchanged.
+  // ADR 0055 (amended 2026-11-21): automation-review's CLI runs the mode (run.sh fix-resume from any session, or the
+  // scheduler after session D), never an agent; the human path is unchanged.
   it("documents the approved-draft mode without changing the human path", () => {
     const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
     expect(skill).toMatch(/^disable-model-invocation: true$/m);
@@ -135,6 +136,8 @@ describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
     expect(mode).toMatch(/fix-record --run <dir> --case <id> --check/);
     expect(mode).toMatch(/--mode approved-draft --case <caseId>/);
     expect(mode).toMatch(/never from an agent/);
+    expect(mode).toMatch(/run\.sh fix-resume/);
+    expect(skill).not.toMatch(/session D only/);
     const runSh = read("skills/qa-wdio-fix-jobs/scripts/run.sh");
     expect(runSh).toMatch(/--mode approved-draft/);
   });

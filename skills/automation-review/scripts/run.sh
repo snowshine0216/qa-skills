@@ -50,7 +50,7 @@ its saved files (checked first; a changed file or rule pack is exit 1, never sil
 After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
 per eligible case (qa-test: POSSIBLE PROD not hand-checked; fix: SCRIPT with spec, build and error, plan-only unless
 the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for its own owner approval) and
-handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). Nothing is sent, filed or fixed.
+handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). The handoff itself sends, files and fixes nothing.
 approve appends to <primary checkout>/output/automation-review/registry/approvals.jsonl (--cluster: every case of
 the case's cluster) and regenerates the run's packets; resume on a rendered run hands it off.
 Clearance: every run reads the open calls (this profile's earlier calls and, read-only, Grok's from the
