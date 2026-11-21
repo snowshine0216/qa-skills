@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# defect-verify: Ready For Validation verify queue (list, apply) and run recording (start, step, end).
+# defect-verify: Ready For Validation verify queue (list, apply) and run recording (start, step, end, report).
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -16,11 +16,16 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   step    <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]
           Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,
           approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch
-  end     <RUN_DIR>                                       Stamp the end of the run
+  end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
+                                                          write the cost report and print its totals line
+  report  <RUN_DIR> [--json]                              Rebuild <RUN_DIR>/cost_report.json and cost_report.md from
+                                                          trace.jsonl and the session log; print the markdown (or JSON)
 
 <MAIN> is QA_SKILLS_MAIN_ROOT or the primary checkout, never a worktree or managed clone.
+Claude Code session logs are read from CLAUDE_PROJECTS_DIR (default ~/.claude/projects);
+other runtimes report tokens and cost as not measured.
 Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed and not applied.
-Recording problems (stamp, trace) print a warning and never change the exit code.
+Recording problems (stamp, trace, cost report) print a warning and never change the exit code.
 EOF
 }
 
@@ -31,7 +36,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | start | step | end)
+  list | apply | start | step | end | report)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;

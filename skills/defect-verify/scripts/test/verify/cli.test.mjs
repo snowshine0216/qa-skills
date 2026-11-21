@@ -253,7 +253,12 @@ describe('runVerify usage', () => {
   })
   it('lists the run verbs in the usage text', async () => {
     const { stderr } = await runVerify(['nope'], deps())
-    for (const verb of ['start <KEY>', 'end <RUN_DIR>', 'step <RUN_DIR>', '--run-dir']) expect(stderr).toContain(verb)
+    for (const verb of ['start <KEY>', 'end <RUN_DIR>', 'step <RUN_DIR>', 'report <RUN_DIR> [--json]', '--run-dir']) expect(stderr).toContain(verb)
+  })
+  it('routes report to the report verb', async () => {
+    const res = await runVerify(['report', '/tmp/not-a-run'], deps())
+    expect(res.code).toBe(1)
+    expect(res.stderr).toMatch(/report needs an existing RUN_DIR/)
   })
 })
 

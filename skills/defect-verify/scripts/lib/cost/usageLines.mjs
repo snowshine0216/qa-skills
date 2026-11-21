@@ -81,3 +81,12 @@ export function namesRunDir(lines, runDir) {
   const first = firstUserMessage(lines)
   return Boolean(first) && textOf(first.message?.content).includes(runDir)
 }
+
+// Any defect-verify run folder: output/defect-verify/<KEY>/<run>.
+const ANY_RUN_DIR = /output\/defect-verify\/[A-Z][A-Z0-9]+-\d+\/[^\s/'"`]+/
+
+// True when the first user message names some run folder (this one or another).
+export function namesAnyRunDir(lines) {
+  const first = firstUserMessage(lines)
+  return Boolean(first) && ANY_RUN_DIR.test(textOf(first.message?.content))
+}

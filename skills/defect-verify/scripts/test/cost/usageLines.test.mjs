@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseAssistantUsage, namesRunDir } from '../../lib/cost/usageLines.mjs'
+import { parseAssistantUsage, namesRunDir, namesAnyRunDir } from '../../lib/cost/usageLines.mjs'
 
 // Numbers and ids copied from a real Claude Code session log. No message text.
 const usage = (input, output, cacheRead, cacheCreation) => ({
@@ -94,5 +94,19 @@ describe('namesRunDir', () => {
 
   it('returns a plain boolean', () => {
     expect(typeof namesRunDir([userLine(RUN)], RUN)).toBe('boolean')
+  })
+})
+
+describe('namesAnyRunDir', () => {
+  it('is true when the first user message names some defect-verify run folder', () => {
+    expect(namesAnyRunDir([userLine('RUN_DIR=/x/output/defect-verify/BCVE-9/20261121T0200Z-claude go')])).toBe(true)
+    expect(namesAnyRunDir([userLine([{ type: 'text', text: RUN }])])).toBe(true)
+  })
+
+  it('is false for a key folder without a run, another skill, or a later mention', () => {
+    expect(namesAnyRunDir([userLine('see /x/output/defect-verify/BCVE-9/')])).toBe(false)
+    expect(namesAnyRunDir([userLine('see /x/output/rtt-verify/BCVE-9/run1')])).toBe(false)
+    expect(namesAnyRunDir([userLine('nothing'), userLine(RUN)])).toBe(false)
+    expect(namesAnyRunDir(['{bad'])).toBe(false)
   })
 })

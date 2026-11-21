@@ -2,6 +2,7 @@
 import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
 import { runApply } from './apply.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
+import { runReport } from './costReport.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
@@ -15,9 +16,12 @@ export const USAGE = [
   '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]',
   '        Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,',
   '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch',
-  '  end <RUN_DIR>                                    Stamp the end of the run',
+  '  end <RUN_DIR>                                    Close any open step as failed (not closed), stamp the end,',
+  '                                                   write the cost report and print its totals line',
+  '  report <RUN_DIR> [--json]                        Rebuild <RUN_DIR>/cost_report.json and .md from trace.jsonl',
+  '                                                   and the session log; print the markdown (or the JSON)',
   'Exit: 0 ok, 1 usage/config, 3 Jira failure, 4 plan printed, not applied.',
-  'Recording problems (stamp, trace) print a warning on stderr and never change the exit code.',
+  'Recording problems (stamp, trace, cost report) print a warning on stderr and never change the exit code.',
 ].join('\n')
 
 const ok = (stdout) => ({ code: 0, stdout, stderr: '' })
@@ -33,7 +37,7 @@ const runList = async (args, { listIssues }) => {
   return ok(rows.map(renderRow).join('\n') + '\n')
 }
 
-const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep }
+const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport }
 
 export const runVerify = async (argv, deps) => {
   const [verb, ...rest] = argv

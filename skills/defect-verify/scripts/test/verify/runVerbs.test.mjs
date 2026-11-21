@@ -81,6 +81,52 @@ describe('runEnd', () => {
   })
 })
 
+describe('runEnd closing and cost report', () => {
+  const stage = (name, lifecycle, ts) => ({ kind: 'stage', stage: name, lifecycle, ts })
+  const reportDeps = () => {
+    const events = []
+    const d = fakeDeps({
+      readTrace: () => [
+        stage('read-ticket', 'open', '2026-11-21T09:00:00.000Z'), stage('read-ticket', 'close', '2026-11-21T09:01:00.000Z'),
+        stage('verdict', 'open', '2026-11-21T09:02:00.000Z'),
+        ...events.filter((e) => e.kind === 'trace').map((e) => e.record),
+      ],
+      loadSession: () => ({ runtime: 'claude', sessionId: 'sess-1', main: { measured: false, reason: 'no log' }, subagents: [] }),
+      writeFile: (path) => { events.push({ kind: 'file', path }) },
+    })
+    return {
+      events,
+      deps: {
+        ...d,
+        writeStamp: (req) => { events.push({ kind: 'stamp', phase: req.phase }); return { code: 0 } },
+        appendTrace: async (runDir, record) => { events.push({ kind: 'trace', record }); return { written: true, errors: [] } },
+      },
+    }
+  }
+
+  it('closes each still-open step as fail "not closed", then stamps, then writes the report', async () => {
+    const { events, deps } = reportDeps()
+    const res = await runEnd([RUN_DIR], deps)
+    expect(res.code).toBe(0)
+    expect(events.map((e) => e.kind)).toEqual(['trace', 'stamp', 'file', 'file'])
+    expect(events[0].record).toMatchObject({ stage: 'verdict', lifecycle: 'fail', reason: 'not closed' })
+    expect(events.slice(2).map((e) => e.path)).toEqual([`${RUN_DIR}/cost_report.json`, `${RUN_DIR}/cost_report.md`])
+  })
+
+  it('prints a one-line totals summary', async () => {
+    const res = await runEnd([RUN_DIR], reportDeps().deps)
+    expect(res.stdout).toMatch(/^cost: wall .*, gate wait .*, tokens not measured: no log\n$/)
+  })
+
+  it('a report failure warns and still exits 0 after the stamp', async () => {
+    const { events, deps } = reportDeps()
+    const res = await runEnd([RUN_DIR], { ...deps, loadSession: () => { throw new Error('boom') } })
+    expect(res.code).toBe(0)
+    expect(events.some((e) => e.kind === 'stamp')).toBe(true)
+    expect(res.stderr).toMatch(/warning.*cost report.*boom/i)
+  })
+})
+
 describe('runStep', () => {
   it('appends one stage record to the run folder', async () => {
     const d = fakeDeps()

@@ -5,6 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { NODE_TIMEOUT_MS, BASH_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
+import { buildStageRecord } from '../../../../lib/run-trace/events.mjs'
 
 const SKILL_ROOT = resolve(import.meta.dirname, '..', '..')
 const ENTRY = resolve(SKILL_ROOT, 'scripts', 'verify.mjs')
@@ -27,7 +28,10 @@ let tmp
 let env
 beforeEach(() => {
   tmp = realpathSync(mkdtempSync(join(tmpdir(), 'defect-verify-')))
-  env = cleanEnv({ QA_SKILLS_MAIN_ROOT: tmp, QA_SKILLS_HOME: join(tmp, 'home'), CLAUDE_CODE_SESSION_ID: 't2-session' })
+  env = cleanEnv({
+    QA_SKILLS_MAIN_ROOT: tmp, QA_SKILLS_HOME: join(tmp, 'home'), CLAUDE_CODE_SESSION_ID: 't2-session',
+    CLAUDE_PROJECTS_DIR: join(tmp, 'projects'),
+  })
 })
 afterEach(() => {
   rmSync(tmp, { recursive: true, force: true })
@@ -106,6 +110,78 @@ describe('verify.mjs step', () => {
   }, 70000)
 })
 
+describe('verify.mjs report and end write the cost report', () => {
+  const T = (hhmmss) => `2026-11-21T${hhmmss}.000Z`
+  const stage = (name, lifecycle, hhmmss) =>
+    JSON.stringify(buildStageRecord({ runId: 'r', stage: name, attempt: 1, timestamp: T(hhmmss), lifecycle }))
+  // Numbers-only lines in the real Claude Code shape.
+  const assistant = (hhmmss, mid, output) => JSON.stringify({
+    type: 'assistant', timestamp: T(hhmmss), requestId: `req_${mid}`,
+    message: { id: `msg_${mid}`, model: 'claude-opus-5-5', usage: { input_tokens: 2, output_tokens: output, cache_read_input_tokens: 1000, cache_creation_input_tokens: 100 } },
+  })
+  const user = (text) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } })
+  const write = (path, lines) => {
+    mkdirSync(join(path, '..'), { recursive: true })
+    writeFileSync(path, lines.join('\n') + '\n')
+  }
+  const makeRun = (runtime, sessionId) => {
+    const runDir = join(tmp, 'output', 'defect-verify', 'BCVE-7', `20261121T1000Z-${runtime}`)
+    write(join(runDir, 'receipts', `session-${runtime}-${sessionId}.json`), [JSON.stringify({ schema: 1, runtime, sessionId, startedAt: '2026-11-21T10:00:00Z' })])
+    write(join(runDir, 'trace.jsonl'), [
+      stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:01:00'),
+      stage('verdict', 'open', '10:02:00'), stage('verdict', 'close', '10:04:00'),
+    ])
+    return runDir
+  }
+
+  it('report attributes main and subagent tokens to steps and writes both files', () => {
+    const runDir = makeRun('claude', 'sess-7')
+    const proj = join(tmp, 'projects', '-repo')
+    write(join(proj, 'sess-7.jsonl'), [user('SECRET PROMPT'), assistant('10:00:30', 'a', 853), assistant('10:00:31', 'a', 853)])
+    write(join(proj, 'sess-7', 'subagents', 'agent-1.jsonl'), [user('SECRET TASK'), assistant('10:03:00', 'b', 40)])
+    const r = verify(['report', runDir, '--json'], { env })
+    expect(r.status).toBe(0)
+    const report = JSON.parse(r.stdout)
+    expect(report.steps.map((s) => [s.name, s.status, s.tokens.output])).toEqual([['read-ticket', 'ok', 853], ['verdict', 'ok', 40]])
+    expect(report.totals.tokens).toEqual({ input: 4, output: 893, cacheRead: 2000, cacheCreation: 200 })
+    expect(report.totals.usd).toBeGreaterThan(0)
+    expect(report.meta).toMatchObject({ key: 'BCVE-7', runtime: 'claude', sessionId: 'sess-7', rateAsOf: '2026-08-26' })
+    expect(JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))).toEqual(report)
+    const md = readFileSync(join(runDir, 'cost_report.md'), 'utf8')
+    expect(md).toMatch(/\| read-ticket \| ok \| 1m 0s \|/)
+    expect(md + r.stdout).not.toContain('SECRET')
+  }, 70000)
+
+  it('report for a codex session says not measured, never 0', () => {
+    const runDir = makeRun('codex', 'thread-7')
+    const r = verify(['report', runDir], { env })
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain('not measured: codex session')
+    const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
+    expect(report.totals).toMatchObject({ tokens: null, usd: null })
+  }, 70000)
+
+  it('report exits 1 for a folder that is not a run folder', () => {
+    const keyOnly = join(tmp, 'output', 'defect-verify', 'BCVE-7')
+    mkdirSync(keyOnly, { recursive: true })
+    expect(verify(['report', keyOnly], { env }).status).toBe(1)
+  }, 70000)
+
+  it('end closes an open step as failed and writes the report with a totals line', () => {
+    const runDir = runDirOf(verify(['start', 'BCVE-1'], { env }).stdout)
+    verify(['step', runDir, 'read-ticket', 'open'], { env })
+    const r = verify(['end', runDir], { env })
+    expect(r.status).toBe(0)
+    expect(readTrace(runDir).map((t) => [t.stage, t.lifecycle, t.reason])).toEqual([
+      ['read-ticket', 'open', null],
+      ['read-ticket', 'fail', 'not closed'],
+    ])
+    expect(r.stdout).toMatch(/^cost: wall .*tokens not measured: no Claude session log found for session t2-session\n$/)
+    expect(JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8')).steps[0]).toMatchObject({ name: 'read-ticket', status: 'failed' })
+    expect(existsSync(join(runDir, 'cost_report.md'))).toBe(true)
+  }, 70000)
+})
+
 describe('verify.mjs start without the override', () => {
   it('from inside a .claude/worktrees checkout, writes under the primary checkout', () => {
     const main = join(tmp, 'main')
@@ -167,10 +243,16 @@ describe('run.sh', () => {
   const runSh = (args, opts = {}) =>
     spawnSync('bash', [resolve(SKILL_ROOT, 'scripts', 'run.sh'), ...args], { encoding: 'utf8', timeout: BASH_TIMEOUT_MS, ...opts })
 
-  it('--help lists start, step and end', () => {
+  it('--help lists start, step, end and report', () => {
     const r = runSh(['--help'])
     expect(r.status).toBe(0)
-    for (const verb of [/start\s+<KEY>/, /step\s+<RUN_DIR>/, /end\s+<RUN_DIR>/, /--run-dir/]) expect(r.stdout).toMatch(verb)
+    for (const verb of [/start\s+<KEY>/, /step\s+<RUN_DIR>/, /end\s+<RUN_DIR>/, /report\s+<RUN_DIR> \[--json\]/, /--run-dir/]) expect(r.stdout).toMatch(verb)
+  }, 70000)
+
+  it('report is wired through to verify.mjs', () => {
+    const r = runSh(['report', join(tmp, 'not-a-run')], { env })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/report needs an existing RUN_DIR/)
   }, 70000)
 
   it('start is wired through to verify.mjs', () => {

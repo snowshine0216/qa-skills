@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Entry for the defect-verify queue: real Jira and filesystem I/O bound to the core in lib/verify/.
-import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
-import { appendTrace } from '../../../lib/run-trace/writer.mjs'
+import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
+import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
 
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
 
@@ -28,6 +29,21 @@ const jiraDeps = (env) => {
   return { listIssues, runJira, fetchTransitions }
 }
 
+const parseJsonLine = (line) => {
+  try {
+    return JSON.parse(line)
+  } catch {
+    return null
+  }
+}
+
+// <RUN_DIR>/trace.jsonl as records; a missing file is an empty trace, a bad line is skipped.
+const readTrace = (runDir) => {
+  const path = join(runDir, TRACE_FILENAME)
+  if (!existsSync(path)) return []
+  return readFileSync(path, 'utf8').split('\n').filter(Boolean).map(parseJsonLine).filter(Boolean)
+}
+
 // Run-folder I/O. The data root is always the primary checkout (or QA_SKILLS_MAIN_ROOT), never this clone.
 const runFolderDeps = (env) => ({
   now: () => new Date(),
@@ -37,6 +53,9 @@ const runFolderDeps = (env) => ({
   writeStamp: ({ runDir, phase }) => stampMain(['--skill', 'defect-verify', '--run-dir', runDir, '--phase', phase], { env }),
   appendTrace,
   writeJson: (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n'),
+  readTrace,
+  loadSession: (runDir) => loadSessionUsage({ runDir, env }),
+  writeFile: (path, text) => writeFileSync(path, text),
 })
 
 if (isMainModule(import.meta.url)) {
