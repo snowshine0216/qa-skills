@@ -5,7 +5,9 @@
 //     qa-test packet, or, for a run handed off before packets existed, a packet built from that
 //     case with the current pack's permission patterns. Grok calls have no case file: not selected.
 //     F1e: each such call is re-resolved with the current resolver from that run's saved console and
-//     spec sources (reresolveIo.mjs); missing sources keep the stored resolution with a warning.
+//     spec sources (reresolveIo.mjs; a URL helper it did not save is read from the test repo, and the
+//     files used are saved into this run: `sources`); unusable sources keep the stored resolution
+//     with a warning.
 //   - approvals.jsonl (hand-action approvals; invalid → the caller stops with exit 1).
 import { dirname, join } from 'node:path'
 import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
@@ -44,8 +46,8 @@ const earlierItem = (runDir, ctx) => async (call) => {
 }
 
 /**
- * @param {{ runDir, run, dataRoot, profile, patterns, createdAt }} ctx
- * @returns {Promise<{ current, earlier, approvals, warnings, notes } | { error }>}
+ * @param {{ runDir, run, dataRoot, profile, patterns, createdAt, git? }} ctx (git: the test-repo io, read-only use)
+ * @returns {Promise<{ current, earlier, approvals, warnings, notes, sources } | { error }>}
  */
 export const loadHandInputs = async (ctx) => {
   const approvals = await readApprovals(ctx.dataRoot)
@@ -59,6 +61,7 @@ export const loadHandInputs = async (ctx) => {
     earlier: fresh.items,
     approvals: approvals.approvals,
     warnings: [...open.warnings, ...read.filter((r) => r.warning).map((r) => r.warning), ...fresh.warnings],
+    sources: fresh.sources,
     notes: open.notes,
   }
 }

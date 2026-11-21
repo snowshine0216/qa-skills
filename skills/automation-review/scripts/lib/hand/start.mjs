@@ -10,6 +10,8 @@
 //     hand/<slug>/setup.json (setupFile.mjs; no credential) for hand-setup.sh.
 //   - checks dispatched with an unresolved open URL or step (owner decision B) are named in the
 //     body's warnings and in run.json hand.selection (public form).
+//   - carried open calls are re-resolved (F1e); the spec files they used are saved into this run's
+//     evidence and listed in run.json hand.sources ({ file, sha256, from }).
 //   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
 //     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
 import { join } from 'node:path'
@@ -36,6 +38,7 @@ const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
   startedAt, when, repeats: profile.handCheck.repeats, maxCases: profile.handCheck.maxCases,
   manifest: selection.selected.length > 0 ? HAND_MANIFEST_FILE : null,
   selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
+  ...(inputs.sources?.length > 0 ? { sources: inputs.sources } : {}),
 })
 
 const writeSetupFiles = (ctx, groups) => Promise.all(groups.map((group) => {
@@ -82,7 +85,8 @@ export const startHand = async (ctx, run) => {
   if (!outcomes.ok) return { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
   const warnings = await stampStart(ctx.stampIo, ctx.runDir, HAND_SKILL)
   const startedAt = isoNow(ctx.clock)
-  const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt })
+  const git = ctx.deps?.makeGitIo?.(ctx.profile, ctx.env) ?? null
+  const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt, git })
   if (inputs.error) return inputs.error
   const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, maxCases: ctx.profile.handCheck.maxCases })
   const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })

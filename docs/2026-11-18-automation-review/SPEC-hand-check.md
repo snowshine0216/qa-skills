@@ -307,15 +307,18 @@ console and spec sources (its `gathered.json` raw for the case's job and build; 
 against its sha256), and its qa-test packet is rebuilt from the result (open line, setup / cleanup, actions, account).
 The earlier run folder is never written. When the sources cannot be used (no `gathered.json`, a changed or missing saved
 file, no spec sources for the job, the TC not found again), the stored resolution stays and `hand` warns
-`hand: open call <caseId> keeps the resolution of <runId>: <reason>`; the run goes on. A re-resolution can only use the
-files that run saved: when the open helper's URL shape is still unknown and that run saved no URL-helper page object the
-current gather reads (e.g. `pageObjects/base/BasePage.js`, added to the gather by F1a), `hand` warns
-`… re-resolved, open URL still unresolved: <runId> saved no <path>`. The test repo is not read at `hand`. Live
-(2026-11-21, read-only over `afternoon:2026-11-20-2`'s inputs): TC82384 / TC82385 carried from `2026-11-19(-2)` now open
-`<baseUrl>app/config/<id>`; TC89557_* (PPT add-in, commit `bfcf6335`) stay unresolved with that warning, and even with
-BasePage their create body is mutated after its declaration (`customAppObj.homeScreen.homeLibrary.… = …`), which shape (b)
-does not take (tool gap).
+`hand: open call <caseId> keeps the resolution of <runId>: <reason>`; the run goes on.
 
+Coordinator decision 1 (2026-11-21): a URL-helper page object the current gather reads (`URL_HELPER_MODULES`, e.g.
+`pageObjects/base/BasePage.js`, added by F1a) that the earlier run did not save is read from the test repo at the case's
+commit through the git io's read-only `hasCommit` / `show` (`git -C <testRepo.path> show <commit>:<specRoot>/<path>`;
+never fetch, checkout or write there). A commit the clone does not have (or no clone) reads nothing and `hand` warns
+`… re-resolved, open URL still unresolved: <runId> saved no <path>` when the URL shape stays unknown. Every spec file a
+re-resolved case used (the earlier run's saved copies and what was read from the test repo) is saved into THIS run's
+`evidence/_spec/<sha8>/` when absent and listed in run.json `hand.sources` as `{ file, sha256, from: <runId> | "test-repo" }`,
+so later stages see the same bytes (hand-setup evaluates the custom-app body from this run's evidence); a file this run
+already holds with other bytes is never overwritten (warning). Extraction at `run` has no such gap: the gather reads the
+URL-helper modules at the failing commit already (`specSources.mjs`).
 ### Clarified in F1f (2026-11-21): step values from constants
 
 The resolver records `stepValues` on the Case: for each member expression the it block's action calls pass as an
