@@ -4,7 +4,8 @@
 //   1. the plan's approved-draft approval, then automation-review's own check that the case's fix state is approved;
 //   2. the whole gate again from the files and the worktree (approved/draftGate.mjs) → work/draft_gate.json; anything
 //      but ready stops here (proposal-only or failed): no push, no PR;
-//   3. the agent's prose (work/PR.md): no password, local path or credential; origin is github.com/<owner>/web-dossier;
+//   3. the agent's prose (work/PR.md) and every proposal summary (they go into the PR body): no password, local path
+//      or credential; origin is github.com/<owner>/web-dossier;
 //   4. the CI parameters of the failed job read BEFORE the push (no Branch / tcList parameter → failed, nothing pushed);
 //   5. push HEAD to refs/heads/<branch> of origin only, --force-with-lease on the sha the previous automation push left
 //      (<key>.push.json; none → the ref must not exist), then record the new sha;
@@ -21,9 +22,9 @@ import { parseCaseArgs, withCase } from './context.mjs'
 import { draftDecision } from './draftGate.mjs'
 import { evaluateCandidate, readJsonOrNull, writeJson } from './gateIo.mjs'
 import { approvedDraftApprovalErrors } from './planMode.mjs'
-import { draftPrBody, draftPrTitle, proseErrors } from './prBody.mjs'
+import { draftPrBody, draftPrTitle, proposalTextErrors, proseErrors } from './prBody.mjs'
 import { defaultDeps } from './publishIo.mjs'
-import { githubRepoOf } from './refs.mjs'
+import { githubRepoOf, isPrOfRepo } from './refs.mjs'
 
 export const parsePublishArgs = parseCaseArgs('publish')
 const FIX_REPO = 'web-dossier'
@@ -85,8 +86,6 @@ const openPr = async (c, deps, { repo, title, bodyFile }) => {
   return pr ? { pr } : { reason: `gh pr create failed (${created.reason ?? 'no PR URL'})` }
 }
 
-const ownPr = (pr, repo) => new RegExp(`^https://github\\.com/${repo.slug.replace('.', '\\.')}/pull/\\d+$`).test(pr)
-
 const draftChecked = async (deps, pr, branch) => {
   const view = jsonOrNull(await deps.gh(['pr', 'view', pr, '--json', 'isDraft,url,headRefName']))
   return view?.isDraft === true && view.headRefName === branch
@@ -94,7 +93,7 @@ const draftChecked = async (deps, pr, branch) => {
 
 const proseStop = async (c, env, facts) => {
   const prose = await readFile(c.files.prose, 'utf8').catch(() => '')
-  const problems = [...proseErrors(prose), ...tokenFindings(prose, env).map((kind) => `work/PR.md holds ${kind}`)]
+  const problems = [...proseErrors(prose), ...tokenFindings(prose, env).map((kind) => `work/PR.md holds ${kind}`), ...proposalTextErrors(facts.proposals, env)]
   return problems.length > 0 ? { stop: stop('failed', problems.join('; '), facts) } : { prose }
 }
 
@@ -116,7 +115,7 @@ const release = async (c, env, deps, { plan, decision, candidateRevision }) => {
   const opened = await openPr(c, deps, { repo, title: draftPrTitle({ caseIds: caseIdsOf(plan), job: c.job }), bodyFile: c.files.body })
   const withCi = { ...facts, ciBuild: ci.build }
   if (!opened.pr) return stop('failed', opened.reason, withCi)
-  if (!ownPr(opened.pr, repo)) return stop('failed', `${opened.pr} is not a pull request of ${repo.slug}`, withCi)
+  if (!isPrOfRepo(opened.pr, repo.slug)) return stop('failed', `${opened.pr} is not a pull request of ${repo.slug}`, withCi)
   if (!(await draftChecked(deps, opened.pr, c.branch))) return stop('failed', `${opened.pr} is not a draft of ${c.branch}; mark it draft by hand`, { ...withCi, pr: opened.pr })
   return { ok: true, status: 'draft-pr', pr: opened.pr, ...withCi, draft: true }
 }

@@ -14,11 +14,11 @@ const PR = 'https://github.com/mstr-kiai/web-dossier/pull/567'
 const BUDGET_MS = 60000
 const roots = []
 
-const prepared = async ({ edit, red = false, prose } = {}) => {
+const prepared = async ({ edit, red = false, prose, proposals } = {}) => {
   const f = createAreviewFixture()
   roots.push(f.root)
   runApproved(f, 'worktree')
-  writeAgentWork(f, edit ? { edit } : {})
+  writeAgentWork(f, { ...(edit ? { edit } : {}), ...(proposals ? { proposals } : {}) })
   if (prose) writeFileSync(join(f.fixDir, 'work', 'PR.md'), prose)
   await candidate({ caseId: f.caseId, env: f.env })
   const head = git(f.worktree, ['rev-parse', 'HEAD'])
@@ -116,6 +116,14 @@ describe('publish --mode approved-draft --case', () => {
     const c = fakes()
     expect(await run(g, c.deps)).toMatchObject({ status: 'failed', reason: expect.stringMatching(/an Atlassian API token/) })
     expect(pushes(c.calls)).toEqual([])
+  }, BUDGET_MS)
+
+  it('Checkpoint F M5: a proposal summary with a local path or a token → failed, nothing pushed', async () => {
+    const f = await prepared({ proposals: [{ kind: 'assertion', summary: 'see /Users/me/x.log and ghp_abcdefghijklmnopqrstuvwxyz0123' }] })
+    const { deps, calls } = fakes()
+    expect(await run(f, deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/proposals\[0\]\.summary holds a local file path.*proposals\[0\]\.summary holds a GitHub token/) })
+    expect(pushes(calls)).toEqual([])
+    expect(calls.some((c) => c[0] === 'gh' || c[0] === 'jenkins')).toBe(false)
   }, BUDGET_MS)
 
   it('an open draft PR of the branch is reused, its body replaced', async () => {

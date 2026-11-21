@@ -1,7 +1,7 @@
 // ADR 0055: the draft PR body = the agent-written plan (work/PR.md) + the proposals + the evidence paths
 // (relative to the automation-review run folder, never a local absolute path) + the CI build link.
 import { describe, expect, it } from 'vitest'
-import { draftPrBody, draftPrTitle, proseErrors } from '../../lib/approved/prBody.mjs'
+import { draftPrBody, draftPrTitle, proposalTextErrors, proseErrors } from '../../lib/approved/prBody.mjs'
 
 const RUN = '/data/output/automation-review/afternoon/2026-11-19'
 const input = (extra = {}) => ({
@@ -48,5 +48,27 @@ describe('proseErrors', () => {
     expect(proseErrors('login with password: hunter2')).toEqual(['work/PR.md holds a written password'])
     expect(proseErrors('see /Users/me/run/log')).toEqual(['work/PR.md holds a local file path'])
     expect(proseErrors('## Plan\nchanged the locator')).toEqual([])
+  })
+})
+
+// Checkpoint F M5: the proposal summaries go into the PR body, so they get the prose and token checks too.
+describe('proposalTextErrors', () => {
+  it('passes plain summaries', () => {
+    expect(proposalTextErrors([{ kind: 'assertion', summary: 'expect the renamed title' }], {})).toEqual([])
+  })
+
+  it('names the proposal holding a written password, a local file path or a token (never the value)', () => {
+    const env = { GH_TOKEN: 'secret-value-123456' }
+    expect(proposalTextErrors([
+      { kind: 'other', summary: 'log in with password: hunter2' },
+      { kind: 'other', summary: 'the log is at /Users/me/run/x.log' },
+      { kind: 'assertion', summary: 'use ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123' },
+      { kind: 'other', summary: 'header secret-value-123456' },
+    ], env)).toEqual([
+      'proposals[0].summary holds a written password',
+      'proposals[1].summary holds a local file path',
+      'proposals[2].summary holds an Atlassian API token',
+      'proposals[3].summary holds the value of GH_TOKEN',
+    ])
   })
 })
