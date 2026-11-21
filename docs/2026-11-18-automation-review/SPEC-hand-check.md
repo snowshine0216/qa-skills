@@ -378,6 +378,20 @@ Two resolver gaps found in the 2026-11-20 runs, closed with their general shape 
   first) and shows the resolved name: packet steps and the hand task write the case's step values after their
   expression (`libraryPage.openDossier(dossier3.name = "Dossier sanity_General")`). The hand agent text says an
   `Open:` line that is the Library home means the script opens the object by name from there.
+- **A URL the script builds (coordinator decisions (a), (c)):** the it block's first navigation call (`browser.url(x)`,
+  `openUrl(x)`, `navigateTo(x)`, `…WithUrl(x)`) whose argument evaluates to a URL from constants and the base URL opens
+  that URL, sourced at the call (`resolve/urlOpen.mjs`; order in `resolve/openPath.mjs`: open helper, then this, then
+  the Library home). The evaluator now joins `+` chains and template literals of constants and the base URL
+  (`browser.options.baseUrl` = the case's baseUrl; `resolve/pieces.mjs`, `operators.mjs`), `[a, b].join(sep)`,
+  `await` of a static call, default-exported functions, and function bodies of `const` locals before the one return.
+  The project and object are the constant `{ id, name, project }` of the it block whose ids the URL carries
+  (`<baseUrl>app/<project>/<object>…`); none → the open URL stays unresolved with that reason. TC84217_01/_02 open
+  `<baseUrl>app/<project>/<id>[/edit]` from `browser.options.baseUrl + 'app/' + dossierPublish1.project.id + '/' +
+  dossierPublish1.id`. TC84218's `generateViewDossierLink(dossier3)` (web-dossier `api/generateViewDossierLink.js`) makes
+  no network call: `urlParser(browser.options.baseUrl) + ['app', dossier.project.id, dossier.id].join('/')`. The test
+  repo's `api/urlParser.js` default export is not evaluated (loops and conditions); it is taken as the base URL marked
+  parsed, and the open URL resolves only when urlParser would leave the case's base URL unchanged (no `?`, `#` or
+  `app/config/`, ends with `/`); otherwise `need the URL … opens (urlParser would change the base URL …)`.
 
 ### Evidence on disk
 

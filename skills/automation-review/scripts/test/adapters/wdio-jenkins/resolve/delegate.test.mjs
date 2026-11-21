@@ -34,8 +34,8 @@ describe('resolveSpecFields: delegated it bodies (F1h)', () => {
 
   it('TC84221: the dossier it opens by name is the object candidate, and its name a step value', () => {
     const out = fieldsOf(RESET, 'TC84221')
-    expect(out.object.guid.unresolved).toMatch(/first referenced constant: dossier3 at .*Reset\.spec\.js:L8 \(Dossier sanity_General, 957A9C7B462A52FA24A07B8BA02F788F\)/)
-    expect(out.stepValues).toEqual([{ expr: 'dossier3.name', value: resolved('Dossier sanity_General', `spec:${RESET}@${sources.sha8}:L9`) }])
+    expect(out.object.guid.unresolved).toMatch(/first referenced constant: dossier3 at .*Reset\.spec\.js:L9 \(Dossier sanity_General, 957A9C7B462A52FA24A07B8BA02F788F\)/)
+    expect(out.stepValues).toEqual([{ expr: 'dossier3.name', value: resolved('Dossier sanity_General', `spec:${RESET}@${sources.sha8}:L10`) }])
   })
 
   it('an inline function given to a plain wrapper call counts as the body too', () => {

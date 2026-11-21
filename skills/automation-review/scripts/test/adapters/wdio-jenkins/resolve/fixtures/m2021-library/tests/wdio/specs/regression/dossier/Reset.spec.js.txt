@@ -2,6 +2,7 @@ import resetDossierState from '../../../api/resetDossierState.js';
 import setWindowSize from '../../../config/setWindowSize.js';
 import { takeScreenshotByElement } from '../../../utils/TakeScreenshot.js';
 import runWithCleanState from '../../../utils/runWithCleanState.js';
+import generateViewDossierLink from '../../../api/generateViewDossierLink.js';
 
 describe('Reset', () => {
     const dossier3 = {
@@ -42,4 +43,14 @@ describe('Reset', () => {
     };
     it('[TC84221] Dossier toolbar UI when open dossier via library authoring page other than from library home', async () =>
         runWithCleanState(dossier3CleanState, runTC84221));
+
+    const runTC84218 = async () => {
+        // open dossier via url
+        const dossierUrl = await generateViewDossierLink(dossier3);
+        await libraryPage.switchToNewWindowWithUrl(dossierUrl);
+        await dossierPage.waitForDossierLoading();
+        await toc.openMenu();
+    };
+    it('[TC84218] Dossier toolbar UI when open dossier via url other than from library home', async () =>
+        runWithCleanState(dossier3CleanState, runTC84218));
 });

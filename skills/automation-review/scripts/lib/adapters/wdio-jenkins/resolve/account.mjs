@@ -15,9 +15,10 @@ const firstLogin = (ctx) => {
   return sites.map((s) => ({ call: collect(s.body, isLoginCall)[0], scope: s.scope })).find((s) => s.call) ?? null
 }
 
-// A template joining the CI user (`${browsers.params.credentials.username}_home`, F1h): resolved
-// at the template's line once the console names the CI user.
+// A string joining the CI user (`${browsers.params.credentials.username}_home`, F1h): resolved
+// at its line once the console names the CI user. A base-URL piece is not a user name.
 const ciTemplateField = (program, val, expr, ciUser) => {
+  if (val.pieces.some((p) => p.base)) return unresolved(`need ${expr}: built from the base URL, not a user name`)
   if (!isResolved(ciUser)) return unresolved(`need the CI user for ${expr}: ${ciUser?.unresolved ?? 'not in the console'}`)
   const value = val.pieces.map((p) => (p.ci ? ciUser.value : p.text)).join('')
   return resolved(value, `spec:${val.module}@${program.sha8}:L${val.line}`)
@@ -25,7 +26,7 @@ const ciTemplateField = (program, val, expr, ciUser) => {
 
 const stringField = (program, val, expr, opts, ciUser) => {
   if (val.kind === 'lit' && typeof val.value === 'string') return resolved(val.value, sourceOf(program, val), opts)
-  if (val.kind === 'ciTemplate' && !opts?.secret) return ciTemplateField(program, val, expr, ciUser)
+  if (val.kind === 'envTemplate' && !opts?.secret) return ciTemplateField(program, val, expr, ciUser)
   if (val.kind === 'ci' && val.field === 'username' && !opts?.secret) return ciAccount(ciUser).user
   if (val.kind === 'unknown') return unresolved(`need ${expr} (${val.reason})`, opts)
   return unresolved(`need ${expr}: not a string constant`, opts)

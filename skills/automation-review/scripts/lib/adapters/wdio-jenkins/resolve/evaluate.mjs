@@ -6,11 +6,13 @@
 //   ns      { kind, module }   (import * as x)
 //   fn      { kind, node, scope }   (a function value; called by callValue.mjs: F1h)
 //   ci      { kind, field }   (`browsers.params.credentials[.username|.password]`, the CI login: F1h)
-//   ciTemplate { kind, pieces, line, module }   (a template joining the CI user; account.mjs)
+//   base    { kind, parsed? }   (`browser.options.baseUrl`, the case's base URL: F1h)
+//   envTemplate { kind, pieces, line, module }   (a string joining the CI user or the base URL; pieces.mjs)
 //   unknown { kind, reason }
 import { posix } from 'node:path'
 import { compact, keyName, propName, sourceText, stringValue } from './ast.mjs'
-import { callValue, choiceValue, templateValue } from './callValue.mjs'
+import { callValue } from './callValue.mjs'
+import { choiceValue, plusValue, templateValue } from './operators.mjs'
 import { moduleAt, moduleScope } from './context.mjs'
 
 const MAX_DEPTH = 24
@@ -40,9 +42,22 @@ const ciField = (node) => {
   return chain.length === 4 && CI_FIELDS.has(chain[3]) ? chain[3] : null
 }
 
+// `browser.options.baseUrl`: the run's base URL (the case's baseUrl), not a constant.
+const isBaseUrl = (node) => String(chainOf(node)) === 'browser,options,baseUrl'
+
 const literal = (node, scope, meta) => ({ kind: 'lit', value: node.type === 'Literal' ? node.value : stringValue(node), line: node.loc.start.line, module: scope.module, chain: meta.chain ?? null, key: meta.key ?? null, holder: meta.holder ?? null })
 
 const declares = (decl, name) => decl?.declarations?.some((d) => d.id.name === name) || (decl?.type === 'FunctionDeclaration' && decl.id?.name === name)
+
+// `export default function f() {}`, `export default <expr>`: the default export's value.
+const defaultExportOf = (program, modulePath, name, depth) => {
+  const mod = moduleAt(program, modulePath)
+  if (!mod) return unknown(`${name} from ${modulePath}: module not read`)
+  if (mod.error) return unknown(`${modulePath} does not parse`)
+  const decl = mod.ast.body.find((s) => s.type === 'ExportDefaultDeclaration')?.declaration
+  if (!decl) return unknown(`${mod.path} has no default export`)
+  return evaluate(program, moduleScope(program, mod), decl, {}, depth + 1)
+}
 
 const exportedLocal = (mod, name) => {
   const direct = mod.ast.body.some((s) => s.type === 'ExportNamedDeclaration' && declares(s.declaration, name))
@@ -64,7 +79,7 @@ export const exportOf = (program, modulePath, name, depth = 0) => {
 
 const importValue = (program, imp, name, depth) => {
   if (imp.imported === '*') return moduleAt(program, imp.module) ? { kind: 'ns', module: moduleAt(program, imp.module).path } : unknown(`${name}: module ${imp.module} not read`)
-  if (imp.imported === 'default') return unknown(`${name} is a default import`)
+  if (imp.imported === 'default') return defaultExportOf(program, imp.module, name, depth)
   return exportOf(program, imp.module, imp.imported, depth)
 }
 
@@ -122,6 +137,10 @@ export const evaluate = (program, scope, node, meta = {}, depth = 0) => {
     case 'ConditionalExpression':
     case 'LogicalExpression':
       return choiceValue({ ...call(program, scope, node, depth), meta })
+    case 'BinaryExpression':
+      return plusValue({ ...call(program, scope, node, depth), meta })
+    case 'AwaitExpression':
+      return evaluate(program, scope, node.argument, meta, depth + 1)
     case 'ObjectExpression':
       return { kind: 'obj', node, scope, module: scope.module, chain: meta.chain ?? null }
     case 'Identifier':
@@ -131,6 +150,7 @@ export const evaluate = (program, scope, node, meta = {}, depth = 0) => {
     case 'MemberExpression': {
       const ci = ciField(node)
       if (ci) return { kind: 'ci', field: ci }
+      if (isBaseUrl(node)) return { kind: 'base' }
       const prop = propName(node)
       if (prop === null) return runtime(program, scope, node)
       return memberValue(program, scope, evaluate(program, scope, node.object, {}, depth + 1), prop, depth)
@@ -140,7 +160,7 @@ export const evaluate = (program, scope, node, meta = {}, depth = 0) => {
   }
 }
 
-// The arguments callValue.mjs's helpers take (evaluate passed in, the runtime fallback precomputed).
+// The arguments the callValue.mjs / operators.mjs helpers take (evaluate passed in, the runtime fallback precomputed).
 const call = (program, scope, node, depth) => ({ program, scope, node, depth, evaluate, runtime: runtime(program, scope, node) })
 
 const IDENT = /^[\w$-]+$/
