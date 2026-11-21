@@ -323,6 +323,12 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   support; the newest-run rule exists for that reason.)
 - **One read (O3).** `schedule due` reads the recent runs once for `fileReady`, `fileHeld` and `fixReady`, and that read
   opens `approvals.jsonl` / `outcomes.jsonl` once, not once per run.
+- **Session C's case list (O2).** The prompt's ready list and `finish-file` both come from the pre-session `due.json`
+  (`scheduled.mjs session --session C --due <due.json>`; unreadable → the session is refused), so the agent writes ticket
+  files for exactly the cases the scheduler then files; a case approved after the gate ran waits for the next fire.
+- **Search only the bot's tickets (L9).** The search JQL adds `labels = "ai-discovered"` (`search-jira.sh` passes the JQL
+  through), so the one evidence comment only ever goes to a ticket the bot could have filed; an open ticket a person
+  filed for the TC is not commented on (a new `ai-discovered` ticket is filed instead).
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 

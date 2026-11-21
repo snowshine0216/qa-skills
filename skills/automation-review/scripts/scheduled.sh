@@ -228,7 +228,7 @@ run_bounded() {
   CHILD=""
 }
 
-# run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C), caseId (D)> <before run id>
+# run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C: its cases come from due.json, as finish-file), caseId (D)> <before run id>
 # <open run id> (C: the first ready case's run; D: its case's run, named on the log line). Sets S_RC (exit code, or
 # "null" when timed out), S_EXIT ("<n>" or "timeout", for the finish verbs), S_STARTED, S_STATE, S_RUN_ID, S_RUN_DIR.
 # A session the helper refuses (e.g. a case no longer ready) is still a logged line (reason session-refused).
@@ -236,7 +236,7 @@ run_session() {
   local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt count
   local target_args=(--open-run "${target}")
   [ "${s}" = B ] && target_args=(--run-dir "${target}")
-  [ "${s}" = C ] && target_args=()
+  [ "${s}" = C ] && target_args=(--due "${TMP}/due.json")
   [ "${s}" = D ] && target_args=(--case "${target}")
   S_STARTED="$(now_iso)"
   if ! node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session"; then
