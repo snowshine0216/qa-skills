@@ -4,8 +4,11 @@
 // name argument is a string constant — the open path is the Library home URL the script uses:
 // `<baseUrl>app` (LibraryPage builds the home route as `${baseUrl}/app`), sourced
 // `library-home (script opens "<name>" by name)`. Project and object stay candidates (objects.mjs).
-import { resolved, unresolved, isResolved } from '../../../../../../../lib/qa-review/index.mjs'
-import { collect, neutralize, propName } from './ast.mjs'
+// Decision (b): a script that navigates by no URL, opens no object (no by-name call) and acts on the
+// Library page or its sidebar (`libraryPage.*`, `sidebar.*`) stays on the Library home: the same URL,
+// sourced `library-home (script stays on the Library home)`; project and object are not needed.
+import { STAYS_HOME_SOURCE, resolved, unresolved, isResolved } from '../../../../../../../lib/qa-review/index.mjs'
+import { chainRoot, collect, neutralize, propName } from './ast.mjs'
 import { evaluate } from './evaluate.mjs'
 import { learnUrlShape } from './openUrl.mjs'
 
@@ -31,14 +34,35 @@ const nameOf = (program, scope, call) => {
   return val.kind === 'lit' && typeof val.value === 'string' && val.value !== '' ? val.value : null
 }
 
-/** The name the script opens from the Library home, or null when that is not its only way in. */
-export const libraryHomeName = (ctx) => {
+// The it block's calls, or null when it or a before hook navigates by URL.
+const homeCalls = (ctx) => {
   if (ctx.reason) return null
   const own = callsIn(ctx.it.body)
   const hooks = ctx.hooks.flatMap((h) => callsIn(h.body))
-  if ([...own, ...hooks].some(navigates(ctx.program))) return null
-  const first = own.find(isByName)
+  return [...own, ...hooks].some(navigates(ctx.program)) ? null : own
+}
+
+/** The name the script opens from the Library home, or null when that is not its only way in. */
+export const libraryHomeName = (ctx) => {
+  const first = homeCalls(ctx)?.find(isByName)
   return first ? nameOf(ctx.program, ctx.scope, first) : null
+}
+
+const HOME_ROOTS = new Set(['libraryPage', 'sidebar'])
+
+/** The script stays on the Library home: no URL navigation, no object opened, a Library page or sidebar action. */
+export const staysOnLibraryHome = (ctx) => {
+  const own = homeCalls(ctx)
+  return Boolean(own) && !own.some(isByName) && own.some((c) => HOME_ROOTS.has(chainRoot(c.callee)))
+}
+
+export const NOT_NEEDED = 'not needed: the script stays on the Library home'
+
+/** The open path of a script that stays on the Library home; project and object not needed. */
+export const staysHomePath = (baseUrl) => {
+  const none = unresolved(NOT_NEEDED)
+  const openUrl = isResolved(baseUrl) ? resolved(`${baseUrl.value}app`, STAYS_HOME_SOURCE) : unresolved('need baseUrl (library-home: the script stays on the Library home)')
+  return { project: { name: none, guid: none }, object: { name: none, guid: none }, openUrl }
 }
 
 /** The library-home open URL Field for a name, or unresolved naming what is missing. */

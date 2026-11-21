@@ -8,7 +8,7 @@ describe('Library home open paths', () => {
             name: 'MicroStrategy Tutorial',
         },
     };
-    let { libraryPage, sidebar } = browsers.pageObj1;
+    let { libraryPage, sidebar, dossierPage } = browsers.pageObj1;
 
     beforeAll(async () => {
         await browsers.pageObj1.loginPage.login(browsers.params.credentials);
@@ -30,6 +30,10 @@ describe('Library home open paths', () => {
 
     it('[TC70001_04] a literal name', async () => {
         await libraryPage.openDossierInfoWindow('Dossier Literal');
+    });
+
+    it('[TC70001_07] neither a Library page nor a sidebar action', async () => {
+        await dossierPage.goToLibrary();
     });
 
     it('[TC70001_06] reading the URL is not a navigation', async () => {

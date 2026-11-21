@@ -3,10 +3,11 @@
 //   1. an open helper call of a page object (objects.mjs + openUrl.mjs: derived / create / custom app);
 //   2. a URL the script builds from the base URL and constants and navigates to (urlOpen.mjs;
 //      project and object from the constant whose ids it carries);
-//   3. the Library home, when the script opens its object there by name (libraryHome.mjs).
+//   3. the Library home, when the script opens its object there by name (libraryHome.mjs);
+//   4. the Library home, when the script stays there and opens no object (project, object not needed).
 // @returns {{ project, object, openUrl }}
 import { unresolved } from '../../../../../../../lib/qa-review/index.mjs'
-import { libraryHomeName, libraryHomeUrl } from './libraryHome.mjs'
+import { libraryHomeName, libraryHomeUrl, staysHomePath, staysOnLibraryHome } from './libraryHome.mjs'
 import { resolveOpenUrl } from './openUrl.mjs'
 import { urlOpen } from './urlOpen.mjs'
 
@@ -19,5 +20,6 @@ export const openPath = ({ ctx, env, found }) => {
   if (byUrl) return { project: byUrl.project ?? project, object: byUrl.object ?? object, openUrl: byUrl.openUrl }
   const homeName = libraryHomeName(ctx)
   if (homeName) return { project, object, openUrl: libraryHomeUrl(env.baseUrl, homeName) }
+  if (staysOnLibraryHome(ctx)) return staysHomePath(env.baseUrl)
   return { project, object, openUrl: resolveOpenUrl({ baseUrl: env.baseUrl, project, object, shape: null, callSource: null }) }
 }

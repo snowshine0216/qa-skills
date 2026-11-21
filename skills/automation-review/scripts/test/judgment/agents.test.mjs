@@ -156,6 +156,8 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'is never guessed',
     // SPEC-hand-check F1h decision 3: an Open line that is the Library home means the script opens the object by name.
     'When the `Open:` line is the Library home (`…/app`)',
+    // Decision (b): a script that stays on the Library home has no object to reach.
+    'the check works on the Library home itself',
   ])('carries %j', (phrase) => {
     expect(body()).toContain(phrase)
   })

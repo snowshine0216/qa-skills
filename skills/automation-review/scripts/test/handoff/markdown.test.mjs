@@ -25,6 +25,17 @@ describe('qa-test markdown', () => {
     expect(steps[3]).toBe('2. Expect total 42')
   })
 
+  // Coordinator decision (b): fields the open path does not need are not listed as unresolved.
+  it('lists no project / object as unresolved when the script stays on the Library home', () => {
+    const base = decidedCase({ hand: handResult('FAIL PRODUCT') })
+    const none = { unresolved: 'not needed: the script stays on the Library home' }
+    const kase = { ...base, openUrl: { value: `${base.baseUrl.value}app`, source: 'library-home (script stays on the Library home)' }, project: { name: none, guid: none }, object: { name: none, guid: none } }
+    const text = md(kase, 'diagnose')
+    expect(text).toContain('## Uncertainties')
+    expect(text).not.toMatch(/(project|object)\.(name|guid): /)
+    expect(md({ ...kase, openUrl: { unresolved: 'x' } }, 'diagnose')).toMatch(/project\.name: /)
+  })
+
   it('makes the UNRESOLVED marker the first STR line when the open URL is unresolved', () => {
     const steps = linesAfter(md(decidedCase({ openUrl: false }), 'qa-test'), '## Steps to reproduce')
     expect(steps[1]).toBe('UNRESOLVED — need reportConstants.thresholdReport GUID')

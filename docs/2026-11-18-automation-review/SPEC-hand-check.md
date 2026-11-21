@@ -392,6 +392,17 @@ Two resolver gaps found in the 2026-11-20 runs, closed with their general shape 
   repo's `api/urlParser.js` default export is not evaluated (loops and conditions); it is taken as the base URL marked
   parsed, and the open URL resolves only when urlParser would leave the case's base URL unchanged (no `?`, `#` or
   `app/config/`, ends with `/`); otherwise `need the URL … opens (urlParser would change the base URL …)`.
+- **Staying on the Library home (coordinator decision (b)):** a script that navigates by no URL (it block and before
+  hooks), opens no object (no by-name call) and acts on the Library page or its sidebar (`libraryPage.*`, `sidebar.*`;
+  TC81427, TC70842, TC72230) gets `openUrl` = `<baseUrl>app` sourced `library-home (script stays on the Library home)`
+  (contract: exactly `baseUrl + "app"`, `STAYS_HOME_SOURCE`). Its project and object are `not needed: the script stays
+  on the Library home`; `fieldsNotNeeded(kase)` (lib/qa-review) names them, and they are left out wherever unresolved
+  fields are reported: the rule facts (`rules/caseFacts.mjs` `unresolvedOf`), the handoff markdown Uncertainties
+  (`handoff/markdownParts.mjs`) and the report card rows (`render/steps.mjs`: "not needed (the script stays on the
+  Library home)"). The dispatch warning comes only from `hand/unresolved.mjs` `unresolvedInputs` (the open URL, unless a
+  REST setup provides it, and `UNRESOLVED —` markers in the judge's steps) and the BLOCK only from an unresolved account,
+  so project and object never warned or blocked; with the open URL resolved these checks go out without a warning. The
+  hand agent text says such a check works on the Library home itself.
 
 ### Evidence on disk
 

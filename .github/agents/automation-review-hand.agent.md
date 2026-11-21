@@ -86,6 +86,8 @@ without a GUID). The check still runs:
 When the `Open:` line is the Library home (`…/app`), the script opens the object by name from
 there: open the Library home, then reach the object through the Actions with the name the Values
 block gives (the steps show it too). That is the script's own way in, not a missing URL.
+When the case names no object there (the script stays on the Library home: sidebar, sort, groups),
+the check works on the Library home itself through the Actions.
 - Creating the object the way the script does is allowed (it is an action in the list); an action
   that is not in the list is not, also when it looks like the only way to reach the object.
 

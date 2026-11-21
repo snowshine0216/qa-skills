@@ -27,6 +27,13 @@ describe('unresolvedOf', () => {
   it('lists unresolved contract fields by path', () => {
     expect(unresolvedOf(kase({ spec: null })).spec).toBe('spec path not found in the console')
   })
+
+  // Coordinator decision (b): project and object are not needed when the script stays on the Library home.
+  it('leaves out the fields the open path does not need', () => {
+    const base = kase()
+    const stays = { ...base, openUrl: { value: 'https://lib.test/app', source: 'library-home (script stays on the Library home)' }, project: { name: { unresolved: 'n' }, guid: { unresolved: 'n' } }, object: { name: { unresolved: 'n' }, guid: { unresolved: 'n' } } }
+    expect(Object.keys(unresolvedOf(stays)).filter((k) => /^(project|object)\./.test(k))).toEqual([])
+  })
 })
 
 describe('children (MultiJob parent reason)', () => {

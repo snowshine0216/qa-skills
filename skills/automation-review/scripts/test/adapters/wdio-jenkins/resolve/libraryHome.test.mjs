@@ -41,9 +41,20 @@ describe('resolveSpecFields: Library home open by name (decision 3)', () => {
     expect(fieldsOf(SYNTH, 'TC70001_06').openUrl).toEqual(home('Dossier General'))
   })
 
+  // Coordinator decision (b): no URL navigation, no object opened, Library page / sidebar actions.
+  it('TC70001_02 (sidebar only): the script stays on the Library home; project and object are not needed', () => {
+    const out = fieldsOf(SYNTH, 'TC70001_02')
+    expect(out.openUrl).toEqual(resolved(`${BASE}app`, 'library-home (script stays on the Library home)'))
+    expect(out.project.guid).toEqual(unresolved('not needed: the script stays on the Library home'))
+    expect(out.object.name).toEqual(unresolved('not needed: the script stays on the Library home'))
+  })
+
+  it('TC70001_07: no Library page or sidebar action keeps the open URL unresolved', () => {
+    expect(fieldsOf(SYNTH, 'TC70001_07').openUrl.unresolved).toBeTruthy()
+  })
+
   it.each([
     ['TC70001_01', 'a URL navigation in the it block'],
-    ['TC70001_02', 'no object opened by name'],
     ['TC70001_03', 'a runtime name'],
     ['TC70001_05', 'a before hook that navigates by URL'],
   ])('%s: %s keeps the open URL unresolved', (tcId) => {
