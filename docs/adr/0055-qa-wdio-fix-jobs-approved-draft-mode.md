@@ -173,5 +173,11 @@ to its `.git`, `tests/wdio/node_modules`, `tests/wdio/scripts` and the evidence 
 `open https://example.com`, `open -g -a Finder` and `osascript -e 'return 1'` are `EPERM` at exec; copies of `open` /
 `osascript` are killed (SIGKILL); `LSOpenFromURLSpec` returns -54; `launchctl submit` exits 1 and its job never runs;
 `Google Chrome --version`, `--headless=new --no-sandbox --dump-dom about:blank` (prints the empty document) and
-`chromedriver --version` succeed. Not yet re-proven live with the new profile: a full TC run through WDIO
-(the 2026-11-20 trial ran the earlier profile).
+`chromedriver --version` succeed.
+
+Live proof with the new profile 2026-11-21 (evidence in the gitignored `output/sandbox-trial/checkpoint-f/`, scratch
+data root): the real `worktree` verb (fresh worktree, 75 s) and the real `local-run` verb on TC82384, with
+`candidate.json` / the plan's selected case as stand-ins for `candidate` (no commit in a trial): **3 of 3 green**
+(`👉✅ [TC82384]`, WDIO 3:20 / 3:23 / 3:20, 681 s in all, integrity checked before and after each run, 35 local ports
+denied, only the Library host admitted by the proxy). The probes inside the same sandbox, with harmless targets only
+(a non-existent app, a non-existent file), were all denied as listed above; worktree and branch removed afterwards.
