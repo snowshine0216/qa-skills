@@ -45,9 +45,15 @@ describe('scheduled session', () => {
     expect(prompt).toContain('bash skills/automation-review/scripts/run.sh run --profile afternoon')
     expect(prompt).toContain(`The data root is \`${root}\``)
     expect(prompt).not.toMatch(/\{\{[A-Z_]+\}\}/)
-    expect(tools).toContain(`Edit(/${root}/output/automation-review/afternoon/*/judgment/**)`)
-    expect(tools).toContain('Agent(automation-review-judge)')
-    expect(tools.some((t) => t.includes('hand'))).toBe(false)
+    const [count, ...rules] = tools
+    const allow = rules.slice(0, Number(count))
+    expect(allow).toContain(`Edit(/${root}/output/automation-review/afternoon/*/judgment/**)`)
+    expect(allow).toContain('Agent(automation-review-judge)')
+    expect(allow.some((t) => t.includes('hand'))).toBe(false)
+    // Checkpoint F R2: A carries the base deny set (secrets, .env, ~/.ssh, ~/.config/gh), not the writers' Bash deny.
+    const deny = rules.slice(Number(count))
+    expect(deny).toEqual(expect.arrayContaining([`Read(/${root}/output/automation-review/**/hand/secrets/**)`, 'Read(//**/.env*)', 'Read(~/.ssh/**)', 'Read(~/.config/gh/**)']))
+    expect(deny).not.toContain('Bash')
   })
 
   it('A with an open run names it; B names the handed-off run and gets the hand tools', async () => {
@@ -64,6 +70,7 @@ describe('scheduled session', () => {
     [['session', '--profile', 'afternoon', '--session', 'D', '--open-run', 'none']],
     [['session', '--profile', 'afternoon', '--session', 'D', '--case', 'afternoon:2026-11-18:wdio-jenkins:LibraryHome:TC1']],
     [['session', '--profile', 'afternoon', '--session', 'C', '--open-run', 'none']],
+    [['session', '--profile', 'afternoon', '--session', 'C']],
     [['session', '--profile', 'afternoon', '--session', 'A']],
     [['session', '--profile', 'afternoon', '--session', 'B']],
     [['session', '--profile', 'nope', '--session', 'A', '--open-run', 'none']],
@@ -76,12 +83,19 @@ describe('scheduled session', () => {
 
 // SPEC-actions F4: session C files the approved tickets of the last 30 days, one run.sh file per case.
 describe('scheduled session C', () => {
-  const callC = (profilesDir) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'C'], { ...deps(), profilesDir, now: () => new Date('2026-11-20T06:00:00Z') })
+  // Checkpoint F O2: the prompt's case list comes from the same pre-session due.json finish-file reads.
+  const dueFile = (fileReady) => {
+    const path = join(root, 'due.json')
+    writeFileSync(path, JSON.stringify({ exitCode: 0, command: 'schedule due', fileReady }))
+    return path
+  }
+  const readyEntry = (caseId, date) => ({ runId: `afternoon:${date}`, runDir: runFolder(root, 'afternoon', date), caseId, tcId: caseId.split(':').at(-1), evidence: `hand/${slug(caseId)}/REPRO.md` })
+  const callC = (profilesDir, due = dueFile([])) => scheduledMain(['session', '--profile', 'afternoon', '--session', 'C', '--due', due], { ...deps(), profilesDir, now: () => new Date('2026-11-20T06:00:00Z') })
 
   it('the pinned model, a prompt naming each ready case and its files (no command), the file tools and the deny rules', async () => {
     const caseId = plantFailProduct(root, { date: '2026-11-18' })
     const run = runFolder(root, 'afternoon', '2026-11-18')
-    expect(await callC(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }))).toBe(0)
+    expect(await callC(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }), dueFile([readyEntry(caseId, '2026-11-18')]))).toBe(0)
     const [model, prompt, count, ...rules] = nulFields()
     expect(model).toBe('claude-opus-5-5')
     expect(prompt).toContain('session C, the approved tickets')
@@ -92,6 +106,23 @@ describe('scheduled session C', () => {
     const allow = rules.slice(0, Number(count))
     expect(allow).toEqual([`Read(/${root}/output/automation-review/afternoon/**)`, 'Read(./skills/automation-review/**)', `Edit(/${root}/output/automation-review/afternoon/*/handoff/jira/*.ticket.json)`])
     expect(rules.slice(Number(count))).toEqual(expect.arrayContaining(['Bash', 'Read(//**/.env*)', `Read(/${root}/output/automation-review/**/hand/secrets/**)`]))
+  })
+
+  it('lists exactly the pre-session due.json cases: one approved after the gate ran is not in the prompt, another profile\'s is dropped (O2)', async () => {
+    const early = plantFailProduct(root, { date: '2026-11-17', tc: 'TC1' })
+    const late = plantFailProduct(root, { date: '2026-11-18', tc: 'TC2' })
+    const foreign = { ...readyEntry('reporteditor:2026-11-18:wdio-jenkins:Menubar:TC9', '2026-11-18'), runId: 'reporteditor:2026-11-18' }
+    expect(await callC(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }), dueFile([readyEntry(early, '2026-11-17'), foreign]))).toBe(0)
+    const prompt = nulFields()[1]
+    expect(prompt).toContain(early)
+    expect(prompt).not.toContain(late)
+    expect(prompt).not.toContain('TC9')
+  })
+
+  it('an unreadable due.json is exit 1 and prints nothing (never a list computed later)', async () => {
+    writeFileSync(join(root, 'bad.json'), 'not json')
+    expect(await callC(PROFILES_DIR, join(root, 'bad.json'))).toBe(1)
+    expect(out).toEqual([])
   })
 
   it('nothing ready: the prompt says so (scheduled.sh does not start the session then)', async () => {

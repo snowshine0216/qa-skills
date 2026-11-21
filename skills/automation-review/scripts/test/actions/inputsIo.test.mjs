@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
-import { readActionInputs, resultPath } from '../../lib/actions/inputsIo.mjs'
+import { readActionInputs, readActionRegistries, resultPath } from '../../lib/actions/inputsIo.mjs'
 import { approval, decidedCase } from '../handoff/fixtures.mjs'
 
 const setup = () => {
@@ -78,5 +78,25 @@ describe('readActionInputs (I/O edge)', () => {
     ] } }
     const { repro } = await readActionInputs({ runDir, run, cases: [kase], dataRoot })
     expect(repro).toEqual({ [kase.caseKey]: 'hand/rep-slug/REPRO.md', [sibling.caseKey]: 'hand/rep-slug/REPRO.md' })
+  })
+})
+
+// Checkpoint F O3: a caller that reads many runs passes the registries it read once; nothing is read again.
+describe('readActionInputs with registries already read', () => {
+  it('uses the given registries and never reads the data root ones', async () => {
+    const { dataRoot, runDir } = setup()
+    write(join(dataRoot, 'output/automation-review/registry/approvals.jsonl'), 'garbage\n')
+    const registries = { approvals: [approval(kase.caseId, 'jira')], outcomes: [], warnings: [], invalid: [] }
+    const out = await readActionInputs({ runDir, run: {}, cases: [kase], dataRoot, registries })
+    expect(out.invalid).toEqual([])
+    expect(out.approvals.map((a) => a.for)).toEqual(['jira'])
+  })
+
+  it('readActionRegistries reads both once and names an unreadable one', async () => {
+    const { dataRoot } = setup()
+    write(join(dataRoot, 'output/automation-review/registry/approvals.jsonl'), 'garbage\n')
+    const out = await readActionRegistries(dataRoot)
+    expect(out.approvals).toEqual([])
+    expect(out.invalid.map((i) => i.registry)).toEqual(['approvals'])
   })
 })

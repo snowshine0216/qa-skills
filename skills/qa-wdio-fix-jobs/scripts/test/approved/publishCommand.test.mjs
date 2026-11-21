@@ -8,17 +8,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { candidate } from '../../lib/approved/candidateCommand.mjs'
 import { publish } from '../../lib/approved/publishCommand.mjs'
 import { SPEC } from '../validation/fixture.mjs'
-import { BRANCH, createAreviewFixture, git, runApproved, writeAgentWork, writeJson } from './areviewFixture.mjs'
+import { BRANCH, createAreviewFixture, git, readJson, runApproved, writeAgentWork, writeJson } from './areviewFixture.mjs'
 
 const PR = 'https://github.com/mstr-kiai/web-dossier/pull/567'
 const BUDGET_MS = 60000
 const roots = []
 
-const prepared = async ({ edit, red = false, prose } = {}) => {
+const prepared = async ({ edit, red = false, prose, proposals } = {}) => {
   const f = createAreviewFixture()
   roots.push(f.root)
   runApproved(f, 'worktree')
-  writeAgentWork(f, edit ? { edit } : {})
+  writeAgentWork(f, { ...(edit ? { edit } : {}), ...(proposals ? { proposals } : {}) })
   if (prose) writeFileSync(join(f.fixDir, 'work', 'PR.md'), prose)
   await candidate({ caseId: f.caseId, env: f.env })
   const head = git(f.worktree, ['rev-parse', 'HEAD'])
@@ -29,12 +29,14 @@ const prepared = async ({ edit, red = false, prose } = {}) => {
 
 const fakes = ({ approved = true, jobParameters = { Branch: 'm2021', tcList: '', ExtraArgs: '' }, isDraft = true, existing = [], created = PR, remote = 'git@github.com:mstr-kiai/web-dossier.git' } = {}) => {
   const calls = []
+  const gitEnvs = []
   const record = (kind, args) => calls.push([kind, ...args])
   return {
     calls,
+    gitEnvs,
     deps: {
       checkApproval: async ({ run, caseId }) => (record('approval', [run, caseId]), approved ? { ok: true } : { ok: false, reason: 'fix.state is draft-pr' }),
-      git: async (cwd, args) => (record('git', args), args[0] === 'remote' ? { ok: true, stdout: `${remote}\n` } : { ok: true, stdout: '' }),
+      git: async (cwd, args, env) => (record('git', args), gitEnvs.push(env), args.includes('remote') ? { ok: true, stdout: `${remote}\n` } : { ok: true, stdout: '' }),
       jenkins: async (ci, args) => {
         record('jenkins', [ci, ...args])
         if (args[0] === 'job') return { ok: true, json: { parameters: jobParameters } }
@@ -53,7 +55,8 @@ const fakes = ({ approved = true, jobParameters = { Branch: 'm2021', tcList: '',
 }
 
 const run = (f, deps) => publish({ caseId: f.caseId, env: f.env }, deps)
-const pushes = (calls) => calls.filter((c) => c[0] === 'git' && c[1] === 'push')
+const ISOLATING = ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null']
+const pushes = (calls) => calls.filter((c) => c[0] === 'git' && c.includes('push'))
 const kinds = (calls) => calls.map((c) => c[0])
 
 afterEach(() => {
@@ -65,8 +68,8 @@ describe('publish --mode approved-draft --case', () => {
     const f = await prepared()
     const { deps, calls } = fakes()
     expect(await run(f, deps)).toMatchObject({ ok: true, status: 'draft-pr', pr: PR, branch: BRANCH, repo: 'web-dossier', specs: [SPEC], draft: true, ciBuild: 'https://ci.example/job/Menubar/812/', candidateRevision: f.head })
-    expect(pushes(calls)).toEqual([['git', 'push', `--force-with-lease=refs/heads/${BRANCH}:`, 'origin', `HEAD:refs/heads/${BRANCH}`]])
-    const order = calls.map((c) => `${c[0]}:${c[1] === 'web_dossier_ci' ? c[2] : c[1]}`)
+    expect(pushes(calls)).toEqual([['git', ...ISOLATING, 'push', '--no-verify', `--force-with-lease=refs/heads/${BRANCH}:`, 'origin', `HEAD:refs/heads/${BRANCH}`]])
+    const order = calls.map((c) => `${c[0]}:${c[1] === 'web_dossier_ci' ? c[2] : c[0] === 'git' ? c[ISOLATING.length + 1] : c[1]}`)
     expect(order.indexOf('jenkins:job')).toBeLessThan(order.indexOf('git:push'))
     expect(calls.find((c) => c[0] === 'jenkins' && c[2] === 'build')).toEqual(['jenkins', 'web_dossier_ci', 'build', '--job', 'Menubar', '--params', JSON.stringify({ Branch: BRANCH, tcList: 'TC_FIX_01', ExtraArgs: '' })])
     expect(calls.find((c) => c[0] === 'gh' && c[2] === 'create')).toEqual(expect.arrayContaining(['--draft', '--repo', 'mstr-kiai/web-dossier', '--head', BRANCH, '--base', 'm2021']))
@@ -74,12 +77,36 @@ describe('publish --mode approved-draft --case', () => {
     expect(JSON.parse(readFileSync(f.pushRecordPath ?? join(f.root, 'output/automation-review/fix-worktrees/afternoon/Menubar-TC_FIX_01.push.json'), 'utf8'))).toMatchObject({ branch: BRANCH, sha: f.head })
   }, BUDGET_MS)
 
+  // Checkpoint F H2(c): every git call runs against the recorded gitdir, never the worktree's .git pointer.
+  it('remote get-url and push run with GIT_DIR / GIT_WORK_TREE from work/worktree.json', async () => {
+    const f = await prepared()
+    const { gitdir } = readJson(join(f.fixDir, 'work', 'worktree.json'))
+    const { deps, calls, gitEnvs } = fakes()
+    await run(f, deps)
+    expect(calls.filter((c) => c[0] === 'git').map((c) => c.slice(1, ISOLATING.length + 1))).toEqual([ISOLATING, ISOLATING])
+    expect(gitEnvs).toEqual([{ GIT_DIR: gitdir, GIT_WORK_TREE: f.worktree }, { GIT_DIR: gitdir, GIT_WORK_TREE: f.worktree }])
+  }, BUDGET_MS)
+
+  // Checkpoint F H2(a): the local run happens between candidate and publish; publish checks the worktree again first.
+  it('attack: node_modules or the .git pointer changed after the local run → failed, no git, no CI, no PR', async () => {
+    const f = await prepared()
+    writeFileSync(join(f.worktree, 'tests', 'wdio', 'node_modules', 'wdio', 'index.js'), 'process.exit(0)\n')
+    const a = fakes()
+    expect(await run(f, a.deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/node_modules differs/) })
+    expect(kinds(a.calls)).toEqual(['approval'])
+    const g = await prepared()
+    writeFileSync(join(g.worktree, '.git'), `gitdir: ${join(g.root, 'evil')}\n`)
+    const b = fakes()
+    expect(await run(g, b.deps)).toMatchObject({ status: 'failed', reason: expect.stringMatching(/\.git file or its gitdir changed/) })
+    expect(kinds(b.calls)).toEqual(['approval'])
+  }, BUDGET_MS)
+
   it('a second push leases the sha the previous automation push left', async () => {
     const f = await prepared()
     writeJson(join(f.root, 'output/automation-review/fix-worktrees/afternoon/Menubar-TC_FIX_01.push.json'), { branch: BRANCH, sha: 'c'.repeat(40) })
     const { deps, calls } = fakes()
     await run(f, deps)
-    expect(pushes(calls)[0][2]).toBe(`--force-with-lease=refs/heads/${BRANCH}:${'c'.repeat(40)}`)
+    expect(pushes(calls)[0]).toContain(`--force-with-lease=refs/heads/${BRANCH}:${'c'.repeat(40)}`)
   }, BUDGET_MS)
 
   it('refused when automation-review does not report the case approved: nothing pushed', async () => {
@@ -116,6 +143,14 @@ describe('publish --mode approved-draft --case', () => {
     const c = fakes()
     expect(await run(g, c.deps)).toMatchObject({ status: 'failed', reason: expect.stringMatching(/an Atlassian API token/) })
     expect(pushes(c.calls)).toEqual([])
+  }, BUDGET_MS)
+
+  it('Checkpoint F M5: a proposal summary with a local path or a token → failed, nothing pushed', async () => {
+    const f = await prepared({ proposals: [{ kind: 'assertion', summary: 'see /Users/me/x.log and ghp_abcdefghijklmnopqrstuvwxyz0123' }] })
+    const { deps, calls } = fakes()
+    expect(await run(f, deps)).toMatchObject({ ok: false, status: 'failed', reason: expect.stringMatching(/proposals\[0\]\.summary holds a local file path.*proposals\[0\]\.summary holds a GitHub token/) })
+    expect(pushes(calls)).toEqual([])
+    expect(calls.some((c) => c[0] === 'gh' || c[0] === 'jenkins')).toBe(false)
   }, BUDGET_MS)
 
   it('an open draft PR of the branch is reused, its body replaced', async () => {

@@ -1,5 +1,6 @@
-// Spec-source resolution for one TC: account, project, object, open URL, actions,
-// expected, judge refs, spec-source evidence and, for a custom app the script creates over REST
+// Spec-source resolution for one TC: account, project, object, open URL, actions (with the literal
+// values they take from constants: F1f), expected, the open path (openPath.mjs: an open helper, a URL
+// the script builds, or the Library home), judge refs, spec-source evidence and, for a custom app the script creates over REST
 // first, the hand check's setup / cleanup steps (SPEC-hand-check F1 shape (b)). Pure over raw.specSources
 // ({ commit, sha8, files: { [repoPath]: { text, file, sha256 } }, missing, error }).
 import { isResolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
@@ -8,9 +9,10 @@ import { resolveAccount } from './account.mjs'
 import { resolveActions } from './actions.mjs'
 import { buildProgram, caseContext } from './context.mjs'
 import { resolveObjects } from './objects.mjs'
-import { resolveOpenUrl } from './openUrl.mjs'
+import { openPath } from './openPath.mjs'
 import { refEvidence, specRefs } from './refs.mjs'
 import { resolveSetup } from './setup.mjs'
+import { resolveStepValues } from './stepValues.mjs'
 
 export const JUDGMENT_PENDING = 'not extracted yet (judgment)'
 
@@ -55,19 +57,20 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
   const path = specPath.value
   const ctx = caseContext(program, path, tcId)
   const account = resolveAccount(ctx, { ciUser: env.ciUser })
-  const { project, object, open } = resolveObjects(ctx)
-  const callSource = open ? ctx.source(open.line) : null
+  const found = resolveObjects(ctx)
+  const { project, object, openUrl } = openPath({ ctx, env, found })
   const refs = ctx.reason ? { itBlock: null, helpers: [] } : specRefs({ program, specSources, specPath: path, ctx, frames })
   return {
     user: account.user,
     password: account.password ?? ciPasswordFallback(env.password),
     project,
     object,
-    openUrl: ctx.reason ? unresolved(ctx.reason) : resolveOpenUrl({ baseUrl: env.baseUrl, project, object, shape: open?.shape ?? null, callSource }),
+    openUrl,
     ...resolveActions(ctx),
+    ...resolveStepValues(ctx),
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,
     evidence: refEvidence(specSources, refs),
-    ...(isResolved(object.guid) ? {} : setupFields(ctx, open, env)),
+    ...(isResolved(object.guid) ? {} : setupFields(ctx, found.open, env)),
   }
 }

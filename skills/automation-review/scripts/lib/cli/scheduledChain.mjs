@@ -7,12 +7,11 @@
 //   finish-file  run.sh file for every case of the gate's fileReady (read from the pre-session due.json)
 // Each prints one JSON line and exits 0 (every case has a fresh result of its own) or 1 (one had to be settled,
 // or the case is refused).
-import { readFile } from 'node:fs/promises'
-import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { finishFile } from '../file/finishIo.mjs'
 import { finishFix, prepareFix, settleFix } from '../fix/chainIo.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
+import { ofProfile, readDueFileReady } from './dueFile.mjs'
 
 const print = (d, body) => {
   d.write(`${JSON.stringify(body)}\n`)
@@ -20,7 +19,6 @@ const print = (d, body) => {
 }
 
 const ctxOf = (d, dataRoot) => ({ dataRoot, env: d.env, deps: { env: d.env, now: d.now, profilesDir: d.profilesDir } })
-const ofProfile = (caseId, profile) => runIdOfCaseId(caseId)?.split(':')[0] === profile
 
 const refused = (d, verb, message) => print(d, { exitCode: 1, verb, error: 'REFUSED', message })
 
@@ -44,10 +42,7 @@ const settle = async (d, a, dataRoot) => {
   return print(d, { verb: 'settle-fix', caseId: a.case, exitCode: out.exitCode, status: out.status })
 }
 
-const readyIdsOf = async (path, profile) => {
-  const due = JSON.parse(await readFile(path, 'utf8'))
-  return (due.fileReady ?? []).map((e) => e.caseId).filter((id) => ofProfile(id, profile))
-}
+const readyIdsOf = async (path, profile) => (await readDueFileReady(path, profile)).map((e) => e.caseId)
 
 const finishFiles = async (d, a, dataRoot) => {
   const ids = await readyIdsOf(a.due, a.profile).catch(() => null)

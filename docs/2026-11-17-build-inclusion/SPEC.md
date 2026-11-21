@@ -152,3 +152,24 @@ env_manage `POST /environment/version` (`QA_ENV_<SLOT>_ENV_MANAGE_URL`, default
   pre-change baseline; no live reference to fix-tracker outside historical docs.
 - Gate: `--allow-bypass` passes only the named prefixes and requires `--reason`;
   a declared-empty `_PASS` logs in with a blank password.
+
+## Amendment 2026-11-21 (issue #1242)
+
+Plan and live evidence: `docs/2026-11-21-build-inclusion-1242/plan.md`.
+
+- Branch: `--branch` has no default. `check` and `upgrade` use the branch in
+  the target's image tags (`m2612-.-…`), else `m2021`; the result reports
+  `branch` and `branchSource`; a PR on another base branch gets a `warning`.
+- Walk: seeds are devops' newest container and newest official build for the
+  branch, the one on the image tags' version line first; an unreadable version
+  is skipped (`walkSkipped`), five in a row stop the walk.
+- Routes added: `mstr-kiai/binsource` (`sha` against the newest
+  `<container>_installation_start` tag at or below the container that first ran
+  the deployed iserver tag), `mstr-kiai/admin-rest` (`pin`: web-dossier's
+  `artifacts_info.json` Nexus pin and the time its bump landed; 6 h margin),
+  `mstr-kiai/workstation-settings` (`unknown`, ships in the Workstation app).
+- `requires.metadataUpdate` on a binsource PR that adds or bumps
+  `INCREMENTAL_UPDATE` in a `*.PDS` file, plus a top-level `requires[]` and a
+  hint; `nextAction` is unchanged (the env's metadata version is not readable).
+- The skill is linked in `.agents/skills` and `.claude/skills` and is
+  human-invoked only in both runtimes.

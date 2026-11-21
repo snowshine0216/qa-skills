@@ -104,6 +104,17 @@ describe('approve --for jira | fix: gated on the case action state (SPEC-actions
     expect(approvals()).toHaveLength(1)
   })
 
+  it('--for fix approves a proposal-only fix again; the newer approval makes it approved (R1)', async () => {
+    expect((await approve(FIXABLE, 'fix')).exitCode).toBe(0)
+    mkdirSync(join(dir, 'handoff', 'fix'), { recursive: true })
+    writeFileSync(join(dir, 'handoff', 'fix', `${slug(FIXABLE)}.result.json`), JSON.stringify({ status: 'proposal-only', reason: 'only assertion changes', at: '2026-11-18T06:00:00Z' }))
+    const later = { ...deps(), now: () => new Date('2026-11-18T07:00:00Z') }
+    const again = await approveCommand(['--run', dir, '--case', FIXABLE, '--for', 'fix', '--note', 'owner: try again'], later)
+    expect(again).toMatchObject({ exitCode: 0, approved: [FIXABLE], for: 'fix' })
+    expect(approvals()).toHaveLength(2)
+    expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
+  })
+
   it('--for fix refuses a POSSIBLE PROD case not hand-checked (not a fix candidate)', async () => {
     const out = await approve(PROD, 'fix')
     expect(out).toMatchObject({ exitCode: 1, error: 'NOT_APPROVABLE', actionState: 'not-needed' })

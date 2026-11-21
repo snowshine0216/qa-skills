@@ -1,7 +1,8 @@
 // The services `publish` touches (ADR 0055), each one boundary call returning { ok, … } and never throwing:
 //   checkApproval  automation-review's own gate: `run.sh fix-record --run <dir> --case <id> --check` (read-only;
 //                  exit 0 only when the case's fix.state is approved)
-//   git            git in the fix worktree (remote URL, the one push)
+//   git            git in the fix worktree (remote URL, the one push); extraEnv carries the pinned gitdir
+//                  (repoIsolation.mjs; publish passes the isolating -c arguments itself)
 //   jenkins        skills/jenkins/scripts/jenkins.mjs --ci <label> <verb> … from the primary checkout (its .env),
 //                  stdout parsed as JSON; queue-item is bounded by a timeout (it polls without a cap)
 //   gh             the gh CLI (pr list / create --draft / edit --body-file / view)
@@ -47,7 +48,7 @@ export const defaultDeps = (env = process.env) => {
       const body = jsonOf(String(r.stdout).split('\n')[0])
       return r.ok ? { ok: true } : { ok: false, reason: body?.message ?? body?.error ?? r.reason }
     },
-    git: (cwd, args) => run('git', args, { cwd, timeout: TIMEOUT_MS.git, env }),
+    git: (cwd, args, extraEnv = {}) => run('git', args, { cwd, timeout: TIMEOUT_MS.git, env: { ...env, ...extraEnv } }),
     jenkins: async (ci, args) => {
       const r = await run(process.execPath, [JENKINS_MJS, '--ci', ci, ...args], { cwd: mainRoot, timeout: TIMEOUT_MS.jenkins, env })
       const json = jsonOf(r.stdout)

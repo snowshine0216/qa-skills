@@ -1,5 +1,5 @@
 **Purpose:** Read and change "Allow URLs to Export", the server-wide allowlist that decides whether an image URL (report header/footer image, attribute-form image, HTML container) is fetched into a PDF or Excel export, and restore it exactly afterwards.
-**Related:** [./embedding-settings.md](./embedding-settings.md), [./api-patterns.md](./api-patterns.md), [../bi-web/README.md](../bi-web/README.md)
+**Related:** [./embedding-settings.md](./embedding-settings.md), [../webstation/project-settings.md](../webstation/project-settings.md), [./api-patterns.md](./api-patterns.md), [../bi-web/README.md](../bi-web/README.md)
 
 ## The export image gate is "Allow URLs to Export" in BI Web → Preferences → Project Defaults → Security. Library Embedding has nothing to do with it.
 

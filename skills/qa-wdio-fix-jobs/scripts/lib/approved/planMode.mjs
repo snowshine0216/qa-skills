@@ -8,7 +8,7 @@
 //     (an oracle change), flagged (a change the safety scan flags; flag names it) or other.
 import { isAbsolute } from 'node:path'
 import { SAFETY_FLAGS } from '../../../../../lib/ai-qa/safetyFlags.mjs'
-import { isPageObjectPath } from '../../../../../lib/wdio/reuse/validateReuseOwnership.mjs'
+import { isPageObjectPath, validWdioPath } from '../../../../../lib/wdio/reuse/validateReuseOwnership.mjs'
 
 export const APPROVED_DRAFT = 'approved-draft'
 export const MODES = Object.freeze([APPROVED_DRAFT])
@@ -61,8 +61,13 @@ const assertionChangeErrors = (authorization) =>
 const declaredErrors = (authorization) => listed(authorization?.declared_changes)
   .flatMap((change, i) => (change?.action === 'delete' ? [`authorization.declared_changes[${i}] deletes ${change.path}: approved-draft deletes nothing; record it in proposals`] : []))
 
-/** Pure: is `path` a change approved-draft may make (a selected spec or a page object; reviewer #4)? */
-export const inScope = (authorization) => (path) => listed(authorization?.spec_paths).includes(path) || isPageObjectPath(path)
+// A spec approved-draft may change (Checkpoint F M6): tests/wdio/specs/…/<name>.js|ts, normalized, no '..' segment.
+const SPEC_SOURCE = /^tests\/wdio\/specs\/.+\.(?:js|ts)$/
+const isSpecSource = (path) => SPEC_SOURCE.test(String(path ?? '')) && validWdioPath(path)
+
+/** Pure: is `path` a change approved-draft may make (a selected spec under tests/wdio/specs/ or a page object; reviewer #4)? */
+export const inScope = (authorization) => (path) =>
+  (isSpecSource(path) && listed(authorization?.spec_paths).includes(path)) || isPageObjectPath(path)
 
 const scopeErrors = (authorization) => listed(authorization?.declared_changes)
   .flatMap((change, i) => (inScope(authorization)(change?.path) ? [] : [`authorization.declared_changes[${i}]: ${change?.path} is not a selected spec or a page object; approved-draft changes nothing else (record it in proposals)`]))

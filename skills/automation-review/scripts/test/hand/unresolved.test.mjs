@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockingField, startLine, unresolvedInputs, unresolvedWarnings } from '../../lib/hand/unresolved.mjs'
+import { blockingField, metBySetup, startLine, unresolvedInputs, unresolvedWarnings } from '../../lib/hand/unresolved.mjs'
 import { prose } from '../handoff/fixtures.mjs'
 import { qaItem, setupItem, unresolvedAccount } from './fixtures.mjs'
 
@@ -58,5 +58,36 @@ describe('unresolvedInputs: an open URL the setup provides (SPEC-hand-check F1 s
     const item = setupItem()
     const kase = { ...item.kase, baseUrl: { unresolved: 'no baseUrl on the env line' } }
     expect(unresolvedInputs(kase, item.packet).map((u) => u.field)).toEqual(['openUrl'])
+  })
+})
+
+// Coordinator decision (2026-11-21): a judge step marker naming the object a REST setup step creates
+// is met by that step (custom-app.create: a custom app / customAppId / app id / config id).
+describe('step markers met by the setup step', () => {
+  const STEPS = (marker) => ['Open x as {{login}}', `1. Create the custom app; ${marker}`, '2. Open the custom app by its id', '3. Expect total 42']
+  const withSetup = (marker) => setupItem({ p: prose({ steps: STEPS(marker) }) })
+
+  it.each([
+    ['UNRESOLVED — need customAppIdLibraryHomeDisableFavorite GUID'],
+    ['the app GUID is UNRESOLVED — need customAppId value'],
+    ['UNRESOLVED — need dossierAsHomeAppId value'],
+    ['UNRESOLVED — need the custom app id'],
+    ['UNRESOLVED — need the config id'],
+  ])('%s is met by custom-app.create (no unresolved input)', (marker) => {
+    const { kase, packet } = withSetup(marker)
+    expect(unresolvedInputs(kase, packet)).toEqual([])
+    expect(metBySetup(kase, packet).map((m) => m.field)).toEqual(['step 1'])
+  })
+
+  it('a marker about anything else still warns', () => {
+    const { kase, packet } = withSetup('UNRESOLVED — need sourceReport GUID')
+    expect(unresolvedInputs(kase, packet)).toEqual([{ field: 'step 1', missing: 'need sourceReport GUID' }])
+    expect(metBySetup(kase, packet)).toEqual([])
+  })
+
+  it('without a custom-app.create setup step the custom app marker still warns', () => {
+    const { kase, packet } = qaItem({ p: prose({ steps: STEPS('UNRESOLVED — need customAppId value') }) })
+    expect(unresolvedInputs(kase, packet).map((u) => u.field)).toEqual(['step 1'])
+    expect(metBySetup(kase, packet)).toEqual([])
   })
 })

@@ -69,6 +69,24 @@ as tested parsers.
    `evidence/<caseSlug>/spectre/{baseline,test,diff}.<ext>`. Downloads are capped at 15 MB each,
    must have a PNG/JPEG signature, and are never executed. If fewer than three are found, the case
    has an unresolved `spectre` evidence entry with the reason.
+   *Clarified in F1i (2026-11-21):* Spectre keeps only the newest runs of a suite (10 seen live for
+   `reset` and `library-main-page`), so a run page can be gone a few hours later. Seen live: run
+   `afternoon:2026-11-20` (01:24Z) read `reset` runs 11484 / 11487 / 11489; run `afternoon:2026-11-20-2`
+   (02:37Z, the same builds ColorThemeDark #79 and ColorThemeRed #74) got HTTP 404 for all of them, because
+   more than ten newer `reset` runs (up to 11504) had been made in between. Nothing in the gather caches or skips by build or date:
+   every run fetches its own pages. A failed GET keeps its HTTP status, and a 404 page gives the reason
+   `Spectre run <id> is gone (HTTP 404): Spectre keeps only the newest runs of a suite, so its images can
+   no longer be fetched` (run.json warning and the card's shots). The report also lists every case with
+   missing images in a "Spectre images" notice under the title.
+   Reuse (coordinator decision, the F0 saved-console pattern): when a Spectre GET fails (the page or an
+   image, 404 or any other failure), the shot is looked up by its Spectre URL (run id + test id) in the
+   `gathered.json` (`raws[].spectre[]`) of this profile's earlier runs within 30 days, newest first. A shot
+   recorded there with its page and all three images (path + sha256) is copied to this run's own paths,
+   but only when every file still matches its sha256 (else nothing is written); the JPEG copies are
+   made again. The record (and run.json `gather.spectre`) names the run: `savedFrom: <runId>`. Run
+   folders that cannot be listed or read never fail the run. A case whose shots were all recovered has
+   no notice; a case with some still missing keeps it, with "<n> reused from <runId>". The judge input
+   carries the gap as the optional `imagesMissing` (SPEC-judgment).
 
 ### L1 Extract (pure: `extract(raw, context) → Case[]`)
 

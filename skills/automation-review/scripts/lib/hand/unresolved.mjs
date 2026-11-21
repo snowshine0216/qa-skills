@@ -3,6 +3,9 @@
 // marker (an object GUID the script did not give), is dispatched with a warning: the spec's
 // Actions open, locate or create the object the way the script does, and when the agent cannot
 // reach it the verdict is INCONCLUSIVE (unresolved <field>), not BLOCKED.
+// A step marker naming the object a REST setup step of the packet creates (custom-app.create: a
+// custom app / customAppId / app id / config id) is met by that step (coordinator decision,
+// 2026-11-21): its id is in the openUrl hand-setup prints, so it is no input (metBySetup).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 
 const MARKER = /UNRESOLVED — (.+)$/
@@ -21,7 +24,7 @@ const openUrlMissing = (kase) => {
   return [reason, ...guids].join('; ')
 }
 
-const stepInputs = (packet) => packet.body.steps.slice(1).flatMap((step, i) => {
+const stepMarkers = (packet) => packet.body.steps.slice(1).flatMap((step, i) => {
   const m = MARKER.exec(String(step))
   return m ? [{ field: `step ${i + 1}`, missing: m[1].trim() }] : []
 })
@@ -29,13 +32,26 @@ const stepInputs = (packet) => packet.body.steps.slice(1).flatMap((step, i) => {
 /** The script's REST setup provides the open URL (SPEC-hand-check F1 shape (b)): setup steps and a base URL to call. */
 export const hasSetup = (kase, packet) => Array.isArray(packet?.setup) && packet.setup.length > 0 && isResolved(kase.baseUrl)
 
+// What each setup recipe creates, as the words a judge marker uses for it.
+const CREATED_BY = Object.freeze({ 'custom-app.create': /custom\s*app|app\s*id|config\s*id/i })
+
+const createsIt = (packet, missing) => packet.setup.some((s) => CREATED_BY[s.recipe]?.test(missing))
+
+/** The step markers a setup step the check runs meets (it creates the object they name). */
+export const metBySetup = (kase, packet) => (usesSetup(kase, packet) ? stepMarkers(packet).filter((m) => createsIt(packet, m.missing)) : [])
+
+const stepInputs = (kase, packet) => {
+  const met = metBySetup(kase, packet).map((m) => m.field)
+  return stepMarkers(packet).filter((m) => !met.includes(m.field))
+}
+
 /** The check opens what hand-setup.sh creates (the open URL is not in the script). */
 export const usesSetup = (kase, packet) => !isResolved(kase.openUrl) && hasSetup(kase, packet)
 
 /** The inputs a check is dispatched without: [{ field: 'openUrl' | 'step <n>', missing }]. */
 export const unresolvedInputs = (kase, packet) => [
   ...(isResolved(kase.openUrl) || hasSetup(kase, packet) ? [] : [{ field: 'openUrl', missing: openUrlMissing(kase) }]),
-  ...stepInputs(packet),
+  ...stepInputs(kase, packet),
 ]
 
 /** One plain warning line per unresolved input. */

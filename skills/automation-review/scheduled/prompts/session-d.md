@@ -39,9 +39,11 @@ The data root is `{{DATA_ROOT}}`.
    declared_changes, selected_cases }, "proposals": [...], "approval": { "mode": "approved-draft", "areview_run":
    "{{RUN_DIR}}", "case_id": "{{CASE_ID}}", "approved_at": "{{APPROVED_AT}}" } }`
    (`source_revision` = the worktree's `sourceRevision`; `selected_cases` = this TC with its procedure steps;
-   `declared_changes` only `modify` or `create`, only the selected specs and page objects).
+   `declared_changes` only `modify` or `create`, only the selected specs (`tests/wdio/specs/…/*.js|ts`) and page
+   objects).
    Never add an `assertion_changes` entry. Every change outside locator and interaction steps goes into `proposals` as
-   `{ "kind": "assertion" | "flagged" | "other", "flag"?: "<scan flag>", "summary": "<one line>" }` and is NOT made:
+   `{ "kind": "assertion" | "flagged" | "other", "flag"?: "<scan flag>", "summary": "<one line>" }` (the summary goes
+   into the PR body: no password, token or local file path) and is NOT made:
    any assertion change (expected value, what is asserted, a weaker check), any configuration or package change, and
    every change the safety scan flags: `wait_or_sleep_added`, `timeout_increased`, `retry_added`, `test_skipped`,
    `product_code_touched`.

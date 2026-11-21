@@ -1,4 +1,4 @@
-# Handoff: automation-review V1 (Phases 0–5 merged; Phase 6 F0–F2 merged, F3–F5 built; live checks and Checkpoint F open)
+# Handoff: automation-review V1 (Phases 0–5 merged; Phase 6 F0–F5 merged; F1e–F1i + Checkpoint F fixes built; live checks open)
 
 Written 2026-11-19 for a clean session; last updated 2026-11-19 late, after #1233 merged. Read this, then `tasks/todo.md` (done-notes per task) and
 `git status` before touching code. The plan approval (owner, 2026-11-18) still covers every remaining
@@ -6,6 +6,11 @@ task in `tasks/plan.md`; checkpoints need a short report to the owner before the
 
 ## Active work
 
+- **State 2026-11-21 late (supersedes the entries below):** #1240 (F3–F5) and #1241 (`/automation-review` linked into
+  `.claude/skills` + `.agents/skills`, human-invoked only) merged. Branch `areview-f1-followups` carries F1e–F1i, the
+  hand-login password-field check, and every Checkpoint F review / audit fix (todo F1 "Follow-ups done 2026-11-21",
+  Checkpoint F "Progress 2026-11-21"); sandbox re-proven live. **Open:** F2c (start the Grok bot), F4 / F5 live (owner
+  approvals), a live hand run with the new resolution, `web.customapp` rotation, review backlog (maintainability).
 - **State 2026-11-21 (supersedes the entries below):** PR #1237 (F0–F2) merged 2026-11-20. Branch `areview-actions-f3-f5`
   carries **F3, F4, F5** (`SPEC-actions.md` approved with owner answers Q1–Q5): per-finding `actions.ticket` / `actions.fix`
   in `review-summary.json` and the report's Action column; `approve --for fix`; session C files approved FAIL PRODUCT

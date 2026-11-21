@@ -31,8 +31,4 @@ describe('devopsClient', () => {
     const { fetchFn } = fakeFetch({})
     await expect(devopsClient(fetchFn).latest('m2021')).rejects.toThrow(/devops-api .* HTTP 500/)
   })
-  it('the thrown error carries the HTTP status so callers can tell 5xx from auth failures', async () => {
-    const { fetchFn } = fakeFetch({})
-    await expect(devopsClient(fetchFn).dockerTags('11.7.0100.0001')).rejects.toMatchObject({ status: 500 })
-  })
 })

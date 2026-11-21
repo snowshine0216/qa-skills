@@ -2,16 +2,18 @@
 // `run.sh local-run --mode approved-draft --case <caseId>` (ADR 0055; run by the scheduler, never by the agent):
 // REQUIRED_LOCAL_RUNS headless runs of the plan's TCs on the committed candidate, stopping at the first red; the
 // base URL and tester from the case's redacted console (parseFailedBuild). Refused, nothing run (security audit D):
-//   - the script-written work/candidate.json is not status 'candidate' of the worktree's HEAD;
 //   - the worktree's .git file / gitdir is not the one work/worktree.json recorded;
 //   - tests/wdio/node_modules does not match the hash work/worktree.json recorded;
+//   - the script-written work/candidate.json is not status 'candidate' of the worktree's HEAD;
 //   - the worktree holds anything uncommitted.
+// The same integrity check runs again after every run (worktreeIntegrity.mjs, Checkpoint F H2(a)): a change makes that
+// run red and stops the batch. The preflight's git runs against the recorded gitdir (repoIsolation.mjs).
 // The runner (npm; QA_WDIO_FIX_RUNNER under the test seams only) runs under the OS sandbox (owner option A,
 // sandboxIo.mjs: macOS sandbox-exec with the sandboxProfile.mjs policy, Chrome with --no-sandbox behind the
 // chromedriver shim, network only through the egress proxy that admits the case's Library host) and with a scrubbed
-// environment: PATH, LANG and HEADLESS=1, a temporary HOME / TMPDIR (no tokens, no SSH agent, no cloud keys, nothing
-// of the qa-skills .env). No sandbox-exec (not macOS) → refused: the run never happens unsandboxed. The profile and
-// the egress decisions are saved to work/sandbox.sb and work/egress.json.
+// environment (runnerEnv.mjs): PATH, LANG and HEADLESS=1, a temporary HOME / TMPDIR (no tokens, no SSH agent, no
+// cloud keys, nothing of the qa-skills .env). No sandbox-exec (not macOS) → refused: the run never happens
+// unsandboxed. The profile and the egress decisions are saved to work/sandbox.sb and work/egress.json.
 // Each run is bounded by QA_WDIO_FIX_LOCAL_RUN_TIMEOUT_MS (default 15 min, so the batch stays within 45 min).
 // Logs: work/local-run-<n>.log; verdict: work/local_runs.json { candidateRevision, runs, green, at }.
 import { execFileSync } from 'node:child_process'
@@ -24,36 +26,27 @@ import { parseFailedBuild } from '../extract/parseFailedBuild.mjs'
 import { isMain, runCli } from './cli.mjs'
 import { parseCaseArgs, withCase } from './context.mjs'
 import { REQUIRED_LOCAL_RUNS } from './draftGate.mjs'
+import { allowListOf } from './egressProxy.mjs'
 import { readJsonOrNull, writeJson } from './gateIo.mjs'
 import { localGreen, localRunCommand } from './localRun.mjs'
-import { treeDigest } from './nodeModulesIo.mjs'
-import { gitPointer } from './worktreeCommand.mjs'
-import { allowListOf } from './egressProxy.mjs'
+import { isolatedGit, repoIsolation } from './repoIsolation.mjs'
+import { runnerEnv } from './runnerEnv.mjs'
 import { runSandboxed, sandboxAvailable, sandboxPaths } from './sandboxIo.mjs'
+import { integrityError } from './worktreeIntegrity.mjs'
 
+export { runnerEnv }
 export const parseLocalRunArgs = parseCaseArgs('local-run')
 export const DEFAULT_RUN_TIMEOUT_MS = 15 * 60 * 1000
 const CODE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', '..')
 const refused = (reason) => ({ ok: false, status: 'refused', reason })
 
-const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', env: { PATH: process.env.PATH, GIT_OPTIONAL_LOCKS: '0' } }).trim()
+const git = (cwd, args, isolation) => {
+  const call = isolatedGit(isolation, args, { PATH: process.env.PATH, GIT_OPTIONAL_LOCKS: '0' })
+  return execFileSync('git', call.args, { cwd, encoding: 'utf8', env: call.env }).trim()
+}
 
-/** Pure: the runner's environment (security audit D; HOME / TMPDIR come from the sandbox). Test variables pass only under the test seams. */
-export const runnerEnv = (env) => ({
-  PATH: env.PATH ?? '/usr/bin:/bin', LANG: env.LANG ?? 'en_US.UTF-8', HEADLESS: '1',
-  ...(testSeamsOn(env) ? Object.fromEntries(Object.entries(env).filter(([k]) => k.startsWith('FAKE_'))) : {}),
-})
 const runnerOf = (env) => (testSeamsOn(env) && env.QA_WDIO_FIX_RUNNER) || 'npm'
 const timeoutOf = (env) => Number(env.QA_WDIO_FIX_LOCAL_RUN_TIMEOUT_MS) || DEFAULT_RUN_TIMEOUT_MS
-
-const integrityError = async (c, record) => {
-  if (!record) return 'no work/worktree.json: run the worktree verb first'
-  const pointer = await gitPointer(c.worktree).catch(() => ({ gitFile: null }))
-  if (pointer.gitFile !== record.gitFile || pointer.gitdir !== record.gitdir) return 'the worktree .git file or its gitdir changed since the worktree verb'
-  const modules = await treeDigest(join(c.worktree, 'tests', 'wdio', 'node_modules'))
-  if (modules?.digest !== record.nodeModules?.digest) return 'tests/wdio/node_modules differs from the copy the worktree verb hashed'
-  return null
-}
 
 const candidateError = (candidate, head) => (candidate?.status === 'candidate' && candidate.candidateRevision === head
   ? null : `work/candidate.json is not the candidate at HEAD ${head} (run candidate first)`)
@@ -70,9 +63,15 @@ export const runOnce = async ({ c, env, command, n, caseIds, sandbox }) => {
   return { n, exitCode, ...localGreen({ exitCode, output, caseIds }), log }
 }
 
-const runBatch = async (input, runs = []) => {
+/**
+ * The batch: once(n) runs n, integrity() checks the worktree after it (null = intact); a red run or a changed
+ * worktree stops it. @returns {Promise<object[]>} the runs
+ */
+export const runBatch = async (steps, runs = []) => {
   if (runs.length >= REQUIRED_LOCAL_RUNS || runs.some((r) => !r.green)) return runs
-  return runBatch(input, [...runs, await runOnce({ ...input, n: runs.length + 1 })])
+  const run = await steps.once(runs.length + 1)
+  const broken = await steps.integrity()
+  return runBatch(steps, [...runs, broken ? { ...run, green: false, reason: `after run ${run.n}: ${broken}` } : run])
 }
 
 /** The sandbox of the case: its paths and the egress allow list of its base URL. */
@@ -91,14 +90,16 @@ export const consoleFacts = (path) => {
 }
 
 const preflight = async (c) => {
-  const integrity = await integrityError(c, await readJsonOrNull(c.files.worktreeRecord))
+  const record = await readJsonOrNull(c.files.worktreeRecord)
+  const integrity = await integrityError(c, record)
   if (integrity) return { error: integrity }
-  if (git(c.worktree, ['status', '--porcelain', '--untracked-files=all']) !== '') return { error: 'the fix worktree has uncommitted changes' }
-  const head = git(c.worktree, ['rev-parse', 'HEAD'])
+  const isolation = repoIsolation({ gitdir: record.gitdir, worktree: c.worktree })
+  if (git(c.worktree, ['status', '--porcelain', '--untracked-files=all'], isolation) !== '') return { error: 'the fix worktree has uncommitted changes' }
+  const head = git(c.worktree, ['rev-parse', 'HEAD'], isolation)
   const stale = candidateError(await readJsonOrNull(c.files.candidate), head)
   if (stale) return { error: stale }
   const facts = consoleFacts(c.console)
-  return facts ? { head, facts } : { error: `no base URL / tester in the case's console ${c.console}` }
+  return facts ? { head, facts, record } : { error: `no base URL / tester in the case's console ${c.console}` }
 }
 
 export const localRun = withCase(async (c, env) => {
@@ -108,7 +109,10 @@ export const localRun = withCase(async (c, env) => {
   const caseIds = ((await readJsonOrNull(c.files.plan))?.authorization?.selected_cases ?? []).map((s) => s?.id).filter(Boolean)
   const command = localRunCommand({ worktree: c.worktree, baseUrl: ready.facts.baseUrl, tester: ready.facts.testerUsername, caseIds })
   const sandbox = await sandboxOf(c, ready.facts.baseUrl)
-  const runs = await runBatch({ c, env, command, caseIds, sandbox })
+  const runs = await runBatch({
+    once: (n) => runOnce({ c, env, command, n, caseIds, sandbox }),
+    integrity: () => integrityError(c, ready.record),
+  })
   const green = runs.length === REQUIRED_LOCAL_RUNS && runs.every((r) => r.green)
   await writeJson(c.files.localRuns, { candidateRevision: ready.head, runs, green, sandboxed: true, at: new Date().toISOString() })
   return { ok: green, status: green ? 'green' : 'red', candidateRevision: ready.head, runs, localRuns: c.files.localRuns }

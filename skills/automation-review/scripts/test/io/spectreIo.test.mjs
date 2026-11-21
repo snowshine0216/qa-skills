@@ -68,6 +68,21 @@ describe('createSpectreIo.fetchPage', () => {
     const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root: tmpRoot(), run: fakeRun(error).run })
     await expect(io.fetchPage(`${BASE}/runs/7`)).rejects.toThrow('spectre fetch failed (exit 7): curl: (7) Failed to connect')
   })
+
+  it('carries the HTTP status of a failed GET (a run Spectre no longer keeps answers 404)', async () => {
+    const stderr = Buffer.from('curl: (22) The requested URL returned error: 404\nspectre-status=404 \n')
+    const error = Object.assign(new Error('Command failed'), { code: 22, stderr })
+    const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root: tmpRoot(), run: fakeRun(error).run })
+    const thrown = await io.fetchPage(`${BASE}/runs/7`).catch((e) => e)
+    expect(thrown.message).toBe('spectre fetch failed (exit 22): curl: (22) The requested URL returned error: 404')
+    expect(thrown.status).toBe(404)
+  })
+
+  it('a failure without a status line has no status', async () => {
+    const error = Object.assign(new Error('Command failed'), { code: 7, stderr: Buffer.from('curl: (7) Failed to connect\n') })
+    const io = createSpectreIo({ proxy: PROXY, baseUrl: BASE, root: tmpRoot(), run: fakeRun(error).run })
+    expect((await io.fetchPage(`${BASE}/runs/7`).catch((e) => e)).status).toBeUndefined()
+  })
 })
 
 describe('createSpectreIo.download', () => {

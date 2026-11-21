@@ -1,0 +1,56 @@
+// Synthetic (F1h decision 3 tests): when the Library home is, and is not, the script's way in.
+describe('Library home open paths', () => {
+    const dossier = {
+        id: 'E4F211FF456BCA08EA6AD0B6DD869C0C',
+        name: 'Dossier General',
+        project: {
+            id: '9D8A49D54E04E0BE62C877ACC18A5A0A',
+            name: 'MicroStrategy Tutorial',
+        },
+    };
+    let { libraryPage, sidebar, dossierPage } = browsers.pageObj1;
+
+    beforeAll(async () => {
+        await browsers.pageObj1.loginPage.login(browsers.params.credentials);
+    });
+
+    it('[TC70001_01] a URL navigation before the by-name open', async () => {
+        await browser.url(readUrl());
+        await libraryPage.openDossier(dossier.name);
+    });
+
+    it('[TC70001_02] no object opened by name (sidebar only)', async () => {
+        await libraryPage.openSidebar();
+        await sidebar.clickAddGroupBtn();
+    });
+
+    it('[TC70001_03] a name computed at runtime', async () => {
+        await libraryPage.openDossier(readName());
+    });
+
+    it('[TC70001_04] a literal name', async () => {
+        await libraryPage.openDossierInfoWindow('Dossier Literal');
+    });
+
+    it('[TC70001_07] neither a Library page nor a sidebar action', async () => {
+        await dossierPage.goToLibrary();
+    });
+
+    it('[TC70001_06] reading the URL is not a navigation', async () => {
+        await libraryPage.openDossierContextMenu(dossier.name);
+        await since('url is #{actual}').expect(await libraryPage.currentURL()).toContain('app');
+        await since('url is #{actual}').expect(await browser.getUrl()).toContain('app');
+    });
+});
+
+describe('Library home behind a hook that opens a URL', () => {
+    let { libraryPage } = browsers.pageObj1;
+
+    beforeEach(async () => {
+        await libraryPage.switchToNewWindowWithUrl(readUrl());
+    });
+
+    it('[TC70001_05] a hook navigates by URL first', async () => {
+        await libraryPage.openDossier('Dossier Literal');
+    });
+});

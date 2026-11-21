@@ -14,8 +14,11 @@ export const USAGE = `Usage: bash skills/build-inclusion/scripts/run.sh <verb> [
 
   check   --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]
           --env <SLOT> | --container <version>
-          [--ios-app <path> | --ios-device <name|udid>] [--branch m2021] [--json]
-  upgrade --env <SLOT> --version <container-version|latest> [--branch m2021] [--allow-upgrade]
+          [--ios-app <path> | --ios-device <name|udid>] [--branch <branch>] [--json]
+  upgrade --env <SLOT> --version <container-version|latest> [--branch <branch>] [--allow-upgrade]
+
+  --branch defaults to the branch in the target's image tags (m2021-.-..., m2612-.-...),
+  else m2021.
 
 Exit: 0 decision made, 1 usage/config, 3 evidence read failed, 4 upgrade not allowed (plan printed).
 `
@@ -32,8 +35,8 @@ async function check(opts, { config, env }, io) {
   return exitCode
 }
 
-async function upgrade(opts, { config }, io) {
-  const { exitCode, lines } = await runUpgrade(opts, realUpgradeDeps({ config }))
+async function upgrade(opts, { config, env }, io) {
+  const { exitCode, lines } = await runUpgrade(opts, realUpgradeDeps({ config, env }))
   const write = exitCode === 1 ? io.err : io.out
   write(`${lines.join('\n')}\n`)
   return exitCode

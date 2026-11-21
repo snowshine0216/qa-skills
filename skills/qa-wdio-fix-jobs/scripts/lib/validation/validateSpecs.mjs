@@ -43,12 +43,13 @@ function baseReport() {
   };
 }
 
-async function reuseResult({ plan, changed, worktreePath, mode }) {
+async function reuseResult({ plan, changed, worktreePath, mode, gitIsolation }) {
   const reuse = await verifyReusePlan({
     runDir: plan.runDir,
     contract: plan.authorization,
     checkoutRoot: worktreePath,
     changedPaths: changed.map(({ path }) => path),
+    gitIsolation,
   });
   const errors = [...(reuse.errors ?? [])];
   // approved-draft (ADR 0055): no person approved the reuse table, so there is no digest to match.
@@ -84,12 +85,15 @@ function checkerPaths(specPaths, changes) {
   return [...new Set([...specPaths, ...changedSources])].sort();
 }
 
-function repositoryResults({ worktreePath, specPaths, changes }) {
-  const hook = checkRepositoryHook({ worktreePath });
+// env: approved-draft passes the scrubbed environment with the pinned gitdir (Checkpoint F H2(d)); the human path
+// passes none and the scripts inherit the caller's environment as before.
+function repositoryResults({ worktreePath, specPaths, changes, env }) {
+  const hook = checkRepositoryHook({ worktreePath, env });
   const architecture = checkRepositorySpecs({
     worktreePath,
     specPaths: checkerPaths(specPaths, changes),
     sourceMode: "worktree",
+    env,
   });
   const hookErrors =
     hook.ok === true || (hook.errors ?? []).length > 0
@@ -112,6 +116,8 @@ export async function validateSpecs({
   reuseEvidencePath,
   planPath,
   mode = null,
+  gitIsolation,
+  repositoryEnv,
 } = {}) {
   const report = { ...baseReport(), ...(mode ? { mode } : {}) };
   const plan = await readPlanAuthorization({
@@ -124,6 +130,7 @@ export async function validateSpecs({
   const changed = await readChangedPaths({
     worktreePath,
     sourceRevision: plan.authorization.source_revision,
+    gitIsolation,
   });
   if (!changed.ok) return { ...report, errors: changed.errors };
   const operations = changedOperationErrors(
@@ -141,11 +148,13 @@ export async function validateSpecs({
     changed: changed.changes,
     worktreePath,
     mode,
+    gitIsolation,
   });
   const repository = repositoryResults({
     worktreePath,
     specPaths,
     changes: changed.changes,
+    env: repositoryEnv,
   });
   const errors = [...operations, ...reuse.errors, ...repository.errors];
   return {

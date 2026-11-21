@@ -21,21 +21,28 @@ const setupAccountOf = (kase, packet) => {
   return { setupAccount: { user: String(account.user.value), password: String(account.password.value) } }
 }
 
-/** Pure: what the agent needs to log in (an empty password stays ''), plus hand-setup's setup account. */
-export const secretRecord = (kase, packet) => ({
+/**
+ * Pure: what the agent needs to log in (an empty password stays ''), plus hand-setup's setup account and,
+ * for a check with a setup file, its pin (security audit H1: setupFile.mjs setupPin).
+ */
+export const secretRecord = (kase, packet, setupFile = null) => ({
   caseId: kase.caseId,
   user: display(kase.account.user),
   password: isResolved(kase.account.password) ? String(kase.account.password.value) : '',
   ...setupAccountOf(kase, packet),
+  ...(setupFile ? { setupFile } : {}),
 })
 
-/** @returns {Promise<string[]>} the run-relative secrets files written */
-export const writeHandSecrets = async (runDir, groups) => {
+/**
+ * @param {(group) => object | null} [pinOf] the setup file pin of a group (null: none)
+ * @returns {Promise<string[]>} the run-relative secrets files written
+ */
+export const writeHandSecrets = async (runDir, groups, pinOf = () => null) => {
   const dir = join(runDir, SECRETS_DIR)
   await mkdir(dir, { recursive: true, mode: 0o700 })
   await chmod(dir, 0o700)
   const paths = groups.map((g) => handPaths(g.slug).secrets)
-  await Promise.all(groups.map((g, i) => writeJsonAtomic(join(runDir, paths[i]), secretRecord(g.kase, g.packet))))
+  await Promise.all(groups.map((g, i) => writeJsonAtomic(join(runDir, paths[i]), secretRecord(g.kase, g.packet, pinOf(g)))))
   return paths
 }
 

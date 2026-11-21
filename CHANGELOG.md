@@ -7,6 +7,7 @@
 - `ready-defects` is now the human-invoked Ready For Validation verify queue: `run.sh list` fetches your defects (assignee or reporter, oldest update first); after build-inclusion and strategy-test checks and your explicit approval, `run.sh apply <KEY> --verdict pass|failed|blocked --confirmed` adds `ai-verify-pass` (and closes the ticket), `ai-verify-failed` or `ai-verify-blocked`. `JIRA_RTT_CLOSE_TRANSITION` names the close transition (default `Done`).
 - `bin/strategy-test-account-gate` refuses test accounts that hold "Bypass all object security access checks" (16) or "Bypass schema objects security access checks" (61). It signs each account in once, reads its own `/api/sessions/privileges`, and exits 2 when one holds either privilege. strategy-test and qa-test-run now run it before the first login and stop on any non-zero exit. A bypass account never meets an ACL check, which is how BCFR-6784 slipped through.
 - New `build-inclusion` skill proves a merged PR is in the env or app before a fix verification and says what to do when it is not (`VERIFY`, `INSTALL_APP`, `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD`, `UNKNOWN`). It uses commit ancestry from devops image components (I-Server, web-dossier, BIWeb), the web-dossier react-report-editor pin, and the iOS app's `commit_id`, plus a code-token match on served mojojs files. `upgrade` runs only with `--allow-upgrade`. strategy-test issue confirmation runs it before asking for case approval.
+- build-inclusion routes binsource (devops `<container>_installation_start` snapshot of the `iserver` image), admin-rest (web-dossier's Nexus pin and when the pin bump landed) and workstation-settings (`unknown`: ships in the Workstation app). A binsource PR that bumps `INCREMENTAL_UPDATE` in a `*.PDS` file reports the metadata update the env needs (`requires`). The skill is linked into `.agents/skills` and is explicit-only in Codex too (#1242).
 - The account gate takes `--allow-bypass <PREFIX> --reason "<why>"` for a ticket-named bypass account a test needs on purpose, and treats a declared but empty `<PREFIX>_PASS=` as a blank password.
 
 ### Removed
@@ -21,6 +22,8 @@
 - The ai-qa/v1 PR-body block reader and the risky-change flag list move to `lib/ai-qa/` (`resultsBlock.mjs`, `safetyFlags.mjs`), unchanged, because qa-wdio-fix-jobs and harness-scorecard both use them. harness-scorecard drops its unused copy of the fence finder.
 
 ### Fixed
+- build-inclusion `check --env` survives a release-line rollover: the container walk also starts from devops' newest official build, on the image tags' version line first, and skips a version devops cannot read (HTTP 500) instead of exiting 3 (#1242).
+- build-inclusion no longer assumes `m2021`: `--branch` defaults to the branch in the target's image tags (e.g. `m2612`), for both `check` and `upgrade`, and a PR merged into another branch gets a warning (#1242).
 - jira-cli `build-adf.sh` works. It resolved the repo root one level too high and called a `markdown-to-adf` sub-command that `lib/jira/adf.mjs` never had, so it always failed. It now runs `scripts/build-adf.mjs`, which writes the ADF doc to the output path or stdout and reads stdin for `-`.
 - `markdownToAdf` keeps consecutive list items in one list. It used to emit one single-item list per line, so Jira numbered every ordered step "1.". Ordered lists keep their first number.
 

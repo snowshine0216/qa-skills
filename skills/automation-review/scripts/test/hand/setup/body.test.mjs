@@ -45,3 +45,31 @@ describe('evaluateBody refusals before any child runs', () => {
     }
   })
 })
+
+// Coordinator decision 2: the body's recorded literal assignments are applied after the evaluation.
+describe('evaluateBody with assignments', () => {
+  const withRun = (fn) => {
+    const run = mkdtempSync(join(tmpdir(), 'body-'))
+    try {
+      const setup = { specFiles: 'evidence/_spec/bfcf6335', testRepo: { path: join(run, 'repo'), specRoot: 'tests/wdio' } }
+      mkdirSync(join(run, setup.specFiles, 'tests/wdio/constants/customApp'), { recursive: true })
+      writeFileSync(join(run, setup.specFiles, MODULE), 'export const getCustomAppBody = () => ({})\n')
+      mkdirSync(join(run, 'repo', 'node_modules', 'lodash'), { recursive: true })
+      writeFileSync(join(run, 'repo', 'node_modules', 'lodash', 'package.json'), '{}\n')
+      return fn(run, setup)
+    } finally {
+      rmSync(run, { recursive: true, force: true })
+    }
+  }
+  const spawn = () => ({ status: 0, stdout: '\nHAND_SETUP_BODY {"name":"n","homeScreen":{"homeLibrary":{}}}\n' })
+
+  it('applies them to the evaluated body', () => withRun((run, setup) => {
+    const body = { call: 'getCustomAppBody', module: MODULE, args: {}, assignments: [{ path: ['homeScreen', 'homeLibrary', 'showAllContents'], value: true, source: 'spec:a.spec.js@bfcf6335:L22' }] }
+    expect(evaluateBody({ runDir: run, setup, body, spawn })).toEqual({ ok: true, value: { name: 'n', homeScreen: { homeLibrary: { showAllContents: true } } } })
+  }))
+
+  it('an assignment that cannot be applied is a setup failure with its reason', () => withRun((run, setup) => {
+    const body = { call: 'getCustomAppBody', module: MODULE, args: {}, assignments: [{ path: ['nope', 'x'], value: 1 }] }
+    expect(evaluateBody({ runDir: run, setup, body, spawn })).toEqual({ ok: false, status: 'body assignment path missing: nope' })
+  }))
+})

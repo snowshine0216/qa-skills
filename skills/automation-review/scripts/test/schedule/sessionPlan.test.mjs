@@ -29,7 +29,44 @@ describe('sessionTools', () => {
       'Edit(//r/output/automation-review/fix-worktrees/**/node_modules/**)', 'Edit(//**/.git)', 'Edit(//**/.git/**)', 'Edit(//**/package.json)', 'Edit(//**/package-lock.json)',
       'Read(//**/.npmrc)', 'Edit(//**/.npmrc)', 'Edit(//**/wdio*.conf.*)', 'Edit(//r/output/automation-review/fix-worktrees/**/tests/wdio/scripts/**)']) expect(deny).toContain(rule)
     expect(sessionDenyRules('C', '/r')).toEqual(deny)
-    expect(sessionDenyRules('A', '/r')).toEqual([])
+  })
+
+  // Checkpoint F R2: C and D never Read the password-bearing case files and qa-test markdown; A and B carry a base set.
+  it('sessions C and D deny reading cases/** and handoff/qa-test/*.md under the data root', () => {
+    for (const s of ['C', 'D']) {
+      expect(sessionDenyRules(s, '/r')).toEqual(expect.arrayContaining([
+        'Read(//r/output/automation-review/*/*/cases/**)', 'Read(//r/output/automation-review/*/*/handoff/qa-test/*.md)',
+      ]))
+    }
+  })
+
+  it('sessions A and B get the base deny set: .env, hand/secrets, .npmrc, ~/.config/gh, ~/.ssh (no Bash or cases deny)', () => {
+    const base = ['Read(//**/.env*)', 'Edit(//**/.env*)', 'Read(//r/output/automation-review/**/hand/secrets/**)', 'Edit(//r/output/automation-review/**/hand/secrets/**)',
+      'Read(//**/.npmrc)', 'Edit(//**/.npmrc)', 'Read(~/.config/gh/**)', 'Edit(~/.config/gh/**)', 'Read(~/.ssh/**)', 'Edit(~/.ssh/**)']
+    for (const s of ['A', 'B']) {
+      const deny = sessionDenyRules(s, '/r')
+      expect(deny).toEqual(base)
+      expect(deny.some((r) => r.startsWith('Bash') || r.includes('/cases/'))).toBe(false)
+    }
+    for (const s of ['C', 'D']) expect(sessionDenyRules(s, '/r')).toEqual(expect.arrayContaining(base))
+  })
+
+  it('a placeholder without a value for the session is an error, never the text "undefined" (R2)', () => {
+    const bad = { schedule: { tools: { ...profile.schedule.tools, file: ['Read(/{runDir}/**)'] } } }
+    expect(() => sessionTools(bad, 'C', '/r', { runDir: undefined })).toThrow(/schedule\.tools\.file.*\{runDir\}/)
+    expect(() => sessionTools(bad, 'C', '/r', { runDir: '/x' })).toThrow(/\{runDir\}/)
+    const unknown = { schedule: { tools: { ...profile.schedule.tools, fix: ['Read(/{caseDir}/**)'] } } }
+    expect(() => sessionTools(unknown, 'D', '/r', { runDir: '/a', worktree: '/b', fixDir: '/c' })).toThrow(/\{caseDir\}/)
+  })
+
+  // Security audit H1: session B allows Read and Edit of hand/**, which held the passwords, the setup pins and the
+  // created-app ids within the hand agent's reach. Its deny rules keep hand/secrets out of its file tools
+  // (hand-login.sh and hand-setup.sh still read it: deny rules do not apply to a script's own file reads).
+  it('session B denies Read and Edit of hand/secrets (it keeps Bash for run.sh, playwright-cli and the scripts)', () => {
+    const rules = sessionDenyRules('B', '/r')
+    expect(rules).toContain('Read(//r/output/automation-review/**/hand/secrets/**)')
+    expect(rules).toContain('Edit(//r/output/automation-review/**/hand/secrets/**)')
+    expect(rules).not.toContain('Bash')
   })
 })
 

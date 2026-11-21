@@ -1,0 +1,56 @@
+import resetDossierState from '../../../api/resetDossierState.js';
+import setWindowSize from '../../../config/setWindowSize.js';
+import { takeScreenshotByElement } from '../../../utils/TakeScreenshot.js';
+import runWithCleanState from '../../../utils/runWithCleanState.js';
+import generateViewDossierLink from '../../../api/generateViewDossierLink.js';
+
+describe('Reset', () => {
+    const dossier3 = {
+        id: '957A9C7B462A52FA24A07B8BA02F788F',
+        name: 'Dossier sanity_General',
+        project: {
+            id: '9D8A49D54E04E0BE62C877ACC18A5A0A',
+            name: 'MicroStrategy Tutorial',
+        },
+    };
+
+    let { dossierPage, libraryPage, loginPage, promptEditor, toc, libraryAuthoringPage, dossierAuthoringPage } = browsers.pageObj1;
+
+    const resetDossier3State = async () => {
+        await resetDossierState({
+            credentials: browsers.params.credentials,
+            dossier: dossier3,
+        });
+    };
+
+    const dossier3CleanState = { prepare: resetDossier3State, cleanup: resetDossier3State };
+
+    beforeAll(async () => {
+        await loginPage.login(browsers.params.credentials);
+    });
+
+    const runTC84221 = async () => {
+        // open dossier via library authoring page
+        await libraryPage.openDossier(dossier3.name);
+        await dossierPage.waitForDossierLoading();
+        await libraryAuthoringPage.editDossierFromLibraryWithNoWait();
+        await promptEditor.run();
+        await dossierAuthoringPage.clickCloseDossierButton();
+
+        // TOC panel
+        await toc.openMenu();
+        await takeScreenshotByElement(toc.getTOCPanel(), 'TC84221', 'TOC Panel');
+    };
+    it('[TC84221] Dossier toolbar UI when open dossier via library authoring page other than from library home', async () =>
+        runWithCleanState(dossier3CleanState, runTC84221));
+
+    const runTC84218 = async () => {
+        // open dossier via url
+        const dossierUrl = await generateViewDossierLink(dossier3);
+        await libraryPage.switchToNewWindowWithUrl(dossierUrl);
+        await dossierPage.waitForDossierLoading();
+        await toc.openMenu();
+    };
+    it('[TC84218] Dossier toolbar UI when open dossier via url other than from library home', async () =>
+        runWithCleanState(dossier3CleanState, runTC84218));
+});

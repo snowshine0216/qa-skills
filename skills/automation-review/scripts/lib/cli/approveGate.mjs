@@ -1,6 +1,7 @@
 // The action gate of `approve` (SPEC-actions F3 "Fix approval"):
-//   --for fix   refused unless the case's fix.state is awaiting-approval or failed (a held, ENV or
-//               unresolved case cannot be approved for an unattended fix);
+//   --for fix   refused unless the case's fix.state is awaiting-approval, failed or proposal-only (a held,
+//               ENV or unresolved case cannot be approved for an unattended fix; a proposal-only ending is
+//               approved again, Checkpoint F R1);
 //   --for jira  refused unless its ticket.state is awaiting-approval or failed (hand FAIL PRODUCT is the gate).
 // An unreadable approvals.jsonl / outcomes.jsonl refuses (INVALID_APPROVALS / INVALID_OUTCOMES): read as
 // empty it could hide an approval, a filed ticket or a draft PR and let a second one through.
@@ -11,17 +12,21 @@ import { withIndicators } from '../actions/indicators.mjs'
 import { withHandChecks } from '../render/handCheck.mjs'
 
 export const ACTION_GATES = Object.freeze({ jira: 'ticket', fix: 'fix' })
-export const APPROVABLE = Object.freeze(['awaiting-approval', 'failed'])
+export const APPROVABLE = Object.freeze({
+  jira: Object.freeze(['awaiting-approval', 'failed']),
+  fix: Object.freeze(['awaiting-approval', 'failed', 'proposal-only']),
+})
 
 const actionOf = (kase, kind) => kase.indicators[ACTION_GATES[kind]]
-const approvable = (kind) => (kase) => APPROVABLE.includes(actionOf(kase, kind).state)
+const approvable = (kind) => (kase) => APPROVABLE[kind].includes(actionOf(kase, kind).state)
+const listed = (states) => (states.length < 2 ? states.join('') : `${states.slice(0, -1).join(', ')} or ${states.at(-1)}`)
 
 const refusal = (kase, kind) => {
   const { state, reason } = actionOf(kase, kind)
   const label = ACTION_GATES[kind]
   return {
     exitCode: 1, error: 'NOT_APPROVABLE', for: kind, actionState: state,
-    message: `--for ${kind} needs ${label} state ${APPROVABLE.join(' or ')}; ${kase.caseId} ${label} state is ${state}${reason ? ` (${reason})` : ''}`,
+    message: `--for ${kind} needs ${label} state ${listed(APPROVABLE[kind])}; ${kase.caseId} ${label} state is ${state}${reason ? ` (${reason})` : ''}`,
   }
 }
 

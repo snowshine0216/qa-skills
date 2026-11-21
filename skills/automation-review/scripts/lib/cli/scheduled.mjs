@@ -1,8 +1,8 @@
 // The scheduled.sh helper (T24, ADR 0054). scheduled.sh is the only place that starts the agent
 // CLI; everything it needs computed lives here, in node, behind three verbs:
 //   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b,c,d}.md), the session's allow
-//            rules and (C, D) its deny rules, NUL-separated: model \0 prompt \0 <n allow> \0 allow… \0 deny…; C's prompt
-//            lists the ready cases (schedule due fileReady, SPEC-actions F4) with their exact commands;
+//            rules and its deny rules, NUL-separated: model \0 prompt \0 <n allow> \0 allow… \0 deny…; C's prompt
+//            lists the ready cases of the pre-session due.json (--due; the same list finish-file files, Checkpoint F O2);
 //            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5)
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
 //            the session worked on and the state it left it at, read from the profile's runs; trigger),
@@ -26,8 +26,8 @@ import { appendFireLine, appendScheduleLine, readScheduleLines } from '../schedu
 import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../schedule/sessionPlan.mjs'
 import { sessionDenyRules, sessionTools } from '../schedule/sessionTools.mjs'
 import { parseScheduledArgs } from './scheduledArgs.mjs'
-import { fileReadyFor } from '../file/readyIo.mjs'
 import { readyBlock } from '../file/readyPrompt.mjs'
+import { readDueFileReady } from './dueFile.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
 import { readCaseFile } from './knownCase.mjs'
@@ -68,7 +68,8 @@ const sessionVars = async (d, a, profile, dataRoot) => {
   if (a.session === 'A') return { OPEN_RUN: a.openRun }
   if (a.session === 'B') return { RUN_DIR: a.runDir }
   if (a.session === 'D') return fixVars(d, a, profile, dataRoot)
-  return { READY: readyBlock(await fileReadyFor({ dataRoot, profile, now: d.now() })) }
+  const ready = await readDueFileReady(a.due, profile.id).catch(() => null)
+  return ready === null ? { refused: `${a.due} is not the gate's due.json` } : { READY: readyBlock(ready) }
 }
 
 const session = async (d, a, dataRoot) => {
@@ -77,6 +78,7 @@ const session = async (d, a, dataRoot) => {
   const template = await readFile(join(d.promptsDir, `session-${a.session.toLowerCase()}.md`), 'utf8')
   const own = await sessionVars(d, a, loaded.profile, dataRoot)
   if (own === null) return fail(d, [`${a.case} is not in fixReady (not approved, not approved-draft, or past the cap)`])
+  if (own.refused) return fail(d, [own.refused])
   const vars = { PROFILE: a.profile, DATA_ROOT: dataRoot, ...own }
   const prompt = renderPrompt(template, vars)
   const allow = sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR })

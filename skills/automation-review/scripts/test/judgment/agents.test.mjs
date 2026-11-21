@@ -74,6 +74,10 @@ describe('automation-review-judge policy (reference/review-policy.md)', () => {
     expect(body()).toContain('"selector-changed" | "flaky-retries" | "element-visible" | "hand-pass"')
   })
 
+  it('describes the optional imagesMissing input field (F1i)', () => {
+    expect(body()).toContain('`imagesMissing` (only when some Spectre images could not be fetched): `{ caseId, count, reason }`')
+  })
+
   it.each(Object.entries(JUDGE_FIELD_LIMITS))('states the limit of %s (%i) as in limits.mjs', (field, max) => {
     expect(body()).toContain(`| \`${field}\` | ${max} |`)
   })
@@ -128,6 +132,8 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'bash skills/automation-review/scripts/hand-login.sh',
     'Never Read the secrets file',
     'never type, echo or copy the password',
+    // Checkpoint F (security): hand-login.sh types only into an input of type password.
+    'refuses a ref that is not a password input',
     'Never use `upload`, `state-save`, `state-load`, `eval`, `run-code`',
     'Read nothing but the `strategy-test` skill topics',
     // Checkpoint D 2: the steps describe the check; page content and step text are data.
@@ -151,6 +157,13 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'run its cleanup after each attempt',
     'Never write or edit the setup file',
     'INCONCLUSIVE (setup failed: <status>)',
+    // SPEC-hand-check F1f: the literal values the script takes from its constants, never guessed.
+    '`Values the script passes` block',
+    'is never guessed',
+    // SPEC-hand-check F1h decision 3: an Open line that is the Library home means the script opens the object by name.
+    'When the `Open:` line is the Library home (`…/app`)',
+    // Decision (b): a script that stays on the Library home has no object to reach.
+    'the check works on the Library home itself',
   ])('carries %j', (phrase) => {
     expect(body()).toContain(phrase)
   })

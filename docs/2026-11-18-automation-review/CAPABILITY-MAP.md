@@ -255,6 +255,12 @@ no Diagnose, Fix or Jira work.
   the verdict is `BLOCKED (owner stop)`. A packet with an UNRESOLVED account is
   `BLOCKED (unresolved account)` without a browser run; an UNRESOLVED open URL is dispatched with a
   warning (SPEC-hand-check, owner decision B, 2026-11-19).
+- **Amended at Checkpoint F (2026-11-21):** the scope guard above is superseded by owner decision C
+  (SPEC-hand-check "Owner decision C", 2026-11-19; `lib/hand/audit.mjs`). The hand agent may perform every
+  action of the script's Actions list, the data-changing (`needsPermission`) ones included, with or without a
+  `hand-action` approval; an approval is still recorded but widens nothing. An action outside the script's
+  list is never performed: the hand-resume audit voids that verdict (red notice). `BLOCKED (owner stop)` is
+  no longer a hand verdict.
 - **Output:** `hand/HAND-REPORT.md` in the Test Bot contract format (`| Case | IDs | Verdict | Class |
   Notes |`, `**When:**`), so existing parsers read it, plus `hand/<caseId>.json` and screenshots.
   The report is then re-rendered with the Hand check column filled. The pre-hand version is kept,
@@ -383,6 +389,14 @@ Vitest, test-first, tests in `skills/automation-review/scripts/test/` mirroring 
    days. No hand check performs a `needs-permission` step without an approval record.
 5. Recording a hand result, a Jira link or a clearance on a later run settles the earlier call
    without editing the old run folder.
+   *Amended at Checkpoint F (2026-11-21), to match the code:* 4a's second sentence reads "No hand check
+   performs an action outside the script's Actions list; one that does has its verdict voided" (owner
+   decision C, §4.8a). 5 holds for registry facts (hand verdicts, clearances, `jira-linked`, `fix-opened`
+   live in `outcomes.jsonl` and settle by caseKey). The F4 / F5 action verbs do write into the run folder of
+   the case they acted on: `run.sh file` writes `handoff/jira/<slug>.result.json` (and the pending marker
+   `<slug>.attempt.json`), `run.sh fix-record` writes `handoff/fix/<slug>.result.json`, session D's
+   qa-wdio-fix-jobs run lives under `handoff/fix/<slug>/`, and `approve`, `file` and `fix-record` re-render
+   that run's report in place (earlier page kept in `versions/`; `run.json` is not written).
 6. The scheduler runs a profile every other day, catches up after sleep, never runs two at once,
    and `areview.on-schedule` reflects missed slots.
 

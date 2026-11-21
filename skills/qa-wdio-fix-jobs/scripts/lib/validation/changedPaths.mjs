@@ -1,15 +1,20 @@
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
+import { isolatedGit } from "../approved/repoIsolation.mjs";
 
 const execFile = promisify(execFileCallback);
-const git = async (cwd, args) =>
-  (
-    await execFile("git", args, {
+// isolation (approved-draft, approved/repoIsolation.mjs): the recorded gitdir, no fsmonitor / hooks; none on the human path.
+const git = async (cwd, args, isolation) => {
+  const call = isolatedGit(isolation, args, process.env);
+  return (
+    await execFile("git", call.args, {
       cwd,
+      env: call.env,
       encoding: "buffer",
       maxBuffer: 16 * 1024 * 1024,
     })
   ).stdout;
+};
 
 function parseNameStatus(bytes) {
   const fields = bytes.toString("utf8").split("\0");
@@ -27,35 +32,30 @@ function parseNameStatus(bytes) {
   return changes;
 }
 
-async function resolvedRevision(worktreePath, sourceRevision) {
-  const bytes = await git(worktreePath, [
-    "rev-parse",
-    "--verify",
-    `${sourceRevision}^{commit}`,
-  ]);
+async function resolvedRevision(worktreePath, sourceRevision, isolation) {
+  const bytes = await git(
+    worktreePath,
+    ["rev-parse", "--verify", `${sourceRevision}^{commit}`],
+    isolation,
+  );
   return bytes.toString("utf8").trim();
 }
 
-async function trackedChanges(worktreePath, sourceRevision) {
-  const bytes = await git(worktreePath, [
-    "diff",
-    "--name-status",
-    "-z",
-    "--no-renames",
-    sourceRevision,
-    "--",
-  ]);
+async function trackedChanges(worktreePath, sourceRevision, isolation) {
+  const bytes = await git(
+    worktreePath,
+    ["diff", "--name-status", "-z", "--no-renames", sourceRevision, "--"],
+    isolation,
+  );
   return parseNameStatus(bytes);
 }
 
-async function untrackedChanges(worktreePath) {
-  const bytes = await git(worktreePath, [
-    "ls-files",
-    "--others",
-    "--exclude-standard",
-    "-z",
-    "--",
-  ]);
+async function untrackedChanges(worktreePath, isolation) {
+  const bytes = await git(
+    worktreePath,
+    ["ls-files", "--others", "--exclude-standard", "-z", "--"],
+    isolation,
+  );
   return bytes
     .toString("utf8")
     .split("\0")
@@ -63,10 +63,15 @@ async function untrackedChanges(worktreePath) {
     .map((path) => ({ path, action: "create" }));
 }
 
-export async function readChangedPaths({ worktreePath, sourceRevision } = {}) {
+export async function readChangedPaths({
+  worktreePath,
+  sourceRevision,
+  gitIsolation,
+} = {}) {
   try {
     if (
-      (await resolvedRevision(worktreePath, sourceRevision)) !== sourceRevision
+      (await resolvedRevision(worktreePath, sourceRevision, gitIsolation)) !==
+      sourceRevision
     ) {
       return {
         ok: false,
@@ -75,8 +80,8 @@ export async function readChangedPaths({ worktreePath, sourceRevision } = {}) {
       };
     }
     const rows = [
-      ...(await trackedChanges(worktreePath, sourceRevision)),
-      ...(await untrackedChanges(worktreePath)),
+      ...(await trackedChanges(worktreePath, sourceRevision, gitIsolation)),
+      ...(await untrackedChanges(worktreePath, gitIsolation)),
     ];
     const changes = [
       ...new Map(rows.map((row) => [row.path, row])).values(),

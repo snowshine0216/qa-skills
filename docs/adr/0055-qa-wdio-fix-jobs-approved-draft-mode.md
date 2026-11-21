@@ -88,15 +88,19 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
     `~/.docker/config.json`, `~/Library/Keychains`, `~/.npmrc`, `~/.claude*`, `~/.codex`, `~/.grok`, `~/.kube`,
     `~/.gnupg`, every `.env*` under the qa-skills data root, the code checkout and the web-dossier checkout (the WDIO run
     reads none: web-dossier has no `.env` it needs), `**/hand/secrets/**` and the registry;
-  - writes: denied everywhere except the worktree, the temp dir, the evidence folder, the standard devices and Chrome's
-    own scoped folders in the per-user temp dir (chromedriver ignores TMPDIR);
-  - network: outbound only to localhost and unix sockets in the temp dir; SBPL accepts only `*` or `localhost` as a host
+  - writes: denied everywhere except the worktree, the temp dir, the standard devices and Chrome's own scoped folders
+    in the per-user temp dir (chromedriver ignores TMPDIR); inside the worktree never its `.git` pointer,
+    `tests/wdio/node_modules` or `tests/wdio/scripts`, and never the evidence folder (Checkpoint F, below);
+  - network: outbound only to localhost (minus the ports other processes already listen on, Checkpoint F) and unix
+    sockets in the temp dir; SBPL accepts only `*` or `localhost` as a host
     ("host must be * or localhost in network address"), so name or IP filtering is impossible in the profile. The
     tightest policy that works: everything leaves through a local egress proxy (outside the sandbox) that admits only
     the case's Library host on its port (`https://<host>` → `<host>:443`) and refuses every other CONNECT with 403;
     Chrome gets `--proxy-server`, node gets `NODE_USE_ENV_PROXY=1` + `HTTPS_PROXY`. DNS is not needed inside.
   - keychain: mach-lookup of `com.apple.securityd`, `com.apple.SecurityServer`, `com.apple.secd` and the
     `com.apple.security.*` agents is denied.
+  - programs outside the sandbox: LaunchServices opens (`lsopen`), Apple events, the `com.apple.lsd.*` services and
+    exec of `/usr/bin/open` / `/usr/bin/osascript` are denied (Checkpoint F).
   - Chrome runs with `--no-sandbox`: its own seatbelt cannot initialise inside `sandbox-exec` ("sandbox initialization
     failed: Operation not permitted"); the outer sandbox replaces it. The flag (and `--proxy-server`) reach Chrome
     through a chromedriver shim in front of WDIO's seeded chromedriver cache and a Chrome wrapper in the temporary HOME,
@@ -106,6 +110,11 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
   under test; the run's account is a test account); a hostile spec could still try to abuse the Library host or keep
   the browser busy until the run's timeout; processes outside the sandbox (the scheduler, the egress proxy) are not
   confined. Without `sandbox-exec` (not macOS) the local run is refused: there is no unsandboxed fallback.
+  Since Checkpoint F also not isolated: a TCP listener that starts on localhost after the run started (the deny list is
+  taken once, before it); UDP to localhost; the mach lookup of `com.apple.coreservices.launchservicesd` (denying it
+  aborts headless Chrome; `(deny lsopen)` is what refuses the open). The repository's hook installer and checker, and
+  the verbs' own reuse check (`lib/wdio/reuse`, which loads `@babel/parser` from the worktree's `node_modules` into the
+  verb's process), run outside the sandbox; they run only after the integrity check, on files the sandbox cannot write.
   Live proof 2026-11-20 (`tasks/todo.md` F5, evidence in the gitignored `output/sandbox-trial/`): TC82384 passed
   headless inside the sandbox (exit 0, 265 s; only the Library host admitted by the proxy), and every probe inside the
   same profile was denied: the qa-skills `.env`, `~/.config/gh`, `~/.ssh`, `~/.gitconfig`, `~/Library/Keychains`,
@@ -116,3 +125,59 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
   That errs toward no PR, which is the safe side.
 - Session D cannot run on a machine without the web-dossier checkout, its `tests/wdio/node_modules` (copied into
   the fix worktree) or `gh` logged in; those failures are recorded as `failed` and need the owner.
+
+## Clarified at Checkpoint F (2026-11-21)
+
+Security audit of the F5 path (findings H2, H3, M4, M5, M6, L11):
+
+- **H2: what the sandboxed run can write, and what runs unsandboxed afterwards.** The run could write the whole
+  worktree (its `.git` pointer and the gitignored `tests/wdio/node_modules` included) and the evidence folder (which
+  holds `work/worktree.json`, the very record the integrity check compares against). Afterwards `candidate` /
+  `publish` ran git, the repository's hook installer / checker and the reuse check outside the sandbox with the full
+  environment, so a rewritten `.git` pointer naming a gitdir with `core.fsmonitor` (or a planted
+  `tests/wdio/scripts/**/node_modules/@babel/parser`) would run code unsandboxed. Now: (a) `validate`, `candidate`,
+  `publish` and `local-run` (before and after every run) check the `.git` pointer and the `node_modules` hash first
+  (`approved/worktreeIntegrity.mjs`); (b) the profile denies writes to `<worktree>/.git` (literal),
+  `<worktree>/tests/wdio/node_modules` and `<worktree>/tests/wdio/scripts`, and the evidence folder is read-only (a
+  normal WDIO run writes no cache into `node_modules`: the checkout's `node_modules/.cache` holds only an empty
+  `prettier` folder); (c) every scheduler-side git call runs with `-c core.fsmonitor=false -c core.hooksPath=/dev/null`
+  and `GIT_DIR` / `GIT_WORK_TREE` from `work/worktree.json` (`approved/repoIsolation.mjs`: scan, changed paths, reuse,
+  commit, local-run preflight, `remote get-url`, push `--no-verify`; the worktree verb's git gets the `-c` pair); (d)
+  the hook installer and checker get the scrubbed runner environment (PATH, LANG, `HEADLESS`; no credentials, no
+  `HOME`) plus the pinned gitdir and `core.fsmonitor=false` through `GIT_CONFIG_*` (not `core.hooksPath`: the installer
+  reads it).
+- **H3: LaunchServices.** With `(allow default)`, `open -a TextEdit` and `open https://example.com` ran outside the
+  sandbox (observed live while bisecting: TextEdit started). Now `(deny lsopen)`, `(deny appleevent-send)`,
+  `(deny mach-lookup (global-name-prefix "com.apple.lsd."))` and `(deny process-exec)` of `/usr/bin/open` and
+  `/usr/bin/osascript`. The audit also asked to deny the mach lookup of `com.apple.coreservices.launchservicesd`: that
+  makes headless Chrome abort (SIGABRT, live), and `(deny lsopen)` alone already refuses LSOpen from any binary
+  (`LSOpenFromURLSpec` from python: OSStatus -54 with the rule, 0 without), so it stays allowed.
+- **M4: localhost.** SBPL takes `localhost:<port>` (one port, no range; `127.0.0.1:…` is rejected). The run's ports
+  are chosen inside the sandbox at run time (WDIO's `get-port`, the checkout's chromedriver port in 9000–10009, Chrome's
+  devtools port, the devtools service), so `localhost:*` stays. What it exposed: on the owner's Mac, about 30 TCP ports
+  were listening, among them a local HTTP proxy (127.0.0.1:7899: a full bypass of the egress proxy) and a Chrome
+  remote-debugging port (127.0.0.1:9224). Now `runSandboxed` reads `netstat -an -p tcp` after the egress proxy started
+  and denies every listening port but the proxy's (`approved/localListeners.mjs`); live, a pre-existing listener is
+  `EPERM` on 127.0.0.1, 0.0.0.0 and localhost while the run's own listener connects. Residual: listeners started
+  during the run, UDP.
+- **M5:** proposal summaries (they go into the PR body) get the PR prose checks (written password, local path) and
+  the token checks (`lib/tokenFindings.mjs`); `publish` refuses on a hit, before the push.
+- **M6:** a listed spec is in scope only as a normalized `tests/wdio/specs/…/*.js|ts` path without `..`; page objects
+  only under `tests/wdio/pageObjects/` (approved-draft `inScope`).
+- **L11:** the own-repository PR check is a prefix comparison with a numeric PR number (`isPrOfRepo`), not a regex
+  with only the first `.` of the slug escaped.
+
+Probe list of the generated profile (live 2026-11-21, scratch layout, outcome codes only): node runs; its own
+localhost listener connects; a pre-existing listener and 127.0.0.1:7899 are `EPERM`; writes to the worktree succeed,
+to its `.git`, `tests/wdio/node_modules`, `tests/wdio/scripts` and the evidence folder are `EPERM`; `open -a TextEdit`,
+`open https://example.com`, `open -g -a Finder` and `osascript -e 'return 1'` are `EPERM` at exec; copies of `open` /
+`osascript` are killed (SIGKILL); `LSOpenFromURLSpec` returns -54; `launchctl submit` exits 1 and its job never runs;
+`Google Chrome --version`, `--headless=new --no-sandbox --dump-dom about:blank` (prints the empty document) and
+`chromedriver --version` succeed.
+
+Live proof with the new profile 2026-11-21 (evidence in the gitignored `output/sandbox-trial/checkpoint-f/`, scratch
+data root): the real `worktree` verb (fresh worktree, 75 s) and the real `local-run` verb on TC82384, with
+`candidate.json` / the plan's selected case as stand-ins for `candidate` (no commit in a trial): **3 of 3 green**
+(`👉✅ [TC82384]`, WDIO 3:20 / 3:23 / 3:20, 681 s in all, integrity checked before and after each run, 35 local ports
+denied, only the Library host admitted by the proxy). The probes inside the same sandbox, with harmless targets only
+(a non-existent app, a non-existent file), were all denied as listed above; worktree and branch removed afterwards.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { candidateVersions, findImageEntry, componentCommit, entryByName } from '../lib/containerWalk.mjs'
+import { candidateVersions, findImageEntry, componentCommit, entryByName, versionLine, walkSeeds, walkVersions } from '../lib/containerWalk.mjs'
 
 describe('candidateVersions', () => {
   it('walks down from the latest version, keeping zero padding', () => {
@@ -21,6 +21,34 @@ describe('candidateVersions', () => {
   })
   it('empty for a malformed version', () => {
     expect(candidateVersions('latest', 5)).toEqual([])
+  })
+})
+
+describe('versionLine', () => {
+  it('drops the build counter', () => {
+    expect(versionLine('11.6.1200.0146')).toBe('11.6.1200')
+    expect(versionLine('latest')).toBeNull()
+  })
+})
+
+describe('walkSeeds', () => {
+  const latest = { latest_container_version: '11.7.0100.0001', latest_official_build_number: '11.6.1200.0146' }
+  it('starts on the image tag version line first (release-line rollover)', () => {
+    expect(walkSeeds({ latest, line: '11.6.1200' })).toEqual(['11.6.1200.0146', '11.7.0100.0001'])
+    expect(walkSeeds({ latest, line: '11.7.0100' })).toEqual(['11.7.0100.0001', '11.6.1200.0146'])
+  })
+  it('keeps devops order when the line is unknown, and drops duplicates', () => {
+    expect(walkSeeds({ latest, line: null })).toEqual(['11.7.0100.0001', '11.6.1200.0146'])
+    expect(walkSeeds({ latest: { latest_container_version: 'a.1', latest_official_build_number: 'a.1' }, line: null })).toEqual(['a.1'])
+  })
+  it('a known build number (EKS spec.buildNumber) is the only seed', () => {
+    expect(walkSeeds({ walkStart: '11.6.1200.0090', latest, line: '11.6.1200' })).toEqual(['11.6.1200.0090'])
+  })
+})
+
+describe('walkVersions', () => {
+  it('concatenates the countdown of each seed without repeats', () => {
+    expect(walkVersions(['1.0002', '1.0001', '2.0001'], 2)).toEqual(['1.0002', '1.0001', '1.0000', '2.0001', '2.0000'])
   })
 })
 

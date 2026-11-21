@@ -11,9 +11,13 @@ describe('nextActionHint', () => {
     const hint = nextActionHint({ ...base, nextAction: 'AWAIT_ENV_UPGRADE' })
     expect(hint).toBe(
       "latest container 11.6.1200.0094 includes it; default is to wait for the env's scheduled upgrade; "
-      + 'on-demand upgrade requires owner approval; plan only: bash skills/build-inclusion/scripts/run.sh upgrade --env TEC --version 11.6.1200.0094',
+      + 'on-demand upgrade requires owner approval; plan only: bash skills/build-inclusion/scripts/run.sh upgrade --env TEC --version 11.6.1200.0094 --branch m2021',
     )
     expect(hint).not.toContain('--allow-upgrade')
+  })
+  it('AWAIT_ENV_UPGRADE names the resolved branch, not a fixed m2021', () => {
+    const hint = nextActionHint({ ...base, opts: { ...base.opts, branch: 'm2612' }, nextAction: 'AWAIT_ENV_UPGRADE' })
+    expect(hint).toMatch(/upgrade --env TEC --version 11\.6\.1200\.0094 --branch m2612$/)
   })
   it('AWAIT_ENV_UPGRADE on a container target', () => {
     expect(nextActionHint({ ...base, opts: { ...base.opts, env: null }, nextAction: 'AWAIT_ENV_UPGRADE' })).toMatch(/test on an env running container 11.6.1200.0094/)
@@ -46,6 +50,18 @@ describe('nextActionHint', () => {
     const order = [...hint.matchAll(/also ([A-Z_]+):/g)].map((m) => m[1])
     expect(order).toEqual(['UNKNOWN', 'AWAIT_ENV_UPGRADE', 'INSTALL_APP'])
     expect(hint).toContain('also UNKNOWN: missing evidence: o/r#1: PR not merged')
+  })
+  it('appends every metadata update the PRs need, whatever the action', () => {
+    const requires = [{ pr: 'mstr-kiai/binsource#1402', metadataUpdate: '11.06.12.0000' }]
+    const hint = nextActionHint({ ...base, requires, nextAction: 'VERIFY' })
+    expect(hint).toBe(
+      'every PR is in the target; proceed to verification | requires: metadata update to 11.06.12.0000 (mstr-kiai/binsource#1402): '
+      + 'a container upgrade does not run it; inclusion says nothing about the env metadata version; run Update Metadata on the env (or confirm it ran) before verifying',
+    )
+  })
+  it('says when a metadata requirement could not be read', () => {
+    const requires = [{ pr: 'o/r#1', unknown: 'GitHub sent no patch for A.PDS' }]
+    expect(nextActionHint({ ...base, requires, nextAction: 'VERIFY' })).toMatch(/ \| requires: metadata update unknown \(o\/r#1\): GitHub sent no patch for A\.PDS$/)
   })
   it('UNKNOWN lists the missing evidence', () => {
     expect(nextActionHint({ ...base, missing: ['a', 'b'], nextAction: 'UNKNOWN' })).toBe('missing evidence: a; b')

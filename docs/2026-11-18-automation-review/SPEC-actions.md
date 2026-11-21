@@ -297,6 +297,59 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
 - **PR body.** The agent's `work/PR.md` (no password, no local path) plus the proposals, the evidence paths relative to the
   run folder and the CI link. No `ai-qa/v1` block: the scorecard reads `fix-opened` for these PRs.
 
+### Clarified at Checkpoint F (2026-11-21)
+
+- **Approve again after `proposal-only` (R1).** `approve --for fix` accepts `fix.state` `awaiting-approval`, `failed` or
+  `proposal-only` (`--for jira` keeps `awaiting-approval` or `failed`). An approval newer than the `proposal-only` result makes
+  the case `approved` (ready), the same rule as a `failed` one.
+
+- **Deny rules for every session (R2).** Sessions C and D also deny `Read` / `Edit` of `<dataRoot>/output/automation-review/*/*/cases/**`
+  and `…/handoff/qa-test/*.md` (both hold passwords). Sessions A and B get a base deny set in code: `.env*`, `hand/secrets/**`,
+  `.npmrc`, `~/.config/gh/**`, `~/.ssh/**` (no Bash deny: their own `run.sh`, `hand-login.sh` and `hand-setup.sh` rules
+  stand). Deny rules bind the Read / Edit / Grep / Glob tools, not processes a Bash rule starts, so `hand-login.sh` /
+  `hand-setup.sh` still read `hand/secrets/` (the hand agent only passes the path). A rule placeholder must be one the
+  session fills (`{dataRoot}` everywhere; `{runDir}`, `{worktree}`, `{fixDir}` only in `fix`): the profile validator
+  refuses another, and `sessionTools` throws on a placeholder without a value instead of writing "undefined".
+
+- **Facts of a success first (O1).** `actionsFor` looks up the `jira-linked` outcome (and a settled `filed` / `linked`
+  result) before the class and hand-verdict gates, and `fix-opened` (and a settled `draft-pr` result) before the
+  candidate and `held` gates: a later run whose hand verdict is outside `handWindowDays`, or that reclassifies the TC,
+  shows the key / PR instead of "pending hand" or "not needed".
+- **A reclassified approval is held, listed (O1).** The newest run carrying a TC still decides readiness (the amendment
+  above). When an older run says ticket `approved` and the newest says `not-needed`, `pending-hand` or
+  `awaiting-approval` (a reclassification, not an attempt), the case is not filed; `schedule due` lists it under
+  `fileHeld` `[{ caseId, tcId, runId, newestRunId, newestState }]` so the owner sees it. A newest `failed`, `filed` or
+  `linked` is the last word and is not listed. (Keeping it ready would file a ticket the latest evidence does not
+  support; the newest-run rule exists for that reason.)
+- **One read (O3).** `schedule due` reads the recent runs once for `fileReady`, `fileHeld` and `fixReady`, and that read
+  opens `approvals.jsonl` / `outcomes.jsonl` once, not once per run.
+- **Session C's case list (O2).** The prompt's ready list and `finish-file` both come from the pre-session `due.json`
+  (`scheduled.mjs session --session C --due <due.json>`; unreadable → the session is refused), so the agent writes ticket
+  files for exactly the cases the scheduler then files; a case approved after the gate ran waits for the next fire.
+- **Any open ticket naming the TC is linked (L9, not adopted).** The audit suggested searching only `ai-discovered`
+  tickets, so a ticket anyone opens naming the TC cannot draw the evidence comment. Not adopted: owner answer Q2 (an
+  existing ticket → link + one comment) covers tickets people filed, and filing a second ticket for the same TC is the
+  worse outcome. Residual risk: anyone with create rights in the project can receive the one comment and screenshots
+  (the same evidence the report shows).
+- **Links and mentions (M5).** The ticket text is agent-written from product-shaped input after the approval, so every
+  field and composed body may link only to the Jira host, the case's Library host (its resolved `baseUrl`) and its Jenkins
+  build host (user info and port ignored; `javascript:`, `data:`, `file:`, `mailto:` and other schemes refused), and may
+  not mention an account (`[~accountid:…]`, `[~user]`, `@name`; a scoped package such as `@wdio/cli` and an e-mail
+  address are not mentions). Errors: `<field>: links outside the allowed hosts`, `<field>: mentions a Jira account`.
+- **More secret shapes (L8).** A written password also counts in prose: "password is|was X" unless X describes it
+  (rejected, required, empty, not …, any -ed / -ing word; a digit or symbol always counts), and "password X" /
+  "password "X"" when X is quoted or mixes letters with digits or symbols ("enter the password 3 times" passes). Local paths add `/var/folders/`, `~/`, `/Volumes/` and `/opt/`. The env secrets checked are the set
+  values (8+ characters) of every `*_TOKEN`, `*_PASSWORD`, `*_SECRET` and `*_KEY` variable (`lib/tokenFindings.mjs`, also
+  used by the qa-wdio-fix-jobs patch and PR checks).
+- **No second comment after a crash (L10).** `run.sh file` writes `handoff/jira/<slug>.attempt.json`
+  `{ at, approval, action: comment|create, key? }` right before its one Jira write. A marker with no approval after it and
+  no result at or after it means an earlier attempt may have reached Jira and then died: the next attempt sends nothing,
+  writes a `failed` result naming what to check ("may have commented on BCIN-n …" / "may have created a ticket in
+  <project> …, then approve again to retry") and exits 1 `UNSETTLED_ATTEMPT`. The owner checks Jira and approves again,
+  which lets the next attempt go. Chosen over reading the ticket's comments for a run marker: no new Jira read, and a
+  person decides the one ambiguous case. The marker is per run folder: an attempt from another run carrying the same TC
+  does not see it (open).
+
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
 - `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its

@@ -1,8 +1,9 @@
 // hand/<slug>/setup.json (SPEC-hand-check F1 shape (b)): what hand-setup.sh runs, written by `hand`
 // from the packet's setup / cleanup steps. Pure.
 import { describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { selectHandChecks } from '../../lib/hand/select.mjs'
-import { handSetupFile } from '../../lib/hand/setupFile.mjs'
+import { handSetupFile, setupPin, setupText } from '../../lib/hand/setupFile.mjs'
 import { CLEANUP_STEPS, PASSWORD, PROFILE, SETUP_STEPS, qaItem, setupItem } from './fixtures.mjs'
 
 const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
@@ -36,6 +37,17 @@ describe('handSetupFile', () => {
     const item = setupItem({ tcId: 'TC76714' })
     const noBase = { ...item, kase: { ...item.kase, baseUrl: { unresolved: 'none' } } }
     expect(handSetupFile({ group: groupOf(noBase), profile: PROFILE_WITH_REPO, home: '/h' })).toBeNull()
+  })
+
+  // Security audit H1: hand-setup verifies the file it is given against this pin (in the secrets file).
+  it('setupText is the exact bytes hand writes; setupPin holds their sha256 and the fields hand-setup trusts', () => {
+    const file = handSetupFile({ group: groupOf(setupItem({ tcId: 'TC76714' })), profile: PROFILE_WITH_REPO, home: '/home/qa' })
+    expect(setupText(file)).toBe(`${JSON.stringify(file, null, 2)}\n`)
+    expect(setupPin(file)).toEqual({
+      sha256: createHash('sha256').update(setupText(file)).digest('hex'),
+      baseUrl: file.baseUrl, proxy: file.proxy, specFiles: file.specFiles, testRepo: file.testRepo,
+    })
+    expect(setupPin(null)).toBeNull()
   })
 
   it('a profile without a proxy writes proxy null', () => {

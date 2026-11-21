@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { hasSecret, resolved, sha8 } from '../../../../../lib/qa-review/index.mjs'
 import { judgeContext } from '../../lib/adapters/wdio-jenkins/judgeContext.mjs'
 import { clusterCases, judgeGroupKey } from '../../lib/judgment/cluster.mjs'
-import { ALLOWED_CLASSES, CONTEXT_CAP_BYTES, buildJudgeInput, judgeVersions } from '../../lib/judgment/judgeInput.mjs'
+import { ALLOWED_CLASSES, CONTEXT_CAP_BYTES, buildJudgeInput, imagesMissingOf, judgeVersions } from '../../lib/judgment/judgeInput.mjs'
 import { makeCase } from '../render/fixtures/synthetic.mjs'
 import { shotCase } from '../render/fixtures/shots.mjs'
 
@@ -108,5 +108,23 @@ describe('no secret ever enters the judge input (property)', () => {
     expect(text).not.toContain('"secret":true')
     expect(text).not.toContain(password)
     expect(text).toContain('(secret)')
+  })
+})
+
+describe('imagesMissing (F1i: why a screenshot case has no images)', () => {
+  const kase = shotCase({ tcId: 'TC3001' })
+  const other = shotCase({ tcId: 'TC3002' })
+  const gone = 'Spectre run 4975 is gone (HTTP 404): Spectre keeps only the newest runs of a suite, so its images can no longer be fetched'
+  const shot = (over) => ({ caseId: kase.caseId, job: kase.job, build: 12, tcId: 'TC3001', name: 'a', url: 'u#1', images: 0, reason: gone, ...over })
+
+  it('imagesMissingOf: per case of the cluster, the shots without all three images and their distinct reasons', () => {
+    const shots = [shot(), shot({ name: 'b', url: 'u#2' }), shot({ name: 'c', images: 3, reason: null, savedFrom: 'r:1' }), shot({ caseId: 'elsewhere' })]
+    expect(imagesMissingOf([kase, other], shots)).toEqual([{ caseId: kase.caseId, count: 2, reason: gone }])
+    expect(imagesMissingOf([kase], [shot({ images: 3, reason: null })])).toEqual([])
+  })
+
+  it('is in the input only when some image is missing (additive, optional)', () => {
+    expect(input([kase])).not.toHaveProperty('imagesMissing')
+    expect(input([kase], { shots: [shot()] }).imagesMissing).toEqual([{ caseId: kase.caseId, count: 1, reason: gone }])
   })
 })

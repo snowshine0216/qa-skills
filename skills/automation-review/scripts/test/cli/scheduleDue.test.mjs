@@ -11,6 +11,7 @@ import { main } from '../../run.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFailProduct, profilesWithJira } from '../file/readyFixture.mjs'
 import { plantFixable } from '../fix/readyFixture.mjs'
+import { recentIndicatedRuns } from '../../lib/actions/recentRunsIo.mjs'
 
 let root, now
 beforeEach(() => {
@@ -38,7 +39,7 @@ describe('schedule due', () => {
       exitCode: 0, command: 'schedule due', profile: 'afternoon', timeZone: 'Asia/Shanghai',
       settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' },
       due: true, reason: 'due', slot: '2026-11-16T05:30:00Z', logSlot: '2026-11-16T05:30:00Z',
-      lastRendered: null, open: null, latest: null, fileReady: [], fixReady: [],
+      lastRendered: null, open: null, latest: null, fileReady: [], fileHeld: [], fixReady: [],
     })
   })
 
@@ -119,9 +120,34 @@ describe('schedule due fileReady', () => {
     expect(out.fileReady).toEqual([{ runId: 'afternoon:2026-11-13', runDir: runDir('2026-11-13'), caseId, tcId: 'TC85654', evidence: expect.any(String) }])
   })
 
+  it('an approval on an earlier run that the newest run reclassifies is listed under fileHeld, not dropped (O1)', async () => {
+    const caseId = plantFailProduct(root, { date: '2026-11-13' })
+    const later = plantFailProduct(root, { date: '2026-11-15', approved: false })
+    const path = join(runDir('2026-11-15'), 'cases', `${readdirSync(join(runDir('2026-11-15'), 'cases'))[0]}`)
+    writeFileSync(path, JSON.stringify({ caseId: later, caseKey: 'wdio-jenkins:Menubar:TC85654', tcId: 'TC85654', job: 'Menubar', decision: { class: 'SCRIPT' } }))
+    const out = await dueWith(profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' }))
+    expect(out.fileReady).toEqual([])
+    expect(out.fileHeld).toEqual([{ caseId, tcId: 'TC85654', runId: 'afternoon:2026-11-13', newestRunId: 'afternoon:2026-11-15', newestState: 'not-needed' }])
+  })
+
   it('is empty while handoff.jira is not configured', async () => {
     plantFailProduct(root, { date: '2026-11-13' })
     expect((await dueWith(profilesWithJira(root, PROFILES_DIR, 'afternoon', null))).fileReady).toEqual([])
+  })
+})
+
+// Checkpoint F O3: fileReady, fileHeld and fixReady come from one read of the recent runs.
+describe('schedule due reads the recent runs once', () => {
+  it('one recentIndicatedRuns call per schedule due, shared by fileReady and fixReady', async () => {
+    plantFailProduct(root, { date: '2026-11-13' })
+    plantFixable(root, { date: '2026-11-13', approvedAt: '2026-11-13T09:00:00Z' })
+    const calls = []
+    const readRecent = async (args) => { calls.push(args.profile.id); return recentIndicatedRuns(args) }
+    const profilesDir = profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' })
+    const out = await scheduleCommand(['due', '--profile', 'afternoon'], { ...deps(), profilesDir, readRecent })
+    expect(out.fileReady).toHaveLength(1)
+    expect(out.fixReady).toHaveLength(1)
+    expect(calls).toEqual(['afternoon'])
   })
 })
 

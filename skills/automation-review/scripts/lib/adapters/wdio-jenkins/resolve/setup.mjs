@@ -6,12 +6,15 @@
 // body = { call: 'getCustomAppBody', module, args } (literal arguments), or
 //        { export, module } (a constants export holding a getCustomAppBody call with runtime
 //        arguments, evaluated by hand-setup from the saved module at the failing commit),
+//        plus `assignments: [{ path, value, source }]` when the spec sets literal values on the body
+//        variable before the create call (decision 2, bodyAssignments.mjs; hand-setup applies them),
 // and a `custom-app.delete` cleanup step when the spec deletes that id. No match → no steps (a
 // tool gap: the hand check reports it, it never guesses).
 // F1d: the steps come with setupAccount { user, password }, the create call's own `credentials`
 // argument resolved like the login's (unresolved → hand-setup falls back to the case account).
 import { resolveCredentials } from './account.mjs'
 import { collect, propName } from './ast.mjs'
+import { bodyAssignments } from './bodyAssignments.mjs'
 import { moduleAt, moduleScope } from './context.mjs'
 import { jsonOf } from './literal.mjs'
 
@@ -87,25 +90,36 @@ const exportBody = (program, modulePath, name) => {
   return body
 }
 
-// A body variable changed after its declaration (`body.x = …`) is not what its initializer says.
-const rootName = (n) => (n?.type === 'MemberExpression' ? rootName(n.object) : n?.type === 'Identifier' ? n.name : null)
-const mutated = (program, scope, name) => {
-  const ast = program.modules.get(scope.module)?.ast
-  return Boolean(ast) && collect(ast, (n) => n.type === 'AssignmentExpression' && n.left.type === 'MemberExpression' && rootName(n.left) === name).length > 0
+const ALLOWED_CALLS = new Set([...Object.keys(CREATE_CALLS), ...DELETE_CALLS])
+
+// A body variable: its initializer's body, with the plain literal assignments the spec makes to it
+// before the create call (decision 2, bodyAssignments.mjs); any other change refuses (null).
+const variableBody = (program, scope, name, createLine) => {
+  const init = scope.frames.find((f) => f.decls.has(name))?.decls.get(name).node
+  if (!init) return null
+  const changes = bodyAssignments({ program, scope, name, init, createLine, allowedCalls: ALLOWED_CALLS })
+  if (changes.refused) return null
+  const base = bodyOf(program, scope, init, createLine)
+  return base && !base.runtime && changes.assignments.length > 0 ? { ...base, assignments: changes.assignments } : base
 }
 
-const bodyOf = (program, scope, node) => {
+const importedBody = (program, scope, name, createLine) => {
+  const imp = scope.imports[name]
+  if (!imp || imp.imported === '*' || imp.imported === 'default') return null
+  const changes = bodyAssignments({ program, scope, name, init: null, createLine, allowedCalls: ALLOWED_CALLS })
+  return changes.refused || changes.assignments.length > 0 ? null : exportBody(program, imp.module, imp.imported)
+}
+
+const bodyOf = (program, scope, node, createLine) => {
   const n = unwrap(node)
   if (n?.type === 'CallExpression') return calleeName(n) === BODY_FN ? callBody(program, scope, n) : null
   if (n?.type === 'MemberExpression' && !n.computed) {
     const imp = importOf(scope, n.object)
     return imp?.imported === '*' ? exportBody(program, imp.module, n.property.name) : null
   }
-  if (n?.type !== 'Identifier' || mutated(program, scope, n.name)) return null
-  const frame = scope.frames.find((f) => f.decls.has(n.name))
-  if (frame) return frame.decls.get(n.name).node ? bodyOf(program, scope, frame.decls.get(n.name).node) : null
-  const imp = scope.imports[n.name]
-  return imp && imp.imported !== '*' && imp.imported !== 'default' ? exportBody(program, imp.module, imp.imported) : null
+  if (n?.type !== 'Identifier') return null
+  if (scope.frames.some((f) => f.decls.has(n.name))) return variableBody(program, scope, n.name, createLine)
+  return importedBody(program, scope, n.name, createLine)
 }
 
 const mentions = (node, name) => collect(node, (n) => n.type === 'Identifier' && n.name === name).length > 0
@@ -123,7 +137,7 @@ export const resolveSetup = (ctx, open, { ciUser } = {}) => {
   if (ctx.reason || open?.shape?.kind !== 'config' || !open.call) return {}
   const name = idNameOf(open)
   const create = name ? findCreate(ctx, name, open.line) : null
-  const body = create ? bodyOf(ctx.program, create.scope, argOf(create.call, 'body')) : null
+  const body = create ? bodyOf(ctx.program, create.scope, argOf(create.call, 'body'), create.call.loc.start.line) : null
   if (!body || body.runtime) return {}
   const setup = [{ recipe: 'custom-app.create', args: { body }, source: ctx.source(create.call.loc.start.line) }]
   return { setup, setupAccount: setupAccountOf(ctx, create, ciUser), ...cleanupOf(ctx, name) }

@@ -8,8 +8,8 @@ describe('parseScheduledArgs', () => {
     expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'B', '--run-dir', '/r'])).toMatchObject({ ok: true, args: { session: 'B', runDir: '/r' } })
   })
 
-  it('session C (file, SPEC-actions F4) takes the profile only', () => {
-    expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'C'])).toEqual({ ok: true, verb: 'session', args: { profile: 'afternoon', session: 'C' } })
+  it('session C (file, SPEC-actions F4) takes the profile and the pre-session due.json (Checkpoint F O2)', () => {
+    expect(parseScheduledArgs(['session', '--profile', 'afternoon', '--session', 'C', '--due', '/t/due.json'])).toEqual({ ok: true, verb: 'session', args: { profile: 'afternoon', session: 'C', due: '/t/due.json' } })
     expect(parseScheduledArgs(['log', '--profile', 'a', '--session', 'C', '--started-at', 's', '--ended-at', 'e', '--exit-code', '0', '--open-run-id', 'a:2026-11-13'])).toMatchObject({ ok: true, args: { session: 'C', openRunId: 'a:2026-11-13' } })
   })
 
@@ -54,6 +54,8 @@ describe('parseScheduledArgs', () => {
     [['log', '--profile', 'a', '--session', 'Z', '--started-at', 's', '--ended-at', 'e', '--exit-code', '1'], '--session must be A, B, C, D or none'],
     [['session', '--profile', 'a', '--session', 'E'], '--session must be A, B, C or D'],
     [['session', '--profile', 'a', '--session', 'D'], '--case is required'],
+    [['session', '--profile', 'a', '--session', 'C'], '--due is required'],
+    [['session', '--profile', 'a', '--session', 'D', '--case', 'x', '--due', '/d'], '--due does not apply to session D'],
     [['session', '--profile', 'a', '--session', 'C', '--case', 'x'], '--case does not apply to session C'],
     [['session', '--profile', 'a', '--session', 'C', '--run-dir', '/r'], '--run-dir does not apply to session C'],
     [['log', '--nope'], 'unknown argument --nope'],

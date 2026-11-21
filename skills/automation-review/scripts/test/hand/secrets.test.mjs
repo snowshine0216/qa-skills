@@ -36,6 +36,13 @@ describe('secretRecord: the setup account (F1d)', () => {
     expect(Object.hasOwn(secretRecord(kase, packet), 'setupAccount')).toBe(false)
   })
 
+  it('adds the setup file pin when given (security audit H1), and leaves it out for null', () => {
+    const { kase, packet } = withSetupAccount()
+    const pin = { sha256: 'a'.repeat(64), baseUrl: 'https://lib.test/L/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: '/r', specRoot: 'tests/wdio' } }
+    expect(secretRecord(kase, packet, pin).setupFile).toEqual(pin)
+    expect(Object.hasOwn(secretRecord(kase, packet, null), 'setupFile')).toBe(false)
+  })
+
   it('leaves it out when the check does not run hand-setup', () => {
     const { kase, packet } = qaItem({ over: { setupAccount: SETUP_ACCOUNT } })
     expect(Object.hasOwn(secretRecord(kase, packet), 'setupAccount')).toBe(false)
