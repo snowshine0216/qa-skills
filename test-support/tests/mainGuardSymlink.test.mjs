@@ -60,13 +60,9 @@ const ENTRY_POINTS = [
 
   // --- `argv[1] === new URL(import.meta.url).pathname` ---------------------
   { path: 'skills/defects-analysis/scripts/lib/gap-bundle/gap_bundle_phase.mjs' },
-  { path: 'skills/ready-defects/scripts/lib/build_aggregate_report.mjs' },
-  { path: 'skills/ready-defects/scripts/lib/compute_defect_plan.mjs' },
-  { path: 'skills/ready-defects/scripts/lib/build_feishu_summary.mjs' },
 
   // --- `argv[1] === fileURLToPath(import.meta.url)` ------------------------
   { path: 'skills/ocu-sanity-test/scripts/run.mjs' },
-  { path: 'skills/ready-defects/scripts/lib/fetch_defects.mjs' },
 
   // --- resolve()-wrapped ---------------------------------------------------
   // Bare, this runs a real eval; it has a real --help, which exits 0.

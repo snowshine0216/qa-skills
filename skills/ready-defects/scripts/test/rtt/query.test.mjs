@@ -1,0 +1,73 @@
+import { describe, it, expect } from 'vitest'
+import {
+  RTT_JQL,
+  splitOrderBy,
+  sortByUpdatedAsc,
+  summarizeIssue,
+} from '../../lib/rtt/query.mjs'
+
+describe('RTT_JQL', () => {
+  it('is the agreed Ready For Validation query', () => {
+    expect(RTT_JQL).toBe(
+      'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC',
+    )
+  })
+})
+
+describe('splitOrderBy', () => {
+  it('separates the where clause from ORDER BY', () => {
+    expect(splitOrderBy('type = Defect ORDER BY updatedDate ASC')).toEqual({
+      where: 'type = Defect',
+      orderBy: 'updatedDate ASC',
+    })
+  })
+  it('keeps a query without ORDER BY whole', () => {
+    expect(splitOrderBy('type = Defect')).toEqual({ where: 'type = Defect', orderBy: '' })
+  })
+  it('is case-insensitive', () => {
+    expect(splitOrderBy('a = 1 order by x desc').where).toBe('a = 1')
+  })
+})
+
+describe('sortByUpdatedAsc', () => {
+  const issues = [
+    { key: 'B', fields: { updated: '2026-11-02T00:00:00.000+0000' } },
+    { key: 'A', fields: { updated: '2026-11-01T00:00:00.000+0000' } },
+    { key: 'C', fields: { updated: '2026-11-03T00:00:00.000+0000' } },
+  ]
+  it('orders oldest update first', () => {
+    expect(sortByUpdatedAsc(issues).map((i) => i.key)).toEqual(['A', 'B', 'C'])
+  })
+  it('does not mutate its input', () => {
+    const copy = [...issues]
+    sortByUpdatedAsc(issues)
+    expect(issues).toEqual(copy)
+  })
+})
+
+describe('summarizeIssue', () => {
+  it('flattens an issue and surfaces earlier verify labels', () => {
+    const s = summarizeIssue({
+      key: 'BCIN-1',
+      fields: {
+        summary: 'Crash on save',
+        status: { name: 'Ready For Validation' },
+        priority: { name: 'High' },
+        updated: '2026-11-01T00:00:00.000+0000',
+        labels: ['qa-bot-found', 'ai-verify-blocked'],
+      },
+    })
+    expect(s).toEqual({
+      key: 'BCIN-1',
+      summary: 'Crash on save',
+      status: 'Ready For Validation',
+      priority: 'High',
+      updated: '2026-11-01T00:00:00.000+0000',
+      labels: ['qa-bot-found', 'ai-verify-blocked'],
+      priorVerify: ['ai-verify-blocked'],
+    })
+  })
+  it('tolerates missing fields', () => {
+    expect(summarizeIssue({ key: 'X-1' }).priorVerify).toEqual([])
+  })
+})
