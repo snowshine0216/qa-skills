@@ -307,6 +307,10 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
     pin, never from the file; `specFiles` must be `evidence/_spec/<sha8>`.
   - The created-app ids live in `hand/secrets/<slug>.ids.json` (0600), not `hand/<slug>/setup.ids.json`: `--cleanup` deletes
     only ids this check's setup created; a forged `hand/<slug>/setup.ids.json` is never read.
+  - Session B's `--disallowedTools` (in code, `sessionTools.mjs`) denies `Read` and `Edit` of `…/hand/secrets/**`, so the
+    passwords, the pins and the ids are out of its file tools (its profile allows `Read` and `Edit(…/hand/**)`).
+    hand-login.sh and hand-setup.sh read the folder themselves (Claude Code deny rules do not apply to a script's own
+    file reads). An interactive session has no such rule: there the 0600 file only keeps other users out.
 
 ### Evidence on disk
 

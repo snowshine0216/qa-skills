@@ -31,6 +31,13 @@ describe('sessionTools', () => {
     expect(sessionDenyRules('C', '/r')).toEqual(deny)
     expect(sessionDenyRules('A', '/r')).toEqual([])
   })
+
+  // Security audit H1: session B allows Read and Edit of hand/**, which held the passwords, the setup pins and the
+  // created-app ids within the hand agent's reach. Its deny rules keep hand/secrets out of its file tools
+  // (hand-login.sh and hand-setup.sh still read it: deny rules do not apply to a script's own file reads).
+  it('session B denies Read and Edit of hand/secrets only (it keeps Bash for run.sh, playwright-cli and the scripts)', () => {
+    expect(sessionDenyRules('B', '/r')).toEqual(['Read(//r/output/automation-review/**/hand/secrets/**)', 'Edit(//r/output/automation-review/**/hand/secrets/**)'])
+  })
 })
 
 describe('renderPrompt', () => {
