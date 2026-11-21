@@ -1,0 +1,56 @@
+{
+  "commit": "c84a91ab7",
+  "outputDir": "/Users/xuyin/Documents/Repository/qa-skills/output",
+  "runs": {
+    "BCVE-11686": [
+      {
+        "run": "20261118T0604Z-claude",
+        "ref": "rtt-verify/BCVE-11686/20261118T0604Z-claude",
+        "results": "rtt-verify/BCVE-11686/20261118T0604Z-claude/results.md",
+        "headline": "BCVE-11686 fix confirmation: Pass",
+        "shots": [
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/00-dialog-open.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/01-TC08-1-before-subscribe.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/02-TC08-09-subscriptions-list.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/03-TC10-edit-reopen.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/04-TC12-subscriptions-list.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/05-TC12-edit-reopen.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/06-TC11-snapshots-after-run-now.png",
+          "rtt-verify/BCVE-11686/20261118T0604Z-claude/screenshots/07-TC11-snapshot-open.png"
+        ],
+        "receipts": [
+          {
+            "file": "rtt-verify/BCVE-11686/20261118T0604Z-claude/receipts/session-claude-df5ecbea-891b-4a95-92aa-fa05293e1a18.json",
+            "runtime": "claude",
+            "sessionId": "df5ecbea-891b-4a95-92aa-fa05293e1a18",
+            "startedAt": "2026-11-18T06:04:59.843Z",
+            "endedAt": "2026-11-18T07:02:35.302Z"
+          }
+        ]
+      }
+    ],
+    "BCIN-10864": [
+      {
+        "run": "20261119T0107Z-claude",
+        "ref": "rtt-verify/BCIN-10864/20261119T0107Z-claude",
+        "results": "rtt-verify/BCIN-10864/20261119T0107Z-claude/results.md",
+        "headline": "BCIN-10864 verification — PASS",
+        "shots": [
+          "rtt-verify/BCIN-10864/20261119T0107Z-claude/screenshots/C1-00-editor-loaded.png",
+          "rtt-verify/BCIN-10864/20261119T0107Z-claude/screenshots/C1-01-after-x-region.png",
+          "rtt-verify/BCIN-10864/20261119T0107Z-claude/screenshots/C2-consumption-edit-after-x-region.png",
+          "rtt-verify/BCIN-10864/20261119T0107Z-claude/screenshots/C3-default-app-after-x-region.png"
+        ],
+        "receipts": [
+          {
+            "file": "rtt-verify/BCIN-10864/20261119T0107Z-claude/receipts/session-claude-6c048265-d362-4aff-b085-b95bcbbd1ad6.json",
+            "runtime": "claude",
+            "sessionId": "6c048265-d362-4aff-b085-b95bcbbd1ad6",
+            "startedAt": "2026-11-19T01:07:55.049Z",
+            "endedAt": "2026-11-19T02:03:12.725Z"
+          }
+        ]
+      }
+    ]
+  }
+}
