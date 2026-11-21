@@ -329,6 +329,16 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
 - **Search only the bot's tickets (L9).** The search JQL adds `labels = "ai-discovered"` (`search-jira.sh` passes the JQL
   through), so the one evidence comment only ever goes to a ticket the bot could have filed; an open ticket a person
   filed for the TC is not commented on (a new `ai-discovered` ticket is filed instead).
+- **Links and mentions (M5).** The ticket text is agent-written from product-shaped input after the approval, so every
+  field and composed body may link only to the Jira host, the case's Library host (its resolved `baseUrl`) and its Jenkins
+  build host (user info and port ignored; `javascript:`, `data:`, `file:`, `mailto:` and other schemes refused), and may
+  not mention an account (`[~accountid:…]`, `[~user]`, `@name`; a scoped package such as `@wdio/cli` and an e-mail
+  address are not mentions). Errors: `<field>: links outside the allowed hosts`, `<field>: mentions a Jira account`.
+- **More secret shapes (L8).** A written password also counts in prose: "password is|was X" unless X describes it
+  (rejected, required, empty, not …, any -ed / -ing word), and "password X" / "password "X"" when X is quoted or holds a
+  digit or symbol. Local paths add `/var/folders/`, `~/`, `/Volumes/` and `/opt/`. The env secrets checked are the set
+  values (8+ characters) of every `*_TOKEN`, `*_PASSWORD`, `*_SECRET` and `*_KEY` variable (`lib/tokenFindings.mjs`, also
+  used by the qa-wdio-fix-jobs patch and PR checks).
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 

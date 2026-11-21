@@ -1,6 +1,7 @@
 // One filing attempt of `run.sh file` (SPEC-actions F4 steps 1–3), after the gate (approved, handoff.jira set):
-//   1. the ticket text and the composed comment / description pass the checks (file/ticket.mjs), and the
-//      case has hand evidence; otherwise a validation failure, before Jira is touched;
+//   1. the ticket text and the composed comment / description pass the checks (file/ticket.mjs; links only to the
+//      case's Library, Jenkins and Jira hosts), and the case has hand evidence; otherwise a validation failure,
+//      before Jira is touched;
 //   2. search the profile project for an open ticket naming the TC id: found → ONE evidence comment on the
 //      oldest hit, then the screenshots attached (linked-existing, commented); nothing else on that ticket;
 //   3. not found → create it with the profile's handoff.jira fields, then attach the screenshots (filed).
@@ -13,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commentBody, descriptionBody, pickExisting, searchJql } from './compose.mjs'
 import { readEvidence, readTicket } from './evidenceIo.mjs'
-import { textErrors, ticketErrors } from './ticket.mjs'
+import { linkHosts, textErrors, ticketErrors } from './ticket.mjs'
 
 const invalid = (errors) => ({ status: 'failed', kind: 'validation', reason: errors.join('; '), errors })
 const jiraFailed = (reason) => ({ status: 'failed', kind: 'jira', reason })
@@ -24,13 +25,14 @@ const attachReason = (attached) => (attached.ok ? {} : { reason: `screenshots no
 const prepare = async ({ runDir, kase, where, secrets }) => {
   const read = await readTicket(runDir, kase.caseId)
   if (read.reason) return invalid([read.reason])
-  const errors = ticketErrors(read.ticket, secrets)
+  const hosts = linkHosts(kase)
+  const errors = ticketErrors(read.ticket, secrets, hosts)
   if (errors.length > 0) return invalid(errors)
   const evidence = await readEvidence(runDir, kase.indicators?.evidence)
   if (!evidence) return invalid([`no hand evidence for ${kase.caseId}: no REPRO.md of this run's hand check`])
   const parts = { ticket: read.ticket, kase, where, evidence }
   const bodies = { summary: read.ticket.summary.trim(), comment: commentBody(parts), description: descriptionBody(parts) }
-  const bodyErrors = [...textErrors('comment body', bodies.comment, secrets), ...textErrors('description body', bodies.description, secrets)]
+  const bodyErrors = [...textErrors('comment body', bodies.comment, secrets, hosts), ...textErrors('description body', bodies.description, secrets, hosts)]
   return bodyErrors.length > 0 ? invalid(bodyErrors) : { evidence, bodies }
 }
 

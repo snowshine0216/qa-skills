@@ -258,6 +258,9 @@ describe('the ticket text is checked before Jira is touched', () => {
   it.each([
     ['a token shape', { description: 'Logged in with ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123 and opened it.' }, {}, 'description: holds an Atlassian API token', 'ATATT3xFfGF0'],
     ['a token variable\'s value', { comment: 'token jira-env-token-31415 seen' }, { JIRA_API_TOKEN: 'jira-env-token-31415' }, 'comment: holds a secret value', 'jira-env-token-31415'],
+    ['a password variable\'s value (L8)', { comment: 'typed mstr-env-pass-2718 again' }, { MSTR_PASSWORD: 'mstr-env-pass-2718' }, 'comment: holds a secret value', 'mstr-env-pass-2718'],
+    ['a link to another host (M5)', { description: 'Details: https://evil.example.net/steal' }, {}, 'description: links outside the allowed hosts', 'evil.example.net'],
+    ['a Jira mention (M5)', { comment: 'cc [~accountid:5b10a2844c20165700ede21g]' }, {}, 'comment: mentions a Jira account', '5b10a2844c'],
   ])('attack: %s in the ticket is refused, named, never echoed', async (_, over, env, error, secret) => {
     writeTicket(over)
     const out = await file({ FAKE_JIRA_SEARCH: 'miss', ...env })
