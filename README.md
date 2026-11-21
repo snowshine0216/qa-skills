@@ -49,6 +49,7 @@ QA skills are available immediately after checkout:
 | `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
+| `ready-defects` | Human-invoked: verify your Ready For Validation defects (fix in env, browser check) and, once you approve, comment, label and close |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
 | `jira-cli` | Jira command-line wrapper |
 | `confluence` | Read and publish Confluence content |
@@ -92,6 +93,24 @@ The shared QA document reader and validators are under `lib/qa-plans/`:
 node lib/qa-plans/cli.mjs plan-approved <plan-directory>
 node lib/qa-plans/cli.mjs validate-run <run-directory>
 ```
+
+## Verify Ready For Validation defects
+
+`/ready-defects` is human-invoked only. It lists your Ready For Validation defects (assignee or reporter, oldest update first), then for the one you pick it:
+
+1. proves the fix is in the test env with `build-inclusion`;
+2. confirms it in the browser with `strategy-test`, using a case list you approve;
+3. asks you to confirm the verdict, then posts the Jira comment and labels the ticket:
+   `ai-verify-pass` (and closes it), `ai-verify-failed`, or `ai-verify-blocked` (both stay open).
+
+```bash
+bash skills/ready-defects/scripts/run.sh list
+bash skills/ready-defects/scripts/run.sh apply BCIN-1 --verdict pass            # prints the plan, writes nothing
+bash skills/ready-defects/scripts/run.sh apply BCIN-1 --verdict pass --confirmed # after you approve
+```
+
+Set `JIRA_RTT_CLOSE_TRANSITION` if your workflow's close transition is not `Done`. See
+[`skills/ready-defects/SKILL.md`](skills/ready-defects/SKILL.md).
 
 ## Mobile app testing (iOS Simulator and Android emulator)
 
