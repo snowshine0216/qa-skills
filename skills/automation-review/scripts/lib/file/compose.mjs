@@ -4,8 +4,8 @@
 //   reproSummary    the REPRO.md line a comment quotes: its "Actual" line, else its first line
 //   commentBody     the one evidence comment on an existing ticket: the agent's note, the run date, the
 //                   REPRO summary, the screenshot names and the run-folder evidence paths
-//   descriptionBody a new ticket's description (markdown; jira-cli converts it): the ticket sections and an
-//                   evidence section that names the TC id, so a later search finds this ticket
+//   descriptionBody a new ticket's description (markdown; file/createPayload.mjs converts it to ADF): the ticket
+//                   sections and an evidence section that names the TC id, so a later search finds this ticket
 //   jiraLinkedEvent the jira-linked Outcome: settles the case acted on, the key in value.jira (Clarified in F3)
 //   sessionRef      source.ref: the agent session that ran the verb, else 'run.sh file'
 import { basename } from 'node:path'

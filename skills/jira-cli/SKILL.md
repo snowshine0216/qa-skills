@@ -90,6 +90,20 @@ bash skills/jira-cli/scripts/attach-jira.sh ABC-1 shot-1.png shot-2.png
 `{"key":…,"attached":[file names]}`; the token goes to curl on stdin and is never printed. Tests:
 `bash skills/jira-cli/tests/attach-jira.sh` (fake curl).
 
+### REST create (scripts)
+
+```bash
+bash skills/jira-cli/scripts/create-jira.sh payload.json
+```
+
+`create-jira.sh` creates an issue in one REST call (`POST /rest/api/3/issue`) from a payload file
+`{"fields": {"project": {"key": …}, "issuetype": {"name": …}, "summary": …, "description": <ADF>, "customfield_N": …}}`.
+Use it when `jira issue create --custom` cannot send a field: jira-cli 1.7 serializes only string, option
+(`{"value"}`), number, project and array custom fields, so a version field (e.g. a Release, `{"name": "26.12"}`) is
+rejected ("The Release value must be an object"). It prints the created issue JSON (`{"id","key","self"}`); on a
+refusal, Jira's error body (`{"errorMessages":[],"errors":{…}}`) on stdout and exit 1. The token goes to curl on stdin
+and is never printed. Tests: `bash skills/jira-cli/tests/create-jira.sh` (fake curl).
+
 `build-adf.sh` is for **descriptions**. It writes the ADF doc to `output.json`, or to stdout when no output is given, and reads markdown from stdin for `-`. Evidence comments always use `build-comment-payload.sh` + `contentFormat: html`.
 
 ## Recommended Workflow

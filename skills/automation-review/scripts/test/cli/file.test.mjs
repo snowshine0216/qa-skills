@@ -41,7 +41,14 @@ const linked = () => outcomes().filter((o) => o.event === 'jira-linked')
 const resultFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.result.json`)
 const ticketFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.ticket.json`)
 const rowOf = (tc) => readText(join(dir, 'report.html')).split('\n').find((l) => l.startsWith('<tr>') && l.includes(`<td>${tc}</td>`))
-const jiraVerbs = () => fakeCalls(fake).map((c) => (c.argv[0] === 'curl' ? 'curl' : c.argv.slice(0, 2).join(' ')))
+const CREATE_URL = 'https://example.atlassian.net/rest/api/3/issue'
+const verbOf = (c) => {
+  if (c.argv[0] !== 'curl') return c.argv.slice(0, 2).join(' ')
+  return c.argv.includes(CREATE_URL) ? 'rest create' : 'curl'
+}
+const jiraVerbs = () => fakeCalls(fake).map(verbOf)
+const createCall = () => fakeCalls(fake).find((c) => verbOf(c) === 'rest create')
+const adfText = (node) => (node.text ?? '') + (node.content ?? []).map(adfText).join(node.type === 'doc' ? '\n' : '')
 
 const writeProfile = (jira) => {
   profilesDir = join(root, 'profiles')
@@ -102,15 +109,20 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     const run = readText(join(dir, 'run.json'))
     const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
     expect(out).toMatchObject({ exitCode: 0, command: 'file', status: 'filed', jira: 'BCIN-777', mode: 'filed', commented: false, state: 're-rendered' })
-    expect(jiraVerbs()).toEqual(['issue list', 'issue create', 'curl'])
+    expect(jiraVerbs()).toEqual(['issue list', 'rest create', 'curl'])
     const [search, create, attach] = fakeCalls(fake)
     expect(search.argv).toEqual(expect.arrayContaining(['--project', 'BCIN']))
     expect(search.argv.join(' ')).toContain('TC85654')
-    expect(create.argv).toEqual(expect.arrayContaining(['-p', 'BCIN', '-t', 'Bug', '-s', TICKET.summary, '-y', 'High', '-C', 'Report Editor']))
-    expect(create.argv.filter((a, i) => create.argv[i - 1] === '-l')).toEqual(['areview', 'ai-discovered'])
-    expect(create.body).toContain('## Steps to reproduce\n1. Open the report as the test user')
-    expect(create.body).toContain('Test case: TC85654 (Menubar)')
-    expect(create.body).toContain(`hand/${PROD_SLUG}/REPRO.md`)
+    const { fields } = JSON.parse(create.body)
+    expect(fields).toMatchObject({
+      project: { key: 'BCIN' }, issuetype: { name: 'Bug' }, summary: TICKET.summary, priority: { name: 'High' },
+      components: [{ name: 'Report Editor' }], labels: ['areview', 'ai-discovered'],
+    })
+    expect(fields.description.content.find((n) => n.type === 'heading' && adfText(n) === 'Steps to reproduce')).toBeDefined()
+    expect(adfText(fields.description)).toContain('Open the report as the test user')
+    expect(adfText(fields.description)).toContain('Test case: TC85654 (Menubar)')
+    expect(adfText(fields.description)).toContain(`hand/${PROD_SLUG}/REPRO.md`)
+    expect(create.argv.join('\n')).not.toContain(FAKE_TOKEN)
     expect(attach.argv).toContain('https://example.atlassian.net/rest/api/3/issue/BCIN-777/attachments')
     expect(attach.argv.filter((a) => a.startsWith('file=@'))).toHaveLength(3)
     expect(attach.argv.join('\n')).not.toContain(FAKE_TOKEN)
@@ -137,7 +149,7 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     expect(readJson(resultFile())).toMatchObject({ status: 'filed', jira: 'BCIN-777', reason: expect.stringMatching(/^outcome not recorded/) })
     expect(readText(outcomesPath(root))).toBe('')
     expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED', actionState: 'filed' })
-    expect(jiraVerbs().filter((v) => v === 'issue create')).toHaveLength(1)
+    expect(jiraVerbs().filter((v) => v === 'rest create')).toHaveLength(1)
   })
 
   it('a create failure: result failed with the reason, no outcome, exit 2; the report shows ticket: failed', async () => {
@@ -174,7 +186,7 @@ describe('attachments: real PNGs inside the derived hand folder only', () => {
     writeFileSync(join(root, 'secret.png'), PNG)
     const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
     expect(out).toMatchObject({ exitCode: 0, status: 'filed' })
-    const attach = fakeCalls(fake).find((c) => c.argv[0] === 'curl')
+    const attach = fakeCalls(fake).find((c) => verbOf(c) === 'curl')
     const files = attach.argv.filter((a) => a.startsWith('file=@'))
     expect(files).toHaveLength(1)
     expect(files[0]).toContain(join(dir, 'hand', PROD_SLUG, 'attempt-1.png'))
@@ -316,7 +328,8 @@ describe('the ticket text is checked before Jira is touched', () => {
   })
 })
 
-// Owner decision 2026-11-21: BCIN Defects require Regression, Release and Build Number (jira-cli --custom).
+// Owner decision 2026-11-21: BCIN Defects require Regression, Release and Build Number. jira-cli 1.7 cannot send the
+// version-typed Release, so the create is a REST call with the fields by id (the operator's jira-cli config maps them).
 describe('handoff.jira custom fields and the build number field', () => {
   const markerFile = () => join(dir, 'handoff', 'jira', `${PROD_SLUG}.attempt.json`)
   const setLibraryVersion = (libraryVersion) => {
@@ -330,11 +343,28 @@ describe('handoff.jira custom fields and the build number field', () => {
     writeTicket()
   })
 
-  it('creates with --custom per profile entry and the case Library build as the build number', async () => {
+  it('creates with each profile entry by field id per its datatype and the case Library build as the build number', async () => {
     setLibraryVersion({ value: '11.6.1200.01647', source: 'console:L12' })
     expect(await file({ FAKE_JIRA_SEARCH: 'miss' })).toMatchObject({ exitCode: 0, status: 'filed', jira: 'BCIN-777' })
-    const create = fakeCalls(fake).find((c) => c.argv[1] === 'create')
-    expect(create.argv.filter((a, i) => create.argv[i - 1] === '--custom')).toEqual(['regression=Yes', 'release=26.12', 'build-number=11.6.1200.01647'])
+    expect(JSON.parse(createCall().body).fields).toMatchObject({
+      issuetype: { name: 'Defect' }, priority: { name: 'Low' }, labels: ['ai-discovered'],
+      customfield_10040: { value: 'Yes' }, customfield_10422: { name: '26.12' }, customfield_10044: '11.6.1200.01647',
+    })
+  })
+
+  it("Jira refuses a field: JIRA_FAILED, the result reason is Jira's field error", async () => {
+    setLibraryVersion({ value: '11.6.1200.01647', source: 'console:L12' })
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss', FAKE_JIRA_CREATE: 'version' })).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED', status: 'failed' })
+    expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: 'jira issue create failed: customfield_10422: The Release value must be an object' })
+  })
+
+  it('a custom field the jira-cli config does not know: FILE_FAILED before any Jira call, no pending marker', async () => {
+    setLibraryVersion({ value: '11.6.1200.01647', source: 'console:L12' })
+    writeProfile({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], custom: { 'fix-version': '26.12' } })
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 1, error: 'FILE_FAILED', status: 'failed', reason: expect.stringContaining('custom field fix-version') })
+    expect(fakeCalls(fake)).toEqual([])
+    expect(existsSync(markerFile())).toBe(false)
   })
 
   it('no resolved Library build: FILE_FAILED before any Jira call, no pending marker, the result names the missing field', async () => {

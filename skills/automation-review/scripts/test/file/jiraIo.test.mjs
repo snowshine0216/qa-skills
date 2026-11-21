@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createArgs, createJiraIo, createdKey, reasonOf, searchKeys } from '../../lib/file/jiraIo.mjs'
+import { createJiraIo, createdKey, reasonOf, restErrorText, searchKeys } from '../../lib/file/jiraIo.mjs'
 import { FAKE_TOKEN, fakeCalls, fakeJira } from './fakeJira.mjs'
 
 let dir
@@ -11,26 +11,8 @@ beforeEach(() => { dir = realpathSync(mkdtempSync(join(tmpdir(), 'ar-jira-io-'))
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
 const io = (behaviour) => createJiraIo({ env: fakeJira(dir, behaviour) })
-const FIELDS = { project: 'BCIN', issueType: 'Bug', components: ['Report Editor'], priority: 'High', assignee: 'qa@example.com', labels: ['areview', 'ai-discovered'] }
 
 describe('pure parts', () => {
-  it('createArgs: the profile fields as jira-cli flags, every label and component, no prompt, JSON out', () => {
-    expect(createArgs({ fields: FIELDS, summary: 'S', bodyFile: '/b.md' })).toEqual([
-      'issue', 'create', '-p', 'BCIN', '-t', 'Bug', '-s', 'S', '-T', '/b.md', '--no-input', '--raw',
-      '-y', 'High', '-a', 'qa@example.com', '-l', 'areview', '-l', 'ai-discovered', '-C', 'Report Editor',
-    ])
-    expect(createArgs({ fields: { ...FIELDS, priority: null, assignee: null, components: [] }, summary: 'S', bodyFile: '/b.md' })).not.toContain('-y')
-  })
-
-  it('createArgs: the profile custom fields and the build number as --custom key=value (BCIN Defect)', () => {
-    const fields = { project: 'BCIN', issueType: 'Defect', components: [], priority: 'Low', assignee: null, labels: ['ai-discovered'], custom: { regression: 'Yes', release: '26.12' }, buildNumber: 'build-number' }
-    expect(createArgs({ fields, summary: 'S', bodyFile: '/b.md', libraryVersion: '11.6.1200.01647' })).toEqual([
-      'issue', 'create', '-p', 'BCIN', '-t', 'Defect', '-s', 'S', '-T', '/b.md', '--no-input', '--raw',
-      '-y', 'Low', '-l', 'ai-discovered',
-      '--custom', 'regression=Yes', '--custom', 'release=26.12', '--custom', 'build-number=11.6.1200.01647',
-    ])
-  })
-
   it('reasonOf: an "Error:" first line is joined with the detail lines after it, capped at 300 characters', () => {
     expect(reasonOf({ code: 1, stderr: '\nError:\ncustomfield_10040: Regression is required.\n', stdout: '' }))
       .toBe('Error: customfield_10040: Regression is required.')
@@ -39,6 +21,20 @@ describe('pure parts', () => {
     expect(reasonOf({ code: 1, stderr: `Error:\n${'x'.repeat(400)}\n`, stdout: '' })).toHaveLength(300)
     expect(reasonOf({ code: 1, stderr: 'Error:\n', stdout: '' })).toBe('Error:')
     expect(reasonOf({ code: 7, stderr: '', stdout: '' })).toBe('exit 7')
+  })
+
+  it("restErrorText: Jira's error body as 'id: message' entries (errorMessages first), else null", () => {
+    expect(restErrorText('{"errorMessages":[],"errors":{"customfield_10422":"The Release value must be an object"}}'))
+      .toBe('customfield_10422: The Release value must be an object')
+    expect(restErrorText('{"errorMessages":["Field priority is invalid."],"errors":{"a":"x","b":"y"}}')).toBe('Field priority is invalid.; a: x; b: y')
+    expect(restErrorText(`{"errorMessages":[],"errors":{"a":"${'x'.repeat(400)}"}}`)).toHaveLength(300)
+    expect(restErrorText('{"errorMessages":[],"errors":{}}')).toBeNull()
+    expect(restErrorText('<html>502</html>')).toBeNull()
+    expect(restErrorText('')).toBeNull()
+  })
+
+  it('restErrorText: a secret value in the body is redacted before the cap', () => {
+    expect(restErrorText('{"errorMessages":["bad login tok-9 for x"],"errors":{}}', ['tok-9'])).toBe('bad login [redacted] for x')
   })
 
   it('searchKeys: issue keys one per line, anything else dropped', () => {
@@ -73,27 +69,43 @@ describe('search', () => {
 })
 
 describe('create, comment, attach', () => {
-  it('create: the key from the raw output; the body from the template file', async () => {
-    const bodyFile = join(dir, 'b.md')
-    writeFileSync(bodyFile, 'the description')
-    expect(await io().create({ fields: FIELDS, summary: 'S', bodyFile })).toEqual({ ok: true, key: 'BCIN-777' })
-    expect(fakeCalls(dir)[0].body).toBe('the description')
+  const payloadFile = () => {
+    const file = join(dir, 'create.json')
+    writeFileSync(file, JSON.stringify({ fields: { project: { key: 'BCIN' }, summary: 'S' } }))
+    return file
+  }
+
+  it('create: create-jira.sh POSTs the payload file; the key from the created issue JSON', async () => {
+    expect(await io().create({ payloadFile: payloadFile(), project: 'BCIN' })).toEqual({ ok: true, key: 'BCIN-777' })
+    const [call] = fakeCalls(dir)
+    expect(call.argv).toEqual(expect.arrayContaining(['curl', 'POST', 'https://example.atlassian.net/rest/api/3/issue']))
+    expect(JSON.parse(call.body)).toEqual({ fields: { project: { key: 'BCIN' }, summary: 'S' } })
+    expect(call.argv.join('\n')).not.toContain(FAKE_TOKEN)
   })
 
-  it('create failure', async () => {
-    const bodyFile = join(dir, 'b.md')
-    writeFileSync(bodyFile, 'the description')
-    const out = await io({ FAKE_JIRA_CREATE: 'fail' }).create({ fields: FIELDS, summary: 'S', bodyFile })
-    expect(out).toMatchObject({ ok: false, reason: expect.stringContaining('priority is invalid') })
+  it("create failure: the reason is Jira's error body, field id first, never the token", async () => {
+    const out = await io({ FAKE_JIRA_CREATE: 'version' }).create({ payloadFile: payloadFile(), project: 'BCIN' })
+    expect(out).toEqual({ ok: false, reason: 'jira issue create failed: customfield_10422: The Release value must be an object' })
+    const other = await io({ FAKE_JIRA_CREATE: 'fail' }).create({ payloadFile: payloadFile(), project: 'BCIN' })
+    expect(other).toEqual({ ok: false, reason: 'jira issue create failed: Field priority is invalid.' })
+    expect(JSON.stringify([out, other])).not.toContain(FAKE_TOKEN)
   })
 
-  it('create: the custom fields reach jira-cli; a multi-line "Error:" keeps its detail in the reason', async () => {
-    const bodyFile = join(dir, 'b.md')
-    writeFileSync(bodyFile, 'the description')
-    const fields = { ...FIELDS, custom: { regression: 'Yes' }, buildNumber: 'build-number' }
-    const out = await io({ FAKE_JIRA_CREATE: 'required' }).create({ fields, summary: 'S', bodyFile, libraryVersion: '11.6.1200.01647' })
-    expect(out).toEqual({ ok: false, reason: 'jira issue create failed: Error: customfield_10040: Regression is required.' })
-    expect(fakeCalls(dir)[0].argv).toEqual(expect.arrayContaining(['--custom', 'regression=Yes', '--custom', 'build-number=11.6.1200.01647']))
+  it('create: no Jira body (refused before the request) falls back to the wrapper\'s first error line', async () => {
+    const out = await io().create({ payloadFile: join(dir, 'missing.json'), project: 'BCIN' })
+    expect(out).toMatchObject({ ok: false, reason: expect.stringMatching(/^jira issue create failed: create-jira\.sh: not a readable file/) })
+    expect(fakeCalls(dir)).toEqual([])
+  })
+
+  it('users: the account ids resolve-jira-user.sh returns', async () => {
+    expect(await io().users('qa@example.com')).toEqual({ ok: true, ids: ['5b10a2844c20165700ede21g'] })
+    expect(await io({ FAKE_JIRA_USERS: 'none' }).users('nobody@example.com')).toEqual({ ok: true, ids: [] })
+  })
+
+  it("customFields: the operator's jira-cli config (issue.fields.custom)", async () => {
+    const out = await io().customFields()
+    expect(out.ok).toBe(true)
+    expect(out.fields).toContainEqual({ name: 'Release', key: 'customfield_10422', datatype: 'version' })
   })
 
   it('comment: jira issue comment add <key> --template <file> --no-input', async () => {

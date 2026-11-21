@@ -35,13 +35,7 @@ for file in "$@"; do
   NAMES+=("$(basename "$file")")
 done
 
-credentials() {
-  local user="$(jira_user_email):${JIRA_API_TOKEN}"
-  user=${user//\\/\\\\}
-  printf 'user = "%s"\n' "${user//\"/\\\"}"
-}
-
-if ! credentials | curl -sS --fail -K - \
+if ! jira_curl_credentials | curl -sS --fail -K - \
   -H 'Accept: application/json' -H 'X-Atlassian-Token: no-check' \
   -X POST "${FORMS[@]}" "$(jira_api_base)/issue/${KEY}/attachments" > /dev/null; then
   fail "upload to ${KEY} failed"

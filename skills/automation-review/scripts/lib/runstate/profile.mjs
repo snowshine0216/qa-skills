@@ -14,7 +14,8 @@ export { FIX_MODES }
 const MAX_FIXES_CAP = 3
 const JIRA_TEXT_FIELDS = Object.freeze(['project', 'issueType', 'priority', 'assignee'])
 const JIRA_LIST_FIELDS = Object.freeze(['components', 'labels'])
-// A jira-cli custom field name: the configured field name lower-cased and hyphenated (jira issue create --custom).
+// A jira-cli custom field name: the configured field name lower-cased and hyphenated (its issue.fields.custom entry
+// gives run.sh file the field id and datatype, file/jiraConfig.mjs).
 const CUSTOM_NAME = /^[a-z0-9][a-z0-9-]*$/
 const JIRA_SHAPE = '{ project, issueType, components, priority, assignee, labels, custom, buildNumber }'
 

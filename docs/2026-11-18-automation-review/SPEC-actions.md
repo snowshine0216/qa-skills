@@ -135,10 +135,17 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   (the operator's jira-cli config name lower-cased and hyphenated, `/^[a-z0-9][a-z0-9-]*$/`) to a fixed non-empty string;
   `handoff.jira.buildNumber` names the custom field that receives the case's Library build
   (`server.libraryVersion`, a dotted number). Both profiles: `custom { regression: "Yes", release: "26.12" }`,
-  `buildNumber: "build-number"`. `run.sh file` sends them as `jira issue create --custom name=value` (custom names
-  sorted, the build number last). A configured `buildNumber` with an unresolved Library build refuses before any Jira
-  call (`FILE_FAILED`, the result names `server.libraryVersion`; no pending marker). A Jira failure reason keeps the
-  detail after jira-cli's `Error:` line (joined, at most 300 characters).
+  `buildNumber: "build-number"`. jira-cli 1.7's `issue create --custom` cannot send Release (a version field must be
+  `{ "name": … }`; it serializes only string, option, number, project and array fields), so `run.sh file` creates
+  through REST (`skills/jira-cli/scripts/create-jira.sh`, `POST /rest/api/3/issue`, same jira-env credentials as
+  `attach-jira.sh`). Each custom name is mapped to its field id and datatype through the operator's jira-cli config
+  (`issue.fields.custom` name / key / `schema.datatype` of `JIRA_CONFIG_FILE`, else `~/.config/.jira/.config.yml`)
+  and serialized per datatype: option `{ value }`, version `{ name }`, string, number. An unknown name, another
+  datatype or an unreadable config refuses before any Jira call (`FILE_FAILED`, the reason names the field). A
+  configured `buildNumber` with an unresolved Library build refuses the same way (the result names
+  `server.libraryVersion`; no pending marker). A refused create's reason is Jira's error body as `id: message`
+  entries (`jira issue create failed: customfield_10422: …`, at most 300 characters); other jira-cli failures keep the
+  detail after its `Error:` line.
 - **Trigger:** `scheduled.sh` runs session C on any hourly fire when `schedule due` reports ready cases (new field
   `fileReady`), after A and B when those run, even when no review is due. Timeout 30 min.
 - **Who writes what:** the session's agent writes the ticket text (repo rule: agents write documents) from the jira packet,
@@ -150,8 +157,9 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
      project); found → **links and adds one comment (Q2)** with the new evidence (`comment`, run date, REPRO.md summary,
      screenshots) through the jira-cli comment wrapper, records `linked-existing` with `commented: true`; no other change to
      that ticket; a case already commented on for this run is not commented on again;
-  3. otherwise creates the ticket through the jira-cli wrappers with the profile's `handoff.jira` fields, attaches the
-     screenshots, and records `filed`;
+  3. otherwise creates the ticket through the jira-cli skill's REST create wrapper (`create-jira.sh`) with the
+     profile's `handoff.jira` fields (a configured assignee resolved to its account id by `resolve-jira-user.sh`),
+     attaches the screenshots, and records `filed`;
   4. appends `jira-linked`, writes the result file, re-renders.
 - **Tools of session C:** `Read`, `Edit(<run>/handoff/jira/**)`, `Bash(run.sh file *)`, `Bash(run.sh status *)`. The agent never
   calls jira-cli itself.
@@ -182,8 +190,9 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Search.** JQL `project = "<project>" AND statusCategory != Done AND (summary ~ "\"<tc>\"" OR description ~ "\"<tc>\"")`
   through `search-jira.sh --project <project>`; jira-cli's "No result found" (exit 1) is a miss. Several hits: the oldest
   (lowest number) is the one linked.
-- **Bodies.** jira-cli takes markdown for `issue create` (`-T <file>`) and `issue comment add --template <file>` and
-  converts it itself, so `build-adf.sh` is not used. The description is the ticket's sections plus an evidence section
+- **Bodies.** jira-cli takes markdown for `issue comment add --template <file>` and converts it itself. The REST
+  create takes ADF: the description markdown goes through `lib/jira/adf.mjs` (the converter of `build-adf.sh`; an
+  underscore inside a word, as in run-folder paths, stays text). The description is the ticket's sections plus an evidence section
   that names the TC id (a later search finds the filed ticket) and the run-folder evidence paths; the comment is the
   agent's `comment`, the run date (the review date), the REPRO.md line (its `Actual` line, else its first line) and the
   screenshot names. Screenshots go to the issue (jira-cli has no attachment command: `skills/jira-cli/scripts/attach-jira.sh`,

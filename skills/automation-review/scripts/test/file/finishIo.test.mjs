@@ -37,7 +37,7 @@ describe('finishFile', () => {
     expect(await finishFile(ctx, [a, b], { sessionExit: '0', since })).toMatchObject({ exitCode: 0, cases: [{ caseId: a, status: 'filed', settled: false }, { caseId: b, status: 'failed', settled: false }] })
     expect(result(a)).toMatchObject({ status: 'filed', jira: 'BCIN-777' })
     expect(result(b)).toMatchObject({ status: 'failed', reason: expect.stringContaining('.ticket.json') })
-    expect(fakeCalls(join(root, 'fake')).map((c) => c.argv.slice(0, 2).join(' '))).toEqual(['issue list', 'issue create'])
+    expect(fakeCalls(join(root, 'fake')).map((c) => c.argv[0] === 'curl' ? c.argv.at(-1) : c.argv.slice(0, 2).join(' '))).toEqual(['issue list', 'https://example.atlassian.net/rest/api/3/issue'])
   })
 
   it('a case run.sh file refuses (not approved) leaves no result: the fire counts it (exit 1)', async () => {
