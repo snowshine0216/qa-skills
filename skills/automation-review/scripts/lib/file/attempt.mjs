@@ -7,6 +7,8 @@
 //   3. not found → create it with the profile's handoff.jira fields, then attach the screenshots (filed).
 // After the comment / create succeeded the attempt stands: a failed upload only adds a reason (the ticket
 // already exists or has the comment; recording it keeps a retry from filing or commenting twice).
+// beforeWrite({ action: 'comment', key } | { action: 'create' }) runs right before that one Jira write (the
+// pending marker, file/pending.mjs, security L10); when it fails nothing is sent.
 // Returns { status: filed | linked, key, mode, commented, evidence, reason? } or
 // { status: 'failed', kind: 'validation' | 'jira', reason, errors? }. Body files live in a temp folder.
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -38,29 +40,37 @@ const prepare = async ({ runDir, kase, where, secrets }) => {
 
 const shotFiles = (runDir, evidence) => evidence.shots.map((s) => join(runDir, s))
 
-const linkExisting = async ({ jira, key, runDir, prepared, tmp }) => {
+const marked = (beforeWrite, info) => beforeWrite(info).then(() => null, (error) => invalid([`pending marker not written (${error.message.split('\n')[0]})`]))
+
+const linkExisting = async ({ jira, key, runDir, prepared, tmp, beforeWrite }) => {
   const bodyFile = join(tmp, 'comment.md')
   await writeFile(bodyFile, prepared.bodies.comment, { mode: 0o600 })
+  const unmarked = await marked(beforeWrite, { action: 'comment', key })
+  if (unmarked) return unmarked
   const commented = await jira.comment({ key, bodyFile })
   if (!commented.ok) return jiraFailed(commented.reason)
   const attached = await jira.attach({ key, files: shotFiles(runDir, prepared.evidence) })
   return { status: 'linked', key, mode: 'linked-existing', commented: true, evidence: prepared.evidence, ...attachReason(attached) }
 }
 
-const fileNew = async ({ jira, fields, runDir, prepared, tmp }) => {
+const fileNew = async ({ jira, fields, runDir, prepared, tmp, beforeWrite }) => {
   const bodyFile = join(tmp, 'description.md')
   await writeFile(bodyFile, prepared.bodies.description, { mode: 0o600 })
+  const unmarked = await marked(beforeWrite, { action: 'create' })
+  if (unmarked) return unmarked
   const created = await jira.create({ fields, summary: prepared.bodies.summary, bodyFile })
   if (!created.ok) return jiraFailed(created.reason)
   const attached = await jira.attach({ key: created.key, files: shotFiles(runDir, prepared.evidence) })
   return { status: 'filed', key: created.key, mode: 'filed', commented: false, evidence: prepared.evidence, ...attachReason(attached) }
 }
 
+const noMarker = async () => {}
+
 /**
- * @param {{ runDir, kase, where: { runId, reviewDate }, fields, jira, secrets: string[] }} input kase carries its
- *   action indicators (indicators.evidence = hand/<slug>/REPRO.md); fields = jiraFieldsOf(profile); jira = jiraIo
+ * @param {{ runDir, kase, where: { runId, reviewDate }, fields, jira, secrets: string[], beforeWrite? }} input kase carries
+ *   its action indicators (indicators.evidence = hand/<slug>/REPRO.md); fields = jiraFieldsOf(profile); jira = jiraIo
  */
-export const fileAttempt = async ({ runDir, kase, where, fields, jira, secrets }) => {
+export const fileAttempt = async ({ runDir, kase, where, fields, jira, secrets, beforeWrite = noMarker }) => {
   const prepared = await prepare({ runDir, kase, where, secrets })
   if (prepared.status === 'failed') return prepared
   const found = await jira.search({ project: fields.project, jql: searchJql({ project: fields.project, tcId: kase.tcId }) })
@@ -68,7 +78,7 @@ export const fileAttempt = async ({ runDir, kase, where, fields, jira, secrets }
   const tmp = await mkdtemp(join(tmpdir(), 'areview-file-'))
   try {
     const key = pickExisting(found.keys)
-    const input = { jira, fields, runDir, prepared, tmp }
+    const input = { jira, fields, runDir, prepared, tmp, beforeWrite }
     return key ? await linkExisting({ ...input, key }) : await fileNew(input)
   } finally {
     await rm(tmp, { recursive: true, force: true })

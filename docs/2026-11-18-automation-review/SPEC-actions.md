@@ -339,6 +339,14 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   digit or symbol. Local paths add `/var/folders/`, `~/`, `/Volumes/` and `/opt/`. The env secrets checked are the set
   values (8+ characters) of every `*_TOKEN`, `*_PASSWORD`, `*_SECRET` and `*_KEY` variable (`lib/tokenFindings.mjs`, also
   used by the qa-wdio-fix-jobs patch and PR checks).
+- **No second comment after a crash (L10).** `run.sh file` writes `handoff/jira/<slug>.attempt.json`
+  `{ at, approval, action: comment|create, key? }` right before its one Jira write. A marker with no approval after it and
+  no result at or after it means an earlier attempt may have reached Jira and then died: the next attempt sends nothing,
+  writes a `failed` result naming what to check ("may have commented on BCIN-n …" / "may have created a ticket in
+  <project> …, then approve again to retry") and exits 1 `UNSETTLED_ATTEMPT`. The owner checks Jira and approves again,
+  which lets the next attempt go. Chosen over reading the ticket's comments for a run marker: no new Jira read, and a
+  person decides the one ambiguous case. The marker is per run folder: an attempt from another run carrying the same TC
+  does not see it (open).
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 

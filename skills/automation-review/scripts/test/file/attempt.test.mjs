@@ -37,6 +37,18 @@ afterEach(() => rmSync(dir, { recursive: true, force: true }))
 const attempt = (jira, over = {}) => fileAttempt({ runDir: dir, kase, where, fields, jira, secrets: [], ...over })
 
 describe('fileAttempt', () => {
+  // Security L10: the pending marker is written right before the one Jira write (comment or create), never earlier.
+  it('calls beforeWrite right before the comment, naming the key, and right before the create', async () => {
+    const hit = recordingJira({ ok: true, keys: ['BCIN-9', 'BCIN-3'] })
+    await attempt(hit.io, { beforeWrite: async (info) => { hit.calls.push(['mark', info]) } })
+    expect(hit.calls.map((c) => c[0])).toEqual(['search', 'mark', 'comment', 'attach'])
+    expect(hit.calls[1][1]).toEqual({ action: 'comment', key: 'BCIN-3' })
+    const miss = recordingJira({ ok: true, keys: [] })
+    await attempt(miss.io, { beforeWrite: async (info) => { miss.calls.push(['mark', info]) } })
+    expect(miss.calls.map((c) => c[0])).toEqual(['search', 'mark', 'create', 'attach'])
+    expect(miss.calls[1][1]).toEqual({ action: 'create' })
+  })
+
   it('a hit: one comment on the oldest key, then the screenshots; never a create', async () => {
     const { io, calls } = recordingJira({ ok: true, keys: ['BCIN-9', 'BCIN-3'] })
     expect(await attempt(io)).toMatchObject({ status: 'linked', key: 'BCIN-3', mode: 'linked-existing', commented: true })
