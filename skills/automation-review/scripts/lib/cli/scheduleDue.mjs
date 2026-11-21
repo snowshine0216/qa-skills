@@ -9,6 +9,8 @@
 // profile's runs of the last 30 days when handoff.jira is configured (file/readyIo.mjs), newest run first.
 // fixReady (SPEC-actions F5): session D's, likewise: the approved fixes of an approved-draft profile, oldest
 // approval first, one per TC, at most handoff.fix.maxPerRun (fix/readyIo.mjs).
+// fileHeld (Checkpoint F O1): approved filings the newest run carrying the TC holds back (reclassified), listed so
+// the owner sees them. The recent runs are read once for all three (Checkpoint F O3).
 import { join } from 'node:path'
 import { AREVIEW_OUTPUT_DIR } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
@@ -16,8 +18,10 @@ import { listNames } from '../runstate/runFolder.mjs'
 import { due } from '../schedule/due.mjs'
 import { handPendingRun, lastRenderedAt, logSlot, openRun, runFacts } from '../schedule/gateRuns.mjs'
 import { runFoldersNewestFirst } from './knownCandidates.mjs'
-import { fileReadyFor } from '../file/readyIo.mjs'
-import { fixReadyFor } from '../fix/readyIo.mjs'
+import { recentIndicatedRuns } from '../actions/recentRunsIo.mjs'
+import { jiraConfigured } from '../handoff/policy.mjs'
+import { fileHeldIn, fileReadyIn } from '../file/readyIo.mjs'
+import { fixReadyIn, isApprovedDraft } from '../fix/readyIo.mjs'
 
 const RUN_LIMIT = 20
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -41,9 +45,16 @@ export const profileRunFacts = async (dataRoot, profile) => {
   return runs.filter((r) => r.run?.apiVersion === 'automation-review/v1').map((r) => runFacts(r.run, r.runDir))
 }
 
-/** c: { profile, dataRoot, settings } (schedule.mjs context); d: { now }. */
+// The recent runs, read once, only when a work list can use them.
+const recentOf = (c, d, now) => {
+  if (!jiraConfigured(c.profile) && !isApprovedDraft(c.profile)) return null
+  return (d.readRecent ?? recentIndicatedRuns)({ dataRoot: c.dataRoot, profile: c.profile, now })
+}
+
+/** c: { profile, dataRoot, settings } (schedule.mjs context); d: { now, readRecent? }. */
 export const scheduleDue = async (c, d, args) => {
   const now = d.now()
+  const recent = await recentOf(c, d, now)
   const facts = await profileRunFacts(c.dataRoot, c.profile.id)
   const lastRendered = lastRenderedAt(facts)
   const gate = due({ settings: c.settings, timeZone: c.profile.timeZone, lastRendered, now: now.getTime(), force: args.force })
@@ -54,7 +65,6 @@ export const scheduleDue = async (c, d, args) => {
     exitCode: 0, command: 'schedule due', profile: c.profile.id, timeZone: c.profile.timeZone, settings: c.settings,
     due: isDue, reason: retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
     open: isDue ? openOf(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
-    fileReady: await fileReadyFor({ dataRoot: c.dataRoot, profile: c.profile, now }),
-    fixReady: await fixReadyFor({ dataRoot: c.dataRoot, profile: c.profile, now }),
+    fileReady: fileReadyIn(recent, c.profile), fileHeld: fileHeldIn(recent, c.profile), fixReady: fixReadyIn(recent, c.profile),
   }
 }

@@ -311,6 +311,19 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   session fills (`{dataRoot}` everywhere; `{runDir}`, `{worktree}`, `{fixDir}` only in `fix`): the profile validator
   refuses another, and `sessionTools` throws on a placeholder without a value instead of writing "undefined".
 
+- **Facts of a success first (O1).** `actionsFor` looks up the `jira-linked` outcome (and a settled `filed` / `linked`
+  result) before the class and hand-verdict gates, and `fix-opened` (and a settled `draft-pr` result) before the
+  candidate and `held` gates: a later run whose hand verdict is outside `handWindowDays`, or that reclassifies the TC,
+  shows the key / PR instead of "pending hand" or "not needed".
+- **A reclassified approval is held, listed (O1).** The newest run carrying a TC still decides readiness (the amendment
+  above). When an older run says ticket `approved` and the newest says `not-needed`, `pending-hand` or
+  `awaiting-approval` (a reclassification, not an attempt), the case is not filed; `schedule due` lists it under
+  `fileHeld` `[{ caseId, tcId, runId, newestRunId, newestState }]` so the owner sees it. A newest `failed`, `filed` or
+  `linked` is the last word and is not listed. (Keeping it ready would file a ticket the latest evidence does not
+  support; the newest-run rule exists for that reason.)
+- **One read (O3).** `schedule due` reads the recent runs once for `fileReady`, `fileHeld` and `fixReady`, and that read
+  opens `approvals.jsonl` / `outcomes.jsonl` once, not once per run.
+
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 
 - `scheduled.sh` per fire: A (if due) → B (if handed off) → C (if `fileReady`) → D × up to 3 (if `fixReady`). Each session is its
