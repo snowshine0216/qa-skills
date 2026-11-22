@@ -21,12 +21,19 @@ Run the hand check of the handed-off run `{{RUN_DIR}}`:
 `bash skills/automation-review/scripts/run.sh hand --run {{RUN_DIR}}`
 
 If it goes straight to `re-rendered` (nothing to check), you are done. Otherwise dispatch the manifest as
-above and run the printed `RESUME:` (`hand-resume`) command. Stop when the JSON line shows
-`"state":"re-rendered"`.
+above and run the printed `RESUME:` (`hand-resume`) command. The checks come in batches: each
+`hand-resume` that records a batch with more to do prints the next batch's manifest
+(`hand/manifest-batch-<n>.json`, or a retry manifest for the one automatic re-dispatch) with
+`SPAWN_MANIFEST:` and `RESUME:` again, and the state stays `awaiting-hand`.
+A new `SPAWN_MANIFEST:` after `hand-resume` is not a stop: dispatch it the same way and run its `RESUME:`.
+Keep going until the JSON line shows `"state":"re-rendered"`.
+If the session runs out of time first, the recorded batches stay recorded and the run stays `awaiting-hand`
+(a later `hand-resume` continues it).
 
 A hand agent that failed or wrote nothing is not a reason to stop. When `hand-resume` exits 1 with
 `OUTPUTS_MISSING`, run that command once more with `--finalize` appended (a missing output becomes
-`INCONCLUSIVE (no output)`).
+`INCONCLUSIVE (no output)`; `--finalize` also closes the round, so checks of batches not yet dispatched are
+listed `Deferred (finalized)`).
 
 ## Commands
 

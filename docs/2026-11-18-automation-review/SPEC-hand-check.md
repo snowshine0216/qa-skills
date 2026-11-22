@@ -16,7 +16,7 @@ instead of piling up unchecked (72% were unchecked under the Grok bots, 2026-11-
 From the ready qa-test packets of this run, plus open POSSIBLE PROD calls from earlier runs with no
 hand verdict: one check per cluster (the representative TC), ordered new failures first, then oldest
 open call, capped at `profile.handCheck.maxCases`. The rest are listed as deferred, with the reason
-`cap`.
+`cap`. (Superseded: every runnable check is done, in batches; see "Clarified (2026-11-22): batches, not a cap".)
 
 Packets with an UNRESOLVED account are not run. They get `BLOCKED (unresolved account)` immediately.
 An UNRESOLVED open URL (or an object GUID a step lacks) is dispatched with a warning (owner decision B
@@ -482,6 +482,47 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
   is refused with exit 1, nothing typed, the message naming the ref only. Then `--raw fill <ref> <password>` (raw: no
   generated code echoing the value) and, only when the fill printed no error text and exited 0, `--raw press Enter`. The
   field is never read back. Output is redacted for the password as written and in its JSON- and JS-escaped forms.
+
+## Clarified (2026-11-22): batches, not a cap
+
+Owner request (2026-11-22, verbatim): "can we mitigate the limitation so that the check can always be done? rather to be
+deferred? except the one that accound doesn't know"
+
+Evidence: afternoon:2026-11-21-2. Four open calls ended `Deferred (cap)` at `handCheck.maxCases` 6. Plan:
+`tasks/plan-hand-no-defer.md` Slice 1.
+
+- **Selection:** every runnable check is selected, in the same order (this run's checks by caseId, then the oldest open
+  call). Nothing is deferred for a cap. An unresolved account is still `BLOCKED (unresolved account)` at once (the
+  intended exception).
+- **Batch size:** `handCheck.maxCases` is the batch size. The key is kept, and `handCheck.batchSize` is accepted as an
+  alias (equal to `maxCases` when both are set). "Ask first" above 10 now applies to the batch size.
+- **`hand`:** writes `hand/secrets/<slug>.json` and any `hand/<slug>/setup.json` for every selected check up front, so
+  the H1 pins are written from the same content as before. It writes one manifest per batch, all at once from the same
+  selection and date: batch 1 is `hand/manifest.json`, batch n is `hand/manifest-batch-<n>.json`. Each manifest carries
+  `batch: { index, of }`. run.json `hand` keeps `batchSize` (instead of `maxCases`), `batches: [{ manifest,
+  manifestSha256, caseIds }]`, `batch` (1-based, the batch awaiting outputs), and that batch's `manifest` and
+  `manifestSha256`. It prints batch 1 (`SPAWN_MANIFEST:` + `RESUME:`). The JSON line's `selection` is
+  `{ selected, blocked, batches }`, and the body carries `batch: { index, of }`.
+- **`hand-resume`:** reads the manifest of the batch awaiting outputs. It checks that manifest's recorded sha and accepts
+  only that batch's checks (`request … is not in hand batch <n>`). The one automatic re-dispatch runs per batch: batch
+  1's retry manifest is `hand/manifest-retry.json`, batch n's is `hand/manifest-batch-<n>-retry.json`. When a batch is
+  recorded and batches remain, it writes that batch's final `hand/<slug>.json` records and keeps the results in run.json
+  `hand.recorded`. run.json moves to the next batch, `hand/secrets` is kept, and the state stays `awaiting-hand`. It
+  prints the next manifest with `SPAWN_MANIFEST:` + `RESUME:` again. After the last batch it finishes as before
+  (HAND-REPORT, outcomes, `hand-done`, `re-rendered`) with every batch's results. `hand.recorded` is folded into
+  `hand.results`.
+- **`--finalize`:** turns a missing output into `INCONCLUSIVE (no output)` (after the one re-dispatch, as before) and
+  closes the round. Checks of batches never dispatched get no verdict and no outcome. They are listed under the
+  HAND-REPORT table as `Deferred (finalized): <TC> (<caseId>)`. This and an unresolved account are the only ways a
+  runnable call is left unchecked. A run recorded before batches (no `batches` in run.json) is one batch and keeps its own
+  deferred entries.
+- **Session B** (`scheduled/prompts/session-b.md`): dispatches each printed manifest and runs its `RESUME:` until the
+  state is `re-rendered`. A session timeout leaves the run `awaiting-hand`, with the recorded batches kept.
+- **History:** every hand spawn manifest (`manifest.json`, `manifest-retry.json`, `manifest-batch-<n>[-retry].json`) is
+  skipped as a hand result.
+- Done when: a run with 10 runnable checks and batch size 6 dispatches 6, then 4, and ends `re-rendered` with no
+  deferral. `--finalize` after batch 1 lists 4 `Deferred (finalized)`. Tests: `test/hand/batch.test.mjs` (pure) and
+  `test/hand/batchIo.test.mjs` (two batches over a real handed-off run).
 
 ## Testing strategy
 
