@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,23 +8,25 @@ import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { readFixJobs } from '../../../../harness-scorecard/scripts/lib/readers/skills/fixJobsIndex.mjs'
 
 // T11b `run.sh record-pr --run-dir <dir> --url <PR>`: a direct fix records the PR it opened as one events/pr-link
-// file, stamped and traced like the other verbs. Synthetic run dirs; no GitHub call.
+// file, stamped and traced like the other verbs. Synthetic run dirs under a temp primary checkout
+// (QA_SKILLS_MAIN_ROOT); no GitHub call.
 const runScript = fileURLToPath(new URL('../../run.sh', import.meta.url))
 const URL_25302 = 'https://github.com/mstr-kiai/web-dossier/pull/25302'
 const BLOCK = { schema: 'ai-qa/v1', kind: 'ai-fix', job: 'Fixture_Job_WDIO', build: 409, tcsFixed: ['TC00001_01'], tcsNotFixed: [] }
 const roots = []
 afterEach(() => roots.splice(0).forEach(root => rmSync(root, { recursive: true, force: true })))
 
-function runDir({ body = `## Description\n\nProse.\n\n\`\`\`ai-qa\n${JSON.stringify(BLOCK)}\n\`\`\`\n` } = {}) {
-  const root = mkdtempSync(join(tmpdir(), 'fix-record-pr-'))
-  roots.push(root)
-  const dir = join(root, 'qa-wdio-fix-jobs', 'Fixture_Job_WDIO-20261122')
+const BODY = `## Description\n\nProse.\n\n\`\`\`ai-qa\n${JSON.stringify(BLOCK)}\n\`\`\`\n`
+const newRoot = () => { const root = mkdtempSync(join(tmpdir(), 'fix-record-pr-')); roots.push(root); return root }
+function runDir({ body = BODY, root = newRoot(), rel = ['output', 'qa-wdio-fix-jobs', 'Fixture_Job_WDIO-20261122'] } = {}) {
+  const dir = join(root, ...rel)
   mkdirSync(join(dir, 'work'), { recursive: true })
   if (body !== null) writeFileSync(join(dir, 'work', 'PR.md'), body)
   return { root, dir }
 }
-const recordPr = (args) => spawnSync('bash', [runScript, 'record-pr', ...args], { encoding: 'utf8', timeout: BASH_TIMEOUT_MS,
-  env: { ...process.env, QA_SKILLS_MAIN_ROOT: tmpdir() } })
+const rootOf = (args) => args[args.indexOf('--run-dir') + 1]?.split('/output/')[0] ?? tmpdir()
+const recordPr = (args, root = rootOf(args)) => spawnSync('bash', [runScript, 'record-pr', ...args], { encoding: 'utf8',
+  timeout: BASH_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_MAIN_ROOT: root } })
 const jsonLine = (stdout) => {
   const lines = stdout.trim().split('\n')
   expect(lines).toHaveLength(1)
@@ -95,9 +97,62 @@ test('without a results block naming the job and TCs it refuses with exit 3 and 
 test("harness-scorecard's fixJobs reader turns the written event into facts.pr for the block's TC", () => {
   const { root, dir } = runDir()
   expect(recordPr(['--run-dir', dir, '--url', URL_25302]).status).toBe(0)
-  const read = readFixJobs({ root: join(root, 'qa-wdio-fix-jobs'), readAt: '2026-11-22T00:00:00Z' })
+  const read = readFixJobs({ root: join(root, 'output', 'qa-wdio-fix-jobs'), readAt: '2026-11-22T00:00:00Z' })
   expect(read.quarantine).toEqual([])
   expect(read.rows).toHaveLength(1)
   expect(read.rows[0]).toMatchObject({ lane: 'fix', job: 'Fixture_Job_WDIO',
     facts: { origin: 'fixjobs', tc: 'TC00001_01', step: 'pr', pr: 'mstr-kiai/web-dossier#25302', prs: ['mstr-kiai/web-dossier#25302'] } })
+})
+
+const refusedWith = (result, pattern) => {
+  expect(result.status, result.stderr).toBe(3)
+  expect(jsonLine(result.stdout)).toMatchObject({ ok: false, errors: [expect.stringMatching(pattern)] })
+}
+
+test('a run dir outside output/qa-wdio-fix-jobs/ or an automation-review handoff/fix/<slug>/ is refused', () => {
+  const root = newRoot()
+  const stray = runDir({ root, rel: ['elsewhere', 'Fixture_Job_WDIO-20261122'] })
+  refusedWith(recordPr(['--run-dir', stray.dir, '--url', URL_25302], root), /output\/qa-wdio-fix-jobs/)
+  expect(eventFiles(stray.dir)).toEqual([])
+  const notFix = runDir({ root, rel: ['output', 'automation-review', 'afternoon', 'run', 'handoff', 'jira', 'tc-1'] })
+  refusedWith(recordPr(['--run-dir', notFix.dir, '--url', URL_25302], root), /handoff\/fix/)
+  expect(eventFiles(notFix.dir)).toEqual([])
+})
+
+test('a symlinked run dir is judged by where it really is', () => {
+  const root = newRoot()
+  const outside = runDir({ rel: ['elsewhere', 'Fixture_Job_WDIO-20261122'] })
+  mkdirSync(join(root, 'output', 'qa-wdio-fix-jobs'), { recursive: true })
+  const link = join(root, 'output', 'qa-wdio-fix-jobs', 'linked')
+  symlinkSync(outside.dir, link)
+  refusedWith(recordPr(['--run-dir', link, '--url', URL_25302], root), /output\/qa-wdio-fix-jobs/)
+  expect(eventFiles(outside.dir)).toEqual([])
+})
+
+test("an automation-review fix folder handoff/fix/<slug>/ is a run dir record-pr accepts", () => {
+  const { dir } = runDir({ rel: ['output', 'automation-review', 'afternoon', '2026-11-21_0100', 'handoff', 'fix', 'tc-1'] })
+  const result = recordPr(['--run-dir', dir, '--url', URL_25302])
+  expect(result.status, result.stderr).toBe(0)
+  expect(eventFiles(dir)).toEqual(['pr-link-web-dossier-25302.json'])
+})
+
+test('a symlinked events folder is refused and nothing is written through it', () => {
+  const { root, dir } = runDir()
+  const target = join(root, 'target')
+  mkdirSync(target)
+  symlinkSync(target, join(dir, 'events'))
+  refusedWith(recordPr(['--run-dir', dir, '--url', URL_25302]), /events.*symlink/)
+  expect(readdirSync(target)).toEqual([])
+})
+
+test('an oversized or symlinked pr-link file is not read as the PR already on file', () => {
+  const { root, dir } = runDir()
+  mkdirSync(join(dir, 'events'))
+  const same = { kind: 'pr-link', repository: 'mstr-kiai/web-dossier', number: 25302 }
+  writeFileSync(join(dir, 'events', 'big-pr-link-25302.json'), JSON.stringify({ ...same, pad: 'x'.repeat(70 * 1024) }))
+  writeFileSync(join(root, 'elsewhere.json'), JSON.stringify(same))
+  symlinkSync(join(root, 'elsewhere.json'), join(dir, 'events', 'linked-pr-link-25302.json'))
+  const result = recordPr(['--run-dir', dir, '--url', URL_25302])
+  expect(result.status, result.stderr).toBe(0)
+  expect(jsonLine(result.stdout)).toMatchObject({ status: 'recorded' })
 })

@@ -17,6 +17,8 @@ describe('parsePrUrl', () => {
     'http://github.com/mstr-kiai/web-dossier/pull/1', 'https://github.com/mstr-kiai/pull/1',
     'https://github.com/mstr-kiai/web-dossier/issues/1', 'https://github.com/mstr-kiai/web-dossier/pull/0',
     'https://github.com.evil.test/a/b/pull/1', 'https://github.com/a/b/pull/1/files', '', undefined,
+    'https://github.com/./web-dossier/pull/1', 'https://github.com/../web-dossier/pull/1',
+    'https://github.com/mstr-kiai/./pull/1', 'https://github.com/mstr-kiai/../pull/1',
   ])('refuses %s', url => expect(parsePrUrl(url)).toBeNull())
 })
 

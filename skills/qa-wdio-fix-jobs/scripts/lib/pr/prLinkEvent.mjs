@@ -2,11 +2,13 @@
 // fixJobs reader takes facts.pr from (kind 'pr-link', repository, number, now, and an obligation naming the
 // job and TCs). Pure: no I/O, inputs are never mutated.
 const PR_URL = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)\/?$/
+// '.' and '..' match the name pattern but are path steps, never an owner or a repository.
+const isPathStep = segment => segment === '.' || segment === '..'
 
 /** A GitHub pull request URL → { url, repository, number }, or null. */
 export function parsePrUrl(url) {
   const match = typeof url === 'string' ? PR_URL.exec(url) : null
-  if (!match) return null
+  if (!match || isPathStep(match[1]) || isPathStep(match[2])) return null
   const [, owner, repo, number] = match
   return { url: `https://github.com/${owner}/${repo}/pull/${number}`, repository: `${owner}/${repo}`, number: Number(number) }
 }
