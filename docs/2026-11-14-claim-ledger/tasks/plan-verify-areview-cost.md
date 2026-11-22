@@ -81,7 +81,8 @@ with steps). Owner looks at the tab.
 ### T13 `automation-fix` function and metrics (T5, T12; D7, D8)
 - `fix.*` over both origins with an origin breakdown, `turnaround.fix-merge`, counts row, cost keys
   `fixareview` / `fixdirect`; step costs from T9 windows (agent work = fix window minus verb steps).
-- Accept: direct-only k / n equal today's `fixdirect.*`; tab jsdom; Playwright desktop + 390 px.
+- `proposal-only` episodes: out of `fix.success`, a Needs your input reason card (free text, `corrections.jsonl`), the reason on the episode (D7).
+- Accept: direct-only k / n equal today's `fixdirect.*`; card saved and shown; tab jsdom; Playwright desktop + 390 px.
 
 ### T14 Docs
 - METRICS-CATALOG, answer-key amendment (owner signs), SKILL.md lines (defect-verify, automation-review,

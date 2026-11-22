@@ -1,7 +1,6 @@
 # SPEC: RTT verify, Automation review and Automation fix — cost per step, automation-review only
 
-Status: **revised after owner answers 2026-11-22** (D3, D5, D6 answered; D1, D2, D4 taken as recommended
-unless the owner objects; D7, D8 open). Branch `harness-scorecard-verify-areview-cost` from `main` d979f44f3.
+Status: **approved by the owner 2026-11-22** (every decision in §6). Branch `harness-scorecard-verify-areview-cost` from `main` d979f44f3.
 Area 1 (cost and time) of HANDOFF § Next, narrowed by the owner to two functions. Plan
 `tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
 
@@ -158,7 +157,8 @@ helpers to neutral modules (`readers/shared/files.mjs`, `readers/areview/verdict
   `fixdirect.*` retired, see D8): `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`,
   `turnaround.fix-merge`. automation-review endings: `draft-pr` follows the PR (merged and green 14 days =
   success; the 14-day abandon rule applies to an unmerged draft), `failed` = a failed fix, `proposal-only`
-  per D7.
+  is left out of `fix.success` and gets a "Why was this fix only a proposal?" card in Needs your input
+  (free-text reason in `corrections.jsonl`, shown on the episode and in a "proposal only" count; D7).
 - **Counts row:** fixes attempted, draft / PRs opened, merged, by origin.
 - **Cost by step** (both origins share step names): agent work (plan and edits), validate, scan,
   candidate, local runs, publish, record. Columns as §4.1; per-episode panel.
@@ -220,14 +220,14 @@ columns.
 
 | # | Question | Answer |
 |---|---|---|
-| D1 | Allow `priced` USD (repo rate table, labelled, reconciled to the reported total) for step splits and for sessions with no reported total? Amends "cost is reported only, never priced". | Recommended **yes**; taken unless the owner objects |
-| D2 | The 15 verify runs before #1247: "steps not recorded", session cost shown once. | Recommended; taken |
+| D1 | Allow `priced` USD (repo rate table, labelled, reconciled to the reported total) for step splits and for sessions with no reported total? Amends "cost is reported only, never priced". | **Owner: yes** |
+| D2 | The 15 verify runs before #1247: "steps not recorded", session cost shown once. | **Owner: yes** |
 | D3 | Fixes | **Owner:** own Automation fix tab, both modes (§4.3) |
-| D4 | Remove the Schedule panel, `/api/schedule` and `areview.on-schedule`. | Recommended; taken |
+| D4 | Remove the Schedule panel, `/api/schedule` and `areview.on-schedule`. | **Owner: yes** |
 | D5 | Stamps for file and fix | **Owner: yes** |
 | D6 | Grok-era metrics | **Owner:** adapt to automation-review (§4.2) |
-| D7 | An automation-review fix that ends `proposal-only` (the only change needed was an assertion, which needs its own approval): leave it out of `fix.success` and show it as a count? | **Open.** Recommend leave out + count: no change was attempted |
-| D8 | Reuse the ids `fix.*` for the merged two-origin family (Grok history under those ids is dropped) and retire `fixdirect.*`? | **Open.** Recommend yes: one family, origin as a breakdown |
+| D7 | An automation-review fix that ends `proposal-only` | **Owner:** left out of `fix.success`; a Needs your input card asks the owner for the reason (free text, `corrections.jsonl`), shown on the episode |
+| D8 | Reuse the ids `fix.*` for the merged two-origin family, retire `fixdirect.*` | **Owner: yes** |
 
 ## 7. Acceptance (real check on a scratch copy of the live data)
 

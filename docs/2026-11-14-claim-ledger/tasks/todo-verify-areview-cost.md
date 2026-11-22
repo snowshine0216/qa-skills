@@ -3,7 +3,7 @@
 Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 
 - [x] Owner answers D3 (fix tab), D5 (stamps), D6 (adapt metrics) — 2026-11-22
-- [ ] Owner: D7, D8; objection to D1 / D2 / D4 if any
+- [x] Owner approves every decision (D7: proposal-only out of success + reason card; D8: fix.* ids) — 2026-11-22
 - [ ] Owner restarts the live server (fixes the $0 RTT verify spend now)
 - [ ] T0 shared usage + rollup in lib/run-trace/usage
 - [ ] T1 verify-run rows
