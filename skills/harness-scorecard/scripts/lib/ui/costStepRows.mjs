@@ -1,0 +1,46 @@
+// The step rows of a Cost by step view (SPEC-verify-areview-cost §4.1, §4.4). Pure. Per step name:
+// runs, tokens, USD, its sources, AI time (aiMs) and wall time, in first-seen trace order (oldest run first), with
+// "(between steps)" last. A run's "(shared)" step is never summed here (the session lists it once).
+// With stages (an optional stageOf(skill, step) per function), each stage gets a header row
+// (kind 'stage': a subtotal of its own steps, not a step) followed by its own step rows, so a step
+// name in two stages (automation-review's render) stays two rows. Unknown nulls a sum, never 0.
+import { BETWEEN_STEPS } from '../readers/usage/runSteps.mjs'
+import { sumOrNull } from './costStepsSession.mjs'
+
+const sortedUnique = (values) => [...new Set(values)].sort()
+const byStart = (a, b) => String(a.startedAt ?? '').localeCompare(String(b.startedAt ?? '')) || String(a.runDir).localeCompare(String(b.runDir))
+
+export const aggregate = (entries) => ({
+  tokens: sumOrNull(entries.map((e) => e.tokens)), usd: sumOrNull(entries.map((e) => e.usd)),
+  usdSources: sortedUnique(entries.map((e) => e.usdSource).filter(Boolean)),
+  wallMs: sumOrNull(entries.map((e) => e.wallMs)), aiMs: sumOrNull(entries.map((e) => e.aiMs ?? null)), gateWaitMs: sumOrNull(entries.map((e) => e.gateWaitMs)),
+})
+
+const runCount = (entries) => new Set(entries.map((e) => e.runDir)).size
+
+const entriesOf = (runs, stageOf) => [...runs].sort(byStart).flatMap((run) => run.steps
+  .filter((s) => !s.shared)
+  .map((step) => ({ ...step, runDir: run.runDir, stage: stageOf ? stageOf(run.skill, step.name) : null })))
+
+const stepRows = (entries) => {
+  const names = [...new Set(entries.map((e) => e.name))]
+  const inOrder = [...names.filter((n) => n !== BETWEEN_STEPS), ...names.filter((n) => n === BETWEEN_STEPS)]
+  return inOrder.map((name) => {
+    const own = entries.filter((e) => e.name === name)
+    return { name, kind: name === BETWEEN_STEPS ? 'between' : 'step', runs: runCount(own), ...aggregate(own) }
+  })
+}
+
+// runs: costSteps run views ({ skill, runDir, startedAt, steps }).
+export const traceStepRows = (runs) => stepRows(entriesOf(runs, null))
+
+// stageOf(skill, step) → the stage name; stages: the stage order (any other stage follows, first seen).
+export const stagedStepRows = (runs, { stageOf, stages = [] }) => {
+  const byStage = Map.groupBy(entriesOf(runs, stageOf), (e) => e.stage)
+  const order = [...stages.filter((s) => byStage.has(s)), ...[...byStage.keys()].filter((s) => !stages.includes(s))]
+  return order.flatMap((stage) => {
+    const own = byStage.get(stage)
+    const header = { name: stage, kind: 'stage', stage, runs: runCount(own), ...aggregate(own) }
+    return [header, ...stepRows(own).map((row) => ({ ...row, stage }))]
+  })
+}

@@ -5,7 +5,7 @@ import { CATALOG, catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { COST_SKILLS, RECEIPTS_SINCE } from '../../lib/metrics/costSkills.mjs'
 import { sessionTokens } from '../../lib/metrics/costPopulation.mjs'
 import { traceOf } from '../../lib/metrics/trace.mjs'
-import { COST_SOURCES, TOKENS, covered, fixRow, grokFixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
+import { COST_SOURCES, TOKENS, covered, fixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
 
 const ctx = { sources: COST_SOURCES, asOf: '2026-11-30' }
 const run = (id, rows, extra = {}) => METRIC_FUNCTIONS[id](rows, { ...ctx, ...extra })
@@ -16,22 +16,23 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(RECEIPTS_SINCE).toBe('2026-11-16')
   })
 
-  it('registers six cost and time metrics for each of the ten skills (spec §5.1, RTT verify, automation-review T21), with the success metric it reuses', () => {
+  it('registers six cost and time metrics for each of the nine skills (spec §5.1, RTT verify, automation-review T21 and its file stage; the Grok bots removed, D6; the two fix origins, D8), with the success metric it reuses', () => {
     expect(COST_SKILLS.map((s) => [s.key, s.success])).toEqual([
-      ['fix', 'fix.success'], ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
-      ['run', 'run.detection.precision'], ['review', 'review.coverage'], ['hand', 'hand.conclusive'], ['verify', 'verify.decided'],
-      ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'],
+      ['fixareview', 'fix.success'], ['fixdirect', 'fix.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
+      ['run', 'run.detection.precision'], ['verify', 'verify.decided'],
+      ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'], ['areviewfile', null],
     ])
-    expect(COST_SKILLS.slice(-2).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand'])
+    expect(COST_SKILLS.slice(-3).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand', 'automation-review-file'])
     const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround') && !e.id.startsWith('duration.')).map((e) => e.id)
-    expect(ids).toHaveLength(60)
+    expect(ids).toHaveLength(54)
     expect(ids).toContain('cost.per-success:fixdirect')
-    expect(ids).toContain('tokens.per-success:hand')
+    expect(ids).toContain('tokens.per-success:areviewhand')
+    expect(ids).not.toContain('tokens.per-success:hand')
   })
 
   it('cost.coverage is a rate; the other three are ratios of sums; all need the usage source and the success sources', () => {
     expect(catalogEntry('cost.coverage:plan')).toMatchObject({ kind: 'rate', better: 'higher', stage: 2, requiredSources: ['qa-test-plan', 'usage'] })
-    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['qa-wdio-fix-jobs', 'github', 'usage'] })
+    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['github', 'usage'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix'] })
     expect(catalogEntry('cost.per-run:fixdirect').dims).toContain('model')
   })
 })
@@ -59,7 +60,7 @@ describe('cost.coverage', () => {
 
   it('covered ÷ settled runs since RECEIPTS_SINCE, with a Wilson CI; pending is a separate count; older runs are beforeReceipts', () => {
     const result = run('cost.coverage:fixdirect', rows)
-    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, notes: { beforeReceipts: 1, receiptsSince: '2026-11-16', successMetric: 'fixdirect.success' } })
+    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, notes: { beforeReceipts: 1, receiptsSince: '2026-11-16', successMetric: 'fix.success' } })
     expect(result.value).toBeCloseTo(1 / 3)
     expect(result.ci).not.toBeNull()
   })
@@ -131,9 +132,9 @@ describe('spend belongs to the skill whose run the session stamped (§4.3)', () 
   const withRuns = (session, skill) => ({ ...session, facts: { ...session.facts, runs: [{ skill, runDir: 'x' }] } })
   const rows = [fixRow('A', { usage: covered([S('s1')]) }), fixRow('B', { usage: covered([S('s2')]) })]
 
-  it('a session stamped by another skill (e.g. a Review Bot day touching the same rows) is never this skill\'s spend', () => {
+  it('a session stamped by another skill (e.g. an automation-review session touching the same rows) is never this skill\'s spend', () => {
     const own = withRuns(sessionRow('s1', [fixRow('A').id], { costUsd: 3 }), 'qa-wdio-fix-jobs')
-    const other = withRuns(sessionRow('s2', [fixRow('B').id], { costUsd: 50 }), 'grok-fix-bot')
+    const other = withRuns(sessionRow('s2', [fixRow('B').id], { costUsd: 50 }), 'automation-review')
     expect(run('cost.per-success:fixdirect', [...rows, own, other])).toMatchObject({ spendUsd: 3, sessions: 1, notes: { sessionsLeftOut: { otherSkill: 1 } } })
   })
 })
@@ -170,50 +171,6 @@ describe('success comes from the success metric itself', () => {
     const f = (id, verdict) => ({ ...fixRow(id), id: `run-finding:BCIN-3:${id}`, lane: 'run-finding', facts: { kind: 'finding', verdict, usage: covered([S('s1')]) } })
     const rows = [f('1', 'real'), f('2', 'duplicate'), f('3', 'false-alarm'), sessionRow('s1', ['run-finding:BCIN-3:1', 'run-finding:BCIN-3:2', 'run-finding:BCIN-3:3'], { costUsd: 9 })]
     expect(run('cost.per-success:run', rows)).toMatchObject({ value: 4.5, successes: 2, runs: 1, unitCount: 3 })
-  })
-})
-
-// Grok bots, hand-computed (rows shaped like settle leaves them; spec §4.4).
-describe('Grok bot cost per success: computed values', () => {
-  const day = '20261117-afternoon'
-  const G = (sid) => `session-usage:grok:${sid}`
-  const grokSession = (sid, rowIds, skill, runDir, extra = {}) => sessionRow(sid, rowIds, { runtime: 'grok', model: 'grok-4.5', runs: run1(skill, runDir), date: '2026-11-17', ...extra })
-
-  it('review: 2 sessions (2.40 + 1.20 USD, two days) over 4 summary TCs, 3 triaged → 3.60 ÷ 3 = 1.20; per run 1.80', () => {
-    const d1 = ['TC1_01', 'TC2_01', 'TC3_01'].map((tc, i) => pipelineRow(tc, { triage: i === 2 ? 'not-assessed' : 'script', usage: covered([G('r1')]) }))
-    const d2 = pipelineRow('TC4_01', { date: '2026-11-18', triage: 'possible-prod', usage: covered([G('r2')]) })
-    const handOnly = pipelineRow('TC5_01', { inSummary: false, hand: 'product', usage: covered([G('r1')]) })
-    const rows = [...d1, d2, handOnly,
-      grokSession('r1', [...d1.map((r) => r.id), handOnly.id], 'grok-review-bot', day, { costUsd: 2.4 }),
-      grokSession('r2', [d2.id], 'grok-review-bot', '20261118-afternoon', { costUsd: 1.2, date: '2026-11-18' })]
-    const review = run('cost.per-success:review', rows)
-    expect(review.value).toBeCloseTo(1.2)
-    expect(review.spendUsd).toBeCloseTo(3.6)
-    expect(review).toMatchObject({ state: 'ok', successes: 3, runs: 2, sessions: 2, coverage: 1 })
-    expect(run('cost.per-run:review', rows).value).toBeCloseTo(1.8)
-    expect(run('cost.coverage:review', rows)).toMatchObject({ k: 4, n: 4 })
-  })
-
-  it('hand: one Test Bot session (5.00 USD) over 4 hand verdicts, 2 conclusive → 2.50; tokens 4000 ÷ 2 = 2000', () => {
-    const hands = ['product', 'hand-pass', 'inconclusive', 'fallback'].map((hand, i) => pipelineRow(`TC${i}_01`, { hand, usage: covered([G('t1')]) }))
-    const notHand = pipelineRow('TC9_01', { hand: null })
-    const rows = [...hands, notHand, grokSession('t1', hands.map((r) => r.id), 'grok-test-bot', day, { costUsd: 5, tokens: TOKENS(1000, 500, 2000, 500) })]
-    expect(run('cost.per-success:hand', rows)).toMatchObject({ state: 'ok', value: 2.5, spendUsd: 5, successes: 2, runs: 1, sessions: 1, coverage: 1 })
-    expect(run('tokens.per-success:hand', rows)).toMatchObject({ state: 'ok', value: 2000, tokens: 4000, successes: 2 })
-    expect(run('cost.per-run:hand', rows)).toMatchObject({ value: 5, runs: 1 })
-  })
-
-  it('fix: Fix Bot sessions 3.00 (green + refailed) and 1.50 (green); a bounced fix is not a unit → 4.50 ÷ 2 = 2.25; per run 2.25', () => {
-    const green = grokFixRow('TC1', { usage: covered([G('f1')]) })
-    const refailed = grokFixRow('TC2', { outcome: 'refailed', usage: covered([G('f1')]) })
-    const bounced = { ...grokFixRow('TC3', { usage: covered([G('f1')]) }), facts: { ...grokFixRow('TC3').facts, bounced: true } }
-    const green2 = grokFixRow('TC4', { date: '2026-11-18', usage: covered([G('f2')]) })
-    const rows = [green, refailed, bounced, green2,
-      grokSession('f1', [green.id, refailed.id, bounced.id], 'grok-fix-bot', '20261117-fix', { costUsd: 3 }),
-      grokSession('f2', [green2.id], 'grok-fix-bot', '20261118-fix', { costUsd: 1.5, date: '2026-11-18' })]
-    expect(run('cost.per-success:fix', rows)).toMatchObject({ state: 'ok', value: 2.25, spendUsd: 4.5, successes: 2, runs: 2, sessions: 2, coverage: 1 })
-    expect(run('cost.per-run:fix', rows)).toMatchObject({ value: 2.25, runs: 2 })
-    expect(run('cost.coverage:fix', rows)).toMatchObject({ k: 3, n: 3 })
   })
 })
 

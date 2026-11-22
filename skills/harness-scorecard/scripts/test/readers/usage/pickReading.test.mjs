@@ -83,6 +83,48 @@ describe('pickReading: append-only logs never go down', () => {
   })
 })
 
+describe('pickReading: a cached priced reading', () => {
+  const priced = reading('priced', { costUsd: 30, costSource: 'priced', costSkipReason: null })
+
+  it('stays while the log is gone and yields to any fresh reading (its log exists, so it is priced again)', () => {
+    expect(pickReading(priced, null)).toBe(priced)
+    const noUsage = reading('not-covered', { readAt: 'T2' })
+    expect(pickReading(priced, noUsage)).toBe(noUsage)
+    const lower = reading('reported', { costUsd: 2, readAt: 'T2' })
+    expect(pickReading(priced, lower)).toBe(lower)
+  })
+})
+
+describe('pickReading: a later Claude process is not a decrease', () => {
+  const partial = (costUsd, reportedFrom, over = {}) => reading('reported', { costUsd, reportedPartial: true, reportedFrom, firstUsageAt: '2026-11-21T02:16:00.000Z', readAt: 'T2', ...over })
+
+  it('a fresh partial reading below a cached whole-session report wins', () => {
+    const fresh = partial(1, '2026-11-21T05:20:00.000Z')
+    expect(pickReading(reading('reported', { costUsd: 5 }), fresh)).toBe(fresh)
+  })
+
+  it('a fresh partial reading from a later process than the cached partial one wins', () => {
+    const fresh = partial(1, '2026-11-21T06:00:00.000Z')
+    expect(pickReading(partial(5, '2026-11-21T05:20:00.000Z', { readAt: 'T1' }), fresh)).toBe(fresh)
+  })
+
+  it('a cached COST_NOT_MONOTONIC (judged before the later-process rule) yields to a fresh claude partial reading', () => {
+    const fresh = partial(1, '2026-11-21T05:20:00.000Z')
+    expect(pickReading(NOT_MONOTONIC, fresh)).toBe(fresh)
+  })
+
+  it('a cached COST_NOT_MONOTONIC stays against a fresh whole-session reading, and for Codex', () => {
+    expect(pickReading(NOT_MONOTONIC, reading('reported', { costUsd: 9, readAt: 'T2' }))).toBe(NOT_MONOTONIC)
+    const codexVerdict = { ...NOT_MONOTONIC, runtime: 'codex' }
+    expect(pickReading(codexVerdict, { ...partial(1, '2026-11-21T05:20:00.000Z'), runtime: 'codex' })).toBe(codexVerdict)
+  })
+
+  it('a lower partial reading from the same process is still COST_NOT_MONOTONIC', () => {
+    const fresh = partial(1, '2026-11-21T05:20:00.000Z')
+    expect(pickReading(partial(5, '2026-11-21T05:20:00.000Z', { readAt: 'T1' }), fresh)).toMatchObject({ status: 'not-covered', costSkipReason: 'COST_NOT_MONOTONIC' })
+  })
+})
+
 describe('pickReading: Grok receipts never change, the fresh (newest) receipt wins wholesale', () => {
   const grok = (status, costSkipReason, over = {}) => ({ ...reading(status, { costSkipReason, readAt: 'T2', ...over }), runtime: 'grok' })
 

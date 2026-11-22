@@ -5,14 +5,22 @@ import { catalogEntry } from './catalog.mjs'
 import { COST_SKILLS, RECEIPTS_SINCE, costMetricId } from './costSkills.mjs'
 import { costPopulation, sessionTokens } from './costPopulation.mjs'
 import { buildResult, partialReasons, requiredError } from './result.mjs'
+import { skillSessionRows } from './skillSessions.mjs'
 
 const allRows = () => true
 
-const successUnits = (base, skill, rows, ctx) =>
-  base[skill.success](rows, { sources: ctx.sources, asOf: ctx.asOf, includeUnits: true }).units ?? []
+// A key with an origin (fixareview, fixdirect) keeps only its origin's rows of the shared success metric.
+const ofOrigin = (skill) => (u) => !skill.origin || u.row?.facts?.origin === skill.origin
 
+// A skill with no success metric yet (success null) has no success units: its sessions count per run.
+const successUnits = (base, skill, rows, ctx) => (skill.success === null ? []
+  : (base[skill.success](rows, { sources: ctx.sources, asOf: ctx.asOf, includeUnits: true }).units ?? []).filter(ofOrigin(skill)))
+
+const NO_SUCCESS = Object.freeze({ state: 'unavailable', reason: 'NO_SUCCESS_METRIC', reasons: [] })
+
+// A session split into runs counts only this skill's runs and the parts wholly its own (skillSessions.mjs).
 const populationOf = (base, skill, rows, ctx) =>
-  costPopulation(successUnits(base, skill, rows, ctx), rows.filter((r) => r.lane === 'session-usage'), ctx.unitFilter ?? allRows, skill.runSkill)
+  costPopulation(successUnits(base, skill, rows, ctx), skillSessionRows(rows, skill.runSkill), ctx.unitFilter ?? allRows, skill.runSkill)
 
 const notesOf = (skill, pop) => ({
   successMetric: skill.success, receiptsSince: RECEIPTS_SINCE, beforeReceipts: pop.beforeReceipts, pendingRuns: pop.pendingRuns,
@@ -21,7 +29,9 @@ const notesOf = (skill, pop) => ({
 
 const coverageMetric = (base, skill) => (rows, ctx) => {
   const pop = populationOf(base, skill, rows, ctx)
-  return { ...buildResult(catalogEntry(costMetricId('cost.coverage', skill.key)), pop.coverageUnits, ctx), notes: notesOf(skill, pop) }
+  const result = buildResult(catalogEntry(costMetricId('cost.coverage', skill.key)), pop.coverageUnits, ctx)
+  const noSuccess = skill.success === null && result.state !== 'error'
+  return { ...result, ...(noSuccess ? { ...NO_SUCCESS, value: null } : {}), notes: notesOf(skill, pop) }
 }
 
 // Ratio measures: which totals they read, the amount field and the divisor. `runs` = distinct
@@ -42,9 +52,10 @@ const sessionUnit = (s) => ({
 // Cost and tokens use the USD coverage (Stage 2, unchanged); active time uses its own.
 const coverageOf = (measure, pop) => pop[measure.coverage ?? 'coverage']
 
-const ratioState = (entry, measure, totals, pop, ctx) => {
+const ratioState = (entry, measure, totals, pop, ctx, skill) => {
   const error = requiredError(entry, pop.since, ctx.sources)
   if (error) return { state: 'error', reason: error, reasons: [] }
+  if (skill.success === null && measure.divisor === 'successes') return NO_SUCCESS
   // Time only: eligible sessions exist but none reports it (Codex, an old cache) → say so, never 0.
   if (totals.sessions.length === 0 && measure.notReported && totals.notReported > 0) return { state: 'unavailable', reason: measure.notReported, reasons: [] }
   if (totals.sessions.length === 0) return { state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', reasons: [] }
@@ -59,7 +70,7 @@ const ratioMetric = (base, skill, metric) => (rows, ctx) => {
   const measure = MEASURES[metric]
   const pop = populationOf(base, skill, rows, ctx)
   const totals = pop[measure.totals]
-  const { value = null, ...state } = ratioState(entry, measure, totals, pop, ctx)
+  const { value = null, ...state } = ratioState(entry, measure, totals, pop, ctx, skill)
   const shown = state.state !== 'error'
   return {
     metricId: entry.id, kind: entry.kind, ...state, value, k: null, n: null, pending: null, ci: null, count: null, lastGood: null,
@@ -67,7 +78,7 @@ const ratioMetric = (base, skill, metric) => (rows, ctx) => {
     [measure.field]: shown ? totals.amount : null, successes: shown ? totals.successes : null, runs: shown ? totals.runs : null,
     sessions: shown ? totals.sessions.length : null, settled: coverageOf(measure, pop).n,
     coverage: coverageOf(measure, pop).n ? coverageOf(measure, pop).k / coverageOf(measure, pop).n : null,
-    notes: { ...notesOf(skill, pop), sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
+    notes: { ...notesOf(skill, pop), pricedSessions: totals.priced, sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
     ...(ctx.includeUnits ? { units: totals.units, sessionUnits: totals.sessions.map(sessionUnit) } : {}),
   }
 }

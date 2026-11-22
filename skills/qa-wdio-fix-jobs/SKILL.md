@@ -26,8 +26,9 @@ Human-invoked only (`disable-model-invocation: true`).
 
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
-- Measurement: this skill records nothing (ADR-0044, ADR-0052). Fix outcomes are
-  measured by `harness-scorecard` from the run folder, the PR and later Jenkins results.
+- Measurement: this skill records no outcomes (ADR-0044 and its 2026-11-22 amendment, ADR-0052). It
+  leaves session stamps, a step trace and, via `record-pr`, the PR link; `harness-scorecard` measures
+  cost and outcome from the run folder, the PR (matched on GitHub when unrecorded) and later Jenkins results.
 
 ## Assertion and risky changes need explicit approval (hard rule)
 
@@ -187,7 +188,7 @@ is read-only and refuses uncommitted changes, untracked files that are not
 gitignored, and an empty patch:
 
 ```
-bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref> > <run-dir>/work/safety_scan.json
+bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref> --run-dir <run-dir> > <run-dir>/work/safety_scan.json
 ```
 
 Keep the latest scan in `work/safety_scan.json`; step 7 reads it. Show its `safetyScan` flags to the human next to the approved assertion table. The flags
@@ -238,12 +239,12 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <j
 ```
 
 Open the PR only from that file (`gh pr create --body-file <run-dir>/work/PR.md`) and never
-hand-edit the block. The body always carries one `ai-qa/v1` results block (format of the
-retired results-block parser, extended with optional fields): the TCs fixed (default: the
-plan's selected cases) and not fixed, job and build, the plan approval with
-`authorization_digest` and `human_plan_sha256`, the approved `assertion_changes` from
-`fix_plan.json`, and every safety-scan flag in the diff with whether an approved assertion
-change on that path names it. `harness-scorecard` joins the PR to its TCs and judges
+hand-edit the block. Then run `run.sh record-pr --run-dir <run-dir> --url <PR URL>` (writes `events/pr-link-*.json`;
+refuses a run dir outside `output/qa-wdio-fix-jobs/` or an automation-review `handoff/fix/<slug>/` folder).
+The body always carries one `ai-qa/v1` results block (the retired results-block parser's format, extended): the TCs fixed (default: the plan's selected cases) and
+not fixed, job and build, the plan approval with `authorization_digest` and `human_plan_sha256`,
+the approved `assertion_changes` from `fix_plan.json`, and every safety-scan flag in the diff
+with whether an approved assertion change on that path names it. `harness-scorecard` joins the PR to its TCs and judges
 unapproved risky changes from it. A re-run replaces the block; a refused build (failed scan,
 malformed `ai-qa` fence, secret-shaped value) writes nothing. Re-scan and re-run `pr-body`
 after any new commit.
@@ -292,6 +293,7 @@ and `AUTOMATION_REVIEW_SESSION_CASE` refuses any other case. The limits are code
 
 Exit 0 means go on (`worktree`, `validate`, `candidate`, `local-run`) or a draft PR (`publish`); exit 3 is the
 attempt's end with its `status` (`proposal-only`, `failed`, `refused`) and `reason`; exit 1 is usage.
+Both modes: stamped verbs write `receipts/` and `trace.jsonl` steps in the run folder (`--run-dir`/`--plan`, or `handoff/fix/<slug>/`).
 
 ## Telemetry (run last)
 

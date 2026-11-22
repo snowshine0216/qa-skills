@@ -1,18 +1,19 @@
 // One function tab, and the Overview cards (SPEC-by-function §1). Pure HTML from /api/functions.
 import { esc, pct } from '../format.js';
 import { costBlock, functionModels } from './fnCost.js';
+import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
 import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
+import { fixSection } from './fnFixes.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
-import { scheduleSection } from './schedulePanel.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
-const LOWER_IS_BETTER = new Set(['misclassified', 'review.unchecked-prod', 'fallback', 'fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
-  'areview.misclassified', 'areview.unchecked-prod', 'areviewhand.blocked-by-scope']);
+const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
+  'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope']);
 
 const tile = (r) => `<article class="tile">
     <div class="tile-head"><span>${esc(r.metricId)}</span><span>${LOWER_IS_BETTER.has(r.metricId) ? '↓ lower is better' : ''}</span></div>
@@ -26,6 +27,7 @@ const tile = (r) => `<article class="tile">
 // A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.
 const sectionList = (fn, list, extras, tables) => {
   if (list === 'escapes') return escapeSection(fn.escapes, tables);
+  if (list === 'fixes') return fixSection(fn.fixes, tables);
   if (list === 'untagged') return extras.untagged ? untaggedList(extras.untagged, tables) : '';
   return extras.aiDefects ? aiDefectList(list, extras.aiDefects, tables) : '';
 };
@@ -39,13 +41,9 @@ const section = (fn, byId, extras, tables) => (s, i) => `
 
 const BREAKDOWN = {
   'automation-review': (extras) => (extras.pipelines ? pipelineSection(extras.pipelines) : ''),
+  'automation-fix': () => '',
   'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
-};
-
-// Controls under the intro: the automation-review Schedule panel (T23b) once its rows load.
-const CONTROLS = {
-  'automation-review': (extras) => (extras.schedule ? scheduleSection(extras.schedule) : ''),
 };
 
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
@@ -56,9 +54,9 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     ${countStrip(fn)}</section>
-  ${CONTROLS[fn.id]?.(extras) ?? ''}
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${costBlock(fn)}
+  ${fn.costSteps ? costStepsSection(fn, tables) : ''}
   ${BREAKDOWN[fn.id](extras, tables)}`;
 };
 

@@ -70,6 +70,35 @@ describe('buildFixJobRows: approval, PRs, disposition', () => {
     expect(row.facts.prs).toEqual([])
     expect(row.facts.disposition).toBe('no-pr')
   })
+
+  // T13c: settle/fixPrs.mjs matches an unrecorded PR by the run's spec files.
+  it('specPaths: the plan\'s spec_paths and declared spec files, once each; [] without a plan', () => {
+    const withSpecs = (data) => ({ ...data, authorization: { ...data.authorization, spec_paths: ['tests/wdio/specs/sort.spec.js', 7] } })
+    const planned = rec('plan', 'Sort-20261027/work/fix_plan.json', withSpecs(plan({ cases: ['TC85322'], declared: ['tests/wdio/specs/sort.spec.js', 'tests/wdio/specs/b.spec.ts', 'tests/wdio/pageObjects/Grid.js'] })), { pathDate: '2026-10-27' })
+    expect(only([start(), planned]).facts.specPaths).toEqual(['tests/wdio/specs/b.spec.ts', 'tests/wdio/specs/sort.spec.js'])
+    expect(only([start()]).facts.specPaths).toEqual([])
+  })
+})
+
+// SPEC-verify-areview-cost §4.2: a fix run that stops because the failure is product is a bounce. The
+// only product disposition qa-wdio-fix-jobs records is the plan's diagnosis (real run
+// LibraryWeb_Report_Sort-20261023: decision "no change — product hold", diagnosis.classification "product").
+describe('buildFixJobRows: a product diagnosis is a bounce', () => {
+  const productPlan = (classification, folder = 'Sort-20261028') => rec('plan', `${folder}/work/fix_plan.json`, {
+    ...plan({ cases: ['TC85322'], approved: false }), decision: 'no change — product hold', diagnosis: { classification, confidence: 'high' },
+  }, { pathDate: '2026-10-28' })
+
+  it('diagnosis.classification "product" → bounced, dated by the plan', () => {
+    expect(only([start(), productPlan('product')]).facts).toMatchObject({ bounced: true, bouncedAt: '2026-10-28' })
+    expect(only([start(), productPlan(' Product ')]).facts).toMatchObject({ bounced: true, bouncedAt: '2026-10-28' })
+  })
+
+  it('any other diagnosis, or none, is not a bounce', () => {
+    expect(only([start(), productPlan('oracle/script')]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start(), productPlan('real wait/auth: product build suspected')]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start(), planRec({ approved: true })]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start()]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+  })
 })
 
 describe('buildFixJobRows: risky flags with approval state', () => {

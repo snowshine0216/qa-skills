@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { parseRunId, slug } from '../../../../../../lib/qa-review/index.mjs'
 import { AREVIEW_OUTPUT_DIR, REGISTRY_DIR_NAME } from '../../../../../../lib/qa-review/dataRoot.mjs'
-import { readCandidate } from '../grok/files.mjs'
+import { readCandidate } from '../shared/files.mjs'
 import { checkHand, checkLine, checkStamp, checkSummary, publicCase } from './validate.mjs'
 import { runFacts } from './runRows.mjs'
 
@@ -27,8 +27,8 @@ const entries = (dir) => {
 }
 
 // Dirent types come from lstat: a symlink is neither a directory nor a file here.
-const listDirs = (dir) => entries(dir).filter((e) => e.isDirectory()).map((e) => e.name).sort()
-const listFiles = (dir) => entries(dir).filter((e) => e.isFile()).map((e) => e.name).sort()
+export const listDirs = (dir) => entries(dir).filter((e) => e.isDirectory()).map((e) => e.name).sort()
+export const listFiles = (dir) => entries(dir).filter((e) => e.isFile()).map((e) => e.name).sort()
 
 const readText = (abs) => {
   try {
@@ -48,7 +48,7 @@ const parseJson = (text) => {
 }
 
 // null when the file is missing; else the check's result plus the file hash, or { problem }.
-const readChecked = (abs, check, reason) => {
+export const readChecked = (abs, check, reason) => {
   const file = readText(abs)
   if (file === null || file.problem) return file
   const parsed = parseJson(file.text)

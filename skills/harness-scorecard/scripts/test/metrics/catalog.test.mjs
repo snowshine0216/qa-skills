@@ -10,18 +10,18 @@ describe('metric catalog registry', () => {
       expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule', 'origin']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
 
   it('covers every per-skill scorecard cell named in METRICS-CATALOG §2 plus the Stage 2 cost metrics', () => {
+    // The Grok review.* / hand.* / fallback / misclassified metrics were removed 2026-11-22
+    // (SPEC-verify-areview-cost D6): their automation-review forms are the areview.* / areviewhand.* ids.
+    // fix.* covers both fix origins and fixdirect.* is retired (D8).
     const expected = [
-      'review.coverage', 'review.prod-precision', 'review.unchecked-prod', 'review.prod-recall-observed', 'misclassified',
-      'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed', 'fallback',
       'defect.precision', 'defect.count', 'defect.discovery-coverage',
       'fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized',
-      'fixdirect.success', 'fixdirect.precision', 'fixdirect.false-fix', 'fixdirect.unauthorized',
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
@@ -34,20 +34,27 @@ describe('metric catalog registry', () => {
       'areview.script-precision', 'areview.image-precision',
       'areviewhand.conclusive', 'areviewhand.product-precision',
       // SPEC-scorecard-areview §4 rows 4, 5, 6 and 8 (T21).
-      'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule', 'areviewhand.blocked-by-scope',
+      // areview.on-schedule was removed 2026-11-22 (owner, SPEC-verify-areview-cost D4).
+      'areview.field-completeness', 'areview.rule-share', 'areviewhand.blocked-by-scope',
       // Owner answer 5 to Checkpoint E (T22c).
       'areviewhand.product-recall-observed',
+      // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
+      'areview.fallback',
     ]
-    const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify', 'areview', 'areviewhand']
+    const cost = ['fixareview', 'fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
-    const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
-    const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
+    const byFunction = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
+    const turnaround = ['turnaround.hand-verdict:areview', 'turnaround.fix-merge', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
     expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
   })
 
   it('defect.recall is gone (SPEC-stage-3 decision 2), and no catalog entry is later-stage', () => {
     expect(() => catalogEntry('defect.recall')).toThrow('UNKNOWN_METRIC')
+    expect(() => catalogEntry('areview.on-schedule')).toThrow('UNKNOWN_METRIC') // D4, SPEC-verify-areview-cost
+    ;['review.coverage', 'misclassified', 'fallback', 'hand.conclusive', 'fixdirect.success', 'turnaround.fix-merge:fixdirect', 'turnaround.hand-verdict', 'cost.per-success:review']
+      .forEach((id) => expect(() => catalogEntry(id)).toThrow('UNKNOWN_METRIC')) // D6
+    expect(SOURCES.filter((s) => s.startsWith('grok-'))).toEqual([])
     expect(CATALOG.filter((e) => e.stage > 3)).toEqual([])
   })
 
@@ -61,7 +68,7 @@ describe('metric catalog registry', () => {
 
   it('script- and image-precision read the areview receipts including outcomes (clearance), fix and Jira evidence optional', () => {
     ;['areview.script-precision', 'areview.image-precision'].forEach((id) => expect(catalogEntry(id)).toMatchObject({
-      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['grok-fix-artifacts', 'jira'],
+      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix', 'jira'],
     }))
   })
 

@@ -133,3 +133,53 @@ describe('readClaudeUsage: privacy', () => {
     expect(JSON.stringify(reading)).not.toContain('my key')
   })
 })
+
+describe('readClaudeUsage: a resumed session (the cost-state covers only its last process)', () => {
+  const assistantAt = (ts) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { model: 'claude-opus-5-5', content: [{ type: 'text', text: 'secret' }], usage: { input_tokens: 1 } } })
+  const startedAt = (iso) => ({ startTime: Date.parse(iso) })
+
+  it('flags a reported total whose process began after the first usage line, with both times; the numbers are unchanged', () => {
+    const reading = read([assistantAt('2026-11-21T02:16:00.000Z'), costState(7.96, startedAt('2026-11-21T05:20:31.000Z'))])
+    expect(reading).toMatchObject({ status: 'reported', costUsd: 7.96, reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' })
+    expect(JSON.stringify(reading)).not.toContain('secret')
+  })
+
+  it('a process that began within 2 minutes of the first usage line covers the session: no flag', () => {
+    const reading = read([assistantAt('2026-11-21T02:16:00.000Z'), costState(7.96, startedAt('2026-11-21T02:17:59.000Z'))])
+    expect(reading).not.toHaveProperty('reportedPartial')
+  })
+
+  it('no flag without a start time or a first usage line', () => {
+    expect(read([costState(1, startedAt('2026-11-21T05:20:31.000Z'))])).not.toHaveProperty('reportedPartial')
+    expect(read([assistantAt('2026-11-21T02:16:00.000Z'), costState(1, { startTime: 'soon' })])).not.toHaveProperty('reportedPartial')
+  })
+})
+
+describe('readClaudeUsage: a resumed session whose first process ended (two cost-state records)', () => {
+  const assistantAt = (ts) => JSON.stringify({ type: 'assistant', timestamp: ts, message: { model: 'claude-opus-5-5', usage: { input_tokens: 1 } } })
+  const at = (iso) => ({ startTime: Date.parse(iso) })
+  const A = '2026-11-21T02:16:00.000Z'
+  const B = '2026-11-21T02:17:00.000Z'
+
+  it('a lower total from a later process is a partial report, not COST_NOT_MONOTONIC', () => {
+    const reading = read([assistantAt(A), costState(5, at(A)), costState(1, at(B))])
+    expect(reading).toMatchObject({ status: 'reported', costUsd: 1, costSource: 'reported', records: 2, reportedPartial: true, reportedFrom: B, firstUsageAt: A })
+  })
+
+  it('without an assistant line, the first record start stands for the first usage', () => {
+    expect(read([costState(5, at(A)), costState(1, at(B))])).toMatchObject({ status: 'reported', costUsd: 1, reportedPartial: true, reportedFrom: B, firstUsageAt: A })
+  })
+
+  it('keeps the latest process when it grows after the restart', () => {
+    expect(read([costState(5, at(A)), costState(1, at(B)), costState(2, at(B))])).toMatchObject({ status: 'reported', costUsd: 2, reportedFrom: B })
+  })
+
+  it.each([
+    ['the same start', [costState(5, at(A)), costState(1, at(A))]],
+    ['an earlier start', [costState(5, at(B)), costState(1, at(A))]],
+    ['no start', [costState(5, { startTime: undefined }), costState(1, { startTime: undefined })]],
+    ['a drop inside the later process', [costState(5, at(A)), costState(2, at(B)), costState(1, at(B))]],
+  ])('a drop at %s stays COST_NOT_MONOTONIC', (_label, lines) => {
+    expect(read(lines)).toMatchObject({ status: 'not-covered', costSkipReason: 'COST_NOT_MONOTONIC' })
+  })
+})

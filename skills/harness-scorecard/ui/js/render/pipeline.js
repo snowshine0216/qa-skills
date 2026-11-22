@@ -1,4 +1,4 @@
-// Grok pipeline panels from the TC list (/api/tcs) and day counts (/api/coverage). Pure HTML builders.
+// Automation pipeline panels from the TC list (/api/tcs) and day counts (/api/coverage). Pure HTML builders.
 import { esc, pct, share, tally } from '../format.js';
 import { barList, panel } from './primitives.js';
 

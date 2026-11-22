@@ -6,7 +6,7 @@ const row = (lane, id, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date:
 
 describe('reviewQueue: possible-prod calls nobody settled for 7 days (owner 2026-11-15)', () => {
   const call = (tc, date, facts = {}, extra = {}) =>
-    row('pipeline-tc', `${date}:JOB:${tc}`, { tc, triage: 'possible-prod', hand: null, jiraKeys: [], ...facts }, { date, job: 'JOB', view: 'ReportEditor', ...extra })
+    row('pipeline-tc', `${date}:JOB:${tc}`, { origin: 'areview', tc, triage: 'possible-prod', hand: null, jiraKeys: [], ...facts }, { date, job: 'JOB', view: 'ReportEditor', ...extra })
   const rows = [
     call('TC1', '2026-10-15'), call('TC1', '2026-10-20'),             // one question for both days
     call('TC2', '2026-11-01'),                                        // newer → listed first
@@ -40,8 +40,8 @@ describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
     row('defect', 'BCIN-5', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 0 }),                       // real (SPEC-nft-authentic §4.5): not asked
     row('defect', 'BCIN-6', { labels: ['ai-discovered'], resolution: null, mergedPrs: 0 }),                         // open is real: not asked
     row('defect', 'BCIN-4', { labels: ['ai-filed'], resolution: 'Done', mergedPrs: 0 }, { verdictOverride: 'real' }), // answered
-    row('fix', 'grok:TC1:2026-10-01', { origin: 'grok', tc: 'TC1', pr: 'mstr-kiai/web-dossier#7', risky: [{ flag: 'timeout_increased', approved: null }, { flag: 'retry_added', approved: true }] }),
-    row('fix', 'grok:TC2:2026-10-01', { origin: 'grok', tc: 'TC2', pr: null, risky: [{ flag: 'retry_added', approved: true }] }),
+    row('fix', 'direct:TC1:2026-10-01', { origin: 'direct', tc: 'TC1', pr: 'mstr-kiai/web-dossier#7', risky: [{ flag: 'timeout_increased', approved: null }, { flag: 'retry_added', approved: true }] }),
+    row('fix', 'direct:TC2:2026-10-01', { origin: 'direct', tc: 'TC2', pr: null, risky: [{ flag: 'retry_added', approved: true }] }),
     row('plan-scenario', 'BCIN-9:scenario:C3', { kind: 'scenario', matchUnclear: true, inDraft: true, inApproved: false, title: 'Pause then resume' }),
   ]
   const items = reviewQueue(rows)
@@ -50,13 +50,13 @@ describe('reviewQueue: what needs the owner (METRICS-CATALOG §7)', () => {
     expect(items.map((i) => [i.kind, i.rowId])).toEqual([
       ['defect-verdict', 'defect:BCIN-1'],
       ['defect-verdict', 'defect:BCIN-2'],
-      ['risky-approval', 'fix:grok:TC1:2026-10-01'],
+      ['risky-approval', 'fix:direct:TC1:2026-10-01'],
       ['plan-match', 'plan-scenario:BCIN-9:scenario:C3'],
     ])
   })
 
   it('names risky flags in plain words; product_code_touched reads as an edit outside tests/ (it flags any such path)', () => {
-    const fix = row('fix', 'grok:TC9:2026-10-01', { origin: 'grok', tc: 'TC9', pr: null, risky: [{ flag: 'product_code_touched', approved: null }, { flag: 'timeout_increased', approved: null }] })
+    const fix = row('fix', 'direct:TC9:2026-10-01', { origin: 'direct', tc: 'TC9', pr: null, risky: [{ flag: 'product_code_touched', approved: null }, { flag: 'timeout_increased', approved: null }] })
     const [item] = reviewQueue([fix])
     expect(item.detail).toBe('Changes without an approval record: edit outside tests/ (product_code_touched), timeout increased (timeout_increased)')
   })

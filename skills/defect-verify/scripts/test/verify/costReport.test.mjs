@@ -25,7 +25,7 @@ describe('writeCostReport', () => {
     const { report, markdown } = await writeCostReport(RUN_DIR, d)
     expect(report.steps.map((s) => [s.name, s.status, s.tokens.output])).toEqual([['read-ticket', 'ok', 10], ['verdict', 'open', 20]])
     expect(report.meta).toMatchObject({ key: 'BCVE-1', run: '20261121T1000Z-claude', runtime: 'claude', sessionId: 'sess-1', generatedAt: T('10:10:00') })
-    expect(report.rateAsOf).toBe('2026-08-26')
+    expect(report.rateAsOf).toBe('2026-11-22')
     expect(JSON.parse(d.written[`${RUN_DIR}/cost_report.json`])).toEqual(report)
     expect(d.written[`${RUN_DIR}/cost_report.md`]).toBe(markdown)
     expect(markdown).toContain('| read-ticket | ok |')

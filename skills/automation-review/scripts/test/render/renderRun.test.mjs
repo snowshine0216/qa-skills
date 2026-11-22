@@ -1,23 +1,22 @@
 import { describe, it, expect } from 'vitest'
 import { createHash } from 'node:crypto'
 import { validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
-import { parseReviewHtml } from '../../../../harness-scorecard/scripts/lib/readers/grok/reviewHtml.mjs'
 import { renderRun } from '../../lib/render/renderRun.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticInput } from './fixtures/synthetic.mjs'
 import { PNG_1X1, imagesOf, shotCase } from './fixtures/shots.mjs'
+import { countPills, summaryTableRows } from './fixtures/summaryTableRows.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
-const TRIAGE = { 'POSSIBLE PROD': 'possible-prod', SCRIPT: 'script', IMAGE: 'image', ENV: 'env', KNOWN: 'known', 'NOT ASSESSED': 'not-assessed' }
 const isJobLevel = (c) => c.tcId === `${c.job}#job`
 
 // Not-built / disabled jobs with no case are NOT ASSESSED rows of their own (no build).
 const jobRows = (summary) =>
   summary.jobs.filter((j) => j.notAssessedReason && j.state !== 'running' && !summary.cases.some((c) => c.job === j.job))
-    .map((j) => ({ tc: `JOB:${j.job}`, triage: 'not-assessed', job: j.job, build: null }))
+    .map((j) => ({ tc: `JOB:${j.job}`, class: 'NOT ASSESSED', job: j.job, build: null }))
 
 const expectedEntries = (summary) => [
-  ...summary.cases.map((c) => ({ tc: isJobLevel(c) ? `JOB:${c.job}` : c.tcId, triage: TRIAGE[c.class], job: c.job, build: c.build })),
+  ...summary.cases.map((c) => ({ tc: isJobLevel(c) ? `JOB:${c.job}` : c.tcId, class: c.class, job: c.job, build: c.build })),
   ...jobRows(summary),
 ]
 
@@ -78,19 +77,17 @@ describe('renderRun', () => {
   })
 })
 
-describe('parser round trip (harness-scorecard review-page reader)', () => {
+describe('page matches the run summary (summary table and count pills)', () => {
   it.each([
     ['example run', exampleInput],
     ['synthetic MultiJob run', syntheticInput],
-  ])('reads every summary row of the %s without warnings', (_, make) => {
+  ])('lists every summary case of the %s in the summary table with its class, job and build', (_, make) => {
     const out = renderRun(make())
-    const parsed = parseReviewHtml(out.html, { fileName: 'afternoon-review-2026-11-20.html' })
-    expect(parsed.ok).toBe(true)
-    expect(parsed.warnings).toEqual([])
-    expect(parsed.entries.map(({ tc, triage, job, build }) => ({ tc, triage, job, build })))
-      .toEqual(expect.arrayContaining(expectedEntries(out.summary)))
-    expect(parsed.entries).toHaveLength(expectedEntries(out.summary).length)
-    expect(parsed.counts).toMatchObject({ jobs: out.summary.counts.overall, passed: out.summary.counts.passed, failed: out.summary.counts.failed, notAssessed: out.summary.counts.notAssessed })
+    const rows = summaryTableRows(out.html)
+    expect(rows).toEqual(expect.arrayContaining(expectedEntries(out.summary)))
+    expect(rows).toHaveLength(expectedEntries(out.summary).length)
+    const { overall, passed, failed, unstable, notAssessed } = out.summary.counts
+    expect(countPills(out.html)).toEqual({ overall, passed, failed, unstable, notAssessed })
   })
 })
 

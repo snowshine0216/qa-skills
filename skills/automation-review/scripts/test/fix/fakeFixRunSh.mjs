@@ -1,14 +1,16 @@
 // A fake qa-wdio-fix-jobs run.sh for the fix chain tests (fix/chainIo.mjs, run.sh fix / fix-resume), reached only
 // through the AUTOMATION_REVIEW_TEST_FIX_RUN_SH seam (honoured under AUTOMATION_REVIEW_TEST_SEAMS=1). Each verb's
 // behaviour comes from FAKE_<VERB> (ok by default); every call is logged to <dir>/verbs.log with the session case.
+// With FAKE_PROBE_DIR set, <dir>/probe-<verb> says whether that folder existed when the verb ran (yes | no).
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const FAKE_PR = 'https://github.com/mstr-kiai/web-dossier/pull/77'
 
-const FAKE_RUN_SH = `#!/bin/bash
+export const FAKE_RUN_SH = `#!/bin/bash
 verb="$1"
 echo "$verb|$AUTOMATION_REVIEW_SESSION_CASE|$*" >> "$FAKE_DIR/verbs.log"
+[ -z "$FAKE_PROBE_DIR" ] || { [ -d "$FAKE_PROBE_DIR" ] && echo yes || echo no; } > "$FAKE_DIR/probe-$verb"
 var="FAKE_$(echo "$verb" | tr 'a-z-' 'A-Z_')"
 mode="\${!var:-ok}"
 case "$verb:$mode" in

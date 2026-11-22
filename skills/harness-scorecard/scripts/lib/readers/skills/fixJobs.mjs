@@ -1,7 +1,8 @@
 // qa-wdio-fix-jobs run files → `fix` rows (origin 'fixjobs'), one per TC fix episode. Pure.
 // Records come from fixJobsIndex: { ref, hash, kind, folder, pathDate, mtimeDate, folderJob, data }.
-// This reader reports the explicit Fix Bot signal only; deciding Grok vs direct, and the outcome,
-// belongs to the collector's settle step, so `outcome` stays 'open' here.
+// The collector's settle step makes each task a direct fix and decides the outcome, so `outcome` stays
+// 'open' here (fixBotSignal is kept as read; the Grok Fix Bot is retired, D6). `bounced`: a plan diagnosed
+// the failure as product (the only product disposition the skill records; task-end has none).
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { isIsoDate } from '../../ledger/schema.mjs'
 import { episodesOf } from './episodes.mjs'
@@ -73,6 +74,11 @@ const eventEvidence = (r, index) => {
 
 // ---- plans --------------------------------------------------------------------------------
 const isPlan = (d) => isObject(d) && d.version === PLAN_VERSION && Array.isArray(d.authorization?.selected_cases)
+// The plan diagnosed the failure as product (a "product hold"): the fix run bounced (SPEC-verify-areview-cost §4.2).
+const isProductDiagnosis = (d) => String(d.diagnosis?.classification ?? '').trim().toLowerCase() === 'product'
+// The run's spec files: authorization.spec_paths plus declared spec-file changes (settle/fixPrs.mjs matches PRs by them).
+const specsOf = (auth) => [...(Array.isArray(auth.spec_paths) ? auth.spec_paths : []).filter((p) => typeof p === 'string' && p !== ''),
+  ...pathsOf(auth.declared_changes).filter((p) => /\.spec\.[cm]?[jt]s$/.test(p))]
 
 const planEvidence = (r) => {
   if (!isPlan(r.data)) return { quarantine: [{ ref: r.ref, reason: 'UNKNOWN_PLAN_SHAPE', detail: String(r.data?.version ?? null) }] }
@@ -84,8 +90,8 @@ const planEvidence = (r) => {
   const base = {
     ref: r.ref, hash: r.hash, folder: r.folder, date, at: approval.approved_at ?? date,
     job: typeof r.data.job === 'string' ? r.data.job : (r.folderJob ?? null), step: approved ? 'approved' : 'planned',
-    datedByMtime: !dayOf(approval.approved_at) && !r.pathDate,
-    plan: { approved, declared: pathsOf(auth.declared_changes), assertions: pathsOf(auth.assertion_changes ?? r.data.assertion_changes) },
+    datedByMtime: !dayOf(approval.approved_at) && !r.pathDate, product: isProductDiagnosis(r.data),
+    plan: { approved, specs: specsOf(auth), declared: pathsOf(auth.declared_changes), assertions: pathsOf(auth.assertion_changes ?? r.data.assertion_changes) },
   }
   return { evidence: uniqueSorted(auth.selected_cases.map((c) => (typeof c === 'string' ? c : c?.id))).map((tc) => ({ ...base, tc })) }
 }
@@ -154,14 +160,15 @@ const toRow = (tc, episode, contexts, readAt) => {
   const actors = uniqueSorted(episode.map((e) => e.actor))
   const folders = uniqueSorted(episode.map((e) => e.folder))
   const job = latest(episode.filter((e) => !e.plan), 'job') ?? latest(episode, 'job')
+  const bounce = [...episode].sort(byInstant).find((e) => e.product)
   return {
     id: rowId('fix', 'fixjobs', tc, episode[0].date), lane: 'fix', date: episode[0].date,
     project: null, view: null, job, model: latest(episode.map((e) => ({ ...e, model: contexts[e.folder]?.model ?? null })), 'model'),
     facts: {
       origin: 'fixjobs', tc, job, step: furthestStep(episode), approved: approvalOf(episode.filter((e) => e.plan)),
-      pr: latest(episode, 'pr'), prs: uniqueSorted(episode.map((e) => e.pr)), risky: riskyOf(episode, contexts),
+      pr: latest(episode, 'pr'), prs: uniqueSorted(episode.map((e) => e.pr)), specPaths: uniqueSorted(episode.flatMap((e) => e.plan?.specs ?? [])), risky: riskyOf(episode, contexts),
       disposition: latest(episode, 'disposition'), fixBotSignal: actors.includes(FIX_BOT_ACTOR) || folders.some((f) => contexts[f]?.fixBot),
-      attempts: attemptsOf(episode), actors, outcome: 'open',
+      attempts: attemptsOf(episode), actors, bounced: Boolean(bounce), bouncedAt: bounce?.date ?? null, outcome: 'open',
     },
     source: { kind: 'fixjobs-run', ref: last.ref, hash: last.hash ?? null, readAt },
   }

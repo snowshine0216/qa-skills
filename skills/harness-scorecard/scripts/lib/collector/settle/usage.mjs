@@ -1,51 +1,31 @@
 // attachUsage: join `session-usage` rows to the run rows their stamps name (SPEC-stage-2-receipts
-// §4.3 who pays, §4.4 Grok bot receipts, §4.5 the model field). Pure; inputs are never mutated.
+// §4.3 who pays, §4.5 the model field). Pure; inputs are never mutated.
 // A run row belongs to a stamped local run when one of its refs lies under that run's folder.
-// A Grok bot run (skill `grok-<bot>-bot`, run dir = the receipt's report folder) pays for its
-// bot's units instead: see GROK_UNITS.
+// The retired Grok bots' runs pay for nothing (SPEC-verify-areview-cost §4.2).
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
-import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
-import { currentSkill } from '../../readers/usage/stamps.mjs'
-
-const COVERED = 'reported'
-const TOKEN_STATUSES = ['reported', 'tokens-only']
+import { AREVIEW_ORIGIN, originOf } from '../../ledger/origin.mjs'
+import { TOKEN_STATUSES, hasSessionUsd } from '../../metrics/sessionSpend.mjs'
+import { runSkillOf } from '../../readers/usage/stamps.mjs'
 
 const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
 
+// An automation-review fix row (SPEC-verify-areview-cost §4.3): its source.ref is its fix folder
+// handoff/fix/<slug>/, and only the sessions stamped in exactly that folder pay for it (a stamp of the
+// review run folder above it does not).
+const isAreviewFix = (row) => row.lane === 'fix' && row.source?.kind === 'areview-fix'
+
 // Only skill-run rows can be paid for by a stamped session.
 const isRunRow = (row) => {
+  if (isAreviewFix(row)) return typeof row.source.ref === 'string'
   if (row.lane === 'fix') return refsOf(row).some((ref) => ref.startsWith('qa-wdio-fix-jobs/'))
   if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run' && row.facts?.kind !== 'run'
   return row.lane === 'author-pr' || row.lane === 'plan-scenario'
 }
 
-const underAny = (row, runDirs) => refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`)))
-
-// ── Grok bot runs (§4.4) ─────────────────────────────────────────────────────
-// Review pages and summaries often sit outside the day's folder (review-html/, aft1027/), and a
-// hand verdict lands on the review row, so review and test units match by the report day and
-// family (afternoon / reporteditor), or by lying in the folder itself. Grok fix rows carry the
-// path of their last Fix Bot artifact, so fix units match by folder only.
-const GROK_SKILL = /^grok-(review|test|fix)-bot$/
-const isGrokRun = (run) => GROK_SKILL.test(run.skill)
-const familyOf = (text) => {
-  if (/reporteditor/i.test(text)) return 'reporteditor'
-  return /afternoon|(^|[^a-z])aft\d{4}/i.test(text) ? 'afternoon' : null
-}
-const familiesAgree = (a, b) => a === null || b === null || a === b
-const inFolder = (row, folder) => typeof row.source?.ref === 'string' && row.source.ref.startsWith(`${folder}/`)
-const inReportRun = (row, run, reportDay) =>
-  inFolder(row, run.runDir) || (reportDay !== null && row.date === reportDay && familiesAgree(familyOf(row.source?.ref ?? ''), familyOf(run.runDir)))
-
-// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units. A
-// pipeline row of another origin (automation-review) is never a Grok bot's unit.
-const grokTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === GROK_ORIGIN
-const GROK_UNITS = Object.freeze({
-  'grok-review-bot': (row, run, day) => grokTc(row) && row.facts?.inSummary !== false && inReportRun(row, run, day),
-  'grok-test-bot': (row, run, day) => grokTc(row) && row.facts?.hand != null && inReportRun(row, run, day),
-  'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
-})
+const underAny = (row, runDirs) => (isAreviewFix(row)
+  ? runDirs.includes(row.source.ref)
+  : refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`))))
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
 // A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
@@ -75,17 +55,15 @@ const AREVIEW_UNITS = Object.freeze({
 const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UNITS, r.skill) && areviewRunIdOf(r.runDir))
   .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
 
-// A session's stamped runs with each skill under its current name.
-const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: currentSkill(r.skill) }))
+// A session's stamped runs with each skill under its current name; one fix is one run however many
+// skills stamped its folder (runSkillOf: qa-wdio-fix-jobs --case stamps there too).
+const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: runSkillOf(r.skill, r.runDir) }))
 
 const matchedRowIds = (session, runRows, rows) => {
   const runs = runsOf(session)
-  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
-  const grokRuns = runs.filter(isGrokRun)
-  const day = session.facts.reportDay ?? null
+  const localDirs = runs.filter((r) => r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
   const local = runRows.filter((row) => underAny(row, localDirs))
-  const grok = grokRuns.length ? rows.filter((row) => grokRuns.some((run) => GROK_UNITS[run.skill](row, run, day))) : []
-  return [...new Set([...local, ...grok, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
+  return [...new Set([...local, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
 }
 
 // §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.
@@ -110,7 +88,7 @@ const attributeSessions = (sessions, runRows, rows, byId = new Map(rows.map((r) 
 const paysOnlyFor = (session, rowId) => session.facts.attribution.class === 'single' && session.facts.attribution.rowIds.length === 1 && session.facts.attribution.rowIds[0] === rowId
 
 const usageOf = (rowId, sessions) => {
-  const covered = sessions.every((s) => s.facts.status === COVERED && s.facts.attribution.class !== 'shared-cross-skill')
+  const covered = sessions.every((s) => hasSessionUsd(s.facts) && s.facts.attribution.class !== 'shared-cross-skill')
   const allSingle = sessions.every((s) => paysOnlyFor(s, rowId))
   return {
     sessions: sessions.map((s) => s.id).sort(),

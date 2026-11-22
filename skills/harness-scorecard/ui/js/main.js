@@ -17,9 +17,8 @@ import { initTheme } from './theme.js';
 import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
 import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
 import { bindEvidence } from './evidenceController.js';
+import { bindRunCost } from './runCostController.js';
 import { bindUnits } from './unitsController.js';
-import { bindSchedule } from './scheduleController.js';
-import { withScheduleRow } from './render/schedulePanel.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
@@ -50,7 +49,7 @@ const renderAll = (filter) => {
   const { results, tcs, coverage, breakdown, queue, byModel } = cache;
   $('queue').innerHTML = renderQueue(queue.items);
   $('queue-count').textContent = queue.items.length ? `(${queue.items.length})` : '';
-  const summary = coverage.sources.find((s) => s.sourceId === 'grok-summary-json');
+  const summary = coverage.sources.find((s) => s.sourceId === 'areview-summary');
   $('freshness').innerHTML = renderFreshness(coverage.freshness);
   $('scorecard').innerHTML = renderScorecard(results.results);
   $('tiles').innerHTML = renderTiles(GUARDRAILS, results.results);
@@ -237,10 +236,7 @@ $('bm-skill').innerHTML = skillOptions();
 $('dd-query').value = current.ddQuery;
 bindEvents();
 bindEvidence();
+bindRunCost();
 bindUnits(() => filterFromState(current).filter);
-// A saved schedule row replaces the loaded one, so a repaint (filter, sort) shows the new settings.
-bindSchedule({ onSaved: (row) => {
-  if (functionsView?.extras?.schedule?.rows) functionsView = { ...functionsView, extras: { ...functionsView.extras, schedule: withScheduleRow(functionsView.extras.schedule, row) } };
-} });
 applyAccess();
 reload();

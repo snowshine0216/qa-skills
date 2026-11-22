@@ -7,7 +7,7 @@ import { catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { allSources, defect, tc } from './fixtures.mjs'
 import { ar } from './clearanceFixtures.mjs'
 
-const ctx = { sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes', 'grok-summary-json', 'grok-hand-report'), asOf: '2026-11-14' }
+const ctx = { sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes'), asOf: '2026-11-14' }
 const run = (id, rows) => PIPELINE_METRICS[id](rows, ctx)
 const checked = (id, handVerdict, hand = 'fallback', extra = {}) => ar(id, { triage: 'possible-prod', hand, handVerdict, handBy: 'hand-check', ...extra })
 
@@ -70,7 +70,7 @@ describe('areviewhand.blocked-by-scope: how often does the scope guard stop a ch
 // scored on the executor's own verdict like the rest of areviewhand.*.
 describe('areviewhand.product-recall-observed: did the hand check miss product issues?', () => {
   const realDefect = (key, tcId) => defect(key, { tcs: [tcId], resolution: 'Done', mergedPrs: 1 }, { date: '2026-11-03' })
-  const runAll = (id, rows) => PIPELINE_METRICS[id](rows, { ...ctx, sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes', 'grok-summary-json', 'grok-hand-report', 'jira', 'grok-fix-artifacts') })
+  const runAll = (id, rows) => PIPELINE_METRICS[id](rows, { ...ctx, sources: allSources('areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'qa-wdio-fix-jobs', 'areview-fix') })
 
   it('ok: k = the hand check said product; n = hand-checked TCs later proven product', () => {
     const rows = [

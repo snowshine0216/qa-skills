@@ -7,6 +7,8 @@
 //   3. the fix prompt (the rules shared with session D, fix/promptIo.mjs) filled from the case and its newest hand
 //      evidence (fix/handEvidenceIo.mjs), the one-request manifest handoff/fix/<slug>/manifest.json (fix/manifest.mjs)
 //      and the start stamp (fix/sessionIo.mjs).
+// The fix window is stamped automation-review-fix in handoff/fix/<slug>/receipts/ (fix/stampsIo.mjs, D5): start after
+// the gate, before the worktree verb; a failed or throwing step 2 or 3 ends it too (fix-resume ends it otherwise).
 // It then stops for dispatch: the JSON line, SPAWN_MANIFEST and RESUME (run.sh fix-resume). The agent writes; the
 // CLI acts.
 import { slug } from '../../../../../lib/qa-review/index.mjs'
@@ -16,7 +18,9 @@ import { buildFixManifest, fixManifestPath } from '../fix/manifest.mjs'
 import { readInteractiveFixTemplate } from '../fix/promptIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
 import { writeFixSession } from '../fix/sessionIo.mjs'
+import { stampFixStartThen } from '../fix/stampsIo.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
+import { withWarnings } from '../runstate/stamps.mjs'
 import { renderPrompt } from '../schedule/sessionPlan.mjs'
 import { openRun } from './approve.mjs'
 import { FIX_USAGE, parseFixArgs } from './fixArgs.mjs'
@@ -48,6 +52,15 @@ const dispatchStop = async (opened, caseId, { startedAt, approvedAt }) => {
   return { exitCode: 0, startedAt, fixDir, worktree: filled.vars.WORKTREE, branch: filled.vars.BRANCH, spawnManifest, resume: manifest.resume }
 }
 
+const prepareAndStop = async (d, opened, caseId, approvedAt) => {
+  const startedAt = isoNow(d.now)
+  const prepared = await prepareFix({ dataRoot: opened.dataRoot, env: d.env, deps: d }, caseId)
+  if (prepared.exitCode !== 0) {
+    return { exitCode: 1, error: 'PREPARE_FAILED', status: 'failed', reason: prepared.recorded?.reason ?? 'the worktree could not be prepared' }
+  }
+  return dispatchStop(opened, caseId, { startedAt, approvedAt })
+}
+
 export const fixCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseFixArgs(argv)
@@ -58,10 +71,6 @@ export const fixCommand = async (argv, deps = {}) => {
   const at = { command: 'fix', runDir: opened.runDir, runId: opened.run.runId, state: opened.run.state, caseId }
   const gate = await fixRecordCommand(['--run', opened.runDir, '--case', caseId, '--check'], d)
   if (gate.exitCode !== 0) return { ...gate, ...at }
-  const startedAt = isoNow(d.now)
-  const prepared = await prepareFix({ dataRoot: opened.dataRoot, env: d.env, deps: d }, caseId)
-  if (prepared.exitCode !== 0) {
-    return { ...at, exitCode: 1, error: 'PREPARE_FAILED', status: 'failed', reason: prepared.recorded?.reason ?? 'the worktree could not be prepared' }
-  }
-  return { ...at, ...(await dispatchStop(opened, caseId, { startedAt, approvedAt: gate.approvedAt })) }
+  const { value, warnings } = await stampFixStartThen(d.stampIo, opened.dataRoot, caseId, () => prepareAndStop(d, opened, caseId, gate.approvedAt))
+  return withWarnings({ ...at, ...value }, warnings)
 }

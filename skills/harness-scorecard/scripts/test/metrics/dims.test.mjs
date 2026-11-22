@@ -1,7 +1,7 @@
 // The `feature` and `pipeline` dimensions (SPEC-by-function §6). Pure.
 import { describe, expect, it } from 'vitest'
 import { breakdown, computeOne } from '../../lib/metrics/compute.mjs'
-import { NO_FEATURE, dimValues, featuresOf } from '../../lib/metrics/dims.mjs'
+import { NO_FEATURE, dimValues, familyOfRef, featuresOf } from '../../lib/metrics/dims.mjs'
 import { rowPredicate } from '../../lib/metrics/filters.mjs'
 
 const row = (lane, id, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-11-10', project: 'BCIN', view: null, job: null, model: null, source: { kind: 't', ref: 't', hash: null, readAt: 'x' }, facts, corrections: [], verdictOverride: null, ...extra })
@@ -25,6 +25,17 @@ describe('featuresOf (the Jira key, per lane)', () => {
     const session = row('session-usage', 'claude:s1', { attribution: { class: 'single', rowIds: ['run-finding:BCIN-1140-web:r1:expected:BCIN-10815'], features: ['BCIN-1140'] } })
     expect(featuresOf(session)).toEqual(['BCIN-1140'])
     expect(featuresOf(row('session-usage', 'claude:s2', { attribution: { class: 'single', rowIds: ['pipeline-tc:2026-11-06:JOB:BCIN-9416_12'] } }))).toEqual([NO_FEATURE])
+  })
+})
+
+describe('familyOfRef (the report family a ref or view group names)', () => {
+  it.each([
+    ['20261116-reporteditor/review.html', '', 'ReportEditor'],
+    ['qa-runs/x.json', 'ReportEditor-Nightly', 'ReportEditor'],
+    ['20261116-afternoon/x.json', '', 'Afternoon'],
+    ['', '', 'Afternoon'],
+  ])('%j + %j → %s', (ref, group, expected) => {
+    expect(familyOfRef(ref, group)).toBe(expected)
   })
 })
 

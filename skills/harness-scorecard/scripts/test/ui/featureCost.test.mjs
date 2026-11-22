@@ -55,7 +55,17 @@ describe('featureCost for all features', () => {
     expect([all.total.k, all.total.n]).toEqual([spend.k, spend.n])
     expect(all.total.shared).toBe(0)
   })
-  it.each([[{ from: '2026-11-17' }], [{ feature: 'BCIN-1' }], [{ to: '2026-11-16' }]])('under the filter %j it still equals Spend', (filter) => {
+  // D1, owner 2026-11-22: a priced session (no complete cost-state) is spend for every skill.
+  it('a priced session counts like a reported one, so the total still equals Spend', () => {
+    const priced = session('pp', ['qa-test-plan'], ['BCIN-1'], 12, { status: 'priced', costSource: 'priced' })
+    const receipt = { sourceId: 'usage', status: 'ok', startedAt: '2026-11-18T00:00:00Z', finishedAt: '2026-11-18T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }
+    const rows = [...ROWS, priced]
+    const all = featureCost(rows, null, options)
+    const spend = computeOne('cost.total:new-feature-test', rows, { ...options, receipts: [receipt] })
+    expect(all.skills['qa-test-plan']).toMatchObject({ usd: 24.45, k: 3 })
+    expect([all.total.usd, all.total.k, all.total.n]).toEqual([expect.closeTo(spend.value, 6), spend.k, spend.n])
+  })
+  it.each([[{ from: '2026-11-17' }],[{ feature: 'BCIN-1' }], [{ to: '2026-11-16' }]])('under the filter %j it still equals Spend', (filter) => {
     const receipt = { sourceId: 'usage', status: 'ok', startedAt: '2026-11-18T00:00:00Z', finishedAt: '2026-11-18T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }
     const all = featureCost(ROWS, null, { ...options, filter })
     const spend = computeOne('cost.total:new-feature-test', ROWS, { ...options, filter, receipts: [receipt] })

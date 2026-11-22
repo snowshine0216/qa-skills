@@ -4,8 +4,8 @@
 // A report problem is a warning with exit 0: the cost report never blocks a run.
 import { join } from 'node:path'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
-import { rollupCost } from '../cost/rollup.mjs'
-import { stepsFromTrace } from '../cost/traceSteps.mjs'
+import { rollupCost } from '../../../../../lib/run-trace/usage/stepRollup.mjs'
+import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { renderMarkdown, totalsLine } from '../cost/renderReport.mjs'
 import { parseRunDir } from './runDir.mjs'
 

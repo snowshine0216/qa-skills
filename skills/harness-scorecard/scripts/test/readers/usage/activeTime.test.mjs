@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { cachedReading } from '../../../lib/readers/usage/cacheShape.mjs'
 import { readClaudeUsage } from '../../../lib/readers/usage/claude.mjs'
 import { readCodexUsage } from '../../../lib/readers/usage/codex.mjs'
-import { readGrokUsage } from '../../../lib/readers/usage/grok.mjs'
 import { buildSessionRow, notCoveredReading } from '../../../lib/readers/usage/sessionRows.mjs'
 
 const READ_AT = '2026-11-16T10:00:00Z'
@@ -38,14 +37,7 @@ describe('Claude: active time = totalAPIDuration + totalToolDuration of the reco
   })
 })
 
-describe('Grok and Codex', () => {
-  const grokJson = (session) => JSON.stringify({ session: { primaryModelId: 'grok-4.6', inputTokens: 10, cachedReadTokens: 2, outputTokens: 5, cacheCreationTokens: 0, costUsdTicks: 1e10, ...session } })
-
-  it('Grok: apiDurationMs when the receipt has it, else TIME_NOT_REPORTED', () => {
-    expect(readGrokUsage({ sessionId: 's', json: grokJson({ apiDurationMs: 4200 }), readAt: READ_AT })).toMatchObject({ activeMs: 4200, timeSkipReason: null })
-    expect(readGrokUsage({ sessionId: 's', json: grokJson({}), readAt: READ_AT })).toMatchObject({ activeMs: null, timeSkipReason: 'TIME_NOT_REPORTED' })
-  })
-
+describe('Codex and runtimes without a reader (the Grok receipt reader is removed, SPEC-verify-areview-cost §4.2)', () => {
   it('Codex reports no time', () => {
     const line = JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 5, cached_input_tokens: 1, output_tokens: 2, total_tokens: 7 } } } })
     expect(readCodexUsage({ sessionId: 's', lines: [line], readAt: READ_AT })).toMatchObject({ activeMs: null, timeSkipReason: 'TIME_NOT_REPORTED' })

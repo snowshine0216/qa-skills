@@ -10,9 +10,9 @@ export const TOO_FEW_TEXT = 'too few runs (<5)';
 export const modelMetricIds = (key) => ({ success: SUCCESS_METRIC[key], cost: `cost.per-success:${key}`, tokens: `tokens.per-success:${key}` });
 
 // A skill key from the URL, or the first scorecard skill with cost columns.
-export const validSkill = (key) => (SUCCESS_METRIC[key] ? key : 'review');
+export const validSkill = (key) => (SUCCESS_METRIC[key] ? key : 'areview');
 
-export const skillOptions = () => COST_SKILLS.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
+export const skillOptions = () => COST_SKILLS.filter((s) => s.success).map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
 
 // groups: { success, cost, tokens } → [{ key, success, cost, tokens, tooFew }], success order first.
 // A row is too few only when every group it has is; each cell keeps its own flag.

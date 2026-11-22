@@ -3,6 +3,10 @@
 // numbers, model ids, the session id and fixed strings — never message text. Active time is
 // totalAPIDuration + totalToolDuration of the same record (SPEC-by-function §4). A modelUsage key
 // that is not a plain model id becomes null and adds the warning MODEL_ID_INVALID.
+// A resumed session's cost-state covers only its last process: partialReport.mjs flags a reported
+// reading whose process began after the session's first assistant line (numbers unchanged). A total
+// that drops at a later startTime is the next process, not a rewrite: partial too, then priced (D9).
+import { isNewProcess, processReport } from './partialReport.mjs'
 import { MODEL_ID_INVALID, isModelId } from './values.mjs'
 
 const MARKER = '"type":"cost-state"'
@@ -31,7 +35,7 @@ const scan = (lines) => {
   }
 }
 
-const isMonotonic = (records) => records.every((r, i) => i === 0 || r.totalCostUSD >= records[i - 1].totalCostUSD)
+const isMonotonic = (records) => records.every((r, i) => i === 0 || r.totalCostUSD >= records[i - 1].totalCostUSD || isNewProcess(records[i - 1], r))
 
 const usageEntries = (record) => {
   const usage = record.modelUsage
@@ -84,7 +88,12 @@ const verdictOf = (records) => {
   return fromRecord(records.at(-1))
 }
 
+// A transcript the reader refused to open (claudeFiles.mjs: TRANSCRIPT_SYMLINK) → not covered, with that code.
+export const refusedClaudeUsage = ({ sessionId, reason, readAt }) => ({ runtime: 'claude', sessionId, ...notCovered(reason), records: 0, skipped: 0, readAt })
+
 export const readClaudeUsage = ({ sessionId, lines, readAt }) => {
   const { records, skipped } = scan(lines)
-  return { runtime: 'claude', sessionId, ...verdictOf(records), records: records.length, skipped, readAt }
+  const verdict = verdictOf(records)
+  const partial = verdict.status === 'reported' ? processReport(lines, records) : null
+  return { runtime: 'claude', sessionId, ...verdict, records: records.length, skipped, readAt, ...(partial ?? {}) }
 }

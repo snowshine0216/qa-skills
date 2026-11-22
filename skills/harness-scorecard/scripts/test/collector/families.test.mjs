@@ -6,18 +6,20 @@ const r = (sourceId, status) => ({ sourceId, status })
 
 describe('retireFamilies: only sources whose read completed may retire rows', () => {
   it('maps complete receipts to source-kind prefixes; error or unavailable keep their rows', () => {
-    const receipts = [r('grok-summary-json', 'partial'), r('grok-hand-report', 'ok'), r('grok-fix-artifacts', 'ok'), r('qa-wdio-fix-jobs', 'ok'), r('qa-test-plan', 'error'), r('qa-test-run', 'ok'), r('qa-wdio-author', 'unavailable'), r('jira', 'ok'), r('github', 'ok')]
-    expect(retireFamilies(receipts)).toEqual(['fixjobs-', 'grok-', 'jira-', 'qa-test-run'])
+    const receipts = [r('qa-wdio-fix-jobs', 'ok'), r('qa-test-plan', 'error'), r('qa-test-run', 'ok'), r('qa-wdio-author', 'unavailable'), r('jira', 'ok'), r('github', 'ok')]
+    expect(retireFamilies(receipts)).toEqual(['fixjobs-', 'jira-', 'qa-test-run'])
   })
-  it('the Grok family retires only when all three Grok receipts completed', () => {
-    expect(retireFamilies([r('grok-summary-json', 'ok'), r('grok-hand-report', 'error'), r('grok-fix-artifacts', 'ok')])).toEqual([])
+  it('the retired Grok source has no family: its stored rows are never retired, a Grok receipt retires nothing (D6)', () => {
+    expect(retireFamilies([r('grok-summary-json', 'ok'), r('grok-hand-report', 'ok'), r('grok-fix-artifacts', 'ok')])).toEqual([])
+    expect(['grok-summary-json', 'grok-review-html', 'grok-hand-report', 'grok-fix-artifacts'].map(receiptOfKind)).toEqual([null, null, null, null])
+    expect(sourceOfKind('grok-summary-json')).toBe(null)
   })
   it('session-usage rows map to the usage receipt but are never retired (a deleted log must not drop a session)', () => {
     expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
     expect(retireFamilies([r('usage', 'ok')])).toEqual([])
   })
-  it('the areview family (automation-review rows) retires only when all three areview receipts completed', () => {
-    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial')]
+  it('the areview family (automation-review rows) retires only when all four areview receipts completed', () => {
+    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial'), r('areview-fix', 'ok')]
     expect(retireFamilies(areview('ok'))).toEqual(['areview-'])
     expect(retireFamilies(areview('error'))).toEqual([])
     expect(receiptOfKind('areview-case')).toBe('areview-summary')
@@ -34,11 +36,16 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(receiptOfKind('areview-schedule-settings')).toBe('areview-outcomes')
     expect(sourceOfKind('areview-schedule-settings')).toBe('areview')
   })
+  it('automation-review fix rows (T12) belong to the areview-fix receipt; the areview family waits for it', () => {
+    expect(receiptOfKind('areview-fix')).toBe('areview-fix')
+    expect(sourceOfKind('areview-fix')).toBe('areview')
+    expect(retireFamilies([r('areview-summary', 'ok'), r('areview-hand', 'ok'), r('areview-outcomes', 'ok')])).toEqual([])
+  })
   it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
     expect(receiptOfKind('areview-run')).toBe('areview-summary')
   })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
-    expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
+    expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })
 })
 

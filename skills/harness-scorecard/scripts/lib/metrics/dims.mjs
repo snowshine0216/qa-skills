@@ -1,6 +1,5 @@
 // Breakdown and filter dimensions (METRICS-CATALOG "By function", SPEC-by-function §6). Pure.
 // A row has one value per dimension, except `feature`: a defect on two features is in both.
-import { familyOfRef } from '../readers/grok/reviewMerge.mjs'
 import { weekStart } from './week.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
@@ -29,6 +28,9 @@ export const featuresOf = (row) => {
   return keys.length ? [...new Set(keys)].sort() : [NO_FEATURE]
 }
 
+// The daily report family a ref (or its view group) names: ReportEditor, else Afternoon.
+export const familyOfRef = (ref, group = '') => (/reporteditor/i.test(`${ref} ${group}`) ? 'ReportEditor' : 'Afternoon')
+
 // The daily report family of a pipeline TC (Afternoon, ReportEditor); '—' on other lanes.
 export const pipelineOf = (row) => (row.lane === 'pipeline-tc' ? familyOfRef(row.source?.ref ?? '') : '—')
 
@@ -40,6 +42,8 @@ const areviewFact = (row, dim) =>
 
 export const dimValues = (row, dim) => {
   if (dim === 'week') return [weekStart(row.date)]
+  // A fix row's origin (SPEC-verify-areview-cost §4.3): direct or areview; '—' on every other row.
+  if (dim === 'origin') return [row.lane === 'fix' ? originOf(row) ?? '—' : '—']
   if (Object.hasOwn(AREVIEW_FACT_DIMS, dim)) return [areviewFact(row, dim)]
   if (dim === 'feature') return featuresOf(row)
   if (dim === 'pipeline') return [pipelineOf(row)]

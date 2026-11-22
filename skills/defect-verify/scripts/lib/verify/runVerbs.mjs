@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
 import { firstFreeRunName, isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUTPUT } from './runDir.mjs'
 import { parseStepArgs, buildStepTraceRecord } from './steps.mjs'
-import { stepsFromTrace } from '../cost/traceSteps.mjs'
+import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { reportSummary } from './costReport.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })

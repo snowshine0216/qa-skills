@@ -6,7 +6,6 @@ import { ciStrip } from './primitives.js';
 const SOURCE_NAMES = {
   jira: 'Jira', github: 'GitHub', 'qa-test-plan': 'qa-test-plan runs', 'qa-test-run': 'qa-test-run runs',
   'qa-wdio-fix-jobs': 'qa-wdio-fix-jobs runs', 'qa-wdio-author': 'qa-wdio-author runs',
-  'grok-summary-json': 'Review Bot summaries', 'grok-hand-report': 'hand reports', 'grok-fix-artifacts': 'Fix Bot artifacts',
   usage: 'Agent session usage',
 };
 
@@ -86,12 +85,13 @@ export const unitsLink = (r) => {
   return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(shown)} behind this</button>`;
 };
 
-// "k / n · 2 pending · 1 suspended · 3 corrected" for a rate.
+// "k / n · 2 pending · 1 suspended · 1 proposal only · 3 corrected" for a rate.
 export const rateNote = (r) => {
   const pending = r.pending ? ` · ${r.pending} pending` : '';
   const suspended = r.suspended ? ` · ${r.suspended} suspended` : '';
+  const proposals = r.proposalOnly ? ` · ${r.proposalOnly} proposal only` : '';
   const corrected = r.corrected ? ` · ${r.corrected} corrected` : '';
-  return `${r.k} / ${r.n}${pending}${suspended}${corrected}`;
+  return `${r.k} / ${r.n}${pending}${suspended}${proposals}${corrected}`;
 };
 
 const rateCell = (r) => {

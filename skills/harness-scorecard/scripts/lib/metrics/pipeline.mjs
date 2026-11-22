@@ -1,8 +1,7 @@
-// Pipeline metrics (METRICS-CATALOG §3 "Grok pipeline"), in families by origin (SPEC-scorecard-areview
-// §3): review.* / misclassified / fallback / hand.* score Grok rows (no facts.origin = grok);
-// areview.* / areviewhand.* score automation-review rows with identical definitions. A family sees
-// only its own pipeline-tc rows, so a call settles only by hand verdicts of its own origin; the
-// evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
+// Pipeline metrics (METRICS-CATALOG §3): areview.* / areviewhand.* score automation-review rows
+// (facts.origin 'areview') with the Grok bots' review.* / hand.* / fallback definitions (the Grok
+// metrics are removed, SPEC-verify-areview-cost §4.2, D6). A family sees only automation-review
+// pipeline-tc rows; the evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
 // areview.image-precision (classPrecision.mjs), areview.field-completeness and areview.rule-share
 // (areview.mjs) and areviewhand.blocked-by-scope (areviewHand.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
 // Review metrics count failed TCs from the daily summaries only; hand-only rows (a hand verdict
@@ -17,7 +16,7 @@ import { clearanceTrace, testOnlyClearance } from './clearance.mjs'
 import { CLASS_UNITS } from './classPrecision.mjs'
 import { AREVIEW_UNITS } from './areview.mjs'
 import { SCOPE_UNITS, executorView } from './areviewHand.mjs'
-import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../ledger/origin.mjs'
+import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
 const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "first classed script, false alarm or env"
@@ -58,11 +57,9 @@ const originUnits = (rows, origin) => {
   return prodCalls(tcs).map((r) => precisionUnit(r, index))
 }
 
-// Every possible-prod first call of `origin` with its settlement (hit null = nobody settled it yet);
-// with no origin, the calls of both origins (each settled within its own). Shared by the
-// *.prod-precision metrics, the *.unchecked-prod guardrails and the review queue.
-export const prodCallUnits = (rows, origin) =>
-  (origin ? originUnits(rows, origin) : [GROK_ORIGIN, AREVIEW_ORIGIN].flatMap((o) => originUnits(rows, o)))
+// Every automation-review possible-prod first call with its settlement (hit null = nobody settled it
+// yet). Shared by areview.prod-precision, areview.unchecked-prod and the review queue.
+export const prodCallUnits = (rows) => originUnits(rows, AREVIEW_ORIGIN)
 
 // Guardrail (owner 2026-11-15): calls at least 2 days old that are still unsettled; younger calls
 // are pending (the Test Bot gets two days).
@@ -107,10 +104,10 @@ const counted = (out) => (Array.isArray(out) ? { units: out, leftOut: null } : o
 const suspendedCount = (leftOut, ctx) =>
   leftOut.filter((u) => u.reason?.code === 'SUSPENDED' && (!ctx.unitFilter || ctx.unitFilter(u.row))).length
 
-// One metric per name, id `<prefix>.<name>` unless `ids` names it (Grok's `misclassified`, `fallback`).
+// One metric per name, id `<prefix>.<name>`.
 // `view` maps each pipeline row before the units see it (areviewhand.*: the executor's verdict).
-const family = (units, prefix, origin, names, ids = {}, view = null) => Object.fromEntries(names.map((name) => {
-  const id = ids[name] ?? `${prefix}.${name}`
+const family = (units, prefix, origin, names, view = null) => Object.fromEntries(names.map((name) => {
+  const id = `${prefix}.${name}`
   const metric = (rows, ctx) => {
     const { tcs, index } = scoped(rows, origin)
     const { units: own, leftOut } = counted(units[name](view ? tcs.map(view) : tcs, index, ctx))
@@ -125,12 +122,11 @@ const REVIEW_NAMES = Object.keys(REVIEW_UNITS)
 const AREVIEW_HAND_NAMES = ['conclusive', 'product-precision', 'product-recall-observed']
 
 export const PIPELINE_METRICS = Object.freeze({
-  ...family(REVIEW_UNITS, 'review', GROK_ORIGIN, REVIEW_NAMES, { misclassified: 'misclassified' }),
-  ...family(HAND_UNITS, 'hand', GROK_ORIGIN, Object.keys(HAND_UNITS)),
-  ...family(FALLBACK_UNITS, 'fallback', GROK_ORIGIN, ['fallback'], { fallback: 'fallback' }),
   ...family(REVIEW_UNITS, 'areview', AREVIEW_ORIGIN, REVIEW_NAMES),
   ...family(CLASS_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(CLASS_UNITS)),
   ...family(AREVIEW_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(AREVIEW_UNITS)),
-  ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES, {}, executorView),
-  ...family(SCOPE_UNITS, 'areviewhand', AREVIEW_ORIGIN, Object.keys(SCOPE_UNITS), {}, executorView),
+  // areview.fallback (SPEC-verify-areview-cost §4.2): the Grok fallback over the call's own (executor's) hand check.
+  ...family(FALLBACK_UNITS, 'areview', AREVIEW_ORIGIN, ['fallback'], executorView),
+  ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES, executorView),
+  ...family(SCOPE_UNITS, 'areviewhand', AREVIEW_ORIGIN, Object.keys(SCOPE_UNITS), executorView),
 })

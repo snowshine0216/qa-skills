@@ -12,6 +12,7 @@ import { parseFileArgs } from '../../lib/cli/fileArgs.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
+import { FILE_SKILL, createStampIo } from '../../lib/io/stampIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { FAKE_TOKEN, fakeCalls, fakeJira } from '../file/fakeJira.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
@@ -426,5 +427,57 @@ describe('run.sh file --status failed --reason', () => {
   it('usage: --status takes failed only and needs --reason', () => {
     expect(parseFileArgs(['--run', '/r', '--case', PROD, '--status', 'filed', '--reason', 'x'])).toMatchObject({ ok: false })
     expect(parseFileArgs(['--run', '/r', '--case', PROD, '--status', 'failed'])).toMatchObject({ ok: false })
+  })
+})
+
+// SPEC-verify-areview-cost D5: the file verb stamps automation-review-file in the run folder around its Jira work.
+describe('session stamps (automation-review-file)', () => {
+  const recorder = (result = { ok: true }) => {
+    const calls = []
+    return { calls, stampIo: { stamp: async (a) => { calls.push(a); return result }, hasSessionStamp: () => false } }
+  }
+
+  it('a filing is stamped start then end in the run folder; the line carries no warnings', async () => {
+    await approveJira()
+    writeTicket()
+    const { calls, stampIo } = recorder()
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' }, { stampIo })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed' })
+    expect(out.warnings).toBeUndefined()
+    expect(calls).toEqual([{ skill: FILE_SKILL, runDir: dir, phase: 'start' }, { skill: FILE_SKILL, runDir: dir, phase: 'end' }])
+  })
+
+  it('a Jira failure still gets its end stamp', async () => {
+    await approveJira()
+    writeTicket()
+    const { calls, stampIo } = recorder()
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss', FAKE_JIRA_CREATE: 'fail' }, { stampIo })).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED' })
+    expect(calls.map((c) => c.phase)).toEqual(['start', 'end'])
+  })
+
+  it('a refusal (nothing attempted) is not stamped', async () => {
+    writeTicket()
+    const { calls, stampIo } = recorder()
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' }, { stampIo })).toMatchObject({ exitCode: 1, error: 'NOT_APPROVED' })
+    expect(calls).toEqual([])
+  })
+
+  it('a failed stamp is a warning on the line; the filing and its exit code are unchanged', async () => {
+    await approveJira()
+    writeTicket()
+    const { stampIo } = recorder({ ok: false, warning: 'stamp start: timed out after 10000 ms' })
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' }, { stampIo })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed', jira: 'BCIN-777' })
+    expect(out.warnings).toEqual(['stamp start: timed out after 10000 ms', 'stamp start: timed out after 10000 ms'])
+  })
+
+  it('writes a real stamp through the CLI: receipts/session-claude-<id>.json, skill automation-review-file, ended', async () => {
+    await approveJira()
+    writeTicket()
+    const stampIo = createStampIo({ env: { CLAUDE_CODE_SESSION_ID: 'sess-file' } })
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' }, { stampIo })).toMatchObject({ exitCode: 0 })
+    const stamp = readJson(join(dir, 'receipts', 'session-claude-sess-file.json'))
+    expect(stamp).toMatchObject({ skill: 'automation-review-file', runtime: 'claude', sessionId: 'sess-file' })
+    expect(stamp.endedAt).toEqual(expect.any(String))
   })
 })

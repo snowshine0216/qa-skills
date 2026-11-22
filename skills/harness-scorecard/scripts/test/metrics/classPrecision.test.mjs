@@ -7,11 +7,11 @@
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
 import { traceOf } from '../../lib/metrics/trace.mjs'
-import { allSources, defect, fix, GROK_SOURCES, tc } from './fixtures.mjs'
+import { allSources, defect, fix, tc } from './fixtures.mjs'
 import { ar, clearanceRow } from './clearanceFixtures.mjs'
 
 const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'areview-outcomes']
-const ctx = { sources: allSources(...GROK_SOURCES, ...AREVIEW_SOURCES, 'jira', 'github'), asOf: '2026-11-20' }
+const ctx = { sources: allSources(...AREVIEW_SOURCES, 'jira', 'github', 'qa-wdio-fix-jobs', 'areview-fix'), asOf: '2026-11-20' }
 const run = (id, rows, extra = {}) => PIPELINE_METRICS[id](rows, { ...ctx, ...extra })
 const numbers = ({ state, k, n, pending, suspended }) => ({ state, k, n, pending, ...(suspended === undefined ? {} : { suspended }) })
 const owner = (row, to) => ({ ...row, verdictOverride: to, corrections: [{ field: 'verdict', to, reason: 'r', at: '2026-11-10T00:00:00Z' }] })

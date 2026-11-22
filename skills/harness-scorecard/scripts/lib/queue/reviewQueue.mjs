@@ -8,6 +8,7 @@ import { CODE_KIND, ESCAPE_ANSWERS, escapeCodeCorrections, escapeItems } from '.
 import { FINDING_ANSWERS, findingItems } from './findingItems.mjs'
 import { MATCH_KIND, matchCorrections, matchItems } from './matchItems.mjs'
 import { RESTEP_ANSWERS, restepItems } from './restepItems.mjs'
+import { PROPOSAL_ANSWERS, proposalItems } from './proposalItems.mjs'
 import { UNFILED_ANSWERS, unfiledItems } from './unfiledItems.mjs'
 
 // Only AI claims are asked about: they are defect.precision's population.
@@ -73,7 +74,7 @@ const planItems = (rows) =>
 
 // jiraWrites: the jira-writes.jsonl records, for the escape-label-retry cards.
 // codebook: the signed escape codebook or null, for the escape-code cards.
-export const reviewQueue = (rows, { asOf = null, jiraWrites = [], codebook = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf), ...matchItems(rows, asOf), ...findingItems(rows, asOf), ...unfiledItems(rows, asOf), ...escapeItems(rows, jiraWrites, codebook), ...restepItems(rows)]
+export const reviewQueue = (rows, { asOf = null, jiraWrites = [], codebook = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf), ...matchItems(rows, asOf), ...findingItems(rows, asOf), ...unfiledItems(rows, asOf), ...escapeItems(rows, jiraWrites, codebook), ...restepItems(rows), ...proposalItems(rows)]
   .map((item) => ({ ...item, id: `${item.kind}:${item.rowId}`, row: rows.find((r) => r.id === item.rowId) }))
   .map(({ row, ...item }) => ({ ...item, risky: item.kind === 'risky-approval' ? row.facts.risky : undefined }))
 
@@ -92,6 +93,7 @@ const ANSWERS = {
   ...UNFILED_ANSWERS,
   ...ESCAPE_ANSWERS,
   ...RESTEP_ANSWERS,
+  ...PROPOSAL_ANSWERS,
 }
 
 // → [{ field, to }] or null for an answer the item doesn't offer.

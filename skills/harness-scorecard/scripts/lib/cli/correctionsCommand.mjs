@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { exportDocument, parseExport, validateCorrection } from '../../../../../lib/scorecard-ledger/corrections.mjs'
+import { cleanFreeText } from '../../../../../lib/scorecard-ledger/freeText.mjs'
 import { appendCorrection, importCorrections, readCorrections } from '../../../../../lib/scorecard-ledger/correctionsFile.mjs'
 
 const usage = (message) => ({ exitCode: 1, error: 'USAGE', message })
@@ -20,7 +21,7 @@ const add = (paths, args, now) => {
   const { values } = parseArgs({ args, options: { row: { type: 'string' }, set: { type: 'string' }, reason: { type: 'string' }, actor: { type: 'string', default: 'owner' }, from: { type: 'string' } } })
   const set = values.set ? parseSet(values.set) : null
   if (!values.row || !set) return usage('corrections add --row <rowId> --set <field>=<value> --reason "<text>"')
-  const correction = { id: `c-${randomUUID()}`, rowId: values.row, field: set.field, from: values.from ?? null, to: set.to, reason: values.reason ?? '', actor: values.actor, at: now() }
+  const correction = { id: `c-${randomUUID()}`, rowId: values.row, field: set.field, from: values.from ?? null, to: set.to, reason: cleanFreeText(values.reason ?? ''), actor: values.actor, at: now() }
   const check = validateCorrection(correction)
   if (!check.ok) return { exitCode: 1, error: 'INVALID_CORRECTION', errors: check.errors }
   appendCorrection(paths.corrections, correction)

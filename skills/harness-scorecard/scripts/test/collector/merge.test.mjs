@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
+import { carriedRows, evidenceCounts, keepStoredRunCost, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -24,7 +24,7 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
   const rows = [
     stored('session-usage', 'claude:s1', 'usage-claude', { attribution: { class: 'single', rowIds: [] } }),
     stored('fix', 'direct:TC1', 'fixjobs-run', { outcome: 'green', usage: { covered: true }, models: ['a', 'b'], modelSource: 'usage' }),
-    stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'),
+    stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'), // the retired Grok source: never carried
     stored('plan-scenario', 'BCIN-2:plan', 'qa-test-plan'),
     stored('defect', 'BCIN-5', 'jira-issue'),
     stored('verify', 'BCED-8036', 'jira-issue', { label: 'pass', usage: { covered: false } }),
@@ -32,15 +32,15 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
   const ids = (read) => carriedRows(rows, new Set(read)).map((r) => r.id)
 
   it('session rows when usage was not read; run rows when their own source was not read; never other lanes', () => {
-    expect(ids(['fixjobs', 'grok', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
-    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'pipeline-tc:d:J:TC2', 'plan-scenario:BCIN-2:plan'])
-    expect(ids(['usage', 'fixjobs', 'grok', 'skills', 'jira'])).toEqual([])
+    expect(ids(['fixjobs', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
+    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'plan-scenario:BCIN-2:plan'])
+    expect(ids(['usage', 'fixjobs', 'skills', 'jira'])).toEqual([])
   })
 
   // An rtt-verify session pays for verify rows (Jira). A collect whose Jira read failed or was
   // skipped must still join it, or the session reads "unmatched" and RTT verify loses its spend.
   it('verify rows when Jira was not read, without their old usage facts', () => {
-    expect(ids(['usage', 'fixjobs', 'grok', 'skills'])).toEqual(['verify:BCED-8036'])
+    expect(ids(['usage', 'fixjobs', 'skills'])).toEqual(['verify:BCED-8036'])
     expect(carriedRows(rows, new Set(['usage'])).find((r) => r.lane === 'verify').facts).toEqual({ label: 'pass' })
   })
 
@@ -51,6 +51,35 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
     expect(fix).not.toHaveProperty('revision')
     expect(fix.facts).toEqual({ outcome: 'green' })
     expect(rows[1].facts.usage).toEqual({ covered: true })
+  })
+})
+
+describe('run-cost rows follow the session rows (SPEC-verify-areview-cost §4.8)', () => {
+  const runCost = (id, transcriptFound, usd, revision = 2) => ({
+    id: `run-cost:claude:${id}`, lane: 'run-cost', date: '2026-11-21', project: null, view: null, job: null, model: null, revision,
+    source: { kind: 'usage-run-cost', ref: `output/${id}`, hash: null, readAt: 't' },
+    facts: { runDir: id, totals: usd === null ? null : { usd }, session: { transcriptFound, pricedTotal: { usd } } },
+  })
+
+  it('carried with their revision dropped when usage was not read, never otherwise', () => {
+    const stored = [runCost('s1:automation-review/a/d', true, 3)]
+    const { revision: _revision, ...plain } = stored[0]
+    expect(carriedRows(stored, new Set(['jira', 'fixjobs']))).toEqual([plain])
+    expect(carriedRows(stored, new Set(['usage']))).toEqual([])
+  })
+
+  it('a rerun whose session log is gone keeps the stored split, like the session row keeps its cached reading', () => {
+    const stored = [runCost('s1:r1', true, 3, 4), runCost('s2:r2', true, 5), runCost('s3:r3', false, null)]
+    const fresh = [runCost('s1:r1', false, null, undefined), runCost('s2:r2', true, 6, undefined), runCost('s3:r3', false, null, undefined), runCost('s4:r4', false, null, undefined)]
+    const kept = keepStoredRunCost(fresh, stored)
+    expect(kept.map((r) => r.facts.session.pricedTotal.usd)).toEqual([3, 6, null, null])
+    expect(kept[0]).not.toHaveProperty('revision')
+    expect(stored[0].revision).toBe(4)
+  })
+
+  it('leaves other lanes alone', () => {
+    const row = { id: 'session-usage:claude:s1', lane: 'session-usage', facts: { status: 'not-covered' } }
+    expect(keepStoredRunCost([row], [{ ...row, facts: { status: 'reported' } }])).toEqual([row])
   })
 })
 

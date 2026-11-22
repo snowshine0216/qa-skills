@@ -7,7 +7,6 @@ const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane,
 
 describe('settle (collector, in memory before the write)', () => {
   const rows = [
-    row('fix', 'grok:TC1:2026-10-01', '2026-10-01', { origin: 'grok', tc: 'TC1', step: 'handed', approved: null, pr: null, bounced: false, bouncedAt: null, outcome: 'open', risky: [] }),
     row('fix', 'fixjobs:TC1:2026-10-02', '2026-10-02', { origin: 'fixjobs', tc: 'TC1', step: 'pr', approved: true, pr: 'mstr-kiai/web-dossier#1', prs: ['mstr-kiai/web-dossier#1'], risky: [], disposition: null, fixBotSignal: false, attempts: ['2026-10-02'], outcome: 'open' }, { source: { ...source, kind: 'fixjobs-run' } }),
     row('fix', 'fixjobs:TC2:2026-10-02', '2026-10-02', { origin: 'fixjobs', tc: 'TC2', step: 'planned', approved: false, pr: null, prs: [], risky: [], disposition: 'no-code', fixBotSignal: false, attempts: ['2026-10-02'], outcome: 'open' }, { source: { ...source, kind: 'fixjobs-run' } }),
     row('defect', 'BCIN-5', '2026-10-10', { labels: ['ai-discovered'], resolution: 'Done', mergedPrs: 0, links: ['BCIN-1140'] }),
@@ -16,10 +15,10 @@ describe('settle (collector, in memory before the write)', () => {
   const prs = [{ repo: 'mstr-kiai/web-dossier', number: 1, state: 'MERGED', createdAt: '2026-10-02T00:00:00Z', mergedAt: '2026-10-03T00:00:00Z', firstCiGreen: true, reverted: false, keys: [], tcs: [] }]
   const out = settle({ rows, prs, defectEvidence: { 'BCIN-5': 1 }, runs: null, asOf: '2026-11-30' })
 
-  it('joins and settles; no fix-jobs task row survives and no expected-defect row is added (§4.4)', () => {
+  it('settles; every fix-jobs task is a direct fix, and no expected-defect row is added (§4.4)', () => {
     expect(out.filter((r) => r.lane === 'fix').map((r) => [r.id, r.facts.outcome])).toEqual([
+      ['fix:direct:TC1:2026-10-02', 'green'],
       ['fix:direct:TC2:2026-10-02', 'abandoned'],
-      ['fix:grok:TC1:2026-10-01', 'green'],
     ])
     expect(out.find((r) => r.id === 'defect:BCIN-5').facts).toMatchObject({ mergedPrs: 1, workflow: 'qa-test-run' })
     expect(out.filter((r) => r.facts.kind === 'expected-defect')).toEqual([])

@@ -4,13 +4,17 @@ import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
 import { pipelineOf } from '../metrics/dims.mjs'
-import { FUNCTIONS } from '../metrics/functions.mjs'
+import { rowPredicate } from '../metrics/filters.mjs'
+import { FUNCTIONS, runSkillsOf } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
 import { costSessions } from './costSessions.mjs'
+import { costSteps } from './costSteps.mjs'
+import { COST_STEP_VIEWS } from './costStepViews.mjs'
 import { allFeaturesRow, featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
+import { fixEpisodes } from './fixEpisodes.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
@@ -21,8 +25,9 @@ const functionMetric = (fn, id, rows, options) => {
   return { ...computeOne(id, rows, { ...options, extraPredicate: (r) => r.facts?.workflow === fn.workflow }), workflow: fn.workflow }
 }
 
-const modelsOf = (skill, rows, options) => breakdown(skill.success, rows, { ...options, dim: 'model' })
-  .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew }))
+// A skill with no success metric yet (costSkills.mjs success null) has no settled units per model.
+const modelsOf = (skill, rows, options) => (skill.success === null ? [] : breakdown(skill.success, rows, { ...options, dim: 'model' })
+  .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew })))
 
 const skillBlock = (skill, rows, options) => ({
   key: skill.key, label: skill.label, runSkill: skill.runSkill, success: skill.success,
@@ -38,7 +43,11 @@ const functionBlock = (fn, rows, options) => ({
   totals: { cost: computeOne(`cost.total:${fn.id}`, rows, options), time: computeOne(`time.active-total:${fn.id}`, rows, options) },
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
   sessions: costSessions(fn, rows, options),
+  // Cost by step (SPEC-verify-areview-cost §4.1) or by stage (§4.4): costStepViews.mjs.
+  ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: runSkillsOf(fn), filter: options.filter }) } : {}),
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options) } : {}),
+  // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
+  ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),
 })
 
 // A violated invariant turns the affected results into errors here too (never a silent number).

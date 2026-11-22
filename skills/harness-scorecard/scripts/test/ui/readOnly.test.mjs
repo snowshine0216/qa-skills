@@ -9,7 +9,7 @@ const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)
 
 describe('readOnlyNote', () => {
   it('says why the controls are missing, only when read-only', () => {
-    expect(readOnlyNote({ readOnly: true, public: true })).toBe('Read-only view. Refresh, answers to Needs your input and schedule changes are taken only on the machine that runs the scorecard.')
+    expect(readOnlyNote({ readOnly: true, public: true })).toBe('Read-only view. Refresh and answers to Needs your input are taken only on the machine that runs the scorecard.')
     expect(readOnlyNote({ readOnly: false, public: true })).toBe('')
     expect(readOnlyNote(null)).toBe('')
   })

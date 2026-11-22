@@ -435,3 +435,44 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rule changes and the moved results above, and they are right.
   - Corrections needed (if any): none
   - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-18
+
+- **2026-11-22, cost per step; automation-review only; Automation fix tab (SPEC-verify-areview-cost, D1–D9).
+  Signed by the owner on 2026-11-23.** No number in the pinned answer-key tables above moves
+  (`answerKey.test.mjs` rewritten only where it pinned the removed Grok metrics). Rules that change:
+
+  1. **Cost is split by run and step** (run-cost rows): a session's usage goes to the run whose stamp
+     window holds it, then to the trace step; usage outside every run window ("rest of session") is
+     never a function's spend and is shown under Spend. A function's Spend counts its own runs and the
+     overlaps wholly its own.
+  2. **Priced totals (D1, D9):** a session's reported total counts only when it covers the whole
+     session. A resumed session's `cost-state` covers only its last process, and a session with no
+     `cost-state` has none: both are priced from the transcript (main thread and subagents) at the repo
+     rate table, which now has the Claude 5.x rates (Opus 5.5 $4 / $20, cache read $0.20, 5-minute
+     writes ×1.25, 1-hour ×2), checked against Claude Code's own reported costs. Every function,
+     New feature test included.
+  3. **Automation review reads only automation-review** (D6): the Grok source and its metrics are gone
+     (`review.*`, `hand.*`, `fallback`, `misclassified`, Grok `fix.*`, their turnarounds); the
+     automation-review forms stay, plus new `areview.fallback` and `turnaround.hand-verdict:areview`.
+     The Schedule panel and `areview.on-schedule` are removed (D4). AI-filed defects still all count.
+  4. **Automation fix tab** (D3, D7, D8): `fix.*` covers fixes from automation-review and direct
+     qa-wdio-fix-jobs runs (`fixdirect.*` retired); a proposal-only automation-review fix is left out
+     of fix success and asks the owner why; a direct fix's PR is matched on GitHub when no run recorded it.
+
+  Live check on a scratch copy of the primary data (collect of 2026-11-22 13:43 UTC):
+
+  | Number | Before | After | Why |
+  |---|---|---|---|
+  | RTT verify Spend | $0 on the live page (server started before the `defect-verify` rename); $35.75 with current code | $48.52 in run windows · $14.35 outside, listed | 554c3eab priced $35.35 (its reported $7.96 covered only the last process); the 15 runs before #1247 read "steps not recorded" |
+  | Automation review Spend | $134.63 (7 / 9 sessions reported, fix sessions included) | $57.15 · $31.93 outside, listed | fix sessions moved to Automation fix; 069af238 and 7d12b435 (no `cost-state`) priced; the 6-hour session 7d12b435 counts only its hand-check windows |
+  | Automation fix Spend | — (new tab) | $84.38 · $34.79 outside, listed | 3 direct qa-wdio-fix-jobs sessions, priced; the 2 automation-review fixes of 2026-11-21 have no session record |
+  | `fix.success` / `fix.precision` / `fix.false-fix` / `fix.unauthorized` | Grok and direct separately | 60 / 95 · 61 / 68 · 7 / 68 · 0 / 101 | both origins, origin breakdown |
+  | `areview.fallback` · `turnaround.hand-verdict:areview` | — | 13 / 61 · median 0 d, p75 2 d, n 26 | new adapted metrics |
+  | New feature test Spend | whole sessions, reported only | $459.70 (2 sessions priced, $34.88) | D9 |
+
+  Every session reconciles (Σ runs + shared + not recorded + rest = session total); 0 console errors,
+  no sideways scroll at 390 px. Screenshots `output/playwright/harness-scorecard/final-*.png`.
+
+  Sign-off for this amendment:
+  - [x] I checked the rule changes and the moved results above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-23

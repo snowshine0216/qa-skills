@@ -1,18 +1,96 @@
-# Handoff: harness-scorecard, no silent pending merged (2026-11-20)
+# Handoff: harness-scorecard, cost per step for RTT verify, Automation review and the new Automation fix tab (2026-11-22)
 
+Start here in a new session. Read § Current, then run `git status` and `git log --oneline origin/main..HEAD`.
+Spec `SPEC-verify-areview-cost.md` (owner approved every decision D1–D9 on 2026-11-22), plan
+`tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
+
+**State (2026-11-22):** built, reviewed, fixed and verified on branch `harness-scorecard-verify-areview-cost`
+(worktree `.claude/worktrees/sprightly-jumping-barto`, rebased on `main`). The owner signed the
+answer-key amendment and approved ship (PR + merge) on 2026-11-23. Owner steps below.
+
+## Current (2026-11-22): cost per step, automation-review only, Automation fix tab
+
+- **What changed:**
+  - Run-cost rows split each session's usage by run and step (defect-verify, automation-review, its hand /
+    file / fix stages, qa-wdio-fix-jobs). Rest of session is shown, never counted. Every session reconciles.
+  - Priced totals (D1, D9): resumed sessions (`cost-state` covers only the last process) and sessions with no
+    `cost-state` are priced from the transcript, every function. Rate table fixed for Claude 5.x (Opus 5.5
+    $4 / $20, cache read $0.20, 5 min ×1.25, 1 h ×2), checked against Claude Code's reported costs.
+  - AI time per run comes from transcript intervals (model + tool time; waits on a person left out).
+  - Automation review = automation-review only (Grok source removed; stored Grok rows filtered by
+    `isGrokRow`); `areview.fallback` and `turnaround.hand-verdict:areview` added; Schedule panel and
+    `areview.on-schedule` removed; Cost by stage (analyze · hand check · file).
+  - Automation fix tab: `fix.*` over automation-review and direct fixes, D7 "Why was this fix only a
+    proposal?" card, Cost by step, PRs matched on GitHub when unrecorded (ADR 0044 amendment).
+  - Capture added: automation-review `file` / `prepare-fix` / `finish-fix` / `fix` / `fix-resume` stamps;
+    qa-wdio-fix-jobs stamps + `trace.jsonl` in both modes, `record-pr`, `scan --run-dir`; per-skill stamp
+    files when one session runs two skills in one folder; scheduled session logs read.
+- **Gate:** `npx vitest run skills/harness-scorecard skills/defect-verify skills/automation-review
+  skills/qa-wdio-fix-jobs lib/run-trace lib/run-receipt lib/scorecard-ledger lib/qa-plans lib/q4-workflow
+  lib/tests/noBridgeSelector.test.mjs` → 8,315 pass, 0 fail (before the last two test-only commits);
+  pre-push suites 2,324 pass; `bash tests/qa-wdio-fix-jobs-trace.sh` and `…-session-stamp.sh` PASS.
+- **Review:** code-reviewer, security-auditor, test-engineer in parallel; every High / Medium fixed
+  (split double count with cost reports, shared parts per overlap group, per-function session view,
+  multi cost-state resumes, priced-reading cache, unknown 5.x ids unpriced, capped no-follow transcript
+  reads + cache, fix PR claims, proposal-only settlement, scheduled D run key, reason cleaning, record-pr
+  paths, AI time); Lows fixed except: a tool held at a permission prompt still counts as tool time.
+- **Real check** (scratch copy, collect 2026-11-22 13:43 UTC; numbers in the answer-key amendment):
+  RTT verify $48.52 (+$14.35 outside); Automation review $57.15 (+$31.93); Automation fix $84.38
+  (+$34.79); New feature test $459.70 (2 priced sessions). Screenshots
+  `output/playwright/harness-scorecard/final-*-{top,cost}-{desktop,mobile}.png`, 0 console errors, no
+  sideways scroll at 390 px.
+- **Known, accepted:** the 15 verify runs before #1247 read "steps not recorded" (D2); the two
+  2026-11-21 automation-review fixes have no session record (ran inside hand session 7d12b435 with
+  implementer subagents); the 3 direct-fix sessions are "pending" in the per-run cost columns until their
+  fixes settle (14-day rule).
+- **Owner steps:**
+  1. Read and sign the 2026-11-22 amendment in `answer-key.md`.
+  2. Say whether to push the branch and open the PR.
+  3. After the merge: pull `main` in the primary checkout and **restart the server** (the running one
+     predates the `defect-verify` rename, which is why RTT verify reads $0 today), then run a collect
+     (the transcript cache schema bumped, so the first collect re-reads transcripts once).
+  4. Answer the "Why was this fix only a proposal?" cards as proposal-only fixes appear.
+
+## Previous handoff (2026-11-21)
+
+# 
 Start here in a new session. Read this file (§ Current, then § Next: area 1, cost and time), then
-run `git status` and `git log --oneline main..HEAD`. The last shipped work is
+run `git status` and `git log --oneline main..HEAD`. The last shipped work is #1238 (owner follow-ups
+to no silent pending, recorded in `SPEC-no-silent-pending.md` §8) on top of
 `SPEC-no-silent-pending.md` with `tasks/plan-no-silent-pending.md` and `tasks/todo-no-silent-pending.md`
 (all in `docs/2026-11-14-claim-ledger/`). For background: `SPEC-data-accuracy.md` §4.5–4.9 (units
 panel, evidence) and `METRICS-CATALOG.md`.
 
-**State (2026-11-20):** no silent pending is merged as #1235 (see § Current). **Earlier (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
+**State (2026-11-21):** nothing in flight. #1238 is merged and live; every New feature test pending unit
+is settled (see § Current). The next work is § Next: area 1, cost and time. **2026-11-20:** no silent
+pending merged as #1235. **Earlier (2026-11-19):** unit details Phase 1 and 2 are merged to `main` as #1228 (`144b77cc2`,
 2026-11-18); the owner signed the answer-key amendment. Follow-up on branch
 `harness-scorecard-escape-population` (from `main` 6702c60a7): `escape.rate` counts only defects on
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
-Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
+Owner steps from then are done (confirmed 2026-11-21).
 
-## Current (2026-11-20): owner follow-ups to #1235 (branch `harness-scorecard-handoff-1235`)
+## Current (2026-11-21): owner follow-ups to #1235, merged to `main` as #1238 (`44dc81c44`)
+
+- **Branch:** `harness-scorecard-unfiled-now` (from `main` 8de119a3a), squash-merged 2026-11-20. Gate on
+  that base: 4,377 pass, 0 fail; pre-push core suites 2,301 pass. No CI checks run on this repo's PRs.
+- **Live state (server on 8126, read 2026-11-21 ~03:00 UTC):** the owner pulled and restarted.
+  - Run precision `run.detection.precision` = 55 / 76, **0 pending**, 0 stuck, 0 violations.
+  - The owner answered 9 of the 11 unfiled cards on 2026-11-20 (05:26–05:41 UTC). Real: BCIN-6386 I-08
+    (report editor accessibility), I-13 (intermittent); BCVE-11350 I-01, I-08, I-13, I-14 (existing
+    issues or limitations). Not real: BCVE-11350 I-06 (by design), I-23 (current limitation), I-25 (same
+    as the developer's behaviour). BCIN-1140-web I-01: not real (2026-11-20 03:33).
+  - BCIN-6386 I-14 and I-15 needed no answer: they were filed as BCIN-10935 and BCIN-10936 (To Do) and
+    read "linked … (issue file) · real".
+  - Needs your input now: 6 cards (5 possible-prod calls: BCIN-6422_05, BCIN-6585_02, BCIN-8868_14,
+    BCIN-9445_12, TC85100_3; 1 escape-reason card: BCVE-11831).
+  - Other live numbers: `author.merged` 6 / 6, `escape.recall` 34 / 41 (0 pending).
+- **Earlier owner steps, now confirmed done:** the three `record-pr` backfills (pr.json written
+  2026-11-18 12:09 UTC for 25313, 25357, 25162), and `ai-discovered` on BCIN-10421, BCIN-10425,
+  BCIN-10665, BCIN-10666 and BCSA-5982 (in the live ledger's latest rows).
+- **Owner steps left:** answer the 6 cards; optional: delete the merged remote branches
+  `harness-scorecard-unfiled-now` and `harness-scorecard-escape-population`.
+
+### What #1238 changed
 
 - **1. Unfiled issues asked now:** the 11 suspected or intermittent issues with no key (BCIN-6386 run
   0952 I-08, I-13..I-15; BCVE-11350 run 1132 I-01, I-06, I-08, I-13, I-14, I-23, I-25) waited for
@@ -26,8 +104,7 @@ Owner steps left: pull `main`, run the three `record-pr` backfills, collect.
   file this issue. Is it real?"; run precision 47 / 64, 11 pending; 0 violations. Screenshots
   `output/playwright/harness-scorecard/unfiled-now-{queue,nft}-{desktop,mobile}.png`, 0 console errors,
   no sideways scroll.
-- **Owner steps:** merge, pull `main` in the primary checkout, restart the server (no collect needed: the
-  cards are computed at read time), then answer the 11 cards.
+- Done by the owner: merged, pulled, restarted; cards answered (see above).
 
 ## Previous (2026-11-20): no silent pending, merged to `main` as #1235 (`3a8f978bc`)
 

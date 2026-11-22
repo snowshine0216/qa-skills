@@ -26,19 +26,13 @@ export const sessionRow = (sid, rowIds, { cls = 'single', status = 'reported', c
 
 export const run1 = (skill, runDir) => [{ skill, runDir }]
 
-// A Grok pipeline TC row: a review.coverage unit when in the summary, a hand.conclusive unit when hand is set.
+// An automation-review pipeline TC row: an areview.coverage unit when in the summary, an
+// areviewhand.conclusive unit when hand is set.
 export const pipelineRow = (tc, { date = '2026-11-17', triage = 'script', hand = null, inSummary = true, usage = null } = {}) => ({
-  id: `pipeline-tc:${date}:JOB_A:${tc}`, lane: 'pipeline-tc', date, project: null, view: 'LibraryHome', job: 'JOB_A', model: null,
-  source: { kind: 'grok-summary-json', ref: `${date.replaceAll('-', '')}-afternoon/summary.json`, hash: null, readAt: '2026-11-17T00:00:00Z' },
-  facts: { tc, triage, hand, inSummary, ...(usage ? { usage } : {}) },
+  id: `pipeline-tc:areview:afternoon:${date}:JOB_A:${tc}`, lane: 'pipeline-tc', date, project: null, view: 'LibraryHome', job: 'JOB_A', model: null,
+  source: { kind: 'areview-case', ref: `output/automation-review/afternoon/${date}/cases/${tc}.json#c1`, hash: null, readAt: '2026-11-17T00:00:00Z' },
+  facts: { origin: 'areview', tc, triage, hand, inSummary, ...(usage ? { usage } : {}) },
   corrections: [], verdictOverride: null,
 })
 
-// A Grok Fix Bot fix row (origin grok); fixJobsRefs = a local fix-jobs task joined onto it.
-export const grokFixRow = (tc, { date = '2026-11-17', outcome = 'green', usage = null, fixJobsRefs = [] } = {}) => ({
-  ...fixRow(tc, { date, outcome, usage, origin: 'grok' }),
-  source: { kind: 'grok-fix-artifacts', ref: `${date.replaceAll('-', '')}-fix/${tc}-pr.json`, hash: null, readAt: '2026-11-17T00:00:00Z' },
-  facts: { ...fixRow(tc, { date, outcome, usage, origin: 'grok' }).facts, fixJobsRefs },
-})
-
-export const COST_SOURCES = new Map(['qa-wdio-fix-jobs', 'github', 'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'qa-test-plan', 'qa-test-run', 'usage'].map((id) => [id, { status: 'ok' }]))
+export const COST_SOURCES = new Map(['qa-wdio-fix-jobs', 'areview-fix', 'github', 'qa-test-plan', 'qa-test-run', 'usage'].map((id) => [id, { status: 'ok' }]))

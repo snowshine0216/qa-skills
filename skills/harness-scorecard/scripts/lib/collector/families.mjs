@@ -2,8 +2,7 @@
 // Pure. A family retires rows only when its read completed (receipt ok or partial); an error or an
 // unavailable source keeps every row it wrote before.
 const COMPLETE = ['ok', 'partial']
-const GROK_RECEIPTS = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts']
-const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes']
+const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix']
 
 // receipt sourceId → the row source-kind prefix it owns. `usage` is deliberately absent: a
 // session log gets deleted by its runtime, and its cached reading must keep the session row.
@@ -16,9 +15,6 @@ const FAMILY = {
 }
 
 const KIND_TO_RECEIPT = [
-  [/^grok-(summary-json|review-html)$/, 'grok-summary-json'],
-  [/^grok-hand-report$/, 'grok-hand-report'],
-  [/^grok-fix-artifacts$/, 'grok-fix-artifacts'],
   [/^fixjobs-/, 'qa-wdio-fix-jobs'],
   [/^qa-test-plan$/, 'qa-test-plan'],
   [/^qa-test-run$/, 'qa-test-run'],
@@ -30,13 +26,15 @@ const KIND_TO_RECEIPT = [
   [/^areview-outcome$/, 'areview-outcomes'],
   [/^areview-schedule$/, 'areview-outcomes'],
   [/^areview-schedule-settings$/, 'areview-outcomes'],
+  [/^areview-fix$/, 'areview-fix'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null
 
-// collect source (`--sources`) → the receipts its reader writes.
+// collect source (`--sources`) → the receipts its reader writes. The retired Grok source has none: its
+// stored rows are never retired, only hidden where the ledger is read (ledger/origin.mjs isGrokRow).
 export const RECEIPT_IDS = Object.freeze({
-  grok: ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts'], fixjobs: ['qa-wdio-fix-jobs'],
+  fixjobs: ['qa-wdio-fix-jobs'],
   skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author'], jira: ['jira'], github: ['github'], usage: ['usage'],
   areview: AREVIEW_RECEIPTS,
 })
@@ -51,8 +49,7 @@ const completeIds = (receipts) => new Set(receipts.filter((r) => COMPLETE.includ
 
 export const retireFamilies = (receipts) => {
   const complete = completeIds(receipts)
-  const grok = GROK_RECEIPTS.every((id) => complete.has(id)) ? ['grok-'] : []
   const areview = AREVIEW_RECEIPTS.every((id) => complete.has(id)) ? ['areview-'] : []
   const others = Object.entries(FAMILY).filter(([id]) => complete.has(id)).map(([, prefix]) => prefix)
-  return [...grok, ...areview, ...others].sort()
+  return [...areview, ...others].sort()
 }

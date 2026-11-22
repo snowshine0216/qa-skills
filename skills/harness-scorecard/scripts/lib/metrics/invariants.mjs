@@ -15,7 +15,7 @@ const rateConsistency = ({ results }) =>
 const fixFunnelConsistency = ({ rows }) => {
   const bad = rows.filter((r) => r.lane === 'fix' && MERGED_OUTCOMES.includes(r.facts.outcome) && !POST_MERGE_STEPS.includes(r.facts.step))
   if (bad.length === 0) return []
-  const metricIds = CATALOG.filter((e) => e.id.startsWith('fix.') || e.id.startsWith('fixdirect.')).map((e) => e.id)
+  const metricIds = CATALOG.filter((e) => e.id.startsWith('fix.')).map((e) => e.id)
   return [{ name: 'fix-funnel-consistency', metricIds, rowIds: bad.map((r) => r.id) }]
 }
 

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -185,10 +185,8 @@ describe('attachUsage: the model field (§4.5)', () => {
   })
 })
 
-// Grok bot sessions come from receipts (§4.4): runs = [{ skill: 'grok-<bot>-bot', runDir: <report folder> }].
-// Row shapes follow the ledger: pipeline-tc refs are the summary JSON or a review page (often in an
-// aggregator folder such as review-html/), dated by the review day; Grok fix refs are the episode's
-// last Fix Bot artifact.
+// Grok bot session rows as the ledger stored them before the Grok source was removed: runs =
+// [{ skill: 'grok-<bot>-bot', runDir: <report folder> }]. Row shapes follow the stored Grok rows.
 const grokSess = (sessionId, bot, runDir, reportDay, { costUsd = 2, status = 'reported' } = {}) => ({
   id: `session-usage:grok:${sessionId}`, lane: 'session-usage', date: reportDay ?? '2026-11-17', project: null, view: null, job: null, model: 'grok-4.5',
   facts: { runtime: 'grok', sessionId, status, costUsd: status === 'reported' ? costUsd : null, primaryModel: 'grok-4.5', reportDay, runs: [{ skill: `grok-${bot}-bot`, runDir }] },
@@ -200,46 +198,22 @@ const ptc = (key, date, ref, facts = {}) => ({
 })
 const grokFix = (tc, date, ref) => row(`fix:grok:${tc}:${date}`, 'fix', 'grok-fix-artifacts', ref, { facts: { origin: 'grok', tc } })
 
-describe('attachUsage: Grok Review Bot sessions → the review rows of their report day', () => {
-  const rows = [
-    ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json'),
-    ptc('B', '2026-11-17', 'review-html/afternoon-review-2026-11-17.html'),
-    ptc('C', '2026-11-17', '20261117-reporteditor/reporteditor-review-2026-11-17-summary.json'),
-    ptc('D', '2026-11-16', '20261116-afternoon/afternoon-review-2026-11-16-summary.json'),
-    ptc('E', '2026-11-17', '20261117-afternoon/HAND-REPORT.md', { inSummary: false, hand: 'product' }),
-  ]
-
-  it('same day and family, wherever the page sits; not the other family, another day or a hand-only row; one folder = single', () => {
-    const { byId } = settle([grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), ...rows])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B'] })
-    expect(byId['pipeline-tc:2026-11-17:A']).toMatchObject({ model: 'grok-4.5', facts: { usage: { sessions: ['session-usage:grok:g1'], covered: true, costUsd: null }, modelSource: 'usage' } })
-    expect(byId['pipeline-tc:2026-11-17:C'].facts.usage).toBeUndefined()
+describe('attachUsage: the retired Grok bots (SPEC-verify-areview-cost §4.2, D6)', () => {
+  it('a Grok bot session pays for nothing: not its report day\'s review rows, hand rows or fix rows', () => {
+    const rows = [
+      ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json', { hand: 'hand-pass' }),
+      ptc('E', '2026-11-17', '20261117-afternoon/HAND-REPORT.md', { inSummary: false, hand: 'product' }),
+      grokFix('TC9', '2026-11-17', '20261117-afternoon/fix-plans/OWNER_SUMMARY.md'),
+    ]
+    const sessions = [grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), grokSess('t1', 'test', '20261117-afternoon', '2026-11-17'), grokSess('f1', 'fix', '20261117-afternoon', '2026-11-17')]
+    const { byId } = settle([...sessions, ...rows])
+    sessions.forEach((x) => expect(byId[x.id].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] }))
+    rows.forEach((r) => expect(byId[r.id].facts.usage).toBeUndefined())
   })
 
-  it('a folder whose name has no family covers both families of its day', () => {
-    const { byId } = settle([grokSess('g1', 'review', '20261117-nightly', '2026-11-17'), ...rows])
-    expect(byId['session-usage:grok:g1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B', 'pipeline-tc:2026-11-17:C'])
-  })
-
-  it('rows inside the receipt\'s own folder match even when dated another day (aft1027 holds the 10-26 page)', () => {
-    const page = ptc('F', '2026-10-26', 'aft1027/afternoon-review-2026-10-26.html')
-    const { byId } = settle([grokSess('g1', 'review', 'aft1027', '2026-10-27'), page])
-    expect(byId['session-usage:grok:g1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-10-26:F'])
-  })
-
-  it('an undated folder matches only its own rows', () => {
-    const { byId } = settle([grokSess('g1', 'review', 'misc', null), ...rows])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
-  })
-
-  it('automation-review rows of the same day and family are never a Grok bot\'s units (SPEC-scorecard-areview §3)', () => {
-    const areview = (key, facts = {}) => ({
-      ...ptc(key, '2026-11-17', `output/automation-review/afternoon/2026-11-17/cases/${key}.json#c1`, { origin: 'areview', ...facts }),
-      id: `pipeline-tc:areview:afternoon:2026-11-17:J:${key}`, source: { kind: 'areview-case', ref: `output/automation-review/afternoon/2026-11-17/cases/${key}.json#c1`, hash: null, readAt: READ_AT },
-    })
-    const { byId } = settle([grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), grokSess('t1', 'test', '20261117-afternoon', '2026-11-17'), ...rows, areview('X'), areview('Y', { hand: 'product' })])
-    expect(byId['session-usage:grok:g1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B'])
-    expect(byId['session-usage:grok:t1'].facts.attribution.rowIds).toEqual(['pipeline-tc:2026-11-17:E'])
+  it('a local stamp never matches pipeline rows by day', () => {
+    const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A']), ptc('A', '2026-11-15', 'qa-wdio-fix-jobs/A/x.json')])
+    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
   })
 })
 
@@ -285,64 +259,6 @@ describe('attachUsage: automation-review sessions → the rows of their stamped 
   })
 })
 
-describe('attachUsage: Grok Test Bot sessions → the hand-checked rows of their report day', () => {
-  it('rows with a hand verdict (hand.conclusive units) of that day and family, plus hand-only rows in its folder', () => {
-    const rows = [
-      ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json', { hand: 'hand-pass' }),
-      ptc('B', '2026-11-17', 'review-html/afternoon-review-2026-11-17.html', { hand: 'fallback' }),
-      ptc('C', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json'),
-      ptc('D', '2026-11-18', '20261117-afternoon/HAND-REPORT.md', { inSummary: false, hand: 'product' }),
-      ptc('E', '2026-11-17', 'review-html/reporteditor-review-2026-11-17.html', { hand: 'product' }),
-    ]
-    const { byId } = settle([grokSess('t1', 'test', '20261117-afternoon', '2026-11-17', { costUsd: 0.5 }), ...rows])
-    expect(byId['session-usage:grok:t1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:A', 'pipeline-tc:2026-11-17:B', 'pipeline-tc:2026-11-18:D'] })
-    expect(byId['pipeline-tc:2026-11-17:C'].facts.usage).toBeUndefined()
-  })
-
-  it('a row that is a unit of both a review and a test session lists both; two single sessions on one row add up', () => {
-    const r = ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json', { hand: 'hand-pass' })
-    const { byId } = settle([grokSess('g1', 'review', '20261117-afternoon', '2026-11-17'), grokSess('t1', 'test', '20261117-afternoon', '2026-11-17'), r])
-    expect(byId[r.id].facts.usage).toEqual({ sessions: ['session-usage:grok:g1', 'session-usage:grok:t1'], covered: true, costUsd: 4, tokensOnly: false })
-  })
-})
-
-describe('attachUsage: Grok Fix Bot sessions → the Grok fix rows of their report folder', () => {
-  it('fix rows whose Fix Bot artifact lies in the folder; not another folder, not by day, not a qa-wdio-fix-jobs row', () => {
-    const rows = [
-      grokFix('BCDA-10101_3', '2026-10-28', '20261028-afternoon/fix-plans/OWNER_SUMMARY.md'),
-      grokFix('BCDA-10101_5', '2026-10-28', '20261028-afternoon/fix-plans/OWNER_SUMMARY.md'),
-      grokFix('BCDA-10101_2', '2026-10-28', 'folderlevelsharing-29-20261027/OWNER_SUMMARY.md'),
-      fix('TC1', '20261028-afternoon'),
-    ]
-    const { byId } = settle([grokSess('f1', 'fix', '20261028-afternoon', '2026-10-28'), ...rows])
-    expect(byId['session-usage:grok:f1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:grok:BCDA-10101_3:2026-10-28', 'fix:grok:BCDA-10101_5:2026-10-28'] })
-  })
-
-  it('one fix row in its own folder → per-run cost', () => {
-    const { byId } = settle([grokSess('f1', 'fix', 'folderlevelsharing-29-20261027', '2026-10-27', { costUsd: 1.25 }), grokFix('BCDA-10101_2', '2026-10-27', 'folderlevelsharing-29-20261027/OWNER_SUMMARY.md')])
-    expect(byId['fix:grok:BCDA-10101_2:2026-10-27'].facts.usage).toEqual({ sessions: ['session-usage:grok:f1'], covered: true, costUsd: 1.25, tokensOnly: false })
-  })
-
-  it('a bot run inside an archive matches the archive member refs', () => {
-    const { byId } = settle([grokSess('f1', 'fix', 'x.tgz!./20261028-afternoon', '2026-10-28'), grokFix('TC9', '2026-10-28', 'x.tgz!./20261028-afternoon/IMPLEMENT_SUMMARY.md')])
-    expect(byId['session-usage:grok:f1'].facts.attribution.rowIds).toEqual(['fix:grok:TC9:2026-10-28'])
-  })
-})
-
-describe('attachUsage: Grok and local runs together', () => {
-  it('a Grok session that also stamped a local run spans two skills → shared-cross-skill', () => {
-    const s = grokSess('g1', 'review', '20261117-afternoon', '2026-11-17')
-    const both = { ...s, facts: { ...s.facts, runs: [...s.facts.runs, { skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] } }
-    const { byId } = settle([both, ptc('A', '2026-11-17', '20261117-afternoon/afternoon-review-2026-11-17-summary.json'), fix('TC1', 'A')])
-    expect(byId['session-usage:grok:g1'].facts.attribution).toMatchObject({ class: 'shared-cross-skill', rowIds: ['fix:direct:TC1:2026-11-15', 'pipeline-tc:2026-11-17:A'] })
-  })
-
-  it('a local stamp never matches pipeline rows by day', () => {
-    const { byId } = settle([sess('s1', ['qa-wdio-fix-jobs/A']), ptc('A', '2026-11-15', 'qa-wdio-fix-jobs/A/x.json')])
-    expect(byId['session-usage:claude:s1'].facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
-  })
-})
-
 describe('attachUsage: the features a session paid for (SPEC-by-function §6)', () => {
   it('come from the paid rows themselves: an author PR by its key, a run finding by its feature only', async () => {
     const { attachUsage } = await import('../../../lib/collector/settle/usage.mjs')
@@ -355,5 +271,48 @@ describe('attachUsage: the features a session paid for (SPEC-by-function §6)', 
     ]
     const session = attachUsage(rows).find((r) => r.lane === 'session-usage')
     expect(session.facts.attribution.features).toEqual(['BCIN-1140', 'BCIN-9'])
+  })
+})
+
+// ── automation-review fix rows (SPEC-verify-areview-cost §4.3, T12) ───────────
+const FIX_DIR = 'automation-review/afternoon/2026-11-22/handoff/fix/afternoon_2026-11-22_wdio-jenkins_J_TC1'
+const runSess = (sessionId, runs, { costUsd = 3 } = {}) => ({
+  id: `session-usage:claude:${sessionId}`, lane: 'session-usage', date: '2026-11-22', project: null, view: null, job: null, model: 'claude-opus-5-5',
+  facts: { runtime: 'claude', sessionId, status: 'reported', costUsd, primaryModel: 'claude-opus-5-5', runs: runs.map(([skill, runDir]) => ({ skill, runDir })) },
+  source: { kind: 'usage-claude', ref: `harness-scorecard/cache/usage/claude-${sessionId}.json`, hash: null, readAt: READ_AT },
+})
+const areviewFix = (ref = FIX_DIR) => row('fix:areview:TC1:2026-11-22', 'fix', 'areview-fix', ref, { facts: { origin: 'areview', tc: 'TC1', fixJobsRefs: [ref] } })
+
+describe('attachUsage: automation-review fix rows are paid by the sessions stamped in their fix folder (T12)', () => {
+  it('an automation-review-fix session stamped in the fix folder pays for its row alone', () => {
+    const { byId } = settle([runSess('f1', [['automation-review-fix', FIX_DIR]]), areviewFix()])
+    expect(byId['session-usage:claude:f1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:areview:TC1:2026-11-22'] })
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage).toMatchObject({ covered: true, costUsd: 3 })
+  })
+
+  it('qa-wdio-fix-jobs --case stamps in the same fix folder are the same run, not a cross-skill share', () => {
+    const { byId } = settle([runSess('f2', [['automation-review-fix', FIX_DIR], ['qa-wdio-fix-jobs', FIX_DIR]]), areviewFix()])
+    expect(byId['session-usage:claude:f2'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:areview:TC1:2026-11-22'] })
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage.costUsd).toBe(3)
+  })
+
+  it('a stamp of the review run folder above it (file stage) does not pay for the fix', () => {
+    const { byId } = settle([runSess('f3', [['automation-review-file', 'automation-review/afternoon/2026-11-22']]), areviewFix()])
+    expect(byId['session-usage:claude:f3'].facts.attribution.rowIds).toEqual([])
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage).toBeUndefined()
+  })
+
+  it('another fix folder does not pay for it', () => {
+    const { byId } = settle([runSess('f4', [['automation-review-fix', `${FIX_DIR}2`]]), areviewFix()])
+    expect(byId['session-usage:claude:f4'].facts.attribution.rowIds).toEqual([])
+  })
+})
+
+describe('one rule for which skill a fix-folder stamp belongs to', () => {
+  it('attachUsage uses runSkillOf from readers/usage/stamps.mjs, with no copy of the fix-folder rule', () => {
+    const source = readFileSync(new URL('../../../lib/collector/settle/usage.mjs', import.meta.url), 'utf8')
+    expect(source).toMatch(/import \{[^}]*\brunSkillOf\b[^}]*\} from '\.\.\/\.\.\/readers\/usage\/stamps\.mjs'/)
+    expect(source).not.toMatch(/handoff\\\/fix/)
+    expect(source).not.toMatch(/const runSkillOf\b/)
   })
 })

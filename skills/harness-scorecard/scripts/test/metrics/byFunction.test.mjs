@@ -13,8 +13,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 122 ids: 47 Stage 1 rates and counts (14 of them the automation-review families), 3 Stage 3 escape metrics, 60 per-skill cost and time ids (10 skills), 6 function totals, 5 turnarounds, 1 run duration', () => {
-    expect(CATALOG).toHaveLength(122)
+  it('has 104 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 8 function totals, 4 turnarounds, 1 run duration', () => {
+    expect(CATALOG).toHaveLength(104)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -26,7 +26,7 @@ describe('catalog', () => {
       fn.metrics.forEach((id) => expect(ids.has(id)).toBe(true))
       fn.skills.forEach((key) => expect(ids.has(`cost.per-success:${key}`)).toBe(true))
     })
-    expect(FUNCTIONS.map((f) => f.id)).toEqual(['automation-review', 'rtt-verify', 'new-feature-test'])
+    expect(FUNCTIONS.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test'])
   })
 
   it('New feature test shows the escape metrics (SPEC-stage-3 §2)', () => {
@@ -92,11 +92,11 @@ describe('time.active-per-*:<skill> (reported active time, as the cost ratios)',
 
 describe('cost.total:<function> and time.active-total:<function>', () => {
   const runAuthor = timed(sessionRow('s1', [], { cls: 'shared-cross-skill', costUsd: 4, runs: [{ skill: 'qa-test-run', runDir: 'r' }, { skill: 'qa-wdio-author', runDir: 'a' }] }), 1000)
-  const fixPlan = timed(sessionRow('s2', [], { cls: 'shared-cross-skill', costUsd: 6.2, runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'f' }, { skill: 'qa-test-plan', runDir: 'p' }] }), 2000)
-  const fixOnly = timed(sessionRow('s3', [], { costUsd: 2, runs: run1('qa-wdio-fix-jobs', 'g') }), null)
+  const reviewPlan = timed(sessionRow('s2', [], { cls: 'shared-cross-skill', costUsd: 6.2, runs: [{ skill: 'automation-review', runDir: 'f' }, { skill: 'qa-test-plan', runDir: 'p' }] }), 2000)
+  const reviewOnly = timed(sessionRow('s3', [], { costUsd: 2, runs: run1('automation-review', 'g') }), null)
   const unreported = timed(sessionRow('s4', [], { status: 'not-covered', runs: run1('qa-test-plan', 'q') }), null)
   const old = timed(sessionRow('s5', [], { costUsd: 9, date: '2026-11-15', runs: run1('qa-test-plan', 'o') }), 5)
-  const rows = [runAuthor, fixPlan, fixOnly, unreported, old]
+  const rows = [runAuthor, reviewPlan, reviewOnly, unreported, old]
 
   it('a session of two skills of one function counts for that function (owner 2026-11-16)', () => {
     expect(run('cost.total:new-feature-test', rows)).toMatchObject({ kind: 'total', value: 4, k: 1, n: 2, state: 'partial', reasons: ['COST_COVERAGE:1/2'] })
@@ -120,19 +120,19 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 1, n: 2, reasons: ['TIME_COVERAGE:1/2'] })
   })
 
-  // T22: the automation-review function counts the automation-review skills beside the Grok bots.
-  it('automation-review lists areview and areviewhand after the Grok review and hand bots', () => {
-    expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toEqual(['review', 'hand', 'areview', 'areviewhand', 'fix', 'fixdirect'])
+  // SPEC-verify-areview-cost §4.2 (D3): review metrics only; the Grok bots and the fixes leave the tab.
+  it('automation-review counts the automation-review skills only, its file stage included', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toEqual(['areview', 'areviewhand', 'areviewfile'])
   })
 
-  it('automation-review shows the run wall time after the Grok turnarounds (the headline turnaround stays first)', () => {
-    expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
+  it('automation-review shows the hand-verdict turnaround, then the run wall time', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
   })
 
-  it('a session that ran both automation-review stages (or one with a Grok bot) counts for cost.total:automation-review', () => {
+  it('a session that ran both automation-review stages counts for cost.total:automation-review; one that also fixed is shared', () => {
     const both = timed(sessionRow('s7', [], { cls: 'shared-cross-skill', costUsd: 3, runs: [{ skill: 'automation-review', runDir: 'a' }, { skill: 'automation-review-hand', runDir: 'a' }] }), 500)
     const mixed = timed(sessionRow('s8', [], { cls: 'shared-cross-skill', costUsd: 1.5, runs: [{ skill: 'automation-review', runDir: 'b' }, { skill: 'qa-wdio-fix-jobs', runDir: 'g' }] }), 700)
-    expect(run('cost.total:automation-review', [...rows, both, mixed])).toMatchObject({ value: 6.5, n: 3, sharedAcross: { sessions: 1, costUsd: 6.2 } })
+    expect(run('cost.total:automation-review', [...rows, both, mixed])).toMatchObject({ value: 5, n: 2, sharedAcross: { sessions: 2, costUsd: 7.7 } })
     expect(run('time.active-total:automation-review', [both])).toMatchObject({ value: 500, n: 1, state: 'ok' })
   })
 
@@ -148,21 +148,10 @@ describe('turnaround.* (median days with p75 and n; both dates recorded)', () =>
     expect(quantile([], 0.5)).toBe(null)
   })
 
-  it('hand verdict: review day → hand report day, summary TCs only', () => {
-    const rows = [
-      row('pipeline-tc', 'a', '2026-11-01', { tc: 'T1', triage: 'possible-prod', hand: 'product', handAt: '2026-11-02', inSummary: true }),
-      row('pipeline-tc', 'b', '2026-11-01', { tc: 'T2', triage: 'possible-prod', hand: 'hand-pass', handAt: '2026-11-04', inSummary: true }),
-      row('pipeline-tc', 'c', '2026-11-05', { tc: 'T3', triage: 'unknown', hand: 'fallback', handAt: '2026-11-05', inSummary: false }),
-      row('pipeline-tc', 'd', '2026-11-01', { tc: 'T4', triage: 'script', hand: null, inSummary: true }),
-    ]
-    expect(run('turnaround.hand-verdict', rows)).toMatchObject({ kind: 'duration', median: 2, p75: 2.5, n: 2, value: 2, tooFew: true })
-  })
-
-  it('fix merge: first attempt → merge day, per origin', () => {
+  it('fix merge: first attempt → merge day, both fix origins (the Grok Fix Bot turnaround is removed)', () => {
     const merged = (tc, origin, attempts, mergedAt) => ({ ...fixRow(tc, { origin }), facts: { ...fixRow(tc, { origin }).facts, attempts, mergedAt } })
-    const rows = [merged('T1', 'direct', ['2026-11-01', '2026-11-03'], '2026-11-04'), merged('T2', 'grok', ['2026-11-02'], '2026-11-02'), merged('T3', 'direct', [], null)]
-    expect(run('turnaround.fix-merge:fixdirect', rows)).toMatchObject({ median: 3, n: 1 })
-    expect(run('turnaround.fix-merge:fix', rows)).toMatchObject({ median: 0, n: 1 })
+    const rows = [merged('T1', 'direct', ['2026-11-01', '2026-11-03'], '2026-11-04'), merged('T2', 'grok', ['2026-11-02'], '2026-11-02'), merged('T3', 'direct', [], null), merged('T4', 'areview', ['2026-11-01'], '2026-11-06')]
+    expect(run('turnaround.fix-merge', rows)).toMatchObject({ median: 4, n: 2 })
   })
 
   it('verify: defect resolved → verify label, joined by key', () => {

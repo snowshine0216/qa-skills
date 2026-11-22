@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -38,7 +38,28 @@ describe('cache files', () => {
     expect(loadReading(dir, 'claude', SID)).toEqual({ ...stored, warnings: [], activeMs: null, timeSkipReason: 'TIME_NOT_CACHED' })
   })
 
+  it('keeps the partial-report flag of a resumed session (cost-state covers its last process only)', () => {
+    const partial = { reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' }
+    const stored = { ...reading('reported'), tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, costSource: 'reported', warnings: [], activeMs: 1, timeSkipReason: null, ...partial }
+    writeFileSync(cacheFile(dir, 'claude', SID), JSON.stringify(stored))
+    expect(loadReading(dir, 'claude', SID)).toEqual(stored)
+  })
+
+  it('round-trips a priced reading with its rate date and the partial report it replaced', () => {
+    const partial = { reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' }
+    const priced = {
+      ...reading('priced'), costUsd: 35.35, costSource: 'priced', costSkipReason: null, tokens: { input: 1, output: 2, cacheRead: 3, cacheCreation: 4 }, models: [], primaryModel: null,
+      records: 1, skipped: 0, warnings: [], activeMs: 1, timeSkipReason: null, ...partial, rateAsOf: '2026-11-22', reportedPartialUsd: 7.96,
+    }
+    saveReading(dir, priced)
+    expect(loadReading(dir, 'claude', SID)).toEqual(priced)
+  })
+
   it.each([
+    ['free text as a rate date', { status: 'priced', costSource: 'priced', rateAsOf: 'my notes' }],
+    ['a non-number partial report USD', { status: 'priced', costSource: 'priced', rateAsOf: '2026-11-22', reportedPartialUsd: '7' }],
+    ['a priced cost source on a reported reading', { costSource: 'priced' }],
+    ['free text as a partial-report time', { reportedPartial: true, reportedFrom: 'my notes', firstUsageAt: '2026-11-21T02:16:00.000Z' }],
     ['another session id', { sessionId: 'other' }],
     ['another runtime', { runtime: 'codex' }],
     ['an unknown status', { status: 'great' }],
@@ -135,6 +156,24 @@ describe('readClaudeSession', () => {
     expect(await run('T2')).toMatchObject({ from: 'log', reading: { status: 'not-covered', costSkipReason: 'COST_NOT_MONOTONIC', costUsd: null, tokens: null } })
     writeLog([cost(9)])
     expect(await run('T3')).toMatchObject({ from: 'cache', reading: { costSkipReason: 'COST_NOT_MONOTONIC' } })
+  })
+
+  it('a symlinked transcript reads not-covered TRANSCRIPT_SYMLINK; a cached reading outranks it', async () => {
+    mkdirSync(join(projectsRoot, '-Users-a-proj'), { recursive: true })
+    writeFileSync(join(root, 'real.jsonl'), cost(4.5))
+    symlinkSync(join(root, 'real.jsonl'), join(projectsRoot, '-Users-a-proj', `${SID}.jsonl`))
+    expect(await run('T1')).toMatchObject({ from: 'log', reading: { status: 'not-covered', costUsd: null, costSkipReason: 'TRANSCRIPT_SYMLINK', timeSkipReason: 'TRANSCRIPT_SYMLINK' } })
+    saveReading(cacheDir, { ...reading('reported'), costUsd: 2, costSource: 'reported', tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, warnings: [], activeMs: 1, timeSkipReason: null })
+    expect(await run('T2')).toMatchObject({ from: 'cache', reading: { status: 'reported', costUsd: 2 } })
+  })
+
+  it('re-reads a COST_NOT_MONOTONIC cached before the later-process rule: a drop at a later process start is a partial report', async () => {
+    const verdict = { runtime: 'claude', sessionId: SID, status: 'not-covered', costUsd: null, costSource: null, costSkipReason: 'COST_NOT_MONOTONIC', tokens: null, models: [], primaryModel: null, records: 2, skipped: 0, warnings: [], activeMs: null, timeSkipReason: 'COST_NOT_MONOTONIC', readAt: 'T0' }
+    saveReading(cacheDir, verdict)
+    writeLog([cost(5, ',"startTime":"2026-11-21T02:16:00.000Z"'), cost(1, ',"startTime":"2026-11-21T05:20:00.000Z"')])
+    const out = await run('T1')
+    expect(out).toMatchObject({ from: 'log', reading: { status: 'reported', costUsd: 1, reportedPartial: true, reportedFrom: '2026-11-21T05:20:00.000Z' } })
+    expect(loadReading(cacheDir, 'claude', SID)).toMatchObject({ status: 'reported', reportedPartial: true })
   })
 
   it('returns none when there is neither a log nor a cache, and writes nothing', async () => {

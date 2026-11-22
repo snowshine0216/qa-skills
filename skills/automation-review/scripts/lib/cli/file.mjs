@@ -11,7 +11,9 @@
 //   result naming what to check, no Jira call (security L10). Then the jira-linked outcome (settles the
 //   case, value.jira = the key, approval = the approvedAt acted on), handoff/jira/<slug>.result.json
 //   { status: filed | linked | failed, reason?, at } (a failure: the result file only, no outcome), and the
-//   report re-rendered in place (state kept; run.json never written).
+//   report re-rendered in place (state kept; run.json never written). The attempt of an approved case is
+//   stamped automation-review-file in the run folder (start before, end after, also on failure;
+//   SPEC-verify-areview-cost D5); a stamp failure is a `warnings` entry on the line, never a changed exit code.
 // Exit 0 filed / linked · 1 refused, FILE_FAILED (validation), UNSETTLED_ATTEMPT or RENDER_FAILED · 2 JIRA_FAILED or LOCK_HELD.
 import { dirname, join } from 'node:path'
 import { parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
@@ -26,10 +28,12 @@ import { readPending, unsettledAttempt, unsettledReason, writePending } from '..
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
+import { FILE_SKILL } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
+import { stampAround, withWarnings } from '../runstate/stamps.mjs'
 import { indicatedCase, sessionCaseError } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
 import { reRenderInPlace } from './approveWrite.mjs'
@@ -87,12 +91,8 @@ const recordStatus = async (ctx, run, args, extra = { exitCode: 0 }) => {
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
 }
 
-/** Under the profile lock: gate, attempt, outcome, result file, re-render. */
-export const fileLocked = (ctx, args) => async () => {
-  const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
-  const gated = await gatedCase(ctx, run, args.case)
-  if (gated.error) return gated.error
-  if (args.status) return recordStatus(ctx, run, args)
+// The approved case's attempt: pending marker check, Jira, outcome, result file, re-render.
+const attemptCase = async (ctx, run, gated, args) => {
   const pending = await readPending(ctx.runDir, args.case)
   if (unsettledAttempt({ marker: pending, approval: gated.approval, result: await readResult(ctx.runDir, 'jira', args.case) })) {
     const reason = unsettledReason(pending, { project: jiraFieldsOf(ctx.profile).project, tcId: gated.kase.tcId })
@@ -114,6 +114,16 @@ export const fileLocked = (ctx, args) => async () => {
   return rendered.error ? { ...body, ...rendered.error, exitCode: 1, status: body.status } : { ...body, render: rendered.render }
 }
 
+/** Under the profile lock: gate, then the attempt between automation-review-file stamps (a refusal is not stamped). */
+export const fileLocked = (ctx, args) => async () => {
+  const run = (await readJsonOrNull(join(ctx.runDir, 'run.json'))) ?? ctx.run
+  const gated = await gatedCase(ctx, run, args.case)
+  if (gated.error) return gated.error
+  if (args.status) return recordStatus(ctx, run, args)
+  const stamped = await stampAround(ctx.stampIo, ctx.runDir, FILE_SKILL, () => attemptCase(ctx, run, gated, args))
+  return withWarnings(stamped.value, stamped.warnings)
+}
+
 export const fileCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseFileArgs(argv)
@@ -130,7 +140,7 @@ export const fileCommand = async (argv, deps = {}) => {
   if (!jiraConfigured(loaded.profile)) return { ...at, ...refused('JIRA_NOT_CONFIGURED', `profile ${run.profile}: handoff.jira needs project and issueType before anything is filed`) }
   const ctx = {
     runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: opened.dataRoot,
-    qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, jira: (d.makeJiraIo ?? ((env) => createJiraIo({ env })))(d.env),
+    qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, stampIo: d.stampIo, jira: (d.makeJiraIo ?? ((env) => createJiraIo({ env })))(d.env),
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, fileLocked(ctx, parsed.args))
   if (locked.held) return { exitCode: 2, ...at, error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run`, holder: locked.holder }

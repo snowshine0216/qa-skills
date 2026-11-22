@@ -6,16 +6,15 @@ import { errorText, isNumeric, partialTitle, ratioFacts, unavailableText, valueT
 
 // Mirrors scripts/lib/metrics/costSkills.mjs (a test keeps them equal); labels match the scorecard rows.
 export const COST_SKILLS = Object.freeze([
-  { key: 'fix', label: 'Grok Fix Bot', success: 'fix.success' },
-  { key: 'fixdirect', label: 'qa-wdio-fix-jobs', success: 'fixdirect.success' },
+  { key: 'fixareview', label: 'automation-review fix', success: 'fix.success' },
+  { key: 'fixdirect', label: 'qa-wdio-fix-jobs', success: 'fix.success' },
   { key: 'plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', label: 'qa-test-run', success: 'run.detection.precision' },
-  { key: 'review', label: 'Grok Review Bot', success: 'review.coverage' },
-  { key: 'hand', label: 'Grok Test Bot', success: 'hand.conclusive' },
   { key: 'verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
   { key: 'areview', label: 'automation-review', success: 'areview.coverage' },
   { key: 'areviewhand', label: 'automation-review hand check', success: 'areviewhand.conclusive' },
+  { key: 'areviewfile', label: 'automation-review file', success: null },
 ].map(Object.freeze));
 export const COST_SKILL_KEYS = COST_SKILLS.map((s) => s.key);
 export const SUCCESS_METRIC = Object.freeze(Object.fromEntries(COST_SKILLS.map((s) => [s.key, s.success])));

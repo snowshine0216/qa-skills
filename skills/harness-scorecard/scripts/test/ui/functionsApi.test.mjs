@@ -5,10 +5,10 @@ import { apiResponse } from '../../lib/ui/api.mjs'
 const AS_OF = '2026-11-30'
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
-const receipts = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 
-const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
 const rows = [
   tc('BCIN-9416_12', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', { triage: 'possible-prod', hand: 'product', handAt: '2026-11-11' }),
   tc('TC85100_3', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', {}),
@@ -30,14 +30,17 @@ describe('/api/functions', () => {
   const { status, body } = get('/api/functions')
   const fn = (id) => body.functions.find((f) => f.id === id)
 
-  it('returns the three functions with their own metrics, skills, totals and turnaround', () => {
+  it('returns the four functions with their own metrics, skills, totals and turnaround', () => {
     expect(status).toBe(200)
-    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'rtt-verify', 'new-feature-test'])
+    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test'])
     expect(fn('rtt-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.coverage'])
     expect(fn('rtt-verify').skills.map((s) => s.key)).toEqual(['verify'])
     expect(Object.keys(fn('rtt-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')
-    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
+    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
+    // Review metrics only (SPEC-verify-areview-cost D3): the automation-review skills, no fix and no Grok metric.
+    expect(fn('automation-review').skills.map((s) => s.key)).toEqual(['areview', 'areviewhand', 'areviewfile'])
+    expect(fn('automation-review').metrics.map((m) => m.metricId).filter((id) => !id.startsWith('areview') && !id.startsWith('defect.'))).toEqual([])
   })
 
   // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
@@ -47,6 +50,42 @@ describe('/api/functions', () => {
     const rtt = fns.find((f) => f.id === 'rtt-verify')
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
     expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
+  })
+  // SPEC-verify-areview-cost §4.1: RTT verify carries its cost by step; New feature test does not.
+  it('RTT verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
+    const runDir = 'defect-verify/BCIN-2/r1'
+    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const nothing = { tokens: null, usd: null }
+    const runCost = row('run-cost', `claude:s1:${runDir}`, '2026-11-18', {
+      skill: 'defect-verify', runDir, sessionId: 's1', window: { start: '2026-11-18T01:00:00Z', end: null }, stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED',
+      steps: [], totals: null, sharedWith: [], session: { pricedTotal: nothing, restOfSession: nothing, shared: { ...nothing, runs: [] }, notRecorded: { ...nothing, runs: [runDir] }, rateAsOf: '2026-08-26' },
+    })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session, runCost], receipts }, AS_OF).body.functions
+    const { costSteps } = fns.find((f) => f.id === 'rtt-verify')
+    expect(costSteps.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 2 })])
+    expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
+    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
+    expect(fns.find((f) => f.id === 'new-feature-test').costSteps).toBeUndefined()
+  })
+  // SPEC-verify-areview-cost §4.4: Automation review carries its cost by stage (analyze · hand check · file).
+  it('Automation review carries costSteps grouped into stages, each run with its stage', () => {
+    const runDir = 'automation-review/20261121T0100Z-lib'
+    const session = row('session-usage', 'claude:a1', '2026-11-21', { runtime: 'claude', sessionId: 'a1', status: 'reported', costUsd: 3, activeMs: 60000, runs: [{ skill: 'automation-review', runDir }, { skill: 'automation-review-hand', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const zero = { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: 0 }
+    const summary = { transcriptFound: true, pricedTotal: { ...zero, usd: 3 }, restOfSession: zero, shared: { ...zero, runs: [] }, notRecorded: { ...zero, runs: [] }, rateAsOf: '2026-11-22' }
+    const step = (name, usd) => ({ name, status: 'ok', wallMs: 1000, gateWaitMs: 0, tokens: { input: 1, output: 0, cacheRead: 0, cacheCreation: 0 }, usd, usdSource: 'priced', shared: false })
+    const runCost = (skill, runKey, steps) => row('run-cost', `claude:a1:${runKey}`, '2026-11-21', {
+      skill, runDir, runKey, sessionId: 'a1', window: { start: '2026-11-21T01:00:00Z', end: null }, stepsFrom: 'trace', steps, sharedWith: [], session: summary,
+      totals: { wallMs: 1000 * steps.length, gateWaitMs: 0, tokens: { input: steps.length, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: steps.reduce((a, x) => a + x.usd, 0), usdSource: 'priced', unpricedModels: [] },
+    })
+    const extra = [session, runCost('automation-review', runDir, [step('gather', 0.5), step('judge', 1)]), runCost('automation-review-hand', `${runDir}#hand`, [step('hand', 1.5)])]
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, ...extra], receipts }, AS_OF).body.functions
+    const { costSteps } = fns.find((f) => f.id === 'automation-review')
+    expect(costSteps.steps.map((s) => [s.kind, s.name])).toEqual([['stage', 'analyze'], ['step', 'gather'], ['step', 'judge'], ['stage', 'hand check'], ['step', 'hand']])
+    expect(costSteps.runs.map((r) => [r.stage, r.runKey]).sort()).toEqual([['analyze', runDir], ['hand check', `${runDir}#hand`]])
+    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['a1', 3, true]])
+    expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ value: 3, n: 1 })
+    expect(fns.find((f) => f.id === 'rtt-verify').costSteps.steps).toEqual([])
   })
   it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')
@@ -63,7 +102,7 @@ describe('/api/pipelines (pipeline → job → TC)', () => {
     ])
     expect(body.total).toBe(3)
     const job = body.pipelines[0].jobs[0]
-    expect(job.metrics['hand.conclusive']).toMatchObject({ k: 1, n: 1 })
+    expect(job.metrics['areviewhand.conclusive']).toMatchObject({ k: 1, n: 1 })
     expect(job.tcs.map((t) => t.tc).sort()).toEqual(['BCIN-9416_12', 'TC85100_3'])
   })
 })
@@ -131,17 +170,17 @@ describe('/api/features (New feature test → by feature)', () => {
 describe('review fixes (Checkpoint C)', () => {
   it('the drill levels add up to the tab metric, not just in TC counts', () => {
     const drill = get('/api/pipelines').body
-    const total = get('/api/results').body.results.find((r) => r.metricId === 'review.coverage')
-    expect(drill.pipelines.reduce((sum, p) => sum + p.metrics['review.coverage'].n, 0)).toBe(total.n)
+    const total = get('/api/results').body.results.find((r) => r.metricId === 'areview.coverage')
+    expect(drill.pipelines.reduce((sum, p) => sum + p.metrics['areview.coverage'].n, 0)).toBe(total.n)
     expect(drill.total).toBe(total.n + total.pending)
   })
 
   it('a violated invariant shows as an error on the function tabs too, never a silent number', () => {
-    const broken = row('fix', 'direct:T9_01:2026-11-10', '2026-11-10', { tc: 'T9_01', origin: 'direct', outcome: 'green', step: 'pr', bounced: false })
-    const body = apiResponse('/api/functions', new URLSearchParams(), { rows: [...rows, broken], receipts }, AS_OF).body
-    expect(body.violations.map((v) => v.name)).toContain('fix-funnel-consistency')
-    const tile = body.functions.find((f) => f.id === 'automation-review').metrics.find((m) => m.metricId === 'fixdirect.success')
-    expect(tile).toMatchObject({ state: 'error', reason: 'INVARIANT:fix-funnel-consistency', value: null })
+    const short = receipts.map((r) => (r.sourceId === 'jira' ? { ...r, itemsRead: 19, itemsExpected: 20 } : r))
+    const body = apiResponse('/api/functions', new URLSearchParams(), { rows, receipts: short }, AS_OF).body
+    expect(body.violations.map((v) => v.name)).toContain('receipt-count-parity')
+    const tile = body.functions.find((f) => f.id === 'automation-review').metrics.find((m) => m.metricId === 'defect.precision')
+    expect(tile).toMatchObject({ state: 'error', reason: 'INVARIANT:receipt-count-parity', value: null })
   })
 })
 

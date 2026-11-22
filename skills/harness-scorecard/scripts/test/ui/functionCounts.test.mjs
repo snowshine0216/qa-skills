@@ -2,14 +2,17 @@
 // over an in-memory ledger.
 import { describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
+import { settle } from '../../lib/collector/settle/index.mjs'
 
 const AS_OF = '2026-11-30'
 const source = (ref = 't', kind = 't') => ({ kind, ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
-const receipts = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 
-const tc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+const tc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+// A Grok-era row (no origin): automation-review counts never read it.
+const grokTc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: 'product', inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
 const defect = (key, date, labels, regression, extra = {}) => row('defect', key, date, { labels, regression, workflow: 'other', workflowBasis: null, status: 'To Do', resolution: null, created: `${date}T01:00:00.000-0400`, tcIds: [], featureKeys: [], ...extra })
 const fix = (id, date, origin, prs) => row('fix', id, date, { origin, tc: id, step: prs.length ? 'merged' : 'plan', outcome: 'green', pr: prs[0] ?? null, prs })
 const verify = (key, date, label) => row('verify', key, date, { label, labelAt: `${date}T02:00:00.000Z`, labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] })
@@ -22,6 +25,7 @@ const rows = [
   tc('B_01', '2026-11-10', 'AF_A', '20261110-afternoon/s.json'),
   tc('B_02', '2026-11-11', 'AF_A', '20261111-afternoon/s.json', { hand: 'fallback' }),
   tc('C_01', '2026-11-11', 'AF_A', 'review-html/x.html', { inSummary: false, hand: 'product' }),
+  grokTc('G_01', '2026-11-12', 'AF_G', '20261112-afternoon/s.json'),
   fix('F1', '2026-11-10', 'grok', ['r#1']), fix('F2', '2026-11-11', 'direct', ['r#2', 'r#3']), fix('F3', '2026-11-11', 'direct', ['r#2']), fix('F4', '2026-11-11', 'direct', []),
   defect('BCIN-1', '2026-11-10', ['ai-discovered'], 'yes', { workflow: 'pipeline', workflowBasis: 'regression-field' }),
   defect('BCIN-2', '2026-11-11', ['ai-discovered', 'ai-filed'], 'yes', { workflow: 'pipeline', workflowBasis: 'ticket-tc', tcIds: ['A_01'], status: 'Done', resolution: 'Done' }),
@@ -39,15 +43,14 @@ const get = (path, query = '') => apiResponse(path, new URLSearchParams(query), 
 const countsOf = (id, query) => Object.fromEntries(get('/api/functions', query).body.functions.find((f) => f.id === id).counts.map((c) => [c.id, c]))
 
 describe('headline counts per function (/api/functions → counts)', () => {
-  it('Automation review: pipeline runs reviewed, AI regression defects, hand repros, automation PRs', () => {
+  it('Automation review: pipeline runs reviewed, AI regression defects and hand repros, from automation-review rows only', () => {
     const counts = countsOf('automation-review')
-    // a pipeline run = one daily report of one pipeline (date × family), from summary TCs only
+    expect(Object.keys(counts)).toEqual(['pipelines-reviewed', 'regression-defects', 'hand-repros'])
+    // a pipeline run = one daily report of one pipeline (date × family), from summary TCs only; the Grok-era row is not one
     expect(counts['pipelines-reviewed']).toMatchObject({ value: 3, parts: { jobs: 3, failedTcs: 4 } })
     // ai-discovered and Regression = Yes; ai-filed alone or no AI label is not counted
     expect(counts['regression-defects']).toMatchObject({ value: 2 })
     expect(counts['hand-repros']).toMatchObject({ value: 4 })
-    // distinct PRs, by who opened them
-    expect(counts['automation-prs']).toMatchObject({ value: 3, parts: { grok: 1, direct: 2 } })
   })
 
   it('RTT verify: verified pass, verified failed and verified block', () => {
@@ -85,6 +88,21 @@ describe('headline counts per function (/api/functions → counts)', () => {
   it('counts follow the span', () => {
     expect(countsOf('automation-review', 'from=2026-11-11')['pipelines-reviewed'].value).toBe(1)
     expect(countsOf('new-feature-test', 'to=2026-11-05')['features-tested'].value).toBe(1)
+  })
+})
+
+describe('a Grok-era AI-filed defect (Jira row only) after the Grok source is gone (SPEC-verify-areview-cost §4.2)', () => {
+  const jiraOnly = { ...defect('BCIN-90', '2026-11-05', ['ai-filed'], 'yes'), source: source('jira:BCIN-90', 'jira-search') }
+  const settled = settle({ rows: [jiraOnly], asOf: AS_OF })
+  const fnMetric = (id) => apiResponse('/api/functions', new URLSearchParams(), { rows: settled, receipts }, AS_OF)
+    .body.functions.find((f) => f.id === 'automation-review').metrics.find((r) => r.metricId === id)
+
+  it('is still placed on the pipeline by its Regression field', () => {
+    expect(settled[0].facts).toMatchObject({ workflow: 'pipeline', workflowBasis: 'regression-field' })
+  })
+
+  it('is still counted by defect.count on the Automation review tab', () => {
+    expect(fnMetric('defect.count')).toMatchObject({ count: 1 })
   })
 })
 

@@ -202,3 +202,26 @@ describe('linkAuthorPrs join rules', () => {
     expect(linkAuthorPrs([other], prMap(), READ_AT)).toEqual([other])
   })
 })
+
+// T15: fixPrs.mjs runs first; a PR a fix row claimed (recorded or matched on GitHub) is that fix's,
+// so neither the run search (rule 2) nor the no-run rule (rule 3) takes it.
+describe('linkAuthorPrs skips PRs a fix row already claimed', () => {
+  const searching = (facts = {}) => run('BCIN-9', 'r1', '2026-10-04', { repo: WD, authorStage: 'completed', ...facts })
+  const fixRow = (pr, prSource) => ({ id: `fix:direct:TC1:${pr}`, lane: 'fix', date: '2026-10-04', project: 'BCIN', view: null, job: null, model: null, source, facts: { origin: 'direct', tc: 'TC1', pr, prs: [pr], prSource } })
+  const authorIds = (rows, prs) => linkAuthorPrs(rows, prMap(...prs), READ_AT).filter((r) => r.lane === 'author-pr').map((r) => [r.id, r.facts.prJoinedBy ?? null]).sort()
+
+  it('the run search passes over a PR a fix matched on GitHub and takes the next candidate', () => {
+    const prs = [pr(10, '2026-10-05', { keys: ['BCIN-9'] }), pr(11, '2026-10-06', { keys: ['BCIN-9'] })]
+    expect(authorIds([searching(), fixRow(`${WD}#10`, 'github-match')], prs)).toEqual([[`author-pr:${WD}#11`, 'key']])
+  })
+
+  it('the no-run rule passes over a PR a fix recorded', () => {
+    const prs = [pr(20, '2026-10-21', { keys: ['BCIN-9'] }), pr(21, '2026-10-22', { keys: ['BCIN-9'] })]
+    expect(authorIds([plan('BCIN-9'), fixRow(`${WD}#20`, 'recorded')], prs)).toEqual([[`author-pr:${WD}#21`, 'feature-key']])
+  })
+
+  it('a fix row PR without prSource recorded / github-match claims nothing', () => {
+    const prs = [pr(30, '2026-10-05', { keys: ['BCIN-9'] })]
+    expect(authorIds([searching(), fixRow(`${WD}#30`, null)], prs)).toEqual([[`author-pr:${WD}#30`, 'key']])
+  })
+})

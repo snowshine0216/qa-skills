@@ -33,3 +33,16 @@ td.cost-col { min-width: 6.5rem; max-width: 9rem; }
   .models th, .models td { padding: 6px; }
   .models thead th { white-space: normal; }
 }
+
+/* Cost by step and the per-run cost panel (SPEC-verify-areview-cost §4.1). */
+.chip-priced { color: var(--accent-ink); border-color: var(--accent); cursor: help; }
+.table-scroll .cost-steps-table { min-width: 40rem; }
+.table-scroll .cost-runs-table { min-width: 60rem; }
+.cost-runs-table th[scope="row"] { white-space: normal; max-width: 24rem; }
+.cost-runs-table th[scope="row"] .mono { overflow-wrap: anywhere; }
+.table-scroll .run-cost-steps { min-width: 30rem; }
+.run-cost-total th, .run-cost-total td { font-weight: 600; color: var(--ink); }
+.run-cost-recon .run-cost-sum { font-weight: 600; }
+/* Cost by stage (SPEC-verify-areview-cost §4.4): a stage subtotal row, then its own step rows. */
+.cost-steps-table .stage-row th, .cost-steps-table .stage-row td { font-weight: 600; color: var(--ink); border-top: 2px solid var(--line); }
+.cost-steps-table .stage-step th[scope="row"] { padding-left: var(--s4); font-weight: 400; }

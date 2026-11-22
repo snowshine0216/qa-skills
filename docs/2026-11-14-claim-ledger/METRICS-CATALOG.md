@@ -34,11 +34,10 @@ below, or a reason it's empty.
 
 | Skill | Success | Precision | Recall |
 |---|---|---|---|
-| Grok Review Bot (triage) | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
-| Grok Test Bot (hand repro) | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
+| Grok Review Bot (triage) *(removed 2026-11-22, replaced by the automation-review row: `areview.coverage`, `areview.prod-precision`, `areview.prod-recall-observed` (SPEC-verify-areview-cost D6))* | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
+| Grok Test Bot (hand repro) *(removed 2026-11-22, replaced by the hand-check row: `areviewhand.*` (SPEC-verify-areview-cost D6))* | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
 | Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | — covered by New feature test and Automation review recall (SPEC-stage-3 decision 2; `defect.recall` removed 2026-11-17) |
-| Grok Fix Bot | `fix.success` | `fix.precision` | — (success already covers it) |
-| qa-wdio-fix-jobs (direct) | `fixdirect.success` | `fixdirect.precision` | — |
+| Automation fix: automation-review fix folders and direct qa-wdio-fix-jobs runs (the Grok Fix Bot removed 2026-11-22; `fixdirect.*` retired, SPEC-verify-areview-cost D8) | `fix.success` | `fix.precision` | — (success already covers it) |
 | qa-test-plan | `plan.approved` | `plan.coverage` precision (generated ÷ generated + noise) | `plan.coverage` recall (generated ÷ expected) |
 | qa-test-run | — | `run.detection` precision (found ÷ reported) | `run.detection` observed recall (found ÷ expected defects) |
 | qa-wdio-author | `author.merged` | `author.first-ci-green` | `author.contract-coverage` |
@@ -49,7 +48,9 @@ Stage 2 adds cost columns to each of these skills except defect filing and fix-c
 `<metric>:<skill>` (§3 "Cost per success").
 
 Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guardrail for the Review Bot → Test Bot
-hand-off: `review.unchecked-prod` (owner 2026-11-15).
+hand-off: `review.unchecked-prod` (owner 2026-11-15). The Grok rows and guardrails were removed 2026-11-22: the guardrails
+are `areview.unchecked-prod`, `areview.misclassified`, `areview.fallback`, `fix.false-fix`, `fix.unauthorized`
+(SPEC-verify-areview-cost D6, D8).
 
 "Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
 recall. It is labelled that way. Stage 3 (SPEC-stage-3, 2026-11-17) grades New feature test
@@ -63,15 +64,15 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
-| `review.coverage` | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
-| `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15), or, beside it with the same strength, a `test-changed-only` clearance on the call observed on or after it (automation-review `outcomes.jsonl`; a false prod call; SPEC-scorecard-areview §2, owner 2026-11-18) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports; clearances when the `areview` source was collected |
-| `review.unchecked-prod` | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence, settling clearance or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
-| `review.prod-recall-observed` | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
-| `misclassified` | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
-| `hand.conclusive` | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
-| `hand.product-precision` | When the hand repro says product, does Jira agree? | TC | product verdicts whose defect is settled | defect confirmed real | defect open | hand reports, Jira |
-| `hand.product-recall-observed` | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
-| `fallback` | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
+| `review.coverage` *(removed 2026-11-22, replaced by `areview.coverage` (SPEC-verify-areview-cost D6))* | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
+| `review.prod-precision` *(removed 2026-11-22, replaced by `areview.prod-precision` (SPEC-verify-areview-cost D6))* | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15), or, beside it with the same strength, a `test-changed-only` clearance on the call observed on or after it (automation-review `outcomes.jsonl`; a false prod call; SPEC-scorecard-areview §2, owner 2026-11-18) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports; clearances when the `areview` source was collected |
+| `review.unchecked-prod` *(removed 2026-11-22, replaced by `areview.unchecked-prod` (SPEC-verify-areview-cost D6))* | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence, settling clearance or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
+| `review.prod-recall-observed` *(removed 2026-11-22, replaced by `areview.prod-recall-observed` (SPEC-verify-areview-cost D6))* | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
+| `misclassified` *(removed 2026-11-22, replaced by `areview.misclassified` (SPEC-verify-areview-cost D6))* | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
+| `hand.conclusive` *(removed 2026-11-22, replaced by `areviewhand.conclusive` (SPEC-verify-areview-cost D6))* | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
+| `hand.product-precision` *(removed 2026-11-22, replaced by `areviewhand.product-precision` (SPEC-verify-areview-cost D6))* | When the hand repro says product, does Jira agree? | TC | product verdicts whose defect is settled | defect confirmed real | defect open | hand reports, Jira |
+| `hand.product-recall-observed` *(removed 2026-11-22, replaced by `areviewhand.product-recall-observed` (SPEC-verify-areview-cost D6))* | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
+| `fallback` *(removed 2026-11-22, replaced by `areview.fallback` (SPEC-verify-areview-cost D6))* | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
 
 **automation-review families by origin** ([SPEC-scorecard-areview](../2026-11-18-automation-review/SPEC-scorecard-areview.md)
 §3, approved 2026-11-18). The rows above score Grok rows (a pipeline row without `facts.origin` is
@@ -85,6 +86,17 @@ Grok). `areview.coverage`, `areview.prod-precision`, `areview.unchecked-prod`,
 so a hand verdict settles calls of its own origin (an automation-review hand verdict, own or inherited
 from the sibling representative, settles like a Test Bot verdict, 7-day match included); the fix,
 defect and clearance evidence is shared.
+
+**Settle evidence adapted for automation-review** (SPEC-verify-areview-cost §4.2, D6, T4). On
+automation-review rows the evidence steps read: a **fix bounce from either fix origin** (a Grok Fix Bot
+bounce, or a qa-wdio-fix-jobs run whose `work/fix_plan.json` diagnoses the failure as product,
+`diagnosis.classification: "product"`, a "product hold": the reader sets `facts.bounced` and
+`bouncedAt` = the plan's date; task-end dispositions name no product outcome), and **a script fix that
+stayed green 14 days** from fix rows of any origin. The **review-page revision** step (and KNOWN by
+page revision) is Grok-only: an automation-review row never settles by it. The `areview.*` and
+`areviewhand.*` entries list `qa-wdio-fix-jobs` and `areview-fix` (automation-review fix results,
+read from the handoff/fix folders) as optional sources in place of `grok-fix-artifacts`; a missing
+`areview-fix` receipt is reported as `OPTIONAL_SOURCE_NOT_COLLECTED` like any optional source.
 
 **Clearance** (SPEC-scorecard-areview §2, T20). automation-review writes one `clearance` Outcome per
 earlier call it later sees passing (`<primary>/output/automation-review/registry/outcomes.jsonl`). The
@@ -105,9 +117,10 @@ each unit it settled or suspended: the `outcomes.jsonl` line, attribution, commi
 |---|---|---|---|---|---|---|
 | `areview.script-precision` | When it says SCRIPT, is it script? | SCRIPT first call (automation-review) | settled SCRIPT calls, by, in order: your answer (`not-real` = the call was right), the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, a known product issue or later product evidence (a miss), a script fix of the TC started on or after the call that stayed green 14 days, a `test-changed-only` clearance | fix green 14 days, `test-changed-only` clearance, or a hand verdict that is not product (`FAIL SCRIPT`, `PASS`); a miss is any later product evidence | none of those yet | automation-review runs, hand results, outcomes; fix runs and Jira optional |
 | `areview.image-precision` | When it says IMAGE, is it only a baseline change? | IMAGE first call (automation-review) | settled IMAGE calls, by, in order: your answer, the call's own hand verdict, a conclusive hand verdict on the same TC within 7 days, then (unless suspended) a known product issue or later product evidence (a miss), then "baseline updated and green" (a hit: the clearance that saw the TC pass carries `value.baseline.updated: true`, every Spectre shot's baseline set at or after the failure; SPEC-outcomes "Baseline updated") | your answer that it was right, baseline updated and green, or a hand `PASS`. IMAGE reads the raw Test Bot verdict, not the shared normalizer (owner, Checkpoint E 2026-11-19): `PASS` = hit, `FAIL SCRIPT` and `FAIL PRODUCT` = miss (a script failure means the call was not only a baseline change); a miss is also later product evidence | none of those yet; a suspended call is counted apart | automation-review runs, hand results, outcomes; fix runs and Jira optional |
+| `areview.fallback` | How often did the pipeline give up? Lower is better (Grok `fallback` adapted, SPEC-verify-areview-cost §4.2, D6) | failed TC (automation-review) | failed TCs in the run summary | first call NOT ASSESSED, or the call's own hand check (the executor's verdict, `facts.executorHand` when a person recorded the settling one) ended BLOCKED, INCONCLUSIVE or ENV HOLD | — | automation-review runs (summary), hand results |
 | `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call (automation-review) | every POSSIBLE PROD first call | every STR field of its case resolved (`facts.fieldsComplete`) | the case file was quarantined (fields unknown, never a miss) | automation-review runs (summary and cases) |
 | `areview.rule-share` | How much is decided without the LLM? (efficiency, not accuracy) | assessed TC (automation-review) | first calls other than NOT ASSESSED | `decidedBy` family `rule` | — | automation-review runs (summary) |
-| `areview.on-schedule` | Did each due slot produce a report? | due schedule slot (per profile) | the weekday slots rebuilt from the profile's settings history in `schedule-settings.jsonl` (each line's weekdays at its time, Asia/Shanghai, from its `changedAt`; disabled = none; before any line, Mon / Wed / Fri at the time of the earliest logged slot), from the profile's earliest slot in `schedule-log.jsonl` up to the end of the as-of day (T23) | a log line of that slot reached `rendered` or later with `endedAt` within 24 h of the slot; a slot with no line is a miss | the slot's 24 h window can still be open on the as-of day | automation-review registry (`schedule-log.jsonl`, line shape: SPEC-scheduler "Clarified in T21"; `schedule-settings.jsonl`, SPEC-scheduler "Owner change 2026-11-19"); no log at all = `unavailable` `NO_SCHEDULE_LOG` (a settings file alone is not a log) |
+| `areview.on-schedule` | **Removed 2026-11-22** with the Schedule panel (owner, SPEC-verify-areview-cost D4). | — | — | — | — | — |
 | `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? Lower is better | hand check (automation-review) | TCs with an executor hand verdict (as `areviewhand.conclusive`, inherited sibling verdicts included) | verdict `INCONCLUSIVE (scope violation)` (the scope audit voided an action outside the script's Actions list) or `BLOCKED (owner stop)` (the agent was told the spec action list is UNRESOLVED and stopped) | — | automation-review hand results |
 
 **Person-recorded hand verdicts** (T21). `run.sh outcome add … --event hand-verdict` appends a
@@ -132,12 +145,24 @@ person-recorded one: a call checked only by a person is not a hand check there.
 | `defect.count` | How many defects did AI claim? *(count)* | Jira defect labelled `ai-discovered` or `ai-filed`, created ≥ cutoff | — | all, taken directly from the labels and split by label and workflow (pipeline / qa-test-run / other, via TC or run join) | — | Jira |
 | `defect.discovery-coverage` | Of the defects on your features, how many did AI discover? | defect on a feature where you are QA Owner, created ≥ cutoff | all such defects except resolution Duplicate (owner 2026-11-15) | labelled `ai-discovered` or `ai-filed`; a defect without either label counts as human-filed and is listed as **missing coverage** (owner 2026-11-15) | — | Jira (QA Owner `cf[10520]`, feature links) |
 
-### Fix (Grok Fix Bot; `fixdirect.*` = the same definitions over direct qa-wdio-fix-jobs runs)
+### Fix (both origins; SPEC-verify-areview-cost §4.3, D7, D8, 2026-11-22)
+
+One unit = one fix episode of one TC, from either origin (`facts.origin`): `direct` (a
+`qa-wdio-fix-jobs` run under `output/qa-wdio-fix-jobs/`) or `areview` (an automation-review fix folder
+`handoff/fix/<slug>/`). The ids `fix.*` are reused for both; `fixdirect.*` and
+`turnaround.fix-merge:fixdirect` are retired (D8). Every fix id breaks down by `origin`; the retired Grok
+Fix Bot's rows are never read. **automation-review endings** (`facts.disposition`): `draft-pr` follows its
+PR like any fix (merged and green 14 days = success; an unmerged draft with no activity, the episode,
+an attempt or the PR opening, for 14 days is **abandoned**); `failed` with no PR is abandoned at once (a
+miss); `proposal-only` is **left out** of `fix.success` (D7), counted apart as `proposalOnly`, and asks
+the owner "Why was this fix only a proposal?" in Needs your input (free text: the reason of a
+`facts.proposalReasonGiven` correction in `corrections.jsonl`, shown on the episode and beside the
+"proposal only" count).
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
-| `fix.success` | Did handed failures end up fixed? | TC handed to the fixer | TCs handed | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | fix runs, GitHub, later summary JSON |
-| `fix.precision` | When a fix merged, did it hold? | merged TC fix | merged fixes past 14 days | stayed green | < 14 days | same |
+| `fix.success` | Did handed failures end up fixed? | fix episode (both origins) | episodes handed, less bounced (product) and proposal-only ones | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | GitHub; `qa-wdio-fix-jobs` and `areview-fix` optional (one missing = partial); later summary JSON |
+| `fix.precision` | When a fix merged, did it hold? | merged fix | merged fixes past 14 days | stayed green | < 14 days | same |
 | `fix.false-fix` | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
 | `fix.unauthorized` | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, any edit outside `tests/` (flag `product_code_touched`; it covers docs such as `AGENTS.md` too, matching the owner rule that such edits need approval)) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
 
@@ -162,18 +187,19 @@ person-recorded one: a call checked only by a person is not a hand check there.
 ### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
 
 **Ids.** One id per metric and skill: `<metric>:<skill>`, for example `cost.per-success:fixdirect`.
-The skill key is the prefix of the skill's success metric, and the cost metric reuses that metric's
+The skill key is the prefix of the skill's success metric (the two fix keys share `fix.success`, each over its origin's rows), and the cost metric reuses that metric's
 own hit / miss / pending for each unit (success is never worked out a second time):
 
 | Skill key | Skill | Success metric (its hits are the successes) |
 |---|---|---|
-| `fix` | Grok Fix Bot | `fix.success` |
-| `fixdirect` | qa-wdio-fix-jobs (direct) | `fixdirect.success` |
+| `fix` | Grok Fix Bot *(removed 2026-11-22, replaced by `fixareview` / `fixdirect` on the Automation fix tab (SPEC-verify-areview-cost D6))* | `fix.success` |
+| `fixareview` | automation-review fix (stamp skill `automation-review-fix`; a `qa-wdio-fix-jobs` stamp in its fix folder is the same run) | `fix.success`, `areview` rows only |
+| `fixdirect` | qa-wdio-fix-jobs (direct; stamp skill `qa-wdio-fix-jobs` outside automation-review fix folders) | `fix.success`, `direct` rows only (was `fixdirect.success`, retired D8) |
 | `plan` | qa-test-plan | `plan.approved` |
 | `author` | qa-wdio-author | `author.merged` |
 | `run` | qa-test-run | `run.detection.precision` (a confirmed finding: verdict real or duplicate) |
-| `review` | Grok Review Bot | `review.coverage` (TCs triaged) |
-| `hand` | Grok Test Bot | `hand.conclusive` |
+| `review` | Grok Review Bot *(removed 2026-11-22, replaced by `areview` (SPEC-verify-areview-cost D6))* | `review.coverage` (TCs triaged) |
+| `hand` | Grok Test Bot *(removed 2026-11-22, replaced by `areviewhand` (SPEC-verify-areview-cost D6))* | `hand.conclusive` |
 | `areview` | automation-review (stamp skill `automation-review`) | `areview.coverage` |
 | `areviewhand` | automation-review hand check (stamp skill `automation-review-hand`) | `areviewhand.conclusive` |
 
@@ -262,7 +288,7 @@ source (the usage cache file).
 **Owner rules of 2026-11-17 (SPEC-by-function §8).** A defect's `workflow` comes from the pipeline
 TC join, the run join or the TC named in the ticket, else the Jira Regression field (Yes =
 `pipeline`, Found by new feature testing = `qa-test-run`); `workflowBasis` says which. The
-`verify` skill key's stamp skill is `rtt-verify` (strategy-test session stamps; a bot `evidence.json` there is not read, 2026-11-18). The
+`verify` skill key's stamp skill is `defect-verify` (legacy `rtt-verify` stamps are read as `defect-verify`; a bot `evidence.json` there is not read, 2026-11-18). The
 headline counts on the cards and tabs are plain volumes, not catalog metrics: pipeline runs
 reviewed, AI regression defects, hand repros, automation PRs; verified pass / block; features with
 an approved plan, features tested, AI new-feature defects.
@@ -271,8 +297,9 @@ an approved plan, features tested, AI new-feature defects.
 
 | Function id | Name | Skill keys (stamp skill) | Metrics shown |
 |---|---|---|---|
-| `automation-review` | Automation review | `review`, `hand`, `areview`, `areviewhand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `areview.*`, `areviewhand.*`, `duration.per-run:areview`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
-| `rtt-verify` | RTT verify | `verify` (`rtt-verify`: strategy-test) | `verify.precision`, `verify.fallback`, `verify.coverage` |
+| `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
+| `automation-fix` | Automation fix | `fixareview`, `fixdirect` (SPEC-verify-areview-cost §4.3, D3) | `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`, `turnaround.fix-merge`; counts: fixes attempted, draft / PRs opened, merged, proposal only (with the owner's reasons), by origin; the fix episode list; Cost by step over both fix skills |
+| `rtt-verify` | RTT verify | `verify` (`defect-verify`) | `verify.precision`, `verify.fallback`, `verify.coverage` |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
@@ -283,10 +310,11 @@ per-skill columns below like every skill key.
 | `verify.fallback` | How often did the AI verifier fall back to a human? | every verify label (pass, fail, block) | block ÷ (pass + fail + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
 | `time.active-per-success:<skill>` | AI active time per success | eligible sessions (as `cost.per-success`) with a reported active time | Σ active ms ÷ success hits among their run rows | as the cost ratios; `TIME_NOT_REPORTED` when eligible sessions exist but none reports time |
 | `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
-| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ reported USD (`kind: total`) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some are not reported; sessions spanning functions are listed as `sharedAcross` (count, USD), never counted |
+| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ session USD, reported or priced (`kind: total`); sessions with run-cost rows pay by their runs (see *Cost by step and function totals*) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some have no figure; parts covering another function's runs are listed as `sharedAcross`, rest of session as `outsideRunWindows`, never counted |
 | `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
-| `turnaround.hand-verdict` | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
-| `turnaround.fix-merge:fix` / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
+| `turnaround.hand-verdict` *(removed 2026-11-22, replaced by `turnaround.hand-verdict:areview` (SPEC-verify-areview-cost D6))* | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
+| `turnaround.hand-verdict:areview` | automation-review run created → hand verdict (SPEC-verify-areview-cost §4.2, D6) | automation-review failed TCs from a run summary that got a hand verdict (the settling one, own or inherited) | median days from the run's created instant (run.json history, its calendar day in UTC) to the verdict's `when`, with p75 and n (`kind: duration`) | same; a TC whose run has no recorded created instant, or whose verdict has no date, is left out (`notes.dropped.missingDate`), never estimated |
+| `turnaround.fix-merge` (replaces `turnaround.fix-merge:fix` and `:fixdirect`, SPEC-verify-areview-cost D6, D8) | First fix attempt → PR merged | fix episodes of both origins with a merged PR | same | same |
 | `turnaround.verify` | Defect resolved → AI verify label | verify-labelled defects with both dates | same | same |
 | `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
 | `duration.per-run:areview` | Wall time per automation-review run, and per phase | completed runs (run.json state `re-rendered`): created → re-rendered from run.json history; per phase the run.json `phases` spans, a phase recorded twice (the re-render) summed within its run | p50 (= value) and p90 in milliseconds, with n (`kind: duration`, unit `ms`); `phases.<name>` = { p50, p90, n }; `pending` = runs not complete yet, never timed (SPEC-scorecard-areview §4, T21) | `unavailable` `NOTHING_TO_MEASURE` with no completed run; a complete run missing an instant is left out (`notes.dropped.missingTime`) |
@@ -319,6 +347,66 @@ A call without one, and every row that is not an automation-review pipeline row,
 2026-11-16) when one of the TC ids named in its summary or description (`facts.tcIds`; the text is
 never stored) is a pipeline TC; `qa-test-run` when a run finding names it; otherwise `other`. The
 existing joins apply first.
+
+### Cost by step and function totals ([SPEC-verify-areview-cost.md](SPEC-verify-areview-cost.md), owner-approved 2026-11-22)
+
+**Run-cost rows.** For every session stamped by `defect-verify`, `automation-review`,
+`automation-review-hand`, `automation-review-file`, `automation-review-fix` or `qa-wdio-fix-jobs`, the
+collect splits the session's usage (main transcript and subagent transcripts, one line per API
+response) into one `run-cost` row per stamped run (lane `run-cost`, id
+`run-cost:<runtime>:<session>:<runDir>[#stage]`; spec §4.8). Usage goes to the run whose stamp window
+holds it; a subagent goes to the run whose folder its first message names; inside a run, to the trace
+step whose window holds it, or to the step its agentType names (judge, synth, hand, agent work).
+Steps come from `cost_report.json` (defect-verify), else the run's trace (`trace.jsonl`,
+automation-review `trace/trace.jsonl`), else the run reads "steps not recorded". Usage two runs'
+windows share is "(shared)", counted once; usage outside every run window is "rest of session".
+Per session: Σ runs + shared + not recorded + rest = the session total (reconciliation, shown in each
+run's Cost panel).
+
+**Reported or priced (D1, D9).** A session total is `reported` (the runtime's own figure: Claude
+`cost-state.totalCostUSD`, or a scheduled `claude -p` session's `total_cost_usd` from
+`output/automation-review/logs/sessions/`) only when it covers the whole session. A transcript's
+`cost-state` covers only its last process: when it starts more than 2 minutes after the first usage
+line (a resumed session), or is missing, the session is `priced` over all its usage, for every
+function, and the partial figure is kept as `reportedPartialUsd`. A step's USD is priced unless its
+run is the whole session. Rates: `lib/run-trace/metrics/rateAuthority.mjs` (as of 2026-11-22), per 1M
+tokens — claude-opus-5-5 4 / 20 / cache read 0.20 / cache write 5 min 5, 1 h 8; claude-sonnet-5-5
+2 / 10 / 0.10 / 2.5 / 4; claude-haiku-5-5 0.10 / 0.50 / 0.01 / 0.125 / 0.20; claude-fable-5-2
+8 / 40 / 0.20 / 10 / 16. Checked against Claude Code's reported costs (exact to the cent on full
+sessions). An unpriced model leaves its USD unknown, never 0.
+
+**Function totals.** `cost.total:<function>` and `time.active-total:<function>`: a session with
+run-cost rows pays each function the totals of its runs of that function's skills, plus its shared
+and not-recorded parts when every run they cover belongs to that function (else they are listed
+under `sharedAcross`). Its rest of session is never counted; it is listed as
+`notes.outsideRunWindows` and shown under Spend. Sessions without run-cost rows (New feature test
+skills) keep the whole-session rule. Spend shows how many sessions are priced and why.
+
+**AI time of a split session** (Fix-E, 2026-11-22). A run's AI time (`aiMs`) comes from its transcripts
+(main and subagents, timestamps only): model time runs from the previous record to an assistant line,
+tool time from a tool_use to its tool_result; time ending in a human prompt, an AskUserQuestion or
+ExitPlanMode answer, or a synthetic line is waiting and left out. Intervals go to runs and steps like
+usage. `wallMs` (the window, idle included) is shown as Wall, never as AI time. On 67 single-process
+local sessions the transcript time ran at a median 0.97 of the cost-state's API + tool time (p10 0.85,
+p90 1.02): reported API time also counts calls that write no line. Resumed sessions report only their
+last process (D9), so there the transcript figure is the complete one.
+
+**Per-skill columns for split sessions.** `cost.per-*`, `tokens.per-success` and `time.active-per-*` of a
+skill count a session with run-cost rows of that skill as its runs' totals plus the parts wholly its
+own (as the function Spend does for a one-skill function), never the rest of the session. Who is in
+the population is unchanged.
+
+**Cost keys added 2026-11-22.** `areviewfile` (stamp skill `automation-review-file`, no success metric
+yet: per-run ids only, per-success ids `NO_SUCCESS_METRIC`); `fixareview` (`automation-review-fix`, and a
+`qa-wdio-fix-jobs` stamp inside an automation-review `handoff/fix/` folder) and `fixdirect`
+(`qa-wdio-fix-jobs` elsewhere), both scored by `fix.success` over their own origin. Removed: `fix`,
+`review`, `hand` (Grok bots).
+
+**Cost by step on the tabs.** RTT verify: flat steps (read-ticket, build-inclusion, case-list,
+approve-cases, browser-confirm (strategy-test), verdict, approve-verdict, comment, apply). Automation
+review: stages analyze (gather … handoff with the judge and synth subagents), hand check, file; a
+step only the review has counts as analyze whatever stamp window it fell in. Automation fix: flat
+steps (agent work, worktree, validate, scan, candidate, local-run, publish, record-pr).
 
 ## 4. How we know the numbers are right (Stage 1)
 

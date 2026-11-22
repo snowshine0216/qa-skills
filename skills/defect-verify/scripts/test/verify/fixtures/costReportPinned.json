@@ -1,0 +1,290 @@
+{
+  "owned": {
+    "steps": [
+      {
+        "name": "read-ticket",
+        "status": "ok",
+        "open": false,
+        "wallMs": 60000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 3,
+          "output": 11,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "claude-opus-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 11,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.000682
+          }
+        },
+        "usd": 0.000682
+      },
+      {
+        "name": "approve-cases",
+        "status": "ok",
+        "open": false,
+        "wallMs": 0,
+        "gateWaitMs": 180000,
+        "tokens": {
+          "input": 3,
+          "output": 22,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "claude-sonnet-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 22,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.000451
+          }
+        },
+        "usd": 0.000451
+      },
+      {
+        "name": "browser-confirm",
+        "status": "ok",
+        "open": false,
+        "wallMs": 240000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 6,
+          "output": 143,
+          "cacheRead": 2000,
+          "cacheCreation": 100
+        },
+        "byModel": {
+          "claude-haiku-4-5": {
+            "tokens": {
+              "input": 6,
+              "output": 143,
+              "cacheRead": 2000,
+              "cacheCreation": 100
+            },
+            "usd": 0.0008368
+          }
+        },
+        "usd": 0.0008368
+      },
+      {
+        "name": "verdict",
+        "status": "failed",
+        "open": false,
+        "wallMs": 30000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 3,
+          "output": 55,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "mystery-model": {
+            "tokens": {
+              "input": 3,
+              "output": 55,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": null
+          }
+        },
+        "usd": null
+      }
+    ],
+    "totals": {
+      "wallMs": 360000,
+      "gateWaitMs": 180000,
+      "tokens": {
+        "input": 15,
+        "output": 231,
+        "cacheRead": 5000,
+        "cacheCreation": 250
+      },
+      "usd": null,
+      "unpricedModels": [
+        "mystery-model"
+      ]
+    },
+    "rateAsOf": "2026-11-22",
+    "meta": {
+      "key": "BCVE-1",
+      "run": "20261121T1000Z-claude",
+      "runtime": "claude",
+      "sessionId": "sess-1",
+      "generatedAt": "2026-11-21T10:30:00.000Z",
+      "rateAsOf": "2026-11-22"
+    }
+  },
+  "free": {
+    "steps": [
+      {
+        "name": "read-ticket",
+        "status": "ok",
+        "open": false,
+        "wallMs": 60000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 3,
+          "output": 11,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "claude-opus-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 11,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.000682
+          }
+        },
+        "usd": 0.000682
+      },
+      {
+        "name": "approve-cases",
+        "status": "ok",
+        "open": false,
+        "wallMs": 0,
+        "gateWaitMs": 180000,
+        "tokens": {
+          "input": 3,
+          "output": 22,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "claude-sonnet-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 22,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.000451
+          }
+        },
+        "usd": 0.000451
+      },
+      {
+        "name": "browser-confirm",
+        "status": "ok",
+        "open": false,
+        "wallMs": 240000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 9,
+          "output": 176,
+          "cacheRead": 3000,
+          "cacheCreation": 150
+        },
+        "byModel": {
+          "claude-opus-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 33,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.001122
+          },
+          "claude-haiku-4-5": {
+            "tokens": {
+              "input": 6,
+              "output": 143,
+              "cacheRead": 2000,
+              "cacheCreation": 100
+            },
+            "usd": 0.0008368
+          }
+        },
+        "usd": 0.0019588
+      },
+      {
+        "name": "verdict",
+        "status": "failed",
+        "open": false,
+        "wallMs": 30000,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 3,
+          "output": 55,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "mystery-model": {
+            "tokens": {
+              "input": 3,
+              "output": 55,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": null
+          }
+        },
+        "usd": null
+      },
+      {
+        "name": "(between steps)",
+        "status": "between",
+        "open": false,
+        "wallMs": 0,
+        "gateWaitMs": 0,
+        "tokens": {
+          "input": 3,
+          "output": 44,
+          "cacheRead": 1000,
+          "cacheCreation": 50
+        },
+        "byModel": {
+          "claude-opus-5-5": {
+            "tokens": {
+              "input": 3,
+              "output": 44,
+              "cacheRead": 1000,
+              "cacheCreation": 50
+            },
+            "usd": 0.001342
+          }
+        },
+        "usd": 0.001342
+      }
+    ],
+    "totals": {
+      "wallMs": 360000,
+      "gateWaitMs": 180000,
+      "tokens": {
+        "input": 21,
+        "output": 308,
+        "cacheRead": 7000,
+        "cacheCreation": 350
+      },
+      "usd": null,
+      "unpricedModels": [
+        "mystery-model"
+      ]
+    },
+    "rateAsOf": "2026-11-22",
+    "meta": {
+      "key": "BCVE-1",
+      "run": "20261121T1000Z-claude",
+      "runtime": "claude",
+      "sessionId": "sess-1",
+      "generatedAt": "2026-11-21T10:30:00.000Z",
+      "rateAsOf": "2026-11-22"
+    }
+  }
+}

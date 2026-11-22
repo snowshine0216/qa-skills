@@ -152,7 +152,7 @@ describe('verify.mjs report and end write the cost report', () => {
     expect(report.steps.map((s) => [s.name, s.status, s.tokens.output])).toEqual([['read-ticket', 'ok', 853], ['verdict', 'ok', 40]])
     expect(report.totals.tokens).toEqual({ input: 4, output: 893, cacheRead: 2000, cacheCreation: 200 })
     expect(report.totals.usd).toBeGreaterThan(0)
-    expect(report.meta).toMatchObject({ key: 'BCVE-7', runtime: 'claude', sessionId: 'sess-7', rateAsOf: '2026-08-26' })
+    expect(report.meta).toMatchObject({ key: 'BCVE-7', runtime: 'claude', sessionId: 'sess-7', rateAsOf: '2026-11-22' })
     expect(JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))).toEqual(report)
     const md = readFileSync(join(runDir, 'cost_report.md'), 'utf8')
     expect(md).toMatch(/\| read-ticket \| ok \| 1m 0s \|/)
