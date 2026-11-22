@@ -1,21 +1,18 @@
-// Per-skill scorecard (METRICS-CATALOG §2): Success / Precision / Recall per skill and Grok bot,
-// plus the Stage 2 cost columns for every skill but defect filing and verify. The automation-review
-// rows (SPEC-scorecard-areview §5) mirror the Grok bots' cells; a cell's `lines` add compact rates
+// Per-skill scorecard (METRICS-CATALOG §2): Success / Precision / Recall per skill, plus the Stage 2
+// cost columns for every skill but defect filing and verify. The automation-review rows
+// (SPEC-scorecard-areview §5) replace the retired Grok bots' rows; a cell's `lines` add compact rates
 // under the headline one (the SCRIPT and IMAGE call precision, with the suspended count).
 import { esc, pct } from '../format.js';
 import { partialBadge, rateNote, resultCell } from './result.js';
 import { COST_HEADERS, costRow, renderCostCells, renderCostInline } from './cost.js';
 
 const ROWS = Object.freeze([
-  { skill: 'Grok Review Bot', role: 'triage', success: 'review.coverage', precision: 'review.prod-precision', recall: 'review.prod-recall-observed', cost: 'review' },
-  { skill: 'Grok Test Bot', role: 'hand repro', success: 'hand.conclusive', precision: 'hand.product-precision', recall: 'hand.product-recall-observed', cost: 'hand' },
   {
     skill: 'automation-review', role: 'triage', success: 'areview.coverage', recall: 'areview.prod-recall-observed', cost: 'areview',
     precision: { id: 'areview.prod-precision', lines: [['SCRIPT calls', 'areview.script-precision'], ['IMAGE calls', 'areview.image-precision']] },
   },
   { skill: 'automation-review hand check', role: 'hand repro', success: 'areviewhand.conclusive', precision: 'areviewhand.product-precision', recall: 'areviewhand.product-recall-observed', cost: 'areviewhand' },
   { skill: 'Defect filing', role: 'any workflow', success: { note: 'filing is the claim' }, precision: 'defect.precision', recall: { note: '— covered by New feature test and Automation review recall' } },
-  { skill: 'Grok Fix Bot', role: 'script fixes', success: 'fix.success', precision: 'fix.precision', recall: { note: 'success covers it' }, cost: 'fix' },
   { skill: 'qa-wdio-fix-jobs', role: 'direct calls', success: 'fixdirect.success', precision: 'fixdirect.precision', recall: { note: 'success covers it' }, cost: 'fixdirect' },
   { skill: 'qa-test-plan', role: 'plans', success: 'plan.approved', precision: 'plan.coverage.precision', recall: 'plan.coverage.recall', cost: 'plan' },
   { skill: 'qa-test-run', role: 'execution', success: { note: '—' }, precision: 'run.detection.precision', recall: 'run.detection.recall-observed', cost: 'run' },
@@ -55,4 +52,4 @@ export const renderScorecard = (results) => {
     <tbody>${body}</tbody></table></div>`;
 };
 
-export const GUARDRAILS = Object.freeze(['misclassified', 'fallback', 'review.unchecked-prod', 'fix.false-fix', 'fix.unauthorized', 'escape.rate', 'defect.count']);
+export const GUARDRAILS = Object.freeze(['areview.misclassified', 'areview.fallback', 'areview.unchecked-prod', 'fixdirect.false-fix', 'fixdirect.unauthorized', 'escape.rate', 'defect.count']);

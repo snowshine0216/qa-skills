@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { networkInterfaces, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { request as httpRequest } from 'node:http'
@@ -7,32 +7,23 @@ import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { collectCommand } from '../../lib/collector/collect.mjs'
 import { statusCommand } from '../../lib/cli/statusCommand.mjs'
 import { startServer } from '../../lib/ui/server.mjs'
+import { makeRoot, withExampleRun } from '../readers/areview/fixtureRoot.mjs'
 
-const summary = JSON.stringify({
-  date: '2026-11-06', overall: { jobs: 4, passed: 2, failed: 2, notAssessed: 0 },
-  classifications: [
-    { class: 'Possible prod failure', view: 'LibraryHome', job: 'JOB_A', buildNumber: 1, testIds: ['TC1001_01'] },
-    { class: 'Script failure', view: 'ReportEditor', job: 'JOB_B', buildNumber: 2, testIds: ['TC2002_01'] },
-  ],
-})
-const hand = '# HAND-REPORT\n\n**When:** 2026-11-06\n\n| Case | IDs | Verdict | Notes |\n|---|---|---|---|\n| A | TC1001_01 | **FAIL PRODUCT** | filed BCIN-10526 |\n'
+// The example automation-review run (4 calls: POSSIBLE PROD, SCRIPT, KNOWN on LibraryHome; NOT ASSESSED on ReportEditor).
+const PROD_CALL = 'pipeline-tc:areview:afternoon:2026-11-20:LibraryHomePage_WDIO:TC99187_04'
 
 describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
-  let main, qaRuns, paths, server, base
+  let main, paths, server, base
   const get = async (path) => { const res = await fetch(`${base}${path}`); return { status: res.status, body: res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text() } }
 
   beforeAll(async () => {
-    main = mkdtempSync(join(tmpdir(), 'hs-ui-main-'))
-    qaRuns = mkdtempSync(join(tmpdir(), 'hs-ui-runs-'))
-    mkdirSync(join(qaRuns, '20261106-afternoon'))
-    writeFileSync(join(qaRuns, '20261106-afternoon', 'afternoon-review-2026-11-06-summary.json'), summary)
-    writeFileSync(join(qaRuns, '20261106-afternoon', 'HAND-REPORT.md'), hand)
+    main = withExampleRun(makeRoot())
     paths = dataPaths(main)
-    await collectCommand(paths, ['--root', qaRuns, '--sources', 'grok'])
-    server = await startServer({ paths, port: 0, asOf: () => '2026-11-14', collect: async () => ({ exitCode: 0 }) })
+    await collectCommand(paths, ['--sources', 'areview'])
+    server = await startServer({ paths, port: 0, asOf: () => '2026-11-23', collect: async () => ({ exitCode: 0 }) })
     base = `http://127.0.0.1:${server.port}`
   })
-  afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }); rmSync(qaRuns, { recursive: true, force: true }) })
+  afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }) })
 
   it('refuses to bind anything but loopback unless started public', async () => {
     await expect(startServer({ paths, port: 0, host: '0.0.0.0' })).rejects.toThrow('NON_LOOPBACK_HOST')
@@ -44,10 +35,10 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
 
   it('/api/results equals status for the same filters', async () => {
     const api = await get('/api/results?view=LibraryHome')
-    const cli = statusCommand(paths, ['--view', 'LibraryHome', '--as-of', '2026-11-14'])
+    const cli = statusCommand(paths, ['--view', 'LibraryHome', '--as-of', '2026-11-23'])
     expect(api.status).toBe(200)
     expect(api.body.results).toEqual(cli.results)
-    expect(api.body.meta).toMatchObject({ asOf: '2026-11-14', rows: 2 })
+    expect(api.body.meta).toMatchObject({ asOf: '2026-11-23', rows: 4 })
   })
 
   it('/api/results rejects an invalid filter with 400', async () => {
@@ -55,26 +46,28 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
   })
 
   it('/api/breakdown splits a metric by a dimension', async () => {
-    const res = await get('/api/breakdown?metric=review.coverage&dim=view')
-    expect(res.body.groups.map((g) => [g.key, g.result.n])).toEqual([['LibraryHome', 1], ['ReportEditor', 1]])
+    const res = await get('/api/breakdown?metric=areview.coverage&dim=view')
+    expect(res.body.groups.map((g) => [g.key, g.result.n])).toEqual([['LibraryHome', 3], ['ReportEditor', 1]])
   })
 
   it('/api/rows returns the trace behind a metric with row summaries', async () => {
-    const res = await get('/api/rows?metric=review.prod-precision')
-    expect(res.body.hits).toEqual([expect.objectContaining({ rowId: 'pipeline-tc:2026-11-06:JOB_A:TC1001_01', tc: 'TC1001_01', date: '2026-11-06' })])
+    const res = await get('/api/rows?metric=areview.prod-precision')
+    expect(res.body.pending).toEqual([expect.objectContaining({ rowId: PROD_CALL, tc: 'TC99187_04', date: '2026-11-20' })])
   })
 
   it('/api/tcs lists pipeline TCs newest first with triage and hand verdict', async () => {
     const res = await get('/api/tcs')
-    expect(res.body.tcs.map((t) => [t.tc, t.triage, t.hand])).toEqual([['TC1001_01', 'possible-prod', 'product'], ['TC2002_01', 'script', null]])
-    expect(res.body.tcs[0].jiraKeys).toEqual(['BCIN-10526'])
+    expect(res.body.tcs.map((t) => [t.tc, t.triage, t.hand])).toEqual([
+      ['BCIN-152_01', 'script', null], ['BCIN-7840_10', 'known', null], ['TC99187_04', 'possible-prod', null], ['ReportEditor_WDIO#job', 'not-assessed', null],
+    ])
+    expect(res.body.tcs[0].jiraKeys).toEqual([])
     expect(res.body.tcs[0]).toHaveProperty('finalTriage')
   })
 
   it('/api/coverage returns the latest receipt per source with day counts', async () => {
     const res = await get('/api/coverage')
-    expect(res.body.sources.map((s) => s.sourceId).sort()).toEqual(['grok-fix-artifacts', 'grok-hand-report', 'grok-summary-json'])
-    expect(res.body.sources.find((s) => s.sourceId === 'grok-summary-json').dayCounts).toEqual([expect.objectContaining({ date: '2026-11-06', jobs: 4 })])
+    // No Grok source any more (SPEC-verify-areview-cost D6).
+    expect(res.body.sources.map((s) => s.sourceId).sort()).toEqual(['areview-hand', 'areview-outcomes', 'areview-summary'])
     expect(res.body.freshness).toMatchObject({ asOf: expect.any(String) })
   })
 

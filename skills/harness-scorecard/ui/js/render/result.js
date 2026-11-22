@@ -6,7 +6,6 @@ import { ciStrip } from './primitives.js';
 const SOURCE_NAMES = {
   jira: 'Jira', github: 'GitHub', 'qa-test-plan': 'qa-test-plan runs', 'qa-test-run': 'qa-test-run runs',
   'qa-wdio-fix-jobs': 'qa-wdio-fix-jobs runs', 'qa-wdio-author': 'qa-wdio-author runs',
-  'grok-summary-json': 'Review Bot summaries', 'grok-hand-report': 'hand reports', 'grok-fix-artifacts': 'Fix Bot artifacts',
   usage: 'Agent session usage',
 };
 

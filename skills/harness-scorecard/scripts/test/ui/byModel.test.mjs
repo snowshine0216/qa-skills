@@ -40,11 +40,11 @@ describe('modelRows joins the three breakdowns by model', () => {
 })
 
 describe('breakdown metric list', () => {
-  const ids = ['review.coverage', 'fallback', 'cost.coverage:fix', 'cost.per-success:fix', 'cost.coverage:plan']
+  const ids = ['areview.coverage', 'areview.fallback', 'cost.coverage:fixdirect', 'cost.per-success:fixdirect', 'cost.coverage:plan']
   it('groups Stage 1 metrics apart from per-skill cost metrics', () => {
     const html = metricOptions(ids)
-    expect(html).toMatch(/^<optgroup label="Scorecard and guardrails"><option value="review.coverage">review.coverage<\/option><option value="fallback">/)
-    expect(html).toContain('<optgroup label="Cost · Grok Fix Bot"><option value="cost.coverage:fix">cost.coverage:fix</option><option value="cost.per-success:fix">')
+    expect(html).toMatch(/^<optgroup label="Scorecard and guardrails"><option value="areview.coverage">areview.coverage<\/option><option value="areview.fallback">/)
+    expect(html).toContain('<optgroup label="Cost · qa-wdio-fix-jobs"><option value="cost.coverage:fixdirect">cost.coverage:fixdirect</option><option value="cost.per-success:fixdirect">')
     expect(html).toContain('<optgroup label="Cost · qa-test-plan">')
   })
   it('a model group with too few runs is shown muted and labelled', () => {

@@ -1,4 +1,5 @@
-// Fix metrics for the Grok Fix Bot (`fix.*`) and direct qa-wdio-fix-jobs calls (`fixdirect.*`).
+// Fix metrics for direct qa-wdio-fix-jobs calls (`fixdirect.*`); the Grok Fix Bot's `fix.*` is removed
+// (SPEC-verify-areview-cost D6).
 // One fix row = one fix episode for one TC (id fix:<origin>:<tc>:<episode start>). facts.outcome:
 //   green | refailed | abandoned | pending-window (merged < 14 days) | open (still in progress)
 import { catalogEntry } from './catalog.mjs'
@@ -27,4 +28,4 @@ const family = (prefix, origin) => {
   return Object.fromEntries(['success', 'precision', 'false-fix', 'unauthorized'].map((name) => [`${prefix}.${name}`, metric(name)]))
 }
 
-export const FIX_METRICS = Object.freeze({ ...family('fix', 'grok'), ...family('fixdirect', 'direct') })
+export const FIX_METRICS = Object.freeze({ ...family('fixdirect', 'direct') })

@@ -9,18 +9,15 @@ export const TABS = Object.freeze([
 ]);
 
 export const INTRO = Object.freeze({
-  'automation-review': 'Daily automation pipeline: Review Bot triage, Test Bot hand repro, script fixes and defect filing. Joined on TC id.',
+  'automation-review': 'Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.',
   'rtt-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
 });
 
 export const SECTIONS = Object.freeze({
   'automation-review': [
-    { title: 'Product issue classification', who: 'Grok Review Bot', ids: ['review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified', 'review.unchecked-prod', 'fallback'] },
-    { title: 'Product issue confirmation', who: 'Grok Test Bot (hand repro)', ids: ['hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed'] },
-    { title: 'automation-review triage', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
-    { title: 'automation-review hand check', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
-    { title: 'Automation script fixing', who: 'Grok Fix Bot · qa-wdio-fix-jobs', ids: ['fix.success', 'fix.precision', 'fixdirect.success', 'fixdirect.precision', 'fix.false-fix', 'fix.unauthorized'] },
+    { title: 'Product issue classification', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
+    { title: 'Product issue confirmation', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
     { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
   ],
   'rtt-verify': [
@@ -35,21 +32,12 @@ export const SECTIONS = Object.freeze({
 });
 
 export const HEADLINE = Object.freeze({
-  'automation-review': ['review.prod-precision', 'hand.conclusive', 'fixdirect.success'],
+  'automation-review': ['areview.prod-precision', 'areviewhand.conclusive', 'defect.precision'],
   'rtt-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
 });
 
 export const LABELS = Object.freeze({
-  'review.coverage': 'Failed TCs triaged',
-  'review.prod-precision': 'Possible-prod calls that were product',
-  'review.prod-recall-observed': 'Product issues called prod first (observed)',
-  misclassified: 'Product issues first called script / env',
-  'review.unchecked-prod': 'Possible-prod calls not followed up (2+ days)',
-  fallback: 'Failed TCs the pipeline gave up on',
-  'hand.conclusive': 'Hand repros that reached a verdict',
-  'hand.product-precision': 'Product verdicts Jira agreed with',
-  'hand.product-recall-observed': 'Product issues the hand repro caught (observed)',
   'areview.coverage': 'Failed TCs triaged',
   'areview.prod-precision': 'Possible-prod calls that were product',
   'areview.prod-recall-observed': 'Product issues called prod first (observed)',
@@ -64,12 +52,8 @@ export const LABELS = Object.freeze({
   'areviewhand.product-precision': 'Hand-check product verdicts Jira agreed with',
   'areviewhand.product-recall-observed': 'Product issues the hand check caught (observed)',
   'areviewhand.blocked-by-scope': 'Hand checks stopped by the scope guard',
-  'fix.success': 'Grok Fix Bot: handed TCs fixed',
-  'fix.precision': 'Grok Fix Bot: merged fixes that held',
   'fixdirect.success': 'qa-wdio-fix-jobs: TCs fixed',
   'fixdirect.precision': 'qa-wdio-fix-jobs: merged fixes that held',
-  'fix.false-fix': 'Merged fixes that re-failed in 14 days',
-  'fix.unauthorized': 'Fix PRs with an unapproved risky change',
   'verify.precision': 'AI passes not reopened in 30 days',
   'verify.fallback': 'AI fell back to a person (block)',
   'verify.coverage': 'Eligible defects the AI verified',
@@ -100,14 +84,12 @@ export const SUBTITLES = Object.freeze({
 export const NOTES = Object.freeze({
   'author.contract-coverage': 'The contract is the TCs approved for automation (automate: yes) before qa-wdio-author runs; a hit is a spec for that TC in the merged PR.',
   'defect.precision': 'Real = a merged fix PR naming the key, or an AI verify pass. Duplicate / Not Reproducible = not real. Anything else goes to Needs your input.',
-  'review.prod-recall-observed': 'Upper bound: only misses that surfaced later.',
+  'areview.prod-recall-observed': 'Upper bound: only misses that surfaced later.',
   'escape.recall': 'Observed: a defect nobody found is not counted. Candidates and unsettled AI defects are pending.',
 });
 
 export const TURNAROUND_LABELS = Object.freeze({
-  'turnaround.hand-verdict': 'Review day → hand verdict',
   'turnaround.hand-verdict:areview': 'Run created → hand verdict',
-  'turnaround.fix-merge:fix': 'Grok fix: first attempt → PR merged',
   'turnaround.fix-merge:fixdirect': 'qa-wdio-fix-jobs: first attempt → PR merged',
   'turnaround.verify': 'Defect resolved → AI verify label',
   'turnaround.author-merge': 'Author run → PR merged',

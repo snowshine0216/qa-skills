@@ -11,7 +11,7 @@ import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
-const LOWER_IS_BETTER = new Set(['misclassified', 'review.unchecked-prod', 'fallback', 'fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
+const LOWER_IS_BETTER = new Set(['fixdirect.false-fix', 'fixdirect.unauthorized', 'verify.fallback', 'escape.rate',
   'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope']);
 
 const tile = (r) => `<article class="tile">

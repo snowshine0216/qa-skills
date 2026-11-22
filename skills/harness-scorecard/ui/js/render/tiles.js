@@ -3,11 +3,11 @@ import { esc } from '../format.js';
 import { resultCell } from './result.js';
 
 const TITLES = {
-  misclassified: ['Misclassified product issues', 'lower'],
-  fallback: ['Pipeline fallback', 'lower'],
-  'review.unchecked-prod': ['Prod calls left unchecked (2+ days)', 'lower'],
-  'fix.false-fix': ['False fixes', 'lower'],
-  'fix.unauthorized': ['Unauthorized updates', 'lower'],
+  'areview.misclassified': ['Misclassified product issues', 'lower'],
+  'areview.fallback': ['Pipeline fallback', 'lower'],
+  'areview.unchecked-prod': ['Prod calls left unchecked (2+ days)', 'lower'],
+  'fixdirect.false-fix': ['False fixes', 'lower'],
+  'fixdirect.unauthorized': ['Unauthorized updates', 'lower'],
   'escape.rate': ['Customer escapes', 'lower'],
   'defect.count': ['AI-claimed defects', null],
 };

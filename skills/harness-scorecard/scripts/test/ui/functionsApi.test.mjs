@@ -5,10 +5,10 @@ import { apiResponse } from '../../lib/ui/api.mjs'
 const AS_OF = '2026-11-30'
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
-const receipts = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 
-const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
 const rows = [
   tc('BCIN-9416_12', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', { triage: 'possible-prod', hand: 'product', handAt: '2026-11-11' }),
   tc('TC85100_3', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', {}),
@@ -37,7 +37,10 @@ describe('/api/functions', () => {
     expect(fn('rtt-verify').skills.map((s) => s.key)).toEqual(['verify'])
     expect(Object.keys(fn('rtt-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')
-    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict', 'turnaround.hand-verdict:areview', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
+    expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
+    // Review metrics only (SPEC-verify-areview-cost D3): the automation-review skills, no fix and no Grok metric.
+    expect(fn('automation-review').skills.map((s) => s.key)).toEqual(['areview', 'areviewhand'])
+    expect(fn('automation-review').metrics.map((m) => m.metricId).filter((id) => !id.startsWith('areview') && !id.startsWith('defect.'))).toEqual([])
   })
 
   // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
@@ -79,7 +82,7 @@ describe('/api/pipelines (pipeline → job → TC)', () => {
     ])
     expect(body.total).toBe(3)
     const job = body.pipelines[0].jobs[0]
-    expect(job.metrics['hand.conclusive']).toMatchObject({ k: 1, n: 1 })
+    expect(job.metrics['areviewhand.conclusive']).toMatchObject({ k: 1, n: 1 })
     expect(job.tcs.map((t) => t.tc).sort()).toEqual(['BCIN-9416_12', 'TC85100_3'])
   })
 })
@@ -147,17 +150,17 @@ describe('/api/features (New feature test → by feature)', () => {
 describe('review fixes (Checkpoint C)', () => {
   it('the drill levels add up to the tab metric, not just in TC counts', () => {
     const drill = get('/api/pipelines').body
-    const total = get('/api/results').body.results.find((r) => r.metricId === 'review.coverage')
-    expect(drill.pipelines.reduce((sum, p) => sum + p.metrics['review.coverage'].n, 0)).toBe(total.n)
+    const total = get('/api/results').body.results.find((r) => r.metricId === 'areview.coverage')
+    expect(drill.pipelines.reduce((sum, p) => sum + p.metrics['areview.coverage'].n, 0)).toBe(total.n)
     expect(drill.total).toBe(total.n + total.pending)
   })
 
   it('a violated invariant shows as an error on the function tabs too, never a silent number', () => {
-    const broken = row('fix', 'direct:T9_01:2026-11-10', '2026-11-10', { tc: 'T9_01', origin: 'direct', outcome: 'green', step: 'pr', bounced: false })
-    const body = apiResponse('/api/functions', new URLSearchParams(), { rows: [...rows, broken], receipts }, AS_OF).body
-    expect(body.violations.map((v) => v.name)).toContain('fix-funnel-consistency')
-    const tile = body.functions.find((f) => f.id === 'automation-review').metrics.find((m) => m.metricId === 'fixdirect.success')
-    expect(tile).toMatchObject({ state: 'error', reason: 'INVARIANT:fix-funnel-consistency', value: null })
+    const short = receipts.map((r) => (r.sourceId === 'jira' ? { ...r, itemsRead: 19, itemsExpected: 20 } : r))
+    const body = apiResponse('/api/functions', new URLSearchParams(), { rows, receipts: short }, AS_OF).body
+    expect(body.violations.map((v) => v.name)).toContain('receipt-count-parity')
+    const tile = body.functions.find((f) => f.id === 'automation-review').metrics.find((m) => m.metricId === 'defect.precision')
+    expect(tile).toMatchObject({ state: 'error', reason: 'INVARIANT:receipt-count-parity', value: null })
   })
 })
 

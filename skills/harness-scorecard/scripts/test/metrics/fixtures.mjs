@@ -9,7 +9,7 @@ export const tc = (id, facts = {}, extra = {}) => ({
 })
 
 export const fix = (tcId, facts = {}, extra = {}) => ({
-  id: `fix:grok:${tcId}`, lane: 'fix', date: '2026-11-02', project: null, view: 'LibraryHome', job: 'JOB', model: null, source,
+  id: `fix:direct:${tcId}`, lane: 'fix', date: '2026-11-02', project: null, view: 'LibraryHome', job: 'JOB', model: null, source,
   facts: { tc: tcId, step: 'handed', bounced: false, after: null, merged: false, risky: null, ...facts },
   corrections: [], verdictOverride: null, ...extra,
 })
@@ -22,4 +22,3 @@ export const defect = (key, facts = {}, extra = {}) => ({
 
 export const allSources = (...ids) => new Map(ids.map((id) => [id, { status: 'ok' }]))
 
-export const GROK_SOURCES = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts']

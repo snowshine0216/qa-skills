@@ -8,7 +8,7 @@ import { dataTable, newestUpdateFirst, tableView } from './dataTable.js';
 import { DEFECT_FILTERS, JIRA_COLUMNS, defectStatus, jiraCells, withFeature } from './tableCells.js';
 
 // ── Automation review: pipeline → job → TC ────────────────────────────────────
-const DRILL = [['review.coverage', 'Triaged'], ['review.prod-precision', 'Prod precision'], ['hand.conclusive', 'Hand conclusive'], ['fallback', 'Fallback']];
+const DRILL = [['areview.coverage', 'Triaged'], ['areview.prod-precision', 'Prod precision'], ['areviewhand.conclusive', 'Hand conclusive'], ['areview.fallback', 'Fallback']];
 const short = (r) => (r && (r.state === 'ok' || r.state === 'partial') && r.value !== null ? `${Math.round(r.value * 100)}% <small>${r.k}/${r.n}</small>` : '—');
 const numbers = (level) => `<span class="num">${level.tcCount}</span>${DRILL.map(([id]) => `<span class="num">${short(level.metrics[id])}</span>`).join('')}`;
 

@@ -39,18 +39,18 @@ describe('resultCell never shows a number for missing data', () => {
   })
 
   it('a partial rate shows its value, k/n, pending and a partial badge with the reasons', () => {
-    const html = resultCell({ state: 'partial', kind: 'rate', value: 0.25, k: 1, n: 4, pending: 2, corrected: 0, ci: { lower: 0.05, upper: 0.7 }, reasons: ['SOURCE_PARTIAL:grok-hand-report'] })
+    const html = resultCell({ state: 'partial', kind: 'rate', value: 0.25, k: 1, n: 4, pending: 2, corrected: 0, ci: { lower: 0.05, upper: 0.7 }, reasons: ['SOURCE_PARTIAL:qa-wdio-fix-jobs'] })
     expect(html).toContain('25%')
     expect(html).toContain('1 / 4 · 2 pending')
-    expect(html).toContain('title="Some hand reports could not be fully read\nSee Data coverage for the files."')
+    expect(html).toContain('title="Some qa-wdio-fix-jobs runs could not be fully read\nSee Data coverage for the files."')
     expect(html).not.toContain('SOURCE_PARTIAL')
   })
 })
 
 describe('renderScorecard', () => {
   it('renders one row per skill with three cells, missing results as a dash', () => {
-    const html = renderScorecard([{ metricId: 'review.coverage', state: 'ok', kind: 'rate', value: 0.97, k: 308, n: 318, pending: 0, corrected: 0, ci: { lower: 0.94, upper: 0.98 } }])
-    expect((html.match(/<tr>/g) ?? []).length).toBe(12)
+    const html = renderScorecard([{ metricId: 'areview.coverage', state: 'ok', kind: 'rate', value: 0.97, k: 308, n: 318, pending: 0, corrected: 0, ci: { lower: 0.94, upper: 0.98 } }])
+    expect((html.match(/<tr>/g) ?? []).length).toBe(9)
     expect(html).toContain('97%')
     expect(html).toContain('filing is the claim')
   })
@@ -120,9 +120,9 @@ describe('guardrail tiles', () => {
   it('include the unchecked possible-prod calls tile', async () => {
     const { GUARDRAILS } = await import('../../../ui/js/render/scorecard.js')
     const { renderTiles } = await import('../../../ui/js/render/tiles.js')
-    expect(GUARDRAILS).toContain('review.unchecked-prod')
-    const r = { metricId: 'review.unchecked-prod', state: 'ok', kind: 'rate', value: 0.5, k: 1, n: 2, pending: 0, corrected: 0, ci: null, reasons: [] }
-    expect(renderTiles(['review.unchecked-prod'], [r])).toContain('Prod calls left unchecked')
+    expect(GUARDRAILS).toContain('areview.unchecked-prod')
+    const r = { metricId: 'areview.unchecked-prod', state: 'ok', kind: 'rate', value: 0.5, k: 1, n: 2, pending: 0, corrected: 0, ci: null, reasons: [] }
+    expect(renderTiles(['areview.unchecked-prod'], [r])).toContain('Prod calls left unchecked')
   })
 })
 

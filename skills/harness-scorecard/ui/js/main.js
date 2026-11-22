@@ -49,7 +49,7 @@ const renderAll = (filter) => {
   const { results, tcs, coverage, breakdown, queue, byModel } = cache;
   $('queue').innerHTML = renderQueue(queue.items);
   $('queue-count').textContent = queue.items.length ? `(${queue.items.length})` : '';
-  const summary = coverage.sources.find((s) => s.sourceId === 'grok-summary-json');
+  const summary = coverage.sources.find((s) => s.sourceId === 'areview-summary');
   $('freshness').innerHTML = renderFreshness(coverage.freshness);
   $('scorecard').innerHTML = renderScorecard(results.results);
   $('tiles').innerHTML = renderTiles(GUARDRAILS, results.results);

@@ -10,7 +10,7 @@ export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'fe
 
 export const DEFAULT_STATE = Object.freeze({
   range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '',
-  bdMetric: 'review.coverage', bdDim: 'view', bmSkill: 'review', ddQuery: '',
+  bdMetric: 'areview.coverage', bdDim: 'view', bmSkill: 'areview', ddQuery: '',
   // Per-table filters and sorts (SPEC-nft-authentic §4.8): render/tableFilters.js and tableSort.js;
   // per-table pages (SPEC-data-accuracy §4.6): tableState.js.
   tf: '', ts: '', tp: '',

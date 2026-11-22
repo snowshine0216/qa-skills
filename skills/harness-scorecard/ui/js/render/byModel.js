@@ -10,7 +10,7 @@ export const TOO_FEW_TEXT = 'too few runs (<5)';
 export const modelMetricIds = (key) => ({ success: SUCCESS_METRIC[key], cost: `cost.per-success:${key}`, tokens: `tokens.per-success:${key}` });
 
 // A skill key from the URL, or the first scorecard skill with cost columns.
-export const validSkill = (key) => (SUCCESS_METRIC[key] ? key : 'review');
+export const validSkill = (key) => (SUCCESS_METRIC[key] ? key : 'areview');
 
 export const skillOptions = () => COST_SKILLS.map((s) => `<option value="${esc(s.key)}">${esc(s.label)}</option>`).join('');
 

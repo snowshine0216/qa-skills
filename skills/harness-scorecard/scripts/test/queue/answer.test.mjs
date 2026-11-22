@@ -5,7 +5,7 @@ import { codebookOrNull } from '../../lib/metrics/codebook.mjs'
 const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const call = (tc, date) => ({
   id: `pipeline-tc:${date}:JOB:${tc}`, lane: 'pipeline-tc', date, project: null, view: 'ReportEditor', job: 'JOB', model: null, source,
-  facts: { tc, triage: 'possible-prod', hand: null, jiraKeys: [] }, corrections: [], verdictOverride: null,
+  facts: { origin: 'areview', tc, triage: 'possible-prod', hand: null, jiraKeys: [] }, corrections: [], verdictOverride: null,
 })
 const rows = [call('TC1', '2026-10-15'), call('TC1', '2026-10-20'), call('TC2', '2026-10-15')]
 let n = 0

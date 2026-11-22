@@ -1,10 +1,11 @@
 // Registry of every metric in METRICS-CATALOG.md. The catalog document is authoritative;
 // this file must match it. `plan.coverage` and `run.detection` each split into two ids.
 // Stage 2 cost metrics are one id per (metric, skill): `<metric>:<skill>` (costSkills.mjs).
+// The Grok bots' sources and metrics are removed (SPEC-verify-areview-cost §4.2, D6): each one has its
+// automation-review form (areview.*, areviewhand.*, turnaround.hand-verdict:areview).
 import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 
 export const SOURCES = Object.freeze([
-  'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
   'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
 ])
@@ -15,7 +16,6 @@ export const PLANNED_SOURCES = Object.freeze(['areview-fix'])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
-const GROK = ['grok-summary-json', 'grok-hand-report']
 const AREVIEW = ['areview-summary', 'areview-hand']
 // Later evidence for automation-review calls: fixes of either origin (SPEC-verify-areview-cost §4.2) and Jira.
 const AREVIEW_EVIDENCE = ['qa-wdio-fix-jobs', 'areview-fix', 'jira']
@@ -28,9 +28,9 @@ const entry = (id, title, kind, better, requiredSources, optionalSources = [], {
   Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
 
 const fixFamily = (prefix, label, base) => [
-  entry(`${prefix}.success`, `${label}: stays green ÷ handed`, 'rate', 'higher', base, ['grok-summary-json']),
-  entry(`${prefix}.precision`, `${label}: merged fixes that held`, 'rate', 'higher', base, ['grok-summary-json']),
-  entry(`${prefix}.false-fix`, `${label}: false-fix rate`, 'rate', 'lower', base, ['grok-summary-json']),
+  entry(`${prefix}.success`, `${label}: stays green ÷ handed`, 'rate', 'higher', base),
+  entry(`${prefix}.precision`, `${label}: merged fixes that held`, 'rate', 'higher', base),
+  entry(`${prefix}.false-fix`, `${label}: false-fix rate`, 'rate', 'lower', base),
   entry(`${prefix}.unauthorized`, `${label}: unauthorized risky changes`, 'rate', 'lower', ['github', base[0]]),
 ]
 
@@ -44,16 +44,7 @@ const STAGE_3 = [
 ]
 
 const STAGE_1 = [
-  entry('review.coverage', 'Review Bot triage coverage', 'rate', 'higher', ['grok-summary-json']),
-  entry('review.prod-precision', 'Review Bot: possible-prod confirmed', 'rate', 'higher', GROK),
-  entry('review.unchecked-prod', 'Possible-prod calls left unchecked after 2 days', 'rate', 'lower', GROK),
-  entry('review.prod-recall-observed', 'Review Bot: product issues called product (observed)', 'rate', 'higher', GROK, ['grok-fix-artifacts', 'jira']),
-  entry('misclassified', 'Misclassified product issues', 'rate', 'lower', GROK, ['grok-fix-artifacts', 'jira']),
-  entry('hand.conclusive', 'Test Bot: conclusive verdicts', 'rate', 'higher', ['grok-hand-report']),
-  entry('hand.product-precision', 'Test Bot: product verdicts confirmed real', 'rate', 'higher', ['grok-hand-report', 'jira']),
-  entry('hand.product-recall-observed', 'Test Bot: product issues caught (observed)', 'rate', 'higher', ['grok-hand-report'], ['grok-fix-artifacts', 'jira']),
-  entry('fallback', 'Pipeline fallback rate', 'rate', 'lower', GROK),
-  // automation-review (SPEC-scorecard-areview §3-4): the review.* / hand.* definitions over origin areview.
+  // automation-review (SPEC-scorecard-areview §3-4): the Grok review.* / hand.* definitions over origin areview.
   // Titles carry no "automation-review" prefix: they show on its own tab (SPEC-verify-areview-cost §4.2).
   ar('areview.coverage', 'Triage coverage', 'rate', 'higher', ['areview-summary']),
   ar('areview.prod-precision', 'Possible-prod confirmed', 'rate', 'higher', AREVIEW),
@@ -74,7 +65,6 @@ const STAGE_1 = [
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
   entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
-  ...fixFamily('fix', 'Grok Fix Bot', ['grok-fix-artifacts', 'github']),
   ...fixFamily('fixdirect', 'qa-wdio-fix-jobs (direct)', ['qa-wdio-fix-jobs', 'github']),
   entry('plan.approved', 'qa-test-plan: plans approved', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
   entry('plan.coverage.precision', 'qa-test-plan: generated ÷ generated + noise', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
@@ -105,9 +95,7 @@ const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
   entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
 ])
 const turnaroundEntries = () => [
-  entry('turnaround.hand-verdict', 'Review day → hand verdict (days)', 'duration', 'lower', GROK),
   entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),
-  entry('turnaround.fix-merge:fix', 'Grok Fix Bot: first attempt → PR merged (days)', 'duration', 'lower', ['grok-fix-artifacts', 'github']),
   entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),

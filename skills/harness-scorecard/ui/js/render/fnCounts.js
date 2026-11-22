@@ -7,8 +7,7 @@ const keysText = (c) => (c.keys?.length ? c.keys.join(', ') : 'none in this span
 export const COUNTS = Object.freeze({
   'pipelines-reviewed': { label: 'Pipeline runs reviewed', sub: (c) => `daily report × pipeline · ${whole(c.parts.jobs)} jobs · ${whole(c.parts.failedTcs)} failed TCs` },
   'regression-defects': { label: 'Regression defects found by AI', sub: () => 'ai-discovered · Regression = Yes' },
-  'hand-repros': { label: 'Hand repros done', sub: () => 'Grok Test Bot verdicts' },
-  'automation-prs': { label: 'Automation PRs submitted', sub: (c) => `Grok Fix Bot ${whole(c.parts.grok)} · qa-wdio-fix-jobs ${whole(c.parts.direct)}` },
+  'hand-repros': { label: 'Hand repros done', sub: () => 'automation-review hand check verdicts' },
   'verified-pass': { label: 'Defects verified: pass', sub: () => 'ai-verify-pass' },
   'verified-fail': { label: 'Defects verified: failed', sub: () => 'ai-verify-failed · not fixed, environment behind or PR not merged' },
   'verified-block': { label: 'Defects verified: blocked', sub: () => 'ai-verify-blocked · fell back to a person' },

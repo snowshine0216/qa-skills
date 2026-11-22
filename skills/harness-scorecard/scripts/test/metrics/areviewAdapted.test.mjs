@@ -6,10 +6,10 @@ import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
 import { TURNAROUND_METRICS } from '../../lib/metrics/turnaround.mjs'
 import { SOURCES, catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { functionById } from '../../lib/metrics/functions.mjs'
-import { allSources, fix, GROK_SOURCES, tc } from './fixtures.mjs'
+import { allSources, fix, tc } from './fixtures.mjs'
 
 const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'areview-outcomes']
-const ctx = { sources: allSources(...GROK_SOURCES, ...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs'), asOf: '2026-11-30' }
+const ctx = { sources: allSources(...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs'), asOf: '2026-11-30' }
 const run = (id, rows) => PIPELINE_METRICS[id](rows, ctx)
 const turnaround = (id, rows) => TURNAROUND_METRICS[id](rows, ctx)
 const RUN_ID = 'afternoon:2026-11-01'
@@ -33,12 +33,6 @@ describe('areview.fallback: failed TCs the pipeline gave up on', () => {
 
   it('unit = failed TC of an automation-review run in its summary; hit = NOT ASSESSED or a BLOCKED / INCONCLUSIVE / ENV HOLD hand check', () => {
     expect(run('areview.fallback', rows)).toMatchObject({ state: 'ok', k: 2, n: 4, pending: 0 })
-  })
-
-  it('is the Grok fallback definition over areview rows', () => {
-    const asGrok = rows.filter((r) => r.facts.origin === 'areview').map((r) => tc(r.facts.tc, { ...r.facts, origin: undefined }))
-    const numbers = ({ k, n, pending }) => ({ k, n, pending })
-    expect(numbers(run('areview.fallback', rows))).toEqual(numbers(run('fallback', asGrok)))
   })
 
   it("reads the call's own hand check: a person's later verdict does not hide the executor's BLOCKED", () => {
@@ -78,9 +72,9 @@ describe('turnaround.hand-verdict:areview: run created → hand verdict, per han
     expect(turnaround(ID, rows)).toMatchObject({ median: 2, n: 1, notes: { dropped: { missingDate: 2, reversed: 0 } } })
   })
 
-  it('the Grok turnaround still measures the Grok Test Bot only', () => {
-    const rows = [runRow(RUN_ID, '2026-11-01T05:00:00Z'), ar('A1', { hand: 'product', handAt: '2026-11-02' }), tc('G1', { hand: 'product', handAt: '2026-11-04', inSummary: true })]
-    expect(turnaround('turnaround.hand-verdict', rows)).toMatchObject({ median: 3, n: 1 })
+  it('the Grok turnaround (turnaround.hand-verdict) is removed: only the automation-review one exists', () => {
+    expect(Object.keys(TURNAROUND_METRICS)).not.toContain('turnaround.hand-verdict')
+    expect(functionById('automation-review').turnaround).not.toContain('turnaround.hand-verdict')
   })
 
   it('catalog: a duration over the automation-review sources, listed on the Automation review tab', () => {
@@ -106,7 +100,6 @@ describe('settle evidence adapted for areview rows', () => {
   it('a review-page revision (Grok pages only) settles no areview call', () => {
     const fromProd = ar('A1', { triage: 'possible-prod', finalTriage: 'script' })
     expect(run('areview.prod-precision', [fromProd])).toMatchObject({ k: 0, n: 0, pending: 1 })
-    expect(run('review.prod-precision', [tc('G1', { triage: 'possible-prod', finalTriage: 'script', inSummary: true })])).toMatchObject({ k: 0, n: 1 })
     expect(run('areview.prod-precision', [ar('A2', { triage: 'possible-prod', finalTriage: 'known' })])).toMatchObject({ n: 0, pending: 1 })
     expect(run('areview.prod-precision', [ar('A3', { triage: 'possible-prod', hand: 'fallback', finalTriage: 'script' })])).toMatchObject({ state: 'unavailable', pending: 0 })
     expect(run('areview.misclassified', [ar('A4', { triage: 'script', finalTriage: 'possible-prod' })])).toMatchObject({ state: 'unavailable', n: 0 })

@@ -27,9 +27,9 @@ const live = [
 describe('renderScorecard: automation-review rows', () => {
   const html = renderScorecard(live)
 
-  it('adds the two rows after the Grok bots, with their role and a By model button for their cost key', () => {
+  it('leads with the two rows (the Grok bot rows are removed, D6), with their role and a By model button for their cost key', () => {
     const names = [...html.matchAll(/<th scope="row">([^<]+)<br>/g)].map((m) => m[1])
-    expect(names.slice(0, 4)).toEqual(['Grok Review Bot', 'Grok Test Bot', 'automation-review', 'automation-review hand check'])
+    expect(names.slice(0, 2)).toEqual(['automation-review', 'automation-review hand check'])
     expect(rowOf(html, 'automation-review')).toContain('data-by-model="areview"')
     expect(rowOf(html, 'automation-review hand check')).toContain('data-by-model="areviewhand"')
   })
@@ -67,10 +67,7 @@ describe('renderScorecard: automation-review rows', () => {
     expect(tr).toContain('SCRIPT calls</span> <span class="note">—</span>')
   })
 
-  it('the Grok rows keep their own metric cells (no areview sub-lines)', () => {
-    const grok = renderScorecard([rate('review.prod-precision', 7, 10), rate('areview.prod-precision', 3, 4)])
-    expect(rowOf(grok, 'Grok Review Bot')).toContain('7 / 10')
-    expect(rowOf(grok, 'Grok Review Bot')).not.toContain('SCRIPT calls')
-    expect(rowOf(grok, 'Grok Review Bot')).not.toContain('3 / 4')
+  it('no Grok bot row is left (SPEC-verify-areview-cost D6)', () => {
+    expect(renderScorecard([])).not.toMatch(/Grok/)
   })
 })

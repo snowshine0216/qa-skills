@@ -1,19 +1,17 @@
 // Skills with cost columns (SPEC-stage-2-receipts §5.1) and the success metric each one reuses.
 // A cost metric id is `<metric>:<skill key>`, e.g. `cost.per-success:fixdirect`. The skill key is
 // the success metric's family prefix. `runSkill` is the skill name a session stamp carries
-// (facts.runs[].skill); Grok bots use `grok-<bot>-bot`. Pure data.
+// (facts.runs[].skill). The Grok bots' keys (fix, review, hand) are removed (SPEC-verify-areview-cost
+// §4.2, D6): automation-review's areview / areviewhand replace them. Pure data.
 
 // The day the session stamps shipped. Runs before it have no receipts and are never in n.
 export const RECEIPTS_SINCE = '2026-11-16'
 
 export const COST_SKILLS = Object.freeze([
-  { key: 'fix', runSkill: 'grok-fix-bot', label: 'Grok Fix Bot', success: 'fix.success' },
   { key: 'fixdirect', runSkill: 'qa-wdio-fix-jobs', label: 'qa-wdio-fix-jobs (direct)', success: 'fixdirect.success' },
   { key: 'plan', runSkill: 'qa-test-plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', runSkill: 'qa-wdio-author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', runSkill: 'qa-test-run', label: 'qa-test-run', success: 'run.detection.precision' }, // hit = confirmed finding
-  { key: 'review', runSkill: 'grok-review-bot', label: 'Grok Review Bot', success: 'review.coverage' },
-  { key: 'hand', runSkill: 'grok-test-bot', label: 'Grok Test Bot', success: 'hand.conclusive' },
   // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per
   // defect (output/defect-verify/<KEY>/<run>/receipts/); it pays for that verify row.
   { key: 'verify', runSkill: 'defect-verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },

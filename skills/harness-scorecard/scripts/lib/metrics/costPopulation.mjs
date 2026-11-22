@@ -22,9 +22,8 @@ const hasTokens = (s) => TOKEN_STATUSES.includes(s.facts.status) && sessionToken
 const hasActive = (s) => Number.isFinite(s.facts.activeMs)
 const spends = (s) => SPEND_CLASSES.includes(s.facts.attribution.class)
 
-// A Review Bot day and a Test Bot day can touch the same pipeline rows, and a local fix-jobs run
-// can share a fix:grok row with a Fix Bot session: a session belongs to the skill whose run it
-// stamped. A session that names no run skill (old fixtures) is not excluded. A row stored before a
+// A review session and a hand-check session can touch the same pipeline rows: a session belongs to
+// the skill whose run it stamped. A session that names no run skill (old fixtures) is not excluded. A row stored before a
 // skill rename names the old skill; it is read as the current one.
 const skillsOf = (session) => (session.facts.runs ?? []).map((r) => r.skill).filter(Boolean).map(currentSkill)
 const otherSkill = (session, runSkill) => Boolean(runSkill) && skillsOf(session).length > 0 && !skillsOf(session).includes(runSkill)

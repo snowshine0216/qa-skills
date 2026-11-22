@@ -2,42 +2,31 @@
 // spend on runs with no success unit, and runs counted as stamped run folders.
 import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
-import { COST_SOURCES, TOKENS, covered, fixRow, grokFixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
+import { COST_SOURCES, TOKENS, covered, fixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
 
-const ctx = { sources: COST_SOURCES, asOf: '2026-11-30' }
+const ctx = { sources: new Map([...COST_SOURCES, ...['areview-summary', 'areview-hand'].map((id) => [id, { status: 'ok' }])]), asOf: '2026-11-30' }
 const run = (id, rows) => METRIC_FUNCTIONS[id](rows, ctx)
-const G = (sid) => `session-usage:grok:${sid}`
 const C = (sid) => `session-usage:claude:${sid}`
 const X = (sid) => `session-usage:codex:${sid}`
 
 describe('per-skill view: a row shared by two skills\' sessions', () => {
   // Settle's facts.usage looks at every session on the row, so both rows read covered: false.
-  const p1 = pipelineRow('TC1_01', { triage: 'possible-prod', hand: 'product', usage: notCovered([G('t1'), G('r1')]) })
-  const p2 = pipelineRow('TC2_01', { triage: 'script', hand: 'inconclusive', usage: notCovered([G('t1'), G('r1')]) })
-  const day = '20261117-afternoon'
-  const t1 = sessionRow('t1', [p1.id, p2.id], { runtime: 'grok', costUsd: 3, tokens: TOKENS(100, 0, 0, 0), runs: run1('grok-test-bot', day), date: '2026-11-17' })
-  const r1 = sessionRow('r1', [p1.id, p2.id], { runtime: 'grok', status: 'tokens-only', tokens: TOKENS(50, 0, 0, 0), runs: run1('grok-review-bot', day), date: '2026-11-17' })
+  const p1 = pipelineRow('TC1_01', { triage: 'possible-prod', hand: 'product', usage: notCovered([C('t1'), X('r1')]) })
+  const p2 = pipelineRow('TC2_01', { triage: 'script', hand: 'inconclusive', usage: notCovered([C('t1'), X('r1')]) })
+  const day = 'automation-review/afternoon/2026-11-17'
+  const t1 = sessionRow('t1', [p1.id, p2.id], { costUsd: 3, tokens: TOKENS(100, 0, 0, 0), runs: run1('automation-review-hand', day), date: '2026-11-17' })
+  const r1 = sessionRow('r1', [p1.id, p2.id], { runtime: 'codex', status: 'tokens-only', tokens: TOKENS(50, 0, 0, 0), runs: run1('automation-review', day), date: '2026-11-17' })
   const rows = [p1, p2, t1, r1]
 
-  it('hand cost and coverage ignore a Review Bot session on the same row', () => {
-    expect(run('cost.coverage:hand', rows)).toMatchObject({ state: 'ok', k: 2, n: 2, value: 1 })
-    expect(run('cost.per-success:hand', rows)).toMatchObject({ state: 'ok', value: 3, spendUsd: 3, successes: 1, runs: 1, sessions: 1, coverage: 1 })
+  it('hand-check cost and coverage ignore a review session on the same row', () => {
+    expect(run('cost.coverage:areviewhand', rows)).toMatchObject({ state: 'ok', k: 2, n: 2, value: 1 })
+    expect(run('cost.per-success:areviewhand', rows)).toMatchObject({ state: 'ok', value: 3, spendUsd: 3, successes: 1, runs: 1, sessions: 1, coverage: 1 })
   })
 
-  it('review cost and coverage see only the Review Bot session: tokens yes, USD not reported', () => {
-    expect(run('cost.coverage:review', rows)).toMatchObject({ k: 0, n: 2, value: 0 })
-    expect(run('cost.per-success:review', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sessionsLeftOut: { notReported: 1, incomplete: 0 } } })
-    expect(run('tokens.per-success:review', rows)).toMatchObject({ value: 25, tokens: 50, successes: 2, runs: 1, sessions: 1 })
-  })
-
-  it('fix cost and coverage ignore a local qa-wdio-fix-jobs session on the same fix:grok row', () => {
-    const g9 = grokFixRow('TC9', { usage: notCovered([G('f1'), X('l1')], true), fixJobsRefs: ['qa-wdio-fix-jobs/run-x/events/TC9-task-end.json'] })
-    const g8 = grokFixRow('TC8', { outcome: 'refailed', usage: covered([G('f1')]) })
-    const f1 = sessionRow('f1', [g9.id, g8.id], { runtime: 'grok', costUsd: 4, runs: run1('grok-fix-bot', '20261117-fix'), date: '2026-11-17' })
-    const l1 = sessionRow('l1', [g9.id], { runtime: 'codex', status: 'tokens-only', runs: run1('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/run-x'), date: '2026-11-17' })
-    const fixRows = [g9, g8, f1, l1]
-    expect(run('cost.coverage:fix', fixRows)).toMatchObject({ state: 'ok', k: 2, n: 2 })
-    expect(run('cost.per-success:fix', fixRows)).toMatchObject({ state: 'ok', value: 4, spendUsd: 4, successes: 1, runs: 1, sessions: 1, coverage: 1 })
+  it('review cost and coverage see only the review session: tokens yes, USD not reported', () => {
+    expect(run('cost.coverage:areview', rows)).toMatchObject({ k: 0, n: 2, value: 0 })
+    expect(run('cost.per-success:areview', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sessionsLeftOut: { notReported: 1, incomplete: 0 } } })
+    expect(run('tokens.per-success:areview', rows)).toMatchObject({ value: 25, tokens: 50, successes: 2, runs: 1, sessions: 1 })
   })
 
   it('a session that stamped this skill and another is still on the row for this skill: the row is not covered', () => {

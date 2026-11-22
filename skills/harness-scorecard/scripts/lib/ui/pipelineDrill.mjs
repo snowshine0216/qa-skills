@@ -5,9 +5,9 @@ import { computeOne } from '../metrics/compute.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { tcSummary } from './tcRows.mjs'
 
-const DRILL_METRICS = ['review.coverage', 'review.prod-precision', 'hand.conclusive', 'fallback']
+const DRILL_METRICS = ['areview.coverage', 'areview.prod-precision', 'areviewhand.conclusive', 'areview.fallback']
 const jobOf = (row) => row.job ?? 'unknown-job'
-// Failed TCs = rows from a daily summary (review.coverage's population); hand-only rows are listed, not counted.
+// Failed TCs = rows from a daily summary (areview.coverage's population); hand-only rows are listed, not counted.
 const failedCount = (tcs) => tcs.filter((r) => r.facts.inSummary !== false).length
 
 const metricsFor = (rows, options, predicate) =>

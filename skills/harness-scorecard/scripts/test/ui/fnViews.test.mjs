@@ -8,16 +8,16 @@ import { DIM_FILTERS, searchFromState, stateFromSearch, urlFor } from '../../../
 
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
-const receipts = ['grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 const rows = [
-  row('pipeline-tc', '2026-11-10:RE_A:BCIN-9416_12', '2026-11-10', { tc: 'BCIN-9416_12', triage: 'possible-prod', hand: 'product', handAt: '2026-11-11', inSummary: true, jiraKeys: [] }, { job: 'RE_A', source: source('20261110-reporteditor/s.json') }),
+  row('pipeline-tc', '2026-11-10:RE_A:BCIN-9416_12', '2026-11-10', { origin: 'areview', tc: 'BCIN-9416_12', triage: 'possible-prod', hand: 'product', handAt: '2026-11-11', inSummary: true, jiraKeys: [] }, { job: 'RE_A', source: source('20261110-reporteditor/s.json') }),
   row('defect', 'BCIN-10818', '2026-11-15', { labels: ['ai-filed'], workflow: 'other', tcIds: [], resolution: null, mergedPrs: 0, featureKeys: [], status: 'To Do', created: '2026-11-15T01:00:00.000-0400' }),
   row('defect', 'BCIN-20', '2026-11-14', { labels: ['ai-discovered'], regression: 'yes', workflow: 'pipeline', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: [], status: 'To Do', created: '2026-11-14T01:00:00.000-0400' }),
   row('defect', 'BCIN-21', '2026-11-13', { labels: ['ai-discovered'], regression: 'new-feature', workflow: 'qa-test-run', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: ['BCIN-1140'], status: 'To Do', created: '2026-11-13T01:00:00.000-0400' }),
   row('verify', 'BCIN-1', '2026-10-28', { label: 'pass', labelAt: '2026-10-28T02:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] }),
   row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ covered: true }] }),
-  row('session-usage', 'claude:s1', '2026-11-16', { status: 'reported', costUsd: 38.46, activeMs: 14881300, timeSkipReason: null, runs: [{ skill: 'qa-wdio-fix-jobs', runDir: 'f' }], attribution: { class: 'single', rowIds: [] }, tokens: null }),
+  row('session-usage', 'claude:s1', '2026-11-16', { status: 'reported', costUsd: 38.46, activeMs: 14881300, timeSkipReason: null, runs: [{ skill: 'automation-review', runDir: 'automation-review/afternoon/2026-11-16' }], attribution: { class: 'single', rowIds: [] }, tokens: null }),
 ]
 const get = (path) => apiResponse(path, new URLSearchParams(), { rows, receipts }, '2026-11-30').body
 const functions = get('/api/functions').functions
@@ -35,7 +35,10 @@ describe('tabs', () => {
 describe('function panels', () => {
   it('Automation review: its sections, cost · time · model, the defect to-do and the pipeline drill', () => {
     const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
-    ;['Product issue classification', 'Product issue confirmation', 'Automation script fixing', 'Defect filing', 'Cost · time · model', 'By pipeline'].forEach((h) => expect(html).toContain(h))
+    ;['Product issue classification', 'Product issue confirmation', 'Defect filing', 'Cost · time · model', 'By pipeline'].forEach((h) => expect(html).toContain(h))
+    // Review metrics only (SPEC-verify-areview-cost D3): no fix section, no Grok bot.
+    expect(html).not.toContain('Automation script fixing')
+    expect(html).not.toMatch(/Grok/)
     expect(html).toContain('Pipeline-filed defects confirmed real')
     expect(html).toContain('AI defects with no TC in the ticket <span class="muted">(2)</span>')
     expect(html).toContain('BCIN-10818')
@@ -53,9 +56,9 @@ describe('function panels', () => {
   })
 
   // T22: the areview tiles are the page's way to the units behind them (and each unit's Evidence).
-  it('Automation review has automation-review triage and hand check sections with labelled tiles', () => {
+  it('Automation review has the automation-review triage and hand check sections with labelled tiles', () => {
     const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
-    ;['automation-review triage', 'automation-review hand check'].forEach((h) => expect(html).toContain(`>${h}</h2>`))
+    ;['Product issue classification', 'Product issue confirmation'].forEach((h) => expect(html).toContain(`>${h}</h2>`))
     ;['areview.coverage', 'areview.prod-precision', 'areview.script-precision', 'areview.image-precision', 'areview.rule-share', 'areviewhand.conclusive', 'areviewhand.blocked-by-scope']
       .forEach((id) => expect(html).toContain(`<span>${id}</span>`))
     expect(html).toContain('Possible-prod calls that were product')
@@ -94,7 +97,8 @@ const JIRA = 'https://strategyagile.atlassian.net/browse/'
 describe('headline counts and defect lists (owner 2026-11-17)', () => {
   it('each Overview card leads with its counts', () => {
     const html = overviewCards(functions)
-    ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done', 'Automation PRs submitted',
+    expect(html).not.toContain('Automation PRs submitted') // moves to the Automation fix tab (later task)
+    ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done',
       'Defects verified: pass', 'Defects verified: failed', 'Defects verified: blocked', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
       .forEach((label) => expect(html).toContain(label))
     expect(html.match(/class="fn-counts"/g)).toHaveLength(3)

@@ -3,6 +3,7 @@
 import { NO_FEATURE, featuresOf, pipelineOf } from '../metrics/dims.mjs'
 import { escapeRows, isConfirmed, stepOf } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
+import { AREVIEW_ORIGIN, isOrigin } from '../ledger/origin.mjs'
 
 const AI_DISCOVERED = 'ai-discovered'
 const lane = (rows, name) => rows.filter((r) => r.lane === name)
@@ -13,28 +14,22 @@ const featureKeys = (rows) => distinct(rows.flatMap(featuresOf)).filter((k) => k
 export const isAiDiscovered = (row, regression) =>
   row.lane === 'defect' && (row.facts.labels ?? []).includes(AI_DISCOVERED) && row.facts.regression === regression
 
+// automation-review's pipeline TCs: the retired Grok bots' rows never count (SPEC-verify-areview-cost §4.2).
+const areviewTcs = (rows) => lane(rows, 'pipeline-tc').filter(isOrigin(AREVIEW_ORIGIN))
+
 // A pipeline run reviewed = one daily report of one pipeline (date × family), from summary TCs.
 const pipelinesReviewed = (rows) => {
-  const summary = lane(rows, 'pipeline-tc').filter((r) => r.facts.inSummary !== false)
+  const summary = areviewTcs(rows).filter((r) => r.facts.inSummary !== false)
   return {
     id: 'pipelines-reviewed', value: distinct(summary.map((r) => `${r.date}|${pipelineOf(r)}`)).length,
     parts: { jobs: distinct(summary.map((r) => r.job ?? 'unknown-job')).length, failedTcs: summary.length },
   }
 }
 
-const prsOf = (rows) => distinct(rows.flatMap((r) => (Array.isArray(r.facts.prs) && r.facts.prs.length ? r.facts.prs : [r.facts.pr])).filter(Boolean))
-
-const automationPrs = (rows) => {
-  const fixes = lane(rows, 'fix')
-  const byOrigin = (origin) => prsOf(fixes.filter((r) => r.facts.origin === origin)).length
-  return { id: 'automation-prs', value: prsOf(fixes).length, parts: { grok: byOrigin('grok'), direct: byOrigin('direct') } }
-}
-
 const automationReview = (rows) => [
   pipelinesReviewed(rows),
   { id: 'regression-defects', value: rows.filter((r) => isAiDiscovered(r, 'yes')).length },
-  { id: 'hand-repros', value: lane(rows, 'pipeline-tc').filter((r) => r.facts.hand != null).length },
-  automationPrs(rows),
+  { id: 'hand-repros', value: areviewTcs(rows).filter((r) => r.facts.hand != null).length },
 ]
 
 const rttVerify = (rows) => [
