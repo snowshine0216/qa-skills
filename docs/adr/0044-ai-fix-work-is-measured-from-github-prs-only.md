@@ -7,3 +7,5 @@ On 10-19 the fix-jobs run touched 57 files but left 0 records, because every Tra
 
 **Considered options:** keep Track A and fix the recording (rejected: it still depends on the agent, and the owner doesn't want to give per-fix verdicts); capture usage silently but not report it (rejected, D16: P3 gets its own side project).
 **Consequences:** the recorder, `review-fix`, the Track A metrics, the fix-attempts view and the `eval/` projection become dead code and are removed (T13-08). ADR-0041 (no targets before a baseline), ADR-0042 (career content lives in the bot) and ADR-0043 (Track B shard) still stand.
+
+**Amendment 2026-11-22:** by owner decision (SPEC-verify-areview-cost D3), the harness-scorecard measures fix sessions' cost and outcome, in its own Automation fix tab. This ADR's lesson still holds: PRs are still matched from GitHub when nothing was recorded. A qa-wdio-fix-jobs fix with no `pr-link` event claims the earliest unclaimed web-dossier PR opened after the run that changes its spec files or names its TC (`collector/settle/fixPrs.mjs`, shown as "matched by GitHub"), and never matches by spec file a PR whose changed files are unread.
