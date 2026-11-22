@@ -2,7 +2,7 @@
 // Pure. A family retires rows only when its read completed (receipt ok or partial); an error or an
 // unavailable source keeps every row it wrote before.
 const COMPLETE = ['ok', 'partial']
-const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes']
+const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix']
 
 // receipt sourceId → the row source-kind prefix it owns. `usage` is deliberately absent: a
 // session log gets deleted by its runtime, and its cached reading must keep the session row.
@@ -26,6 +26,7 @@ const KIND_TO_RECEIPT = [
   [/^areview-outcome$/, 'areview-outcomes'],
   [/^areview-schedule$/, 'areview-outcomes'],
   [/^areview-schedule-settings$/, 'areview-outcomes'],
+  [/^areview-fix$/, 'areview-fix'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null

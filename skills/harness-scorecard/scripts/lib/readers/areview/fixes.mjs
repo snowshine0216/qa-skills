@@ -20,7 +20,7 @@ const STEPS = ['handed', 'plan', 'approved', 'implemented', 'local-green', 'pr']
 const text = (v) => (typeof v === 'string' && v.trim() !== '' ? v : null)
 const dayOf = (v) => (text(v) && isIsoDate(v.slice(0, 10)) ? v.slice(0, 10) : null)
 const valueOf = (c, name) => c.files?.[name]?.value ?? null
-const quarantine = (c, reason, detail = null) => ({ quarantine: [{ ref: c.ref, reason, detail, kind: 'fix' }] })
+const quarantine = (c, reason, detail = null) => ({ quarantine: [{ ref: `output/${c.ref}`, reason, detail, kind: 'fix' }] })
 const byObserved = (a, b) => String(a.observedAt ?? '').localeCompare(String(b.observedAt ?? ''))
 
 const caseIdOf = (c, plan) => text(valueOf(c, 'fix-session.json')?.caseId) ?? plan.caseId

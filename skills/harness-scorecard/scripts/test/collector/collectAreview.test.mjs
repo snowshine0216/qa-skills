@@ -22,7 +22,7 @@ describe('collect --sources areview', () => {
     withExampleRun(main)
     const first = await collectCommand(paths, ['--sources', 'areview'])
     expect(first).toMatchObject({ exitCode: 0, written: 4, rejected: 0 })
-    expect(first.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'ok'], ['areview-hand', 'ok'], ['areview-outcomes', 'ok']])
+    expect(first.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'ok'], ['areview-hand', 'ok'], ['areview-outcomes', 'ok'], ['areview-fix', 'ok']])
     const store = openStore(paths.store)
     try {
       const rows = store.latestRows().filter((r) => r.lane === 'pipeline-tc')

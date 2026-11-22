@@ -18,8 +18,8 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
     expect(retireFamilies([r('usage', 'ok')])).toEqual([])
   })
-  it('the areview family (automation-review rows) retires only when all three areview receipts completed', () => {
-    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial')]
+  it('the areview family (automation-review rows) retires only when all four areview receipts completed', () => {
+    const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial'), r('areview-fix', 'ok')]
     expect(retireFamilies(areview('ok'))).toEqual(['areview-'])
     expect(retireFamilies(areview('error'))).toEqual([])
     expect(receiptOfKind('areview-case')).toBe('areview-summary')
@@ -35,6 +35,11 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
   it('schedule-settings rows (T23) belong to the areview-outcomes receipt too', () => {
     expect(receiptOfKind('areview-schedule-settings')).toBe('areview-outcomes')
     expect(sourceOfKind('areview-schedule-settings')).toBe('areview')
+  })
+  it('automation-review fix rows (T12) belong to the areview-fix receipt; the areview family waits for it', () => {
+    expect(receiptOfKind('areview-fix')).toBe('areview-fix')
+    expect(sourceOfKind('areview-fix')).toBe('areview')
+    expect(retireFamilies([r('areview-summary', 'ok'), r('areview-hand', 'ok'), r('areview-outcomes', 'ok')])).toEqual([])
   })
   it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
     expect(receiptOfKind('areview-run')).toBe('areview-summary')

@@ -324,9 +324,9 @@ describe('readAreview: registry files and receipts', () => {
     expect(out.quarantine).toEqual([expect.objectContaining({ reason: 'STAMP_INVALID', detail: 'SKILL', kind: 'stamp' })])
   })
 
-  it('three receipts, ok when nothing was quarantined', () => {
+  it('four receipts, ok when nothing was quarantined', () => {
     const out = readAreview({ dataRoot: root, readAt: READ_AT })
-    expect(out.receipts.map((r) => [r.sourceId, r.status, r.itemsRead])).toEqual([['areview-summary', 'ok', 1], ['areview-hand', 'ok', 0], ['areview-outcomes', 'ok', 0]])
+    expect(out.receipts.map((r) => [r.sourceId, r.status, r.itemsRead])).toEqual([['areview-summary', 'ok', 1], ['areview-hand', 'ok', 0], ['areview-outcomes', 'ok', 0], ['areview-fix', 'ok', 0]])
   })
 })
 
@@ -343,6 +343,7 @@ describe('readAreview: data root edge cases', () => {
       ['areview-summary', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
       ['areview-hand', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
       ['areview-outcomes', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
+      ['areview-fix', 'unavailable', [{ reason: 'ROOT_MISSING' }]],
     ])
     expect(out.notes.rootMissing).toBe(true)
   })

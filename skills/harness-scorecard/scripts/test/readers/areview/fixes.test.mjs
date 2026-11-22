@@ -124,15 +124,15 @@ describe('buildFixRows: identity and quarantine', () => {
     const out = build([nameless, other])
     expect(out.rows).toEqual([])
     expect(out.quarantine).toEqual([
-      { ref: folderRef(f), reason: 'FIX_WITHOUT_CASE', detail: null, kind: 'fix' },
-      { ref: folderRef(f), reason: 'FIX_CASE_MISMATCH', detail: 'afternoon:2026-11-22:wdio-jenkins:Other:TC1', kind: 'fix' },
+      { ref: `output/${folderRef(f)}`, reason: 'FIX_WITHOUT_CASE', detail: null, kind: 'fix' },
+      { ref: `output/${folderRef(f)}`, reason: 'FIX_CASE_MISMATCH', detail: 'afternoon:2026-11-22:wdio-jenkins:Other:TC1', kind: 'fix' },
     ])
   })
 
   it('a fix with no dated file is quarantined', () => {
     const f = openFix()
     const out = build([{ ...f, files: { 'fix-session.json': { caseId: f.caseId } } }])
-    expect(out.quarantine).toEqual([{ ref: folderRef(f), reason: 'FIX_WITHOUT_DATE', detail: null, kind: 'fix' }])
+    expect(out.quarantine).toEqual([{ ref: `output/${folderRef(f)}`, reason: 'FIX_WITHOUT_DATE', detail: null, kind: 'fix' }])
   })
 
   it('rows are sorted by id and the source hash falls back to the plan when there is no result', () => {
