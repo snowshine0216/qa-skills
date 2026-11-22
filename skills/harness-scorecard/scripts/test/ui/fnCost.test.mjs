@@ -24,6 +24,11 @@ describe('sessionsBlock', () => {
     expect(html).toContain('no cost record yet: Claude Code writes it when the session ends')
     expect(html).not.toContain('$14.47')
   })
+  it('a session split by its runs shows the part the Spend counts and the rest of session left out', () => {
+    const html = sessionsBlock({ members: [member({ costUsd: 10, counted: { costUsd: 6, activeMs: 1000, outsideUsd: 4 } })], shared: [] })
+    expect(html).toContain('$6.00 of $10.00')
+    expect(html).toContain('$4.00 outside its runs, not counted')
+  })
   it('shared sessions are listed apart as not counted; nothing at all → a note', () => {
     expect(sessionsBlock({ members: [], shared: [member()] })).toContain('Shared with another function, not counted (1)')
     expect(sessionsBlock({ members: [], shared: [] })).toContain('No session in this span.')
@@ -42,5 +47,17 @@ describe('costBlock skill table', () => {
     const html = costBlock(fn)
     expect(html).toContain('no success metric yet')
     expect(html).not.toContain('success = null')
+  })
+})
+
+describe('costBlock totals notes', () => {
+  const total = (patch) => ({ kind: 'total', state: 'ok', reasons: [], value: 6, k: 1, n: 1, ...patch })
+  const fn = (cost) => ({ id: 'automation-review', totals: { cost, time: total({}) }, turnaround: [], sessions: null, skills: [] })
+  it('names the usage outside every run window, never counted', () => {
+    const html = costBlock(fn(total({ sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 1, costUsd: 4 } } })))
+    expect(html).toContain('Not counted here: $4.00 of 1 session outside its runs\' windows')
+  })
+  it('no outside usage → no note', () => {
+    expect(costBlock(fn(total({ notes: { outsideRunWindows: { sessions: 0, costUsd: 0 } } })))).not.toContain('outside its runs')
   })
 })

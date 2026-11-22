@@ -19,12 +19,19 @@ const sharedNote = (fn) => {
   return `<p class="note">Not counted here: ${plural(shared.sessions, 'session')} shared with another function (${usd(shared.costUsd ?? 0)}).</p>`;
 };
 
+// Usage outside every run window of a split session is never spend (SPEC-verify-areview-cost §3 rule 2).
+const outsideNote = (fn) => {
+  const outside = fn.totals.cost.notes?.outsideRunWindows ?? { sessions: 0 };
+  if (!outside.sessions) return '';
+  return `<p class="note">Not counted here: ${usd(outside.costUsd ?? 0)} of ${plural(outside.sessions, 'session')} outside its runs' windows (other work in the same session).</p>`;
+};
+
 const totalsStrip = (fn) => `<div class="stat-row">
     ${stat('Spend (reported)', resultCell(fn.totals.cost))}
     ${stat('AI active time', resultCell(fn.totals.time), 'model + tool time, not waiting')}
     ${stat('Turnaround', fn.turnaround[0] ? resultCell(fn.turnaround[0]) : '—', TURNAROUND_LABELS[fn.turnaround[0]?.metricId] ?? '')}
     ${stat('Models', modelChips(functionModels(fn)))}
-  </div>${sharedNote(fn)}`;
+  </div>${sharedNote(fn)}${outsideNote(fn)}`;
 
 const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'];
 const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'Active time / success', 'Active time / run'];
@@ -47,11 +54,15 @@ const turnaroundList = (fn) => `<ul class="turnaround" aria-label="Turnaround">$
 // ── Sessions behind the Spend (SPEC-unit-details §2.4) ──────────────────────
 const minuteUtc = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : '—');
 const orNote = (value, note) => (value ?? `<span class="note">${esc(note ?? 'not reported')}</span>`);
+const amount = (v) => (v === null || v === undefined ? 'unknown' : usd(v));
+// A session split by its runs: the part the Spend counts of the session total, and what it leaves out.
+const countedCell = (s) => `${esc(amount(s.counted.costUsd))} of ${esc(amount(s.costUsd))}${(s.counted.outsideUsd ?? 0) > 0
+  ? `<br><span class="note">${esc(usd(s.counted.outsideUsd))} outside its runs, not counted</span>` : ''}`;
 const sessionRow = (s) => `<tr>
     <td class="mono">${esc(minuteUtc(s.startedAt))}</td>
     <td>${esc(s.skills.join(', '))}<br><span class="note mono">${esc(s.keys.join(', ') || s.runs.join(', '))}</span></td>
     <td class="mono">${esc(s.model ?? '—')}</td>
-    <td>${orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}</td>
+    <td>${s.counted ? countedCell(s) : orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}</td>
     <td>${orNote(s.activeMs === null ? null : esc(duration(s.activeMs)), s.timeNote)}</td>
     <td class="mono note">${esc(s.runtime ?? '')} ${esc(s.sessionId ?? '')}</td>
   </tr>`;

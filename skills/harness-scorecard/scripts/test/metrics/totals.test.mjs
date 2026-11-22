@@ -1,0 +1,94 @@
+// cost.total:<function> / time.active-total:<function> from run-cost rows (SPEC-verify-areview-cost
+// §3 rule 2, §4.8): a session with run-cost rows pays each function only its runs' totals (and the
+// "(shared)" and "not recorded" parts when every run they cover is that function's); usage outside
+// every run window is never spend and is listed as outsideRunWindows. Pure.
+import { describe, expect, it } from 'vitest'
+import { TOTAL_METRICS, totalMetricFor } from '../../lib/metrics/totals.mjs'
+import { sessionRow } from './costFixtures.mjs'
+
+const ctx = { sources: new Map([['usage', { status: 'ok' }]]) }
+const DATE = '2026-11-21'
+const HAND_A = 'automation-review/20261121T0100Z-lib#hand'
+const HAND_B = 'automation-review/20261121T0300Z-lib#hand'
+const FIX = 'qa-wdio-fix-jobs/20261121T0500Z-fix'
+
+const session = (sid, runs, { costUsd = 10, activeMs = 9000 } = {}) => {
+  const row = sessionRow(sid, [], { costUsd, runs: runs.map(([skill, runDir]) => ({ skill, runDir: runDir.split('#')[0] })), date: DATE })
+  return { ...row, facts: { ...row.facts, activeMs } }
+}
+const part = (usd, runs = []) => ({ usd, tokens: { input: 1, output: 1, cacheRead: 0, cacheCreation: 0 }, runs })
+const summary = ({ rest = 0, shared = part(0), notRecorded = part(0), transcriptFound = true } = {}) => ({
+  transcriptFound, pricedTotal: part(null), restOfSession: part(rest), shared, notRecorded, rateAsOf: '2026-11-22',
+})
+const runCost = (sid, runKey, skill, totals, sessionSummary) => ({
+  id: `run-cost:claude:${sid}:${runKey}`, lane: 'run-cost', date: DATE, project: null, view: null, job: null, model: null,
+  facts: {
+    skill, runDir: runKey.split('#')[0], runKey, sessionId: sid, window: { start: `${DATE}T01:00:00Z`, end: null },
+    stepsFrom: totals ? 'trace' : 'none', steps: [], totals, sharedWith: [], session: sessionSummary,
+  },
+  source: { kind: 'usage-run-cost', ref: 'test', hash: null, readAt: `${DATE}T00:00:00Z` }, corrections: [], verdictOverride: null,
+})
+const totals = (usd, wallMs) => ({ usd, usdSource: 'priced', wallMs, gateWaitMs: 0, tokens: null, unpricedModels: [] })
+
+describe('a single-function session with run-cost rows', () => {
+  const s = summary({ rest: 4, shared: part(1, [HAND_A, HAND_B]) })
+  const rows = [
+    session('s1', [['automation-review-hand', HAND_A], ['automation-review-hand', HAND_B]]),
+    runCost('s1', HAND_A, 'automation-review-hand', totals(3, 1000), s),
+    runCost('s1', HAND_B, 'automation-review-hand', totals(2, 500), s),
+  ]
+
+  it('pays Σ its runs + "(shared)" once, never the rest of the session, which is listed as outsideRunWindows', () => {
+    const result = TOTAL_METRICS['cost.total:automation-review'](rows, ctx)
+    expect(result).toMatchObject({ state: 'ok', value: 6, k: 1, n: 1, sharedAcross: { sessions: 0, costUsd: 0 } })
+    expect(result.notes.outsideRunWindows).toEqual({ sessions: 1, costUsd: 4 })
+  })
+
+  it('time.active-total is Σ its runs\' AI time', () => {
+    expect(TOTAL_METRICS['time.active-total:automation-review'](rows, ctx)).toMatchObject({ state: 'ok', value: 1500, n: 1 })
+  })
+
+  it('a run with no step records is paid from the session\'s "not recorded" part; its time is unknown, never 0', () => {
+    const nr = summary({ rest: 1, notRecorded: part(2, [HAND_A]) })
+    const bare = [session('s2', [['automation-review-hand', HAND_A]]), runCost('s2', HAND_A, 'automation-review-hand', null, nr)]
+    expect(TOTAL_METRICS['cost.total:automation-review'](bare, ctx)).toMatchObject({ value: 2, k: 1, n: 1 })
+    expect(TOTAL_METRICS['time.active-total:automation-review'](bare, ctx)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null })
+  })
+
+  it('no readable transcript: the whole-session rule still applies (its reported total)', () => {
+    const none = summary({ transcriptFound: false })
+    const unsplit = [session('s3', [['automation-review-hand', HAND_A]], { costUsd: 5 }), runCost('s3', HAND_A, 'automation-review-hand', null, none)]
+    expect(TOTAL_METRICS['cost.total:automation-review'](unsplit, ctx)).toMatchObject({ value: 5, n: 1 })
+  })
+})
+
+describe('a session that spans functions (hand check + a direct qa-wdio-fix-jobs fix)', () => {
+  const s = summary({ rest: 1, shared: part(0.7, [HAND_A, FIX]) })
+  const rows = [
+    session('x1', [['automation-review-hand', HAND_A], ['qa-wdio-fix-jobs', FIX]]),
+    runCost('x1', HAND_A, 'automation-review-hand', totals(3, 1000), s),
+    runCost('x1', FIX, 'qa-wdio-fix-jobs', totals(2.5, 800), s),
+  ]
+  // A fake config with the later Automation fix function (its id borrowed from rtt-verify for the catalog).
+  const review = { id: 'automation-review', skills: ['areview', 'areviewhand', 'areviewfile'] }
+  const fix = { id: 'rtt-verify', skills: ['fixdirect'] }
+  const functions = [review, fix]
+
+  it('each function gets its own runs; the "(shared)" part between them is listed, never counted; Σ = session total', () => {
+    const a = totalMetricFor('cost.total', review, functions)(rows, ctx)
+    const f = totalMetricFor('cost.total', fix, functions)(rows, ctx)
+    expect(a).toMatchObject({ value: 3, n: 1, sharedAcross: { sessions: 1, costUsd: 0.7, sessionIds: ['session-usage:claude:x1'] } })
+    expect(f).toMatchObject({ value: 2.5, n: 1, sharedAcross: { sessions: 1, costUsd: 0.7 } })
+    expect(a.notes.outsideRunWindows).toEqual({ sessions: 1, costUsd: 1 })
+    expect(a.value + f.value + a.sharedAcross.costUsd + a.notes.outsideRunWindows.costUsd).toBeCloseTo(7.2)
+  })
+
+  it('time follows the runs: each function its own runs\' AI time', () => {
+    expect(totalMetricFor('time.active-total', review, functions)(rows, ctx)).toMatchObject({ value: 1000, n: 1 })
+    expect(totalMetricFor('time.active-total', fix, functions)(rows, ctx)).toMatchObject({ value: 800, n: 1 })
+  })
+
+  it('with today\'s functions the fix run belongs to none: its total is listed under sharedAcross, never dropped', () => {
+    expect(TOTAL_METRICS['cost.total:automation-review'](rows, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 1, costUsd: 3.2 } })
+  })
+})

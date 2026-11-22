@@ -1,7 +1,7 @@
 // The three functions the page is organised by (SPEC-by-function §2, METRICS-CATALOG "By
 // function"): their skill keys (for cost, time and model) and the metrics each tab shows. Pure data.
 // Automation review is review metrics only (SPEC-verify-areview-cost §4.2, D3): the automation-review
-// skills (areview, areviewhand) and defect filing. Fixes move to their own tab in a later task.
+// skills (areview, areviewhand, areviewfile) and defect filing. Fixes move to their own tab in a later task.
 import { COST_SKILLS } from './costSkills.mjs'
 
 // SPEC-scorecard-areview §4: the automation-review families, shown on the Automation review tab (T22).

@@ -46,4 +46,16 @@ describe('costSessions', () => {
     const b = session('b', verifyRuns)
     expect(costSessions(rtt, [a, b], { filter: {} }).members.map((s) => s.sessionId)).toEqual(['b', 'a'])
   })
+  it('a session the run-cost rows split is a member with the part the Spend counts and the rest of session it leaves out', () => {
+    const runDir = verifyRuns[0][1]
+    const summary = { transcriptFound: true, restOfSession: { usd: 4, tokens: null }, shared: { usd: 0, runs: [] }, notRecorded: { usd: 0, runs: [] } }
+    const runCost = {
+      id: `run-cost:claude:s6:${runDir}`, lane: 'run-cost', date: '2026-11-18', source,
+      facts: { skill: 'defect-verify', runDir, runKey: runDir, sessionId: 's6', totals: { usd: 6, usdSource: 'priced', wallMs: 1000 }, session: summary },
+    }
+    const cross = session('s6', [verifyRuns[0], ['qa-test-run', 'qa-test-run/BCIN-1/runs/r1']], { costUsd: 10 })
+    const out = costSessions(rtt, [cross, runCost], { filter: {} })
+    expect(out.shared).toEqual([])
+    expect(out.members).toEqual([expect.objectContaining({ sessionId: 's6', costUsd: 10, counted: { costUsd: 6, activeMs: 1000, outsideUsd: 4 } })])
+  })
 })

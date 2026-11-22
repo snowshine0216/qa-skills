@@ -1,11 +1,13 @@
 // The sessions behind a function's Spend and AI active time (SPEC-unit-details §2.4). Pure: the
 // same members as cost.total:<function> (metrics/totals.mjs), each with its stamped runs, the Jira
 // keys its run folders name, its model, cost (reported, or priced per D1: costSource) and active time, or why one is missing, in
-// words. Sessions shared with another function are listed apart: no function counts them.
+// words. Sessions shared with another function are listed apart: no function counts them. A session
+// its run-cost rows split (metrics/sessionSplit.mjs) is a member with `counted`: the part the Spend
+// counts, its runs' AI time and the rest of session it leaves out.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { runSkillsOf } from '../metrics/functions.mjs'
 import { hasSessionUsd } from '../metrics/sessionSpend.mjs'
-import { membership, sessionsInSpan } from '../metrics/totals.mjs'
+import { spendMembership } from '../metrics/totals.mjs'
 
 const NOT_YET = 'no cost record yet: Claude Code writes it when the session ends; the next collect after that reads it'
 const SKIP_WORDS = Object.freeze({
@@ -46,7 +48,9 @@ const view = (s) => {
 const newestFirst = (a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? '')) || String(a.sessionId).localeCompare(String(b.sessionId))
 
 // fn: a FUNCTIONS entry; options: { filter } → { members, shared }, each newest first.
+const splitView = ({ row, split }) => ({ ...view(row), counted: { costUsd: split.costUsd, activeMs: split.activeMs, outsideUsd: split.outsideUsd } })
+
 export const costSessions = (fn, rows, { filter }) => {
-  const { members, shared } = membership(sessionsInSpan(rows, rowPredicate(filter)), runSkillsOf(fn))
-  return { members: members.map(view).sort(newestFirst), shared: shared.map(view).sort(newestFirst) }
+  const { members, shared, split } = spendMembership(rows, rowPredicate(filter), runSkillsOf(fn))
+  return { members: [...members.map(view), ...split.map(splitView)].sort(newestFirst), shared: shared.map(view).sort(newestFirst) }
 }
