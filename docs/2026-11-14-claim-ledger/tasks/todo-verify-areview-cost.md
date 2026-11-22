@@ -24,6 +24,7 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] T11b qa-wdio-fix-jobs record-pr (direct PR capture); scan --run-dir
 - [x] T12 automation-review fix rows
 - [ ] T13 automation-fix function, metrics, tab
-- [ ] T13c direct fix PRs matched from GitHub; ADR 0044 amendment
+- [x] T13c direct fix PRs matched from GitHub; ADR 0044 amendment
+- [ ] Polish after T13: "matched by GitHub" label on fix episodes (facts.prSource); authorPrs search must skip PRs a fix row claimed
 - [ ] T14 docs, answer-key amendment
 - [ ] Checkpoint B: real check, three-persona review, fixes, PR
