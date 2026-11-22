@@ -33,6 +33,11 @@ test('T11b the direct flow passes --run-dir to scan and records the opened PR wi
   expect(step.indexOf('run.sh record-pr --run-dir <run-dir> --url')).toBeGreaterThan(step.indexOf('gh pr create'))
 })
 
+test('T11b record-pr says which run dirs it refuses (recordPrCommand.mjs PLACE)', () => {
+  const step = readFileSync(skillDoc, 'utf8').match(/## 7\. Pull request([\s\S]*?)## Approved-draft mode/)?.[1] ?? ''
+  expect(step).toMatch(/refuses a run dir outside `output\/qa-wdio-fix-jobs\/` or an automation-review `handoff\/fix\/<slug>\/` folder/)
+})
+
 test('T11-02 step 5 names the accepted false positives and what the rules do not cover', () => {
   const step = localGreen()
   expect(step).toMatch(/JSDoc/)

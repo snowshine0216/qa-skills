@@ -4,7 +4,8 @@
 // (priced from its transcript, a partial report of a resumed process, or no reading at all), the
 // session JSON's reported total replaces its cost (costSource 'reported-session-json'; the replaced
 // figure is kept as previousCost). A `claude -p` session is one process, so its total is complete.
-// A session with no row (C and D never stamp) gets its own rows (sessionLogNewRows.mjs).
+// A session with no row (a scheduled C or D session never stamps; interactive file and fix runs do)
+// gets its own rows (sessionLogNewRows.mjs).
 import { newSessionRows, scheduledFacts } from './sessionLogNewRows.mjs'
 
 const rowIdOf = (sessionId) => `session-usage:claude:${sessionId}`
