@@ -13,7 +13,9 @@ const ROWS = Object.freeze([
   },
   { skill: 'automation-review hand check', role: 'hand repro', success: 'areviewhand.conclusive', precision: 'areviewhand.product-precision', recall: 'areviewhand.product-recall-observed', cost: 'areviewhand' },
   { skill: 'Defect filing', role: 'any workflow', success: { note: 'filing is the claim' }, precision: 'defect.precision', recall: { note: '— covered by New feature test and Automation review recall' } },
-  { skill: 'qa-wdio-fix-jobs', role: 'direct calls', success: 'fixdirect.success', precision: 'fixdirect.precision', recall: { note: 'success covers it' }, cost: 'fixdirect' },
+  // Automation fix (SPEC-verify-areview-cost §4.3, D8): fix.* covers both origins; cost per origin.
+  { skill: 'automation-review fix', role: 'fix folders · rates cover both origins', success: 'fix.success', precision: 'fix.precision', recall: { note: 'success covers it' }, cost: 'fixareview' },
+  { skill: 'qa-wdio-fix-jobs', role: 'direct calls', success: { note: 'in fix.success above (both origins)' }, precision: { note: 'in fix.precision above' }, recall: { note: 'success covers it' }, cost: 'fixdirect' },
   { skill: 'qa-test-plan', role: 'plans', success: 'plan.approved', precision: 'plan.coverage.precision', recall: 'plan.coverage.recall', cost: 'plan' },
   { skill: 'qa-test-run', role: 'execution', success: { note: '—' }, precision: 'run.detection.precision', recall: 'run.detection.recall-observed', cost: 'run' },
   { skill: 'qa-wdio-author', role: 'automation PRs', success: 'author.merged', precision: 'author.first-ci-green', recall: 'author.contract-coverage', cost: 'author' },
@@ -52,4 +54,4 @@ export const renderScorecard = (results) => {
     <tbody>${body}</tbody></table></div>`;
 };
 
-export const GUARDRAILS = Object.freeze(['areview.misclassified', 'areview.fallback', 'areview.unchecked-prod', 'fixdirect.false-fix', 'fixdirect.unauthorized', 'escape.rate', 'defect.count']);
+export const GUARDRAILS = Object.freeze(['areview.misclassified', 'areview.fallback', 'areview.unchecked-prod', 'fix.false-fix', 'fix.unauthorized', 'escape.rate', 'defect.count']);

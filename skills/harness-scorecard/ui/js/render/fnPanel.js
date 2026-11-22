@@ -7,11 +7,12 @@ import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
+import { fixSection } from './fnFixes.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
-const LOWER_IS_BETTER = new Set(['fixdirect.false-fix', 'fixdirect.unauthorized', 'verify.fallback', 'escape.rate',
+const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
   'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope']);
 
 const tile = (r) => `<article class="tile">
@@ -26,6 +27,7 @@ const tile = (r) => `<article class="tile">
 // A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.
 const sectionList = (fn, list, extras, tables) => {
   if (list === 'escapes') return escapeSection(fn.escapes, tables);
+  if (list === 'fixes') return fixSection(fn.fixes, tables);
   if (list === 'untagged') return extras.untagged ? untaggedList(extras.untagged, tables) : '';
   return extras.aiDefects ? aiDefectList(list, extras.aiDefects, tables) : '';
 };
@@ -39,6 +41,7 @@ const section = (fn, byId, extras, tables) => (s, i) => `
 
 const BREAKDOWN = {
   'automation-review': (extras) => (extras.pipelines ? pipelineSection(extras.pipelines) : ''),
+  'automation-fix': () => '',
   'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
 };

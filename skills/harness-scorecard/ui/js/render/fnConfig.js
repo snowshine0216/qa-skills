@@ -4,12 +4,14 @@
 export const TABS = Object.freeze([
   { id: 'overview', name: 'Overview' },
   { id: 'automation-review', name: 'Automation review' },
+  { id: 'automation-fix', name: 'Automation fix' },
   { id: 'rtt-verify', name: 'RTT verify' },
   { id: 'new-feature-test', name: 'New feature test' },
 ]);
 
 export const INTRO = Object.freeze({
   'automation-review': 'Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.',
+  'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
   'rtt-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
 });
@@ -19,6 +21,9 @@ export const SECTIONS = Object.freeze({
     { title: 'Product issue classification', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
     { title: 'Product issue confirmation', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
     { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
+  ],
+  'automation-fix': [
+    { title: 'Fixes', who: 'automation-review fix folders and direct qa-wdio-fix-jobs runs · settled by the PR and 14 days of daily runs', ids: ['fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized'], lists: ['fixes'] },
   ],
   'rtt-verify': [
     { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/defect-verify)', ids: ['verify.precision', 'verify.fallback', 'verify.coverage'] },
@@ -33,6 +38,7 @@ export const SECTIONS = Object.freeze({
 
 export const HEADLINE = Object.freeze({
   'automation-review': ['areview.prod-precision', 'areviewhand.conclusive', 'defect.precision'],
+  'automation-fix': ['fix.success', 'fix.precision', 'fix.unauthorized'],
   'rtt-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
 });
@@ -52,8 +58,10 @@ export const LABELS = Object.freeze({
   'areviewhand.product-precision': 'Hand-check product verdicts Jira agreed with',
   'areviewhand.product-recall-observed': 'Product issues the hand check caught (observed)',
   'areviewhand.blocked-by-scope': 'Hand checks stopped by the scope guard',
-  'fixdirect.success': 'qa-wdio-fix-jobs: TCs fixed',
-  'fixdirect.precision': 'qa-wdio-fix-jobs: merged fixes that held',
+  'fix.success': 'Fixes that stayed green 14 days',
+  'fix.precision': 'Merged fixes that held',
+  'fix.false-fix': 'Merged fixes that failed again',
+  'fix.unauthorized': 'Fix PRs with an unapproved risky change',
   'verify.precision': 'AI passes not reopened in 30 days',
   'verify.fallback': 'AI fell back to a person (block)',
   'verify.coverage': 'Eligible defects the AI verified',
@@ -86,11 +94,12 @@ export const NOTES = Object.freeze({
   'defect.precision': 'Real = a merged fix PR naming the key, or an AI verify pass. Duplicate / Not Reproducible = not real. Anything else goes to Needs your input.',
   'areview.prod-recall-observed': 'Upper bound: only misses that surfaced later.',
   'escape.recall': 'Observed: a defect nobody found is not counted. Candidates and unsettled AI defects are pending.',
+  'fix.success': 'Both origins. A failed automation-review fix is a miss; one that ended as a proposal only is left out and counted apart.',
 });
 
 export const TURNAROUND_LABELS = Object.freeze({
   'turnaround.hand-verdict:areview': 'Run created → hand verdict',
-  'turnaround.fix-merge:fixdirect': 'qa-wdio-fix-jobs: first attempt → PR merged',
+  'turnaround.fix-merge': 'Fix: first attempt → PR merged',
   'turnaround.verify': 'Defect resolved → AI verify label',
   'turnaround.author-merge': 'Author run → PR merged',
   'duration.per-run:areview': 'Wall time per run',

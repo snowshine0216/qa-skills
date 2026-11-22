@@ -15,7 +15,7 @@ describe('skillOptions', () => {
 
 describe('modelMetricIds', () => {
   it('names the success metric and the two per-success ratios of a skill', () => {
-    expect(modelMetricIds('fixdirect')).toEqual({ success: 'fixdirect.success', cost: 'cost.per-success:fixdirect', tokens: 'tokens.per-success:fixdirect' })
+    expect(modelMetricIds('fixdirect')).toEqual({ success: 'fix.success', cost: 'cost.per-success:fixdirect', tokens: 'tokens.per-success:fixdirect' })
   })
 })
 

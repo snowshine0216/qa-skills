@@ -6,7 +6,8 @@ import { errorText, isNumeric, partialTitle, ratioFacts, unavailableText, valueT
 
 // Mirrors scripts/lib/metrics/costSkills.mjs (a test keeps them equal); labels match the scorecard rows.
 export const COST_SKILLS = Object.freeze([
-  { key: 'fixdirect', label: 'qa-wdio-fix-jobs', success: 'fixdirect.success' },
+  { key: 'fixareview', label: 'automation-review fix', success: 'fix.success' },
+  { key: 'fixdirect', label: 'qa-wdio-fix-jobs', success: 'fix.success' },
   { key: 'plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', label: 'qa-test-run', success: 'run.detection.precision' },

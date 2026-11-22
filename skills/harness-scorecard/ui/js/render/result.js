@@ -85,12 +85,13 @@ export const unitsLink = (r) => {
   return `<button type="button" class="link-button units-link" data-units="${esc(r.metricId)}">Show the ${whole(shown)} behind this</button>`;
 };
 
-// "k / n · 2 pending · 1 suspended · 3 corrected" for a rate.
+// "k / n · 2 pending · 1 suspended · 1 proposal only · 3 corrected" for a rate.
 export const rateNote = (r) => {
   const pending = r.pending ? ` · ${r.pending} pending` : '';
   const suspended = r.suspended ? ` · ${r.suspended} suspended` : '';
+  const proposals = r.proposalOnly ? ` · ${r.proposalOnly} proposal only` : '';
   const corrected = r.corrected ? ` · ${r.corrected} corrected` : '';
-  return `${r.k} / ${r.n}${pending}${suspended}${corrected}`;
+  return `${r.k} / ${r.n}${pending}${suspended}${proposals}${corrected}`;
 };
 
 const rateCell = (r) => {

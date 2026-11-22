@@ -3,11 +3,18 @@
 import { esc, whole } from '../format.js';
 
 const keysText = (c) => (c.keys?.length ? c.keys.join(', ') : 'none in this span');
+// Automation fix (SPEC-verify-areview-cost §4.3): split by origin; the proposal count lists the owner's reasons (D7).
+const byOrigin = (c) => `direct ${whole(c.parts.direct)} · automation-review ${whole(c.parts.areview)}`;
+const reasonsText = (c) => [`automation-review · ${whole(c.parts.withReason)} with a reason`, ...c.reasons.map((r) => `${r.tc}: ${r.reason}`)].join(' · ');
 
 export const COUNTS = Object.freeze({
   'pipelines-reviewed': { label: 'Pipeline runs reviewed', sub: (c) => `daily report × pipeline · ${whole(c.parts.jobs)} jobs · ${whole(c.parts.failedTcs)} failed TCs` },
   'regression-defects': { label: 'Regression defects found by AI', sub: () => 'ai-discovered · Regression = Yes' },
   'hand-repros': { label: 'Hand repros done', sub: () => 'automation-review hand check verdicts' },
+  'fixes-attempted': { label: 'Fixes attempted', sub: byOrigin },
+  'fix-prs-opened': { label: 'Draft / PRs opened', sub: byOrigin },
+  'fixes-merged': { label: 'Merged', sub: byOrigin },
+  'fix-proposal-only': { label: 'Proposal only', sub: reasonsText },
   'verified-pass': { label: 'Defects verified: pass', sub: () => 'ai-verify-pass' },
   'verified-fail': { label: 'Defects verified: failed', sub: () => 'ai-verify-failed · not fixed, environment behind or PR not merged' },
   'verified-block': { label: 'Defects verified: blocked', sub: () => 'ai-verify-blocked · fell back to a person' },
