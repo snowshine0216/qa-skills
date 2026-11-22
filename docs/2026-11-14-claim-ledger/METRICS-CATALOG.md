@@ -120,7 +120,7 @@ each unit it settled or suspended: the `outcomes.jsonl` line, attribution, commi
 | `areview.fallback` | How often did the pipeline give up? Lower is better (Grok `fallback` adapted, SPEC-verify-areview-cost §4.2, D6) | failed TC (automation-review) | failed TCs in the run summary | first call NOT ASSESSED, or the call's own hand check (the executor's verdict, `facts.executorHand` when a person recorded the settling one) ended BLOCKED, INCONCLUSIVE or ENV HOLD | — | automation-review runs (summary), hand results |
 | `areview.field-completeness` | Are possible-prod cards complete enough to reproduce? | POSSIBLE PROD first call (automation-review) | every POSSIBLE PROD first call | every STR field of its case resolved (`facts.fieldsComplete`) | the case file was quarantined (fields unknown, never a miss) | automation-review runs (summary and cases) |
 | `areview.rule-share` | How much is decided without the LLM? (efficiency, not accuracy) | assessed TC (automation-review) | first calls other than NOT ASSESSED | `decidedBy` family `rule` | — | automation-review runs (summary) |
-| `areview.on-schedule` | Did each due slot produce a report? | due schedule slot (per profile) | the weekday slots rebuilt from the profile's settings history in `schedule-settings.jsonl` (each line's weekdays at its time, Asia/Shanghai, from its `changedAt`; disabled = none; before any line, Mon / Wed / Fri at the time of the earliest logged slot), from the profile's earliest slot in `schedule-log.jsonl` up to the end of the as-of day (T23) | a log line of that slot reached `rendered` or later with `endedAt` within 24 h of the slot; a slot with no line is a miss | the slot's 24 h window can still be open on the as-of day | automation-review registry (`schedule-log.jsonl`, line shape: SPEC-scheduler "Clarified in T21"; `schedule-settings.jsonl`, SPEC-scheduler "Owner change 2026-11-19"); no log at all = `unavailable` `NO_SCHEDULE_LOG` (a settings file alone is not a log) |
+| `areview.on-schedule` | **Removed 2026-11-22** with the Schedule panel (owner, SPEC-verify-areview-cost D4). | — | — | — | — | — |
 | `areviewhand.blocked-by-scope` | How often does the scope guard stop a check? Lower is better | hand check (automation-review) | TCs with an executor hand verdict (as `areviewhand.conclusive`, inherited sibling verdicts included) | verdict `INCONCLUSIVE (scope violation)` (the scope audit voided an action outside the script's Actions list) or `BLOCKED (owner stop)` (the agent was told the spec action list is UNRESOLVED and stopped) | — | automation-review hand results |
 
 **Person-recorded hand verdicts** (T21). `run.sh outcome add … --event hand-verdict` appends a
@@ -288,7 +288,7 @@ source (the usage cache file).
 **Owner rules of 2026-11-17 (SPEC-by-function §8).** A defect's `workflow` comes from the pipeline
 TC join, the run join or the TC named in the ticket, else the Jira Regression field (Yes =
 `pipeline`, Found by new feature testing = `qa-test-run`); `workflowBasis` says which. The
-`verify` skill key's stamp skill is `rtt-verify` (strategy-test session stamps; a bot `evidence.json` there is not read, 2026-11-18). The
+`verify` skill key's stamp skill is `defect-verify` (legacy `rtt-verify` stamps are read as `defect-verify`; a bot `evidence.json` there is not read, 2026-11-18). The
 headline counts on the cards and tabs are plain volumes, not catalog metrics: pipeline runs
 reviewed, AI regression defects, hand repros, automation PRs; verified pass / block; features with
 an approved plan, features tested, AI new-feature defects.
@@ -299,7 +299,7 @@ an approved plan, features tested, AI new-feature defects.
 |---|---|---|---|
 | `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
 | `automation-fix` | Automation fix | `fixareview`, `fixdirect` (SPEC-verify-areview-cost §4.3, D3) | `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`, `turnaround.fix-merge`; counts: fixes attempted, draft / PRs opened, merged, proposal only (with the owner's reasons), by origin; the fix episode list; Cost by step over both fix skills |
-| `rtt-verify` | RTT verify | `verify` (`rtt-verify`: strategy-test) | `verify.precision`, `verify.fallback`, `verify.coverage` |
+| `rtt-verify` | RTT verify | `verify` (`defect-verify`) | `verify.precision`, `verify.fallback`, `verify.coverage` |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
@@ -310,7 +310,7 @@ per-skill columns below like every skill key.
 | `verify.fallback` | How often did the AI verifier fall back to a human? | every verify label (pass, fail, block) | block ÷ (pass + fail + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
 | `time.active-per-success:<skill>` | AI active time per success | eligible sessions (as `cost.per-success`) with a reported active time | Σ active ms ÷ success hits among their run rows | as the cost ratios; `TIME_NOT_REPORTED` when eligible sessions exist but none reports time |
 | `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
-| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ reported USD (`kind: total`) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some are not reported; sessions spanning functions are listed as `sharedAcross` (count, USD), never counted |
+| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ session USD, reported or priced (`kind: total`); sessions with run-cost rows pay by their runs (see *Cost by step and function totals*) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some have no figure; parts covering another function's runs are listed as `sharedAcross`, rest of session as `outsideRunWindows`, never counted |
 | `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
 | `turnaround.hand-verdict` *(removed 2026-11-22, replaced by `turnaround.hand-verdict:areview` (SPEC-verify-areview-cost D6))* | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
 | `turnaround.hand-verdict:areview` | automation-review run created → hand verdict (SPEC-verify-areview-cost §4.2, D6) | automation-review failed TCs from a run summary that got a hand verdict (the settling one, own or inherited) | median days from the run's created instant (run.json history, its calendar day in UTC) to the verdict's `when`, with p75 and n (`kind: duration`) | same; a TC whose run has no recorded created instant, or whose verdict has no date, is left out (`notes.dropped.missingDate`), never estimated |
@@ -347,6 +347,52 @@ A call without one, and every row that is not an automation-review pipeline row,
 2026-11-16) when one of the TC ids named in its summary or description (`facts.tcIds`; the text is
 never stored) is a pipeline TC; `qa-test-run` when a run finding names it; otherwise `other`. The
 existing joins apply first.
+
+### Cost by step and function totals ([SPEC-verify-areview-cost.md](SPEC-verify-areview-cost.md), owner-approved 2026-11-22)
+
+**Run-cost rows.** For every session stamped by `defect-verify`, `automation-review`,
+`automation-review-hand`, `automation-review-file`, `automation-review-fix` or `qa-wdio-fix-jobs`, the
+collect splits the session's usage (main transcript and subagent transcripts, one line per API
+response) into one `run-cost` row per stamped run (lane `run-cost`, id
+`run-cost:<runtime>:<session>:<runDir>[#stage]`; spec §4.8). Usage goes to the run whose stamp window
+holds it; a subagent goes to the run whose folder its first message names; inside a run, to the trace
+step whose window holds it, or to the step its agentType names (judge, synth, hand, agent work).
+Steps come from `cost_report.json` (defect-verify), else the run's trace (`trace.jsonl`,
+automation-review `trace/trace.jsonl`), else the run reads "steps not recorded". Usage two runs'
+windows share is "(shared)", counted once; usage outside every run window is "rest of session".
+Per session: Σ runs + shared + not recorded + rest = the session total (reconciliation, shown in each
+run's Cost panel).
+
+**Reported or priced (D1, D9).** A session total is `reported` (the runtime's own figure: Claude
+`cost-state.totalCostUSD`, or a scheduled `claude -p` session's `total_cost_usd` from
+`output/automation-review/logs/sessions/`) only when it covers the whole session. A transcript's
+`cost-state` covers only its last process: when it starts more than 2 minutes after the first usage
+line (a resumed session), or is missing, the session is `priced` over all its usage, for every
+function, and the partial figure is kept as `reportedPartialUsd`. A step's USD is priced unless its
+run is the whole session. Rates: `lib/run-trace/metrics/rateAuthority.mjs` (as of 2026-11-22), per 1M
+tokens — claude-opus-5-5 4 / 20 / cache read 0.20 / cache write 5 min 5, 1 h 8; claude-sonnet-5-5
+2 / 10 / 0.10 / 2.5 / 4; claude-haiku-5-5 0.10 / 0.50 / 0.01 / 0.125 / 0.20; claude-fable-5-2
+8 / 40 / 0.20 / 10 / 16. Checked against Claude Code's reported costs (exact to the cent on full
+sessions). An unpriced model leaves its USD unknown, never 0.
+
+**Function totals.** `cost.total:<function>` and `time.active-total:<function>`: a session with
+run-cost rows pays each function the totals of its runs of that function's skills, plus its shared
+and not-recorded parts when every run they cover belongs to that function (else they are listed
+under `sharedAcross`). Its rest of session is never counted; it is listed as
+`notes.outsideRunWindows` and shown under Spend. Sessions without run-cost rows (New feature test
+skills) keep the whole-session rule. Spend shows how many sessions are priced and why.
+
+**Cost keys added 2026-11-22.** `areviewfile` (stamp skill `automation-review-file`, no success metric
+yet: per-run ids only, per-success ids `NO_SUCCESS_METRIC`); `fixareview` (`automation-review-fix`, and a
+`qa-wdio-fix-jobs` stamp inside an automation-review `handoff/fix/` folder) and `fixdirect`
+(`qa-wdio-fix-jobs` elsewhere), both scored by `fix.success` over their own origin. Removed: `fix`,
+`review`, `hand` (Grok bots).
+
+**Cost by step on the tabs.** RTT verify: flat steps (read-ticket, build-inclusion, case-list,
+approve-cases, browser-confirm (strategy-test), verdict, approve-verdict, comment, apply). Automation
+review: stages analyze (gather … handoff with the judge and synth subagents), hand check, file; a
+step only the review has counts as analyze whatever stamp window it fell in. Automation fix: flat
+steps (agent work, worktree, validate, scan, candidate, local-run, publish, record-pr).
 
 ## 4. How we know the numbers are right (Stage 1)
 

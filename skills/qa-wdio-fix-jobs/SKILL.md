@@ -26,8 +26,9 @@ Human-invoked only (`disable-model-invocation: true`).
 
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
-- Measurement: this skill records nothing (ADR-0044, ADR-0052). Fix outcomes are
-  measured by `harness-scorecard` from the run folder, the PR and later Jenkins results.
+- Measurement: this skill records no outcomes (ADR-0044 and its 2026-11-22 amendment, ADR-0052). It
+  leaves session stamps, a step trace and, via `record-pr`, the PR link; `harness-scorecard` measures
+  cost and outcome from the run folder, the PR (matched on GitHub when unrecorded) and later Jenkins results.
 
 ## Assertion and risky changes need explicit approval (hard rule)
 
