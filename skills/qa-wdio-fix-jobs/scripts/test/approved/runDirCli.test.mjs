@@ -3,13 +3,14 @@
 // lib/qa-review/fixContextIo.mjs), so run.sh's stamps and trace records land there. Anything else resolves to nothing.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { caseRunDir } from '../../lib/approved/runDirCli.mjs'
 import { createAreviewFixture, runApproved } from './areviewFixture.mjs'
 
-const CLI = resolve('skills/qa-wdio-fix-jobs/scripts/lib/approved/runDirCli.mjs')
+const CLI = resolve(dirname(fileURLToPath(import.meta.url)), '../../lib/approved/runDirCli.mjs')
 // The fixture builds a checkout with an origin (about 8 bounded git spawns); the worktree case adds the verb.
 const BUDGET_MS = 60000
 const roots = []

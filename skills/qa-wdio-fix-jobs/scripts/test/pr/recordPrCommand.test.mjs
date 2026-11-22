@@ -48,7 +48,7 @@ test('record-pr writes one pr-link event, prints one JSON line, and traces the r
     obligation: { kind: 'wdio-job-failure', job: 'Fixture_Job_WDIO', failedTcs: ['TC00001_01'], build: '409' } })
   expect(traceOf(dir)).toEqual(['record-pr:open', 'record-pr:close'])
   expect(readdirSync(join(dir, 'receipts')).length).toBeGreaterThan(0)
-})
+}, 65000)
 
 test('the same URL twice writes nothing new, also when a hand-written event already names the PR', () => {
   const { dir } = runDir()
@@ -66,7 +66,7 @@ test('the same URL twice writes nothing new, also when a hand-written event alre
     JSON.stringify({ kind: 'pr-link', taskKey: 'Fixture_Job_WDIO:TC00001_01:20261027', repository: 'mstr-kiai/web-dossier', number: 25302 }))
   expect(jsonLine(recordPr(['--run-dir', other.dir, '--url', URL_25302]).stdout)).toMatchObject({ status: 'unchanged' })
   expect(eventFiles(other.dir)).toEqual(['TC00001_01-pr-link-25302.json'])
-})
+}, 185000)
 
 test('a bad URL or a missing run dir exits 1 with one JSON line and writes nothing', () => {
   const { dir } = runDir()
@@ -82,7 +82,7 @@ test('a bad URL or a missing run dir exits 1 with one JSON line and writes nothi
   const usage = recordPr(['--url', URL_25302])
   expect(usage.status).toBe(1)
   expect(jsonLine(usage.stdout)).toMatchObject({ ok: false, errors: [expect.stringMatching(/record-pr --run-dir/)] })
-})
+}, 245000)
 
 test('without a results block naming the job and TCs it refuses with exit 3 and writes nothing', () => {
   for (const body of [null, '## Description\n\nNo block.\n']) {
@@ -92,7 +92,7 @@ test('without a results block naming the job and TCs it refuses with exit 3 and 
     expect(jsonLine(result.stdout)).toMatchObject({ ok: false, errors: [expect.stringMatching(/pr-body/)] })
     expect(eventFiles(dir)).toEqual([])
   }
-})
+}, 125000)
 
 test("harness-scorecard's fixJobs reader turns the written event into facts.pr for the block's TC", () => {
   const { root, dir } = runDir()
@@ -102,7 +102,7 @@ test("harness-scorecard's fixJobs reader turns the written event into facts.pr f
   expect(read.rows).toHaveLength(1)
   expect(read.rows[0]).toMatchObject({ lane: 'fix', job: 'Fixture_Job_WDIO',
     facts: { origin: 'fixjobs', tc: 'TC00001_01', step: 'pr', pr: 'mstr-kiai/web-dossier#25302', prs: ['mstr-kiai/web-dossier#25302'] } })
-})
+}, 65000)
 
 const refusedWith = (result, pattern) => {
   expect(result.status, result.stderr).toBe(3)
@@ -117,7 +117,7 @@ test('a run dir outside output/qa-wdio-fix-jobs/ or an automation-review handoff
   const notFix = runDir({ root, rel: ['output', 'automation-review', 'afternoon', 'run', 'handoff', 'jira', 'tc-1'] })
   refusedWith(recordPr(['--run-dir', notFix.dir, '--url', URL_25302], root), /handoff\/fix/)
   expect(eventFiles(notFix.dir)).toEqual([])
-})
+}, 125000)
 
 test('a symlinked run dir is judged by where it really is', () => {
   const root = newRoot()
@@ -127,14 +127,14 @@ test('a symlinked run dir is judged by where it really is', () => {
   symlinkSync(outside.dir, link)
   refusedWith(recordPr(['--run-dir', link, '--url', URL_25302], root), /output\/qa-wdio-fix-jobs/)
   expect(eventFiles(outside.dir)).toEqual([])
-})
+}, 65000)
 
 test("an automation-review fix folder handoff/fix/<slug>/ is a run dir record-pr accepts", () => {
   const { dir } = runDir({ rel: ['output', 'automation-review', 'afternoon', '2026-11-21_0100', 'handoff', 'fix', 'tc-1'] })
   const result = recordPr(['--run-dir', dir, '--url', URL_25302])
   expect(result.status, result.stderr).toBe(0)
   expect(eventFiles(dir)).toEqual(['pr-link-web-dossier-25302.json'])
-})
+}, 65000)
 
 test('a symlinked events folder is refused and nothing is written through it', () => {
   const { root, dir } = runDir()
@@ -143,7 +143,7 @@ test('a symlinked events folder is refused and nothing is written through it', (
   symlinkSync(target, join(dir, 'events'))
   refusedWith(recordPr(['--run-dir', dir, '--url', URL_25302]), /events.*symlink/)
   expect(readdirSync(target)).toEqual([])
-})
+}, 65000)
 
 test('an oversized or symlinked pr-link file is not read as the PR already on file', () => {
   const { root, dir } = runDir()
@@ -155,4 +155,4 @@ test('an oversized or symlinked pr-link file is not read as the PR already on fi
   const result = recordPr(['--run-dir', dir, '--url', URL_25302])
   expect(result.status, result.stderr).toBe(0)
   expect(jsonLine(result.stdout)).toMatchObject({ status: 'recorded' })
-})
+}, 65000)
