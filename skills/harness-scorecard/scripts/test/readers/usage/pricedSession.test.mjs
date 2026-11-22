@@ -118,4 +118,17 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     expect(byId['session-usage:claude:whole'].facts).toMatchObject({ status: 'reported', costUsd: 7.96, costSource: 'reported' })
     expect(byId['session-usage:claude:whole'].facts).not.toHaveProperty('reportedPartial')
   })
+
+  // A resumed session whose first process ended cleanly: process 1 wrote $5, process 2 (cheaper) $1.
+  it('a lower cost-state from a later process is priced, read in one pass or after a cached first process', async () => {
+    const costState = (usd, startIso) => JSON.stringify({ type: 'cost-state', totalCostUSD: usd, startTime: Date.parse(startIso), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: { 'claude-opus-4-7': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: usd } } })
+    put('qa-test-plan/BCIN-2/receipts/session-claude-two.json', stamp('qa-test-plan', 'two'))
+    const first = [assistant('2026-11-21T01:10:00.000Z'), costState(5, '2026-11-21T01:09:00.000Z')]
+    log('two', first)
+    expect((await read()).rows.find((r) => r.id === 'session-usage:claude:two').facts).toMatchObject({ status: 'reported', costUsd: 5 })
+    log('two', [...first, assistant('2026-11-21T04:10:00.000Z'), costState(1, '2026-11-21T04:09:00.000Z')])
+    expect((await read()).rows.find((r) => r.id === 'session-usage:claude:two').facts).toMatchObject({
+      status: 'priced', costUsd: 30, costSource: 'priced', reportedPartial: true, reportedPartialUsd: 1, reportedFrom: '2026-11-21T04:09:00.000Z',
+    })
+  })
 })

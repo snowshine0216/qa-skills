@@ -6,7 +6,8 @@
 //
 // Claude and Codex logs only grow. A fresh reading wins at an equal or better status and never at a
 // worse one. A total that went down means the log was rewritten or truncated: both reported with a
-// lower fresh cost → COST_NOT_MONOTONIC; Codex tokens-only with a lower fresh token total →
+// lower fresh cost → COST_NOT_MONOTONIC, unless the fresh one is a partial report from a later process
+// (a resumed session, partialReport.mjs); Codex tokens-only with a lower fresh token total →
 // TOKENS_NOT_MONOTONIC. Those two verdicts are the only permanent ones.
 
 const STATUS_RANK = Object.freeze({ 'not-covered': 0, 'tokens-only': 1, reported: 2 })
@@ -30,9 +31,16 @@ const isLowerTokenTotal = (cached, fresh) => {
   return before !== null && after !== null && after < before
 }
 
+// A fresh partial report whose process began after the cached report's process: a new process, not a drop.
+const isLaterProcess = (cached, fresh) => fresh.reportedPartial === true
+  && (cached.reportedPartial !== true || Date.parse(fresh.reportedFrom) > Date.parse(cached.reportedFrom))
+
+const isCostDrop = (cached, fresh) => cached.status === 'reported' && fresh.status === 'reported'
+  && fresh.costUsd < cached.costUsd && !isLaterProcess(cached, fresh)
+
 // The decrease verdict a fresh reading earns against the cache, or null.
 const decreaseOf = (cached, fresh) => {
-  if (cached.status === 'reported' && fresh.status === 'reported' && fresh.costUsd < cached.costUsd) return 'COST_NOT_MONOTONIC'
+  if (isCostDrop(cached, fresh)) return 'COST_NOT_MONOTONIC'
   const codexTokens = fresh.runtime === 'codex' && cached.status === 'tokens-only' && fresh.status === 'tokens-only'
   return codexTokens && isLowerTokenTotal(cached, fresh) ? 'TOKENS_NOT_MONOTONIC' : null
 }
