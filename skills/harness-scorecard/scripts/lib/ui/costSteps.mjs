@@ -3,11 +3,13 @@
 // Spend counts (metrics/totals.mjs spendMembership: the whole-session members and the sessions its
 // run-cost rows pay), so the date and feature filters apply exactly as on the Spend. Per step
 // (costStepRows.mjs; grouped into stage rows when the view has a stageOf): runs, tokens, USD, its
-// sources and time, in first-seen trace order, then "(between steps)", "(shared)" (each session's overlap of runs with
-// steps once, never a run's copy of it) and "steps not recorded" (sessions whose runs have no step
-// records, each session's cost once with how many runs share it, including usage shared only by
-// such runs: costStepsSession.mjs foldUnrecordedShared). A member session with no run-cost row is
-// not recorded too. Unknown stays unknown: one null value nulls its sum, never 0.
+// sources and time, in first-seen trace order, then "(between steps)", "(shared)" (each session's
+// overlap groups whose runs are all this function's, once, never a run's copy of it) and "steps not
+// recorded" (this function's runs with no step records, each session's cost once with how many runs
+// share it, including usage shared only by such runs). Both are per function (costStepsSession.mjs):
+// a part another function also touches is in that session's other functions' part. A member
+// session with no run-cost row is not recorded too. Unknown stays unknown: one null value nulls its
+// sum, never 0.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { spendMembership } from '../metrics/totals.mjs'
 import { SHARED_STEP } from '../readers/usage/runSteps.mjs'
@@ -43,13 +45,13 @@ const bareRunView = (session, run) => ({
 const sessionsOf = (rows, skills, filter) => {
   const { members: whole, split } = spendMembership(rows, rowPredicate(filter), skills)
   const members = [...whole, ...split.map((s) => s.row)]
-  const runRows = rows.filter((r) => r.lane === 'run-cost' && skills.has(r.facts?.skill))
-  const byKey = groupBy(runRows, (r) => sessionKey(runtimeOf(r), r.facts.sessionId))
+  const byKey = groupBy(rows.filter((r) => r.lane === 'run-cost' && r.facts?.sessionId), (r) => sessionKey(runtimeOf(r), r.facts.sessionId))
   return members.map((row) => {
-    const own = byKey.get(sessionKey(row.facts.runtime, row.facts.sessionId)) ?? []
+    const all = byKey.get(sessionKey(row.facts.runtime, row.facts.sessionId)) ?? []
+    const own = all.filter((r) => skills.has(r.facts.skill))
     const runs = own.length ? own.map(runView) : (row.facts.runs ?? []).filter((r) => skills.has(r.skill)).map((r) => bareRunView(row, r))
     const notRecordedRuns = runs.filter((r) => r.stepsFrom === 'none').length
-    return { runs, view: sessionView({ row, runRows: own, runCount: runs.length, notRecordedRuns }) }
+    return { runs, view: sessionView({ row, runRows: own, allRunRows: all, skills, runCount: runs.length, notRecordedRuns }) }
   })
 }
 
