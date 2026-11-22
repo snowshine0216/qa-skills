@@ -3,6 +3,7 @@
 // page can never write an arbitrary correction. A bulk answer (itemIds) is all or nothing.
 // An item may cover several rows (a prod-call question covers every call of its TC).
 import { validateCorrection } from '../../../../../lib/scorecard-ledger/corrections.mjs'
+import { cleanFreeText, FREE_TEXT_MAX_CHARS } from '../../../../../lib/scorecard-ledger/freeText.mjs'
 import { isBadTypedKey, MATCH_KIND } from './matchItems.mjs'
 import { correctionsForAnswer, reviewQueue } from './reviewQueue.mjs'
 
@@ -14,14 +15,15 @@ const requestedIds = (body) => {
   return typeof body?.itemId === 'string' ? [body.itemId] : null
 }
 
-const correctionsFor = (item, changes, { body, now, newId }) =>
+const correctionsFor = (item, changes, { reason, now, newId }) =>
   (item.rowIds ?? [item.rowId]).flatMap((rowId) =>
-    changes.map((c) => ({ id: newId(), rowId, field: c.field, from: null, to: c.to, reason: body.reason.trim(), actor: 'owner', at: now() })))
+    changes.map((c) => ({ id: newId(), rowId, field: c.field, from: null, to: c.to, reason, actor: 'owner', at: now() })))
 
 // A reason is the text of a correction, so an offered answer that records nothing (Retry on a
-// label write) needs none; every other answer, offered or not, still needs one first.
+// label write) needs none; every other answer, offered or not, still needs one first. It is the
+// owner's free text, cleaned and capped like a note.
 const recordsNothing = (changes) => changes.every((c) => Array.isArray(c) && c.length === 0)
-const hasReason = (body) => typeof body.reason === 'string' && Boolean(body.reason.trim())
+const reasonOf = (body) => (typeof body.reason === 'string' ? cleanFreeText(body.reason) : '')
 
 // A malformed "Another key" on a match card gets its own code, so the page can say why.
 const notOffered = (items, answer) =>
@@ -35,9 +37,11 @@ export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraW
   const items = ids.map((id) => queue.get(id))
   if (items.some((i) => !i)) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
   const changes = items.map((item) => correctionsForAnswer(item, body.answer))
-  if (!recordsNothing(changes) && !hasReason(body)) return fail(400, 'REASON_REQUIRED')
+  const reason = reasonOf(body)
+  if (!recordsNothing(changes) && !reason) return fail(400, 'REASON_REQUIRED')
+  if (reason.length > FREE_TEXT_MAX_CHARS) return fail(400, 'REASON_TOO_LONG')
   if (changes.some((c) => !c)) return fail(400, notOffered(items, body.answer))
-  const corrections = items.flatMap((item, i) => correctionsFor(item, changes[i], { body, now, newId }))
+  const corrections = items.flatMap((item, i) => correctionsFor(item, changes[i], { reason, now, newId }))
   const invalid = corrections.flatMap((c) => validateCorrection(c).errors)
   return invalid.length ? fail(400, 'INVALID_CORRECTION') : { ok: true, corrections, items }
 }

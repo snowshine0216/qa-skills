@@ -45,6 +45,16 @@ describe('fix-proposal cards', () => {
     expect(answerToCorrections({ ...deps, body: { itemId: ITEM, answer: 'save-reason', reason: ' ' } })).toMatchObject({ ok: false, error: 'REASON_REQUIRED' })
   })
 
+  it('the reason is cleaned like a note: bidi and zero-width marks dropped, line endings normalized', () => {
+    const out = answerToCorrections({ ...deps, body: { itemId: ITEM, answer: 'save-reason', reason: 'plan\u202e needed\u200b a\r\ndecision\u0085' } })
+    expect(out.corrections[0].reason).toBe('plan needed a\ndecision')
+  })
+
+  it('a reason of only invisible marks is no reason; a reason over 2000 characters is refused', () => {
+    expect(answerToCorrections({ ...deps, body: { itemId: ITEM, answer: 'save-reason', reason: '\u200b\u202e\u2066' } })).toMatchObject({ ok: false, error: 'REASON_REQUIRED' })
+    expect(answerToCorrections({ ...deps, body: { itemId: ITEM, answer: 'save-reason', reason: 'x'.repeat(2001) } })).toMatchObject({ ok: false, status: 400, error: 'REASON_TOO_LONG' })
+  })
+
   it('once answered the card drops out and the reason reads back from the row', () => {
     const { corrections } = answerToCorrections({ ...deps, body: { itemId: ITEM, answer: 'save-reason', reason: 'plan needed a product decision' } })
     const corrected = applyCorrections(rows, corrections)
