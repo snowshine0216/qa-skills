@@ -188,3 +188,26 @@ describe('costSteps: stages (Automation review: analyze · hand check · file)',
   })
 })
 
+// Real data (RTT verify, 2026-11-22): every run of a legacy session shares one stamp window, so the
+// whole in-window cost is "shared" usage of runs that have no steps at all. It belongs in "steps not
+// recorded" (once per session, shared by its runs); "(shared)" is only overlap between recorded runs.
+describe('costSteps: a legacy session of 7 runs sharing one stamp window', () => {
+  const dirs = [1, 2, 3, 4, 5, 6, 7].map((n) => dir(`BCED-${n}`))
+  const session = summary({ transcriptFound: true, pricedTotal: part(49.52), shared: { ...part(48.52), runs: dirs }, restOfSession: part(1), notRecorded: { ...ZERO, runs: dirs } })
+  const rows = [sessionRow('legacy', dirs, { costUsd: 49.52 }), ...dirs.map((d, i) => runRow('legacy', d, { stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED', start: `2026-11-21T0${i + 1}:00:00Z`, session }))]
+  const out = costSteps(rows, { skills: SKILLS, filter: {} })
+
+  it('no "(shared)" row: the in-window cost is the session\'s "steps not recorded", shared by its 7 runs', () => {
+    expect(out.steps.map((s) => s.name)).toEqual(['steps not recorded'])
+    expect(out.steps[0]).toMatchObject({ runs: 7, usd: 48.52, tokens: 48520, usdSources: ['priced'], sessions: [{ runtime: 'claude', sessionId: 'legacy', runs: 7, usd: 48.52, usdSource: 'priced' }] })
+  })
+  it('the session parts move with it and still add up to the priced total', () => {
+    expect(out.sessions[0]).toMatchObject({ shared: 0, sharedRuns: 0, notRecorded: 48.52, notRecordedTokens: 48520, restOfSession: 1, total: 49.52, reconciles: true })
+  })
+  it('shared usage of runs that do have steps stays "(shared)"', () => {
+    const mixed = summary({ pricedTotal: part(1), shared: { ...part(0.5), runs: [dirs[0], dirs[1]] }, restOfSession: part(0.5), notRecorded: { ...ZERO, runs: [dirs[1]] } })
+    const two = [sessionRow('mix', [dirs[0], dirs[1]]), runRow('mix', dirs[0], { steps: [step('(shared)', 0.5, { shared: true })], totals: totalsOf([]), session: mixed }), runRow('mix', dirs[1], { stepsFrom: 'none', session: mixed })]
+    expect(costSteps(two, { skills: SKILLS, filter: {} }).steps.find((s) => s.name === '(shared)')).toMatchObject({ usd: 0.5 })
+  })
+})
+

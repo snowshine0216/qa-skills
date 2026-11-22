@@ -3,9 +3,10 @@
 // Spend counts (metrics/totals.mjs spendMembership: the whole-session members and the sessions its
 // run-cost rows pay), so the date and feature filters apply exactly as on the Spend. Per step
 // (costStepRows.mjs; grouped into stage rows when the view has a stageOf): runs, tokens, USD, its
-// sources and time, in first-seen trace order, then "(between steps)", "(shared)" (each session's shared usage once,
-// never a run's copy of it) and "steps not recorded" (sessions whose runs have no step records,
-// each session's cost once with how many runs share it). A member session with no run-cost row is
+// sources and time, in first-seen trace order, then "(between steps)", "(shared)" (each session's overlap of runs with
+// steps once, never a run's copy of it) and "steps not recorded" (sessions whose runs have no step
+// records, each session's cost once with how many runs share it, including usage shared only by
+// such runs: costStepsSession.mjs foldUnrecordedShared). A member session with no run-cost row is
 // not recorded too. Unknown stays unknown: one null value nulls its sum, never 0.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { spendMembership } from '../metrics/totals.mjs'
