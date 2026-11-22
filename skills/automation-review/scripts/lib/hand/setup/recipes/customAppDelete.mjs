@@ -5,7 +5,10 @@ export const customAppDelete = Object.freeze({
   name: 'custom-app.delete',
   phase: 'cleanup',
   /** @param {{ state }} ctx */
-  prepare: async ({ state }) => ({ ok: true, input: { ids: state.created.filter((id) => !state.deleted.includes(id)) } }),
+  prepare: async ({ state }) => {
+    const ids = state.created.filter((id) => !state.deleted.includes(id))
+    return { ok: true, input: { ids }, ...(ids.length === 0 ? { nothing: true } : {}) }
+  },
   /** @param {{ rest, session, input, state }} ctx */
   run: async ({ rest, session, input, state }) => {
     const results = []

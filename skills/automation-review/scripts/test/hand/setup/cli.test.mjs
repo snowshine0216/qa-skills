@@ -18,6 +18,16 @@ const ID = '0A1B2C3D4E5F60718293A4B5C6D7E8F9'
 const SLUG = 'c1'
 const CREATE = { recipe: 'custom-app.create', args: { body: { call: 'getCustomAppBody', module: 'tests/wdio/constants/customApp/customAppBody.js', args: { version: 'v1', name: 'autoLibraryHomeDisableAll', iconsHomeLibrary: [] } } }, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L48' }
 const DELETE = { recipe: 'custom-app.delete', args: {}, source: 'spec:tests/wdio/specs/a.spec.js@7c8d9e0f:L28' }
+// Clarified 2026-11-22: runtime REST copies (fixtures of the saved afternoon:2026-11-21-2 sources).
+const COPY_CONSTANTS = join(HERE, '../../adapters/wdio-jenkins/resolve/fixtures/6f6f46b0-removeobjects/tests/wdio/constants/customApp')
+const SRC = '0DAA9C668B4921FB3172AC883B4CC147'
+const PROJECT = 'B7CA92F04B9FAE8D941C3E9B7E0CD754'
+const FOLDER = '5D078F27E34F3FA2F407DBAD10C111E5'
+const COPIES = ['C1'.repeat(16), 'C2'.repeat(16)]
+const APP_STEP = { recipe: 'custom-app.create', account: 'setup', args: { as: 'reportModeAppId', body: { call: 'getRemoveObjectsCustomAppBody', module: 'tests/wdio/constants/customApp/info.js', args: { name: 'auto_BCIN6386_reportMode', dropZoneRemoveFromReportByDefault: true } } }, source: 'spec:tests/wdio/specs/m.spec.js@7c8d9e0f:L127' }
+const copyStepOf = (as, suffix, open) => ({ recipe: 'object.copy', account: 'case', args: { as, sourceId: SRC, sourceName: 'RPT_BCIN6386_NoDeps', numericType: 3, projectId: PROJECT, folderId: FOLDER, name: { text: `RPT_BCIN6386_NoDeps_${suffix}_`, epochMs: true }, ...(open ? { open } : {}) }, source: 'spec:tests/wdio/specs/m.spec.js@7c8d9e0f:L285' })
+const COPY_SETUP = [APP_STEP, copyStepOf('noDeps', 'TC10', { app: 'reportModeAppId', projectId: PROJECT, suffix: '' }), copyStepOf('noDepsCm', 'TC10cm')]
+const COPY_CLEANUP = [{ recipe: 'object.delete', account: 'case', args: {}, source: 'spec:tests/wdio/specs/m.spec.js@7c8d9e0f:L153' }, { ...DELETE, account: 'setup' }]
 
 let root, run, out, err, requests
 const sink = () => { let text = ''; return { write: (s) => { text += s }, text: () => text } }
@@ -28,7 +38,7 @@ const SETUP_PW = 'Setup-Pw-6612 y'
 // Security audit H1: `hand` pins the setup file in the secrets file (sha256 of its bytes + the trusted fields).
 const pinOf = (text, file) => ({ sha256: createHash('sha256').update(text).digest('hex'), baseUrl: file.baseUrl, proxy: file.proxy, specFiles: file.specFiles, testRepo: file.testRepo })
 
-const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount, pin = (text, file) => pinOf(text, file), fileOver = {} } = {}) => {
+const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount, pin = (text, file) => pinOf(text, file), fileOver = {}, constants = FIXTURE_CONSTANTS } = {}) => {
   mkdirSync(join(run, 'hand', SLUG), { recursive: true })
   const file = { apiVersion: 'automation-review/v1', kind: 'HandSetup', caseId: 'case-1', baseUrl: 'https://lib.test/MicroStrategyLibrary/', proxy: null, specFiles: 'evidence/_spec/7c8d9e0f', testRepo: { path: join(root, 'repo'), specRoot: 'tests/wdio' }, setup, cleanup, ...fileOver }
   const text = JSON.stringify(file)
@@ -39,7 +49,7 @@ const writeRun = ({ setup = [CREATE], cleanup = [DELETE], setupAccount, pin = (t
   chmodSync(join(run, 'hand', 'secrets', `${SLUG}.json`), 0o600)
   const saved = join(run, 'evidence', '_spec', '7c8d9e0f', 'tests', 'wdio', 'constants', 'customApp')
   mkdirSync(saved, { recursive: true })
-  for (const name of ['customAppBody.js', 'info.js']) copyFileSync(join(FIXTURE_CONSTANTS, name), join(saved, name))
+  for (const name of ['customAppBody.js', 'info.js']) copyFileSync(join(constants, name), join(saved, name))
 }
 
 const writeLodash = () => {
@@ -58,6 +68,8 @@ const library = (over = {}) => async (url, init) => {
   if (route === 'POST /MicroStrategyLibrary/auth/login') return answer(204, { 'x-mstr-authtoken': TOKEN, 'set-cookie': 'JSESSIONID=abc; Path=/' })
   if (route === 'POST /MicroStrategyLibrary/api/v2/applications') return answer(204, { location: `/MicroStrategyLibrary/api/v2/applications/${ID}` })
   if (route === `DELETE /MicroStrategyLibrary/api/objects/${ID}`) return answer(204)
+  if (route === `POST /MicroStrategyLibrary/api/objects/${SRC}/copy`) return new Response(JSON.stringify({ id: COPIES[requests.filter((r) => r.path.includes('/copy')).length - 1] }), { status: 201 })
+  if (COPIES.some((c) => route === `DELETE /MicroStrategyLibrary/api/objects/${c}`)) return answer(204)
   if (route === 'POST /MicroStrategyLibrary/logout') return answer(302)
   return answer(404)
 }
@@ -136,6 +148,71 @@ describe('hand-setup --cleanup: custom-app.delete', () => {
     expect(JSON.parse(out.text())).toEqual({ deleted: 1 })
     expect(requests.map((r) => `${r.method} ${r.path}`)).toContain(`DELETE /MicroStrategyLibrary/api/objects/${ID}?type=78`)
     expect(log().map((e) => [e.recipe, e.status])).toEqual([['custom-app.create', 'ok'], ['custom-app.delete', 'ok']])
+  })
+})
+
+// Clarified 2026-11-22: several setup steps (the app, then the copies), each as its own account; the open URL
+// is composed and printed once, after all steps, with the ids of what was made under the script's names.
+describe('hand-setup: runtime REST copies (several steps)', () => {
+  const EPOCH = Date.parse('2026-11-20T01:00:00Z')
+  const usernames = () => requests.filter((r) => r.path.endsWith('/auth/login')).map((r) => new URLSearchParams(r.body).get('username'))
+  const paths = () => requests.map((r) => `${r.method} ${r.path}`)
+
+  it('creates the app as the setup account, the copies as the case account, and prints the composed open URL once', async () => {
+    writeRun({ setup: COPY_SETUP, cleanup: COPY_CLEANUP, setupAccount: { user: SETUP_USER, password: SETUP_PW }, constants: COPY_CONSTANTS })
+    expect(await go(setupArgs())).toBe(0)
+    expect(JSON.parse(out.text())).toEqual({
+      id: COPIES[0],
+      openUrl: `https://lib.test/MicroStrategyLibrary/app/config/${ID}/${PROJECT}/${COPIES[0]}`,
+      objects: {
+        reportModeAppId: { id: ID },
+        noDeps: { id: COPIES[0], name: `RPT_BCIN6386_NoDeps_TC10_${EPOCH}` },
+        noDepsCm: { id: COPIES[1], name: `RPT_BCIN6386_NoDeps_TC10cm_${EPOCH}` },
+      },
+    })
+    expect(out.text().trim().split('\n')).toHaveLength(1)
+    expect(usernames()).toEqual([SETUP_USER, 'qa_user', 'qa_user'])
+    expect(JSON.parse(requests[1].body)).toMatchObject({ name: 'auto_BCIN6386_reportMode', reportSettings: { dropZoneRemoveFromReportByDefault: true } })
+    const copy = requests.find((r) => r.path.includes('/copy'))
+    expect(copy.path).toBe(`/MicroStrategyLibrary/api/objects/${SRC}/copy?type=3`)
+    expect(copy.headers).toMatchObject({ 'X-MSTR-ProjectID': PROJECT })
+    expect(JSON.parse(copy.body)).toEqual({ name: `RPT_BCIN6386_NoDeps_TC10_${EPOCH}`, folderId: FOLDER })
+    expect(log().map((e) => [e.recipe, e.status, e.account])).toEqual([
+      ['custom-app.create', 'ok', 'setup account'], ['object.copy', 'ok', 'case account'], ['object.copy', 'ok', 'case account'],
+    ])
+    expect(leaks()).toBe(false)
+  })
+
+  it('--cleanup deletes the recorded copies (with their type and project), then the app, and prints the total', async () => {
+    writeRun({ setup: COPY_SETUP, cleanup: COPY_CLEANUP, setupAccount: { user: SETUP_USER, password: SETUP_PW }, constants: COPY_CONSTANTS })
+    await go(setupArgs())
+    out = sink(); requests = []
+    expect(await go(setupArgs(['--cleanup']))).toBe(0)
+    expect(JSON.parse(out.text())).toEqual({ deleted: 3 })
+    expect(paths().filter((p) => p.startsWith('DELETE'))).toEqual([
+      `DELETE /MicroStrategyLibrary/api/objects/${COPIES[0]}?type=3`, `DELETE /MicroStrategyLibrary/api/objects/${COPIES[1]}?type=3`, `DELETE /MicroStrategyLibrary/api/objects/${ID}?type=78`,
+    ])
+    expect(requests.find((r) => r.path.includes(COPIES[0])).headers).toMatchObject({ 'X-MSTR-ProjectID': PROJECT })
+    expect(usernames()).toEqual(['qa_user', SETUP_USER])
+    expect(log().slice(3).map((e) => [e.recipe, e.status, e.account])).toEqual([['object.delete', 'ok', 'case account'], ['custom-app.delete', 'ok', 'setup account']])
+    expect(leaks()).toBe(false)
+  })
+
+  it('a refused copy stops the setup (exit 3); the app it made is still cleaned up', async () => {
+    writeRun({ setup: COPY_SETUP, cleanup: COPY_CLEANUP, setupAccount: { user: SETUP_USER, password: SETUP_PW }, constants: COPY_CONSTANTS })
+    expect(await go(setupArgs(), library({ [`POST /MicroStrategyLibrary/api/objects/${SRC}/copy`]: () => answer(403) }))).toBe(3)
+    expect(out.text()).toBe('')
+    expect(err.text()).toContain('hand-setup: setup failed: copy 403')
+    expect(log().map((e) => [e.recipe, e.status])).toEqual([['custom-app.create', 'ok'], ['object.copy', 'copy 403']])
+    expect(await go(setupArgs(['--cleanup']))).toBe(0)
+    expect(JSON.parse(out.text())).toEqual({ deleted: 1 })
+  })
+
+  it('refuses the whole setup when any step names an unknown recipe, before any request', async () => {
+    writeRun({ setup: [APP_STEP, { ...copyStepOf('noDeps', 'TC10'), recipe: 'object.update' }], cleanup: [], constants: COPY_CONSTANTS })
+    expect(await go(setupArgs())).toBe(1)
+    expect(requests).toEqual([])
+    expect(log()).toEqual([{ recipe: 'object.update', status: 'unknown recipe', at: '2026-11-20T01:00:00Z', account: 'case account' }])
   })
 })
 

@@ -329,6 +329,53 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   the body (`….icons.push(x)`, refused now; it slipped through the earlier check), passing it to another call, an
   assignment inside a condition, loop or function, after the create call, or of a runtime value.
 
+### Clarified (2026-11-22): runtime REST copies
+
+Owner request (2026-11-22, verbatim): "can we mitigate the limitation so that the check can always be done? rather to
+be deferred? except the one that accound doesn't know". Evidence: `afternoon:2026-11-21-2` HAND-REPORT rows A and B,
+BCIN-6386_10 and BCIN-6386_32 `INCONCLUSIVE (unresolved openUrl)`: web-dossier's
+`ReportEditor_removeObjects_reportMode.spec.js` / `_appContext.spec.js` open per-case REST copies
+(`const noDeps = await copyOf(noDepsReport, 'TC10')`, `copyOf` calling `objectRest.copyObject(...)`) under a report-mode
+custom app whose body comes from `getRemoveObjectsCustomAppBody`, not `getCustomAppBody`.
+
+- **Resolver** (`resolve/copySetup.mjs`, `copyStep.mjs`): the open call is `openDossierById`, `editDossierByUrl` or
+  `editReportByUrl` (LibraryPage at the failing commit; the learned suffix is `''` or `/edit`) with `dossierId: <copy>.id`,
+  `<copy>` followed through locals and parameters to `const <copy> = await <helper>(<source>, '<suffix>')` in the it block.
+  `<helper>` is a local function whose body has exactly one `<client>.copyObject({ id: <source>.id, numericType, name,
+  folderId[, projectId] })`; `<client>` is `createOwnedObjectRestClient({ credentials, projectId })` (an import of
+  `api/objectManagement/ownedObjectRest.js`) declared or assigned in the it block or a before hook. Source id, folder,
+  numericType and projectId (the call's, else the client's) resolve through the constants evaluation; the name is a
+  string constant or a template of constants that may end with `${Date.now()}` (`name: { text, epochMs }`).
+- **Steps**, in this order: `custom-app.create` (`args: { as, body }`, `account: 'setup'`) for each app id variable the it
+  block uses, directly or in a local function it calls, that the script creates over REST; then `object.copy`
+  (`args: { as, sourceId, sourceName, numericType, projectId, folderId, name }`) for **every** copy the it block makes, in
+  source order (the later Actions open them too: BCIN-6386_10 opens three, BCIN-6386_32 two). The opened copy carries
+  `open: { app, projectId, suffix }` (`app` = the `as` of the app step its `applicationId` names, else null; projectId
+  from the open call). Cleanup: `object.delete` when the module calls `<client>.deleteObject`, then `custom-app.delete`
+  when it deletes the app. All or nothing: a copy, an app body or an account that does not resolve gives no steps (the
+  tool gap stays visible; never a guess).
+- **Accounts** (F1d style): each step names its account word. App steps are `setup` (setupAccount = the create call's
+  credentials). Copy steps are `case` when the client's credentials are the case's login user (BCIN-6386: `appUser`),
+  else `setup` when they match the app's account or there is no app (setupAccount = the client's credentials); a third
+  account gives no steps. hand-setup logs in per step: `case` always as the case account; otherwise as F1d.
+- **Body builders**: a custom-app body may be any exported function named `get…Body…` of a
+  `constants/customApp/*.js` module (`{ call: <fn>, module, args }`, literal arguments), evaluated in the body sandbox.
+  The name pattern is checked by the resolver and again by hand-setup (`body.mjs`); the child calls only the module's
+  own exported function of that name.
+- **Recipes** (closed registry, `lib/hand/setup/recipes/`): `object.copy` = `POST api/objects/<sourceId>/copy?type=<n>`
+  with `{ name, folderId }` under `X-MSTR-ProjectID` (ownedObjectRest.js at the failing commit; 200/201 with the copy id),
+  recording `{ id, type, projectId }` in `hand/secrets/<slug>.ids.json`; `object.delete` = `DELETE api/objects/<id>?type=<n>`
+  under that project, only for the copies that file records (the step names no id). Ids that are not GUIDs and types that
+  are not positive integers are refused unsent.
+- **hand-setup with several steps**: every step of the phase runs in order; all recipes are checked against the registry
+  before any request. Setup stops at the first failing step (`setup failed: <status>`, what it made stays recorded for
+  `--cleanup`); cleanup runs every step. One `setup.log.json` entry per step. stdout, once after all steps: `{ id, openUrl }`
+  for a lone custom app (unchanged); with named steps `{ id, openUrl, objects: { <as>: { id, name? } } }`, `id` the opened
+  object's, `openUrl` composed like LibraryPage: `app/config/<appId>/<projectId>/<copyId><suffix>` with an app, else
+  `app/<projectId>/<copyId><suffix>` (`lib/hand/setup/openUrl.mjs`); `--cleanup` prints the total `{ deleted }`.
+- Security audit H1 holds: the pinned setup.json, the closed registry, cleanup of recorded ids only, nothing secret
+  printed or logged (ids, the open URL and the script's copy names only).
+
 ### Clarified in F1e (2026-11-21): carried open calls are re-resolved
 
 An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but

@@ -12,15 +12,21 @@
 // tool gap: the hand check reports it, it never guesses).
 // F1d: the steps come with setupAccount { user, password }, the create call's own `credentials`
 // argument resolved like the login's (unresolved → hand-setup falls back to the case account).
+// Clarified (2026-11-22): the body may be any body builder of `constants/customApp/*.js` (an exported
+// function named get…Body…, e.g. info.js getRemoveObjectsCustomAppBody), `{ call: <fn>, module, args }`;
+// the custom-app pieces (appCreateOf, appCleanupOf, appAccountOf, appNames) also serve copySetup.mjs.
 import { resolveCredentials } from './account.mjs'
 import { collect, propName } from './ast.mjs'
 import { bodyAssignments } from './bodyAssignments.mjs'
 import { moduleAt, moduleScope } from './context.mjs'
+import { exportOf } from './evaluate.mjs'
 import { jsonOf } from './literal.mjs'
 
-export const SETUP_RECIPES = Object.freeze(['custom-app.create', 'custom-app.delete'])
+export const SETUP_RECIPES = Object.freeze(['custom-app.create', 'custom-app.delete', 'object.copy', 'object.delete'])
 export const CUSTOM_APP_BODY_MODULE = 'constants/customApp/customAppBody.js'
-const BODY_FN = 'getCustomAppBody'
+/** A body builder's name (hand-setup's body.mjs checks the same). */
+export const BODY_BUILDER = /^get[A-Za-z0-9_$]*Body[A-Za-z0-9_$]*$/
+const BODY_DIR = 'constants/customApp/'
 const CREATE_CALLS = Object.freeze({
   createCustomApp: { body: { key: 'customAppInfo' }, credentials: { key: 'credentials' } },
   createCustomAppAndOpenIt: { body: { index: 1 }, credentials: { index: 0 } },
@@ -61,17 +67,23 @@ const argOf = (call, part) => {
 const importOf = (scope, node) => (node?.type === 'Identifier' ? scope.imports[node.name] ?? null : null)
 const savedPath = (program, path) => moduleAt(program, path)?.path ?? path
 
-// The module defining the called getCustomAppBody: a named import, or a namespace import's member.
-const fnModule = (program, scope, callee) => {
-  const imp = callee.type === 'Identifier' ? importOf(scope, callee) : importOf(scope, callee.object)
-  return imp ? savedPath(program, imp.module) : null
+// The called function's export name and module: a named import, or a namespace import's member.
+const fnRef = (program, scope, callee) => {
+  const named = callee.type === 'Identifier' ? importOf(scope, callee) : null
+  if (named) return named.imported === '*' || named.imported === 'default' ? null : { name: named.imported, module: savedPath(program, named.module) }
+  const ns = callee.type === 'MemberExpression' && !callee.computed ? importOf(scope, callee.object) : null
+  return ns?.imported === '*' ? { name: propName(callee), module: savedPath(program, ns.module) } : null
 }
 
+// A function named get…Body… that a constants/customApp/ module exports.
+const isBodyBuilder = (program, ref) => ref !== null && BODY_BUILDER.test(String(ref.name)) &&
+  ref.module.startsWith(`${program.specRoot}/${BODY_DIR}`) && exportOf(program, ref.module, ref.name).kind === 'fn'
+
 const callBody = (program, scope, call) => {
-  const module = fnModule(program, scope, call.callee)
-  if (!module?.endsWith(`/${CUSTOM_APP_BODY_MODULE}`)) return null
+  const ref = fnRef(program, scope, call.callee)
+  if (!isBodyBuilder(program, ref)) return null
   const args = call.arguments.length === 1 ? jsonOf(program, scope, call.arguments[0]) : { ok: false }
-  return args.ok ? { call: BODY_FN, module, args: args.value } : { runtime: true }
+  return args.ok ? { call: ref.name, module: ref.module, args: args.value } : { runtime: true }
 }
 
 const isConstants = (program, path) => path.startsWith(`${program.specRoot}/constants/`)
@@ -84,7 +96,7 @@ const exportInit = (mod, name) => mod.ast.body
 const exportBody = (program, modulePath, name) => {
   const mod = moduleAt(program, modulePath)
   const init = mod?.ast ? exportInit(mod, name) : null
-  if (calleeName(init) !== BODY_FN) return null
+  if (init?.type !== 'CallExpression') return null
   const body = callBody(program, moduleScope(program, mod), init)
   if (body?.runtime) return isConstants(program, mod.path) ? { export: name, module: mod.path } : null
   return body
@@ -112,7 +124,7 @@ const importedBody = (program, scope, name, createLine) => {
 
 const bodyOf = (program, scope, node, createLine) => {
   const n = unwrap(node)
-  if (n?.type === 'CallExpression') return calleeName(n) === BODY_FN ? callBody(program, scope, n) : null
+  if (n?.type === 'CallExpression') return callBody(program, scope, n)
   if (n?.type === 'MemberExpression' && !n.computed) {
     const imp = importOf(scope, n.object)
     return imp?.imported === '*' ? exportBody(program, imp.module, n.property.name) : null
@@ -124,21 +136,36 @@ const bodyOf = (program, scope, node, createLine) => {
 
 const mentions = (node, name) => collect(node, (n) => n.type === 'Identifier' && n.name === name).length > 0
 
-const cleanupOf = (ctx, name) => {
+/** The script's delete of an app id variable as a custom-app.delete cleanup step, or null. */
+export const appCleanupOf = (ctx, name) => {
   const del = collect(ctx.module.ast, (n) => n.type === 'CallExpression' && DELETE_CALLS.has(calleeName(n)) && n.arguments.some((a) => mentions(a, name)))[0]
-  return del ? { cleanup: [{ recipe: 'custom-app.delete', args: {}, source: ctx.source(del.loc.start.line) }] } : {}
+  return del ? { recipe: 'custom-app.delete', args: {}, source: ctx.source(del.loc.start.line) } : null
 }
 
-const setupAccountOf = (ctx, create, ciUser) =>
+/** The account a create call passes (F1d): { user, password|null }. */
+export const appAccountOf = (ctx, create, ciUser) =>
   resolveCredentials({ program: ctx.program, scope: create.scope, node: argOf(create.call, 'credentials'), ciUser, role: 'setup call credentials' })
+
+/** The custom app behind an id variable: { create, body, source }, or null (no create, or a body it cannot give). */
+export const appCreateOf = (ctx, name, openLine) => {
+  const create = findCreate(ctx, name, openLine)
+  const body = create ? bodyOf(ctx.program, create.scope, argOf(create.call, 'body'), create.call.loc.start.line) : null
+  return body && !body.runtime ? { create, body, source: ctx.source(create.call.loc.start.line) } : null
+}
+
+const targetName = (n) => (n.type === 'AssignmentExpression' ? n.left : n.id)?.name ?? null
+
+/** The names the it block and its before hooks assign a create call's id to. */
+export const appNames = (ctx) => new Set([ctx.it.body, ...ctx.hooks.map((h) => h.body)].flatMap((body) =>
+  collect(body, (n) => ['AssignmentExpression', 'VariableDeclarator'].includes(n.type) && targetName(n) !== null && createOf(targetName(n))(n) !== null).map(targetName)))
 
 /** { setup, setupAccount, cleanup? } for a custom-app open whose id the script creates over REST, else {}. */
 export const resolveSetup = (ctx, open, { ciUser } = {}) => {
   if (ctx.reason || open?.shape?.kind !== 'config' || !open.call) return {}
   const name = idNameOf(open)
-  const create = name ? findCreate(ctx, name, open.line) : null
-  const body = create ? bodyOf(ctx.program, create.scope, argOf(create.call, 'body'), create.call.loc.start.line) : null
-  if (!body || body.runtime) return {}
-  const setup = [{ recipe: 'custom-app.create', args: { body }, source: ctx.source(create.call.loc.start.line) }]
-  return { setup, setupAccount: setupAccountOf(ctx, create, ciUser), ...cleanupOf(ctx, name) }
+  const app = name ? appCreateOf(ctx, name, open.line) : null
+  if (!app) return {}
+  const setup = [{ recipe: 'custom-app.create', args: { body: app.body }, source: app.source }]
+  const cleanup = appCleanupOf(ctx, name)
+  return { setup, setupAccount: appAccountOf(ctx, app.create, ciUser), ...(cleanup ? { cleanup: [cleanup] } : {}) }
 }

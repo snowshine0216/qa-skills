@@ -37,10 +37,20 @@ describe('setup log', () => {
 describe('setup state', () => {
   it('is empty when missing and round-trips the created / deleted ids', async () => {
     const file = join(dir, 'c1.ids.json')
-    expect(await readSetupState(file)).toEqual({ created: [], deleted: [] })
-    await writeSetupState(file, { created: ['A'], deleted: [] })
-    expect(await readSetupState(file)).toEqual({ created: ['A'], deleted: [] })
+    expect(await readSetupState(file)).toEqual({ created: [], deleted: [], objects: [] })
+    await writeSetupState(file, { created: ['A'], deleted: [], objects: [] })
+    expect(await readSetupState(file)).toEqual({ created: ['A'], deleted: [], objects: [] })
     expect(statSync(file).mode & 0o777).toBe(0o600)
+  })
+
+  // Clarified 2026-11-22: the copies object.copy made, for object.delete (only well-formed records are kept).
+  it('round-trips the copied objects { id, type, projectId } and drops malformed ones', async () => {
+    const file = join(dir, 'c1.ids.json')
+    const good = { id: '0A1B2C3D4E5F60718293A4B5C6D7E8F9', type: 3, projectId: 'B7CA92F04B9FAE8D941C3E9B7E0CD754' }
+    await writeSetupState(file, { created: [], deleted: [], objects: [good] })
+    expect((await readSetupState(file)).objects).toEqual([good])
+    writeFileSync(file, JSON.stringify({ created: [], deleted: [], objects: [good, { id: '../x', type: 3, projectId: good.projectId }, { ...good, type: '3' }, 'x'] }))
+    expect((await readSetupState(file)).objects).toEqual([good])
   })
 
   // Security audit H1 (c): next to the secrets file, outside the agent's hand/<slug>/ folder.

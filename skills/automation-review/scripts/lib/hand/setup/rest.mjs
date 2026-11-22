@@ -1,5 +1,6 @@
 // The Library REST calls the web-dossier helpers make (tests/wdio/api/authentication.js, logout.js,
-// customApp/createCustomApp.js, deleteCustomApp.js), over an injected `fetch` (SPEC-hand-check F1
+// customApp/createCustomApp.js, deleteCustomApp.js, objectManagement/ownedObjectRest.js copyObject /
+// deleteObject), over an injected `fetch` (SPEC-hand-check F1
 // shape (b)). The token and cookie stay inside the session object: never logged, never returned
 // to the caller's output. Each call answers { ok, … } or { ok: false, status } in plain words.
 const TIMEOUT_MS = 30_000
@@ -29,6 +30,39 @@ const call = async (fetch, what, url, init) => {
 
 const authHeaders = (session, extra = {}) => ({ 'X-MSTR-AuthToken': session.token, Cookie: session.cookie, ...extra })
 
+const isType = (v) => Number.isInteger(v) && v > 0
+const areIds = (...ids) => ids.every((id) => GUID.test(String(id)))
+
+const idOfBody = async (res) => {
+  try {
+    const id = JSON.parse(await res.text())?.id
+    return GUID.test(String(id)) ? String(id) : null
+  } catch {
+    return null
+  }
+}
+
+// ownedObjectRest.js copyObject / deleteObject at the failing commit (clarified 2026-11-22: runtime REST copies),
+// under the copy's project. Ids that are not GUIDs and types that are not positive integers are refused unsent.
+const objectCalls = (base, fetch) => ({
+  copyObject: async (session, { sourceId, type, projectId, name, folderId }) => {
+    if (!areIds(sourceId, projectId, folderId) || !isType(type)) return { ok: false, status: 'copy refused: not an object id' }
+    const headers = authHeaders(session, { 'Content-Type': 'application/json', 'X-MSTR-ProjectID': projectId })
+    const { res, failure } = await call(fetch, 'copy', `${base}api/objects/${sourceId}/copy?type=${type}`, { method: 'POST', headers, body: JSON.stringify({ name, folderId }) })
+    if (failure) return failure
+    if (res.status !== 200 && res.status !== 201) return { ok: false, status: `copy ${res.status}` }
+    const id = await idOfBody(res)
+    return id ? { ok: true, id } : { ok: false, status: 'copy no id' }
+  },
+  deleteObject: async (session, { id, type, projectId }) => {
+    if (!areIds(id, projectId) || !isType(type)) return { ok: false, status: 'delete refused: not an object id' }
+    const headers = authHeaders(session, { 'Content-Type': 'application/json', 'X-MSTR-ProjectID': projectId })
+    const { res, failure } = await call(fetch, 'delete', `${base}api/objects/${id}?type=${type}`, { method: 'DELETE', headers })
+    if (failure) return failure
+    return res.status === 204 ? { ok: true } : { ok: false, status: `delete ${res.status}` }
+  },
+})
+
 /** @param {{ baseUrl: string, fetch: Function }} deps */
 export const libraryRest = ({ baseUrl, fetch }) => {
   const base = apiBase(baseUrl)
@@ -51,6 +85,7 @@ export const libraryRest = ({ baseUrl, fetch }) => {
       const id = String(res.headers.get('location') ?? '').split('/').at(-1)
       return GUID.test(id) ? { ok: true, id } : { ok: false, status: 'create no id' }
     },
+    ...objectCalls(base, fetch),
     deleteApp: async (session, id) => {
       if (!GUID.test(String(id))) return { ok: false, status: 'delete refused: not an app id' }
       const { res, failure } = await call(fetch, 'delete', `${base}api/objects/${id}?type=78`, { method: 'DELETE', headers: authHeaders(session, { 'Content-Type': 'application/json' }) })

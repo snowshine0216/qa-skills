@@ -12,8 +12,16 @@ describe('bodyRequest', () => {
     expect(bodyRequest({ export: 'disableNewDossier', module: 'tests/wdio/constants/customApp/info.js' }, 'tests/wdio')).toEqual({ module: 'tests/wdio/constants/customApp/info.js', input: { export: 'disableNewDossier' } })
   })
 
+  // Clarified 2026-11-22: any body builder (get…Body…) a constants/customApp/ module exports.
+  it('takes another body builder of a constants/customApp module (info.js getRemoveObjectsCustomAppBody)', () => {
+    const body = { call: 'getRemoveObjectsCustomAppBody', module: 'tests/wdio/constants/customApp/info.js', args: { name: 'a', dropZoneRemoveFromReportByDefault: true } }
+    expect(bodyRequest(body, 'tests/wdio')).toEqual({ module: body.module, input: { call: body.call, args: body.args } })
+  })
+
   it.each([
     ['another function', { call: 'deleteEverything', module: MODULE, args: {} }],
+    ['a body builder outside constants/customApp', { call: 'getCustomAppBody', module: 'tests/wdio/constants/other/customAppBody.js', args: {} }],
+    ['arguments that are not one object', { call: 'getCustomAppBody', module: MODULE, args: [] }],
     ['a module outside constants', { call: 'getCustomAppBody', module: 'tests/wdio/api/customApp/customAppBody.js', args: {} }],
     ['a traversal', { export: 'x', module: 'tests/wdio/constants/../api/x.js' }],
     ['an export name that is code', { export: 'x; process.exit()', module: 'tests/wdio/constants/customApp/info.js' }],
