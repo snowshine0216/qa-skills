@@ -3,6 +3,9 @@
 // after merge; refailed otherwise (owner rule 2026-11-14: a repeat fix within 14 days = failed);
 // pending-window = merged < 14 days ago; abandoned = closed unmerged, stopped without code, or
 // stalled: no PR and no activity (episode date or latest attempt) for 14 days (owner 2026-11-15).
+// automation-review endings (SPEC-verify-areview-cost §4.3): failed with no PR is abandoned at once;
+// draft-pr follows its PR, and an unmerged draft with no activity (episode, attempt or PR opened) for
+// 14 days is abandoned like a fix with no PR.
 import { normalizePr } from './fixDirect.mjs'
 
 const WINDOW_DAYS = 14
@@ -23,13 +26,17 @@ const mergedOutcome = (row, pr, ctx) => {
   return after(merged, ctx.asOf) < WINDOW_DAYS ? 'pending-window' : 'green'
 }
 
-const lastActivity = (row) => [row.date, ...(row.facts.attempts ?? [])].filter(Boolean).sort().at(-1)
-const isStalled = (row, pr, asOf) => !pr && after(lastActivity(row), asOf) >= WINDOW_DAYS
+const isAreview = (row) => row.facts.origin === 'areview'
+const stoppedWithoutCode = (row) => NO_CODE.includes(row.facts.disposition) || (isAreview(row) && row.facts.disposition === 'failed')
+const isOpenDraft = (row, pr) => isAreview(row) && row.facts.disposition === 'draft-pr' && !pr.mergedAt && pr.state !== 'CLOSED'
+
+const lastActivity = (row, pr = null) => [row.date, ...(row.facts.attempts ?? []), day(pr?.createdAt)].filter(Boolean).sort().at(-1)
+const isStalled = (row, pr, asOf) => (pr ? isOpenDraft(row, pr) : true) && after(lastActivity(row, pr), asOf) >= WINDOW_DAYS
 
 const outcomeOf = (row, pr, ctx) => {
-  if (!pr) return NO_CODE.includes(row.facts.disposition) || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
+  if (!pr) return stoppedWithoutCode(row) || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
   if (pr.mergedAt) return mergedOutcome(row, pr, ctx)
-  return pr.state === 'CLOSED' ? 'abandoned' : 'open'
+  return pr.state === 'CLOSED' || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
 }
 
 // A row without a PR id takes the earliest PR whose TCs name it, opened within 30 days of the start.
@@ -53,7 +60,7 @@ const settleOne = (row, ctx) => {
   const pr = own ?? joined
   const prFacts = pr ? { pr: `${pr.repo}#${pr.number}`, prState: pr.state, mergedAt: day(pr.mergedAt), ...(joined ? { prJoinedBy: 'tc' } : {}) } : {}
   const step = pr?.mergedAt ? 'merged' : row.facts.step
-  const stalled = isStalled(row, pr, ctx.asOf) && !NO_CODE.includes(row.facts.disposition)
+  const stalled = isStalled(row, pr, ctx.asOf) && !stoppedWithoutCode(row)
   return { ...row, facts: { ...row.facts, ...prFacts, step, risky: riskyWithPr(row.facts.risky, pr), outcome: outcomeOf(row, pr, ctx), ...(stalled ? { stalled: true } : {}) } }
 }
 

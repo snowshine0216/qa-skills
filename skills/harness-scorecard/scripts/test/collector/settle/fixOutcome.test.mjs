@@ -91,4 +91,30 @@ describe('settleFixOutcomes', () => {
     const [row] = settleFixOutcomes([fix('A', '2026-10-01', { pr: `${WD}#1` })], prMap(pr(1, { firstCiGreen: true })), AS_OF)
     expect(row.facts).toMatchObject({ mergedAt: '2026-10-03', prState: 'MERGED' })
   })
+
+  // automation-review fix endings (SPEC-verify-areview-cost §4.3, D7).
+  describe('automation-review endings', () => {
+    const ar = (tc, date, facts = {}) => ({ ...fix(tc, date, { origin: 'areview', ...facts }), id: `fix:areview:${tc}:${date}` })
+
+    it('failed with no PR is abandoned at once (a failed fix)', () => {
+      expect(outcome([ar('A', '2026-11-28', { disposition: 'failed' })])).toEqual(['abandoned'])
+    })
+
+    it('draft-pr follows its PR: merged and green 14 days is green, a closed draft is abandoned', () => {
+      const prs = prMap(pr(1), pr(2, { state: 'CLOSED', mergedAt: null }))
+      expect(outcome([ar('A', '2026-10-01', { disposition: 'draft-pr', pr: `${WD}#1` }), ar('B', '2026-10-01', { disposition: 'draft-pr', pr: `${WD}#2` })], prs)).toEqual(['green', 'abandoned'])
+    })
+
+    it('an unmerged draft PR with no activity for 14 days is abandoned; a recent one stays open', () => {
+      const prs = prMap(pr(1, { state: 'OPEN', mergedAt: null, closedAt: null, createdAt: '2026-11-10T00:00:00Z' }), pr(2, { state: 'OPEN', mergedAt: null, closedAt: null, createdAt: '2026-11-20T00:00:00Z' }))
+      const settled = settleFixOutcomes([ar('A', '2026-11-10', { disposition: 'draft-pr', pr: `${WD}#1` }), ar('B', '2026-11-20', { disposition: 'draft-pr', pr: `${WD}#2` })], prs, AS_OF)
+      expect(settled.map((r) => r.facts.outcome)).toEqual(['abandoned', 'open'])
+      expect(settled[0].facts.stalled).toBe(true)
+    })
+
+    it('a direct fix with an open PR stays open however old (the draft rule is automation-review only)', () => {
+      const prs = prMap(pr(1, { state: 'OPEN', mergedAt: null, closedAt: null }))
+      expect(outcome([fix('A', '2026-10-01', { disposition: 'draft-pr', pr: `${WD}#1` })], prs)).toEqual(['open'])
+    })
+  })
 })
