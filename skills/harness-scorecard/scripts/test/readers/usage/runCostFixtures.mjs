@@ -13,3 +13,19 @@ export const traceStep = (name, open, close, status = 'ok') =>
 
 export const run = (runDir, start, end, skill = 'defect-verify') =>
   ({ skill, runDir, startedAt: t(start), endedAt: end === null ? null : t(end) })
+
+// buildRunCost input for one session with two separate overlaps: V1 and V2 share the line at 15
+// ($1); AR and FIX share the lines at 115 and 116 ($2); 200 is rest of session. Each run owns one
+// more $1 line.
+export const V1 = 'defect-verify/BCIN-1/r1'
+export const V2 = 'defect-verify/BCIN-2/r2'
+export const AR = 'automation-review/20261120T0100Z-lib'
+export const FIX = 'automation-review/20261120T0100Z-lib/handoff/fix/case-1'
+export const twoOverlaps = () => ({
+  runs: [run(V1, 0, 30), run(V2, 10, 40), run(AR, 100, 130, 'automation-review'), run(FIX, 110, 140, 'automation-review-fix')],
+  main: [entry(5), entry(15), entry(35), entry(105), entry(115), entry(116), entry(135), entry(200)],
+  stepSources: {
+    [V1]: { traceSteps: [traceStep('verdict', 0, 30)] }, [V2]: { traceSteps: [traceStep('verdict', 10, 40)] },
+    [AR]: { traceSteps: [traceStep('gather', 100, 130)] }, [FIX]: { traceSteps: [traceStep('prepare-fix', 110, 140)] },
+  },
+})

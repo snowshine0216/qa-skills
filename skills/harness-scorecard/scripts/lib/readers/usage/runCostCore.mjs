@@ -10,6 +10,7 @@ import { ownedBy, restItems, sharedBy, sharedItems, tagUsage } from './runAttrib
 import { reportRunSteps } from './runCostReport.mjs'
 import { reconcileRunCost } from './runCostReconcile.mjs'
 import { configuredRuns } from './runKeys.mjs'
+import { notRecordedByRun, sharedGroups } from './runSharedGroups.mjs'
 import { pricedPart, runTotals, stepsWithin, traceRunSteps } from './runSteps.mjs'
 import { overlapsOf, runWindows } from './runWindows.mjs'
 import { shanghaiDay } from './sessionRows.mjs'
@@ -45,19 +46,31 @@ const part = (items, rates) => {
   return { tokens, usd }
 }
 
+// The priced session total, naming the models with no rate (their USD is unknown, never 0).
+const totalPart = (items, rates) => {
+  const { tokens, usd, byModel } = pricedPart(items, rates)
+  return { tokens, usd, unpricedModels: Object.keys(byModel).filter((m) => byModel[m].usd === null).sort() }
+}
+
+const unreadSummary = (notRecordedRuns, rateAsOf) => ({
+  transcriptFound: false, pricedTotal: NULL_PART, restOfSession: NULL_PART, shared: { ...NULL_PART, runs: [], groups: [] },
+  notRecorded: { ...NULL_PART, runs: notRecordedRuns, byRun: notRecordedRuns.map((key) => ({ id: key, runs: [key], ...NULL_PART })) }, rateAsOf,
+})
+
+// shared and notRecorded keep their session totals and run lists; shared.groups splits the shared
+// usage per overlap group and notRecorded.byRun per run (runSharedGroups.mjs), so a function pays
+// only the parts wholly its own.
 const sessionSummary = ({ items, plans, windows, rates, transcriptFound }) => {
   const notRecordedRuns = windows.filter((_, i) => plans[i].stepsFrom === 'none').map((w) => w.key)
   const rateAsOf = rates?.as_of ?? null
-  if (!transcriptFound) {
-    return { transcriptFound, pricedTotal: NULL_PART, restOfSession: NULL_PART, shared: { ...NULL_PART, runs: [] }, notRecorded: { ...NULL_PART, runs: notRecordedRuns }, rateAsOf }
-  }
+  if (!transcriptFound) return unreadSummary(notRecordedRuns, rateAsOf)
   const shared = sharedItems(items)
   return {
     transcriptFound,
-    pricedTotal: part(items, rates),
+    pricedTotal: totalPart(items, rates),
     restOfSession: part(restItems(items), rates),
-    shared: { ...part(shared, rates), runs: [...new Set(shared.flatMap((i) => i.owner.runs))].sort() },
-    notRecorded: { ...part(notRecordedRuns.flatMap((d) => ownedBy(items, d)), rates), runs: notRecordedRuns },
+    shared: { ...part(shared, rates), runs: [...new Set(shared.flatMap((i) => i.owner.runs))].sort(), groups: sharedGroups(shared, rates) },
+    notRecorded: { ...part(notRecordedRuns.flatMap((d) => ownedBy(items, d)), rates), runs: notRecordedRuns, byRun: notRecordedByRun(items, notRecordedRuns, rates) },
     rateAsOf,
   }
 }

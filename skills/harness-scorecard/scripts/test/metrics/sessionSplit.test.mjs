@@ -17,7 +17,7 @@ describe('splitSession', () => {
 
   it('Σ own runs; a reported run alone with no parts is not priced; the rest of session is outsideUsd', () => {
     expect(splitSession({ runRows: [row('a', 'automation-review', totals(2, 10, 'reported'), summary({ restOfSession: part(0) }))], own, owned }))
-      .toEqual({ runs: 1, costUsd: 2, activeMs: 10, priced: false, across: { listed: false, costUsd: 0 }, outsideUsd: 0 })
+      .toEqual({ runs: 1, costUsd: 2, activeMs: 10, priced: false, paidParts: [], across: { listed: false, costUsd: 0, parts: [] }, outsideUsd: 0 })
   })
 
   it('a run of a skill no function owns (a fix before its function exists) is listed across, never dropped', () => {
