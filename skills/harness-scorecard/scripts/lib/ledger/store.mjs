@@ -5,6 +5,7 @@ import { dirname } from 'node:path'
 import { loadNodeSqlite } from '../../../../../lib/nodeSqlite.mjs'
 import { validateRow } from './schema.mjs'
 import { contentDigest } from './latest.mjs'
+import { isGrokRow } from './origin.mjs'
 
 const SCHEMA_VERSION = 1
 
@@ -90,7 +91,8 @@ export const openStore = (path) => {
   const statements = prepare(db)
   return Object.freeze({
     appendRows: appendRows(db, statements),
-    latestRows: () => statements.latestAll.all().map(parseRow).filter((r) => !r.retired),
+    // Retired rows and the retired Grok bots' rows are hidden; both stay stored (allRevisions).
+    latestRows: () => statements.latestAll.all().map(parseRow).filter((r) => !r.retired && !isGrokRow(r)),
     allRevisions: (id) => statements.revisionsOf.all(id).map(parseRow),
     appendReceipt: (receipt) => { statements.insertReceipt.run(receipt.sourceId, JSON.stringify(receipt)) },
     receipts: () => statements.allReceipts.all().map((r) => JSON.parse(r.body)),
