@@ -4,7 +4,7 @@
 // Raw Jenkins view dumps are counts-only by nature (no review existed yet) and do not count.
 // Notes the metrics already handle (page revisions, wildcard TC ids) stay listed but do not count.
 // The Review Bot source covers both its summary JSON and its consolidated review pages.
-import { familyOfRef } from './reviewMerge.mjs'
+import { familyOfRef } from '../../metrics/dims.mjs'
 
 const SOURCES = {
   'grok-summary-json': ['summary', 'jenkins-view', 'review-html'],

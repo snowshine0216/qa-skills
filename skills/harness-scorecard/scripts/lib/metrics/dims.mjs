@@ -1,6 +1,5 @@
 // Breakdown and filter dimensions (METRICS-CATALOG "By function", SPEC-by-function §6). Pure.
 // A row has one value per dimension, except `feature`: a defect on two features is in both.
-import { familyOfRef } from '../readers/grok/reviewMerge.mjs'
 import { weekStart } from './week.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
@@ -28,6 +27,9 @@ export const featuresOf = (row) => {
   const keys = (LANE_FEATURES[row.lane]?.(row.facts ?? {}) ?? []).filter(Boolean)
   return keys.length ? [...new Set(keys)].sort() : [NO_FEATURE]
 }
+
+// The daily report family a ref (or its view group) names: ReportEditor, else Afternoon.
+export const familyOfRef = (ref, group = '') => (/reporteditor/i.test(`${ref} ${group}`) ? 'ReportEditor' : 'Afternoon')
 
 // The daily report family of a pipeline TC (Afternoon, ReportEditor); '—' on other lanes.
 export const pipelineOf = (row) => (row.lane === 'pipeline-tc' ? familyOfRef(row.source?.ref ?? '') : '—')

@@ -3,6 +3,7 @@
 // facts.finalTriage = the page's class (it may include hand-check flips), else the JSON class.
 // A summary-JSON row keeps its id, job, build and spec; a TC only on the page gets its own row.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
+import { familyOfRef } from '../../metrics/dims.mjs'
 
 const keyOf = (date, tc) => `${date}|${tc}`
 
@@ -43,8 +44,6 @@ export const mergeReviewPages = (summaryRows, pages, readAt) => {
   ;[...overlaid.map((o) => o.row), ...extra].forEach((row) => { if (!rows.has(row.id)) rows.set(row.id, row) })
   return { rows, warnings: overlaid.map((o) => o.warning).filter(Boolean) }
 }
-
-export const familyOfRef = (ref, group = '') => (/reporteditor/i.test(`${ref} ${group}`) ? 'ReportEditor' : 'Afternoon')
 
 // Day counts: a page's counts replace summary / Jenkins-view counts of the same date and family.
 export const mergeDayCounts = (pageCounts, otherCounts) => {

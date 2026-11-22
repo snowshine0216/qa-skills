@@ -3,7 +3,8 @@
 // Input files: [{ ref, kind, hash, date (resolved), parsed }], already de-duplicated by hash.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { buildFixRows } from './fixRows.mjs'
-import { familyOfRef, mergeDayCounts, mergeReviewPages } from './reviewMerge.mjs'
+import { familyOfRef } from '../../metrics/dims.mjs'
+import { mergeDayCounts, mergeReviewPages } from './reviewMerge.mjs'
 
 const HAND_WINDOW_DAYS = 3
 const days = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
