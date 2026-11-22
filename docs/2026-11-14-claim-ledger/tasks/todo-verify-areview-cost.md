@@ -1,19 +1,24 @@
-# Todo: RTT verify and Automation review cost per step
+# Todo: RTT verify, Automation review and Automation fix cost per step
 
 Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 
-- [ ] Owner approves spec §6 (D1–D6)
-- [ ] Owner restarts the live server (fixes the $0 RTT verify spend now; no code change needed)
+- [x] Owner answers D3 (fix tab), D5 (stamps), D6 (adapt metrics) — 2026-11-22
+- [ ] Owner: D7, D8; objection to D1 / D2 / D4 if any
+- [ ] Owner restarts the live server (fixes the $0 RTT verify spend now)
 - [ ] T0 shared usage + rollup in lib/run-trace/usage
 - [ ] T1 verify-run rows
-- [ ] T2 RTT verify tab: Cost by step + per-run panel
-- [ ] Checkpoint A: scratch real check, screenshots
+- [ ] T2 RTT verify tab
+- [ ] Checkpoint A
 - [ ] T3 move Grok-shared helpers
-- [ ] T4 remove Grok source and Grok-only metrics; counts row from automation-review
-- [ ] T5 remove schedules
-- [ ] T6 automation-review file / fix stamps
-- [ ] T7 scheduled session cost reader
-- [ ] T8 windowed, priced attribution for interactive sessions
-- [ ] T9 Automation review tab: Cost by stage + per-run panel
-- [ ] T10 docs, answer-key amendment
+- [ ] T4 adapt review metrics (areview.fallback, turnaround.hand-verdict:areview, evidence)
+- [ ] T5 remove Grok source and Grok-only metrics
+- [ ] T6 remove schedules
+- [ ] T7 automation-review file / fix stamps
+- [ ] T8 scheduled session cost reader
+- [ ] T9 windowed, priced attribution
+- [ ] T10 Automation review tab: Cost by stage
+- [ ] T11 qa-wdio-fix-jobs capture in both modes
+- [ ] T12 automation-review fix rows
+- [ ] T13 automation-fix function, metrics, tab
+- [ ] T14 docs, answer-key amendment
 - [ ] Checkpoint B: real check, three-persona review, fixes, PR

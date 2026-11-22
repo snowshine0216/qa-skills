@@ -1,6 +1,7 @@
-# SPEC: RTT verify and Automation review — cost per step, automation-review only
+# SPEC: RTT verify, Automation review and Automation fix — cost per step, automation-review only
 
-Status: **draft for owner approval** (2026-11-22). Branch `harness-scorecard-verify-areview-cost` from `main` d979f44f3.
+Status: **revised after owner answers 2026-11-22** (D3, D5, D6 answered; D1, D2, D4 taken as recommended
+unless the owner objects; D7, D8 open). Branch `harness-scorecard-verify-areview-cost` from `main` d979f44f3.
 Area 1 (cost and time) of HANDOFF § Next, narrowed by the owner to two functions. Plan
 `tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
 
@@ -12,6 +13,12 @@ Area 1 (cost and time) of HANDOFF § Next, narrowed by the owner to two function
 2. **Automation review:** read only `output/automation-review`. Track every downstream cost: analyze
    (the review report), hand check, fix (and file). Stop reading the Grok bots' output. Remove the
    schedules from the dashboard. Defect filing still counts **every** AI-filed defect.
+
+**Owner answers (2026-11-22):**
+- D3: the Automation review tab keeps **only review metrics**. Fixes get their own **Automation fix**
+  tab with its cost, fed by fixes made both inside automation-review and by `qa-wdio-fix-jobs` directly.
+- D5: yes, add the stamps.
+- D6: do not drop the Grok-era metrics; **adapt them to automation-review**.
 
 ## 2. What the data shows (read-only, 2026-11-22)
 
@@ -66,6 +73,17 @@ Area 1 (cost and time) of HANDOFF § Next, narrowed by the owner to two function
   function split reads the Regression field. Neither needs a Grok file. automation-review's session C
   files with `ai-discovered`.
 
+### 2.3 Fixes (both modes)
+
+| | Direct `qa-wdio-fix-jobs` | Inside automation-review (`--mode approved-draft --case`) |
+|---|---|---|
+| Run folder | `output/qa-wdio-fix-jobs/<run>/` (context/, work/, evidence/, ci/) | `<run>/handoff/fix/<slug>/` (manifest.json, fix-session.json, context/, work/ with worktree, candidate, local_runs, safety_scan, draft_gate, publish JSON) + `<slug>.result.json` |
+| Stamp | `qa-wdio-fix-jobs` on validate, pr-body, candidate, publish, local-run only (`scripts/lib/stamp.sh`); 5 folders have one | **none**: `qa_wdio_fix_run_dir` reads only `--run-dir` / `--plan`, which `--case` mode does not pass |
+| Step records | none | none (`fix-session.json` has a start, no session id) |
+| PR | only in `PR.md` prose | `fix-opened` outcome + `result.json` `status: draft-pr`; **0 so far** (2 fixes on 2026-11-21, both `failed`) |
+| Scorecard today | `fixJobs.mjs` rows, `fixJoin` splits Grok vs direct, `fixdirect.*` | not read |
+| Session cost | the stamping session (shared across folders) | scheduled: `logs/sessions/*-D.json` (none yet); interactive: none (the 2026-11-21 fixes ran inside hand session 7d12b435 with `implementer` subagents, not `automation-review-fix`, so they cannot be told apart) |
+
 ## 3. Rules
 
 1. **One cost model for both functions: the step ledger.** A run's cost is the sum of its steps. A step
@@ -98,50 +116,99 @@ Area 1 (cost and time) of HANDOFF § Next, narrowed by the owner to two function
 - `verify.*` and `cost.per-success:verify` use run cost where it is recorded and session spend
   otherwise (no change for the 15 legacy runs).
 
-### 4.2 Automation review: read only automation-review
+### 4.2 Automation review tab: review metrics only, adapted from Grok (D3, D6)
 
-- Remove the `grok` source, `readers/grok/**`, Grok usage receipts, `fixJoin`, and every Grok-only metric
-  (§2.2), after moving the shared helpers to neutral modules (`readers/shared/files.mjs`,
-  `readers/areview/verdicts.mjs`, `metrics/dims.mjs` own copy of `familyOfRef`). Remove the cost keys
-  `fix`, `review`, `hand` and, per D3, `fixdirect` from the Automation review tab.
-- **Counts row:** "automation PRs" = draft PRs from automation-review fixes (`handoff/fix/*.result.json`
-  `status: draft-pr` + `fix-opened` outcomes); "regression defects" unchanged (Jira).
-- **Defect filing:** unchanged rules; every `ai-discovered` / `ai-filed` defect counts whoever filed it
-  (Grok, automation-review session C, a person). Test: a Grok-era AI-filed defect still counts after the
-  Grok reader is gone.
+Remove the `grok` source, `readers/grok/**`, Grok usage receipts and `fixJoin`, after moving the shared
+helpers to neutral modules (`readers/shared/files.mjs`, `readers/areview/verdicts.mjs`, `familyOfRef` into
+`metrics/dims.mjs`). Each Grok metric maps to its automation-review form:
 
-### 4.3 Automation review: cost per stage
+| Grok metric | automation-review metric | Change |
+|---|---|---|
+| `review.coverage` | `areview.coverage` | exists |
+| `review.prod-precision` | `areview.prod-precision` | exists; settle evidence adapted (below) |
+| `review.unchecked-prod` | `areview.unchecked-prod` | exists |
+| `review.prod-recall-observed` | `areview.prod-recall-observed` | exists; evidence adapted |
+| `misclassified` | `areview.misclassified` | exists; evidence adapted |
+| `hand.conclusive` | `areviewhand.conclusive` | exists |
+| `hand.product-precision` | `areviewhand.product-precision` | exists |
+| `hand.product-recall-observed` | `areviewhand.product-recall-observed` | exists; evidence adapted |
+| `fallback` | **new** `areview.fallback` | failed TCs whose first call is NOT ASSESSED or whose hand check ended BLOCKED, INCONCLUSIVE or ENV HOLD ÷ failed TCs |
+| `turnaround.hand-verdict` | **new** `turnaround.hand-verdict:areview` | run created → hand verdict, per checked TC (median, p75) |
+| `fix.*`, `fixdirect.*`, `turnaround.fix-merge:*` | Automation fix tab (§4.3) | moved |
+
+- **Settle evidence adapted:** "Fix Bot bounce" becomes a bounce from either fix origin (a fix run that
+  stops because the failure is product: qa-wdio-fix-jobs disposition, or an automation-review fix result
+  naming product); "a script fix that stayed green 14 days" reads fixes from both origins; "a later hand
+  revision of the review page" (Grok pages only) is dropped. The `grok-*` optional sources leave
+  `areview.*`; `qa-wdio-fix-jobs` and a new `areview-fix` source take their place.
+- Kept on the tab: the other `areview.*` and `areviewhand.*` metrics, `defect.precision`, `defect.count`
+  (every `ai-discovered` / `ai-filed` defect, whoever filed it: Grok, automation-review session C, a
+  person; a Grok-era AI-filed defect still counts after the Grok reader is gone), `duration.per-run:areview`.
+- Removed: `areview.on-schedule` (D4); the "automation PRs" count moves to the fix tab.
+- Titles drop the "automation-review:" prefix on this tab (ids unchanged, history kept).
+
+### 4.3 Automation fix tab (new function `automation-fix`, D3)
+
+- **Units:** one fix episode per TC attempt, from both origins:
+  - `direct`: `output/qa-wdio-fix-jobs/<run>/` (existing `fixJobs.mjs` rows, Grok matching removed);
+  - `areview`: new reader `readers/areview/fixes.mjs` over `handoff/fix/<slug>/work/*.json`,
+    `<slug>.result.json` and `fix-opened` outcomes (PR, plan, local runs, safety scan, draft gate, proposals).
+  The two folders never overlap (approved-draft runs live under `handoff/fix/`).
+- **Metrics** (the old `fix.*` definitions over both origins, breakdown by origin; ids `fix.*` reused,
+  `fixdirect.*` retired, see D8): `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`,
+  `turnaround.fix-merge`. automation-review endings: `draft-pr` follows the PR (merged and green 14 days =
+  success; the 14-day abandon rule applies to an unmerged draft), `failed` = a failed fix, `proposal-only`
+  per D7.
+- **Counts row:** fixes attempted, draft / PRs opened, merged, by origin.
+- **Cost by step** (both origins share step names): agent work (plan and edits), validate, scan,
+  candidate, local runs, publish, record. Columns as §4.1; per-episode panel.
+- **Capture (to add):**
+  1. `qa-wdio-fix-jobs`: in `--case` mode resolve the run folder from the case
+     (`handoff/fix/<slug>/`, `lib/approved/context.mjs`), so stamps land there; stamp `worktree` and `scan`
+     too; `stamp.sh` appends a `trace.jsonl` step record (verb, open/close, exit) next to each stamp. Never
+     fails a verb, never writes stdout.
+  2. automation-review `prepare-fix` (start) and `finish-fix` / `settle-fix` (end) stamp
+     `automation-review-fix` in `handoff/fix/<slug>/receipts/`: the whole fix window, agent work included
+     (D5). `fix-record` writes the PR into `result.json` (already) and direct `publish` writes `publish.json`
+     with the PR URL (direct folders hold it only in `PR.md` today).
+  3. Scheduled session D: `logs/sessions/*-D.json` is the reported total for that one case (§4.4).
+  4. A dispatched `automation-review-fix` subagent counts for its case by agentType + the case id in its
+     first message.
+- **Not recoverable:** the two 2026-11-21 automation-review fixes (no stamp, no fix subagent): shown with
+  "cost not recorded".
+
+### 4.4 Automation review: cost per stage
 
 - **Scheduled sessions:** reader `readers/areview/sessionLogs.mjs` joins `logs/sessions/*.json` to
   `schedule-log.jsonl` lines (profile, startedAt, session letter → runId). The whole session is one stage
-  of one run: cost `reported`, AI time = `duration_api_ms`, wall = `duration_ms`.
+  of one run: cost `reported`, AI time = `duration_api_ms`, wall = `duration_ms`. Letter D goes to the fix
+  tab.
 - **Interactive sessions:** stamp + transcript windows (rule 2), steps from `trace/trace.jsonl`; priced
   per D1 when the transcript has no `cost-state`.
-- **Stamps for file and fix (D5):** automation-review's `file` verb stamps `automation-review-file` in the
-  run folder; `prepare-fix` / `finish-fix` stamp `automation-review-fix` in
-  `handoff/fix/<slug>/receipts/` (start and end), so a fix's cost has an owner in both modes.
-- **Tab:** "Cost by stage" table: analyze · hand check · file · fix, each with runs, tokens, USD, AI time;
-  analyze is split into its trace stages (judge and synth carry most of it). Per run: the same table in the
-  run's evidence panel. Cost keys become `areview` (analyze), `areviewhand`, `areviewfile`,
-  `areviewfix`; success metrics: `areview.coverage`, `areviewhand.conclusive`, file = ticket filed or
-  linked, fix = draft PR opened.
+- **File stamp (D5):** the `file` verb stamps `automation-review-file` in the run folder.
+- **Tab:** "Cost by stage": analyze (split by trace stage: gather … judge, synth … publish) · hand check ·
+  file, each with runs, tokens, USD, AI time; per-run panel. Cost keys `areview`, `areviewhand`,
+  `areviewfile` (success: `areview.coverage`, `areviewhand.conclusive`, ticket filed or linked). Fix cost
+  keys `fixareview`, `fixdirect` live on the fix tab (success `fix.success`).
 
-### 4.4 Shared code
+### 4.5 Shared code
 
 The transcript usage parser and the step rollup move from `skills/defect-verify/scripts/lib/cost/` to
 `lib/run-trace/usage/` (used by defect-verify and the scorecard; CLAUDE.md "lib/ if 2+ skills").
 defect-verify keeps its behavior and tests; its imports change.
 
-### 4.5 Schedules removed (D4)
+### 4.6 Schedules removed (D4)
 
 Remove the Schedule panel, its controller, CSS, `/api/schedule` and its three server modules, and
 `areview.on-schedule`. The scorecard keeps reading `schedule-log.jsonl` only to join scheduled session
-cost (§4.3). automation-review's own `schedule` verbs are untouched.
+cost (§4.4). automation-review's own `schedule` verbs are untouched.
 
-### 4.6 Docs
+### 4.7 Docs
 
-METRICS-CATALOG (removed metrics, new cost keys, step ledger, D1 rule), answer-key amendment for the
-owner to sign, defect-verify and automation-review SKILL.md lines for the new stamps, HANDOFF.
+METRICS-CATALOG (Grok → automation-review mapping, new `areview.fallback` and
+`turnaround.hand-verdict:areview`, the `automation-fix` function, cost keys, step ledger, D1 rule),
+answer-key amendment for the owner to sign, defect-verify, automation-review and qa-wdio-fix-jobs SKILL.md
+lines for the new stamps and trace, HANDOFF.
 
 ## 5. Out of scope
 
@@ -149,23 +216,29 @@ New feature test cost; Grok bot changes; deleting Grok rows from `ledger.sqlite`
 reconstructing steps for the 15 legacy verify runs (D2); the deferred By model filter and pipeline drill
 columns.
 
-## 6. Decisions for the owner (recommendation first)
+## 6. Decisions
 
-| # | Question | Recommendation |
+| # | Question | Answer |
 |---|---|---|
-| D1 | A step's USD needs pricing: `cost-state` gives one total per session. Allow `priced` USD (repo rate table, labelled "priced", reconciled to the reported total) for step splits and for sessions with no reported total? This amends "cost is reported only, never priced". | **Yes.** Without it no step has a dollar figure and 069af238 / 7d12b435 stay NO_USAGE. |
-| D2 | The 15 verify runs before #1247: reconstruct steps from transcripts, or show session cost once as "steps not recorded"? | **Show as not recorded.** One window per session; any split would be a guess. |
-| D3 | `fixdirect` (qa-wdio-fix-jobs runs started outside automation-review, `output/qa-wdio-fix-jobs`): drop from the Automation review tab? | **Drop.** "Only automation-review output"; fixes it starts are counted through `handoff/fix/`. |
-| D4 | "Remove the schedules": the Schedule panel and `/api/schedule` only, or also `areview.on-schedule`? | **All three.** The metric only checks the schedule. |
-| D5 | Add `automation-review-file` and `automation-review-fix` stamps to automation-review so file and fix cost have an owner in interactive runs? | **Yes** (small change in the skill; scheduled runs already have session JSON). |
-| D6 | Grok-era metrics leave the page (`review.*`, `hand.*`, `fix.*`, `fallback`, `misclassified`, the Grok turnarounds, the Grok PR split). | **Yes**, with an answer-key amendment. |
+| D1 | Allow `priced` USD (repo rate table, labelled, reconciled to the reported total) for step splits and for sessions with no reported total? Amends "cost is reported only, never priced". | Recommended **yes**; taken unless the owner objects |
+| D2 | The 15 verify runs before #1247: "steps not recorded", session cost shown once. | Recommended; taken |
+| D3 | Fixes | **Owner:** own Automation fix tab, both modes (§4.3) |
+| D4 | Remove the Schedule panel, `/api/schedule` and `areview.on-schedule`. | Recommended; taken |
+| D5 | Stamps for file and fix | **Owner: yes** |
+| D6 | Grok-era metrics | **Owner:** adapt to automation-review (§4.2) |
+| D7 | An automation-review fix that ends `proposal-only` (the only change needed was an assertion, which needs its own approval): leave it out of `fix.success` and show it as a count? | **Open.** Recommend leave out + count: no change was attempted |
+| D8 | Reuse the ids `fix.*` for the merged two-origin family (Grok history under those ids is dropped) and retire `fixdirect.*`? | **Open.** Recommend yes: one family, origin as a breakdown |
 
 ## 7. Acceptance (real check on a scratch copy of the live data)
 
 - RTT verify: Spend $35.75 over 3 sessions (until new runs); every legacy run reads "steps not recorded";
   a fixture run with `trace.jsonl` gives per-step rows that sum to its share of the session.
-- Automation review: no Grok source in `collect` output; every 2026-11-19 scheduled session paid from its
-  session JSON; 069af238 and 7d12b435 priced per D1 and split by run and stage; Σ stages + rest of session
-  = session total for each; no Schedule panel; AI-filed defect count unchanged against Jira.
-- Gate: `npx vitest run skills/harness-scorecard skills/defect-verify skills/automation-review lib/run-trace lib/run-receipt lib/tests/noBridgeSelector.test.mjs`
-  green; desktop + 390 px screenshots of both tabs, 0 console errors.
+- Automation review: no Grok source in `collect` output; only review metrics on the tab, `areview.fallback`
+  and `turnaround.hand-verdict:areview` present; every 2026-11-19 scheduled session paid from its session
+  JSON; 069af238 and 7d12b435 priced per D1 and split by run and stage; Σ stages + rest of session =
+  session total for each; no Schedule panel; AI-filed defect count unchanged against Jira.
+- Automation fix: direct episodes as `fixdirect.*` showed before (same k / n, origin direct); the two
+  2026-11-21 automation-review fixes present as `failed` with "cost not recorded"; a fixture `--case` run
+  writes stamps and `trace.jsonl` into `handoff/fix/<slug>/` and gets per-step cost.
+- Gate: `npx vitest run skills/harness-scorecard skills/defect-verify skills/automation-review skills/qa-wdio-fix-jobs lib/run-trace lib/run-receipt lib/tests/noBridgeSelector.test.mjs`
+  green; bash tests for `stamp.sh`; desktop + 390 px screenshots of the three tabs, 0 console errors.
