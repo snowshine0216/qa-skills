@@ -55,6 +55,19 @@ describe('prepare-fix', () => {
     expect(readFileSync(join(root, 'fake', 'probe-worktree'), 'utf8').trim()).toBe('yes')
   })
 
+  it('a refused worktree stamps the end too, so the fix window closes', async () => {
+    expect(await call(['prepare-fix', '--case', caseId], okStamp, { FAKE_WORKTREE: 'fail' })).toBe(1)
+    expect(line()).toMatchObject({ verb: 'prepare-fix', caseId, exitCode: 1, status: 'failed' })
+    expect(calls).toEqual([{ skill: FIX_SKILL, runDir: fixDir, phase: 'start' }, { skill: FIX_SKILL, runDir: fixDir, phase: 'end' }])
+  })
+
+  it('a prepare that throws stamps the end too, and the error is rethrown', async () => {
+    mkdirSync(fixDir, { recursive: true })
+    writeFileSync(join(fixDir, 'work'), 'a file where the work folder belongs')
+    await expect(call(['prepare-fix', '--case', caseId])).rejects.toThrow()
+    expect(calls.map((c) => c.phase)).toEqual(['start', 'end'])
+  })
+
   it('a case not in fixReady is refused and not stamped', async () => {
     const other = plantFixable(root, { date: '2026-11-18', tc: 'TC2' })
     expect(await call(['prepare-fix', '--case', other])).toBe(1)

@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fixDirOf } from '../../../../../lib/qa-review/fixLayout.mjs'
 import { FIX_SKILL, createStampIo } from '../../lib/io/stampIo.mjs'
-import { fixStampDirOf, stampFixEndAfter, stampFixStart } from '../../lib/fix/stampsIo.mjs'
+import { fixStampDirOf, stampFixEndAfter, stampFixStart, stampFixStartThen } from '../../lib/fix/stampsIo.mjs'
 import { plantFixable, runFolder } from './readyFixture.mjs'
 
 let root
@@ -71,5 +71,47 @@ describe('stampFixEndAfter', () => {
     expect((await stampFixEndAfter(stampIo, root, caseId, async () => 0)).warnings).toEqual([])
     const stamp = JSON.parse(readFileSync(join(fixDir, 'receipts', 'session-claude-sess-fix.json'), 'utf8'))
     expect(stamp).toMatchObject({ skill: 'automation-review-fix', sessionId: 'sess-fix', startedAt: expect.any(String), endedAt: expect.any(String) })
+  })
+})
+
+describe('stampFixStartThen (prepare-fix, run.sh fix)', () => {
+  const start = { skill: FIX_SKILL, runDir: fixDir, phase: 'start' }
+
+  it('stamps start (receipts/ created before the work) and leaves the window open when the work succeeds', async () => {
+    const { calls, stampIo } = recorder()
+    const seen = []
+    const out = await stampFixStartThen(stampIo, root, caseId, async () => {
+      seen.push(existsSync(join(fixDir, 'receipts')))
+      return { exitCode: 0, status: 'ready' }
+    })
+    expect(out).toEqual({ value: { exitCode: 0, status: 'ready' }, warnings: [] })
+    expect(seen).toEqual([true])
+    expect(calls).toEqual([{ ...start, runDir: fixDir }])
+  })
+
+  it('a failed work (exit code not 0) stamps the end too, so the window closes', async () => {
+    const { calls, stampIo } = recorder()
+    const out = await stampFixStartThen(stampIo, root, caseId, async () => ({ exitCode: 1, status: 'failed' }))
+    expect(out.value).toEqual({ exitCode: 1, status: 'failed' })
+    expect(calls.map((c) => [c.phase, c.runDir])).toEqual([['start', fixDir], ['end', fixDir]])
+  })
+
+  it('a throwing work stamps the end too, and the error is rethrown', async () => {
+    const { calls, stampIo } = recorder()
+    await expect(stampFixStartThen(stampIo, root, caseId, async () => { throw new Error('worktree crashed') })).rejects.toThrow('worktree crashed')
+    expect(calls.map((c) => c.phase)).toEqual(['start', 'end'])
+  })
+
+  it('stamp failures are warnings, start and end', async () => {
+    const { stampIo } = recorder({ ok: false, warning: 'stamp x: timed out after 10000 ms' })
+    const out = await stampFixStartThen(stampIo, root, caseId, async () => ({ exitCode: 1 }))
+    expect(out.warnings).toEqual(['stamp x: timed out after 10000 ms', 'stamp x: timed out after 10000 ms'])
+  })
+
+  it('a malformed caseId still runs the work, with warnings', async () => {
+    const { calls, stampIo } = recorder()
+    const out = await stampFixStartThen(stampIo, root, 'not-a-case', async () => ({ exitCode: 1 }))
+    expect(out).toEqual({ value: { exitCode: 1 }, warnings: ['stamp start: no fix folder for not-a-case', 'stamp end: no fix folder for not-a-case'] })
+    expect(calls).toEqual([])
   })
 })

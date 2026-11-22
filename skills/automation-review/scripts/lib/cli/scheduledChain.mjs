@@ -7,12 +7,12 @@
 //   finish-file  run.sh file for every case of the gate's fileReady (read from the pre-session due.json)
 // Each prints one JSON line and exits 0 (every case has a fresh result of its own) or 1 (one had to be settled,
 // or the case is refused). The fix window is stamped automation-review-fix in the case's fix folder (fix/stampsIo.mjs;
-// D5): prepare-fix start, finish-fix / settle-fix end; a refused case is not stamped, a failed stamp is a `warnings`
-// entry on the line.
+// D5): prepare-fix start, finish-fix / settle-fix end (a failed or throwing prepare-fix ends it too); a refused case
+// is not stamped, a failed stamp is a `warnings` entry on the line.
 import { finishFile } from '../file/finishIo.mjs'
 import { finishFix, prepareFix, settleFix } from '../fix/chainIo.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
-import { stampFixEndAfter, stampFixStart } from '../fix/stampsIo.mjs'
+import { stampFixEndAfter, stampFixStartThen } from '../fix/stampsIo.mjs'
 import { createStampIo } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withWarnings } from '../runstate/stamps.mjs'
@@ -34,8 +34,8 @@ const prepare = async (d, a, dataRoot) => {
   if (!loaded.ok) return refused(d, 'prepare-fix', loaded.errors.join('; '))
   const ready = await fixReadyFor({ dataRoot, profile: loaded.profile, now: d.now() })
   if (!ready.some((e) => e.caseId === a.case)) return refused(d, 'prepare-fix', `${a.case} is not in fixReady`)
-  const warnings = await stampFixStart(stampIoOf(d), dataRoot, a.case)
-  return print(d, withWarnings({ verb: 'prepare-fix', caseId: a.case, ...(await prepareFix(ctxOf(d, dataRoot), a.case)) }, warnings))
+  const { value, warnings } = await stampFixStartThen(stampIoOf(d), dataRoot, a.case, () => prepareFix(ctxOf(d, dataRoot), a.case))
+  return print(d, withWarnings({ verb: 'prepare-fix', caseId: a.case, ...value }, warnings))
 }
 
 const finish = async (d, a, dataRoot) => {

@@ -1,7 +1,8 @@
 // The fix window's session stamps (SPEC-verify-areview-cost §4.3 capture 2, D5), I/O edge: automation-review-fix
 // in the case's fix folder handoff/fix/<slug>/receipts/ (the folder derived from the caseId, created at the start):
-//   stampFixStart     prepare-fix, before the worktree
-//   stampFixEndAfter  finish-fix / settle-fix, after the chain (also when it throws)
+//   stampFixStart      before the worktree
+//   stampFixStartThen  prepare-fix and run.sh fix: the start, the work, and the end too when the work fails or throws
+//   stampFixEndAfter   finish-fix / settle-fix / run.sh fix-resume, after the chain (also when it throws)
 // Every helper returns warnings (strings), never throws: a stamp never fails a verb.
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -36,4 +37,17 @@ export const stampFixEndAfter = async (stampIo, dataRoot, caseId, work) => {
   const dir = fixStampDirOf(dataRoot, caseId)
   if (!dir) return { value: await work(), warnings: [noFolder('end', caseId)] }
   return stampEndAfter(stampIo, dir, FIX_SKILL, work)
+}
+
+const stampFixEnd = async (stampIo, dataRoot, caseId) => (await stampFixEndAfter(stampIo, dataRoot, caseId, async () => null)).warnings
+
+/** Start stamp, the work; a failed work (exitCode not 0) or a throw closes the window; { value, warnings }. */
+export const stampFixStartThen = async (stampIo, dataRoot, caseId, work) => {
+  const started = await stampFixStart(stampIo, dataRoot, caseId)
+  const value = await Promise.resolve().then(work).catch(async (error) => {
+    await stampFixEnd(stampIo, dataRoot, caseId)
+    throw error
+  })
+  const ended = value?.exitCode === 0 ? [] : await stampFixEnd(stampIo, dataRoot, caseId)
+  return { value, warnings: [...started, ...ended] }
 }
