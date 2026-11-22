@@ -79,3 +79,12 @@ describe('/api/functions → automation-fix', () => {
     expect(costSteps.steps.map((s) => s.name)).toEqual(['steps not recorded'])
   })
 })
+
+describe('/api/breakdown by fix origin', () => {
+  it('splits fix.success into direct and automation-review fixes', () => {
+    const { status, body } = apiResponse('/api/breakdown', new URLSearchParams('metric=fix.success&dim=origin'), { rows, receipts }, AS_OF)
+    expect(status).toBe(200)
+    expect(Object.fromEntries(body.groups.map((g) => [g.key, [g.result.k, g.result.n]]))).toEqual({ direct: [1, 2], areview: [0, 1] })
+  })
+})
+

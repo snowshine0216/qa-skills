@@ -13,7 +13,7 @@ import { shapeGroups } from './unitsDisplay.mjs'
 import { ESCAPE_JQL_NOTE, escapeJql, testedFeatures } from './escapeJql.mjs'
 
 const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature']
-const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
+const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'origin']
 
 const reply = (status, body) => ({ status, body })
 const filterFrom = (params) => Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]))
