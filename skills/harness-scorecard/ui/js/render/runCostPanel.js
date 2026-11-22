@@ -14,7 +14,7 @@ const REASONS = Object.freeze({
 const header = (run) => `<header class="dialog-head">
     <div><p class="eyebrow">Cost · run</p>
       <h2 id="evidence-title">${esc(run.key ?? run.runDir)} <span class="mono note">${esc(run.runDir)}</span></h2>
-      <p class="note">Session <span class="mono">${esc(run.sessionId ?? '—')}</span> · steps from ${esc(STEPS_FROM[run.stepsFrom] ?? run.stepsFrom)}${run.startedAt ? ` · started ${esc(run.startedAt)}` : ''}</p></div>
+      <p class="note">Session <span class="mono">${esc(run.sessionId ?? '—')}</span> · steps from ${esc(STEPS_FROM[run.stepsFrom] ?? run.stepsFrom)}${run.stage ? ` · stage ${esc(run.stage)}` : ''}${run.startedAt ? ` · started ${esc(run.startedAt)}` : ''}</p></div>
     <button type="button" class="ghost-button" data-close>Close</button>
   </header>`;
 

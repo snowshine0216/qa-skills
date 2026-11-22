@@ -43,3 +43,6 @@ td.cost-col { min-width: 6.5rem; max-width: 9rem; }
 .table-scroll .run-cost-steps { min-width: 30rem; }
 .run-cost-total th, .run-cost-total td { font-weight: 600; color: var(--ink); }
 .run-cost-recon .run-cost-sum { font-weight: 600; }
+/* Cost by stage (SPEC-verify-areview-cost §4.4): a stage subtotal row, then its own step rows. */
+.cost-steps-table .stage-row th, .cost-steps-table .stage-row td { font-weight: 600; color: var(--ink); border-top: 2px solid var(--line); }
+.cost-steps-table .stage-step th[scope="row"] { padding-left: var(--s4); font-weight: 400; }

@@ -10,13 +10,12 @@ import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
 import { costSessions } from './costSessions.mjs'
 import { costSteps } from './costSteps.mjs'
+import { COST_STEP_VIEWS } from './costStepViews.mjs'
 import { allFeaturesRow, featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
-// Functions whose tab shows Cost by step (SPEC-verify-areview-cost §4.1).
-const COST_STEP_FUNCTIONS = new Set(['rtt-verify'])
 
 // Defect filing is shown per function: only the defects its workflow filed (spec §2).
 const functionMetric = (fn, id, rows, options) => {
@@ -42,7 +41,8 @@ const functionBlock = (fn, rows, options) => ({
   totals: { cost: computeOne(`cost.total:${fn.id}`, rows, options), time: computeOne(`time.active-total:${fn.id}`, rows, options) },
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
   sessions: costSessions(fn, rows, options),
-  ...(COST_STEP_FUNCTIONS.has(fn.id) ? { costSteps: costSteps(rows, { skills: runSkillsOf(fn), filter: options.filter }) } : {}),
+  // Cost by step (SPEC-verify-areview-cost §4.1) or by stage (§4.4): costStepViews.mjs.
+  ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: runSkillsOf(fn), filter: options.filter }) } : {}),
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options) } : {}),
 })
 

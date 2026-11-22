@@ -51,7 +51,7 @@ describe('/api/functions', () => {
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
     expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
   })
-  // SPEC-verify-areview-cost §4.1: RTT verify carries its cost by step; the other tabs do not yet.
+  // SPEC-verify-areview-cost §4.1: RTT verify carries its cost by step; New feature test does not.
   it('RTT verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
     const runDir = 'defect-verify/BCIN-2/r1'
     const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
@@ -66,6 +66,26 @@ describe('/api/functions', () => {
     expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
     expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
     expect(fns.find((f) => f.id === 'new-feature-test').costSteps).toBeUndefined()
+  })
+  // SPEC-verify-areview-cost §4.4: Automation review carries its cost by stage (analyze · hand check · file).
+  it('Automation review carries costSteps grouped into stages, each run with its stage', () => {
+    const runDir = 'automation-review/20261121T0100Z-lib'
+    const session = row('session-usage', 'claude:a1', '2026-11-21', { runtime: 'claude', sessionId: 'a1', status: 'reported', costUsd: 3, activeMs: 60000, runs: [{ skill: 'automation-review', runDir }, { skill: 'automation-review-hand', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const zero = { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: 0 }
+    const summary = { transcriptFound: true, pricedTotal: { ...zero, usd: 3 }, restOfSession: zero, shared: { ...zero, runs: [] }, notRecorded: { ...zero, runs: [] }, rateAsOf: '2026-11-22' }
+    const step = (name, usd) => ({ name, status: 'ok', wallMs: 1000, gateWaitMs: 0, tokens: { input: 1, output: 0, cacheRead: 0, cacheCreation: 0 }, usd, usdSource: 'priced', shared: false })
+    const runCost = (skill, runKey, steps) => row('run-cost', `claude:a1:${runKey}`, '2026-11-21', {
+      skill, runDir, runKey, sessionId: 'a1', window: { start: '2026-11-21T01:00:00Z', end: null }, stepsFrom: 'trace', steps, sharedWith: [], session: summary,
+      totals: { wallMs: 1000 * steps.length, gateWaitMs: 0, tokens: { input: steps.length, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: steps.reduce((a, x) => a + x.usd, 0), usdSource: 'priced', unpricedModels: [] },
+    })
+    const extra = [session, runCost('automation-review', runDir, [step('gather', 0.5), step('judge', 1)]), runCost('automation-review-hand', `${runDir}#hand`, [step('hand', 1.5)])]
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, ...extra], receipts }, AS_OF).body.functions
+    const { costSteps } = fns.find((f) => f.id === 'automation-review')
+    expect(costSteps.steps.map((s) => [s.kind, s.name])).toEqual([['stage', 'analyze'], ['step', 'gather'], ['step', 'judge'], ['stage', 'hand check'], ['step', 'hand']])
+    expect(costSteps.runs.map((r) => [r.stage, r.runKey]).sort()).toEqual([['analyze', runDir], ['hand check', `${runDir}#hand`]])
+    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['a1', 3, true]])
+    expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ value: 3, n: 1 })
+    expect(fns.find((f) => f.id === 'rtt-verify').costSteps.steps).toEqual([])
   })
   it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')

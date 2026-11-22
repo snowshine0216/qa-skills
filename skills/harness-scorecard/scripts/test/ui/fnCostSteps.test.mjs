@@ -123,3 +123,52 @@ describe('per-run cost panel (jsdom)', () => {
     expect(document.querySelector('.run-cost-steps tbody th').textContent).toBe('<b>x</b>')
   })
 })
+
+describe('Automation review → Cost by stage (jsdom)', () => {
+  const RUN = 'automation-review/20261121T0100Z-lib'
+  const sub = (name, usd, stage, kind = 'step') => ({ name, kind, stage, runs: 1, tokens: usd * 1e6, usd, usdSources: ['priced'], wallMs: 60000, gateWaitMs: 0 })
+  const stageRun = (stage, runKey, steps, startedAt) => ({
+    runtime: 'claude', runDir: RUN, runKey, key: null, stage, sessionId: 'a1', skill: 'x', startedAt, stepsFrom: 'trace', reason: null, sharedWith: [],
+    totals: { wallMs: 60000, gateWaitMs: 0, tokens: 1e6, usd: steps.reduce((a, x) => a + x.usd, 0), usdSource: 'priced', unpricedModels: [] }, steps,
+  })
+  const staged = {
+    rateAsOf: '2026-11-22',
+    steps: [
+      { ...sub('analyze', 1.5, 'analyze', 'stage'), runs: 1 }, sub('gather', 0.5, 'analyze'), sub('judge', 1, 'analyze'),
+      sub('hand check', 2, 'hand check', 'stage'), sub('hand', 2, 'hand check'),
+    ],
+    runs: [
+      stageRun('hand check', `${RUN}#hand`, [step('hand', 2)], '2026-11-21T02:00:00Z'),
+      stageRun('analyze', RUN, [step('gather', 0.5), step('judge', 1)], '2026-11-21T01:00:00Z'),
+    ],
+    sessions: [{ runtime: 'claude', sessionId: 'a1', runs: 2, notRecordedRuns: 0, total: 3.5, usdSource: 'priced', reportedUsd: null, runsSum: 3.5, shared: 0, restOfSession: 0, notRecorded: 0, wholeSessionUnsplit: false, reconciles: true, rateAsOf: '2026-11-22' }],
+  }
+  const renderStaged = () => { document.body.innerHTML = `<main>${costStepsSection({ id: 'automation-review', costSteps: staged }, {})}</main><dialog id="evidence-dialog"></dialog>` }
+  beforeAll(() => {
+    globalThis.CSS ??= { escape: (value) => String(value).replace(/["\\]/g, '\\$&') }
+    HTMLDialogElement.prototype.showModal ??= function showModal() { this.open = true }
+  })
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('the heading says Cost by stage; each stage is a header row with its subtotal, followed by its own steps', () => {
+    renderStaged()
+    expect(document.querySelector('#h-automation-review-cost-steps').textContent).toBe('Cost by stage')
+    const trs = rowsOf('.cost-steps-table')
+    expect(trs.map((tr) => [tr.className, cellTexts(tr)[0]])).toEqual([
+      ['stage-row', 'analyze'], ['stage-step', 'gather'], ['stage-step', 'judge'], ['stage-row', 'hand check'], ['stage-step', 'hand'],
+    ])
+    expect(cellTexts(trs[0])).toEqual(['analyze', '1', '1.5M', '$1.50 priced', '1 min', '—'])
+  })
+  it('the runs table names each run\'s stage; two stages of one run folder open their own panels', () => {
+    renderStaged()
+    bindRunCost()
+    const runs = rowsOf('.cost-runs-table')
+    expect(runs.map((tr) => cellTexts(tr)[1])).toEqual(['hand check', 'analyze'])
+    document.querySelector(`[data-run-cost="${RUN}#hand"]`).click()
+    const dialog = document.getElementById('evidence-dialog')
+    expect(dialog.querySelector('#evidence-title').textContent).toContain(RUN)
+    expect(dialog.textContent).toContain('stage hand check')
+    expect([...dialog.querySelectorAll('.run-cost-steps tbody th')].map((th) => th.firstChild.textContent)).toEqual(['hand', 'Run total'])
+  })
+})
+
