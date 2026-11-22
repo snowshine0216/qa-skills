@@ -110,6 +110,19 @@ describe('applySessionLogs: unstamped sessions (C, D) get their rows', () => {
   })
 })
 
+describe('applySessionLogs: a session D whose case is unknown', () => {
+  const files = [{ name: logName(T.D, 'D'), value: sessionJson({ sessionId: 'sd', cost: 0.5 }) }]
+  const lines = [scheduleLine({ session: 'D', startedAt: T.D, endedAt: END.D })]
+  const [placed] = joinSessionLogs({ files, scheduleLines: lines }).sessions.map((s) => placeSession(s, []))
+  const out = applySessionLogs({ rows: [], sessions: [placed], readAt: READ_AT })
+
+  it('lies on the review run folder, keyed `#fix` so it is never the analyze run', () => {
+    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:sd', `run-cost:claude:sd:${RUN}#fix`])
+    expect(out.rows[1].facts).toMatchObject({ skill: 'automation-review-fix', runDir: RUN, runKey: `${RUN}#fix`, totals: { usd: 0.5 } })
+    out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
+  })
+})
+
 describe('preferScheduled', () => {
   it('a scheduled total fills a session with no complete report; a complete report stays', () => {
     const sessions = scheduled([['A', 'sa'], ['B', 'sb']])
