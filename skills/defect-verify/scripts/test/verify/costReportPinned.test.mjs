@@ -57,7 +57,7 @@ const writeSession = (subagentFirstMessage) => {
   }))
   writeLines(join(projects, '-repo', 'sess-1.jsonl'), MAIN_LOG)
   writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-bc.jsonl'), [
-    user(subagentFirstMessage(runDir)), assistant('10:05:30', 's1', 66, 'claude-haiku-5'), assistant('10:06:30', 's2', 77, 'claude-haiku-5'),
+    user(subagentFirstMessage(runDir)), assistant('10:05:30', 's1', 66, 'claude-haiku-4-5'), assistant('10:06:30', 's2', 77, 'claude-haiku-4-5'),
   ])
 }
 

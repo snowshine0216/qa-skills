@@ -64,7 +64,7 @@
           "cacheCreation": 100
         },
         "byModel": {
-          "claude-haiku-5": {
+          "claude-haiku-4-5": {
             "tokens": {
               "input": 6,
               "output": 143,
@@ -200,7 +200,7 @@
             },
             "usd": 0.001122
           },
-          "claude-haiku-5": {
+          "claude-haiku-4-5": {
             "tokens": {
               "input": 6,
               "output": 143,
