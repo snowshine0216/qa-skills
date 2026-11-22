@@ -1,8 +1,8 @@
-// HAND-REPORT.md in the Test Bot contract format, read back by the scorecard's existing hand-report
-// parser (imported read-only) with zero quarantine.
+// HAND-REPORT.md in the Test Bot contract format, read back from the markdown itself: every check is
+// one row carrying its TC ids and the verdict of the hand result.
 import { describe, expect, it } from 'vitest'
-import { parseHandReport } from '../../../../harness-scorecard/scripts/lib/readers/grok/handReport.mjs'
 import { HAND_REPORT_FILE, handReportMarkdown } from '../../lib/hand/report.mjs'
+import { handReportRows, handReportWhen, tcVerdicts } from './handReportRows.mjs'
 
 const RUN = 'synth:2026-11-18'
 const id = (tc, run = RUN) => `${run}:wdio-jenkins:Cluster_WDIO:${tc}`
@@ -51,10 +51,10 @@ describe('handReportMarkdown', () => {
     const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { unresolved: ['openUrl', 'step 2'], verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: 'Could not reach it.' })] })
     const row = text.split('\n').find((l) => l.startsWith('| A |'))
     expect(row).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | Could not reach it. Dispatched with unresolved openUrl, step 2. hand-check gap: openUrl. |')
-    expect(parseHandReport(text).quarantine).toEqual([])
+    expect(tcVerdicts(text)).toEqual([['TC2002', 'INCONCLUSIVE (unresolved openUrl)']])
   })
 
-  it('names a tool gap and a re-dispatch in the notes (SPEC-hand-check F1), still parsed with zero quarantine', () => {
+  it('names a tool gap and a re-dispatch in the notes (SPEC-hand-check F1), one verdict row per check', () => {
     const results = [
       result('TC2002', { verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: '' }),
       result('TC3003', { notes: 'Passed.', retryOf: 'hand:s_TC3003', firstVerdict: 'INCONCLUSIVE (invalid output: missing evidence)' }),
@@ -63,7 +63,7 @@ describe('handReportMarkdown', () => {
     const rows = text.split('\n').filter((l) => /^\| [AB] \|/.test(l))
     expect(rows[0]).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | hand-check gap: openUrl. |')
     expect(rows[1]).toBe('| B | TC3003 | PASS | — | Passed. Second dispatch: the first ended INCONCLUSIVE invalid output: missing evidence. |')
-    expect(parseHandReport(text).quarantine).toEqual([])
+    expect(tcVerdicts(text)).toEqual([['TC2002', 'INCONCLUSIVE (unresolved openUrl)'], ['TC3003', 'PASS']])
   })
 
   // Batches, not a cap (2026-11-22): every runnable check is done, so the report has no deferral line.
@@ -72,15 +72,23 @@ describe('handReportMarkdown', () => {
   })
 })
 
-describe('scorecard hand parser round trip', () => {
-  it('reads every row with zero quarantine, with the date and the normalized verdicts', () => {
-    const parsed = parseHandReport(md())
-    expect(parsed.quarantine).toEqual([])
-    expect(parsed.date).toBe('2026-11-19')
-    expect(parsed.rows).toBe(7)
-    expect(parsed.verdicts.map((v) => [v.tc, v.verdict])).toEqual([
-      ['TC1001_01', 'product'], ['TC1001_02', 'product'], ['TC2002', 'hand-pass'], ['TC3003', 'hand-pass'],
-      ['TC4004', 'fallback'], ['TC5005', 'fallback'], ['TC6006', 'fallback'], ['BCIN-7_04', 'fallback'],
+describe('HAND-REPORT read back from the markdown', () => {
+  it('has the date, one row per hand result, and each TC with its result verdict (siblings inherit)', () => {
+    expect(handReportWhen(md())).toBe('2026-11-19')
+    const rows = handReportRows(md())
+    expect(rows.map((r) => r.letter)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G'])
+    expect(rows.map((r) => r.verdict)).toEqual(RESULTS.map((r) => r.verdict))
+    expect(tcVerdicts(md())).toEqual([
+      ['TC1001_01', 'FAIL PRODUCT'], ['TC1001_02', 'FAIL PRODUCT'], ['TC2002', 'PASS'], ['TC3003', 'FAIL SCRIPT'],
+      ['TC4004', 'BLOCKED (unresolved openUrl)'], ['TC5005', 'INCONCLUSIVE (scope violation)'],
+      ['TC6006', 'INCONCLUSIVE (invalid output: when: must be YYYY-MM-DD)'], ['BCIN-7_04', 'INCONCLUSIVE (no output)'],
     ])
+  })
+
+  it('every row carries at least one TC id and a verdict; deferred checks are not rows', () => {
+    const rows = handReportRows(md())
+    expect(rows.every((r) => r.ids.length > 0 && r.ids.every((id) => /^(TC\d+|[A-Z]+-\d+)(_\d+)?$/.test(id)))).toBe(true)
+    expect(rows.every((r) => r.verdict.length > 0)).toBe(true)
+    expect(tcVerdicts(md()).some(([tc]) => tc === 'TC7007')).toBe(false)
   })
 })
