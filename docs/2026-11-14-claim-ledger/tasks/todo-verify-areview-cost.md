@@ -32,4 +32,5 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] Review fixes: Fix-A1 (split double count, shared groups, per-function session view, panel key), Fix-B (pricing/readers: multi cost-state, priced cache, unknown 5.x unpriced, capped no-follow transcript reads + cache, model ids), Fix-C (fix PR claims, proposal-only, scheduled D key), Fix-D (reason cleaning, record-pr paths, stamp reads, comments)
 - [x] Then (Fix-E): AI time per run from transcript intervals (code-reviewer 6); per-skill cost table from run-cost rows (RTT table shows $63.15 spent vs Spend $48.52)
 - [x] Checkpoint B: real check (scratch 2026-11-22 13:43 UTC), three-persona review, fixes; pre-push suites green
-- [ ] Owner: sign amendment; ask for push / PR; after merge restart the server and collect
+- [x] Owner signed the amendment and approved ship (PR + merge) — 2026-11-23
+- [ ] Owner: after merge pull main in the primary checkout, restart the server and collect

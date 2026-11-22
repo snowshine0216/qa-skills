@@ -437,7 +437,7 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-18
 
 - **2026-11-22, cost per step; automation-review only; Automation fix tab (SPEC-verify-areview-cost, D1–D9).
-  Waiting for the owner's signature.** No number in the pinned answer-key tables above moves
+  Signed by the owner on 2026-11-23.** No number in the pinned answer-key tables above moves
   (`answerKey.test.mjs` rewritten only where it pinned the removed Grok metrics). Rules that change:
 
   1. **Cost is split by run and step** (run-cost rows): a session's usage goes to the run whose stamp
@@ -473,6 +473,6 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   no sideways scroll at 390 px. Screenshots `output/playwright/harness-scorecard/final-*.png`.
 
   Sign-off for this amendment:
-  - [ ] I checked the rule changes and the moved results above, and they are right.
-  - Corrections needed (if any):
-  - Signed:  Date:
+  - [x] I checked the rule changes and the moved results above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-23

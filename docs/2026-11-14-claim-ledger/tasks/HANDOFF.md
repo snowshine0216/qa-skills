@@ -5,8 +5,8 @@ Spec `SPEC-verify-areview-cost.md` (owner approved every decision D1–D9 on 202
 `tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
 
 **State (2026-11-22):** built, reviewed, fixed and verified on branch `harness-scorecard-verify-areview-cost`
-(worktree `.claude/worktrees/sprightly-jumping-barto`, rebased on `main` 9ecbfb025, 123 commits). **Not pushed**
-(the owner asks for push / PR explicitly). Owner steps below.
+(worktree `.claude/worktrees/sprightly-jumping-barto`, rebased on `main`). The owner signed the
+answer-key amendment and approved ship (PR + merge) on 2026-11-23. Owner steps below.
 
 ## Current (2026-11-22): cost per step, automation-review only, Automation fix tab
 
