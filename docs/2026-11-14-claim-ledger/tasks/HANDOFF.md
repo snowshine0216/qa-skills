@@ -1,5 +1,59 @@
-# Handoff: harness-scorecard, no silent pending and its follow-ups merged (2026-11-21)
+# Handoff: harness-scorecard, cost per step for RTT verify, Automation review and the new Automation fix tab (2026-11-22)
 
+Start here in a new session. Read § Current, then run `git status` and `git log --oneline origin/main..HEAD`.
+Spec `SPEC-verify-areview-cost.md` (owner approved every decision D1–D9 on 2026-11-22), plan
+`tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
+
+**State (2026-11-22):** built, reviewed, fixed and verified on branch `harness-scorecard-verify-areview-cost`
+(worktree `.claude/worktrees/sprightly-jumping-barto`, rebased on `main` 9ecbfb025, 123 commits). **Not pushed**
+(the owner asks for push / PR explicitly). Owner steps below.
+
+## Current (2026-11-22): cost per step, automation-review only, Automation fix tab
+
+- **What changed:**
+  - Run-cost rows split each session's usage by run and step (defect-verify, automation-review, its hand /
+    file / fix stages, qa-wdio-fix-jobs). Rest of session is shown, never counted. Every session reconciles.
+  - Priced totals (D1, D9): resumed sessions (`cost-state` covers only the last process) and sessions with no
+    `cost-state` are priced from the transcript, every function. Rate table fixed for Claude 5.x (Opus 5.5
+    $4 / $20, cache read $0.20, 5 min ×1.25, 1 h ×2), checked against Claude Code's reported costs.
+  - AI time per run comes from transcript intervals (model + tool time; waits on a person left out).
+  - Automation review = automation-review only (Grok source removed; stored Grok rows filtered by
+    `isGrokRow`); `areview.fallback` and `turnaround.hand-verdict:areview` added; Schedule panel and
+    `areview.on-schedule` removed; Cost by stage (analyze · hand check · file).
+  - Automation fix tab: `fix.*` over automation-review and direct fixes, D7 "Why was this fix only a
+    proposal?" card, Cost by step, PRs matched on GitHub when unrecorded (ADR 0044 amendment).
+  - Capture added: automation-review `file` / `prepare-fix` / `finish-fix` / `fix` / `fix-resume` stamps;
+    qa-wdio-fix-jobs stamps + `trace.jsonl` in both modes, `record-pr`, `scan --run-dir`; per-skill stamp
+    files when one session runs two skills in one folder; scheduled session logs read.
+- **Gate:** `npx vitest run skills/harness-scorecard skills/defect-verify skills/automation-review
+  skills/qa-wdio-fix-jobs lib/run-trace lib/run-receipt lib/scorecard-ledger lib/qa-plans lib/q4-workflow
+  lib/tests/noBridgeSelector.test.mjs` → 8,315 pass, 0 fail (before the last two test-only commits);
+  pre-push suites 2,324 pass; `bash tests/qa-wdio-fix-jobs-trace.sh` and `…-session-stamp.sh` PASS.
+- **Review:** code-reviewer, security-auditor, test-engineer in parallel; every High / Medium fixed
+  (split double count with cost reports, shared parts per overlap group, per-function session view,
+  multi cost-state resumes, priced-reading cache, unknown 5.x ids unpriced, capped no-follow transcript
+  reads + cache, fix PR claims, proposal-only settlement, scheduled D run key, reason cleaning, record-pr
+  paths, AI time); Lows fixed except: a tool held at a permission prompt still counts as tool time.
+- **Real check** (scratch copy, collect 2026-11-22 13:43 UTC; numbers in the answer-key amendment):
+  RTT verify $48.52 (+$14.35 outside); Automation review $57.15 (+$31.93); Automation fix $84.38
+  (+$34.79); New feature test $459.70 (2 priced sessions). Screenshots
+  `output/playwright/harness-scorecard/final-*-{top,cost}-{desktop,mobile}.png`, 0 console errors, no
+  sideways scroll at 390 px.
+- **Known, accepted:** the 15 verify runs before #1247 read "steps not recorded" (D2); the two
+  2026-11-21 automation-review fixes have no session record (ran inside hand session 7d12b435 with
+  implementer subagents); the 3 direct-fix sessions are "pending" in the per-run cost columns until their
+  fixes settle (14-day rule).
+- **Owner steps:**
+  1. Read and sign the 2026-11-22 amendment in `answer-key.md`.
+  2. Say whether to push the branch and open the PR.
+  3. After the merge: pull `main` in the primary checkout and **restart the server** (the running one
+     predates the `defect-verify` rename, which is why RTT verify reads $0 today), then run a collect
+     (the transcript cache schema bumped, so the first collect re-reads transcripts once).
+  4. Answer the "Why was this fix only a proposal?" cards as proposal-only fixes appear.
+
+## Previous handoff (2026-11-21)
+
+# 
 Start here in a new session. Read this file (§ Current, then § Next: area 1, cost and time), then
 run `git status` and `git log --oneline main..HEAD`. The last shipped work is #1238 (owner follow-ups
 to no silent pending, recorded in `SPEC-no-silent-pending.md` §8) on top of
