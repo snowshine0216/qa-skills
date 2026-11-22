@@ -11,7 +11,6 @@ import { stepsFromTrace } from '../../../../../../lib/run-trace/usage/traceSteps
 import { readCandidate } from '../shared/files.mjs'
 import { RUN_COST_CONFIG } from './runCostConfig.mjs'
 import { buildRunCost } from './runCostCore.mjs'
-import { reconcileRunCost } from './runCostReconcile.mjs'
 import { firstTimestamp, namedRunDirs } from './runCostTranscript.mjs'
 import { configuredRuns } from './runKeys.mjs'
 
@@ -98,6 +97,6 @@ export const readRunCost = ({ outputRoot, projectsDir, sessions, reported = {}, 
   return {
     rows: read.flatMap((s) => s.rows),
     sessions: read,
-    notes: { sessions: read.length, rows: read.reduce((n, s) => n + s.rows.length, 0), unreconciled: read.filter((s) => !reconcileRunCost(s).ok).map((s) => s.key) },
+    notes: { sessions: read.length, rows: read.reduce((n, s) => n + s.rows.length, 0), unreconciled: read.filter((s) => !s.session.reconciled).map((s) => s.key) },
   }
 }

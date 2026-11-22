@@ -26,6 +26,11 @@ describe('splitSession', () => {
     expect(out).toMatchObject({ costUsd: 2, priced: true, across: { listed: true, costUsd: 1.5 }, outsideUsd: 1 })
   })
 
+  it('a session whose parts do not reconcile is not split: null, so the whole-session rule applies', () => {
+    expect(splitSession({ runRows: [row('a', 'automation-review', totals(2, 10), summary({ reconciled: false }))], own, owned })).toBeNull()
+    expect(splitSession({ runRows: [row('a', 'automation-review', totals(2, 10), summary({ reconciled: true }))], own, owned })).not.toBeNull()
+  })
+
   it('an unpriced own run nulls the counted USD, never 0', () => {
     expect(splitSession({ runRows: [row('a', 'automation-review', totals(null, 10))], own, owned }).costUsd).toBeNull()
   })

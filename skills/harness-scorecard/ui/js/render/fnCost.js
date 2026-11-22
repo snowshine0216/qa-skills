@@ -52,11 +52,13 @@ const countedCell = (s) => `${esc(amount(s.counted.costUsd))} of ${esc(amount(s.
 const partialNote = (s) => (Number.isFinite(s.reportedPartialUsd)
   ? `<br><span class="note">reported ${esc(usd(s.reportedPartialUsd))} covered only the last process</span>` : '');
 const pricedMark = (s) => (s.costSource === 'priced' && s.costUsd !== null ? ` ${pricedChip(s.rateAsOf)}${partialNote(s)}` : '');
+// Its run split did not reconcile to the session total, so the whole session is counted instead.
+const unreconciledNote = (s) => (s.unreconciled ? '<br><span class="note">run split did not add up: counted as a whole session</span>' : '');
 const sessionRow = (s) => `<tr>
     <td class="mono">${esc(minuteUtc(s.startedAt))}</td>
     <td>${esc(s.skills.join(', '))}<br><span class="note mono">${esc(s.keys.join(', ') || s.runs.join(', '))}</span></td>
     <td class="mono">${esc(s.model ?? '—')}</td>
-    <td>${s.counted ? countedCell(s) : orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}${pricedMark(s)}</td>
+    <td>${s.counted ? countedCell(s) : orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}${pricedMark(s)}${unreconciledNote(s)}</td>
     <td>${orNote(s.activeMs === null ? null : esc(duration(s.activeMs)), s.timeNote)}</td>
     <td class="mono note">${esc(s.runtime ?? '')} ${esc(s.sessionId ?? '')}</td>
   </tr>`;

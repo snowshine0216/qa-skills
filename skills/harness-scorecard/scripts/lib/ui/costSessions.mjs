@@ -3,10 +3,12 @@
 // keys its run folders name, its model, cost (reported, or priced per D1: costSource) and active time, or why one is missing, in
 // words. Sessions shared with another function are listed apart: no function counts them. A session
 // its run-cost rows split (metrics/sessionSplit.mjs) is a member with `counted`: the part the Spend
-// counts, its runs' AI time and the rest of session it leaves out.
+// counts, its runs' AI time and the rest of session it leaves out. A session whose run-cost parts did
+// not reconcile (readRunCost notes.unreconciled) is counted whole and marked `unreconciled`.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { runSkillsOf } from '../metrics/functions.mjs'
 import { hasSessionUsd } from '../metrics/sessionSpend.mjs'
+import { runCostBySession, runRowsOf } from '../metrics/sessionSplit.mjs'
 import { spendMembership } from '../metrics/totals.mjs'
 
 const NOT_YET = 'no cost record yet: Claude Code writes it when the session ends; the next collect after that reads it'
@@ -53,7 +55,11 @@ const newestFirst = (a, b) => String(b.startedAt ?? '').localeCompare(String(a.s
 // fn: a FUNCTIONS entry; options: { filter } → { members, shared }, each newest first.
 const splitView = ({ row, split }) => ({ ...view(row), counted: { costUsd: split.costUsd, activeMs: split.activeMs, outsideUsd: split.outsideUsd } })
 
+const isUnreconciled = (bySession, row) => runRowsOf(bySession, row)[0]?.facts.session?.reconciled === false
+const marked = (bySession) => (row) => (isUnreconciled(bySession, row) ? { ...view(row), unreconciled: true } : view(row))
+
 export const costSessions = (fn, rows, { filter }) => {
   const { members, shared, split } = spendMembership(rows, rowPredicate(filter), runSkillsOf(fn))
-  return { members: [...members.map(view), ...split.map(splitView)].sort(newestFirst), shared: shared.map(view).sort(newestFirst) }
+  const wholeView = marked(runCostBySession(rows))
+  return { members: [...members.map(wholeView), ...split.map(splitView)].sort(newestFirst), shared: shared.map(wholeView).sort(newestFirst) }
 }

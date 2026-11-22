@@ -7,6 +7,8 @@
 // extra lane is needed; a consumer reads `facts.session` once per (runtime, sessionId) and never
 // sums it across rows. reconcileRunCost (runCostReconcile.mjs) proves the parts add up.
 import { ownedBy, restItems, sharedBy, sharedItems, tagUsage } from './runAttribution.mjs'
+import { reportRunSteps } from './runCostReport.mjs'
+import { reconcileRunCost } from './runCostReconcile.mjs'
 import { configuredRuns } from './runKeys.mjs'
 import { pricedPart, runTotals, stepsWithin, traceRunSteps } from './runSteps.mjs'
 import { overlapsOf, runWindows } from './runWindows.mjs'
@@ -31,12 +33,12 @@ const planOf = ({ source, window, cfg, sessionId, transcriptFound }) => {
   if (cfg.windowStep) return windowPlan(window, cfg, transcriptFound)
   const report = source.costReport
   const reportSession = report?.meta?.sessionId
-  if (Array.isArray(report?.steps) && (!reportSession || reportSession === sessionId)) return { stepsFrom: 'cost-report', report }
-  if (!Array.isArray(source.traceSteps)) return NOT_RECORDED
-  return transcriptFound ? { stepsFrom: 'trace', steps: source.traceSteps } : NO_TRANSCRIPT
+  const fromReport = Array.isArray(report?.steps) && (!reportSession || reportSession === sessionId)
+  if (!fromReport && !Array.isArray(source.traceSteps)) return NOT_RECORDED
+  if (!transcriptFound) return NO_TRANSCRIPT
+  const steps = Array.isArray(source.traceSteps) ? source.traceSteps : []
+  return fromReport ? { stepsFrom: 'cost-report', report, steps } : { stepsFrom: 'trace', steps }
 }
-
-const withSource = (part) => ({ ...part, usdSource: part.usdSource ?? (part.usd == null ? null : 'priced') })
 
 const part = (items, rates) => {
   const { tokens, usd } = pricedPart(items, rates)
@@ -62,15 +64,15 @@ const sessionSummary = ({ items, plans, windows, rates, transcriptFound }) => {
 
 const reported = (totals, reportedUsd) => ({ ...totals, usd: reportedUsd, usdSource: 'reported', pricedUsd: totals.usd })
 
-// → { steps, totals } for one run, or the "not recorded" shape.
+// → { steps, totals } for one run, or the "not recorded" shape. A cost report names and times the
+// steps; the usage is always the run's own from the split (runCostReport.mjs).
 const splitOf = ({ plan, window, items, cfg, rates, nowMs, wholly, reportedUsd }) => {
-  if (plan.stepsFrom === 'cost-report') return { steps: plan.report.steps.map(withSource), totals: withSource(plan.report.totals ?? {}) }
   if (plan.stepsFrom === 'none') return { steps: [], totals: null, reason: plan.reason }
   const own = ownedBy(items, window.key)
   const traced = cfg.stepsInWindow ? stepsWithin(plan.steps, window, nowMs) : plan.steps
   const run = cfg.betweenStep || cfg.windowStep ? window : null
-  const { steps, windows } = traceRunSteps({ steps: traced, own, shared: sharedBy(items, window.key), runKey: window.key, cfg, rates, nowMs, run })
-  const totals = runTotals(steps, windows, run)
+  const split = traceRunSteps({ steps: traced, own, shared: sharedBy(items, window.key), runKey: window.key, cfg, rates, nowMs, run })
+  const { steps, totals } = plan.stepsFrom === 'cost-report' ? reportRunSteps(plan.report, split) : { steps: split.steps, totals: runTotals(split.steps, split.windows, run) }
   return { steps, totals: wholly && Number.isFinite(reportedUsd) ? reported(totals, reportedUsd) : totals }
 }
 
@@ -96,12 +98,11 @@ export const buildRunCost = ({ runtime, sessionId, main, subagents, runs, stepSo
   const windows = withAgentTypes(runWindows(configuredRuns(runs, config), nowMs), config)
   const items = transcriptFound ? tagUsage({ main, subagents, windows }) : []
   const plans = windows.map((w) => planOf({ source: stepSources[w.key] ?? {}, window: w, cfg: config[w.skill], sessionId, transcriptFound }))
-  const session = sessionSummary({ items, plans, windows, rates, transcriptFound })
+  const summary = sessionSummary({ items, plans, windows, rates, transcriptFound })
   const wholly = windows.length === 1 && restItems(items).length === 0
-  const rows = windows.map((window, i) => {
-    const cfg = config[window.skill]
-    const split = splitOf({ plan: plans[i], window, items, cfg, rates, nowMs, wholly, reportedUsd })
-    return rowOf({ runtime, sessionId, window, plan: plans[i], split, windows, session, cfg, readAt })
-  })
+  const splits = windows.map((window, i) => splitOf({ plan: plans[i], window, items, cfg: config[window.skill], rates, nowMs, wholly, reportedUsd }))
+  const reconciled = reconcileRunCost({ rows: splits.map((split) => ({ facts: split })), session: summary }).ok
+  const session = { ...summary, reconciled }
+  const rows = windows.map((window, i) => rowOf({ runtime, sessionId, window, plan: plans[i], split: splits[i], windows, session, cfg: config[window.skill], readAt }))
   return { rows, session }
 }

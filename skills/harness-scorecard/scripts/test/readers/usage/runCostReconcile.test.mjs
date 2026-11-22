@@ -32,11 +32,19 @@ describe('reconcileRunCost', () => {
     expect(reconcileRunCost(out)).toMatchObject({ ok: true, usd: { runs: 1, total: 1 } })
   })
 
-  it('flags a cost report that does not match the session usage', () => {
+  it('a cost report\'s own totals never enter it: the run\'s usage comes from the session', () => {
     const tokens = { input: 5, output: 0, cacheRead: 0, cacheCreation: 0 }
     const report = { steps: [], totals: { tokens, usd: 4, unpricedModels: [] }, meta: { sessionId: 's1' } }
     const out = build({ runs: [run(A, 0, 30)], main: [entry(5)], stepSources: { [A]: { costReport: report } } })
-    expect(reconcileRunCost(out)).toMatchObject({ ok: false, usd: { runs: 4, total: 1, ok: false }, tokens: { ok: false } })
+    expect(reconcileRunCost(out)).toMatchObject({ ok: true, usd: { runs: 1, total: 1, ok: true }, tokens: { ok: true } })
+    expect(out.session.reconciled).toBe(true)
+  })
+
+  it('flags run totals that do not add up to the priced session total', () => {
+    const out = build({ runs: [run(A, 0, 30)], main: [entry(5)], stepSources: { [A]: { traceSteps: [] } } })
+    const tokens = { input: 5, output: 0, cacheRead: 0, cacheCreation: 0 }
+    const off = { ...out, rows: out.rows.map((r) => ({ ...r, facts: { ...r.facts, totals: { ...r.facts.totals, tokens, usd: 4 } } })) }
+    expect(reconcileRunCost(off)).toMatchObject({ ok: false, usd: { runs: 4, total: 1, ok: false }, tokens: { ok: false } })
   })
 
   it('an unpriced model leaves USD unknown (null), never 0, while tokens still reconcile', () => {

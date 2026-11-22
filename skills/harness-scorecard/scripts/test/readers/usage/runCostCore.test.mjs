@@ -147,12 +147,12 @@ describe('buildRunCost: step sources', () => {
     meta: { sessionId: 's1' },
   }
 
-  it('takes cost_report.json steps and totals as-is, priced', () => {
+  it('takes cost_report.json step names and times; the usage is the run\'s own, priced from the session', () => {
     const [row] = build({ runs: [run(A, 0, 60)], main: [entry(5)], stepSources: { [A]: { costReport: report, traceSteps: [] } } }).rows
     expect(row.facts.stepsFrom).toBe('cost-report')
     expect(row.source.ref).toBe(`output/${A}/cost_report.json`)
-    expect(row.facts.steps).toEqual([{ ...report.steps[0], usdSource: 'priced' }])
-    expect(row.facts.totals).toEqual({ ...report.totals, usdSource: 'priced' })
+    expect(row.facts.steps.map((s) => [s.name, s.status, s.wallMs, s.usd, s.usdSource])).toEqual([['verdict', 'ok', 5, 0, 'priced'], ['(between steps)', 'between', 0, 1, 'priced']])
+    expect(row.facts.totals).toMatchObject({ wallMs: 5, gateWaitMs: 0, usd: 1, usdSource: 'priced', unpricedModels: [] })
   })
 
   it('ignores a cost report written for another session and falls back to the trace', () => {

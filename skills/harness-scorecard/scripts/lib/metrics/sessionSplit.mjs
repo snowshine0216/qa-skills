@@ -4,7 +4,8 @@
 // every run they cover is the function's. A part that also covers another function's run, and the
 // totals of runs no function owns, are listed as sharedAcross (never counted, never dropped). The
 // rest of the session (usage outside every run window) is never spend: listed as outside.
-// No run-cost row of the function, or no readable transcript → null: the whole-session rule applies.
+// No run-cost row of the function, no readable transcript, or parts that do not reconcile to the
+// priced session total (facts.session.reconciled false) → null: the whole-session rule applies.
 export const RUN_COST_LANE = 'run-cost'
 
 const sessionKey = (runtime, sessionId) => `${runtime}\u0000${sessionId}`
@@ -35,7 +36,7 @@ const isPriced = (recorded, parts) => recorded.some((r) => r.facts.totals.usdSou
 export const splitSession = ({ runRows, own, owned }) => {
   const summary = runRows[0]?.facts.session
   const mine = runRows.filter((r) => own.has(r.facts.skill))
-  if (mine.length === 0 || !summary?.transcriptFound) return null
+  if (mine.length === 0 || !summary?.transcriptFound || summary.reconciled === false) return null
   const skillOfRun = new Map(runRows.map((r) => [r.facts.runKey, r.facts.skill]))
   const parts = [partOf(summary.shared, skillOfRun, own), partOf(summary.notRecorded, skillOfRun, own)]
   const recorded = mine.filter((r) => r.facts.totals)

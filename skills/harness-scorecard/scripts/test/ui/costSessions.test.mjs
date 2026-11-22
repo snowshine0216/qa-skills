@@ -58,6 +58,18 @@ describe('costSessions', () => {
     expect(out.shared).toEqual([])
     expect(out.members).toEqual([expect.objectContaining({ sessionId: 's6', costUsd: 10, counted: { costUsd: 6, activeMs: 1000, outsideUsd: 4 } })])
   })
+  it('a session whose run-cost parts do not reconcile is counted whole and marked unreconciled', () => {
+    const runDir = verifyRuns[0][1]
+    const summary = { transcriptFound: true, reconciled: false, restOfSession: { usd: 4, tokens: null }, shared: { usd: 0, runs: [] }, notRecorded: { usd: 0, runs: [] } }
+    const runCost = {
+      id: `run-cost:claude:s9:${runDir}`, lane: 'run-cost', date: '2026-11-18', source,
+      facts: { skill: 'defect-verify', runDir, runKey: runDir, sessionId: 's9', totals: { usd: 6, usdSource: 'priced', wallMs: 1000 }, session: summary },
+    }
+    const out = costSessions(rtt, [session('s9', verifyRuns, { costUsd: 10 }), runCost], { filter: {} })
+    expect(out.members).toEqual([expect.objectContaining({ sessionId: 's9', costUsd: 10, unreconciled: true })])
+    expect(out.members[0].counted).toBeUndefined()
+    expect(costSessions(rtt, [session('s1', verifyRuns)], { filter: {} }).members[0].unreconciled).toBeUndefined()
+  })
   it('a priced session keeps the partial reported figure it replaced, so the page can say why it was priced', () => {
     const resumed = session('s7', verifyRuns, { status: 'priced', costSource: 'priced', costUsd: 9.5, reportedPartialUsd: 3.1, rateAsOf: '2026-08-26' })
     const noState = session('s8', verifyRuns, { status: 'priced', costSource: 'priced', costUsd: 2 })

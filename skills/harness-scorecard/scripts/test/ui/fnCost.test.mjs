@@ -29,6 +29,12 @@ describe('sessionsBlock', () => {
     expect(html).toContain('$6.00 of $10.00')
     expect(html).toContain('$4.00 outside its runs, not counted')
   })
+  it('a session whose run split did not add up says it is counted whole, not split', () => {
+    const html = sessionsBlock({ members: [member({ unreconciled: true })], shared: [] })
+    expect(html).toContain('$14.47')
+    expect(html).toContain('run split did not add up: counted as a whole session')
+    expect(sessionsBlock({ members: [member()], shared: [] })).not.toContain('did not add up')
+  })
   it('shared sessions are listed apart as not counted; nothing at all → a note', () => {
     expect(sessionsBlock({ members: [], shared: [member()] })).toContain('Shared with another function, not counted (1)')
     expect(sessionsBlock({ members: [], shared: [] })).toContain('No session in this span.')
