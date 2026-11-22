@@ -9,13 +9,13 @@ import { bindRunCost } from '../../../ui/js/runCostController.js'
 
 const RUN_A = 'defect-verify/BCIN-1/20261121T0100Z-claude'
 const RUN_B = 'defect-verify/BCED-2/20261118T0100Z-claude'
-const step = (name, usd, patch = {}) => ({ name, status: 'done', wallMs: 90000, gateWaitMs: 0, tokens: usd * 1e6, usd, usdSource: 'priced', shared: false, ...patch })
+const step = (name, usd, patch = {}) => ({ name, status: 'done', wallMs: 90000, aiMs: 30000, gateWaitMs: 0, tokens: usd * 1e6, usd, usdSource: 'priced', shared: false, ...patch })
 
 const costSteps = {
   rateAsOf: '2026-08-26',
   steps: [
-    { name: 'build-inclusion', kind: 'step', runs: 1, tokens: 500000, usd: 0.5, usdSources: ['priced'], wallMs: 90000, gateWaitMs: 0 },
-    { name: 'approve-cases', kind: 'step', runs: 1, tokens: 0, usd: 0, usdSources: ['priced'], wallMs: 0, gateWaitMs: 600000 },
+    { name: 'build-inclusion', kind: 'step', runs: 1, tokens: 500000, usd: 0.5, usdSources: ['priced'], wallMs: 90000, aiMs: 30000, gateWaitMs: 0 },
+    { name: 'approve-cases', kind: 'step', runs: 1, tokens: 0, usd: 0, usdSources: ['priced'], wallMs: 0, aiMs: 0, gateWaitMs: 600000 },
     { name: '(between steps)', kind: 'between', runs: 1, tokens: 100000, usd: 0.1, usdSources: ['priced'], wallMs: 0, gateWaitMs: 0 },
     { name: '(shared)', kind: 'shared', runs: 2, tokens: 200000, usd: 0.2, usdSources: ['priced'], wallMs: null, gateWaitMs: null },
     { name: 'steps not recorded', kind: 'not-recorded', runs: 3, tokens: null, usd: 7.96, usdSources: ['reported'], wallMs: null, gateWaitMs: null,
@@ -23,7 +23,7 @@ const costSteps = {
   ],
   runs: [
     { runtime: 'claude', runDir: RUN_A, key: 'BCIN-1', sessionId: 's1', skill: 'defect-verify', startedAt: '2026-11-21T01:00:00Z', stepsFrom: 'trace', reason: null, sharedWith: [],
-      totals: { wallMs: 90000, gateWaitMs: 600000, tokens: 600000, usd: 0.6, usdSource: 'priced', unpricedModels: [] },
+      totals: { wallMs: 90000, aiMs: 40000, gateWaitMs: 600000, tokens: 600000, usd: 0.6, usdSource: 'priced', unpricedModels: [] },
       steps: [step('build-inclusion', 0.5), step('approve-cases', 0, { wallMs: 0, gateWaitMs: 600000 }), step('(between steps)', 0.1, { status: 'between', wallMs: 0 }), step('(shared)', 0.2, { status: 'shared', shared: true, wallMs: 0 })] },
     { runtime: 'claude', runDir: RUN_B, key: 'BCED-2', sessionId: 'old1', skill: 'defect-verify', startedAt: '2026-11-18T01:00:00Z', stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED', sharedWith: [], totals: null, steps: [] },
   ],
@@ -41,12 +41,14 @@ const cellTexts = (tr) => [...tr.children].map((c) => c.textContent.replace(/\s+
 describe('Cost by step table (jsdom)', () => {
   afterEach(() => { document.body.innerHTML = '' })
 
-  it('one row per step with runs, tokens, USD, AI time and gate wait; priced values say so with the rate date', () => {
+  it('one row per step with runs, tokens, USD, AI time, wall and gate wait; priced values say so with the rate date', () => {
     render()
     expect(document.querySelector('#h-rtt-verify-cost-steps').textContent).toBe('Cost by step')
+    const heads = [...document.querySelectorAll('.cost-steps-table thead th')].map((th) => th.textContent)
+    expect(heads).toEqual(['Step', 'Runs', 'Tokens', 'USD', 'AI time', 'Wall', 'Gate wait'])
     const [build, gate] = rowsOf('.cost-steps-table')
-    expect(cellTexts(build)).toEqual(['build-inclusion', '1', '500.0k', '$0.50 priced', '2 min', '—'])
-    expect(cellTexts(gate)).toEqual(['approve-cases', '1', '0', '$0.00 priced', '—', '10 min'])
+    expect(cellTexts(build)).toEqual(['build-inclusion', '1', '500.0k', '$0.50 priced', '30 s', '2 min', '—'])
+    expect(cellTexts(gate)).toEqual(['approve-cases', '1', '0', '$0.00 priced', '—', '—', '10 min'])
     expect(build.querySelector('.chip-priced').getAttribute('title')).toContain('rate table as of 2026-08-26')
   })
   it('the section never claims the Spend is reported only (priced sessions count too: D1, D9)', () => {
@@ -68,9 +70,10 @@ describe('Cost by step table (jsdom)', () => {
     expect(sub.textContent).toContain('old1')
     expect(sub.textContent).toContain('$7.96, shared by 3 runs')
   })
-  it('the runs table lists each run with its source and a Cost button', () => {
+  it('the runs table lists each run with its source and a Cost button; AI time is the run\'s aiMs, wall its own column', () => {
     render()
     const runs = rowsOf('.cost-runs-table')
+    expect(cellTexts(runs[0]).slice(3, 8)).toEqual(['600.0k', '$0.60 priced', '40 s', '2 min', '10 min'])
     expect(runs.map((tr) => tr.querySelector('th').textContent)).toEqual([expect.stringContaining('BCIN-1'), expect.stringContaining('BCED-2')])
     expect(cellTexts(runs[1])).toContain('not recorded')
     expect(runs[0].querySelector('[data-run-cost]').dataset.runCost).toBe(`claude:s1|${RUN_A}`)
@@ -98,6 +101,8 @@ describe('per-run cost panel (jsdom)', () => {
     expect(dialog.querySelector('#evidence-title').textContent).toContain('BCIN-1')
     const heads = [...dialog.querySelectorAll('.run-cost-steps tbody th')]
     expect(heads.map((th) => th.firstChild.textContent)).toEqual(['build-inclusion', 'approve-cases', '(between steps)', '(shared)', 'Run total'])
+    expect([...dialog.querySelectorAll('.run-cost-steps thead th')].map((th) => th.textContent)).toEqual(['Step', 'Tokens', 'USD', 'AI time', 'Wall', 'Gate wait'])
+    expect(cellTexts(dialog.querySelector('.run-cost-total')).slice(3, 5)).toEqual(['40 s', '2 min'])
     expect(heads[3].textContent).toContain('not in this run\'s total')
     const recon = dialog.querySelector('.run-cost-recon').textContent.replace(/\s+/g, ' ')
     expect(recon).toContain('Runs (2): $0.90')
@@ -178,7 +183,7 @@ describe('Automation review → Cost by stage (jsdom)', () => {
     expect(trs.map((tr) => [tr.className, cellTexts(tr)[0]])).toEqual([
       ['stage-row', 'analyze'], ['stage-step', 'gather'], ['stage-step', 'judge'], ['stage-row', 'hand check'], ['stage-step', 'hand'],
     ])
-    expect(cellTexts(trs[0])).toEqual(['analyze', '1', '1.5M', '$1.50 priced', '1 min', '—'])
+    expect(cellTexts(trs[0])).toEqual(['analyze', '1', '1.5M', '$1.50 priced', '—', '1 min', '—'])
   })
   it('the runs table names each run\'s stage; two stages of one run folder open their own panels', () => {
     renderStaged()

@@ -21,11 +21,11 @@ const header = (run) => `<header class="dialog-head">
 
 const stepRow = (rateAsOf) => (s) => `<tr${s.shared ? ' class="muted"' : ''}>
     <th scope="row">${esc(s.name)}${s.shared ? '<br><span class="note">listed once for the session, not in this run\'s total</span>' : ''}</th>
-    <td>${tokensText(s.tokens)}</td><td>${usdText(s.usd, [s.usdSource].filter(Boolean), rateAsOf)}</td><td>${msText(s.wallMs)}</td><td>${msText(s.gateWaitMs)}</td></tr>`;
+    <td>${tokensText(s.tokens)}</td><td>${usdText(s.usd, [s.usdSource].filter(Boolean), rateAsOf)}</td><td>${msText(s.aiMs)}</td><td>${msText(s.wallMs)}</td><td>${msText(s.gateWaitMs)}</td></tr>`;
 
 const totalRow = (t, rateAsOf) => `<tr class="run-cost-total"><th scope="row">Run total</th>
     <td>${tokensText(t.tokens)}</td><td>${usdText(t.usd, [t.usdSource].filter(Boolean), rateAsOf)}${t.unpricedModels?.length ? ` <span class="note">no price for ${esc(t.unpricedModels.join(', '))}</span>` : ''}</td>
-    <td>${msText(t.wallMs)}</td><td>${msText(t.gateWaitMs)}</td></tr>`;
+    <td>${msText(t.aiMs)}</td><td>${msText(t.wallMs)}</td><td>${msText(t.gateWaitMs)}</td></tr>`;
 
 const stepsSection = (run, session, rateAsOf) => {
   if (run.stepsFrom === 'none' || !run.totals) {
@@ -34,7 +34,7 @@ const stepsSection = (run, session, rateAsOf) => {
   }
   return `<section class="evidence-section" aria-label="Steps"><h3>Steps</h3>
     <div class="table-scroll"><table class="run-cost-steps">
-      <thead><tr><th scope="col">Step</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Gate wait</th></tr></thead>
+      <thead><tr><th scope="col">Step</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
       <tbody>${run.steps.map(stepRow(rateAsOf)).join('')}${totalRow(run.totals, rateAsOf)}</tbody></table></div></section>`;
 };
 

@@ -1,5 +1,5 @@
 // The step rows of a Cost by step view (SPEC-verify-areview-cost §4.1, §4.4). Pure. Per step name:
-// runs, tokens, USD, its sources and time, in first-seen trace order (oldest run first), with
+// runs, tokens, USD, its sources, AI time (aiMs) and wall time, in first-seen trace order (oldest run first), with
 // "(between steps)" last. A run's "(shared)" step is never summed here (the session lists it once).
 // With stages (an optional stageOf(skill, step) per function), each stage gets a header row
 // (kind 'stage': a subtotal of its own steps, not a step) followed by its own step rows, so a step
@@ -13,7 +13,7 @@ const byStart = (a, b) => String(a.startedAt ?? '').localeCompare(String(b.start
 export const aggregate = (entries) => ({
   tokens: sumOrNull(entries.map((e) => e.tokens)), usd: sumOrNull(entries.map((e) => e.usd)),
   usdSources: sortedUnique(entries.map((e) => e.usdSource).filter(Boolean)),
-  wallMs: sumOrNull(entries.map((e) => e.wallMs)), gateWaitMs: sumOrNull(entries.map((e) => e.gateWaitMs)),
+  wallMs: sumOrNull(entries.map((e) => e.wallMs)), aiMs: sumOrNull(entries.map((e) => e.aiMs ?? null)), gateWaitMs: sumOrNull(entries.map((e) => e.gateWaitMs)),
 })
 
 const runCount = (entries) => new Set(entries.map((e) => e.runDir)).size

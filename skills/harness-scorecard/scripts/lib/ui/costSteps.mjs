@@ -24,11 +24,11 @@ const keyOf = (runDir) => KEY.exec(String(runDir).split('/')[1] ?? '')?.[0] ?? n
 const groupBy = (list, keyFn) => list.reduce((map, item) => new Map(map).set(keyFn(item), [...(map.get(keyFn(item)) ?? []), item]), new Map())
 
 const stepView = (s) => ({
-  name: s.name, status: s.status ?? null, wallMs: s.wallMs ?? null, gateWaitMs: s.gateWaitMs ?? null,
+  name: s.name, status: s.status ?? null, wallMs: s.wallMs ?? null, aiMs: s.aiMs ?? null, gateWaitMs: s.gateWaitMs ?? null,
   tokens: tokenTotal(s.tokens), usd: s.usd ?? null, usdSource: s.usdSource ?? null, shared: Boolean(s.shared),
 })
 
-const totalsView = (t) => (t ? { wallMs: t.wallMs ?? null, gateWaitMs: t.gateWaitMs ?? null, tokens: tokenTotal(t.tokens), usd: t.usd ?? null, usdSource: t.usdSource ?? null, unpricedModels: t.unpricedModels ?? [] } : null)
+const totalsView = (t) => (t ? { wallMs: t.wallMs ?? null, aiMs: t.aiMs ?? null, gateWaitMs: t.gateWaitMs ?? null, tokens: tokenTotal(t.tokens), usd: t.usd ?? null, usdSource: t.usdSource ?? null, unpricedModels: t.unpricedModels ?? [] } : null)
 
 const runView = (row) => ({
   runtime: runtimeOf(row), runDir: row.facts.runDir, runKey: row.facts.runKey ?? row.facts.runDir, key: keyOf(row.facts.runDir), sessionId: row.facts.sessionId, skill: row.facts.skill,
@@ -60,7 +60,7 @@ const newestFirst = (a, b) => String(b.startedAt ?? '').localeCompare(String(a.s
 const sharedRow = (views) => {
   const shared = views.filter((v) => v.sharedRuns > 0)
   if (shared.length === 0) return []
-  const entries = shared.map((v) => ({ tokens: v.sharedTokens, usd: v.shared, usdSource: v.shared === null ? null : 'priced', wallMs: null, gateWaitMs: null }))
+  const entries = shared.map((v) => ({ tokens: v.sharedTokens, usd: v.shared, usdSource: v.shared === null ? null : 'priced', wallMs: null, aiMs: null, gateWaitMs: null }))
   return [{ name: SHARED_STEP, kind: 'shared', runs: shared.reduce((n, v) => n + v.sharedRuns, 0), ...aggregate(entries) }]
 }
 
@@ -69,7 +69,7 @@ const notRecordedSource = (v) => (v.notRecorded === null ? null : v.wholeSession
 const notRecordedRow = (views) => {
   const sessions = views.filter((v) => v.notRecordedRuns > 0)
   if (sessions.length === 0) return []
-  const entries = sessions.map((v) => ({ tokens: v.notRecordedTokens, usd: v.notRecorded, usdSource: notRecordedSource(v), wallMs: null, gateWaitMs: null }))
+  const entries = sessions.map((v) => ({ tokens: v.notRecordedTokens, usd: v.notRecorded, usdSource: notRecordedSource(v), wallMs: null, aiMs: null, gateWaitMs: null }))
   return [{
     name: NOT_RECORDED_STEP, kind: 'not-recorded', runs: sessions.reduce((n, v) => n + v.notRecordedRuns, 0), ...aggregate(entries),
     sessions: sessions.map((v) => ({ runtime: v.runtime, sessionId: v.sessionId, runs: v.notRecordedRuns, usd: v.notRecorded, usdSource: notRecordedSource(v) })),

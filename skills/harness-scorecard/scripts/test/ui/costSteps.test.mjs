@@ -49,6 +49,13 @@ describe('costSteps: one recorded run', () => {
     ])
     expect(out.steps[2]).toMatchObject({ wallMs: 0, gateWaitMs: 60000, usdSources: ['priced'] })
   })
+  it('carries AI time (aiMs) apart from wall time on steps, step rows and run totals', () => {
+    const timed = [step('verdict', 0.1, { wallMs: 9000, aiMs: 2000 })]
+    const out2 = costSteps([sessionRow('s2', [dir('BCIN-2')]), runRow('s2', dir('BCIN-2'), { steps: timed, totals: totalsOf(timed, { aiMs: 2000 }) })], { skills: SKILLS, filter: {} })
+    expect(out2.steps[0]).toMatchObject({ name: 'verdict', aiMs: 2000, wallMs: 9000 })
+    expect(out2.runs[0].steps[0]).toMatchObject({ aiMs: 2000, wallMs: 9000 })
+    expect(out2.runs[0].totals).toMatchObject({ aiMs: 2000, wallMs: 9000 })
+  })
   it('the run carries its key, session, source and totals; its session reconciles at the reported total', () => {
     expect(out.runs).toEqual([expect.objectContaining({ runDir: dir('BCIN-1'), key: 'BCIN-1', sessionId: 's1', runtime: 'claude', stepsFrom: 'trace' })])
     expect(out.runs[0].totals).toMatchObject({ usd: 1, usdSource: 'reported', tokens: 1000 })
