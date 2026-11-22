@@ -119,6 +119,35 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     expect(byId['session-usage:claude:whole'].facts).not.toHaveProperty('reportedPartial')
   })
 
+  // Claude Code deletes old transcripts: a priced past session keeps its Spend.
+  it('a priced session keeps its priced total after its transcript is deleted', async () => {
+    const costState = JSON.stringify({ type: 'cost-state', totalCostUSD: 7.96, startTime: Date.parse('2026-11-21T05:20:31.000Z'), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: { 'claude-opus-4-7': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 7.96 } } })
+    put('qa-test-plan/BCIN-2/receipts/session-claude-open.json', stamp('qa-test-plan', 'open'))
+    put('qa-test-plan/BCIN-3/receipts/session-claude-resumed.json', stamp('qa-test-plan', 'resumed'))
+    log('open', [assistant('2026-11-21T01:10:00.000Z')], [assistant('2026-11-21T01:20:00.000Z')])
+    log('resumed', [assistant('2026-11-21T02:16:00.000Z'), costState])
+    const facts = (out, sid) => out.rows.find((r) => r.id === `session-usage:claude:${sid}`).facts
+    const before = await read()
+    expect(facts(before, 'open')).toMatchObject({ status: 'priced', costUsd: 30 })
+    expect(facts(before, 'resumed')).toMatchObject({ status: 'priced', costUsd: 15, reportedPartialUsd: 7.96 })
+    rmSync(projects, { recursive: true, force: true })
+    const after = await read()
+    expect(facts(after, 'open')).toEqual(facts(before, 'open'))
+    expect(facts(after, 'resumed')).toEqual(facts(before, 'resumed'))
+  })
+
+  it('a priced session whose transcript grows is priced again, and a later complete report replaces the priced one', async () => {
+    put('qa-test-plan/BCIN-2/receipts/session-claude-grow.json', stamp('qa-test-plan', 'grow'))
+    const first = [assistant('2026-11-21T01:10:00.000Z')]
+    log('grow', first)
+    expect((await read()).rows.find((r) => r.id === 'session-usage:claude:grow').facts).toMatchObject({ status: 'priced', costUsd: 15 })
+    log('grow', [...first, assistant('2026-11-21T01:20:00.000Z')])
+    expect((await read()).rows.find((r) => r.id === 'session-usage:claude:grow').facts).toMatchObject({ status: 'priced', costUsd: 30 })
+    const whole = JSON.stringify({ type: 'cost-state', totalCostUSD: 29.5, startTime: Date.parse('2026-11-21T01:09:00.000Z'), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: {} })
+    log('grow', [...first, assistant('2026-11-21T01:20:00.000Z'), whole])
+    expect((await read()).rows.find((r) => r.id === 'session-usage:claude:grow').facts).toMatchObject({ status: 'reported', costUsd: 29.5 })
+  })
+
   // A resumed session whose first process ended cleanly: process 1 wrote $5, process 2 (cheaper) $1.
   it('a lower cost-state from a later process is priced, read in one pass or after a cached first process', async () => {
     const costState = (usd, startIso) => JSON.stringify({ type: 'cost-state', totalCostUSD: usd, startTime: Date.parse(startIso), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: { 'claude-opus-4-7': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: usd } } })

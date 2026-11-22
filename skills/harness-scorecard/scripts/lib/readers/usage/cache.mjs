@@ -1,7 +1,9 @@
 // Usage reading cache: cache/usage/<runtime>-<session-id>.json (SPEC-stage-2-receipts §4.2).
 // Session logs get deleted, so a saved reading outlives its log. `pickReading` (pickReading.mjs) is
 // the pure decision and `cachedReading` (cacheShape.mjs) the pure allowlist for a loaded file; the
-// rest is I/O around them. `readSession` dispatches to the runtime's reader.
+// rest is I/O around them. `readSession` dispatches to the runtime's reader. A priced reading
+// (pricedSession.mjs) replaces the raw one in the cache (`settlePriced`), so a session priced
+// once keeps its total after Claude Code deletes the transcript.
 import { isDeepStrictEqual } from 'node:util'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,6 +13,7 @@ import { costStateLines, findClaudeLog, isSafeSessionId } from './claudeFiles.mj
 import { readCodexUsage } from './codex.mjs'
 import { codexUsageLines, findCodexLog } from './codexFiles.mjs'
 import { pickReading } from './pickReading.mjs'
+import { needsPricing } from './pricedSession.mjs'
 
 export { pickReading }
 
@@ -65,14 +68,28 @@ const sourceOf = (picked, cached) => {
   return picked === cached ? 'cache' : 'log'
 }
 
+// A cached priced reading is left for settlePriced to replace: a fresh one still needing pricing is not saved over it.
+const keepsPriced = (cached, reading) => cached?.status === 'priced' && needsPricing(reading)
+
 // A fresh reading (or null) against the cached one; a fresh winner that differs from the cache is saved.
 // → { reading, from: 'log' | 'cache' | 'none' } ('log' = the fresh source, whatever it is).
 export const settleReading = ({ cacheDir, runtime, sessionId, fresh }) => {
   const cached = loadReading(cacheDir, runtime, sessionId)
   const reading = pickReading(cached, fresh)
   const from = sourceOf(reading, cached)
-  if (from === 'log' && !sameReading(reading, cached)) saveReading(cacheDir, reading)
+  if (from === 'log' && !sameReading(reading, cached) && !keepsPriced(cached, reading)) saveReading(cacheDir, reading)
   return { reading, from }
+}
+
+// After pricing (raw: the settled reading, final: pricedReading's result) → the reading to keep.
+// A priced reading is saved. A reading that needed pricing but got no priced total (transcript
+// deleted or unreadable) keeps the cached priced one.
+export const settlePriced = ({ cacheDir, raw, final }) => {
+  if (final.status !== 'priced' && (final !== raw || !needsPricing(raw))) return final
+  const cached = loadReading(cacheDir, raw.runtime, raw.sessionId)
+  if (final.status !== 'priced') return cached?.status === 'priced' ? cached : final
+  if (!sameReading(final, cached)) saveReading(cacheDir, final)
+  return final
 }
 
 // roots: { claude: <projects root>, codex: <sessions root> } → { reading, from: 'log' | 'cache' | 'none' }

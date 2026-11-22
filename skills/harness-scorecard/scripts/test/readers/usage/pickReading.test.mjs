@@ -83,6 +83,18 @@ describe('pickReading: append-only logs never go down', () => {
   })
 })
 
+describe('pickReading: a cached priced reading', () => {
+  const priced = reading('priced', { costUsd: 30, costSource: 'priced', costSkipReason: null })
+
+  it('stays while the log is gone and yields to any fresh reading (its log exists, so it is priced again)', () => {
+    expect(pickReading(priced, null)).toBe(priced)
+    const noUsage = reading('not-covered', { readAt: 'T2' })
+    expect(pickReading(priced, noUsage)).toBe(noUsage)
+    const lower = reading('reported', { costUsd: 2, readAt: 'T2' })
+    expect(pickReading(priced, lower)).toBe(lower)
+  })
+})
+
 describe('pickReading: a later Claude process is not a decrease', () => {
   const partial = (costUsd, reportedFrom, over = {}) => reading('reported', { costUsd, reportedPartial: true, reportedFrom, firstUsageAt: '2026-11-21T02:16:00.000Z', readAt: 'T2', ...over })
 

@@ -45,7 +45,20 @@ describe('cache files', () => {
     expect(loadReading(dir, 'claude', SID)).toEqual(stored)
   })
 
+  it('round-trips a priced reading with its rate date and the partial report it replaced', () => {
+    const partial = { reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' }
+    const priced = {
+      ...reading('priced'), costUsd: 35.35, costSource: 'priced', costSkipReason: null, tokens: { input: 1, output: 2, cacheRead: 3, cacheCreation: 4 }, models: [], primaryModel: null,
+      records: 1, skipped: 0, warnings: [], activeMs: 1, timeSkipReason: null, ...partial, rateAsOf: '2026-11-22', reportedPartialUsd: 7.96,
+    }
+    saveReading(dir, priced)
+    expect(loadReading(dir, 'claude', SID)).toEqual(priced)
+  })
+
   it.each([
+    ['free text as a rate date', { status: 'priced', costSource: 'priced', rateAsOf: 'my notes' }],
+    ['a non-number partial report USD', { status: 'priced', costSource: 'priced', rateAsOf: '2026-11-22', reportedPartialUsd: '7' }],
+    ['a priced cost source on a reported reading', { costSource: 'priced' }],
     ['free text as a partial-report time', { reportedPartial: true, reportedFrom: 'my notes', firstUsageAt: '2026-11-21T02:16:00.000Z' }],
     ['another session id', { sessionId: 'other' }],
     ['another runtime', { runtime: 'codex' }],

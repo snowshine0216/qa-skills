@@ -51,8 +51,10 @@ const verdictReading = (fresh, costSkipReason) => ({
   activeMs: null, timeSkipReason: costSkipReason,
 })
 
+// A cached priced reading (cache.mjs settlePriced) yields to any fresh one: its log exists, so it is priced again.
 const pickAppendOnly = (cached, fresh) => {
   if (isVerdict(cached)) return cached
+  if (cached.status === 'priced') return fresh
   const decrease = isVerdict(fresh) ? null : decreaseOf(cached, fresh)
   if (decrease) return verdictReading(fresh, decrease)
   return rankOf(fresh) >= rankOf(cached) ? fresh : cached
