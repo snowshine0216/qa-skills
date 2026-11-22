@@ -13,7 +13,7 @@ import { RUN_COST_CONFIG } from './runCostConfig.mjs'
 import { buildRunCost } from './runCostCore.mjs'
 import { reconcileRunCost } from './runCostReconcile.mjs'
 import { firstTimestamp, namedRunDirs } from './runCostTranscript.mjs'
-import { currentSkill } from './stamps.mjs'
+import { configuredRuns } from './runKeys.mjs'
 
 const MAX_REPORT_BYTES = 4 * 1024 * 1024
 
@@ -37,20 +37,22 @@ const parseJson = (text) => {
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isReport = (r) => isPlainObject(r) && Array.isArray(r.steps) && r.steps.every(isPlainObject) && isPlainObject(r.totals)
 
-const readCostReport = (path) => {
-  const report = parseJson(readText(path, MAX_REPORT_BYTES) ?? '')
+// file: a path under the run folder (POSIX), or undefined when the skill writes none.
+const readCostReport = (dir, file) => {
+  if (!file) return null
+  const report = parseJson(readText(join(dir, ...file.split('/')), MAX_REPORT_BYTES) ?? '')
   return isReport(report) ? report : null
 }
 
-const readTraceSteps = (path) => {
-  const text = readText(path)
+const readTraceSteps = (dir, file) => {
+  const text = file ? readText(join(dir, ...file.split('/'))) : null
   if (text === null) return null
   return stepsFromTrace(text.split('\n').map(parseJson).filter(Boolean))
 }
 
 const stepSourceOf = (outputRoot, runDir, cfg) => {
   const dir = join(outputRoot, ...runDir.split('/'))
-  return { costReport: readCostReport(join(dir, cfg.costReportFile ?? '')), traceSteps: readTraceSteps(join(dir, cfg.traceFile)) }
+  return { costReport: readCostReport(dir, cfg.costReportFile), traceSteps: readTraceSteps(dir, cfg.traceFile) }
 }
 
 const subagentOf = (located, runDirs) => {
@@ -72,14 +74,12 @@ const transcriptOf = ({ runtime, sessionId }, projectsDir, runDirs) => {
   }
 }
 
-const configuredRuns = (session, config) =>
-  session.stamps.map((s) => ({ ...s, skill: currentSkill(s.skill) })).filter((s) => config[s.skill])
-
 const sessionKey = (session) => `${session.runtime}:${session.sessionId}`
 
 const readSession = (session, runs, ctx) => {
   const runDirs = [...new Set(runs.map((r) => r.runDir))].sort()
-  const stepSources = Object.fromEntries(runDirs.map((d) => [d, stepSourceOf(ctx.outputRoot, d, ctx.config[runs.find((r) => r.runDir === d).skill])]))
+  const byKey = new Map(runs.map((r) => [r.key, r]))
+  const stepSources = Object.fromEntries([...byKey.values()].map((r) => [r.key, stepSourceOf(ctx.outputRoot, r.runDir, ctx.config[r.skill])]))
   const reportedUsd = ctx.reported[sessionKey(session)] ?? null
   return buildRunCost({
     runtime: session.runtime, sessionId: session.sessionId, runs, stepSources, ...transcriptOf(session, ctx.projectsDir, runDirs),
@@ -92,7 +92,7 @@ const readSession = (session, runs, ctx) => {
 export const readRunCost = ({ outputRoot, projectsDir, sessions, reported = {}, readAt, now = readAt, rates = LLM_RATE_AUTHORITY, config = RUN_COST_CONFIG }) => {
   const ctx = { outputRoot, projectsDir, reported, readAt, now, rates, config }
   const read = sessions
-    .map((session) => ({ session, runs: configuredRuns(session, config) }))
+    .map((session) => ({ session, runs: configuredRuns(session.stamps, config) }))
     .filter(({ runs }) => runs.length > 0)
     .map(({ session, runs }) => ({ key: sessionKey(session), ...readSession(session, runs, ctx) }))
   return {

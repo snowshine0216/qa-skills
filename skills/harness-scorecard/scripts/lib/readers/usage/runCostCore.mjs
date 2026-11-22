@@ -7,20 +7,33 @@
 // extra lane is needed; a consumer reads `facts.session` once per (runtime, sessionId) and never
 // sums it across rows. reconcileRunCost (runCostReconcile.mjs) proves the parts add up.
 import { ownedBy, restItems, sharedBy, sharedItems, tagUsage } from './runAttribution.mjs'
-import { pricedPart, runTotals, traceRunSteps } from './runSteps.mjs'
+import { configuredRuns } from './runKeys.mjs'
+import { pricedPart, runTotals, stepsWithin, traceRunSteps } from './runSteps.mjs'
 import { overlapsOf, runWindows } from './runWindows.mjs'
 import { shanghaiDay } from './sessionRows.mjs'
 
 export const RUN_COST_LANE = 'run-cost'
 const NULL_PART = Object.freeze({ tokens: null, usd: null })
 
+const NOT_RECORDED = Object.freeze({ stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED' })
+const NO_TRANSCRIPT = Object.freeze({ stepsFrom: 'none', reason: 'NO_TRANSCRIPT' })
+
+// A windowStep skill (automation-review-file): the run window is its one step.
+const windowPlan = (window, cfg, transcriptFound) => {
+  if (!window.startedAt) return NOT_RECORDED
+  if (!transcriptFound) return NO_TRANSCRIPT
+  const step = { name: cfg.windowStep, openedAt: window.startedAt, closedAt: window.endedAt, status: window.endedAt ? 'ok' : 'open' }
+  return { stepsFrom: 'window', steps: [step] }
+}
+
 // cost_report.json written for this session, else the trace, else nothing.
-const planOf = (source, sessionId, transcriptFound) => {
+const planOf = ({ source, window, cfg, sessionId, transcriptFound }) => {
+  if (cfg.windowStep) return windowPlan(window, cfg, transcriptFound)
   const report = source.costReport
   const reportSession = report?.meta?.sessionId
   if (Array.isArray(report?.steps) && (!reportSession || reportSession === sessionId)) return { stepsFrom: 'cost-report', report }
-  if (!Array.isArray(source.traceSteps)) return { stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED' }
-  return transcriptFound ? { stepsFrom: 'trace', steps: source.traceSteps } : { stepsFrom: 'none', reason: 'NO_TRANSCRIPT' }
+  if (!Array.isArray(source.traceSteps)) return NOT_RECORDED
+  return transcriptFound ? { stepsFrom: 'trace', steps: source.traceSteps } : NO_TRANSCRIPT
 }
 
 const withSource = (part) => ({ ...part, usdSource: part.usdSource ?? (part.usd == null ? null : 'priced') })
@@ -31,13 +44,14 @@ const part = (items, rates) => {
 }
 
 const sessionSummary = ({ items, plans, windows, rates, transcriptFound }) => {
-  const notRecordedRuns = windows.filter((_, i) => plans[i].stepsFrom === 'none').map((w) => w.runDir)
+  const notRecordedRuns = windows.filter((_, i) => plans[i].stepsFrom === 'none').map((w) => w.key)
   const rateAsOf = rates?.as_of ?? null
   if (!transcriptFound) {
-    return { pricedTotal: NULL_PART, restOfSession: NULL_PART, shared: { ...NULL_PART, runs: [] }, notRecorded: { ...NULL_PART, runs: notRecordedRuns }, rateAsOf }
+    return { transcriptFound, pricedTotal: NULL_PART, restOfSession: NULL_PART, shared: { ...NULL_PART, runs: [] }, notRecorded: { ...NULL_PART, runs: notRecordedRuns }, rateAsOf }
   }
   const shared = sharedItems(items)
   return {
+    transcriptFound,
     pricedTotal: part(items, rates),
     restOfSession: part(restItems(items), rates),
     shared: { ...part(shared, rates), runs: [...new Set(shared.flatMap((i) => i.owner.runs))].sort() },
@@ -52,32 +66,36 @@ const reported = (totals, reportedUsd) => ({ ...totals, usd: reportedUsd, usdSou
 const splitOf = ({ plan, window, items, cfg, rates, nowMs, wholly, reportedUsd }) => {
   if (plan.stepsFrom === 'cost-report') return { steps: plan.report.steps.map(withSource), totals: withSource(plan.report.totals ?? {}) }
   if (plan.stepsFrom === 'none') return { steps: [], totals: null, reason: plan.reason }
-  const own = ownedBy(items, window.runDir)
-  const { steps, windows } = traceRunSteps({ steps: plan.steps, own, shared: sharedBy(items, window.runDir), runDir: window.runDir, cfg, rates, nowMs })
-  const totals = runTotals(steps, windows)
+  const own = ownedBy(items, window.key)
+  const traced = cfg.stepsInWindow ? stepsWithin(plan.steps, window, nowMs) : plan.steps
+  const run = cfg.betweenStep || cfg.windowStep ? window : null
+  const { steps, windows } = traceRunSteps({ steps: traced, own, shared: sharedBy(items, window.key), runKey: window.key, cfg, rates, nowMs, run })
+  const totals = runTotals(steps, windows, run)
   return { steps, totals: wholly && Number.isFinite(reportedUsd) ? reported(totals, reportedUsd) : totals }
 }
 
-const FILE_OF = { 'cost-report': (cfg) => cfg.costReportFile, trace: (cfg) => cfg.traceFile, none: () => null }
+const FILE_OF = { 'cost-report': (cfg) => cfg.costReportFile, trace: (cfg) => cfg.traceFile, window: () => null, none: () => null }
 const refOf = (runDir, file) => (file ? `output/${runDir}/${file}` : `output/${runDir}`)
 
 const rowOf = ({ runtime, sessionId, window, plan, split, windows, session, cfg, readAt }) => ({
-  id: `${RUN_COST_LANE}:${runtime}:${sessionId}:${window.runDir}`, lane: RUN_COST_LANE,
+  id: `${RUN_COST_LANE}:${runtime}:${sessionId}:${window.key}`, lane: RUN_COST_LANE,
   date: shanghaiDay(window.startedAt ?? readAt), project: null, view: null, job: null, model: null,
   facts: {
-    skill: window.skill, runDir: window.runDir, sessionId, window: { start: window.startedAt, end: window.endedAt },
+    skill: window.skill, runDir: window.runDir, runKey: window.key, sessionId, window: { start: window.startedAt, end: window.endedAt },
     stepsFrom: plan.stepsFrom, ...split, sharedWith: overlapsOf(window, windows), session,
   },
   source: { kind: 'usage-run-cost', ref: refOf(window.runDir, FILE_OF[plan.stepsFrom](cfg)), hash: null, readAt },
 })
 
-// runs: the session's stamps of configured skills; stepSources: { [runDir]: { costReport?, traceSteps? } };
-// main / subagents[].usage: usage entries (ts, model, tokens) — never message text.
+const withAgentTypes = (windows, config) => windows.map((w) => ({ ...w, agentTypes: Object.keys(config[w.skill].agentTypeSteps ?? {}) }))
+
+// runs: the session's stamps (configured skills kept, runKeys.mjs); stepSources: { [run key]:
+// { costReport?, traceSteps? } }; main / subagents[].usage: usage entries (ts, model, tokens) — never message text.
 export const buildRunCost = ({ runtime, sessionId, main, subagents, runs, stepSources, transcriptFound, config, rates, now, readAt, reportedUsd = null }) => {
   const nowMs = Date.parse(now)
-  const windows = runWindows(runs.filter((r) => config[r.skill]), nowMs)
+  const windows = withAgentTypes(runWindows(configuredRuns(runs, config), nowMs), config)
   const items = transcriptFound ? tagUsage({ main, subagents, windows }) : []
-  const plans = windows.map((w) => planOf(stepSources[w.runDir] ?? {}, sessionId, transcriptFound))
+  const plans = windows.map((w) => planOf({ source: stepSources[w.key] ?? {}, window: w, cfg: config[w.skill], sessionId, transcriptFound }))
   const session = sessionSummary({ items, plans, windows, rates, transcriptFound })
   const wholly = windows.length === 1 && restItems(items).length === 0
   const rows = windows.map((window, i) => {

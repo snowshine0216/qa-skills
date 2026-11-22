@@ -1,8 +1,10 @@
 // One run's steps and totals from its trace step windows and the usage it owns (SPEC §4.8). Pure.
 // Inside a run, usage goes to the trace step whose window holds it; a subagent of a configured
 // agentType (or one naming the run, for skills with a namedStep) goes to that step instead. Owned
-// usage in no step is "(between steps)". Usage the run shares with others is a "(shared)" step,
-// flagged `shared: true` and left out of the run's totals: the session lists it once.
+// usage in no step is "(between steps)", or the config's betweenStep (a fix's "agent work", which a
+// subagent typed to it joins too; its wall time is the run window minus the steps). Usage the run
+// shares with others is a "(shared)" step, flagged `shared: true` and left out of the run's totals:
+// the session lists it once.
 import { addTokens, costRow, zeroTokens } from '../../../../../../lib/run-trace/usage/usageCost.mjs'
 import { windowIndexFor } from '../../../../../../lib/run-trace/usage/windowBuckets.mjs'
 
@@ -22,6 +24,7 @@ const typedStepName = (item, cfg) => {
 const stepIndexOf = (item, windows, cfg) => {
   const name = typedStepName(item, cfg)
   const candidates = windows.map((w, i) => ({ w, i })).filter(({ w }) => w.name === name)
+  if (candidates.length === 0 && name !== null && name === cfg.betweenStep) return -1
   if (candidates.length === 0) return windowIndexFor(item.entry.ts, windows)
   const t = Date.parse(item.entry.ts)
   return (candidates.find(({ w }) => t >= w.start && t <= w.end) ?? candidates[0]).i
@@ -42,13 +45,38 @@ const timeOf = (w, gates) => {
 
 const extraStep = (name, status, items, rates) => ({ name, status, wallMs: 0, gateWaitMs: 0, ...pricedPart(items, rates) })
 
-const sharedStep = (shared, runDir, rates) => ({
+const sharedStep = (shared, runKey, rates) => ({
   ...extraStep(SHARED_STEP, 'shared', shared, rates), shared: true,
-  sharedWith: sortedUnique(shared.flatMap((i) => i.owner.runs)).filter((d) => d !== runDir),
+  sharedWith: sortedUnique(shared.flatMap((i) => i.owner.runs)).filter((k) => k !== runKey),
 })
 
-// steps: trace steps [{ name, openedAt, closedAt, status }]; own/shared: tagged usage items.
-export const traceRunSteps = ({ steps, own, shared, runDir, cfg, rates, nowMs }) => {
+const overlaps = (w, run) => w.start <= run.end && w.end >= run.start
+
+// Trace steps that overlap the run window ({ start, end } ms): another session's steps stay out.
+export const stepsWithin = (steps, run, nowMs) => steps.filter((s) => overlaps(windowOf(s, nowMs), run))
+
+// The run window's time outside every step window.
+const uncoveredMs = (run, windows) => {
+  const clipped = windows.map((w) => [Math.max(w.start, run.start), Math.min(w.end, run.end)]).filter(([a, b]) => b > a).sort((x, y) => x[0] - y[0])
+  const { covered } = clipped.reduce((acc, [a, b]) => {
+    const from = Math.max(a, acc.reach)
+    return { covered: acc.covered + Math.max(0, b - from), reach: Math.max(acc.reach, b) }
+  }, { covered: 0, reach: -Infinity })
+  return Math.max(0, run.end - run.start - covered)
+}
+
+const isRunSpan = (run) => Boolean(run) && Number.isFinite(run.start) && Number.isFinite(run.end)
+
+// The between step: named by cfg.betweenStep, timed as the rest of the run window when it is one.
+const betweenStepOf = (between, { cfg, rates, run, windows }) => {
+  const wallMs = cfg.betweenStep && isRunSpan(run) ? uncoveredMs(run, windows) : 0
+  if (between.length === 0 && wallMs === 0) return []
+  return [{ ...extraStep(cfg.betweenStep ?? BETWEEN_STEPS, 'between', between, rates), wallMs }]
+}
+
+// steps: trace steps [{ name, openedAt, closedAt, status }]; own/shared: tagged usage items;
+// run: the run window { start, end } in ms; runKey: the run's key, left out of the shared list.
+export const traceRunSteps = ({ steps, own, shared, runKey, cfg, rates, nowMs, run = null }) => {
   const windows = steps.map((s) => windowOf(s, nowMs))
   const gates = new Set(cfg.gateSteps ?? [])
   const at = own.map((item) => stepIndexOf(item, windows, cfg))
@@ -58,24 +86,26 @@ export const traceRunSteps = ({ steps, own, shared, runDir, cfg, rates, nowMs })
     windows: windows.map((w) => ({ ...w, ...timeOf(w, gates) })),
     steps: [
       ...rows,
-      ...(between.length > 0 ? [extraStep(BETWEEN_STEPS, 'between', between, rates)] : []),
-      ...(shared.length > 0 ? [sharedStep(shared, runDir, rates)] : []),
+      ...betweenStepOf(between, { cfg, rates, run, windows }),
+      ...(shared.length > 0 ? [sharedStep(shared, runKey, rates)] : []),
     ],
   }
 }
 
-const timeTotals = (windows) => {
+const timeTotals = (windows, run) => {
   const gateWaitMs = windows.reduce((sum, w) => sum + w.gateWaitMs, 0)
+  if (isRunSpan(run)) return { wallMs: Math.max(0, run.end - run.start - gateWaitMs), gateWaitMs }
   if (windows.length === 0) return { wallMs: 0, gateWaitMs }
   const span = Math.max(...windows.map((w) => w.end)) - Math.min(...windows.map((w) => w.start))
   return { wallMs: Math.max(0, span - gateWaitMs), gateWaitMs }
 }
 
-// Totals over the run's own steps; the "(shared)" step is never in them.
-export const runTotals = (steps, windows) => {
+// Totals over the run's own steps; the "(shared)" step is never in them. run: the run window, given
+// when the whole window is the run's time (a betweenStep config); else the steps' span.
+export const runTotals = (steps, windows, run = null) => {
   const counted = steps.filter((s) => !s.shared)
   const tokens = counted.reduce((sum, s) => addTokens(sum, s.tokens), zeroTokens())
   const unpricedModels = sortedUnique(counted.flatMap((s) => Object.entries(s.byModel).filter(([, m]) => m.usd === null).map(([model]) => model)))
   const usd = unpricedModels.length > 0 ? null : counted.reduce((sum, s) => sum + s.usd, 0)
-  return { ...timeTotals(windows), tokens, usd, usdSource: usd === null ? null : 'priced', unpricedModels }
+  return { ...timeTotals(windows, run), tokens, usd, usdSource: usd === null ? null : 'priced', unpricedModels }
 }
