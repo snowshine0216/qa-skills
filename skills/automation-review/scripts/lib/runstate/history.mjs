@@ -16,8 +16,9 @@ import { handFromFile } from '../../../../../lib/qa-review/handResult.mjs'
 import { outcomesPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 
 const SHA = /^[0-9a-f]{7,40}$/i
-// hand/manifest.json is the hand-check spawn manifest, not a hand result (T17).
-const HAND_MANIFEST_NAME = 'manifest.json'
+// hand/manifest.json is the hand-check spawn manifest, not a hand result (T17); so are the retry
+// and batch manifests (hand/manifest-retry.json, hand/manifest-batch-<n>[-retry].json; 2026-11-22).
+const HAND_MANIFEST_NAME = /^manifest(-batch-\d+)?(-retry)?\.json$/
 
 const defaultReadText = (path) =>
   readFile(path, 'utf8').catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
@@ -47,7 +48,7 @@ const isAwaitingHand = async (io, dir) => {
 
 const readHandFiles = async (io, dir, runId, warnings) => {
   if (await isAwaitingHand(io, dir)) return []
-  const names = (await io.listNames(join(dir, 'hand'))).filter((n) => n.endsWith('.json') && n !== HAND_MANIFEST_NAME).sort()
+  const names = (await io.listNames(join(dir, 'hand'))).filter((n) => n.endsWith('.json') && !HAND_MANIFEST_NAME.test(n)).sort()
   const found = []
   for (const name of names) {
     const parsed = parseJson((await io.readText(join(dir, 'hand', name))) ?? '')

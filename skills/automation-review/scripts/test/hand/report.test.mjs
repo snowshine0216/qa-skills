@@ -19,7 +19,7 @@ const RESULTS = [
   result('TC6006', { status: 'invalid-output', verdict: 'INCONCLUSIVE (invalid output: when: must be YYYY-MM-DD)', notes: '' }),
   result('BCIN-7_04', { status: 'no-output', verdict: 'INCONCLUSIVE (no output)', notes: '' }),
 ]
-const DEFERRED = [{ caseId: id('TC7007'), tcId: 'TC7007', reason: 'cap' }]
+const DEFERRED = [{ caseId: id('TC7007'), tcId: 'TC7007', reason: 'finalized' }]
 const md = () => handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS, deferred: DEFERRED })
 
 describe('handReportMarkdown', () => {
@@ -67,8 +67,8 @@ describe('handReportMarkdown', () => {
     expect(parseHandReport(text).quarantine).toEqual([])
   })
 
-  it('lists deferred checks outside the table', () => {
-    expect(md()).toContain(`Deferred (cap): TC7007 (${id('TC7007')})`)
+  it('lists checks deferred by --finalize outside the table', () => {
+    expect(md()).toContain(`Deferred (finalized): TC7007 (${id('TC7007')})`)
   })
 })
 

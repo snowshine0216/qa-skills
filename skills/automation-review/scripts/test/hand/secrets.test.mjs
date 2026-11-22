@@ -10,7 +10,7 @@ let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ar-hand-secrets-')) })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
 
-const groups = () => selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC2002', cluster: 'B#1:bbbb2222' })], earlier: [], maxCases: 6 }).selected
+const groups = () => selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC2002', cluster: 'B#1:bbbb2222' })], earlier: [] }).selected
 const mode = (path) => statSync(path).mode & 0o777
 
 describe('secretRecord', () => {
@@ -51,7 +51,7 @@ describe('secretRecord: the setup account (F1d)', () => {
 
 describe('writeHandSecrets / removeHandSecrets', () => {
   it('writes the setup account into the 0600 secrets file and reads its password back for scrubbing', async () => {
-    const [group] = selectHandChecks({ current: [withSetupAccount()], earlier: [], maxCases: 6 }).selected
+    const [group] = selectHandChecks({ current: [withSetupAccount()], earlier: [] }).selected
     const [rel] = await writeHandSecrets(dir, [group])
     expect(mode(join(dir, rel))).toBe(0o600)
     expect(JSON.parse(readFileSync(join(dir, rel), 'utf8')).setupAccount).toEqual({ user: 'setup_user', password: SETUP_PW })

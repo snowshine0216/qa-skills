@@ -127,9 +127,10 @@ const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
 }
 
 /**
- * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[] }} args
+ * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[], batch?: { index, of } }} args
+ *   batch: the manifest's position among the hand batches (batch.mjs), named in the manifest when given
  */
-export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals }) => Object.freeze({
+export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals, batch }) => Object.freeze({
   apiVersion: 'automation-review/v1',
   kind: 'HandManifest',
   stage: 'hand',
@@ -139,6 +140,7 @@ export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approv
   dispatch: 'sequential: one at a time; dispatch a request, wait for it to finish, then the next (one browser session at a time)',
   repeats,
   when,
+  ...(batch ? { batch: { index: batch.index, of: batch.of } } : {}),
   resume: handResumeLine(runDir),
   requests: groups.map(requestFor({ runDir, repeats, when, approvals })),
 })

@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
@@ -46,8 +47,18 @@ const toolsFor = (root, dir, stamps) => {
     actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],
     notes: `Logged in with ${PLANTED}; Close is listed every time.`, when: '2026-11-19', jira: null, ...over,
   })
+  // A PASS output (with its evidence) of any selected check that performs no scripted action.
+  const writeOutputOf = (caseId, over = {}) => {
+    const s = slug(caseId)
+    mkdirSync(join(dir, 'hand', s), { recursive: true })
+    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.png`), PNG)
+    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.json`), JSON.stringify({ ...attemptLog(n), steps: [] }))
+    writeFileSync(join(dir, 'hand', s, 'REPRO.md'), '1. Open the report\nExpect: it renders\nActual: it renders (attempt-1.png)\n')
+    const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'expected', observation: 'it renders', screenshot: join(dir, 'hand', s, `attempt-${n}.png`) }))
+    writeFileSync(join(dir, 'hand', `${s}.json`), JSON.stringify({ caseId, verdict: 'PASS', class: null, attempts, actionsPerformed: [], notes: 'It renders.', when: '2026-11-19', jira: null, ...over }))
+  }
   return {
-    root, dir, stamps, deps, caseFile, editCase, outcomes, agentOutput,
+    root, dir, stamps, deps, caseFile, editCase, outcomes, agentOutput, writeOutputOf,
     hand: (extra) => handCommand(['--run', dir], deps(extra)),
     resume: (args = [], extra) => handResumeCli(['--run', dir, ...args], deps(extra)),
     handEvents: () => outcomes().filter((o) => o.event === 'hand-verdict'),
@@ -73,4 +84,15 @@ export const createHandRun = async () => {
   const t = toolsFor(root, runDirOf(root), [])
   t.editCase(PROD, (k) => ({ ...k, account: { ...k.account, password: { ...k.account.password, value: PLANTED } } }))
   return t
+}
+
+/** A copy of the committed profiles under the run's temp root with reporteditor's hand batch size set; its folder. */
+export const profilesWithBatchSize = (root, size) => {
+  const dir = join(root, 'profiles')
+  mkdirSync(dir, { recursive: true })
+  for (const id of ['afternoon', 'reporteditor']) {
+    const profile = readJson(join(PROFILES_DIR, `${id}.json`))
+    writeFileSync(join(dir, `${id}.json`), JSON.stringify(id === 'reporteditor' ? { ...profile, handCheck: { ...profile.handCheck, maxCases: size } } : profile))
+  }
+  return dir
 }

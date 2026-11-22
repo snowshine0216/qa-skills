@@ -18,6 +18,7 @@ import { renderStored } from '../runstate/renderPhase.mjs'
 import { saveRun, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { stampEnd } from '../runstate/stamps.mjs'
 import { addPhase, transition, withFields } from '../runstate/state.mjs'
+import { finalizedDeferred } from './batch.mjs'
 import { handVerdictEvents } from './events.mjs'
 import { HAND_REPORT_FILE, handReportMarkdown } from './report.mjs'
 import { blockedResult } from './results.mjs'
@@ -59,7 +60,7 @@ export const awaitHand = (ctx, run, hand) => saveRun(ctx, move(run, 'awaiting-ha
  */
 export const finishFromSelection = async (ctx, run) => {
   const results = run.hand.selection.blocked.map((entry) => blockedResult(entry, run.hand.when))
-  const done = await finishHand(ctx, run, { results, deferred: run.hand.selection.deferred })
+  const done = await finishHand(ctx, run, { results, deferred: finalizedDeferred(run.hand) })
   return done.error ? { ...done.error, state: run.state } : reRender(ctx, done.run)
 }
 

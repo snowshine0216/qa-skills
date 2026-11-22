@@ -201,13 +201,16 @@ describe('hand files written by hand-resume (T18)', () => {
     }
   })
 
-  it('buildHistory reads no hand/manifest.json as a hand result (no warning)', async () => {
+  // Batches (2026-11-22): every hand spawn manifest (batch, retry) is skipped, not only hand/manifest.json.
+  it('buildHistory reads no hand spawn manifest (batch 1, batch n, retries) as a hand result (no warning)', async () => {
     const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-manifest-'))
     try {
       const kase = caseAt({ runId: RUN_A, tcId: 'BCIN-1_01', commit: 'a'.repeat(40), decision: decidedBy('SCRIPT') })
       const dir = writeRun(dataRoot, '2026-11-10', { summary: summaryOf(RUN_A, [{ kase, cls: 'SCRIPT', decidedBy: 'rule:R-X' }]), cases: [kase] })
       mkdirSync(join(dir, 'hand'), { recursive: true })
-      writeFileSync(join(dir, 'hand', 'manifest.json'), JSON.stringify({ kind: 'HandManifest', requests: [] }))
+      for (const name of ['manifest.json', 'manifest-retry.json', 'manifest-batch-2.json', 'manifest-batch-2-retry.json']) {
+        writeFileSync(join(dir, 'hand', name), JSON.stringify({ kind: 'HandManifest', requests: [] }))
+      }
       const h = await buildHistory({ cases: [caseAt({ runId: CURRENT, tcId: 'BCIN-1_01', commit: 'b'.repeat(40) })], dataRoot, profile: PROFILE, runId: CURRENT })
       expect(h.warnings).toEqual([])
     } finally {

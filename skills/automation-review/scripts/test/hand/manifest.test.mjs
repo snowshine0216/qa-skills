@@ -6,7 +6,7 @@ import { prose } from '../handoff/fixtures.mjs'
 import { PASSWORD, qaItem, setupItem } from './fixtures.mjs'
 
 const RUN_DIR = '/data/output/automation-review/synth/2026-11-18'
-const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
+const groupOf = (item) => selectHandChecks({ current: [item], earlier: [] }).selected[0]
 const group = () => groupOf(qaItem({ tcId: 'TC1001_01' }))
 const WHEN = '2026-11-19'
 
@@ -102,7 +102,7 @@ describe('handTask', () => {
   })
 
   it('names the siblings that inherit the verdict', () => {
-    const g = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' })], earlier: [], maxCases: 6 }).selected[0]
+    const g = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' })], earlier: [] }).selected[0]
     expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19' })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
   })
 })
@@ -169,6 +169,13 @@ describe('buildHandManifest', () => {
     expect(r.dispatch.args).toMatchObject({ label: `hand:${group().slug}`, output_file: `${RUN_DIR}/hand/${group().slug}.json` })
     expect(r).toMatchObject({ caseId: group().caseId, slug: group().slug, output: `hand/${group().slug}.json`, secrets: `hand/secrets/${group().slug}.json`, siblings: [] })
     expect(r.audit).toEqual({ allowedActions: ['loginPage.login(***)', "libraryPage.openDossier('Sales')"], needsPermission: [{ step: 3, action: "toolbar.clickButton('Save')" }], approvedSteps: [] })
+  })
+
+  // Clarified (2026-11-22): batches, not a cap. The manifest names its batch; without one it names none.
+  it('names its batch position when given one', () => {
+    const batch = { index: 2, of: 3 }
+    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: WHEN, approvals: [], batch }).batch).toEqual(batch)
+    expect(manifest()).not.toHaveProperty('batch')
   })
 
   it('a hand-action approval is still recorded in the audit, and the task is the same with or without it', () => {

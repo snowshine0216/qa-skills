@@ -7,8 +7,8 @@
 // earlier runs are grouped by that run's cluster. Owner decision B (2026-11-19): only an
 // unresolved account BLOCKs a cluster at once (never dispatched); an unresolved open URL or step
 // is dispatched with `unresolved` inputs and `warnings` (unresolved.mjs). Order: this run's checks
-// first (by caseId), then the oldest open call; the first `maxCases` are selected, the rest
-// deferred with the reason `cap`.
+// first (by caseId), then the oldest open call. Every runnable check is selected (Clarified
+// 2026-11-22, batches not a cap): `hand` splits the selection into batches (batch.mjs).
 import { parseRunId, runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
 import { blockingField, unresolvedInputs, unresolvedWarnings } from './unresolved.mjs'
 
@@ -46,22 +46,17 @@ const withEarlierSiblings = (groups, earlier) => groups.map((g) => {
 const oldestFirst = (a, b) => (a.reviewDate < b.reviewDate ? -1 : a.reviewDate > b.reviewDate ? 1 : a.caseId < b.caseId ? -1 : 1)
 
 /**
- * @param {{ current: {kase, packet}[], earlier: {kase, packet}[], maxCases: number }} input
- * @returns {{ selected: object[], blocked: object[], deferred: object[] }} groups (see groupOf)
+ * @param {{ current: {kase, packet}[], earlier: {kase, packet}[] }} input
+ * @returns {{ selected: object[], blocked: object[] }} groups (see groupOf), selected in dispatch order
  */
-export const selectHandChecks = ({ current, earlier, maxCases }) => {
+export const selectHandChecks = ({ current, earlier }) => {
   const own = groupBy(current, (i) => i.kase.cluster).map(groupOf('run')).toSorted((a, b) => (a.caseId < b.caseId ? -1 : 1))
   const ownKeys = new Set(current.map((i) => i.kase.caseKey))
   const rest = earlier.filter((e) => !ownKeys.has(e.kase.caseKey))
   const old = groupBy(rest, (i) => `${runIdOfCaseId(i.kase.caseId)} ${i.kase.cluster}`).map(groupOf('earlier')).toSorted(oldestFirst)
   const ordered = [...withEarlierSiblings(own, earlier.filter((e) => ownKeys.has(e.kase.caseKey))), ...old]
   const blocked = ordered.filter((g) => !canStart(g)).map((g) => ({ ...g, verdict: `BLOCKED (unresolved ${blockingField(g.kase)})` }))
-  const runnable = ordered.filter(canStart)
-  return {
-    selected: runnable.slice(0, maxCases),
-    blocked,
-    deferred: runnable.slice(maxCases).map((g) => ({ ...g, reason: 'cap' })),
-  }
+  return { selected: ordered.filter(canStart), blocked }
 }
 
 const publicGroup = (g) => ({
@@ -71,6 +66,4 @@ const publicGroup = (g) => ({
 })
 
 /** The selection as run.json keeps it: ids, unresolved field names and warnings (no case, no packet, no secret). */
-export const publicSelection = (s) => ({
-  selected: s.selected.map(publicGroup), blocked: s.blocked.map(publicGroup), deferred: s.deferred.map(publicGroup),
-})
+export const publicSelection = (s) => ({ selected: s.selected.map(publicGroup), blocked: s.blocked.map(publicGroup) })

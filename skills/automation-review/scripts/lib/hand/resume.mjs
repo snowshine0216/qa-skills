@@ -14,6 +14,12 @@
 //                  awaiting-hand, secrets kept, SPAWN_MANIFEST again); the next hand-resume reads
 //                  the second outputs, verifies the retry manifest's sha, and the second result
 //                  stands (retryOf in the record).
+//                  Batches (Clarified 2026-11-22, batch.mjs / batchIo.mjs): the requests read are
+//                  those of the batch awaiting outputs, with its own one-retry round. A recorded batch
+//                  with batches left (no --finalize) moves run.json hand to the next batch and prints
+//                  its manifest (state awaiting-hand, secrets kept). The last batch, or --finalize,
+//                  finishes with every recorded batch's results; under --finalize the checks of
+//                  batches never dispatched are listed Deferred (finalized).
 //   hand-done      reRender only (a re-render that failed before).
 // The session start is stamped when this session has none in the run (automation-review-hand).
 import { readFile } from 'node:fs/promises'
@@ -21,8 +27,9 @@ import { join } from 'node:path'
 import { scrubHand } from './scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
+import { batchManifestFile, batchInfo, finalizedDeferred, nextBatch } from './batch.mjs'
+import { startNextBatch } from './batchIo.mjs'
 import { finishFromSelection, finishHand, reRender } from './finish.mjs'
-import { HAND_MANIFEST_FILE } from './manifest.mjs'
 import { handSecretValues, readHandOutputs, writeHandRecords } from './outputs.mjs'
 import { blockedResult, handResult } from './results.mjs'
 import { retryableResults } from './retry.mjs'
@@ -48,15 +55,23 @@ const resultsOf = (ctx, run, reads, secrets) => {
   return { checked: checked.map((r) => scrubHand(r, secrets)), blocked }
 }
 
-const missingBody = (missing) => ({
+const missingBody = (missing, file) => ({
   exitCode: 1, error: 'OUTPUTS_MISSING', missing,
-  message: `no output yet for ${missing.length} hand check(s): dispatch hand/manifest.json (one request at a time), then run hand-resume again; --finalize records them as INCONCLUSIVE (no output)`,
+  message: `no output yet for ${missing.length} hand check(s): dispatch ${file} (one request at a time), then run hand-resume again; --finalize records them as INCONCLUSIVE (no output) and closes the round`,
 })
+
+const currentManifest = (hand) => batchManifestFile(batchInfo(hand).index)
+
+// The last batch or --finalize: every recorded batch's results, the never-dispatched checks deferred (finalized).
+const finishAll = (ctx, run, checked, blocked) => {
+  const { recorded = [], ...hand } = run.hand
+  return finishHand(ctx, { ...run, hand }, { results: [...recorded, ...checked, ...blocked], deferred: finalizedDeferred(run.hand) })
+}
 
 const checkOutputs = async (ctx, run, requests) => {
   const reads = await readHandOutputs(ctx.runDir, requests)
   const missing = reads.filter((r) => r.missing).map((r) => r.request.caseId)
-  if (missing.length > 0 && !ctx.finalize) return { wait: missingBody(missing) }
+  if (missing.length > 0 && !ctx.finalize) return { wait: missingBody(missing, currentManifest(run.hand)) }
   const secrets = await handSecretValues(ctx.runDir, requests.map((r) => r.caseId))
   const results = resultsOf(ctx, run, reads, secrets)
   const retry = run.hand.retry ? [] : retryableResults(results.checked)
@@ -64,10 +79,11 @@ const checkOutputs = async (ctx, run, requests) => {
   const checked = markRetried(results.checked, run.hand.retry)
   const { blocked } = results
   await writeHandRecords(ctx.runDir, reads.map((read, i) => ({ read, result: checked[i] })), secrets)
-  return finishHand(ctx, run, { results: [...checked, ...blocked], deferred: run.hand.selection.deferred })
+  if (nextBatch(run.hand) && !ctx.finalize) return { wait: await startNextBatch(ctx, run, checked) }
+  return finishAll(ctx, run, checked, blocked)
 }
 
-const readManifestText = (runDir) => readFile(join(runDir, HAND_MANIFEST_FILE), 'utf8').catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
+const readManifestText = (runDir, file) => readFile(join(runDir, file), 'utf8').catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
 
 const parseOrNull = (text) => {
   try {
@@ -79,9 +95,9 @@ const parseOrNull = (text) => {
 
 /** The verified requests (verify.mjs), or the INVALID_RUN_FILES body. */
 const loadRequests = async (ctx, run) => {
-  const text = await readManifestText(ctx.runDir)
+  const text = await readManifestText(ctx.runDir, currentManifest(run.hand))
   const verified = verifyHandManifest({ text, manifest: text === null ? null : parseOrNull(text), hand: run.hand })
-  const retryError = verified.ok ? await verifyRetry(ctx.runDir, run.hand.retry) : null
+  const retryError = verified.ok ? await verifyRetry(ctx.runDir, run.hand) : null
   if (retryError) return { error: { exitCode: 1, error: 'INVALID_RUN_FILES', errors: [retryError] } }
   return verified.ok ? verified : { error: { exitCode: 1, error: 'INVALID_RUN_FILES', errors: verified.errors } }
 }

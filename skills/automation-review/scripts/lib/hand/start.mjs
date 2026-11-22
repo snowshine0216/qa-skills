@@ -2,10 +2,12 @@
 // for a handed-off run: check outcomes.jsonl first (invalid → exit 1 INVALID_OUTCOMES, nothing
 // changed, so a run never sticks at awaiting-hand with nothing dispatched), stamp the hand session start (automation-review-hand), read the inputs,
 // select (pure), open the traced `hand` phase, then
-//   - checks to dispatch: hand/secrets/<slug>.json (0600) per selected check and hand/manifest.json
-//     (no password; its sha256 kept as run.json hand.manifestSha256 for hand-resume to verify),
-//     handed-off → awaiting-hand; the body carries spawnManifest + resume. Any failure after the
-//     secrets were written (manifest, run.json) removes them again.
+//   - checks to dispatch (every runnable check: batches, not a cap, 2026-11-22): hand/secrets/<slug>.json
+//     (0600) per selected check, up front, and one manifest per batch of handCheck.maxCases (alias
+//     batchSize; batchIo.mjs): hand/manifest.json is batch 1, the body's spawnManifest; each sha256 is
+//     kept in run.json hand.batches (batch 1's also as hand.manifestSha256) for hand-resume to verify.
+//     handed-off → awaiting-hand; the body carries spawnManifest + resume + batch. Any failure after
+//     the secrets were written (manifests, run.json) removes them again.
 //   - a check whose open URL comes from the script's REST setup (SPEC-hand-check F1 shape (b)) gets
 //     hand/<slug>/setup.json (setupFile.mjs; no credential) for hand-setup.sh, pinned in its secrets file (sha256 + trusted fields, security audit H1).
 //   - checks dispatched with an unresolved open URL or step (owner decision B) are named in the
@@ -20,22 +22,24 @@ import { readOutcomes } from '../outcomes/events.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
 import { writeTextAtomic } from '../runstate/runFolder.mjs'
+import { handBatchSize } from '../runstate/profile.mjs'
 import { stampStart } from '../runstate/stamps.mjs'
+import { batchInfo, splitBatches } from './batch.mjs'
+import { writeBatchManifests } from './batchIo.mjs'
 import { awaitHand, finishFromSelection, isoNow } from './finish.mjs'
 import { loadHandInputs } from './inputs.mjs'
 import { HAND_MANIFEST_FILE, buildHandManifest, handPaths, handResumeLine } from './manifest.mjs'
 import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
 import { handSetupFile, setupPin, setupText } from './setupFile.mjs'
-import { manifestSha } from './verify.mjs'
 
-const counts = (s) => ({ selected: s.selected.length, blocked: s.blocked.length, deferred: s.deferred.length })
+const counts = (s, size) => ({ selected: s.selected.length, blocked: s.blocked.length, batches: splitBatches(s.selected, size).length })
 
 // Owner decision B: each check dispatched without an input is named in the command's warnings.
 const selectionWarnings = (s) => s.selected.flatMap((g) => g.warnings.map((w) => `${g.caseId}: ${w}`))
 
 const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
-  startedAt, when, repeats: profile.handCheck.repeats, maxCases: profile.handCheck.maxCases,
+  startedAt, when, repeats: profile.handCheck.repeats, batchSize: handBatchSize(profile),
   manifest: selection.selected.length > 0 ? HAND_MANIFEST_FILE : null,
   selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
   ...(inputs.sources?.length > 0 ? { sources: inputs.sources } : {}),
@@ -46,6 +50,14 @@ const setupFilesOf = (ctx, groups) => new Map(groups.map((group) => [group.slug,
 
 const writeSetupFiles = (runDir, files) => Promise.all([...files].map(([slug, file]) => (file ? writeTextAtomic(join(runDir, handPaths(slug).setup), setupText(file)) : null)))
 
+// Pure: one manifest per batch of the selection, in dispatch order.
+const batchManifests = (run, runDir, { selection, inputs, hand }) => {
+  const batches = splitBatches(selection.selected, hand.batchSize)
+  return batches.map((groups, i) => buildHandManifest({
+    runId: run.runId, runDir, groups, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals, batch: { index: i + 1, of: batches.length },
+  }))
+}
+
 // Any failure after the secrets are written (manifest, run.json save) removes them again. The secrets
 // carry each setup file's pin (security audit H1), so they are written from the same content.
 const dispatch = async (ctx, run, { selection, inputs, hand }) => {
@@ -53,11 +65,9 @@ const dispatch = async (ctx, run, { selection, inputs, hand }) => {
     const setups = setupFilesOf(ctx, selection.selected)
     await writeHandSecrets(ctx.runDir, selection.selected, (g) => setupPin(setups.get(g.slug) ?? null))
     await writeSetupFiles(ctx.runDir, setups)
-    const manifest = buildHandManifest({ runId: run.runId, runDir: ctx.runDir, groups: selection.selected, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals })
-    const text = `${JSON.stringify(manifest, null, 2)}\n`
-    await writeTextAtomic(join(ctx.runDir, HAND_MANIFEST_FILE), text)
-    const saved = await awaitHand(ctx, run, { ...hand, manifestSha256: manifestSha(text) })
-    return { exitCode: 0, state: saved.state, spawnManifest: join(ctx.runDir, HAND_MANIFEST_FILE), resume: handResumeLine(ctx.runDir) }
+    const batches = await writeBatchManifests(ctx.runDir, batchManifests(run, ctx.runDir, { selection, inputs, hand }))
+    const saved = await awaitHand(ctx, run, { ...hand, batch: 1, batches, manifestSha256: batches[0].manifestSha256 })
+    return { exitCode: 0, state: saved.state, batch: batchInfo(saved.hand), spawnManifest: join(ctx.runDir, HAND_MANIFEST_FILE), resume: handResumeLine(ctx.runDir) }
   } catch (error) {
     await removeHandSecrets(ctx.runDir)
     throw error
@@ -90,9 +100,9 @@ export const startHand = async (ctx, run) => {
   const git = ctx.deps?.makeGitIo?.(ctx.profile, ctx.env) ?? null
   const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt, git })
   if (inputs.error) return inputs.error
-  const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, maxCases: ctx.profile.handCheck.maxCases })
+  const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier })
   const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })
   const body = await traced(ctx, run, startedAt, () => (selection.selected.length > 0 ? dispatch(ctx, run, { selection, inputs, hand }) : closeAtOnce(ctx, run, hand)))
   const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings, ...selectionWarnings(selection)]
-  return { ...body, selection: counts(selection), ...(all.length > 0 ? { warnings: all } : {}) }
+  return { ...body, selection: counts(selection, hand.batchSize), ...(all.length > 0 ? { warnings: all } : {}) }
 }
