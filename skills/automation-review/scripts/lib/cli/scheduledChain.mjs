@@ -6,11 +6,16 @@
 //   settle-fix   failed, when the killed chain left no result newer than the session start
 //   finish-file  run.sh file for every case of the gate's fileReady (read from the pre-session due.json)
 // Each prints one JSON line and exits 0 (every case has a fresh result of its own) or 1 (one had to be settled,
-// or the case is refused).
+// or the case is refused). The fix window is stamped automation-review-fix in the case's fix folder (fix/stampsIo.mjs;
+// D5): prepare-fix start, finish-fix / settle-fix end; a refused case is not stamped, a failed stamp is a `warnings`
+// entry on the line.
 import { finishFile } from '../file/finishIo.mjs'
 import { finishFix, prepareFix, settleFix } from '../fix/chainIo.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
+import { stampFixEndAfter, stampFixStart } from '../fix/stampsIo.mjs'
+import { createStampIo } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
+import { withWarnings } from '../runstate/stamps.mjs'
 import { ofProfile, readDueFileReady } from './dueFile.mjs'
 
 const print = (d, body) => {
@@ -20,6 +25,8 @@ const print = (d, body) => {
 
 const ctxOf = (d, dataRoot) => ({ dataRoot, env: d.env, deps: { env: d.env, now: d.now, profilesDir: d.profilesDir } })
 
+const stampIoOf = (d) => d.stampIo ?? createStampIo({ env: d.env })
+
 const refused = (d, verb, message) => print(d, { exitCode: 1, verb, error: 'REFUSED', message })
 
 const prepare = async (d, a, dataRoot) => {
@@ -27,19 +34,20 @@ const prepare = async (d, a, dataRoot) => {
   if (!loaded.ok) return refused(d, 'prepare-fix', loaded.errors.join('; '))
   const ready = await fixReadyFor({ dataRoot, profile: loaded.profile, now: d.now() })
   if (!ready.some((e) => e.caseId === a.case)) return refused(d, 'prepare-fix', `${a.case} is not in fixReady`)
-  return print(d, { verb: 'prepare-fix', caseId: a.case, ...(await prepareFix(ctxOf(d, dataRoot), a.case)) })
+  const warnings = await stampFixStart(stampIoOf(d), dataRoot, a.case)
+  return print(d, withWarnings({ verb: 'prepare-fix', caseId: a.case, ...(await prepareFix(ctxOf(d, dataRoot), a.case)) }, warnings))
 }
 
 const finish = async (d, a, dataRoot) => {
   if (!ofProfile(a.case, a.profile)) return refused(d, 'finish-fix', `${a.case} is not a case of ${a.profile}`)
-  const out = await finishFix(ctxOf(d, dataRoot), a.case, { sessionExit: a.sessionExit, since: a.startedAt })
-  return print(d, { verb: 'finish-fix', caseId: a.case, exitCode: out.exitCode, status: out.status })
+  const { value: out, warnings } = await stampFixEndAfter(stampIoOf(d), dataRoot, a.case, () => finishFix(ctxOf(d, dataRoot), a.case, { sessionExit: a.sessionExit, since: a.startedAt }))
+  return print(d, withWarnings({ verb: 'finish-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, warnings))
 }
 
 const settle = async (d, a, dataRoot) => {
   if (!ofProfile(a.case, a.profile)) return refused(d, 'settle-fix', `${a.case} is not a case of ${a.profile}`)
-  const out = await settleFix(ctxOf(d, dataRoot), a.case, { since: a.startedAt, reason: a.reason })
-  return print(d, { verb: 'settle-fix', caseId: a.case, exitCode: out.exitCode, status: out.status })
+  const { value: out, warnings } = await stampFixEndAfter(stampIoOf(d), dataRoot, a.case, () => settleFix(ctxOf(d, dataRoot), a.case, { since: a.startedAt, reason: a.reason }))
+  return print(d, withWarnings({ verb: 'settle-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, warnings))
 }
 
 const readyIdsOf = async (path, profile) => (await readDueFileReady(path, profile)).map((e) => e.caseId)
