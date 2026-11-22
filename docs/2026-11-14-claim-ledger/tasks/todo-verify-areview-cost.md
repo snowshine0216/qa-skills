@@ -13,7 +13,7 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [ ] Checkpoint A (scratch 2026-11-22: RTT Spend $63.15 = 554c3eab priced $35.35 + 6c048265 $13.32 + df5ecbea $14.47; 15 runs, every session reconciles; desktop screenshot output/playwright/harness-scorecard/cost-steps-rtt-desktop.png, 0 console errors)
 - [x] T3 move Grok-shared helpers
 - [x] T4 adapt review metrics (areview.fallback, turnaround.hand-verdict:areview, evidence)
-- [ ] T5 remove Grok source and Grok-only metrics
+- [x] T5 remove Grok source and Grok-only metrics
 - [x] T6 remove schedules
 - [x] T7 automation-review file / fix stamps
 - [ ] T8 scheduled session cost reader
