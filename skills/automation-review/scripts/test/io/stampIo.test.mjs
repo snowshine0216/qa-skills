@@ -1,7 +1,7 @@
 // Session stamp boundary (Stage 2 §4.1): the stamp CLI runs through execFile with an argument
 // array and a timeout, never a shell; a failure is a warning, never a throw.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FILE_SKILL, FIX_SKILL, HAND_SKILL, SKILL, STAMP_CLI, STAMP_TIMEOUT_MS, createStampIo, stampArgs } from '../../lib/io/stampIo.mjs'
@@ -96,5 +96,26 @@ describe('createStampIo().hasSessionStamp', () => {
     expect(existsSync(join(dir, 'receipts', 'session-codex-thread-9-automation-review-hand.json'))).toBe(true)
     expect(io.hasSessionStamp(dir, HAND_SKILL)).toBe(true)
     expect(io.hasSessionStamp(dir, FILE_SKILL)).toBe(false)
+  })
+  it('ignores a symlinked stamp file or receipts folder (read like run-receipt: no links, 64 KB cap)', async () => {
+    const io = createStampIo({ env: { CODEX_THREAD_ID: 'thread-9' } })
+    const real = join(dir, 'real')
+    mkdirSync(real)
+    await io.stamp({ skill: SKILL, runDir: real, phase: 'start' })
+    await io.stamp({ skill: HAND_SKILL, runDir: real, phase: 'start' })
+    const linked = join(dir, 'linked')
+    mkdirSync(join(linked, 'receipts'), { recursive: true })
+    for (const name of ['session-codex-thread-9.json', 'session-codex-thread-9-automation-review-hand.json']) {
+      symlinkSync(join(real, 'receipts', name), join(linked, 'receipts', name))
+    }
+    expect(io.hasSessionStamp(linked)).toBe(false)
+    expect(io.hasSessionStamp(linked, SKILL)).toBe(false)
+    expect(io.hasSessionStamp(linked, HAND_SKILL)).toBe(false)
+    const linkedFolder = join(dir, 'linked-folder')
+    mkdirSync(linkedFolder)
+    symlinkSync(join(real, 'receipts'), join(linkedFolder, 'receipts'))
+    expect(io.hasSessionStamp(linkedFolder)).toBe(false)
+    expect(io.hasSessionStamp(linkedFolder, HAND_SKILL)).toBe(false)
+    expect(io.hasSessionStamp(real, HAND_SKILL)).toBe(true)
   })
 })

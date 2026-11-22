@@ -3,13 +3,16 @@
 // execFile with an argument array and a timeout, never a shell. The CLI writes
 // <runDir>/receipts/session-<runtime>-<id>.json (one file per session; the scorecard sums them), or
 // session-<runtime>-<id>-<skill>.json for a second skill of the same session in the same folder.
-// A failure is returned as a warning and never thrown: a stamp never fails a run.
+// A failure is returned as a warning and never thrown: a stamp never fails a run. A stamp is read the
+// way the CLI reads its prior (readPrior: no links, 64 KB cap); a symlinked stamp or receipts folder
+// never counts as this session's stamp.
 import { execFile as execFileCb } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { lstatSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { holdsOtherSkill, runtimeOf, stampFileName } from '../../../../../lib/run-receipt/session.mjs'
+import { readPrior } from '../../../../../lib/run-receipt/stamp.mjs'
 
 /** The review run (run → resume). */
 export const SKILL = 'automation-review'
@@ -27,13 +30,9 @@ const MAX_BUFFER = 64 * 1024
 /** Pure: the argv after the node binary. */
 export const stampArgs = ({ cliPath, skill, runDir, phase }) => [cliPath, '--skill', skill, '--run-dir', runDir, '--phase', phase]
 
-const readJsonOrNull = (path) => {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'))
-  } catch {
-    return null
-  }
-}
+const lstatOrNull = (path) => lstatSync(path, { throwIfNoEntry: false }) ?? null
+const isRealDir = (path) => lstatOrNull(path)?.isDirectory() === true
+const isRealFile = (path) => lstatOrNull(path)?.isFile() === true
 
 const cliError = (stderr) => {
   try {
@@ -70,11 +69,13 @@ export const createStampIo = ({
   const hasSessionStamp = (runDir, skill) => {
     const name = stampFileName(runtimeOf(env))
     if (name === null) return false
-    const defaultPath = join(runDir, 'receipts', name)
-    if (skill === undefined) return existsSync(defaultPath)
+    const receipts = join(runDir, 'receipts')
+    if (!isRealDir(receipts)) return false
+    const defaultPath = join(receipts, name)
+    if (skill === undefined) return isRealFile(defaultPath)
     const own = stampFileName({ ...runtimeOf(env), skill })
-    if (own !== null && existsSync(join(runDir, 'receipts', own))) return true
-    return existsSync(defaultPath) && !holdsOtherSkill(readJsonOrNull(defaultPath), skill)
+    if (own !== null && isRealFile(join(receipts, own))) return true
+    return isRealFile(defaultPath) && !holdsOtherSkill(readPrior(defaultPath), skill)
   }
   return Object.freeze({ stamp, hasSessionStamp })
 }
