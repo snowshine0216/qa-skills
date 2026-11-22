@@ -71,7 +71,7 @@ describe('hand: selection, secrets, manifest', () => {
   it('writes the manifest and the 0600 secrets file, stops at awaiting-hand and prints the dispatch', async () => {
     const out = await hand()
     expect(out).toMatchObject({ exitCode: 0, command: 'hand', runId: RUN, state: 'awaiting-hand', spawnManifest: join(dir, 'hand', 'manifest.json'), resume: `bash skills/automation-review/scripts/run.sh hand-resume --run ${dir}` })
-    expect(out.selection).toEqual({ selected: 1, blocked: 1, deferred: 0 })
+    expect(out.selection).toEqual({ selected: 1, blocked: 1, batches: 1 })
     const manifest = readJson(join(dir, 'hand', 'manifest.json'))
     expect(manifest).toMatchObject({ kind: 'HandManifest', sequential: true, repeats: 3, when: '2026-11-19' })
     expect(manifest.requests.map((r) => r.caseId)).toEqual([PROD])
@@ -119,7 +119,7 @@ describe('hand: selection, secrets, manifest', () => {
   it('with nothing to dispatch, records the BLOCKED reasons and re-renders in one call', async () => {
     editCase(PROD, (k) => ({ ...k, account: { ...k.account, user: { unresolved: 'need the spec user' } } }))
     const out = await hand()
-    expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', selection: { selected: 0, blocked: 2, deferred: 0 } })
+    expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', selection: { selected: 0, blocked: 2, batches: 0 } })
     expect(out.spawnManifest).toBeUndefined()
     expect(existsSync(join(dir, 'hand', 'manifest.json'))).toBe(false)
     expect(parseHandReport(readText(join(dir, 'hand', 'HAND-REPORT.md'))).verdicts.map((v) => [v.tc, v.verdict])).toEqual([['BCIN-152_01', 'fallback'], ['TC85654', 'fallback']])
@@ -133,7 +133,7 @@ describe('hand: an unresolved open URL warns and goes ahead (owner decision B)',
   it('dispatches it with the warning in the JSON line, run.json, the task and HAND-REPORT', async () => {
     editCase(PROD, (k) => ({ ...k, openUrl: { unresolved: 'need the dossier GUID' } }))
     const out = await hand()
-    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', selection: { selected: 1, blocked: 1, deferred: 0 } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', selection: { selected: 1, blocked: 1, batches: 1 } })
     expect(out.warnings).toContain(`${PROD}: ${WARNING}`)
     expect(readJson(join(dir, 'run.json')).hand.selection.selected).toEqual([expect.objectContaining({ caseId: PROD, unresolved: ['openUrl'], warnings: [WARNING] })])
     const [request] = readJson(join(dir, 'hand', 'manifest.json')).requests

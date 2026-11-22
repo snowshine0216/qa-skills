@@ -33,6 +33,21 @@ describe('verifyHandManifest', () => {
     expect(verify(manifest([request({ audit: { allowedActions: 'x' } })])).errors[0]).toMatch(/audit is malformed/)
   })
 
+  // Clarified (2026-11-22): batches, not a cap. The manifest of batch n holds that batch's checks only.
+  it('expects the checks of the batch awaiting outputs; a check of another batch is refused, named with the batch manifest', () => {
+    const ID2 = 'synth:2026-11-18:wdio-jenkins:Job:TC2'
+    const selected = [ID, ID2].map((caseId) => ({ caseId, tcId: caseId.split(':').at(-1), slug: 'y', origin: 'run', siblings: [] }))
+    const batches = [{ manifest: 'hand/manifest.json', caseIds: [ID] }, { manifest: 'hand/manifest-batch-2.json', caseIds: [ID2] }]
+    const second = manifest([request({ caseId: ID2 })])
+    const text = JSON.stringify(second)
+    const at2 = { manifestSha256: manifestSha(text), selection: { selected }, batches, batch: 2 }
+    expect(verifyHandManifest({ text, manifest: second, hand: at2 }).requests.map((r) => r.caseId)).toEqual([ID2])
+    const wrong = manifest([request({ caseId: ID })])
+    const wrongText = JSON.stringify(wrong)
+    expect(verifyHandManifest({ text: wrongText, manifest: wrong, hand: { ...at2, manifestSha256: manifestSha(wrongText) } }).errors).toEqual([`request "${ID}" is not in hand batch 2`, `selected check ${ID2} has no request`])
+    expect(verifyHandManifest({ text: null, manifest: null, hand: at2 }).errors[0]).toContain('hand/manifest-batch-2.json')
+  })
+
   it('accepts a run that predates the recorded sha with a warning', () => {
     const m = manifest()
     const out = verifyHandManifest({ text: JSON.stringify(m), manifest: m, hand: { ...hand(''), manifestSha256: undefined } })

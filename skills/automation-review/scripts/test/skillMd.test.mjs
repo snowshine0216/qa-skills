@@ -115,6 +115,15 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('docs/reference/grok-subagent-dispatch.md')
   })
 
+  // SPEC-hand-check "Clarified (2026-11-22): batches, not a cap".
+  it('the hand check runs every runnable check in batches of handCheck.maxCases: no deferral, --finalize closes only the current batch', () => {
+    expect(TEXT).not.toContain('(the rest deferred: `cap`)')
+    expect(TEXT).toContain('batches of `handCheck.maxCases`')
+    expect(TEXT).toContain('hand/manifest-batch-<n>.json')
+    expect(TEXT).not.toContain('Deferred (finalized)')
+    expect(TEXT).toContain('`hand-resume --finalize` closes only the current batch')
+  })
+
   it('names the manifests in order: judge, optional repair, synth, hand, fix', () => {
     const judge = TEXT.indexOf('judgment/manifest.json')
     const repair = TEXT.indexOf('judgment/repair/manifest.json')

@@ -105,6 +105,17 @@ describe('readAreview: hand results', () => {
     expect(JSON.stringify(out)).not.toContain('hand-secret-pass')
   })
 
+  // automation-review hand batches (2026-11-22): the retry and batch spawn manifests are not results either.
+  it('skips every hand spawn manifest: manifest.json, manifest-retry.json, manifest-batch-<n>.json, manifest-batch-<n>-retry.json', () => {
+    writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'PASS'))
+    for (const name of ['manifest.json', 'manifest-retry.json', 'manifest-batch-2.json', 'manifest-batch-12-retry.json']) {
+      writeJson(join(runDir(root), 'hand', name), { kind: 'HandManifest', requests: [] })
+    }
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(out.quarantine).toEqual([])
+    expect(rowOf(out, CASE.prod).facts).toMatchObject({ handVerdict: 'PASS' })
+  })
+
   it('an own verdict beats an inherited one; BLOCKED and INCONCLUSIVE are fallbacks with a reason', () => {
     writeJson(handFile(root, CASE.prod), handRecord(CASE.prod, 'BLOCKED (owner stop)', { siblings: [CASE.script] }))
     writeJson(handFile(root, CASE.script), handRecord(CASE.script, 'INCONCLUSIVE (no output)', { when: '2026-11-20' }))

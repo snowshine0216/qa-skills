@@ -64,6 +64,24 @@ const reproLine = (runDir, slug) =>
 
 const VERDICT_LINE = 'Verdict: PASS, FAIL PRODUCT or FAIL SCRIPT. INCONCLUSIVE only for host unreachable (probe in attempt-1.json), login rejected (screenshot), setup failed: <status> (setup.log.json) or unresolved <field>; never BLOCKED.'
 
+// The setup steps the script names (`args.as`): hand-setup prints them in its `objects` block (clarified 2026-11-22).
+const namedSteps = (packet) => packet.setup.filter((s) => typeof s.args?.as === 'string' && s.args.as !== '')
+
+// Runtime REST copies (clarified 2026-11-22): what the objects block holds, and that the setup already made it.
+const objectsLines = (packet) => {
+  const named = namedSteps(packet)
+  if (named.length === 0) return []
+  const apps = named.filter((s) => s.recipe === 'custom-app.create').map((s) => s.args.as)
+  const copies = named.filter((s) => s.recipe === 'object.copy').map((s) => s.args.as)
+  const listed = [...apps.map((a) => `${a} (the custom app)`), ...(copies.length > 0 ? [`${copies.join(', ')} (REST copies)`] : [])].join(', ')
+  const examples = [...(copies.length > 0 ? [`${copies.at(-1)}.id`, `${copies.at(-1)}.name`] : []), ...apps.slice(0, 1)].join(', ')
+  const makers = [...(copies.length > 0 ? ['copyOf(...)'] : []), ...(apps.length > 0 ? ['createCustomApp(...)'] : [])].join(', ')
+  return [
+    `hand-setup prints one JSON line { id, openUrl, objects }: objects maps each script variable the setup made to { id, name? }: ${listed}. Where a later step or Action uses one of these variables (${examples}), use that id or name exactly.`,
+    `hand-setup has already created them: the Actions that make them (${makers}) are done; do not perform those Actions again and do not re-create these objects in the UI or any other way.`,
+  ]
+}
+
 // SPEC-hand-check F1 shape (b): the script's REST setup gives the open URL, fresh per attempt.
 const setupLines = (group, runDir) => {
   const paths = handPaths(group.slug)
@@ -71,14 +89,21 @@ const setupLines = (group, runDir) => {
   return [
     `Setup: ${call}; open the openUrl it prints.`,
     'Each attempt runs its own setup first (a fresh object, as the script does per run).',
+    ...objectsLines(group.packet),
     ...(group.packet.cleanup?.length > 0 ? [`Cleanup: after each attempt, ${call} --cleanup (a cleanup failure is a note, not a verdict change).`] : []),
     ...metBySetup(group.kase, group.packet).map(metLine),
   ]
 }
 
-// A judge step marker the setup step meets: say where the id comes from (coordinator decision, 2026-11-21).
-const metLine = ({ field, missing }) =>
-  `${field[0].toUpperCase()}${field.slice(1)} names the custom app the setup creates (${missing}): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.`
+const stepWord = (field) => `${field[0].toUpperCase()}${field.slice(1)}`
+
+// A judge step marker the setup step meets: say where the id comes from (coordinator decision, 2026-11-21;
+// a named copy or app: its entry in the objects block, clarified 2026-11-22).
+const metLine = ({ field, missing, by }) => {
+  if (by.kind === 'REST copy') return `${stepWord(field)} names the REST copy ${by.name} the setup makes (${missing}): its id and name are objects.${by.name}.id and objects.${by.name}.name in what hand-setup prints; it is not missing.`
+  if (by.name) return `${stepWord(field)} names the custom app ${by.name} the setup creates (${missing}): its id is objects.${by.name}.id in what hand-setup prints; it is not missing.`
+  return `${stepWord(field)} names the custom app the setup creates (${missing}): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.`
+}
 
 // Owner decision B: an unresolved open URL names the best known start; each unresolved input gets its block.
 const openLines = (group, runDir) => {
@@ -127,9 +152,10 @@ const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
 }
 
 /**
- * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[] }} args
+ * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[], batch?: { index, of } }} args
+ *   batch: the manifest's position among the hand batches (batch.mjs), named in the manifest when given
  */
-export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals }) => Object.freeze({
+export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals, batch }) => Object.freeze({
   apiVersion: 'automation-review/v1',
   kind: 'HandManifest',
   stage: 'hand',
@@ -139,6 +165,7 @@ export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approv
   dispatch: 'sequential: one at a time; dispatch a request, wait for it to finish, then the next (one browser session at a time)',
   repeats,
   when,
+  ...(batch ? { batch: { index: batch.index, of: batch.of } } : {}),
   resume: handResumeLine(runDir),
   requests: groups.map(requestFor({ runDir, repeats, when, approvals })),
 })

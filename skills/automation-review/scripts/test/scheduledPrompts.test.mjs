@@ -29,6 +29,26 @@ describe('scheduled session prompts', () => {
     expect(text).toContain('skills/automation-review/scripts/scheduled.sh')
   })
 
+  // SPEC-hand-check "Clarified (2026-11-22): batches, not a cap": hand-resume prints the next batch's manifest.
+  describe('session-b.md (the hand check, in batches)', () => {
+    const text = prompt('session-b.md')
+
+    it('keeps dispatching each printed manifest and running its RESUME: until the state is re-rendered', () => {
+      expect(text).toContain('hand/manifest-batch-<n>.json')
+      expect(text).toContain('until the JSON line shows `"state":"re-rendered"`')
+      expect(text).toMatch(/A new `SPAWN_MANIFEST:`[^\n]*is not a stop/)
+    })
+
+    it('--finalize closes only the current batch: no check is deferred', () => {
+      expect(text).not.toContain('Deferred (finalized)')
+      expect(text).toContain('closes only the current batch')
+    })
+
+    it('a timeout keeps the recorded batches: the run stays awaiting-hand', () => {
+      expect(text).toContain('recorded batches stay recorded')
+    })
+  })
+
   // SPEC-actions F4: session C writes the ticket text, then runs the deterministic verb; never Jira itself.
   describe('session-c.md (the approved tickets)', () => {
     const text = prompt('session-c.md')

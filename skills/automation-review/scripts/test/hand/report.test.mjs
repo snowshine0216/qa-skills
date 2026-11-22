@@ -19,8 +19,7 @@ const RESULTS = [
   result('TC6006', { status: 'invalid-output', verdict: 'INCONCLUSIVE (invalid output: when: must be YYYY-MM-DD)', notes: '' }),
   result('BCIN-7_04', { status: 'no-output', verdict: 'INCONCLUSIVE (no output)', notes: '' }),
 ]
-const DEFERRED = [{ caseId: id('TC7007'), tcId: 'TC7007', reason: 'cap' }]
-const md = () => handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS, deferred: DEFERRED })
+const md = () => handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS })
 
 describe('handReportMarkdown', () => {
   it('has the When line and the contract table header', () => {
@@ -42,14 +41,14 @@ describe('handReportMarkdown', () => {
 
   it('cleans the agent notes (no markdown link, image or HTML characters) and caps them at 300 characters', () => {
     const notes = `See ![x](http://evil.test/a.png) <img src=x> [link](http://e.test) \`code\` ${'long '.repeat(100)}`
-    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { notes })], deferred: [] })
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { notes })] })
     const cellText = text.split('\n').find((l) => l.startsWith('| A |')).split(' | ')[4]
     expect(cellText).not.toMatch(/[<>[\]()!`]/)
     expect(cellText.length).toBeLessThanOrEqual(302)
   })
 
   it('notes a check dispatched with an unresolved input (owner decision B)', () => {
-    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { unresolved: ['openUrl', 'step 2'], verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: 'Could not reach it.' })], deferred: [] })
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: [result('TC2002', { unresolved: ['openUrl', 'step 2'], verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: 'Could not reach it.' })] })
     const row = text.split('\n').find((l) => l.startsWith('| A |'))
     expect(row).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | Could not reach it. Dispatched with unresolved openUrl, step 2. hand-check gap: openUrl. |')
     expect(parseHandReport(text).quarantine).toEqual([])
@@ -60,15 +59,16 @@ describe('handReportMarkdown', () => {
       result('TC2002', { verdict: 'INCONCLUSIVE (unresolved openUrl)', notes: '' }),
       result('TC3003', { notes: 'Passed.', retryOf: 'hand:s_TC3003', firstVerdict: 'INCONCLUSIVE (invalid output: missing evidence)' }),
     ]
-    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results, deferred: [] })
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results })
     const rows = text.split('\n').filter((l) => /^\| [AB] \|/.test(l))
     expect(rows[0]).toBe('| A | TC2002 | INCONCLUSIVE (unresolved openUrl) | — | hand-check gap: openUrl. |')
     expect(rows[1]).toBe('| B | TC3003 | PASS | — | Passed. Second dispatch: the first ended INCONCLUSIVE invalid output: missing evidence. |')
     expect(parseHandReport(text).quarantine).toEqual([])
   })
 
-  it('lists deferred checks outside the table', () => {
-    expect(md()).toContain(`Deferred (cap): TC7007 (${id('TC7007')})`)
+  // Batches, not a cap (2026-11-22): every runnable check is done, so the report has no deferral line.
+  it('lists no deferral', () => {
+    expect(md()).not.toContain('Deferred')
   })
 })
 

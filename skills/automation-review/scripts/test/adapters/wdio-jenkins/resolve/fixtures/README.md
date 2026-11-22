@@ -29,3 +29,11 @@ function through `runWithCleanState(state, runTC84221)`) and `constants/index.js
 Trimmed, passwords `***`. Synthetic: `TC23913_98` (an inline body passed to a wrapper),
 `Synthetic_credentials.spec.js` (a given password; a helper with two returns), `branchyCredentials` and
 `Synthetic_libraryHome.spec.js` (F1h decision 3: Library home open paths that do and do not apply).
+
+`6f6f46b0-removeobjects/` (runtime REST copies, 2026-11-22) holds the BCIN-6386 report-editor specs from the saved
+spec sources of run `afternoon:2026-11-21-2` (`evidence/_spec/6f6f46b0/`): `ReportEditor_removeObjects_reportMode.spec.js`
+(BCIN-6386_10) and `ReportEditor_removeObjects_appContext.spec.js` (BCIN-6386_32) whole, and `objects.js` whole. The
+rest is trimmed to what the tests need: `constants/customApp/info.js` (`appUser`, `mstrUser` with passwords `***`,
+`getRemoveObjectsCustomAppBody`; `removeAllObjects` is synthetic), a stand-in `customAppBody.js`, `constants/report.js`
+(`tutorialProject`), `LibraryPage.openDossierById` / `editDossierByUrl` / `editReportByUrl`, `BasePage.openCustomAppById`
+/ `openDefaultApp`, and `ownedObjectRest.js` (`copyObject`, `deleteObject`).

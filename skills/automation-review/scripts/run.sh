@@ -59,7 +59,9 @@ clearance event per (open call, first passing run) to outcomes.jsonl (attributio
 product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
 known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
 Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
-of an earlier run; up to profile handCheck.maxCases, the rest deferred "cap"); an unresolved account is
+of an earlier run; every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
+hand prints batch 1, each hand-resume records a batch and prints the next hand/manifest-batch-<n>.json until all
+are recorded; hand-resume --finalize closes only the current batch, nothing is deferred); an unresolved account is
 BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
 (no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
 automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output
@@ -70,8 +72,8 @@ hand-resume exits 1 OUTPUTS_MISSING (secrets kept); --finalize records INCONCLUS
 PASS / FAIL PRODUCT / FAIL SCRIPT with evidence in hand/<slug>/ (attempt-<n>.png, attempt-<n>.json step logs, REPRO.md;
 else INCONCLUSIVE (invalid output: missing evidence)); INCONCLUSIVE only for host unreachable, login rejected,
 setup failed: <status> or unresolved <field> (a tool gap, "hand-check gap: <field>" in HAND-REPORT); never BLOCKED.
-No output, invalid output or a noted browser crash is dispatched once more: hand-resume writes
-hand/manifest-retry.json and prints SPAWN_MANIFEST: + RESUME: again (secrets kept); the second result stands. Nothing to dispatch:
+No output, invalid output or a noted browser crash is dispatched once more per batch: hand-resume writes
+hand/manifest-retry.json (batch n: hand/manifest-batch-<n>-retry.json) and prints SPAWN_MANIFEST: + RESUME: again (secrets kept); the second result stands. Nothing to dispatch:
 hand goes to re-rendered at once. Every scripted action (save, share, delete… included) is allowed for the hand check:
 approve --for hand-action (recorded before hand) unlocks nothing for scripted actions (owner decision C); it takes
 this run's caseId or an open POSSIBLE PROD call of an earlier run (it then covers that TC's check for 30 days). The hand agent logs in

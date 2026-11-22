@@ -4,9 +4,12 @@
 // request), and rebuilds every path from the caseId (handPaths(slug(caseId))): nothing the
 // manifest names decides where hand-resume reads or writes. A run that predates the recorded sha
 // is accepted with a warning (its requests still pass the selection and path checks).
+// Batches (Clarified 2026-11-22): the manifest read is the one of the batch awaiting outputs
+// (batch.mjs; its sha is hand.manifestSha256) and holds exactly that batch's checks.
 import { createHash } from 'node:crypto'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
-import { HAND_MANIFEST_FILE, handPaths } from './manifest.mjs'
+import { batchCaseIds, batchInfo, batchManifestFile } from './batch.mjs'
+import { handPaths } from './manifest.mjs'
 
 /** sha256 (hex) of the manifest file text. */
 export const manifestSha = (text) => createHash('sha256').update(text).digest('hex')
@@ -24,18 +27,19 @@ const unresolvedOf = (sel) => {
   return fields.length > 0 ? { unresolved: fields } : {}
 }
 
-const requestOf = (selected) => (r) => {
+const requestOf = (selected, inBatch, index) => (r) => {
   const sel = selected.find((s) => s.caseId === r?.caseId)
   if (!sel) return { error: `request ${JSON.stringify(r?.caseId)} was not selected by hand` }
+  if (!inBatch.has(sel.caseId)) return { error: `request ${JSON.stringify(sel.caseId)} is not in hand batch ${index}` }
   const audit = auditOf(r.audit)
   if (!audit) return { error: `request ${sel.caseId}: audit is malformed` }
   const s = slug(sel.caseId)
   return { request: { caseId: sel.caseId, tcId: sel.tcId, slug: s, origin: sel.origin, siblings: [...sel.siblings], output: handPaths(s).output, audit, ...unresolvedOf(sel) } }
 }
 
-const shaErrors = (expected, text) => {
+const shaErrors = (expected, text, file) => {
   if (typeof expected !== 'string') return []
-  return manifestSha(text) === expected ? [] : [`${HAND_MANIFEST_FILE} sha256 differs from the one recorded at hand: refused`]
+  return manifestSha(text) === expected ? [] : [`${file} sha256 differs from the one recorded at hand: refused`]
 }
 
 /**
@@ -43,14 +47,17 @@ const shaErrors = (expected, text) => {
  * @returns {{ ok: true, requests: object[], warnings: string[] } | { ok: false, errors: string[] }}
  */
 export const verifyHandManifest = ({ text, manifest, hand }) => {
-  if (text === null || manifest?.kind !== 'HandManifest' || !Array.isArray(manifest.requests)) return { ok: false, errors: [`${HAND_MANIFEST_FILE} is missing or not a HandManifest`] }
-  const sha = shaErrors(hand.manifestSha256, text)
+  const { index } = batchInfo(hand)
+  const file = batchManifestFile(index)
+  if (text === null || manifest?.kind !== 'HandManifest' || !Array.isArray(manifest.requests)) return { ok: false, errors: [`${file} is missing or not a HandManifest`] }
+  const sha = shaErrors(hand.manifestSha256, text, file)
   if (sha.length > 0) return { ok: false, errors: sha }
   const selected = hand.selection?.selected ?? []
-  const read = manifest.requests.map(requestOf(selected))
-  const unrequested = selected.filter((s) => !manifest.requests.some((r) => r?.caseId === s.caseId)).map((s) => `selected check ${s.caseId} has no request`)
+  const inBatch = new Set(batchCaseIds(hand))
+  const read = manifest.requests.map(requestOf(selected, inBatch, index))
+  const unrequested = [...inBatch].filter((id) => !manifest.requests.some((r) => r?.caseId === id)).map((id) => `selected check ${id} has no request`)
   const errors = [...read.filter((r) => r.error).map((r) => r.error), ...unrequested]
   if (errors.length > 0) return { ok: false, errors }
-  const warnings = typeof hand.manifestSha256 === 'string' ? [] : [`${HAND_MANIFEST_FILE} not verified: the run predates the recorded sha256`]
+  const warnings = typeof hand.manifestSha256 === 'string' ? [] : [`${file} not verified: the run predates the recorded sha256`]
   return { ok: true, requests: read.map((r) => r.request), warnings }
 }

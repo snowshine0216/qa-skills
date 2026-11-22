@@ -1,0 +1,392 @@
+import * as reportConstants from '../../../../constants/report.js';
+import logoutFromCurrentBrowser from '../../../../api/logoutFromCurrentBrowser.js';
+import setWindowSize from '../../../../config/setWindowSize.js';
+import { browserWindow } from '../../../../constants/index.js';
+import { appUser, mstrUser, getRemoveObjectsCustomAppBody } from '../../../../constants/customApp/info.js';
+import createCustomApp from '../../../../api/customApp/createCustomApp.js';
+import { deleteCustomAppList } from '../../../../api/customApp/deleteCustomApp.js';
+import { createOwnedObjectRestClient } from '../../../../api/objectManagement/ownedObjectRest.js';
+import { copyFolder, dependentsReport, noDepsReport } from './objects.js';
+
+// BCIN-6386: in a report-mode application (dropZoneRemoveFromReportByDefault = true) the chip "x" and
+// "Remove All" remove objects from the report itself: dropzones, grid and Report Objects, with Undo/Redo disabled.
+describe('BCIN-6386 Report editor Remove objects - report mode', () => {
+    const { loginPage, libraryPage, dossierPage, reportPage, reportTOC, reportToolbar, reportMenubar } =
+        browsers.pageObj1;
+    const { reportEditorPanel, reportDatasetPanel, reportGridView } = browsers.pageObj1;
+    const project = reportConstants.tutorialProject;
+    const REPORT_TYPE = 3;
+    const METRICS = ['Revenue', 'Cost', 'DM_Margin', 'DM_RevShare'];
+    let objectRest;
+    let reportModeAppId;
+    let ownedReports = [];
+
+    const messageOf = (error) => (error instanceof Error ? error.message : String(error));
+    const attempt = async (label, action) => {
+        try {
+            await action();
+            return [];
+        } catch (error) {
+            return [new Error(`${label}: ${messageOf(error)}`)];
+        }
+    };
+
+    // Per-case Save As copy of a read-only source, created by REST in the bound copy folder and tracked for cleanup.
+    const copyOf = async (source, caseSuffix) => {
+        const name = `${source.name}_${caseSuffix}_${Date.now()}`;
+        const copy = await objectRest.copyObject({
+            id: source.id,
+            numericType: REPORT_TYPE,
+            name,
+            folderId: copyFolder.id,
+        });
+        const owned = { id: copy.id, name };
+        ownedReports = [...ownedReports, owned];
+        return owned;
+    };
+
+    // Report-mode start: open the copy in consumption under the report-mode app, click Edit, resume.
+    const editInReportMode = async (copy) => {
+        await libraryPage.openDossierById({
+            projectId: project.id,
+            dossierId: copy.id,
+            applicationId: reportModeAppId,
+        });
+        await reportPage.enterSeamless({ dossierPage });
+        await reportTOC.switchToEditorPanel();
+        await reportToolbar.switchToDesignMode();
+    };
+
+    const saveAndReopen = async (copy) => {
+        await reportMenubar.clickSubMenuItem('File', 'Save');
+        await reportPage.closeReportAuthoringWithoutSave();
+        await editInReportMode(copy);
+    };
+
+    // Empty templates cannot execute in consumption; the edit URL ignores the app context (BCIN-10864),
+    // which does not matter for checking persisted contents.
+    const saveAndReopenEmpty = async (copy) => {
+        await reportMenubar.clickSubMenuItem('File', 'Save');
+        await reportPage.closeReportAuthoringWithoutSave();
+        await libraryPage.editDossierByUrl({
+            projectId: project.id,
+            dossierId: copy.id,
+            applicationId: reportModeAppId,
+        });
+        await reportTOC.switchToEditorPanel();
+        await reportToolbar.switchToDesignMode();
+    };
+
+    const removeChip = (dropZone, objectType, name) =>
+        reportEditorPanel.removeObjectInDropzone(dropZone, objectType, name);
+    const inReportObjects = (name) => reportDatasetPanel.isObjectInReportTabDisplayed(name);
+
+    const readEditorState = async () => ({
+        pageBy: await reportEditorPanel.getPageByObjects(),
+        rows: await reportEditorPanel.getRowsObjects(),
+        columns: await reportEditorPanel.getColumnsObjects(),
+        metrics: await reportEditorPanel.getMetricsObjects(),
+        reportObjects: [...(await reportDatasetPanel.getAllElementsInReportPane())].sort(),
+    });
+    const EMPTY_STATE = { pageBy: [], rows: [], columns: [], metrics: [], reportObjects: [] };
+
+    // The editor re-renders Report Objects (and, after Remove All, the dropzones) a moment after an action
+    // returns. Re-read until isDone or the timeout and return the last value, so a failing assertion shows
+    // the real state. The poll loop lives in ReportEditorPanel.readWhenSettled.
+    const settle = (read, isDone, options) => reportEditorPanel.readWhenSettled(read, isDone, options);
+    const sameAs = (expected) => (actual) => JSON.stringify(actual) === JSON.stringify(expected);
+    const settleEditorState = (expected) => settle(readEditorState, sameAs(expected));
+
+    // Every chip name across the four dropzones (the by-name chip lookup matches any chip on this build).
+    const dropzoneNames = async () => [
+        ...(await reportEditorPanel.getPageByObjects()),
+        ...(await reportEditorPanel.getRowsObjects()),
+        ...(await reportEditorPanel.getColumnsObjects()),
+        ...(await reportEditorPanel.getMetricsObjects()),
+    ];
+
+    const expectLeftReport = async (name, step) => {
+        const state = await settle(
+            async () => ({ chip: (await dropzoneNames()).includes(name), listed: await inReportObjects(name) }),
+            (read) => read?.chip === false && read?.listed === false
+        );
+        await since(`${step}: ${name} chip should be gone, instead displayed is #{actual}`)
+            .expect(state?.chip)
+            .toBe(false);
+        await since(`${step}: ${name} should leave Report Objects, instead listed is #{actual}`)
+            .expect(state?.listed)
+            .toBe(false);
+    };
+
+    beforeAll(async () => {
+        objectRest = createOwnedObjectRestClient({
+            baseUrl: browser.options.baseUrl,
+            credentials: appUser.credentials,
+            projectId: project.id,
+        });
+        reportModeAppId = await createCustomApp({
+            credentials: mstrUser.credentials,
+            customAppInfo: getRemoveObjectsCustomAppBody({
+                name: 'auto_BCIN6386_reportMode',
+                dropZoneRemoveFromReportByDefault: true,
+            }),
+        });
+        await loginPage.login(appUser.credentials);
+        await setWindowSize(browserWindow);
+    });
+
+    beforeEach(async () => {
+        ownedReports = [];
+        await libraryPage.resetToCleanLibraryHome();
+    });
+
+    afterEach(async () => {
+        // @cleanup BCIN-6386_07-cleanup-0 BCIN-6386_08-cleanup-0 BCIN-6386_10-cleanup-0 BCIN-6386_21-cleanup-0: close any open editor without saving, even when an assertion fails
+        const closeErrors = await attempt('close editor', async () => {
+            if ((await libraryPage.currentURL()).includes('/edit')) await reportPage.closeReportAuthoringWithoutSave();
+        });
+        const homeErrors = await attempt('reset Library home', () => libraryPage.resetToCleanLibraryHome());
+        // @cleanup BCIN-6386_07-cleanup-1 BCIN-6386_08-cleanup-1 BCIN-6386_10-cleanup-1 BCIN-6386_21-cleanup-1: delete every per-case copy in the copy folder
+        let deleteErrors = [];
+        for (const report of ownedReports) {
+            const failed = await attempt(`delete copy ${report.name}`, () =>
+                objectRest.deleteObject({ id: report.id, numericType: REPORT_TYPE })
+            );
+            deleteErrors = [...deleteErrors, ...failed];
+        }
+        ownedReports = [];
+        const errors = [...closeErrors, ...homeErrors, ...deleteErrors];
+        if (errors.length) throw new AggregateError(errors, 'BCIN-6386 report-mode cleanup failed');
+    });
+
+    afterAll(async () => {
+        // @cleanup BCIN-6386_07-cleanup-2 BCIN-6386_08-cleanup-2 BCIN-6386_10-cleanup-2 BCIN-6386_21-cleanup-2: delete the REST-created custom application
+        await deleteCustomAppList({ credentials: mstrUser.credentials, customAppIdList: [reportModeAppId] });
+        await logoutFromCurrentBrowser();
+    });
+
+    it('[BCIN-6386_07] "x" removes an attribute, a metric and a derived metric from the report, matching Report Objects > Remove from Report', async () => {
+        const noDeps = await copyOf(noDepsReport, 'TC07');
+        const derived = await copyOf(dependentsReport, 'TC07dm');
+        const noDepsCm = await copyOf(noDepsReport, 'TC07cm');
+        const derivedCm = await copyOf(dependentsReport, 'TC07dmcm');
+        await editInReportMode(noDeps);
+
+        // @action BCIN-6386_07-step-0
+        await removeChip('PageBy', 'attribute', 'Year');
+        // @expected BCIN-6386_07-step-0
+        await expectLeftReport('Year', 'TC07 step 1');
+
+        // @action BCIN-6386_07-step-1
+        await removeChip('Rows', 'attribute', 'Region');
+        // @expected BCIN-6386_07-step-1
+        await expectLeftReport('Region', 'TC07 step 2');
+
+        // @action BCIN-6386_07-step-2
+        await reportEditorPanel.dndObjectBetweenDropzones('Category', 'attribute', 'Rows', 'Columns');
+        await removeChip('Columns', 'attribute', 'Category');
+        // @expected BCIN-6386_07-step-2
+        await expectLeftReport('Category', 'TC07 step 3');
+
+        // @action BCIN-6386_07-step-3
+        await removeChip('Metrics', 'metric', 'Cost');
+        // @expected BCIN-6386_07-step-3
+        await expectLeftReport('Cost', 'TC07 step 4');
+        await since('TC07 step 4: Revenue and Profit should remain, instead Metrics are #{actual}')
+            .expect(await reportEditorPanel.getMetricsObjects())
+            .toEqual(['Revenue', 'Profit']);
+        const chipState = await readEditorState();
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_07-step-4
+        await editInReportMode(derived);
+        await removeChip('Metrics', 'metric', 'DM_Margin');
+        // @expected BCIN-6386_07-step-4
+        await expectLeftReport('DM_Margin', 'TC07 step 5');
+        const chipDerivedState = await readEditorState();
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_07-step-5
+        await editInReportMode(noDepsCm);
+        await reportDatasetPanel.removeItemInReportTab('Year');
+        await reportDatasetPanel.removeItemInReportTab('Region');
+        await reportEditorPanel.dndObjectBetweenDropzones('Category', 'attribute', 'Rows', 'Columns');
+        await reportDatasetPanel.removeItemInReportTab('Category');
+        await reportDatasetPanel.removeItemInReportTab('Cost');
+        const contextMenuState = await settleEditorState(chipState);
+        await reportPage.closeReportAuthoringWithoutSave();
+        await editInReportMode(derivedCm);
+        await reportDatasetPanel.removeItemInReportTab('DM_Margin');
+        const contextMenuDerivedState = await settleEditorState(chipDerivedState);
+        // @expected BCIN-6386_07-step-5
+        await since('TC07 step 6: Remove from Report should end in the same state as "x", instead #{actual}')
+            .expect(contextMenuState)
+            .toEqual(chipState);
+        await since('TC07 step 6: Remove from Report on DM_Margin should match "x", instead #{actual}')
+            .expect(contextMenuDerivedState)
+            .toEqual(chipDerivedState);
+    });
+
+    it('[BCIN-6386_08] "x" on Metric Names removes every metric from the report and the removal persists, on Columns and on Rows', async () => {
+        const onColumns = await copyOf(dependentsReport, 'TC08');
+        const onRows = await copyOf(dependentsReport, 'TC08b');
+        const listedMetrics = async () => {
+            const listed = await reportDatasetPanel.getAllElementsInReportPane();
+            return METRICS.filter((metric) => listed.includes(metric));
+        };
+        const readMetricsAndListed = async () => ({
+            metrics: await reportEditorPanel.getMetricsObjects(),
+            listed: await listedMetrics(),
+        });
+        const NO_METRICS = { metrics: [], listed: [] };
+        await editInReportMode(onColumns);
+
+        // @action BCIN-6386_08-step-0
+        await removeChip('Columns', 'metric_entity', 'Metric Names');
+        // @expected BCIN-6386_08-step-0 (no confirmation dialog: the removal completes with no interaction)
+        await since(
+            'TC08 step 1: every metric should leave the report, instead Metrics / Report Objects metrics are #{actual}'
+        )
+            .expect(await settle(readMetricsAndListed, sameAs(NO_METRICS)))
+            .toEqual({ metrics: [], listed: [] });
+        const columnsAfterRemoval = await settle(
+            () => reportEditorPanel.getColumnsObjects(),
+            (columns) => Array.isArray(columns) && !columns.includes('Metric Names')
+        );
+        await since('TC08 step 1: Metric Names should disappear, instead Columns are #{actual}')
+            .expect(columnsAfterRemoval)
+            .not.toContain('Metric Names');
+        await since('TC08 step 1: attributes should remain, instead Rows are #{actual}')
+            .expect(await reportEditorPanel.getRowsObjects())
+            .toEqual(['Region', 'Category']);
+
+        // @action BCIN-6386_08-step-1
+        await saveAndReopen(onColumns);
+        // @expected BCIN-6386_08-step-1
+        await since('TC08 step 2: Report Objects should list no metrics after reopen, instead #{actual}')
+            .expect(await settle(listedMetrics, sameAs([])))
+            .toEqual([]);
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_08-step-2
+        await editInReportMode(onRows);
+        await reportEditorPanel.dndObjectBetweenDropzones('Metric Names', 'metric_entity', 'Columns', 'Rows');
+        await removeChip('Rows', 'metric_entity', 'Metric Names');
+        await saveAndReopen(onRows);
+        // @expected BCIN-6386_08-step-2
+        await since(
+            'TC08 step 3: Metric Names on Rows should give the same result, instead Metrics / listed metrics are #{actual}'
+        )
+            .expect(await settle(readMetricsAndListed, sameAs(NO_METRICS)))
+            .toEqual({ metrics: [], listed: [] });
+    });
+
+    it('[BCIN-6386_10] "Remove All" empties every dropzone and Report Objects, persists, matches the context menu, and a refusal leaves nothing half-applied', async () => {
+        const noDeps = await copyOf(noDepsReport, 'TC10');
+        const noDepsCm = await copyOf(noDepsReport, 'TC10cm');
+        const viewFiltered = await copyOf(dependentsReport, 'TC10vf');
+        await editInReportMode(noDeps);
+
+        // @action BCIN-6386_10-step-0
+        await reportEditorPanel.removeAll();
+        // @expected BCIN-6386_10-step-0 (Page-by included: I-01 / BCIN-10866; no confirmation dialog)
+        await since(
+            'TC10 step 1: every dropzone (Page-by included, I-01 / BCIN-10866) and Report Objects should be empty, instead #{actual}'
+        )
+            .expect(await settleEditorState(EMPTY_STATE))
+            .toEqual(EMPTY_STATE);
+
+        // @action BCIN-6386_10-step-1
+        await saveAndReopenEmpty(noDeps);
+        // @expected BCIN-6386_10-step-1
+        await since('TC10 step 2: the report should still be empty after reopen, instead #{actual}')
+            .expect(await settleEditorState(EMPTY_STATE))
+            .toEqual(EMPTY_STATE);
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_10-step-2
+        await editInReportMode(noDepsCm);
+        for (const name of await reportDatasetPanel.getAllElementsInReportPane()) {
+            await reportDatasetPanel.removeItemInReportTab(name);
+        }
+        // @expected BCIN-6386_10-step-2
+        await since('TC10 step 3: Remove from Report on every object should match Remove All, instead #{actual}')
+            .expect(await settleEditorState(EMPTY_STATE))
+            .toEqual(EMPTY_STATE);
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_10-step-3
+        await editInReportMode(viewFiltered);
+        const saved = await readEditorState();
+        const undoBefore = await reportToolbar.isUndoEnabled(true);
+        await reportEditorPanel.removeAll();
+        await reportPage.waitForReportErrorDialog();
+        await reportPage.dismissReportErrorDialog();
+        // @expected BCIN-6386_10-step-3 (I-02 / BCIN-10867)
+        await since(
+            'TC10 step 4: a refused Remove All should leave chips and Report Objects as saved (I-02 / BCIN-10867), instead #{actual}'
+        )
+            .expect(await readEditorState())
+            .toEqual(saved);
+        await since('TC10 step 4: Undo should be unchanged by a refused Remove All, instead enabled is #{actual}')
+            .expect(await reportToolbar.isUndoEnabled(true))
+            .toBe(undoBefore);
+    });
+
+    it('[BCIN-6386_21] Save after an "x" removal persists it with no unsaved-changes prompt; Discard restores the saved report', async () => {
+        const saveCopy = await copyOf(dependentsReport, 'TC21');
+        const discardCopy = await copyOf(dependentsReport, 'TC21b');
+        await editInReportMode(saveCopy);
+
+        // @action BCIN-6386_21-step-0
+        await removeChip('Rows', 'attribute', 'Region');
+        await reportMenubar.clickSubMenuItem('File', 'Save');
+        // @expected BCIN-6386_21-step-0 (this build shows no User Comments dialog, r2)
+        await since('TC21 step 1: Save should complete with no error dialog, instead error shown is #{actual}')
+            .expect(await reportPage.isReportErrorPopupPresent())
+            .toBe(false);
+        await since('TC21 step 1: Region should stay removed after Save, instead Rows are #{actual}')
+            .expect(await reportEditorPanel.getRowsObjects())
+            .not.toContain('Region');
+
+        // @action BCIN-6386_21-step-1
+        await reportPage.closeReportAuthoring();
+        const promptShown = await reportPage.isUnsavedChangesPromptDisplayed();
+        await reportPage.confirmCloseWithoutSaving();
+        // @expected BCIN-6386_21-step-1
+        await since('TC21 step 2: closing after Save should show no unsaved-changes prompt, instead shown is #{actual}')
+            .expect(promptShown)
+            .toBe(false);
+
+        // @action BCIN-6386_21-step-2
+        await editInReportMode(saveCopy);
+        // @expected BCIN-6386_21-step-2
+        await since('TC21 step 3: Region should be absent from Rows after reopen, instead #{actual}')
+            .expect(await reportEditorPanel.getRowsObjects())
+            .not.toContain('Region');
+        await since(
+            'TC21 step 3: Region should be absent from Report Objects after reopen, instead listed is #{actual}'
+        )
+            .expect(await inReportObjects('Region'))
+            .toBe(false);
+        await since('TC21 step 3: the grid should have no Region column, instead the first header cell is #{actual}')
+            .expect(await reportGridView.getGridCellTextByPos(0, 0))
+            .not.toBe('Region');
+        await reportPage.closeReportAuthoringWithoutSave();
+
+        // @action BCIN-6386_21-step-3
+        await editInReportMode(discardCopy);
+        await removeChip('Rows', 'attribute', 'Region');
+        await reportPage.closeReportAuthoringWithoutSave();
+        await editInReportMode(discardCopy);
+        // @expected BCIN-6386_21-step-3
+        await since(
+            "TC21 step 4: after Don't Save, Region should be back on Rows and in Report Objects, instead #{actual}"
+        )
+            .expect({
+                inRows: (await reportEditorPanel.getRowsObjects()).includes('Region'),
+                listed: await inReportObjects('Region'),
+            })
+            .toEqual({ inRows: true, listed: true });
+    });
+});

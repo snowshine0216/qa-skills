@@ -68,9 +68,10 @@ const fromConfigCall = ({ program }, { call, shape, scope }, open) => {
   return { project: { name: project, guid: project }, object: { guid, name: unresolved(guid.value ? `custom app ${given.expr}: the script names no object name` : guid.unresolved) }, open }
 }
 
-// `open` records where the call is: `via` the local function the site called, `hook` the before hook.
-const openOf = ({ call, shape, via, hook }) => ({
-  method: propName(call.callee), line: call.loc.start.line, shape, call, ...(via ? { via } : {}), ...(hook ? { hook } : {}),
+// `open` records where the call is: `via` the local function the site called, `hook` the before hook,
+// and the scope its arguments evaluate in (copySetup.mjs follows them to a runtime copy).
+const openOf = ({ call, shape, scope, via, hook }) => ({
+  method: propName(call.callee), line: call.loc.start.line, shape, call, scope, ...(via ? { via } : {}), ...(hook ? { hook } : {}),
 })
 
 const fromCall = (ctx, helper) => {
@@ -165,7 +166,7 @@ const fromReference = (ctx) => {
   return { object: { guid: objectReason, name: objectReason }, project: { guid: projectReason, name: projectReason } }
 }
 
-/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call, via?, hook? } | null }} */
+/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call, scope, via?, hook? } | null }} */
 export const resolveObjects = (ctx) => {
   if (ctx.reason) return all(ctx.reason)
   const helper = openHelper(ctx)

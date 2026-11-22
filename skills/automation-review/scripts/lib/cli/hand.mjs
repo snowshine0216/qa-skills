@@ -12,6 +12,7 @@ import { dirname, join, resolve } from 'node:path'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
+import { batchInfo, batchManifestFile } from '../hand/batch.mjs'
 import { handRootRefusal } from '../hand/handRoot.mjs'
 import { resumeHand } from '../hand/resume.mjs'
 import { startHand } from '../hand/start.mjs'
@@ -22,8 +23,9 @@ import { openRun } from './approve.mjs'
 
 const where = (command, runDir, run) => ({ command, runDir, runId: run.runId, state: run.state })
 
+// The manifest of the batch awaiting outputs (batch.mjs; hand/manifest.json for batch 1).
 const HAND_REFUSED = Object.freeze({
-  'awaiting-hand': (runDir) => ({ error: 'HAND_PENDING', message: `a hand check is waiting: dispatch ${join(runDir, 'hand', 'manifest.json')} (one request at a time), then run hand-resume` }),
+  'awaiting-hand': (runDir, run) => ({ error: 'HAND_PENDING', message: `a hand check is waiting: dispatch ${join(runDir, batchManifestFile(batchInfo(run.hand ?? {}).index))} (one request at a time), then run hand-resume` }),
   'hand-done': () => ({ error: 'HAND_PENDING', message: 'the hand check is recorded but not re-rendered: run hand-resume' }),
 })
 
@@ -33,7 +35,7 @@ const isUndispatched = (run) => run.state === 'awaiting-hand' && run.hand?.manif
 const refusal = (command, runDir, run) => {
   if (command === 'hand') {
     if (run.state === 'handed-off' || isUndispatched(run)) return null
-    const known = HAND_REFUSED[run.state]?.(runDir)
+    const known = HAND_REFUSED[run.state]?.(runDir, run)
     return { exitCode: 1, ...(known ?? { error: 'NOT_HANDED_OFF', message: `run is at ${run.state}; hand needs a handed-off run (run resume first; a re-rendered run was hand-checked already)` }) }
   }
   if (run.state === 'awaiting-hand' || run.state === 'hand-done') return null

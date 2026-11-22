@@ -16,7 +16,7 @@ instead of piling up unchecked (72% were unchecked under the Grok bots, 2026-11-
 From the ready qa-test packets of this run, plus open POSSIBLE PROD calls from earlier runs with no
 hand verdict: one check per cluster (the representative TC), ordered new failures first, then oldest
 open call, capped at `profile.handCheck.maxCases`. The rest are listed as deferred, with the reason
-`cap`.
+`cap`. (Superseded: every runnable check is done, in batches; see "Clarified (2026-11-22): batches, not a cap".)
 
 Packets with an UNRESOLVED account are not run. They get `BLOCKED (unresolved account)` immediately.
 An UNRESOLVED open URL (or an object GUID a step lacks) is dispatched with a warning (owner decision B
@@ -329,6 +329,61 @@ resolver the new shape (data or code), never by letting the agent guess. "Never 
   the body (`….icons.push(x)`, refused now; it slipped through the earlier check), passing it to another call, an
   assignment inside a condition, loop or function, after the create call, or of a runtime value.
 
+### Clarified (2026-11-22): runtime REST copies
+
+Owner request (2026-11-22, verbatim): "can we mitigate the limitation so that the check can always be done? rather to
+be deferred? except the one that accound doesn't know". Evidence: `afternoon:2026-11-21-2` HAND-REPORT rows A and B,
+BCIN-6386_10 and BCIN-6386_32 `INCONCLUSIVE (unresolved openUrl)`: web-dossier's
+`ReportEditor_removeObjects_reportMode.spec.js` / `_appContext.spec.js` open per-case REST copies
+(`const noDeps = await copyOf(noDepsReport, 'TC10')`, `copyOf` calling `objectRest.copyObject(...)`) under a report-mode
+custom app whose body comes from `getRemoveObjectsCustomAppBody`, not `getCustomAppBody`.
+
+- **Resolver** (`resolve/copySetup.mjs`, `copyStep.mjs`): the open call is `openDossierById`, `editDossierByUrl` or
+  `editReportByUrl` (LibraryPage at the failing commit; the learned suffix is `''` or `/edit`) with `dossierId: <copy>.id`,
+  `<copy>` followed through locals and parameters to `const <copy> = await <helper>(<source>, '<suffix>')` in the it block.
+  `<helper>` is a local function whose body has exactly one `<client>.copyObject({ id: <source>.id, numericType, name,
+  folderId[, projectId] })`; `<client>` is `createOwnedObjectRestClient({ credentials, projectId })` (an import of
+  `api/objectManagement/ownedObjectRest.js`) declared or assigned in the it block or a before hook. Source id, folder,
+  numericType and projectId (the call's, else the client's) resolve through the constants evaluation; the name is a
+  string constant or a template of constants that may end with `${Date.now()}` (`name: { text, epochMs }`).
+- **Steps**, in this order: `custom-app.create` (`args: { as, body }`, `account: 'setup'`) for each app id variable the it
+  block uses, directly or in a local function it calls, that the script creates over REST; then `object.copy`
+  (`args: { as, sourceId, sourceName, numericType, projectId, folderId, name }`) for **every** copy the it block makes, in
+  source order (the later Actions open them too: BCIN-6386_10 opens three, BCIN-6386_32 two). The opened copy carries
+  `open: { app, projectId, suffix }` (`app` = the `as` of the app step its `applicationId` names, else null; projectId
+  from the open call). Cleanup: `object.delete` when the module calls `<client>.deleteObject`, then `custom-app.delete`
+  when it deletes the app. All or nothing: a copy, an app body or an account that does not resolve gives no steps (the
+  tool gap stays visible; never a guess).
+- **Accounts** (F1d style): each step names its account word. App steps are `setup` (setupAccount = the create call's
+  credentials). Copy steps are `case` when the client's credentials are the case's login user (BCIN-6386: `appUser`),
+  else `setup` when they match the app's account or there is no app (setupAccount = the client's credentials); a third
+  account gives no steps. hand-setup logs in per step: `case` always as the case account; otherwise as F1d.
+- **Body builders**: a custom-app body may be any exported function named `get…Body…` of a
+  `constants/customApp/*.js` module (`{ call: <fn>, module, args }`, literal arguments), evaluated in the body sandbox.
+  The name pattern is checked by the resolver and again by hand-setup (`body.mjs`); the child calls only the module's
+  own exported function of that name.
+- **Recipes** (closed registry, `lib/hand/setup/recipes/`): `object.copy` = `POST api/objects/<sourceId>/copy?type=<n>`
+  with `{ name, folderId }` under `X-MSTR-ProjectID` (ownedObjectRest.js at the failing commit; 200/201 with the copy id),
+  recording `{ id, type, projectId }` in `hand/secrets/<slug>.ids.json`; `object.delete` = `DELETE api/objects/<id>?type=<n>`
+  under that project, only for the copies that file records (the step names no id). Ids that are not GUIDs and types that
+  are not positive integers are refused unsent.
+- **hand-setup with several steps**: every step of the phase runs in order; all recipes are checked against the registry
+  before any request. Setup stops at the first failing step (`setup failed: <status>`, what it made stays recorded for
+  `--cleanup`); cleanup runs every step. One `setup.log.json` entry per step. stdout, once after all steps: `{ id, openUrl }`
+  for a lone custom app (unchanged); with named steps `{ id, openUrl, objects: { <as>: { id, name? } } }`, `id` the opened
+  object's, `openUrl` composed like LibraryPage: `app/config/<appId>/<projectId>/<copyId><suffix>` with an app, else
+  `app/<projectId>/<copyId><suffix>` (`lib/hand/setup/openUrl.mjs`); `--cleanup` prints the total `{ deleted }`.
+- **The hand task** (`manifest.mjs`), when setup steps carry script names: it explains the `objects` block (each script
+  variable the setup made → `{ id, name? }`, listed as the custom app and the REST copies), tells the agent to use those
+  ids and names wherever a later step or Action uses the variable, and says the Actions that make them (`copyOf(...)`,
+  `createCustomApp(...)`) are already done by hand-setup and must not be repeated or re-created; cleanup stays
+  `hand-setup.sh … --cleanup`. A lone custom app keeps the earlier wording. A judge marker naming a step's variable
+  (`need copyB.id`, `need reportModeAppId`) is met by that step (`unresolved.mjs` `metBySetup`, `by: { kind, name }`) and
+  the task names it: "names the REST copy copyB the setup makes … objects.copyB.id and objects.copyB.name" or "names the
+  custom app reportModeAppId … objects.reportModeAppId.id"; an unnamed custom-app marker keeps the openUrl wording.
+- Security audit H1 holds: the pinned setup.json, the closed registry, cleanup of recorded ids only, nothing secret
+  printed or logged (ids, the open URL and the script's copy names only).
+
 ### Clarified in F1e (2026-11-21): carried open calls are re-resolved
 
 An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but
@@ -482,6 +537,48 @@ A rerun of the 6 pilot cases (rows A–F) ends PASS / FAIL with the evidence abo
   is refused with exit 1, nothing typed, the message naming the ref only. Then `--raw fill <ref> <password>` (raw: no
   generated code echoing the value) and, only when the fill printed no error text and exited 0, `--raw press Enter`. The
   field is never read back. Output is redacted for the password as written and in its JSON- and JS-escaped forms.
+
+## Clarified (2026-11-22): batches, not a cap
+
+Owner request (2026-11-22, verbatim): "can we mitigate the limitation so that the check can always be done? rather to be
+deferred? except the one that accound doesn't know"
+
+Evidence: afternoon:2026-11-21-2. Four open calls ended `Deferred (cap)` at `handCheck.maxCases` 6. Plan:
+`tasks/plan-hand-no-defer.md` Slice 1.
+
+- **Selection:** every runnable check is selected, in the same order (this run's checks by caseId, then the oldest open
+  call). Nothing is deferred for a cap. An unresolved account is still `BLOCKED (unresolved account)` at once (the
+  intended exception).
+- **Batch size:** `handCheck.maxCases` is the batch size. The key is kept, and `handCheck.batchSize` is accepted as an
+  alias (equal to `maxCases` when both are set). "Ask first" above 10 now applies to the batch size.
+- **`hand`:** writes `hand/secrets/<slug>.json` and any `hand/<slug>/setup.json` for every selected check up front, so
+  the H1 pins are written from the same content as before. It writes one manifest per batch, all at once from the same
+  selection and date: batch 1 is `hand/manifest.json`, batch n is `hand/manifest-batch-<n>.json`. Each manifest carries
+  `batch: { index, of }`. run.json `hand` keeps `batchSize` (instead of `maxCases`), `batches: [{ manifest,
+  manifestSha256, caseIds }]`, `batch` (1-based, the batch awaiting outputs), and that batch's `manifest` and
+  `manifestSha256`. It prints batch 1 (`SPAWN_MANIFEST:` + `RESUME:`). The JSON line's `selection` is
+  `{ selected, blocked, batches }`, and the body carries `batch: { index, of }`.
+- **`hand-resume`:** reads the manifest of the batch awaiting outputs. It checks that manifest's recorded sha and accepts
+  only that batch's checks (`request … is not in hand batch <n>`). The one automatic re-dispatch runs per batch: batch
+  1's retry manifest is `hand/manifest-retry.json`, batch n's is `hand/manifest-batch-<n>-retry.json`. When a batch is
+  recorded and batches remain (with or without `--finalize`), it writes that batch's final `hand/<slug>.json` records and keeps the results in run.json
+  `hand.recorded`. run.json moves to the next batch, `hand/secrets` is kept, and the state stays `awaiting-hand`. It
+  prints the next manifest with `SPAWN_MANIFEST:` + `RESUME:` again. After the last batch it finishes as before
+  (HAND-REPORT, outcomes, `hand-done`, `re-rendered`) with every batch's results. `hand.recorded` is folded into
+  `hand.results`.
+- **`--finalize`** (coordinator follow-up, same day; the owner wants every runnable check done): turns a missing output
+  of the current batch into `INCONCLUSIVE (no output)` (after the one re-dispatch, as before) and closes only that batch.
+  If batches remain, hand-resume advances and prints the next batch like a plain resume. There is no deferral path:
+  HAND-REPORT has no `Deferred (…)` line, and the selection and run.json hold no `deferred` list. Only an unresolved
+  account leaves a call unchecked (`BLOCKED (unresolved account)`). A run recorded before batches (no `batches` in
+  run.json) is one batch; any `deferred` entries it holds are no longer listed.
+- **Session B** (`scheduled/prompts/session-b.md`): dispatches each printed manifest and runs its `RESUME:` until the
+  state is `re-rendered`. A session timeout leaves the run `awaiting-hand`, with the recorded batches kept.
+- **History:** every hand spawn manifest (`manifest.json`, `manifest-retry.json`, `manifest-batch-<n>[-retry].json`) is
+  skipped as a hand result.
+- Done when: a run with 10 runnable checks and batch size 6 dispatches 6, then 4, and ends `re-rendered` with no
+  deferral. `--finalize` on batch 1 records its missing outputs as `INCONCLUSIVE (no output)` and then prints batch 2. Tests: `test/hand/batch.test.mjs` (pure) and
+  `test/hand/batchIo.test.mjs` (two batches over a real handed-off run).
 
 ## Testing strategy
 

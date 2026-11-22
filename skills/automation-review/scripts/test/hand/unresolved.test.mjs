@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { blockingField, metBySetup, startLine, unresolvedInputs, unresolvedWarnings } from '../../lib/hand/unresolved.mjs'
 import { prose } from '../handoff/fixtures.mjs'
-import { qaItem, setupItem, unresolvedAccount } from './fixtures.mjs'
+import { copySetupItem, qaItem, setupItem, unresolvedAccount } from './fixtures.mjs'
 
 const GUID = '0123456789ABCDEF0123456789ABCDEF'
 
@@ -89,5 +89,30 @@ describe('step markers met by the setup step', () => {
     const { kase, packet } = qaItem({ p: prose({ steps: STEPS('UNRESOLVED — need customAppId value') }) })
     expect(unresolvedInputs(kase, packet).map((u) => u.field)).toEqual(['step 1'])
     expect(metBySetup(kase, packet)).toEqual([])
+  })
+
+  it('says what met each marker: the custom app (with its script name when the step names it)', () => {
+    expect(metBySetup(...Object.values(withSetup('UNRESOLVED — need customAppId value')))[0].by).toEqual({ kind: 'custom app', name: null })
+  })
+})
+
+// Clarified 2026-11-22: a marker naming a variable an object.copy step produces (`need copyB.id`) is met by
+// that step; the app marker names the app step's variable.
+describe('step markers met by REST copy steps', () => {
+  const STEPS = (a, b) => ['Open x as {{login}}', `1. Edit the copy; ${a}`, `2. Edit from the app; ${b}`, '3. Expect total 42']
+  const item = (a, b) => copySetupItem({ p: prose({ steps: STEPS(a, b) }) })
+
+  it('copyB.id and reportModeAppId are met: the REST copy copyB and the custom app reportModeAppId', () => {
+    const { kase, packet } = item('UNRESOLVED — need copyB.id', 'UNRESOLVED — need reportModeAppId GUID')
+    expect(unresolvedInputs(kase, packet)).toEqual([])
+    expect(metBySetup(kase, packet).map((m) => [m.field, m.by])).toEqual([
+      ['step 1', { kind: 'REST copy', name: 'copyB' }],
+      ['step 2', { kind: 'custom app', name: 'reportModeAppId' }],
+    ])
+  })
+
+  it('a variable no copy step produces (or a name only containing one) still warns', () => {
+    const { kase, packet } = item('UNRESOLVED — need copyC.id', 'UNRESOLVED — need mycopyA.id')
+    expect(unresolvedInputs(kase, packet).map((u) => u.field)).toEqual(['step 1', 'step 2'])
   })
 })

@@ -6,7 +6,7 @@ import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { handSetupFile, setupPin, setupText } from '../../lib/hand/setupFile.mjs'
 import { CLEANUP_STEPS, PASSWORD, PROFILE, SETUP_STEPS, qaItem, setupItem } from './fixtures.mjs'
 
-const groupOf = (item) => selectHandChecks({ current: [item], earlier: [], maxCases: 6 }).selected[0]
+const groupOf = (item) => selectHandChecks({ current: [item], earlier: [] }).selected[0]
 const PROFILE_WITH_REPO = { ...PROFILE, network: { proxy: 'http://proxy.test:8888' }, testRepo: { path: '~/Documents/Repository/web-dossier', branch: 'm2021', specRoot: 'tests/wdio' } }
 
 describe('handSetupFile', () => {
