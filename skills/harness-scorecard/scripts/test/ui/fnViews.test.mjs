@@ -44,16 +44,6 @@ describe('function panels', () => {
     expect(html).toContain('4.1 h')
   })
 
-  // T23b: the Schedule panel sits right under the intro of the Automation review tab, and only there.
-  it('Automation review shows the Schedule panel once its rows load', () => {
-    const schedule = { readOnly: false, rows: [{ profile: 'afternoon', timeZone: 'Asia/Shanghai', settings: { enabled: true, days: ['mon'], at: '13:30' }, trigger: 'grok-bot', lastFire: null, scheduledShPresent: false, nextSlot: null, lastLines: [] }] }
-    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), schedule })
-    expect(html).toContain('<h2 id="h-schedule">Schedule</h2>')
-    expect(html.indexOf('h-schedule')).toBeLessThan(html.indexOf('automation-review triage'))
-    expect(functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines') })).not.toContain('h-schedule')
-    expect(functionPanel(fn('rtt-verify'), { schedule })).not.toContain('h-schedule')
-  })
-
   // T22: the automation-review skills sit in the cost table, and the run wall time in the turnaround list.
   it('Automation review lists the automation-review skills and their run wall time', () => {
     const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })

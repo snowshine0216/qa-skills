@@ -80,6 +80,8 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
 
   it('unknown API paths are 404 and the UI index is served at /', async () => {
     expect((await get('/api/nope')).status).toBe(404)
+    // Schedules left the dashboard (SPEC-verify-areview-cost D4): /api/schedule is an unknown route.
+    expect((await get('/api/schedule')).status).toBe(404)
     const index = await get('/')
     expect(index.status).toBe(200)
     expect(index.body).toContain('<title>QA Harness Scorecard</title>')

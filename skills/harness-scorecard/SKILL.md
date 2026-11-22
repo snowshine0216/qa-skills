@@ -19,7 +19,7 @@ the code must match it.
 bash skills/harness-scorecard/scripts/run.sh --self-test
 bash skills/harness-scorecard/scripts/run.sh collect [--root ~/Work/qa-runs] [--sources grok,fixjobs,skills,jira,github,usage,areview]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = session stamps + ~/.claude/projects usage, read-only; areview = automation-review runs under the primary output/, read-only)
 bash skills/harness-scorecard/scripts/run.sh serve [--port 8126]                       # loopback dashboard; Refresh runs collect
-bash skills/harness-scorecard/scripts/run.sh serve --public [--port 8126]              # LAN can read (prints lanUrls); Refresh, answers and Schedule saves only at 127.0.0.1 on this machine
+bash skills/harness-scorecard/scripts/run.sh serve --public [--port 8126]              # LAN can read (prints lanUrls); Refresh and answers only at 127.0.0.1 on this machine
 bash skills/harness-scorecard/scripts/run.sh schedule install|status|uninstall         # LaunchAgent: collect at 09:00 and 15:00 (local time)
 bash skills/harness-scorecard/scripts/run.sh status [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project K] [--view V] [--job J] [--model M]
 bash skills/harness-scorecard/scripts/run.sh status --metric <id> [--trace] [--breakdown project|view|job|model|week]
