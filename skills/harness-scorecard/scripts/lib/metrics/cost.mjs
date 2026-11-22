@@ -5,6 +5,7 @@ import { catalogEntry } from './catalog.mjs'
 import { COST_SKILLS, RECEIPTS_SINCE, costMetricId } from './costSkills.mjs'
 import { costPopulation, sessionTokens } from './costPopulation.mjs'
 import { buildResult, partialReasons, requiredError } from './result.mjs'
+import { skillSessionRows } from './skillSessions.mjs'
 
 const allRows = () => true
 
@@ -17,8 +18,9 @@ const successUnits = (base, skill, rows, ctx) => (skill.success === null ? []
 
 const NO_SUCCESS = Object.freeze({ state: 'unavailable', reason: 'NO_SUCCESS_METRIC', reasons: [] })
 
+// A session split into runs counts only this skill's runs and the parts wholly its own (skillSessions.mjs).
 const populationOf = (base, skill, rows, ctx) =>
-  costPopulation(successUnits(base, skill, rows, ctx), rows.filter((r) => r.lane === 'session-usage'), ctx.unitFilter ?? allRows, skill.runSkill)
+  costPopulation(successUnits(base, skill, rows, ctx), skillSessionRows(rows, skill.runSkill), ctx.unitFilter ?? allRows, skill.runSkill)
 
 const notesOf = (skill, pop) => ({
   successMetric: skill.success, receiptsSince: RECEIPTS_SINCE, beforeReceipts: pop.beforeReceipts, pendingRuns: pop.pendingRuns,
