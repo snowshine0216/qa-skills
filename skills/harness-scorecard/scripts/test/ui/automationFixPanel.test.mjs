@@ -44,7 +44,7 @@ describe('Automation fix tab (jsdom)', () => {
   it('the counts row reads attempted, PRs opened, merged and proposal only by origin, with the reason beside the proposal count', () => {
     const items = [...mount(functionPanel(fn)).querySelectorAll('.intro .fn-count')]
     const text = (el, sel) => el.querySelector(sel).textContent
-    expect(items.map((c) => text(c, 'dt'))).toEqual(['Fixes attempted', 'Draft / PRs opened', 'Merged', 'Proposal only'])
+    expect(items.map((c) => text(c, 'dt'))).toEqual(['TC fixes attempted', 'PRs opened (one PR can fix several TCs)', 'TC fixes merged', 'Proposal only'])
     expect(items.map((c) => text(c, 'dd'))).toEqual(['2', '1', '1', '1'])
     expect(text(items[0], '.fn-count-sub')).toBe('direct 1 · automation-review 1')
     expect(text(items[3], '.fn-count-sub')).toContain('J_01: needs a <product> decision')
