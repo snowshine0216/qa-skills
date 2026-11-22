@@ -7,6 +7,8 @@
 //   no plan                             exit 1 OUTPUTS_MISSING (dispatch first); with --finalize recorded failed
 //                                       ("session ended without a result (no fix output)")
 // After a recorded ending the publish copy is refreshed under the profile lock (runstate/publishPhase.mjs).
+// A run ending (finish or settle) stamps the end of the automation-review-fix window `fix` started (fix/stampsIo.mjs,
+// D5), also when it throws; a refusal or a noop is not stamped.
 // Output: status draft-pr (+ pr) | proposal-only | failed, with the reason. Exit 0 an ending is recorded · 1 usage,
 // refusal, OUTPUTS_MISSING or a chain that left no result · 2 environment (LOCK_HELD, PUBLISH_FAILED).
 import { dirname, join } from 'node:path'
@@ -17,11 +19,13 @@ import { readResult } from '../actions/resultsIo.mjs'
 import { finishFix, settleFix } from '../fix/chainIo.mjs'
 import { fixPlanPath } from '../fix/manifest.mjs'
 import { planSince, readFixSession } from '../fix/sessionIo.mjs'
+import { stampFixEndAfter } from '../fix/stampsIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { publishBody, publishRun } from '../runstate/publishPhase.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
+import { withWarnings } from '../runstate/stamps.mjs'
 import { sessionCaseError } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
 import { FIX_RESUME_USAGE, parseFixResumeArgs } from './fixArgs.mjs'
@@ -80,7 +84,8 @@ const resumeCase = async (d, opened, args) => {
   if (!planned && !args.finalize) {
     return refused('OUTPUTS_MISSING', `no work/fix_plan.json written since run.sh fix (${session.startedAt}): dispatch the manifest first, or close with --finalize`, { manifest: session.manifest })
   }
-  return runEnding(d, opened, caseId, { planned, since: session.startedAt })
+  const { value, warnings } = await stampFixEndAfter(d.stampIo, opened.dataRoot, caseId, () => runEnding(d, opened, caseId, { planned, since: session.startedAt }))
+  return withWarnings(value, warnings)
 }
 
 export const fixResumeCommand = async (argv, deps = {}) => {
