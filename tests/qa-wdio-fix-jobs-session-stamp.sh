@@ -61,12 +61,12 @@ ${good}"
   pass "${sub} stamps start+end; broken stamp keeps exit 3 and stdout"
 done
 
-# Read-only subcommands do not stamp.
+# help does not stamp; direct scan names no run dir (its JSON goes to stdout), so it stamps nothing.
 rm -rf "${RUN_DIR}/receipts"
 CLAUDE_CODE_SESSION_ID=test-session-1 bash "${RUN_SH}" --help >/dev/null 2>&1 || true
 CLAUDE_CODE_SESSION_ID=test-session-1 bash "${RUN_SH}" scan --worktree "${RUN_DIR}" --base HEAD >/dev/null 2>&1 || true
-[[ ! -e "${RUN_DIR}/receipts" ]] || fail "a read-only subcommand stamped"
-pass "help and scan do not stamp"
+[[ ! -e "${RUN_DIR}/receipts" ]] || fail "help or a run-dir-less scan stamped"
+pass "help, and scan without a run dir, do not stamp"
 
 # The helper with no node on PATH: returns 0 and prints nothing.
 out="$(PATH=/nonexistent CLAUDE_CODE_SESSION_ID=test-session-1 /bin/bash -c \

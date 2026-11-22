@@ -16,9 +16,9 @@ case "${1:-}" in
     shift
     # approved-draft (ADR 0055): `validate --mode approved-draft --case <caseId>`, everything derived from the case.
     if [[ " $* " == *" --mode approved-draft "* ]]; then
-      node "$SCRIPT_DIR/lib/approved/validateCommand.mjs" "$@"
+      qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" validate node "$SCRIPT_DIR/lib/approved/validateCommand.mjs" "$@"
     else
-      qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
+      qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" validate node "$SCRIPT_DIR/lib/validation/validateSpecs.mjs" "$@"
     fi
     ;;
   hook)
@@ -27,28 +27,28 @@ case "${1:-}" in
     ;;
   scan)
     shift
-    node "$SCRIPT_DIR/lib/scan/scanCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" scan node "$SCRIPT_DIR/lib/scan/scanCommand.mjs" "$@"
     ;;
   pr-body)
     shift
-    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" pr-body node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
   # approved-draft mode (ADR 0055): run by automation-review's scheduler only; each verb takes --mode approved-draft --case <caseId>.
   candidate)
     shift
-    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/candidateCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" candidate node "$SCRIPT_DIR/lib/approved/candidateCommand.mjs" "$@"
     ;;
   worktree)
     shift
-    node "$SCRIPT_DIR/lib/approved/worktreeCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" worktree node "$SCRIPT_DIR/lib/approved/worktreeCommand.mjs" "$@"
     ;;
   publish)
     shift
-    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/publishCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" publish node "$SCRIPT_DIR/lib/approved/publishCommand.mjs" "$@"
     ;;
   local-run)
     shift
-    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" node "$SCRIPT_DIR/lib/approved/localRunCommand.mjs" "$@"
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" local-run node "$SCRIPT_DIR/lib/approved/localRunCommand.mjs" "$@"
     ;;
   *)
     echo "Usage:
