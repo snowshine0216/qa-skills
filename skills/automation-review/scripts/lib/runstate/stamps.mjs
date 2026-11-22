@@ -4,6 +4,8 @@
 //   end              whenever a command leaves the run at `handed-off` (`run` or `resume`)
 //   hand stage       `hand` start, `hand-resume` start if new and end at `re-rendered`, under the
 //                    skill name automation-review-hand (the `skill` argument; T17/T18)
+//   file / fix       `file` around its Jira work (automation-review-file); the fix chain verbs under
+//                    automation-review-fix (stampAround / stampEndAfter; the end also follows a throw)
 // Every helper returns run warnings (strings), never throws: a stamp never fails a run.
 import { join } from 'node:path'
 import { SKILL } from '../io/stampIo.mjs'
@@ -31,6 +33,24 @@ export const stampStartIfNewSession = async (stampIo, runDir, skill = SKILL) => 
     return [`stamp start: ${error.message}`]
   }
   return stampStart(stampIo, runDir, skill)
+}
+
+/** End stamp after the work, also when it throws (rethrown); { value, warnings }. */
+export const stampEndAfter = async (stampIo, runDir, skill, work) => {
+  try {
+    const value = await work()
+    return { value, warnings: await stampEnd(stampIo, runDir, skill) }
+  } catch (error) {
+    await stampEnd(stampIo, runDir, skill)
+    throw error
+  }
+}
+
+/** Start stamp, the work, end stamp (also when the work throws); { value, warnings }. */
+export const stampAround = async (stampIo, runDir, skill, work) => {
+  const started = await stampStart(stampIo, runDir, skill)
+  const out = await stampEndAfter(stampIo, runDir, skill, work)
+  return { value: out.value, warnings: [...started, ...out.warnings] }
 }
 
 /** Add warnings to the saved run.json (a no-op without warnings or without a readable run.json). */

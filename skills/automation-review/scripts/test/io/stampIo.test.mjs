@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { HAND_SKILL, SKILL, STAMP_CLI, STAMP_TIMEOUT_MS, createStampIo, stampArgs } from '../../lib/io/stampIo.mjs'
+import { FILE_SKILL, FIX_SKILL, HAND_SKILL, SKILL, STAMP_CLI, STAMP_TIMEOUT_MS, createStampIo, stampArgs } from '../../lib/io/stampIo.mjs'
 
 let dir
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ar-stamp-')) })
@@ -21,9 +21,11 @@ const recorder = (result) => {
 }
 
 describe('stamp constants', () => {
-  it('names the run skill and the hand skill (T17 stamps automation-review-hand)', () => {
+  it('names the run, hand, file and fix skills (T17 hand; D5 file and fix)', () => {
     expect(SKILL).toBe('automation-review')
     expect(HAND_SKILL).toBe('automation-review-hand')
+    expect(FILE_SKILL).toBe('automation-review-file')
+    expect(FIX_SKILL).toBe('automation-review-fix')
     expect(STAMP_CLI).toMatch(/lib\/run-receipt\/stamp\.mjs$/)
   })
 })

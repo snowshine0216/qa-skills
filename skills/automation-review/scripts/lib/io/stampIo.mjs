@@ -14,6 +14,10 @@ import { runtimeOf, stampFileName } from '../../../../../lib/run-receipt/session
 export const SKILL = 'automation-review'
 /** The hand-check stage (SPEC-hand-check, T17) stamps under its own name. */
 export const HAND_SKILL = 'automation-review-hand'
+/** The file verb (SPEC-verify-areview-cost D5) stamps the run folder under its own name. */
+export const FILE_SKILL = 'automation-review-file'
+/** prepare-fix (start) and finish-fix / settle-fix (end) stamp the case's fix folder (D5). */
+export const FIX_SKILL = 'automation-review-fix'
 
 export const STAMP_CLI = join(dirname(fileURLToPath(import.meta.url)), '../../../../../lib/run-receipt/stamp.mjs')
 export const STAMP_TIMEOUT_MS = 10_000
