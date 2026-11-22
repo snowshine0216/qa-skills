@@ -26,6 +26,13 @@ test('T11-02 step 5 documents the timeout false positive and the forms the scann
   expect(step).toMatch(/untracked/i)
 })
 
+test('T11b the direct flow passes --run-dir to scan and records the opened PR with record-pr', () => {
+  expect(localGreen()).toMatch(/run\.sh scan --worktree [^\n]*--run-dir <run-dir>/)
+  const step = readFileSync(skillDoc, 'utf8').match(/## 7\. Pull request([\s\S]*?)## Approved-draft mode/)?.[1] ?? ''
+  expect(step.indexOf('gh pr create')).toBeGreaterThan(-1)
+  expect(step.indexOf('run.sh record-pr --run-dir <run-dir> --url')).toBeGreaterThan(step.indexOf('gh pr create'))
+})
+
 test('T11-02 step 5 names the accepted false positives and what the rules do not cover', () => {
   const step = localGreen()
   expect(step).toMatch(/JSDoc/)

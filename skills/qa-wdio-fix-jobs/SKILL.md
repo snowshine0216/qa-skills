@@ -187,7 +187,7 @@ is read-only and refuses uncommitted changes, untracked files that are not
 gitignored, and an empty patch:
 
 ```
-bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref> > <run-dir>/work/safety_scan.json
+bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <base-ref> --run-dir <run-dir> > <run-dir>/work/safety_scan.json
 ```
 
 Keep the latest scan in `work/safety_scan.json`; step 7 reads it. Show its `safetyScan` flags to the human next to the approved assertion table. The flags
@@ -238,12 +238,12 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <j
 ```
 
 Open the PR only from that file (`gh pr create --body-file <run-dir>/work/PR.md`) and never
-hand-edit the block. The body always carries one `ai-qa/v1` results block (format of the
-retired results-block parser, extended with optional fields): the TCs fixed (default: the
-plan's selected cases) and not fixed, job and build, the plan approval with
-`authorization_digest` and `human_plan_sha256`, the approved `assertion_changes` from
-`fix_plan.json`, and every safety-scan flag in the diff with whether an approved assertion
-change on that path names it. `harness-scorecard` joins the PR to its TCs and judges
+hand-edit the block. Then run `run.sh record-pr --run-dir <run-dir> --url <PR URL>` (writes `events/pr-link-*.json`).
+The body always carries one `ai-qa/v1` results block (format of the retired results-block
+parser, extended with optional fields): the TCs fixed (default: the plan's selected cases) and
+not fixed, job and build, the plan approval with `authorization_digest` and `human_plan_sha256`,
+the approved `assertion_changes` from `fix_plan.json`, and every safety-scan flag in the diff
+with whether an approved assertion change on that path names it. `harness-scorecard` joins the PR to its TCs and judges
 unapproved risky changes from it. A re-run replaces the block; a refused build (failed scan,
 malformed `ai-qa` fence, secret-shaped value) writes nothing. Re-scan and re-run `pr-body`
 after any new commit.
