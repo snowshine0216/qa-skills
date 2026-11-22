@@ -5,9 +5,9 @@
 // (settle's facts.usage summarises every session on the row and is not read here).
 import { currentSkill } from '../readers/usage/stamps.mjs'
 import { RECEIPTS_SINCE } from './costSkills.mjs'
+import { TOKEN_STATUSES, hasSessionUsd, isPricedSession } from './sessionSpend.mjs'
 
 const SPEND_CLASSES = ['single', 'shared-skill'] // §4.3: shared-cross-skill is never skill spend
-const TOKEN_STATUSES = ['reported', 'tokens-only']
 
 // A session's tokens: the four categories are disjoint (reader contract); any null = unknown.
 export const sessionTokens = (facts) => {
@@ -17,7 +17,7 @@ export const sessionTokens = (facts) => {
   return parts.every(Number.isFinite) ? parts.reduce((sum, n) => sum + n, 0) : null
 }
 
-const hasUsd = (s) => s.facts.status === 'reported' && Number.isFinite(s.facts.costUsd)
+const hasUsd = (s) => hasSessionUsd(s.facts)
 const hasTokens = (s) => TOKEN_STATUSES.includes(s.facts.status) && sessionTokens(s.facts) !== null
 const hasActive = (s) => Number.isFinite(s.facts.activeMs)
 const spends = (s) => SPEND_CLASSES.includes(s.facts.attribution.class)
@@ -93,6 +93,7 @@ const totalsOf = ({ sessions, incomplete, notReported }, amountOf) => {
   return {
     amount: sessions.reduce((sum, s) => sum + amountOf(s.row), 0), sessions, units,
     successes: units.filter((u) => u.hit === true).length, runs: new Set(sessions.flatMap((s) => runKeysOf(s.row))).size, incomplete, notReported,
+    priced: sessions.filter((s) => isPricedSession(s.row.facts)).length,
   }
 }
 

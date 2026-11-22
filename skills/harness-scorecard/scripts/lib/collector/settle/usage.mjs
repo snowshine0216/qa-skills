@@ -6,10 +6,8 @@
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
 import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
+import { TOKEN_STATUSES, hasSessionUsd } from '../../metrics/sessionSpend.mjs'
 import { currentSkill } from '../../readers/usage/stamps.mjs'
-
-const COVERED = 'reported'
-const TOKEN_STATUSES = ['reported', 'tokens-only']
 
 const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
 
@@ -110,7 +108,7 @@ const attributeSessions = (sessions, runRows, rows, byId = new Map(rows.map((r) 
 const paysOnlyFor = (session, rowId) => session.facts.attribution.class === 'single' && session.facts.attribution.rowIds.length === 1 && session.facts.attribution.rowIds[0] === rowId
 
 const usageOf = (rowId, sessions) => {
-  const covered = sessions.every((s) => s.facts.status === COVERED && s.facts.attribution.class !== 'shared-cross-skill')
+  const covered = sessions.every((s) => hasSessionUsd(s.facts) && s.facts.attribution.class !== 'shared-cross-skill')
   const allSingle = sessions.every((s) => paysOnlyFor(s, rowId))
   return {
     sessions: sessions.map((s) => s.id).sort(),

@@ -1,9 +1,10 @@
 // The sessions behind a function's Spend and AI active time (SPEC-unit-details §2.4). Pure: the
 // same members as cost.total:<function> (metrics/totals.mjs), each with its stamped runs, the Jira
-// keys its run folders name, its model, reported cost and active time, or why one is missing, in
+// keys its run folders name, its model, cost (reported, or priced per D1: costSource) and active time, or why one is missing, in
 // words. Sessions shared with another function are listed apart: no function counts them.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { runSkillsOf } from '../metrics/functions.mjs'
+import { hasSessionUsd } from '../metrics/sessionSpend.mjs'
 import { membership, sessionsInSpan } from '../metrics/totals.mjs'
 
 const NOT_YET = 'no cost record yet: Claude Code writes it when the session ends; the next collect after that reads it'
@@ -31,12 +32,12 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const view = (s) => {
   const f = s.facts
   const runs = (f.runs ?? []).map((r) => r.runDir).filter(Boolean)
-  const costUsd = f.status === 'reported' ? num(f.costUsd) : null
+  const costUsd = hasSessionUsd(f) ? num(f.costUsd) : null
   const activeMs = num(f.activeMs)
   return {
     rowId: s.id, runtime: f.runtime ?? null, sessionId: f.sessionId ?? null, startedAt: f.firstStartedAt ?? null, endedAt: f.lastEndedAt ?? null,
     skills: [...new Set((f.runs ?? []).map((r) => r.skill).filter(Boolean))].sort(), runs, keys: keysOf(runs),
-    model: f.primaryModel ?? null, costUsd, activeMs,
+    model: f.primaryModel ?? null, costUsd, costSource: costUsd === null ? null : f.costSource ?? 'reported', activeMs,
     costNote: costUsd === null ? skipWords(f.costSkipReason ?? 'NO_USAGE', f.runtime) : null,
     timeNote: activeMs === null ? skipWords(f.timeSkipReason ?? f.costSkipReason ?? 'NO_USAGE', f.runtime) : null,
   }

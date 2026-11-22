@@ -67,7 +67,7 @@ const ratioMetric = (base, skill, metric) => (rows, ctx) => {
     [measure.field]: shown ? totals.amount : null, successes: shown ? totals.successes : null, runs: shown ? totals.runs : null,
     sessions: shown ? totals.sessions.length : null, settled: coverageOf(measure, pop).n,
     coverage: coverageOf(measure, pop).n ? coverageOf(measure, pop).k / coverageOf(measure, pop).n : null,
-    notes: { ...notesOf(skill, pop), sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
+    notes: { ...notesOf(skill, pop), pricedSessions: totals.priced, sessionsLeftOut: { ...pop.sessionsLeftOut, incomplete: totals.incomplete, notReported: totals.notReported } },
     ...(ctx.includeUnits ? { units: totals.units, sessionUnits: totals.sessions.map(sessionUnit) } : {}),
   }
 }

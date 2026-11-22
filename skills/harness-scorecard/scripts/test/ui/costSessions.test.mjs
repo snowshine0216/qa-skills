@@ -23,7 +23,7 @@ describe('costSessions', () => {
     expect(members).toEqual([{
       rowId: 'session-usage:claude:df5ecbea', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.302Z',
       skills: ['defect-verify'], runs: ['defect-verify/BCED-8036/20261118T0604Z-claude', 'defect-verify/BCVE-11686/20261118T0604Z-claude'], keys: ['BCED-8036', 'BCVE-11686'],
-      model: 'claude-opus-5-5', costUsd: 14.47, activeMs: 3580870, costNote: null, timeNote: null,
+      model: 'claude-opus-5-5', costUsd: 14.47, costSource: 'reported', activeMs: 3580870, costNote: null, timeNote: null,
     }])
   })
   it('a Claude session with no cost record yet says why in words', () => {
