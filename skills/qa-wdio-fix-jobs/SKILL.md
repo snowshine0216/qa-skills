@@ -292,6 +292,7 @@ and `AUTOMATION_REVIEW_SESSION_CASE` refuses any other case. The limits are code
 
 Exit 0 means go on (`worktree`, `validate`, `candidate`, `local-run`) or a draft PR (`publish`); exit 3 is the
 attempt's end with its `status` (`proposal-only`, `failed`, `refused`) and `reason`; exit 1 is usage.
+Both modes: stamped verbs write `receipts/` and `trace.jsonl` steps in the run folder (`--run-dir`/`--plan`, or `handoff/fix/<slug>/`).
 
 ## Telemetry (run last)
 
