@@ -35,4 +35,4 @@ export const pipelineRow = (tc, { date = '2026-11-17', triage = 'script', hand =
   corrections: [], verdictOverride: null,
 })
 
-export const COST_SOURCES = new Map(['qa-wdio-fix-jobs', 'github', 'qa-test-plan', 'qa-test-run', 'usage'].map((id) => [id, { status: 'ok' }]))
+export const COST_SOURCES = new Map(['qa-wdio-fix-jobs', 'areview-fix', 'github', 'qa-test-plan', 'qa-test-run', 'usage'].map((id) => [id, { status: 'ok' }]))

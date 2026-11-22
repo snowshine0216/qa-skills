@@ -4,7 +4,7 @@ import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
 // removed, SPEC-verify-areview-cost §4.2, D6; the Grok-only page-revision step is dropped).
 import { allSources, defect, fix, tc as baseTc } from './fixtures.mjs'
 
-const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'qa-wdio-fix-jobs']
+const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'qa-wdio-fix-jobs', 'areview-fix']
 const tc = (id, facts = {}, extra = {}) => baseTc(id, { origin: 'areview', ...facts }, extra)
 const ctx = { sources: allSources(...AREVIEW_SOURCES, 'jira'), asOf: '2026-11-14' }
 const run = (id, rows, c = ctx) => PIPELINE_METRICS[id](rows, c)

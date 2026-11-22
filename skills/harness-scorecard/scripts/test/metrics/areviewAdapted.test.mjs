@@ -113,9 +113,11 @@ describe('settle evidence adapted for areview rows', () => {
     areviewIds.forEach((id) => expect(catalogEntry(id).optionalSources).not.toContain('grok-fix-artifacts'))
   })
 
-  it('areview-fix has no reader yet: its absence never makes a metric partial', () => {
+  it('areview-fix has a reader: a missing areview-fix receipt makes the metric partial like any optional source', () => {
     const rows = [ar('A9', { triage: 'image' }), directFix('A9', { bounced: true, bouncedAt: '2026-11-03' })]
-    expect(run('areview.misclassified', rows)).toMatchObject({ state: 'ok', reasons: [] })
+    expect(run('areview.misclassified', rows)).toMatchObject({ state: 'partial', reasons: ['OPTIONAL_SOURCE_NOT_COLLECTED:areview-fix'] })
+    const withFix = PIPELINE_METRICS['areview.misclassified'](rows, { ...ctx, sources: allSources(...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs', 'areview-fix') })
+    expect(withFix).toMatchObject({ state: 'ok', reasons: [] })
   })
 })
 

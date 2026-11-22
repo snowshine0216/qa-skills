@@ -6,7 +6,7 @@ import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { COST_SOURCES, fixRow, run1, sessionRow } from './costFixtures.mjs'
 
-const ctx = { sources: new Map([...COST_SOURCES, ['areview-fix', { status: 'ok' }]]) }
+const ctx = { sources: COST_SOURCES }
 const run = (id, rows) => METRIC_FUNCTIONS[id](rows, ctx)
 const FIX_DIR = 'automation-review/afternoon/2026-11-21_0100/handoff/fix/tc-1'
 

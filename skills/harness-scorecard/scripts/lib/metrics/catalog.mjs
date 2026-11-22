@@ -10,10 +10,6 @@ export const SOURCES = Object.freeze([
   'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
 ])
 
-// Source ids no reader produces yet (automation-review fix results, SPEC-verify-areview-cost §4.3):
-// optional only, and their absence never makes a metric partial.
-export const PLANNED_SOURCES = Object.freeze(['areview-fix'])
-
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const AREVIEW = ['areview-summary', 'areview-hand']
