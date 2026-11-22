@@ -382,6 +382,20 @@ under `sharedAcross`). Its rest of session is never counted; it is listed as
 `notes.outsideRunWindows` and shown under Spend. Sessions without run-cost rows (New feature test
 skills) keep the whole-session rule. Spend shows how many sessions are priced and why.
 
+**AI time of a split session** (Fix-E, 2026-11-22). A run's AI time (`aiMs`) comes from its transcripts
+(main and subagents, timestamps only): model time runs from the previous record to an assistant line,
+tool time from a tool_use to its tool_result; time ending in a human prompt, an AskUserQuestion or
+ExitPlanMode answer, or a synthetic line is waiting and left out. Intervals go to runs and steps like
+usage. `wallMs` (the window, idle included) is shown as Wall, never as AI time. On 67 single-process
+local sessions the transcript time ran at a median 0.97 of the cost-state's API + tool time (p10 0.85,
+p90 1.02): reported API time also counts calls that write no line. Resumed sessions report only their
+last process (D9), so there the transcript figure is the complete one.
+
+**Per-skill columns for split sessions.** `cost.per-*`, `tokens.per-success` and `time.active-per-*` of a
+skill count a session with run-cost rows of that skill as its runs' totals plus the parts wholly its
+own (as the function Spend does for a one-skill function), never the rest of the session. Who is in
+the population is unchanged.
+
 **Cost keys added 2026-11-22.** `areviewfile` (stamp skill `automation-review-file`, no success metric
 yet: per-run ids only, per-success ids `NO_SUCCESS_METRIC`); `fixareview` (`automation-review-fix`, and a
 `qa-wdio-fix-jobs` stamp inside an automation-review `handoff/fix/` folder) and `fixdirect`
