@@ -5,7 +5,10 @@
 // reach it the verdict is INCONCLUSIVE (unresolved <field>), not BLOCKED.
 // A step marker naming the object a REST setup step of the packet creates (custom-app.create: a
 // custom app / customAppId / app id / config id) is met by that step (coordinator decision,
-// 2026-11-21): its id is in the openUrl hand-setup prints, so it is no input (metBySetup).
+// 2026-11-21): its id is in the openUrl hand-setup prints, so it is no input (metBySetup). Clarified
+// 2026-11-22: a marker naming the script variable of a setup step (`need copyB.id` for an object.copy
+// step `as: 'copyB'`, `need reportModeAppId` for an app step) is met by that step (its id is in the
+// `objects` block hand-setup prints).
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 
 const MARKER = /UNRESOLVED — (.+)$/
@@ -33,12 +36,29 @@ const stepMarkers = (packet) => packet.body.steps.slice(1).flatMap((step, i) => 
 export const hasSetup = (kase, packet) => Array.isArray(packet?.setup) && packet.setup.length > 0 && isResolved(kase.baseUrl)
 
 // What each setup recipe creates, as the words a judge marker uses for it.
-const CREATED_BY = Object.freeze({ 'custom-app.create': /custom\s*app|app\s*id|config\s*id/i })
+const APP_WORDS = /custom\s*app|app\s*id|config\s*id/i
+const KIND = Object.freeze({ 'custom-app.create': 'custom app', 'object.copy': 'REST copy' })
+const VARIABLE = /^[A-Za-z_$][\w$]*$/
 
-const createsIt = (packet, missing) => packet.setup.some((s) => CREATED_BY[s.recipe]?.test(missing))
+const escape = (s) => s.replace(/[$]/g, '\\$')
+const namesVariable = (missing, name) => new RegExp(`(^|[^\\w$])${escape(name)}($|[^\\w$])`).test(missing)
 
-/** The step markers a setup step the check runs meets (it creates the object they name). */
-export const metBySetup = (kase, packet) => (usesSetup(kase, packet) ? stepMarkers(packet).filter((m) => createsIt(packet, m.missing)) : [])
+// The setup step a marker names: a step's script variable (`need copyB.id`; clarified 2026-11-22), else the
+// custom-app words. { kind, name } or null.
+const metBy = (packet, missing) => {
+  const named = packet.setup.find((s) => KIND[s.recipe] && typeof s.args?.as === 'string' && VARIABLE.test(s.args.as) && namesVariable(missing, s.args.as))
+  if (named) return { kind: KIND[named.recipe], name: named.args.as }
+  const app = packet.setup.find((s) => s.recipe === 'custom-app.create')
+  return app && APP_WORDS.test(missing) ? { kind: KIND[app.recipe], name: null } : null
+}
+
+/**
+ * The step markers a setup step the check runs meets (it creates the object they name), each with `by`:
+ * { kind: 'custom app' | 'REST copy', name: the step's script variable | null }.
+ */
+export const metBySetup = (kase, packet) => (usesSetup(kase, packet)
+  ? stepMarkers(packet).map((m) => ({ ...m, by: metBy(packet, m.missing) })).filter((m) => m.by !== null)
+  : [])
 
 const stepInputs = (kase, packet) => {
   const met = metBySetup(kase, packet).map((m) => m.field)

@@ -3,7 +3,7 @@ import { HAND_AGENT, HAND_MANIFEST_FILE, actionList, approvedSteps, buildHandMan
 import { selectHandChecks } from '../../lib/hand/select.mjs'
 import { approval } from '../handoff/fixtures.mjs'
 import { prose } from '../handoff/fixtures.mjs'
-import { PASSWORD, qaItem, setupItem } from './fixtures.mjs'
+import { PASSWORD, copySetupItem, qaItem, setupItem } from './fixtures.mjs'
 
 const RUN_DIR = '/data/output/automation-review/synth/2026-11-18'
 const groupOf = (item) => selectHandChecks({ current: [item], earlier: [] }).selected[0]
@@ -230,5 +230,34 @@ describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shap
     const t = handTask({ group: grp, runDir: RUN_DIR, repeats: 3, when: WHEN })
     expect(t).not.toContain('UNRESOLVED step 1')
     expect(t.split('\n')).toContain('Step 1 names the custom app the setup creates (need customAppIdLibraryHomeDisableFavorite GUID): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.')
+  })
+
+  it('a lone custom app has no objects or already-created wording', () => {
+    expect(task()).not.toContain('objects')
+    expect(task()).not.toContain('already created')
+  })
+})
+
+// Clarified 2026-11-22: runtime REST copies. hand-setup prints { id, openUrl, objects }; the task explains the
+// objects block, says the copies and apps are already made, and names met markers as the copy or the app.
+describe('handTask: REST copies made by hand-setup', () => {
+  const STEPS = ['Open x as {{login}}', '1. Edit the copy; UNRESOLVED — need copyB.id', '2. Edit from the app; UNRESOLVED — need reportModeAppId GUID', '3. Expect total 42']
+  const grp = () => groupOf(copySetupItem({ tcId: 'BCIN-6386_32', p: prose({ steps: STEPS }) }))
+  const lines = () => handTask({ group: grp(), runDir: RUN_DIR, repeats: 3, when: WHEN }).split('\n')
+  const p = () => handPaths(grp().slug)
+
+  it('explains the objects block with the script variables the setup makes', () => {
+    expect(lines()).toContain('hand-setup prints one JSON line { id, openUrl, objects }: objects maps each script variable the setup made to { id, name? }: reportModeAppId (the custom app), copyA, copyB (REST copies). Where a later step or Action uses one of these variables (copyB.id, copyB.name, reportModeAppId), use that id or name exactly.')
+  })
+
+  it('says they are already created and must not be re-created; cleanup runs hand-setup --cleanup', () => {
+    expect(lines()).toContain('hand-setup has already created them: the Actions that make them (copyOf(...), createCustomApp(...)) are done; do not perform those Actions again and do not re-create these objects in the UI or any other way.')
+    expect(lines()).toContain(`Cleanup: after each attempt, bash skills/automation-review/scripts/hand-setup.sh ${RUN_DIR}/${p().secrets} ${RUN_DIR}/${p().setup} --cleanup (a cleanup failure is a note, not a verdict change).`)
+  })
+
+  it('names a met marker as the REST copy or the custom app, by its variable', () => {
+    expect(grp().warnings).toEqual([])
+    expect(lines()).toContain('Step 1 names the REST copy copyB the setup makes (need copyB.id): its id and name are objects.copyB.id and objects.copyB.name in what hand-setup prints; it is not missing.')
+    expect(lines()).toContain('Step 2 names the custom app reportModeAppId the setup creates (need reportModeAppId GUID): its id is objects.reportModeAppId.id in what hand-setup prints; it is not missing.')
   })
 })

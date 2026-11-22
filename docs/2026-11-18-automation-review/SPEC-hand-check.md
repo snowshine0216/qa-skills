@@ -373,6 +373,14 @@ custom app whose body comes from `getRemoveObjectsCustomAppBody`, not `getCustom
   for a lone custom app (unchanged); with named steps `{ id, openUrl, objects: { <as>: { id, name? } } }`, `id` the opened
   object's, `openUrl` composed like LibraryPage: `app/config/<appId>/<projectId>/<copyId><suffix>` with an app, else
   `app/<projectId>/<copyId><suffix>` (`lib/hand/setup/openUrl.mjs`); `--cleanup` prints the total `{ deleted }`.
+- **The hand task** (`manifest.mjs`), when setup steps carry script names: it explains the `objects` block (each script
+  variable the setup made → `{ id, name? }`, listed as the custom app and the REST copies), tells the agent to use those
+  ids and names wherever a later step or Action uses the variable, and says the Actions that make them (`copyOf(...)`,
+  `createCustomApp(...)`) are already done by hand-setup and must not be repeated or re-created; cleanup stays
+  `hand-setup.sh … --cleanup`. A lone custom app keeps the earlier wording. A judge marker naming a step's variable
+  (`need copyB.id`, `need reportModeAppId`) is met by that step (`unresolved.mjs` `metBySetup`, `by: { kind, name }`) and
+  the task names it: "names the REST copy copyB the setup makes … objects.copyB.id and objects.copyB.name" or "names the
+  custom app reportModeAppId … objects.reportModeAppId.id"; an unnamed custom-app marker keeps the openUrl wording.
 - Security audit H1 holds: the pinned setup.json, the closed registry, cleanup of recorded ids only, nothing secret
   printed or logged (ids, the open URL and the script's copy names only).
 
