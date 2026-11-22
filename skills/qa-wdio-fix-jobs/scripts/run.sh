@@ -33,6 +33,10 @@ case "${1:-}" in
     shift
     qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" pr-body node "$SCRIPT_DIR/lib/pr/prBodyCommand.mjs" "$@"
     ;;
+  record-pr)
+    shift
+    qa_wdio_fix_stamped "$(qa_wdio_fix_run_dir "$@")" record-pr node "$SCRIPT_DIR/lib/pr/recordPrCommand.mjs" "$@"
+    ;;
   # approved-draft mode (ADR 0055): run by automation-review's scheduler only; each verb takes --mode approved-draft --case <caseId>.
   candidate)
     shift
@@ -57,6 +61,7 @@ case "${1:-}" in
   bash skills/qa-wdio-fix-jobs/scripts/run.sh hook status|install --worktree <path>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh scan --worktree <web-dossier-path> --base <ref>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <job> --build <n> --scan <run-dir>/work/safety_scan.json [--body <PR.md>] [--tc-fixed <id>]... [--tc-not-fixed <id>=<reason>]... [--jenkins <url>]... [--jira <key>]
+  bash skills/qa-wdio-fix-jobs/scripts/run.sh record-pr --run-dir <run-dir> --url <https://github.com/<org>/<repo>/pull/<n>>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh worktree|validate|candidate|local-run|publish --mode approved-draft --case <caseId>
   bash skills/qa-wdio-fix-jobs/scripts/run.sh --help" >&2
     exit 1
