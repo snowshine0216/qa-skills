@@ -90,8 +90,8 @@ describe('applySessionLogs: unstamped sessions (C, D) get their rows', () => {
       lane: 'run-cost',
       facts: {
         skill: 'automation-review-file', runDir: RUN, runKey: `${RUN}#file`, sessionId: 'sc', window: { start: T.C, end: END.C }, stepsFrom: 'session-json', sharedWith: [],
-        steps: [{ name: 'file', status: 'ok', wallMs: 219556, activeMs: 536650, gateWaitMs: 0, usd: 3, usdSource: 'reported', tokens: { input: 30, output: 300, cacheRead: 3000, cacheCreation: 30000 } }],
-        totals: { usd: 3, usdSource: 'reported', wallMs: 219556, gateWaitMs: 0, unpricedModels: [] },
+        steps: [{ name: 'file', status: 'ok', wallMs: 219556, activeMs: 536650, aiMs: 536650, gateWaitMs: 0, usd: 3, usdSource: 'reported', tokens: { input: 30, output: 300, cacheRead: 3000, cacheCreation: 30000 } }],
+        totals: { usd: 3, usdSource: 'reported', wallMs: 219556, aiMs: 536650, gateWaitMs: 0, unpricedModels: [] },
         session: { restOfSession: { usd: 0 }, shared: { usd: 0, runs: [] }, notRecorded: { usd: 0, runs: [] } },
       },
       source: { kind: 'usage-run-cost' },

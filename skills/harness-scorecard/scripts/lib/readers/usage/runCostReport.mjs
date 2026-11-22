@@ -2,13 +2,13 @@
 // The report was written from every usage line in the run's window, so where another run's window
 // overlaps (an unended run's window stays open up to now) its figures hold usage the session split
 // gives to "(shared)" or to the other run. So the report only names the steps and gives their status,
-// wall and gate-wait times; each step's tokens and USD are the run's own usage, split by the trace
+// wall and gate-wait times; each step's tokens, USD and active time are the run's own, split by the trace
 // windows (runSteps.mjs), matched to report steps by name in order. Split steps the report does not
 // name ("(between steps)", "(shared)") follow it, so no usage the run owns is dropped.
 import { runTotals } from './runSteps.mjs'
 
-const USAGE_KEYS = ['tokens', 'byModel', 'usd', 'usdSource', 'subagents']
-const EMPTY_USAGE = Object.freeze({ tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, byModel: {}, usd: 0, usdSource: 'priced', subagents: [] })
+const USAGE_KEYS = ['tokens', 'byModel', 'usd', 'usdSource', 'subagents', 'aiMs']
+const EMPTY_USAGE = Object.freeze({ tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, byModel: {}, usd: 0, usdSource: 'priced', subagents: [], aiMs: 0 })
 
 const usageOf = (step) => Object.fromEntries(USAGE_KEYS.map((k) => [k, step[k]]))
 

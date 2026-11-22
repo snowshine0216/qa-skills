@@ -68,6 +68,17 @@ describe('readRunCost (real temp roots)', () => {
     expect(validateRow(out.rows[0])).toEqual({ ok: true, errors: [] })
   })
 
+  it('measures AI time from the main and subagent transcripts, leaving out waiting on a person', () => {
+    const R = 'defect-verify/BCIN-1/r1'
+    stampRun(R, 0, 60)
+    trace(R, [stage('verdict', 'open', 0), stage('verdict', 'close', 60)])
+    mainLog([userLine(0, SECRET), assistant(5), userLine(30, SECRET), assistant(32)])
+    subagent('a1', 'general-purpose', [userLine(10, `check ${R}`), assistant(12)])
+    const [row] = read().rows
+    expect(row.facts.totals).toMatchObject({ aiMs: 9 * 60_000, wallMs: 60 * 60_000 })
+    expect(JSON.stringify(row)).not.toContain(SECRET)
+  })
+
   it('a malformed cost_report.json falls back to the trace', () => {
     const R = 'defect-verify/BCIN-1/r1'
     stampRun(R, 0, 60)

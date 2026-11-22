@@ -58,6 +58,16 @@ export const tagUsage = ({ main, subagents, windows }) => [
   ...subagents.flatMap((s) => subagentItems(s, windows)),
 ]
 
+// Active intervals ({ ts, ms }, lib/run-trace/usage/activeIntervals.mjs) tagged exactly like usage:
+// a main-thread interval by the window holding its end, a subagent's by the owner its usage gets.
+export const tagIntervals = ({ mainIntervals = [], subagents, windows }) => tagUsage({
+  main: mainIntervals,
+  subagents: subagents.map((s) => ({ ...s, firstTs: s.firstTs ?? s.usage[0]?.ts, usage: s.intervals ?? [] })),
+  windows,
+})
+
+export const msOf = (items) => items.reduce((sum, i) => sum + i.entry.ms, 0)
+
 export const ownedBy = (items, key) => items.filter((i) => i.owner.kind === 'run' && i.owner.key === key)
 export const sharedBy = (items, key) => items.filter((i) => i.owner.kind === 'shared' && i.owner.runs.includes(key))
 export const sharedItems = (items) => items.filter((i) => i.owner.kind === 'shared')

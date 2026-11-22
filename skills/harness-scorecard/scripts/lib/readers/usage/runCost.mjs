@@ -2,15 +2,17 @@
 // §4.1, §4.8). I/O edge, read-only: per run folder its cost_report.json, else its trace file; per
 // Claude session its main and subagent transcripts (lib/run-trace/usage/sessionFiles.mjs). Lines
 // are reduced at once to usage numbers, first timestamps and the run folders a subagent names; no
-// message text is returned. The split itself is the pure runCostCore. Transcripts are read capped and
+// message text is returned; active intervals (lib/run-trace/usage/activeIntervals.mjs: timestamps
+// and lengths only) give each run and step its AI time. The split itself is the pure runCostCore. Transcripts are read capped and
 // never through a symlink (lib/run-trace/usage/transcriptRead.mjs); a refused one is recorded by its
 // code (TRANSCRIPT_SYMLINK, TRANSCRIPT_TOO_LARGE) instead of NO_TRANSCRIPT. The main transcript's
-// usage is cached per file under cacheDir, so an unchanged transcript is not parsed again.
+// usage and active intervals are cached per file under cacheDir, so an unchanged transcript is not parsed again.
 import { join } from 'node:path'
 import { LLM_RATE_AUTHORITY } from '../../../../../../lib/run-trace/metrics/rateAuthority.mjs'
+import { parseActiveIntervals } from '../../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { parseAssistantUsage } from '../../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { locateSession, readLines } from '../../../../../../lib/run-trace/usage/sessionFiles.mjs'
-import { readTranscriptUsage, transcriptSkipCode } from '../../../../../../lib/run-trace/usage/transcriptRead.mjs'
+import { readTranscriptActivity, transcriptSkipCode } from '../../../../../../lib/run-trace/usage/transcriptRead.mjs'
 import { stepsFromTrace } from '../../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { readCandidate } from '../shared/files.mjs'
 import { RUN_COST_CONFIG } from './runCostConfig.mjs'
@@ -60,10 +62,13 @@ const stepSourceOf = (outputRoot, runDir, cfg) => {
 
 const subagentOf = (located, runDirs) => {
   const lines = readLines(located.transcript)
-  return { id: located.id, agentType: located.agentType, namedRuns: namedRunDirs(lines, runDirs), firstTs: firstTimestamp(lines), usage: parseAssistantUsage(lines) }
+  return {
+    id: located.id, agentType: located.agentType, namedRuns: namedRunDirs(lines, runDirs), firstTs: firstTimestamp(lines),
+    usage: parseAssistantUsage(lines), intervals: parseActiveIntervals(lines),
+  }
 }
 
-const NO_TRANSCRIPT = Object.freeze({ transcriptFound: false, main: [], subagents: [] })
+const NO_TRANSCRIPT = Object.freeze({ transcriptFound: false, main: [], mainIntervals: [], subagents: [] })
 
 // A transcript that cannot be read leaves the session unsplit rather than failing the usage source.
 const transcriptOf = ({ runtime, sessionId }, { projectsDir, cacheDir }, runDirs) => {
@@ -71,8 +76,8 @@ const transcriptOf = ({ runtime, sessionId }, { projectsDir, cacheDir }, runDirs
   try {
     const located = locateSession({ projectsDir, sessionId })
     if (!located) return NO_TRANSCRIPT
-    const main = readTranscriptUsage(located.mainLog, { cacheDir, parse: parseAssistantUsage })
-    return { transcriptFound: true, main, subagents: located.subagents.map((s) => subagentOf(s, runDirs)) }
+    const { usage, intervals } = readTranscriptActivity(located.mainLog, { cacheDir })
+    return { transcriptFound: true, main: usage, mainIntervals: intervals, subagents: located.subagents.map((s) => subagentOf(s, runDirs)) }
   } catch (error) {
     const code = transcriptSkipCode(error)
     return code ? { ...NO_TRANSCRIPT, transcriptSkipReason: code } : NO_TRANSCRIPT

@@ -2,7 +2,7 @@
 // file (C) and fix (D) runs stamp; scheduled sessions C and D run their verbs outside the agent session,
 // so they do not stamp and the session JSON is their only record. The whole session is one stage of one run: a `session-usage` row with the
 // reported total, and one `run-cost` row whose single step is that stage (usdSource 'reported', wall
-// = duration_ms, AI time = duration_api_ms). Its session summary has no rest, shared or unrecorded
+// = duration_ms, AI time = duration_api_ms as activeMs and aiMs, the field run-cost rows time AI work by). Its session summary has no rest, shared or unrecorded
 // part, so the run total is the session total.
 import { zeroTokens } from '../../../../../../lib/run-trace/usage/usageCost.mjs'
 import { RUN_COST_CONFIG } from '../usage/runCostConfig.mjs'
@@ -33,7 +33,7 @@ const sessionRowOf = (s, stage, readAt) => {
 const usdSourceOf = (usd) => (usd === null ? null : 'reported')
 
 const stepOf = (s, stage) => ({
-  name: stage.step, status: s.isError ? 'error' : 'ok', wallMs: s.wallMs, activeMs: s.reading.activeMs, gateWaitMs: 0,
+  name: stage.step, status: s.isError ? 'error' : 'ok', wallMs: s.wallMs, activeMs: s.reading.activeMs, aiMs: s.reading.activeMs, gateWaitMs: 0,
   tokens: s.reading.tokens, byModel: s.byModel, usd: s.reading.costUsd, usdSource: usdSourceOf(s.reading.costUsd), subagents: [],
 })
 
@@ -47,7 +47,7 @@ const sessionSummary = (s) => ({
 const runCostRowOf = (s, stage, readAt) => {
   const runKey = runKeyOf(stage.skill, s.runDir, RUN_COST_CONFIG)
   const step = stepOf(s, stage)
-  const totals = { wallMs: s.wallMs, activeMs: step.activeMs, gateWaitMs: 0, tokens: step.tokens, usd: step.usd, usdSource: step.usdSource, unpricedModels: [] }
+  const totals = { wallMs: s.wallMs, activeMs: step.activeMs, aiMs: step.aiMs, gateWaitMs: 0, tokens: step.tokens, usd: step.usd, usdSource: step.usdSource, unpricedModels: [] }
   return {
     id: `${RUN_COST_LANE}:claude:${s.reading.sessionId}:${runKey}`, lane: RUN_COST_LANE, date: shanghaiDay(s.startedAt),
     project: null, view: null, job: null, model: null,
