@@ -74,7 +74,7 @@ bash "${RUN_SH}" scan --worktree "${TMP}/no-worktree" --base main >/dev/null 2>&
 [[ "${status}" == "3" ]] || fail "scan without --run-dir must keep working, got exit ${status}"
 pass "run.sh scan accepts --run-dir for its stamp and trace; callers without it keep working"
 
-# A direct worktree verb without a resolvable case writes nothing.
+# A direct worktree verb without a resolvable case still opens and fails its trace step (the verb itself refuses).
 rm -f "${RUN_DIR}/trace.jsonl"
 bash "${RUN_SH}" worktree --run-dir "${RUN_DIR}" >/dev/null 2>&1 || true
 [[ "$(stages_of "${RUN_DIR}/trace.jsonl")" == "worktree:open worktree:fail" ]] || fail "worktree is not stamped: $(cat "${RUN_DIR}/trace.jsonl" 2>/dev/null)"

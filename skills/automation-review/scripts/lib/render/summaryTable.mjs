@@ -2,7 +2,7 @@
 // Class cell row-spanned across consecutive rows with the same cell text. Pure.
 // Not-built / disabled / no-completed-build jobs (no case, no card) follow the NOT
 // ASSESSED cards as rows of their own: job linked to the job page, Notes = the reason.
-// The columns are the scorecard bot contract (its parser finds them by header).
+// The columns keep the headers of the old scorecard bot contract; no Grok parser reads them any more.
 import { CLASS_ORDER } from '../../../../../lib/qa-review/index.mjs'
 import { actionCellHtml } from './actions.mjs'
 import { badge, classCellText } from './badge.mjs'

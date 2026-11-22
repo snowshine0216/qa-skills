@@ -1,5 +1,5 @@
-// hand/HAND-REPORT.md in the Test Bot contract format (docs/2026-11-14-claim-ledger/
-// grok-bot-changes.md; SPEC-hand-check "Output"), pure: `**When:** YYYY-MM-DD` and one table
+// hand/HAND-REPORT.md in the format first agreed for the Test Bot (docs/2026-11-14-claim-ledger/
+// grok-bot-changes.md; SPEC-hand-check "Output"); no Grok parser reads it any more. Pure: `**When:** YYYY-MM-DD` and one table
 // `| Case | IDs | Verdict | Class | Notes |`, one row per check (letters A, B, …). IDs = the
 // representative TC, then the cluster siblings marked `(inherited)`; an earlier open call on the
 // same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or

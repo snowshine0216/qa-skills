@@ -1,6 +1,6 @@
-// Rows for a scheduled session nothing stamped (SPEC-verify-areview-cost §4.4, §4.8). Pure. Sessions C
-// (file) and D (fix) run their verbs outside the agent session, so they never stamp: the session JSON
-// is their only record. The whole session is one stage of one run: a `session-usage` row with the
+// Rows for a scheduled session nothing stamped (SPEC-verify-areview-cost §4.4, §4.8). Pure. Interactive
+// file (C) and fix (D) runs stamp; scheduled sessions C and D run their verbs outside the agent session,
+// so they do not stamp and the session JSON is their only record. The whole session is one stage of one run: a `session-usage` row with the
 // reported total, and one `run-cost` row whose single step is that stage (usdSource 'reported', wall
 // = duration_ms, AI time = duration_api_ms). Its session summary has no rest, shared or unrecorded
 // part, so the run total is the session total.
