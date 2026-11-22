@@ -5,7 +5,6 @@
 // pricedSession.mjs reads both alike. Transcripts are read capped and never through a symlink, their
 // parsed usage cached per file under cacheDir (lib/run-trace/usage/transcriptRead.mjs).
 import { LLM_RATE_AUTHORITY } from '../../../../../../lib/run-trace/metrics/rateAuthority.mjs'
-import { parseAssistantUsage } from '../../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { locateSession } from '../../../../../../lib/run-trace/usage/sessionFiles.mjs'
 import { readTranscriptUsage, transcriptSkipCode } from '../../../../../../lib/run-trace/usage/transcriptRead.mjs'
 import { costRow } from '../../../../../../lib/run-trace/usage/usageCost.mjs'
@@ -19,7 +18,7 @@ export const priceSession = ({ projectsDir, sessionId, rates = LLM_RATE_AUTHORIT
     const located = locateSession({ projectsDir, sessionId })
     if (!located) return null
     const paths = [located.mainLog, ...located.subagents.map((s) => s.transcript)]
-    const usage = paths.flatMap((path) => readTranscriptUsage(path, { cacheDir, parse: parseAssistantUsage }))
+    const usage = paths.flatMap((path) => readTranscriptUsage(path, { cacheDir }))
     const { tokens, usd } = costRow(usage, rates)
     return { transcriptFound: true, pricedTotal: { tokens, usd }, rateAsOf: rates?.as_of ?? null }
   } catch (error) {
