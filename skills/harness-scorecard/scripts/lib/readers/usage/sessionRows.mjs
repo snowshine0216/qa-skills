@@ -1,7 +1,7 @@
 // Stamps + usage readings → `session-usage` ledger rows (SPEC-stage-2-receipts §4.1–4.2). Pure.
 // The row's facts never carry the reading's readAt, so an unchanged session keeps its digest.
 
-const shanghaiDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(iso))
+export const shanghaiDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(iso))
 const keyOf = (s) => `${s.runtime}\u0000${s.sessionId}`
 const sortedUnique = (values) => [...new Set(values)].sort()
 const timesOf = (stamps, field) => stamps.map((s) => s[field]).filter((t) => typeof t === 'string').sort((a, b) => Date.parse(a) - Date.parse(b))
