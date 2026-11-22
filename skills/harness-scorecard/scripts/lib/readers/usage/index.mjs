@@ -4,13 +4,18 @@
 // A Claude session with no cost-state, or one covering only its last process, reads its priced total instead
 // (pricedSession.mjs, D1/D9, every skill): from its run-cost split, else from its transcript (sessionPricing.mjs).
 // I/O edge: stamps and logs are read-only; only the usage cache is written. The retired Grok bots'
-// usage receipts are not read (SPEC-verify-areview-cost §4.2).
+// usage receipts are not read (SPEC-verify-areview-cost §4.2). Scheduled automation-review sessions
+// (logs/sessions, §4.4) pay from their session JSON: a stamped session's row gains the schedule facts,
+// an unstamped one gets its own rows.
+import { dirname } from 'node:path'
 import { hasReader, readSession as readCachedSession } from './cache.mjs'
 import { readRunCost } from './runCost.mjs'
 import { needsPricing, pricedReading } from './pricedSession.mjs'
 import { priceSession } from './sessionPricing.mjs'
 import { buildSessionRow, groupSessions, notCoveredReading } from './sessionRows.mjs'
 import { readStamps } from './stamps.mjs'
+import { applySessionLogs, preferScheduled } from '../areview/sessionLogRows.mjs'
+import { readSessionLogs } from '../areview/sessionLogsRead.mjs'
 
 export const SOURCE_ID = 'usage'
 
@@ -61,10 +66,14 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
   const { sessions, unknownRuntimeRuns, uncoveredEngines } = groupSessions(stamps)
   // One session at a time, so two cache writes never race.
   const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
-  const runCost = readRunCost({ outputRoot, projectsDir: claudeProjectsRoot, sessions, reported: reportedOf(sessions, reads), readAt })
+  const scheduled = readSessionLogs({ dataRoot: dirname(outputRoot) })
+  const reported = preferScheduled(reportedOf(sessions, reads), scheduled.sessions)
+  const runCost = readRunCost({ outputRoot, projectsDir: claudeProjectsRoot, sessions, reported, readAt })
   const readings = finalReadings(sessions, reads, runCost, claudeProjectsRoot)
+  const read = [...sessions.map((session, i) => buildSessionRow(session, readings[i], readAt)), ...runCost.rows]
+  const withLogs = applySessionLogs({ rows: read, sessions: scheduled.sessions, readAt })
   return {
-    rows: [...sessions.map((session, i) => buildSessionRow(session, readings[i], readAt)), ...runCost.rows],
+    rows: withLogs.rows,
     quarantine,
     receipts: [receiptOf({ startedAt, itemsRead: stamps.length, quarantine, warnings: engineWarnings(uncoveredEngines) })],
     notes: {
@@ -72,6 +81,7 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
       fromLog: countFrom(reads, 'log'), fromCache: countFrom(reads, 'cache'), noReading: countFrom(reads, 'none'),
       runCost: runCost.notes,
       priced: readings.filter((r) => r.status === 'priced').length,
+      sessionLogs: { files: scheduled.files, joined: scheduled.sessions.length, ...withLogs.notes, unmatched: scheduled.unmatched },
     },
   }
 }
