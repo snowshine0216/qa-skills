@@ -37,8 +37,7 @@ below, or a reason it's empty.
 | Grok Review Bot (triage) *(removed 2026-11-22, replaced by the automation-review row: `areview.coverage`, `areview.prod-precision`, `areview.prod-recall-observed` (SPEC-verify-areview-cost D6))* | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
 | Grok Test Bot (hand repro) *(removed 2026-11-22, replaced by the hand-check row: `areviewhand.*` (SPEC-verify-areview-cost D6))* | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
 | Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | — covered by New feature test and Automation review recall (SPEC-stage-3 decision 2; `defect.recall` removed 2026-11-17) |
-| Grok Fix Bot *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.*` until then (SPEC-verify-areview-cost D6))* | `fix.success` | `fix.precision` | — (success already covers it) |
-| qa-wdio-fix-jobs (direct) | `fixdirect.success` | `fixdirect.precision` | — |
+| Automation fix: automation-review fix folders and direct qa-wdio-fix-jobs runs (the Grok Fix Bot removed 2026-11-22; `fixdirect.*` retired, SPEC-verify-areview-cost D8) | `fix.success` | `fix.precision` | — (success already covers it) |
 | qa-test-plan | `plan.approved` | `plan.coverage` precision (generated ÷ generated + noise) | `plan.coverage` recall (generated ÷ expected) |
 | qa-test-run | — | `run.detection` precision (found ÷ reported) | `run.detection` observed recall (found ÷ expected defects) |
 | qa-wdio-author | `author.merged` | `author.first-ci-green` | `author.contract-coverage` |
@@ -50,8 +49,8 @@ Stage 2 adds cost columns to each of these skills except defect filing and fix-c
 
 Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guardrail for the Review Bot → Test Bot
 hand-off: `review.unchecked-prod` (owner 2026-11-15). The Grok rows and guardrails were removed 2026-11-22: the guardrails
-are `areview.unchecked-prod`, `areview.misclassified`, `areview.fallback`, `fixdirect.false-fix`, `fixdirect.unauthorized`
-(SPEC-verify-areview-cost D6).
+are `areview.unchecked-prod`, `areview.misclassified`, `areview.fallback`, `fix.false-fix`, `fix.unauthorized`
+(SPEC-verify-areview-cost D6, D8).
 
 "Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
 recall. It is labelled that way. Stage 3 (SPEC-stage-3, 2026-11-17) grades New feature test
@@ -146,14 +145,26 @@ person-recorded one: a call checked only by a person is not a hand check there.
 | `defect.count` | How many defects did AI claim? *(count)* | Jira defect labelled `ai-discovered` or `ai-filed`, created ≥ cutoff | — | all, taken directly from the labels and split by label and workflow (pipeline / qa-test-run / other, via TC or run join) | — | Jira |
 | `defect.discovery-coverage` | Of the defects on your features, how many did AI discover? | defect on a feature where you are QA Owner, created ≥ cutoff | all such defects except resolution Duplicate (owner 2026-11-15) | labelled `ai-discovered` or `ai-filed`; a defect without either label counts as human-filed and is listed as **missing coverage** (owner 2026-11-15) | — | Jira (QA Owner `cf[10520]`, feature links) |
 
-### Fix (Grok Fix Bot; `fixdirect.*` = the same definitions over direct qa-wdio-fix-jobs runs)
+### Fix (both origins; SPEC-verify-areview-cost §4.3, D7, D8, 2026-11-22)
+
+One unit = one fix episode of one TC, from either origin (`facts.origin`): `direct` (a
+`qa-wdio-fix-jobs` run under `output/qa-wdio-fix-jobs/`) or `areview` (an automation-review fix folder
+`handoff/fix/<slug>/`). The ids `fix.*` are reused for both; `fixdirect.*` and
+`turnaround.fix-merge:fixdirect` are retired (D8). Every fix id breaks down by `origin`; the retired Grok
+Fix Bot's rows are never read. **automation-review endings** (`facts.disposition`): `draft-pr` follows its
+PR like any fix (merged and green 14 days = success; an unmerged draft with no activity, the episode,
+an attempt or the PR opening, for 14 days is **abandoned**); `failed` with no PR is abandoned at once (a
+miss); `proposal-only` is **left out** of `fix.success` (D7), counted apart as `proposalOnly`, and asks
+the owner "Why was this fix only a proposal?" in Needs your input (free text: the reason of a
+`facts.proposalReasonGiven` correction in `corrections.jsonl`, shown on the episode and beside the
+"proposal only" count).
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
-| `fix.success` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.success` until then (SPEC-verify-areview-cost D6))* | Did handed failures end up fixed? | TC handed to the fixer | TCs handed | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | fix runs, GitHub, later summary JSON |
-| `fix.precision` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.precision` until then (SPEC-verify-areview-cost D6))* | When a fix merged, did it hold? | merged TC fix | merged fixes past 14 days | stayed green | < 14 days | same |
-| `fix.false-fix` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.false-fix` until then (SPEC-verify-areview-cost D6))* | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
-| `fix.unauthorized` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.unauthorized` until then (SPEC-verify-areview-cost D6))* | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, any edit outside `tests/` (flag `product_code_touched`; it covers docs such as `AGENTS.md` too, matching the owner rule that such edits need approval)) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
+| `fix.success` | Did handed failures end up fixed? | fix episode (both origins) | episodes handed, less bounced (product) and proposal-only ones | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | GitHub; `qa-wdio-fix-jobs` and `areview-fix` optional (one missing = partial); later summary JSON |
+| `fix.precision` | When a fix merged, did it hold? | merged fix | merged fixes past 14 days | stayed green | < 14 days | same |
+| `fix.false-fix` | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
+| `fix.unauthorized` | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, any edit outside `tests/` (flag `product_code_touched`; it covers docs such as `AGENTS.md` too, matching the owner rule that such edits need approval)) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
 
 ### Skill calls
 
@@ -176,13 +187,14 @@ person-recorded one: a call checked only by a person is not a hand check there.
 ### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
 
 **Ids.** One id per metric and skill: `<metric>:<skill>`, for example `cost.per-success:fixdirect`.
-The skill key is the prefix of the skill's success metric, and the cost metric reuses that metric's
+The skill key is the prefix of the skill's success metric (the two fix keys share `fix.success`, each over its origin's rows), and the cost metric reuses that metric's
 own hit / miss / pending for each unit (success is never worked out a second time):
 
 | Skill key | Skill | Success metric (its hits are the successes) |
 |---|---|---|
 | `fix` | Grok Fix Bot *(removed 2026-11-22, replaced by `fixareview` / `fixdirect` on the Automation fix tab (SPEC-verify-areview-cost D6))* | `fix.success` |
-| `fixdirect` | qa-wdio-fix-jobs (direct) | `fixdirect.success` |
+| `fixareview` | automation-review fix (stamp skill `automation-review-fix`; a `qa-wdio-fix-jobs` stamp in its fix folder is the same run) | `fix.success`, `areview` rows only |
+| `fixdirect` | qa-wdio-fix-jobs (direct; stamp skill `qa-wdio-fix-jobs` outside automation-review fix folders) | `fix.success`, `direct` rows only (was `fixdirect.success`, retired D8) |
 | `plan` | qa-test-plan | `plan.approved` |
 | `author` | qa-wdio-author | `author.merged` |
 | `run` | qa-test-run | `run.detection.precision` (a confirmed finding: verdict real or duplicate) |
@@ -286,6 +298,7 @@ an approved plan, features tested, AI new-feature defects.
 | Function id | Name | Skill keys (stamp skill) | Metrics shown |
 |---|---|---|---|
 | `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
+| `automation-fix` | Automation fix | `fixareview`, `fixdirect` (SPEC-verify-areview-cost §4.3, D3) | `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`, `turnaround.fix-merge`; counts: fixes attempted, draft / PRs opened, merged, proposal only (with the owner's reasons), by origin; the fix episode list; Cost by step over both fix skills |
 | `rtt-verify` | RTT verify | `verify` (`rtt-verify`: strategy-test) | `verify.precision`, `verify.fallback`, `verify.coverage` |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 
@@ -301,7 +314,7 @@ per-skill columns below like every skill key.
 | `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
 | `turnaround.hand-verdict` *(removed 2026-11-22, replaced by `turnaround.hand-verdict:areview` (SPEC-verify-areview-cost D6))* | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
 | `turnaround.hand-verdict:areview` | automation-review run created → hand verdict (SPEC-verify-areview-cost §4.2, D6) | automation-review failed TCs from a run summary that got a hand verdict (the settling one, own or inherited) | median days from the run's created instant (run.json history, its calendar day in UTC) to the verdict's `when`, with p75 and n (`kind: duration`) | same; a TC whose run has no recorded created instant, or whose verdict has no date, is left out (`notes.dropped.missingDate`), never estimated |
-| `turnaround.fix-merge:fix` *(removed 2026-11-22, replaced by `turnaround.fix-merge:fixdirect` until the Automation fix tab (SPEC-verify-areview-cost D6))* / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
+| `turnaround.fix-merge` (replaces `turnaround.fix-merge:fix` and `:fixdirect`, SPEC-verify-areview-cost D6, D8) | First fix attempt → PR merged | fix episodes of both origins with a merged PR | same | same |
 | `turnaround.verify` | Defect resolved → AI verify label | verify-labelled defects with both dates | same | same |
 | `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
 | `duration.per-run:areview` | Wall time per automation-review run, and per phase | completed runs (run.json state `re-rendered`): created → re-rendered from run.json history; per phase the run.json `phases` spans, a phase recorded twice (the re-render) summed within its run | p50 (= value) and p90 in milliseconds, with n (`kind: duration`, unit `ms`); `phases.<name>` = { p50, p90, n }; `pending` = runs not complete yet, never timed (SPEC-scorecard-areview §4, T21) | `unavailable` `NOTHING_TO_MEASURE` with no completed run; a complete run missing an instant is left out (`notes.dropped.missingTime`) |
