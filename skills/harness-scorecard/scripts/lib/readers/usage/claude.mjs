@@ -88,6 +88,9 @@ const verdictOf = (records) => {
   return fromRecord(records.at(-1))
 }
 
+// A transcript the reader refused to open (claudeFiles.mjs: TRANSCRIPT_SYMLINK) → not covered, with that code.
+export const refusedClaudeUsage = ({ sessionId, reason, readAt }) => ({ runtime: 'claude', sessionId, ...notCovered(reason), records: 0, skipped: 0, readAt })
+
 export const readClaudeUsage = ({ sessionId, lines, readAt }) => {
   const { records, skipped } = scan(lines)
   const verdict = verdictOf(records)

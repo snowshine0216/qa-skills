@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { costStateLines, findClaudeLog } from '../../../lib/readers/usage/claudeFiles.mjs'
+import { costStateLines, findClaudeLog, locateClaudeLog } from '../../../lib/readers/usage/claudeFiles.mjs'
 
 const SID = 'aaaa-1111'
 const COST = '{"type":"cost-state","sessionId":"aaaa-1111","totalCostUSD":2}'
@@ -47,13 +47,42 @@ describe('findClaudeLog', () => {
     expect(findClaudeLog(root, SID)).toBe(null)
   })
 
+  it('never returns a symlinked transcript (lstat, not stat)', () => {
+    const real = write('elsewhere/real.jsonl', COST)
+    mkdirSync(join(root, '-Users-a-proj-one'), { recursive: true })
+    symlinkSync(real, join(root, '-Users-a-proj-one', 'aaaa-1111.jsonl'))
+    expect(findClaudeLog(root, SID)).toBe(null)
+  })
+
   it('ignores a directory that happens to have the log name', () => {
     mkdirSync(join(root, '-Users-a-proj-one', 'aaaa-1111.jsonl'), { recursive: true })
     expect(findClaudeLog(root, SID)).toBe(null)
   })
 })
 
+describe('locateClaudeLog', () => {
+  it('a regular log → its path; none → null', () => {
+    expect(locateClaudeLog(root, SID)).toBe(null)
+    const path = write('-Users-a-proj-two/aaaa-1111.jsonl', COST)
+    expect(locateClaudeLog(root, SID)).toBe(path)
+  })
+
+  it('a symlinked log → refused with TRANSCRIPT_SYMLINK, never read', () => {
+    const real = write('elsewhere/real.jsonl', COST)
+    mkdirSync(join(root, '-Users-a-proj-one'), { recursive: true })
+    symlinkSync(real, join(root, '-Users-a-proj-one', 'aaaa-1111.jsonl'))
+    expect(locateClaudeLog(root, SID)).toEqual({ refused: 'TRANSCRIPT_SYMLINK' })
+  })
+})
+
 describe('costStateLines', () => {
+  it('never reads through a symlink swapped in after the lookup (O_NOFOLLOW)', async () => {
+    const real = write('elsewhere/real.jsonl', COST)
+    const link = join(root, 'link.jsonl')
+    symlinkSync(real, link)
+    await expect(costStateLines(link)).rejects.toThrow()
+  })
+
   it('passes through only cost-state lines and the first assistant line (its time starts the session), in order', async () => {
     const second = COST.replace('2}', '3}')
     const path = write('p/aaaa-1111.jsonl', [

@@ -125,7 +125,8 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     mkdirSync(join(projects, '-proj'), { recursive: true })
     symlinkSync(join(tmp, 'elsewhere.jsonl'), join(projects, '-proj', 'linked.jsonl'))
     const out = await read()
-    expect(out.rows.find((r) => r.id === 'session-usage:claude:linked').facts).toMatchObject({ status: 'not-covered', costSkipReason: 'NO_USAGE', pricingSkipReason: 'TRANSCRIPT_SYMLINK' })
+    // The cost reader refuses the link itself (claudeFiles.mjs lstat): the reading carries the code.
+    expect(out.rows.find((r) => r.id === 'session-usage:claude:linked').facts).toMatchObject({ status: 'not-covered', costUsd: null, costSkipReason: 'TRANSCRIPT_SYMLINK' })
   })
 
   it('caches parsed transcript usage under the usage cache dir', async () => {

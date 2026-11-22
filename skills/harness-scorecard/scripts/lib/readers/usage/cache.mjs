@@ -8,8 +8,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { cachedReading } from './cacheShape.mjs'
-import { readClaudeUsage } from './claude.mjs'
-import { costStateLines, findClaudeLog, isSafeSessionId } from './claudeFiles.mjs'
+import { readClaudeUsage, refusedClaudeUsage } from './claude.mjs'
+import { costStateLines, isSafeSessionId, locateClaudeLog } from './claudeFiles.mjs'
 import { readCodexUsage } from './codex.mjs'
 import { codexUsageLines, findCodexLog } from './codexFiles.mjs'
 import { pickReading } from './pickReading.mjs'
@@ -19,9 +19,10 @@ export { pickReading }
 
 const SAFE_RUNTIME = /^[a-z0-9-]+$/
 
-// runtime → how to find its log, keep its usage lines, and turn them into a reading.
+// runtime → how to find its log, keep its usage lines, and turn them into a reading. find returns a
+// path, null, or { refused: code } for a log it will not open (refused: the reading for that code).
 const READERS = Object.freeze({
-  claude: { find: findClaudeLog, lines: costStateLines, read: readClaudeUsage },
+  claude: { find: locateClaudeLog, lines: costStateLines, read: readClaudeUsage, refused: refusedClaudeUsage },
   codex: { find: findCodexLog, lines: codexUsageLines, read: readCodexUsage },
 })
 
@@ -60,6 +61,7 @@ const sameReading = (a, b) => Boolean(b) && isDeepStrictEqual({ ...a, readAt: nu
 const freshReading = async (reader, { root, sessionId, readAt }) => {
   const path = await reader.find(root, sessionId)
   if (!path) return null
+  if (typeof path === 'object') return reader.refused({ sessionId, reason: path.refused, readAt })
   return reader.read({ sessionId, lines: await reader.lines(path), readAt })
 }
 

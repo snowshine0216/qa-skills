@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -156,6 +156,15 @@ describe('readClaudeSession', () => {
     expect(await run('T2')).toMatchObject({ from: 'log', reading: { status: 'not-covered', costSkipReason: 'COST_NOT_MONOTONIC', costUsd: null, tokens: null } })
     writeLog([cost(9)])
     expect(await run('T3')).toMatchObject({ from: 'cache', reading: { costSkipReason: 'COST_NOT_MONOTONIC' } })
+  })
+
+  it('a symlinked transcript reads not-covered TRANSCRIPT_SYMLINK; a cached reading outranks it', async () => {
+    mkdirSync(join(projectsRoot, '-Users-a-proj'), { recursive: true })
+    writeFileSync(join(root, 'real.jsonl'), cost(4.5))
+    symlinkSync(join(root, 'real.jsonl'), join(projectsRoot, '-Users-a-proj', `${SID}.jsonl`))
+    expect(await run('T1')).toMatchObject({ from: 'log', reading: { status: 'not-covered', costUsd: null, costSkipReason: 'TRANSCRIPT_SYMLINK', timeSkipReason: 'TRANSCRIPT_SYMLINK' } })
+    saveReading(cacheDir, { ...reading('reported'), costUsd: 2, costSource: 'reported', tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, warnings: [], activeMs: 1, timeSkipReason: null })
+    expect(await run('T2')).toMatchObject({ from: 'cache', reading: { status: 'reported', costUsd: 2 } })
   })
 
   it('re-reads a COST_NOT_MONOTONIC cached before the later-process rule: a drop at a later process start is a partial report', async () => {
