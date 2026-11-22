@@ -46,7 +46,9 @@ describe("fix-jobs workflow documentation", () => {
 describe("fix-jobs records nothing (ADR-0044, ADR-0052)", () => {
   it("has no recorder, owner review card, eval projection or qa-progress dependency", () => {
     const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
-    expect(skill).not.toMatch(/run\.sh record/);
+    // record-pr (T11b) only writes the opened PR's events/pr-link file into the run folder; the retired
+    // `record` recorder route stays banned.
+    expect(skill).not.toMatch(/run\.sh record\b(?!-pr\b)/);
     expect(skill).not.toMatch(/qa-progress/);
     expect(skill).not.toMatch(/review-fix/);
     expect(skill).not.toMatch(/eval\//);
@@ -59,9 +61,9 @@ describe("fix-jobs records nothing (ADR-0044, ADR-0052)", () => {
     expect(skill).toMatch(/harness-scorecard/);
   });
 
-  it("run.sh has no record route", () => {
+  it("run.sh has no record route (record-pr only links the opened PR)", () => {
     const runSh = read("skills/qa-wdio-fix-jobs/scripts/run.sh");
-    expect(runSh).not.toMatch(/record/);
+    expect(runSh.replaceAll(/record-pr|recordPrCommand/g, '')).not.toMatch(/record/i);
     expect(runSh).not.toMatch(/qa-progress/);
   });
 });
