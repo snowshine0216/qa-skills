@@ -210,6 +210,39 @@ METRICS-CATALOG (Grok → automation-review mapping, new `areview.fallback` and
 answer-key amendment for the owner to sign, defect-verify, automation-review and qa-wdio-fix-jobs SKILL.md
 lines for the new stamps and trace, HANDOFF.
 
+### 4.8 Run-cost rows (the contract T1, T9 and T13 share)
+
+Collected by `readers/usage/runCost.mjs` (I/O at the reader edge, pure core in `readers/usage/runCostCore.mjs`)
+for every session stamped by `defect-verify`, `automation-review`, `automation-review-hand`,
+`automation-review-file`, `automation-review-fix` or `qa-wdio-fix-jobs`. Session totals stay on the
+`session-usage` rows; run-cost rows only split them.
+
+```text
+row id   run-cost:<runtime>:<sessionId>:<runDir>        lane run-cost
+facts    skill, runDir, sessionId, window {start, end}   (the run's stamp window in this session)
+         stepsFrom  'cost-report' | 'trace' | 'none'     (defect-verify cost_report.json, a trace file, nothing)
+         steps[]    { name, status, wallMs, gateWaitMs, tokens{input,output,cacheRead,cacheCreation},
+                      byModel{model:{tokens,usd}}, usd, usdSource 'reported'|'priced'|null, subagents }
+         totals     { wallMs, gateWaitMs, tokens, usd, usdSource, unpricedModels[] }
+         sharedWith [runDir…]                            (runs whose windows overlap this one; usage in the overlap
+                                                          goes to a "(shared)" step on each, never counted twice:
+                                                          the overlap is listed once per session)
+```
+
+- **Where usage goes:** a subagent belongs to the run whose folder its first user message names; else to
+  the run whose window holds its first line; else to "rest of session". Main-thread usage belongs to the
+  run whose window holds it. Inside a run, usage goes to the trace step whose window holds it; a subagent
+  of a known agentType goes to that type's step (automation-review-judge → judge, -synth → synth,
+  -hand → hand, -fix → agent work; defect-verify's browser-confirm rule stays).
+- **Trace files:** defect-verify `<run>/trace.jsonl`, automation-review `<run>/trace/trace.jsonl`,
+  qa-wdio-fix-jobs `<run>/trace.jsonl` (T11). Same record shape, parsed by the shared `stepsFromTrace`.
+- **USD:** `reported` when the session is wholly this run (one run, no rest of session) and has a
+  reported total; else `priced` (D1, rate table `as_of` kept). A session with no `cost-state` gets a priced
+  total on its `session-usage` row (`costSource: 'priced'`) only when it is stamped by one of the skills
+  above; other functions' sessions are unchanged.
+- **Reconciliation:** per session, Σ run totals + "(shared)" once + rest of session = session total; the
+  units panel shows the three parts.
+
 ## 5. Out of scope
 
 New feature test cost; Grok bot changes; deleting Grok rows from `ledger.sqlite` (they stay, unread);
