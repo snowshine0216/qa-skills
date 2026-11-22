@@ -6,7 +6,7 @@
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../../ledger/origin.mjs'
 import { TOKEN_STATUSES, hasSessionUsd } from '../../metrics/sessionSpend.mjs'
-import { currentSkill } from '../../readers/usage/stamps.mjs'
+import { runSkillOf } from '../../readers/usage/stamps.mjs'
 
 const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
 
@@ -26,11 +26,6 @@ const isRunRow = (row) => {
 const underAny = (row, runDirs) => (isAreviewFix(row)
   ? runDirs.includes(row.source.ref)
   : refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`))))
-
-// One fix is one run however many skills stamped its folder: qa-wdio-fix-jobs --case stamps there too.
-const FIX_RUN_DIR = /^automation-review\/[^/]+\/[^/]+\/handoff\/fix\/[^/]+$/
-const AREVIEW_FIX_SKILL = 'automation-review-fix'
-const runSkillOf = (skill, runDir) => (skill === 'qa-wdio-fix-jobs' && FIX_RUN_DIR.test(runDir ?? '') ? AREVIEW_FIX_SKILL : skill)
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
 // A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
@@ -60,8 +55,9 @@ const AREVIEW_UNITS = Object.freeze({
 const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UNITS, r.skill) && areviewRunIdOf(r.runDir))
   .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
 
-// A session's stamped runs with each skill under its current name.
-const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: runSkillOf(currentSkill(r.skill), r.runDir) }))
+// A session's stamped runs with each skill under its current name; one fix is one run however many
+// skills stamped its folder (runSkillOf: qa-wdio-fix-jobs --case stamps there too).
+const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: runSkillOf(r.skill, r.runDir) }))
 
 const matchedRowIds = (session, runRows, rows) => {
   const runs = runsOf(session)

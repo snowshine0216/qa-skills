@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -305,5 +305,14 @@ describe('attachUsage: automation-review fix rows are paid by the sessions stamp
   it('another fix folder does not pay for it', () => {
     const { byId } = settle([runSess('f4', [['automation-review-fix', `${FIX_DIR}2`]]), areviewFix()])
     expect(byId['session-usage:claude:f4'].facts.attribution.rowIds).toEqual([])
+  })
+})
+
+describe('one rule for which skill a fix-folder stamp belongs to', () => {
+  it('attachUsage uses runSkillOf from readers/usage/stamps.mjs, with no copy of the fix-folder rule', () => {
+    const source = readFileSync(new URL('../../../lib/collector/settle/usage.mjs', import.meta.url), 'utf8')
+    expect(source).toMatch(/import \{[^}]*\brunSkillOf\b[^}]*\} from '\.\.\/\.\.\/readers\/usage\/stamps\.mjs'/)
+    expect(source).not.toMatch(/handoff\\\/fix/)
+    expect(source).not.toMatch(/const runSkillOf\b/)
   })
 })
