@@ -5,11 +5,13 @@
 // file (written by `hand`) is <run>/hand/<slug>/setup.json of the same check. Security audit H1
 // (files.mjs): the setup file must be byte for byte what `hand` wrote (sha256 pinned in the secrets
 // file, checked first: refused, exit 1, nothing sent); baseUrl, proxy, specFiles and testRepo come from
-// that pin; the created-app ids live in hand/secrets/<slug>.ids.json. It runs one recipe of
-// the closed registry (the first setup step, or with --cleanup the first cleanup step): log in over
-// REST, the recipe, log out. The login is the account the script passes to its setup call
-// (secrets.setupAccount, F1d), else the case's account. It prints only { id, openUrl } (cleanup:
-// { deleted }) and appends { recipe, status, at, account } to hand/<slug>/setup.log.json, account
+// that pin; the created ids live in hand/secrets/<slug>.ids.json. It runs every setup step (or with
+// --cleanup every cleanup step) in order, each a recipe of the closed registry (all checked before any
+// request; steps.mjs): log in over REST, the recipe, log out. The login is the step's account: the
+// account the script passes to its setup call (secrets.setupAccount, F1d), else the case's account; a
+// step marked `account: 'case'` (clarified 2026-11-22) runs as the case's account. It prints, once after
+// all steps, only { id, openUrl } (with copies: plus `objects`, printed.mjs; cleanup: { deleted }) and
+// appends { recipe, status, at, account } per step to hand/<slug>/setup.log.json, account
 // being the role word 'setup account' | 'case account'; no message names the user, the password,
 // the token or the cookie. With a proxy in setup.json it re-runs itself in a child
 // node with Node's env-proxy variables (as jenkinsIo does); the proxy is the pinned one.
@@ -18,32 +20,24 @@ import { spawnSync } from 'node:child_process'
 import { realpathSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { childEnv } from '../../io/jenkinsIo.mjs'
-import { SETUP_USAGE, parseSetupArgs, plainStatus } from './args.mjs'
+import { SETUP_USAGE, parseSetupArgs } from './args.mjs'
 import { evaluateBody } from './body.mjs'
 import { loginAccount } from './account.mjs'
 import { loadSetupFiles } from './files.mjs'
-import { appendSetupLog, readSetupState, writeSetupState } from './log.mjs'
+import { appendSetupLog } from './log.mjs'
+import { cleanupPrinted, setupPrinted } from './printed.mjs'
 import { recipeFor } from './recipes/index.mjs'
 import { libraryRest } from './rest.mjs'
+import { runSteps } from './steps.mjs'
 
-const runRecipe = async ({ recipe, step, files, account, rest, evaluate, err }) => {
-  const state = await readSetupState(files.statePath)
-  const prepared = await recipe.prepare({ step, setup: files.setup, runDir: files.runDir, evaluate, state })
-  if (prepared.warning) err.write(`hand-setup: warning: ${prepared.warning}\n`)
-  if (!prepared.ok) return { ok: false, status: prepared.status }
-  if (recipe.phase === 'cleanup' && prepared.input.ids.length === 0) return { ok: true, status: 'ok', deleted: 0 }
-  const login = await rest.login(account)
-  if (!login.ok) return { ok: false, status: login.status }
-  try {
-    const result = await recipe.run({ rest, session: login.session, input: prepared.input, setup: files.setup, state })
-    await writeSetupState(files.statePath, result.state)
-    return result
-  } finally {
-    await rest.logout(login.session)
-  }
+// Closed registry: every step of the phase must name a recipe of that phase, checked before any request.
+const refuseUnknown = async ({ steps, phase, files, at, err }) => {
+  const unknown = steps.find((s) => recipeFor(s.recipe)?.phase !== phase)
+  if (!unknown) return false
+  await appendSetupLog(files.dir, { recipe: unknown.recipe, status: 'unknown recipe', at, account: loginAccount(files.secrets, unknown.account).role })
+  err.write('hand-setup: refused: unknown recipe\n')
+  return true
 }
-
-const printed = (result) => JSON.stringify(result.id !== undefined ? { id: result.id, openUrl: result.openUrl } : { deleted: result.deleted })
 
 /** @returns {Promise<number>} the exit code */
 export const runSetup = async (argv, { fetch = globalThis.fetch, out = process.stdout, err = process.stderr, now = () => new Date(), evaluate = evaluateBody } = {}) => {
@@ -52,20 +46,16 @@ export const runSetup = async (argv, { fetch = globalThis.fetch, out = process.s
   const files = loadSetupFiles(args)
   if (files.error) { err.write(`hand-setup: ${files.error}\n`); return 1 }
   const at = now().toISOString().replace(/\.\d{3}Z$/, 'Z')
-  const account = loginAccount(files.secrets)
-  const step = (args.cleanup ? files.setup.cleanup : files.setup.setup)[0]
-  if (!step) { err.write(`hand-setup: refused: the check has no ${args.cleanup ? 'cleanup' : 'setup'} step\n`); return 1 }
-  const recipe = recipeFor(step.recipe)
-  if (!recipe || recipe.phase !== (args.cleanup ? 'cleanup' : 'setup')) {
-    await appendSetupLog(files.dir, { recipe: step.recipe, status: 'unknown recipe', at, account: account.role })
-    err.write('hand-setup: refused: unknown recipe\n')
-    return 1
-  }
-  const result = await runRecipe({ recipe, step, files, account, rest: libraryRest({ baseUrl: files.setup.baseUrl, fetch }), evaluate, err })
-  const status = plainStatus(result.status)
-  await appendSetupLog(files.dir, { recipe: recipe.name, status, at, account: account.role })
-  if (!result.ok) { err.write(`hand-setup: setup failed: ${status}\n`); return 3 }
-  out.write(`${printed(result)}\n`)
+  const phase = args.cleanup ? 'cleanup' : 'setup'
+  const steps = args.cleanup ? files.setup.cleanup : files.setup.setup
+  if (steps.length === 0) { err.write(`hand-setup: refused: the check has no ${phase} step\n`); return 1 }
+  if (await refuseUnknown({ steps, phase, files, at, err })) return 1
+  const rest = libraryRest({ baseUrl: files.setup.baseUrl, fetch })
+  const outcome = await runSteps({ steps, phase, files, rest, evaluate, err, now, at })
+  if (!outcome.ok) { err.write(`hand-setup: setup failed: ${outcome.status}\n`); return 3 }
+  const printed = args.cleanup ? cleanupPrinted(outcome.results) : setupPrinted(files.setup.baseUrl, steps, outcome.results)
+  if (!printed) { err.write('hand-setup: setup failed: open URL not composed\n'); return 3 }
+  out.write(`${JSON.stringify(printed)}\n`)
   return 0
 }
 

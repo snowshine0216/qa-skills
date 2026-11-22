@@ -17,9 +17,13 @@ import { SANDBOX_EXEC, bodySandboxProfile, sandboxedCommand } from './bodySandbo
 import { BODY_MARKER } from './evalBody.mjs'
 
 const EVAL_SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'evalBody.mjs')
-const CUSTOM_APP_BODY = '/constants/customApp/customAppBody.js'
 const EXPORT_NAME = /^[A-Za-z_$][\w$]*$/
+// A body builder (clarified 2026-11-22): an export named get…Body… of a constants/customApp/ module
+// (the resolver's setup.mjs BODY_BUILDER), e.g. customAppBody.js getCustomAppBody, info.js getRemoveObjectsCustomAppBody.
+const BODY_BUILDER = /^get[A-Za-z0-9_$]*Body[A-Za-z0-9_$]*$/
 const TIMEOUT_MS = 30_000
+
+const isArgs = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 
 /** Pure: the body request as the child takes it, or { error } for anything outside the two forms. */
 export const bodyRequest = (body, specRoot) => {
@@ -27,8 +31,8 @@ export const bodyRequest = (body, specRoot) => {
   const inside = module.startsWith(`${specRoot}/constants/`) && !module.split('/').includes('..')
   if (!inside) return { error: 'body module outside the constants folder' }
   if (body.call !== undefined) {
-    const ok = body.call === 'getCustomAppBody' && module.endsWith(CUSTOM_APP_BODY) && body.args !== null && typeof body.args === 'object'
-    return ok ? { module, input: { call: body.call, args: body.args } } : { error: 'body call is not getCustomAppBody of customAppBody.js' }
+    const ok = BODY_BUILDER.test(String(body.call)) && module.startsWith(`${specRoot}/constants/customApp/`) && isArgs(body.args)
+    return ok ? { module, input: { call: body.call, args: body.args } } : { error: 'body call is not a body builder of constants/customApp' }
   }
   return EXPORT_NAME.test(String(body.export)) ? { module, input: { export: body.export } } : { error: 'body names no export' }
 }
