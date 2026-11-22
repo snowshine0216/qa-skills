@@ -61,7 +61,7 @@ describe('harness-scorecard CLI', () => {
 
   it('status on an empty store: every metric is an error (source not collected), never a number', () => {
     const body = JSON.parse(run(['status'], { QA_SKILLS_MAIN_ROOT: root }).stdout)
-    expect(body.results).toHaveLength(96) // 34 Stage 1 (14 automation-review; on-schedule removed, D4; Grok removed, D6) + 3 Stage 3 escapes + 48 cost/time (8 skills × 6) + 6 function totals + 4 turnarounds + 1 run duration
+    expect(body.results).toHaveLength(104) // 34 Stage 1 (14 automation-review; on-schedule removed, D4; Grok removed, D6) + 3 Stage 3 escapes + 54 cost/time (9 skills × 6) + 8 function totals + 4 turnarounds + 1 run duration
     body.results.filter((r) => r.state !== 'later-stage').forEach((r) => {
       expect(r.state).toBe('error')
       expect(r.reason).toMatch(/^SOURCE_NOT_COLLECTED:/)

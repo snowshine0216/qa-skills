@@ -28,7 +28,7 @@ const areviewRows = [
 const GROK_IDS = [
   'review.coverage', 'review.prod-precision', 'review.unchecked-prod', 'review.prod-recall-observed', 'misclassified',
   'hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed', 'fallback',
-  'fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized', 'turnaround.hand-verdict', 'turnaround.fix-merge:fix',
+  'turnaround.hand-verdict', 'turnaround.fix-merge:fix',
 ]
 
 describe('the catalog (catalog rule: a metric not in the catalog does not exist)', () => {

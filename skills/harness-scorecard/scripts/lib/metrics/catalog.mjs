@@ -27,11 +27,17 @@ const ar = (id, title, kind, better, requiredSources, optionalSources = []) =>
 const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
   Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
 
-const fixFamily = (prefix, label, base) => [
-  entry(`${prefix}.success`, `${label}: stays green ÷ handed`, 'rate', 'higher', base),
-  entry(`${prefix}.precision`, `${label}: merged fixes that held`, 'rate', 'higher', base),
-  entry(`${prefix}.false-fix`, `${label}: false-fix rate`, 'rate', 'lower', base),
-  entry(`${prefix}.unauthorized`, `${label}: unauthorized risky changes`, 'rate', 'lower', ['github', base[0]]),
+// Fixes of both origins (SPEC-verify-areview-cost §4.3, D8): direct qa-wdio-fix-jobs runs and
+// automation-review fix folders. GitHub settles every fix; each origin's source is optional, so a
+// missing one makes the family partial, never an error. `origin` breaks the family down by origin.
+const FIX_OPTIONAL = ['qa-wdio-fix-jobs', 'areview-fix']
+const FIX_DIMS = [...TC_DIMS, 'origin']
+const fixEntry = (id, title, better) => entry(id, title, 'rate', better, ['github'], FIX_OPTIONAL, { dims: FIX_DIMS })
+const FIX_FAMILY = [
+  fixEntry('fix.success', 'Fixes that stayed green ÷ attempted (proposal-only left out)', 'higher'),
+  fixEntry('fix.precision', 'Merged fixes that held', 'higher'),
+  fixEntry('fix.false-fix', 'False-fix rate', 'lower'),
+  fixEntry('fix.unauthorized', 'Fix PRs with unauthorized risky changes', 'lower'),
 ]
 
 // Stage 3 (SPEC-stage-3 §2): escapes on features qa-test-run tested; truth the AI did not produce.
@@ -65,7 +71,7 @@ const STAGE_1 = [
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),
   entry('defect.discovery-coverage', 'Defects on your features discovered by AI', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
-  ...fixFamily('fixdirect', 'qa-wdio-fix-jobs (direct)', ['qa-wdio-fix-jobs', 'github']),
+  ...FIX_FAMILY,
   entry('plan.approved', 'qa-test-plan: plans approved', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
   entry('plan.coverage.precision', 'qa-test-plan: generated ÷ generated + noise', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
   entry('plan.coverage.recall', 'qa-test-plan: generated ÷ expected', 'rate', 'higher', ['qa-test-plan'], [], { dims: LANE_DIMS }),
@@ -91,14 +97,15 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 })
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
-const FUNCTION_IDS = ['automation-review', 'rtt-verify', 'new-feature-test']
+const FUNCTION_IDS = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test']
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
   entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
   entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
 ])
 const turnaroundEntries = () => [
   entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),
-  entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
+  // Both fix origins (SPEC-verify-areview-cost §4.3, D8), replacing turnaround.fix-merge:fixdirect.
+  entry('turnaround.fix-merge', 'Fix: first attempt → PR merged (days)', 'duration', 'lower', ['github'], FIX_OPTIONAL, { dims: FIX_DIMS }),
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
   // SPEC-scorecard-areview §4 (T21): wall time per completed automation-review run, p50 / p90, per phase.

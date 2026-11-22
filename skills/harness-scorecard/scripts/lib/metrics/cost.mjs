@@ -8,9 +8,12 @@ import { buildResult, partialReasons, requiredError } from './result.mjs'
 
 const allRows = () => true
 
+// A key with an origin (fixareview, fixdirect) keeps only its origin's rows of the shared success metric.
+const ofOrigin = (skill) => (u) => !skill.origin || u.row?.facts?.origin === skill.origin
+
 // A skill with no success metric yet (success null) has no success units: its sessions count per run.
 const successUnits = (base, skill, rows, ctx) => (skill.success === null ? []
-  : base[skill.success](rows, { sources: ctx.sources, asOf: ctx.asOf, includeUnits: true }).units ?? [])
+  : (base[skill.success](rows, { sources: ctx.sources, asOf: ctx.asOf, includeUnits: true }).units ?? []).filter(ofOrigin(skill)))
 
 const NO_SUCCESS = Object.freeze({ state: 'unavailable', reason: 'NO_SUCCESS_METRIC', reasons: [] })
 

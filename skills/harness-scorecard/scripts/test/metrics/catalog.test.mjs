@@ -10,17 +10,18 @@ describe('metric catalog registry', () => {
       expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule', 'origin']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
 
   it('covers every per-skill scorecard cell named in METRICS-CATALOG §2 plus the Stage 2 cost metrics', () => {
-    // The Grok review.* / hand.* / fallback / misclassified / fix.* metrics were removed 2026-11-22
+    // The Grok review.* / hand.* / fallback / misclassified metrics were removed 2026-11-22
     // (SPEC-verify-areview-cost D6): their automation-review forms are the areview.* / areviewhand.* ids.
+    // fix.* covers both fix origins and fixdirect.* is retired (D8).
     const expected = [
       'defect.precision', 'defect.count', 'defect.discovery-coverage',
-      'fixdirect.success', 'fixdirect.precision', 'fixdirect.false-fix', 'fixdirect.unauthorized',
+      'fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized',
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
@@ -40,18 +41,18 @@ describe('metric catalog registry', () => {
       // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
       'areview.fallback',
     ]
-    const cost = ['fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
+    const cost = ['fixareview', 'fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
-    const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
-    const turnaround = ['turnaround.hand-verdict:areview', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
+    const byFunction = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
+    const turnaround = ['turnaround.hand-verdict:areview', 'turnaround.fix-merge', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
     expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
   })
 
   it('defect.recall is gone (SPEC-stage-3 decision 2), and no catalog entry is later-stage', () => {
     expect(() => catalogEntry('defect.recall')).toThrow('UNKNOWN_METRIC')
     expect(() => catalogEntry('areview.on-schedule')).toThrow('UNKNOWN_METRIC') // D4, SPEC-verify-areview-cost
-    ;['review.coverage', 'misclassified', 'fallback', 'hand.conclusive', 'fix.success', 'turnaround.hand-verdict', 'cost.per-success:review']
+    ;['review.coverage', 'misclassified', 'fallback', 'hand.conclusive', 'fixdirect.success', 'turnaround.fix-merge:fixdirect', 'turnaround.hand-verdict', 'cost.per-success:review']
       .forEach((id) => expect(() => catalogEntry(id)).toThrow('UNKNOWN_METRIC')) // D6
     expect(SOURCES.filter((s) => s.startsWith('grok-'))).toEqual([])
     expect(CATALOG.filter((e) => e.stage > 3)).toEqual([])

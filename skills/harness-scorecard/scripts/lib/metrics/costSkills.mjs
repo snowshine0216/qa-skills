@@ -1,14 +1,18 @@
 // Skills with cost columns (SPEC-stage-2-receipts §5.1) and the success metric each one reuses.
-// A cost metric id is `<metric>:<skill key>`, e.g. `cost.per-success:fixdirect`. The skill key is
-// the success metric's family prefix. `runSkill` is the skill name a session stamp carries
-// (facts.runs[].skill). The Grok bots' keys (fix, review, hand) are removed (SPEC-verify-areview-cost
+// A cost metric id is `<metric>:<skill key>`, e.g. `cost.per-success:fixdirect`. `origin`, when set,
+// keeps only the success units of that origin's rows (fix.success covers two origins). `runSkill` is
+// the skill name a session stamp carries (facts.runs[].skill). The Grok bots' keys (fix, review, hand) are removed (SPEC-verify-areview-cost
 // §4.2, D6): automation-review's areview / areviewhand replace them. Pure data.
 
 // The day the session stamps shipped. Runs before it have no receipts and are never in n.
 export const RECEIPTS_SINCE = '2026-11-16'
 
 export const COST_SKILLS = Object.freeze([
-  { key: 'fixdirect', runSkill: 'qa-wdio-fix-jobs', label: 'qa-wdio-fix-jobs (direct)', success: 'fixdirect.success' },
+  // Automation fix (SPEC-verify-areview-cost §4.3, §4.4): both read fix.success restricted to their
+  // origin's rows. A qa-wdio-fix-jobs stamp in an automation-review fix folder is that fix's run
+  // (readers/usage/stamps.mjs runSkillOf), so it pays for fixareview, never fixdirect.
+  { key: 'fixareview', runSkill: 'automation-review-fix', label: 'automation-review fix', success: 'fix.success', origin: 'areview' },
+  { key: 'fixdirect', runSkill: 'qa-wdio-fix-jobs', label: 'qa-wdio-fix-jobs (direct)', success: 'fix.success', origin: 'direct' },
   { key: 'plan', runSkill: 'qa-test-plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', runSkill: 'qa-wdio-author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', runSkill: 'qa-test-run', label: 'qa-test-run', success: 'run.detection.precision' }, // hit = confirmed finding

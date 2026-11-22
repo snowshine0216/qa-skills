@@ -42,6 +42,8 @@ const areviewFact = (row, dim) =>
 
 export const dimValues = (row, dim) => {
   if (dim === 'week') return [weekStart(row.date)]
+  // A fix row's origin (SPEC-verify-areview-cost §4.3): direct or areview; '—' on every other row.
+  if (dim === 'origin') return [row.lane === 'fix' ? originOf(row) ?? '—' : '—']
   if (Object.hasOwn(AREVIEW_FACT_DIMS, dim)) return [areviewFact(row, dim)]
   if (dim === 'feature') return featuresOf(row)
   if (dim === 'pipeline') return [pipelineOf(row)]

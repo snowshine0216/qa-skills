@@ -35,6 +35,10 @@ const STAMP_FOLDERS = Object.freeze([...new Set([...STAMP_SKILLS, ...Object.keys
 export const RENAMED_SKILLS = Object.freeze({ 'rtt-verify': 'defect-verify' })
 export const currentSkill = (skill) => RENAMED_SKILLS[skill] ?? skill
 const skillsOfFolder = (folder) => FOLDER_SKILLS[folder] ?? [folder]
+// The run a stamp belongs to: its current skill name, except that a qa-wdio-fix-jobs --case stamp in
+// an automation-review fix folder is that automation-review fix (one fix is one run, §4.3).
+export const runSkillOf = (skill, runDir) =>
+  (skill === 'qa-wdio-fix-jobs' && FIX_RUN_DIR.test(runDir ?? '') ? 'automation-review-fix' : currentSkill(skill))
 const SCHEMA = 1
 const MAX_DEPTH = 6
 const MAX_BYTES = 64 * 1024

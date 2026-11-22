@@ -16,15 +16,15 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(RECEIPTS_SINCE).toBe('2026-11-16')
   })
 
-  it('registers six cost and time metrics for each of the eight skills (spec §5.1, RTT verify, automation-review T21 and its file stage; the Grok bots removed, D6), with the success metric it reuses', () => {
+  it('registers six cost and time metrics for each of the nine skills (spec §5.1, RTT verify, automation-review T21 and its file stage; the Grok bots removed, D6; the two fix origins, D8), with the success metric it reuses', () => {
     expect(COST_SKILLS.map((s) => [s.key, s.success])).toEqual([
-      ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
+      ['fixareview', 'fix.success'], ['fixdirect', 'fix.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
       ['run', 'run.detection.precision'], ['verify', 'verify.decided'],
       ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'], ['areviewfile', null],
     ])
     expect(COST_SKILLS.slice(-3).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand', 'automation-review-file'])
     const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround') && !e.id.startsWith('duration.')).map((e) => e.id)
-    expect(ids).toHaveLength(48)
+    expect(ids).toHaveLength(54)
     expect(ids).toContain('cost.per-success:fixdirect')
     expect(ids).toContain('tokens.per-success:areviewhand')
     expect(ids).not.toContain('tokens.per-success:hand')
@@ -32,7 +32,7 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
 
   it('cost.coverage is a rate; the other three are ratios of sums; all need the usage source and the success sources', () => {
     expect(catalogEntry('cost.coverage:plan')).toMatchObject({ kind: 'rate', better: 'higher', stage: 2, requiredSources: ['qa-test-plan', 'usage'] })
-    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['qa-wdio-fix-jobs', 'github', 'usage'] })
+    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['github', 'usage'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix'] })
     expect(catalogEntry('cost.per-run:fixdirect').dims).toContain('model')
   })
 })
@@ -60,7 +60,7 @@ describe('cost.coverage', () => {
 
   it('covered ÷ settled runs since RECEIPTS_SINCE, with a Wilson CI; pending is a separate count; older runs are beforeReceipts', () => {
     const result = run('cost.coverage:fixdirect', rows)
-    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, notes: { beforeReceipts: 1, receiptsSince: '2026-11-16', successMetric: 'fixdirect.success' } })
+    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, notes: { beforeReceipts: 1, receiptsSince: '2026-11-16', successMetric: 'fix.success' } })
     expect(result.value).toBeCloseTo(1 / 3)
     expect(result.ci).not.toBeNull()
   })

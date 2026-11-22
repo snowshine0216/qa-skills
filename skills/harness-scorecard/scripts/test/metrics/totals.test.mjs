@@ -88,7 +88,9 @@ describe('a session that spans functions (hand check + a direct qa-wdio-fix-jobs
     expect(totalMetricFor('time.active-total', fix, functions)(rows, ctx)).toMatchObject({ value: 800, n: 1 })
   })
 
-  it('with today\'s functions the fix run belongs to none: its total is listed under sharedAcross, never dropped', () => {
-    expect(TOTAL_METRICS['cost.total:automation-review'](rows, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 1, costUsd: 3.2 } })
+  // The Automation fix function (SPEC-verify-areview-cost §4.3) owns the direct fix run.
+  it('with today\'s functions the fix run belongs to Automation fix; only the "(shared)" part is listed across', () => {
+    expect(TOTAL_METRICS['cost.total:automation-review'](rows, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 1, costUsd: 0.7 } })
+    expect(TOTAL_METRICS['cost.total:automation-fix'](rows, ctx)).toMatchObject({ value: 2.5, sharedAcross: { sessions: 1, costUsd: 0.7 } })
   })
 })

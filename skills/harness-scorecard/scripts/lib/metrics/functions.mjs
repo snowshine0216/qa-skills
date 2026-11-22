@@ -1,7 +1,8 @@
-// The three functions the page is organised by (SPEC-by-function §2, METRICS-CATALOG "By
+// The functions the page is organised by (SPEC-by-function §2, METRICS-CATALOG "By
 // function"): their skill keys (for cost, time and model) and the metrics each tab shows. Pure data.
 // Automation review is review metrics only (SPEC-verify-areview-cost §4.2, D3): the automation-review
-// skills (areview, areviewhand, areviewfile) and defect filing. Fixes move to their own tab in a later task.
+// skills (areview, areviewhand, areviewfile) and defect filing. Automation fix (§4.3, D3) holds the fixes
+// of both origins: automation-review fix folders (fixareview) and direct qa-wdio-fix-jobs runs (fixdirect).
 import { COST_SKILLS } from './costSkills.mjs'
 
 // SPEC-scorecard-areview §4: the automation-review families, shown on the Automation review tab (T22).
@@ -18,6 +19,12 @@ export const FUNCTIONS = Object.freeze([
     workflow: 'pipeline',
     // duration.per-run:areview is a wall time, not a turnaround; it is listed here so the tab shows it.
     turnaround: ['turnaround.hand-verdict:areview', 'duration.per-run:areview'],
+  },
+  {
+    id: 'automation-fix', name: 'Automation fix', skills: ['fixareview', 'fixdirect'],
+    metrics: ['fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized'],
+    workflow: null,
+    turnaround: ['turnaround.fix-merge'],
   },
   {
     id: 'rtt-verify', name: 'RTT verify', skills: ['verify'],
