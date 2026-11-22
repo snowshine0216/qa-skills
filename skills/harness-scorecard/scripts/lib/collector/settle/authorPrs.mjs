@@ -9,7 +9,10 @@
 // 2026-11-18, "count such PRs"), even when a run of the feature joined a later PR (25313 before its
 // record-pr backfill); later PRs naming the key are follow-up fixes and are not units.
 // Last, each contract TC is marked covered by the merged PR of its feature that changed its spec file.
+// A PR a fix row claimed (fixPrs.mjs runs first: prSource 'recorded' or 'github-match') is that fix's;
+// neither search takes it, so one PR is never both a fix's and an author run's.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
+import { normalizePr } from './fixDirect.mjs'
 
 const day = (iso) => (iso ? String(iso).slice(0, 10) : null)
 const after = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
@@ -31,6 +34,12 @@ const SEARCHES = Object.freeze([
   ['branch', (f) => branchNames(f.key)],
 ])
 
+// ── PRs fix rows claimed ───────────────────────────────────────────────────────
+const FIX_PR_SOURCES = Object.freeze(['recorded', 'github-match'])
+const fixClaims = (rows) => new Set(rows
+  .filter((r) => r.lane === 'fix' && FIX_PR_SOURCES.includes(r.facts?.prSource))
+  .flatMap((r) => [r.facts.pr, ...(r.facts.prs ?? [])].map(normalizePr).filter(Boolean)))
+
 // ── runs ───────────────────────────────────────────────────────────────────────
 const recordedPr = (row, prs) => (row.facts.prNumber ? prs.get(`${row.facts.repo}#${row.facts.prNumber}`) ?? null : null)
 
@@ -45,12 +54,12 @@ const joinedRow = (row, pr, by) => ({ ...row, id: rowId('author-pr', prKey(pr)),
 
 const latestFirst = (a, b) => b.date.localeCompare(a.date) || String(b.facts.runId).localeCompare(String(a.facts.runId))
 
-// → Map run row (by identity: two reader rows can share a PR id) → its linked row; recorded PRs are
-// claimed before any search runs. A run whose feature already has a PR from a later run never
-// searches (it was superseded; a search would take a follow-up fix PR).
-const linkRuns = (runs, prs) => {
+// → Map run row (by identity: two reader rows can share a PR id) → its linked row; recorded PRs and
+// fix-claimed PRs are taken before any search runs. A run whose feature already has a PR from a later
+// run never searches (it was superseded; a search would take a follow-up fix PR).
+const linkRuns = (runs, prs, fixClaimed) => {
   const prList = [...prs.values()]
-  const recorded = new Set(runs.map((r) => recordedPr(r, prs)).filter(Boolean).map(prKey))
+  const taken = new Set([...fixClaimed, ...runs.map((r) => recordedPr(r, prs)).filter(Boolean).map(prKey)])
   const step = ({ byId, claimed, fed }, row, linkedRow, pr) => ({
     byId: new Map(byId).set(row, linkedRow),
     claimed: pr ? new Set([...claimed, prKey(pr)]) : claimed,
@@ -63,7 +72,7 @@ const linkRuns = (runs, prs) => {
     if (row.facts.prNumber || state.fed.has(row.facts.key)) return step(state, row, row)
     const found = searchedPr(row, prList, state.claimed)
     return found ? step(state, row, joinedRow(row, found.pr, found.by), found.pr) : step(state, row, row)
-  }, { byId: new Map(), claimed: recorded, fed: new Set() }).byId
+  }, { byId: new Map(), claimed: taken, fed: new Set() }).byId
 }
 
 // ── PRs with no run ────────────────────────────────────────────────────────────
@@ -140,8 +149,10 @@ const latestById = (rows) => [...rows.reduce((m, r) => new Map(m).set(r.id, m.ha
 // rows: every settled row; prs: Map 'repo#n' → PR record (GitHub reader); readAt: the collect time.
 // Row order is kept; no-run PR rows come last.
 export const linkAuthorPrs = (rows, prs, readAt) => {
-  const linked = linkRuns(rows.filter((r) => r.lane === 'author-pr'), prs)
+  const fixClaimed = fixClaims(rows)
+  const linked = linkRuns(rows.filter((r) => r.lane === 'author-pr'), prs, fixClaimed)
   const kept = latestById(rows.map((r) => linked.get(r) ?? r))
   const used = new Set(kept.filter((r) => r.lane === 'author-pr').map((r) => r.id.slice(PREFIX.length)))
-  return withCoverage([...kept, ...noRunRows(rows, [...prs.values()], used, readAt)], prs)
+  const unclaimed = [...prs.values()].filter((p) => !fixClaimed.has(prKey(p)))
+  return withCoverage([...kept, ...noRunRows(rows, unclaimed, used, readAt)], prs)
 }
