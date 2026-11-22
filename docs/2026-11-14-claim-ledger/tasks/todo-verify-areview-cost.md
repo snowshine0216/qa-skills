@@ -7,7 +7,8 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [ ] Owner restarts the live server (fixes the $0 RTT verify spend now)
 - [x] T0 shared usage + rollup in lib/run-trace/usage
 - [x] T1 verify-run rows
-- [ ] T2 RTT verify tab
+- [x] T2 RTT verify tab
+- [x] T0b rate table (Opus 5.5 $4/$20, cache read $0.20, 5m/1h writes) verified against reported costs
 - [ ] Checkpoint A
 - [x] T3 move Grok-shared helpers
 - [x] T4 adapt review metrics (areview.fallback, turnaround.hand-verdict:areview, evidence)
@@ -15,7 +16,7 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] T6 remove schedules
 - [x] T7 automation-review file / fix stamps
 - [ ] T8 scheduled session cost reader
-- [ ] T9 windowed, priced attribution
+- [x] T9 windowed, priced attribution
 - [ ] T10 Automation review tab: Cost by stage
 - [x] T11 qa-wdio-fix-jobs capture in both modes
 - [x] T7b per-skill stamp files; interactive fix / fix-resume stamps; failed prepare-fix closes window
