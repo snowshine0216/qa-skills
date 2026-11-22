@@ -80,6 +80,6 @@ describe('collect (real temp roots, real sqlite)', () => {
     expect(await collectCommand(paths, ['--sources', 'grok'])).toMatchObject({ exitCode: 1, error: 'NO_SOURCES' })
     const out = await collectCommand(paths, ['--root', join(main, 'no-such-qa-runs'), '--sources', 'areview'])
     expect(out).toMatchObject({ exitCode: 0, written: 4 })
-    expect(out.receipts.map((r) => r.sourceId)).toEqual(['areview-summary', 'areview-hand', 'areview-outcomes'])
+    expect(out.receipts.map((r) => r.sourceId)).toEqual(['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix'])
   })
 })

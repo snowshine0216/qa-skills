@@ -67,7 +67,7 @@ describe('scorecard server (loopback, ephemeral port, real ledger)', () => {
   it('/api/coverage returns the latest receipt per source with day counts', async () => {
     const res = await get('/api/coverage')
     // No Grok source any more (SPEC-verify-areview-cost D6).
-    expect(res.body.sources.map((s) => s.sourceId).sort()).toEqual(['areview-hand', 'areview-outcomes', 'areview-summary'])
+    expect(res.body.sources.map((s) => s.sourceId).sort()).toEqual(['areview-fix', 'areview-hand', 'areview-outcomes', 'areview-summary'])
     expect(res.body.freshness).toMatchObject({ asOf: expect.any(String) })
   })
 

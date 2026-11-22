@@ -141,7 +141,7 @@ describe('harness-scorecard CLI', () => {
     expect(result.status).toBe(0)
     const body = JSON.parse(result.stdout)
     expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'areview', rows: {}, triage: {} })
-    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'unavailable'], ['areview-hand', 'unavailable'], ['areview-outcomes', 'unavailable']])
+    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'unavailable'], ['areview-hand', 'unavailable'], ['areview-outcomes', 'unavailable'], ['areview-fix', 'unavailable']])
     expect(existsSync(join(realpathSync(root), 'output'))).toBe(false)
   }, 2 * BASH_TIMEOUT_MS)
 
