@@ -1,6 +1,6 @@
 // Cost · time · model: the sessions behind the Spend (SPEC-unit-details §2.4). Pure HTML.
 import { describe, expect, it } from 'vitest'
-import { sessionsBlock } from '../../../ui/js/render/fnCost.js'
+import { costBlock, sessionsBlock } from '../../../ui/js/render/fnCost.js'
 
 const member = (patch = {}) => ({
   rowId: 'session-usage:claude:df5ecbea', runtime: 'claude', sessionId: 'df5ecbea', startedAt: '2026-11-18T06:04:59.812Z', endedAt: '2026-11-18T07:02:35.302Z',
@@ -28,5 +28,19 @@ describe('sessionsBlock', () => {
     expect(sessionsBlock({ members: [], shared: [member()] })).toContain('Shared with another function, not counted (1)')
     expect(sessionsBlock({ members: [], shared: [] })).toContain('No session in this span.')
     expect(sessionsBlock(undefined)).toBe('')
+  })
+})
+
+describe('costBlock skill table', () => {
+  const result = { kind: 'ratio', state: 'unavailable', reason: 'NO_SUCCESS_METRIC', reasons: [], value: null, notes: {} }
+  const total = { kind: 'total', state: 'unavailable', reason: 'NO_SESSIONS', reasons: [], value: null }
+  const fn = {
+    id: 'automation-review', totals: { cost: total, time: total }, turnaround: [], sessions: null,
+    skills: [{ key: 'areviewfile', label: 'automation-review file', success: null, models: [], results: Object.fromEntries(['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'].map((id) => [id, result])) }],
+  }
+  it('a skill with no success metric yet says so instead of "success = null"', () => {
+    const html = costBlock(fn)
+    expect(html).toContain('no success metric yet')
+    expect(html).not.toContain('success = null')
   })
 })

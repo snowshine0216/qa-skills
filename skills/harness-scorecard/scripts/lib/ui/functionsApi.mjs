@@ -24,8 +24,9 @@ const functionMetric = (fn, id, rows, options) => {
   return { ...computeOne(id, rows, { ...options, extraPredicate: (r) => r.facts?.workflow === fn.workflow }), workflow: fn.workflow }
 }
 
-const modelsOf = (skill, rows, options) => breakdown(skill.success, rows, { ...options, dim: 'model' })
-  .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew }))
+// A skill with no success metric yet (costSkills.mjs success null) has no settled units per model.
+const modelsOf = (skill, rows, options) => (skill.success === null ? [] : breakdown(skill.success, rows, { ...options, dim: 'model' })
+  .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew })))
 
 const skillBlock = (skill, rows, options) => ({
   key: skill.key, label: skill.label, runSkill: skill.runSkill, success: skill.success,

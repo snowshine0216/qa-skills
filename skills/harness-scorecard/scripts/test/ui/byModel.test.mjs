@@ -1,10 +1,17 @@
 // Stage 2 page: the per-skill "By model" table and the grouped breakdown metric list (spec §5.2).
 import { describe, expect, it } from 'vitest'
-import { modelMetricIds, modelRows, renderByModel } from '../../../ui/js/render/byModel.js'
+import { modelMetricIds, modelRows, renderByModel, skillOptions } from '../../../ui/js/render/byModel.js'
 import { metricOptions, renderBreakdown } from '../../../ui/js/render/breakdown.js'
 
 const rate = (metricId, k, n) => ({ metricId, kind: 'rate', state: 'ok', reasons: [], value: k / n, k, n, pending: 0, corrected: 0, ci: { lower: 0, upper: 1 } })
 const ratio = (metricId, value, patch = {}) => ({ metricId, kind: 'ratio', state: 'ok', reasons: [], value, spendUsd: 9, tokens: 9000, successes: 2, runs: 3, sessions: 2, settled: 3, coverage: 1, notes: {}, ...patch })
+
+describe('skillOptions', () => {
+  it('leaves out a cost skill with no success metric yet (areviewfile): there is nothing to split by model', () => {
+    expect(skillOptions()).toContain('value="areviewhand"')
+    expect(skillOptions()).not.toContain('value="areviewfile"')
+  })
+})
 
 describe('modelMetricIds', () => {
   it('names the success metric and the two per-success ratios of a skill', () => {

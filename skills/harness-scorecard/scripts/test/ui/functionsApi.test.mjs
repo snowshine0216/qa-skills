@@ -39,7 +39,7 @@ describe('/api/functions', () => {
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')
     expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
     // Review metrics only (SPEC-verify-areview-cost D3): the automation-review skills, no fix and no Grok metric.
-    expect(fn('automation-review').skills.map((s) => s.key)).toEqual(['areview', 'areviewhand'])
+    expect(fn('automation-review').skills.map((s) => s.key)).toEqual(['areview', 'areviewhand', 'areviewfile'])
     expect(fn('automation-review').metrics.map((m) => m.metricId).filter((id) => !id.startsWith('areview') && !id.startsWith('defect.'))).toEqual([])
   })
 

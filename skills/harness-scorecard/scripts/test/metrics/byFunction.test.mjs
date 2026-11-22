@@ -13,8 +13,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 90 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 42 per-skill cost and time ids (7 skills), 6 function totals, 4 turnarounds, 1 run duration', () => {
-    expect(CATALOG).toHaveLength(90)
+  it('has 96 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 48 per-skill cost and time ids (8 skills: the automation-review file stage added), 6 function totals, 4 turnarounds, 1 run duration', () => {
+    expect(CATALOG).toHaveLength(96)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -121,8 +121,8 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   })
 
   // SPEC-verify-areview-cost §4.2 (D3): review metrics only; the Grok bots and the fixes leave the tab.
-  it('automation-review counts the automation-review skills only', () => {
-    expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toEqual(['areview', 'areviewhand'])
+  it('automation-review counts the automation-review skills only, its file stage included', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toEqual(['areview', 'areviewhand', 'areviewfile'])
   })
 
   it('automation-review shows the hand-verdict turnaround, then the run wall time', () => {

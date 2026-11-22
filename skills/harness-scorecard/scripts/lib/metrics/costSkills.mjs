@@ -19,6 +19,9 @@ export const COST_SKILLS = Object.freeze([
   // per stage; the hand session pays for the rows its hand check decided (settle/usage.mjs).
   { key: 'areview', runSkill: 'automation-review', label: 'automation-review', success: 'areview.coverage' },
   { key: 'areviewhand', runSkill: 'automation-review-hand', label: 'automation-review hand check', success: 'areviewhand.conclusive' },
+  // The file stage (SPEC-verify-areview-cost §4.4) has no success metric yet: success null keeps its
+  // per-run cost and time; the per-success ids and coverage read NO_SUCCESS_METRIC (cost.mjs).
+  { key: 'areviewfile', runSkill: 'automation-review-file', label: 'automation-review file', success: null },
 ].map(Object.freeze))
 
 // metric → { title suffix, kind, better }. cost.coverage is a k/n rate; the rest are ratios of sums.

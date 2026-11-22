@@ -81,9 +81,11 @@ const STAGE_1 = [
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
 ]
 
-// Each cost metric needs its success metric's sources plus the usage receipts.
+// Each cost metric needs its success metric's sources plus the usage receipts. A skill with no
+// success metric yet (success null) needs only the usage receipts, with the lane dimensions.
+const NO_SUCCESS = Object.freeze({ requiredSources: [], optionalSources: [], dims: LANE_DIMS })
 const costEntries = () => COST_SKILLS.flatMap((skill) => {
-  const success = STAGE_1.find((e) => e.id === skill.success)
+  const success = skill.success === null ? NO_SUCCESS : STAGE_1.find((e) => e.id === skill.success)
   return Object.entries(COST_METRICS).map(([metric, m]) => entry(costMetricId(metric, skill.key), `${skill.label}: ${m.title}`, m.kind, m.better,
     [...success.requiredSources, 'usage'], success.optionalSources, { stage: 2, dims: success.dims }))
 })

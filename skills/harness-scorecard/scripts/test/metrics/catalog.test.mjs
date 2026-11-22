@@ -40,7 +40,7 @@ describe('metric catalog registry', () => {
       // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
       'areview.fallback',
     ]
-    const cost = ['fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand']
+    const cost = ['fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
     const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])

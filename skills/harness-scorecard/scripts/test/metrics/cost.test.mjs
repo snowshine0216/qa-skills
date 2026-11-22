@@ -16,15 +16,15 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(RECEIPTS_SINCE).toBe('2026-11-16')
   })
 
-  it('registers six cost and time metrics for each of the seven skills (spec §5.1, RTT verify, automation-review T21; the Grok bots removed, D6), with the success metric it reuses', () => {
+  it('registers six cost and time metrics for each of the eight skills (spec §5.1, RTT verify, automation-review T21 and its file stage; the Grok bots removed, D6), with the success metric it reuses', () => {
     expect(COST_SKILLS.map((s) => [s.key, s.success])).toEqual([
       ['fixdirect', 'fixdirect.success'], ['plan', 'plan.approved'], ['author', 'author.merged'],
       ['run', 'run.detection.precision'], ['verify', 'verify.decided'],
-      ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'],
+      ['areview', 'areview.coverage'], ['areviewhand', 'areviewhand.conclusive'], ['areviewfile', null],
     ])
-    expect(COST_SKILLS.slice(-2).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand'])
+    expect(COST_SKILLS.slice(-3).map((s) => s.runSkill)).toEqual(['automation-review', 'automation-review-hand', 'automation-review-file'])
     const ids = CATALOG.filter((e) => e.id.includes(':') && !e.id.startsWith('cost.total') && !e.id.startsWith('time.active-total') && !e.id.startsWith('turnaround') && !e.id.startsWith('duration.')).map((e) => e.id)
-    expect(ids).toHaveLength(42)
+    expect(ids).toHaveLength(48)
     expect(ids).toContain('cost.per-success:fixdirect')
     expect(ids).toContain('tokens.per-success:areviewhand')
     expect(ids).not.toContain('tokens.per-success:hand')

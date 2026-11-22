@@ -13,6 +13,7 @@ export const COST_SKILLS = Object.freeze([
   { key: 'verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
   { key: 'areview', label: 'automation-review', success: 'areview.coverage' },
   { key: 'areviewhand', label: 'automation-review hand check', success: 'areviewhand.conclusive' },
+  { key: 'areviewfile', label: 'automation-review file', success: null },
 ].map(Object.freeze));
 export const COST_SKILL_KEYS = COST_SKILLS.map((s) => s.key);
 export const SUCCESS_METRIC = Object.freeze(Object.fromEntries(COST_SKILLS.map((s) => [s.key, s.success])));

@@ -13,7 +13,7 @@ const AREVIEW_METRICS = Object.freeze([
 
 export const FUNCTIONS = Object.freeze([
   {
-    id: 'automation-review', name: 'Automation review', skills: ['areview', 'areviewhand'],
+    id: 'automation-review', name: 'Automation review', skills: ['areview', 'areviewhand', 'areviewfile'],
     metrics: [...AREVIEW_METRICS, 'defect.precision', 'defect.count'],
     workflow: 'pipeline',
     // duration.per-run:areview is a wall time, not a turnaround; it is listed here so the tab shows it.

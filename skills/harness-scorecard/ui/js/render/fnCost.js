@@ -30,7 +30,7 @@ const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-
 const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'Active time / success', 'Active time / run'];
 
 const skillRow = (s) => `<tr>
-    <th scope="row"><b>${esc(s.label)}</b><br><span class="note">success = ${esc(s.success)}</span></th>
+    <th scope="row"><b>${esc(s.label)}</b><br><span class="note">${s.success ? `success = ${esc(s.success)}` : 'no success metric yet: cost per run only'}</span></th>
     <td>${modelChips(s.models.map((m) => m.model).filter((m) => m !== '—'))}</td>
     ${CELLS.map((id) => `<td>${resultCell(s.results[id])}</td>`).join('')}
   </tr>`;
