@@ -4,10 +4,9 @@
 // hand/manifest.json, batch n hand/manifest-batch-<n>.json. run.json hand keeps
 //   batches: [{ manifest, manifestSha256, caseIds }], batch (1-based, the one awaiting outputs),
 //   manifest + manifestSha256 (that batch's), recorded (the scrubbed results of finished batches).
-// hand-resume records a batch (with its own one-retry round), then advances to the next one, or,
-// on the last batch or under --finalize, finishes; checks of batches never dispatched are listed
-// `Deferred (finalized)`. A run recorded before batches (no `batches`) is one batch of every
-// selected check and keeps its own selection.deferred entries.
+// hand-resume records a batch (with its own one-retry round; --finalize closes only that batch),
+// then advances to the next one, or, on the last batch, finishes. Nothing is deferred. A run
+// recorded before batches (no `batches`) is one batch of every selected check.
 import { HAND_MANIFEST_FILE } from './manifest.mjs'
 import { HAND_RETRY_MANIFEST_FILE } from './retry.mjs'
 
@@ -38,11 +37,4 @@ export const advancedHand = (hand, checked) => {
   const { retry, ...rest } = hand
   const next = nextBatch(hand)
   return { ...rest, batch: currentIndex(hand) + 1, manifest: next.manifest, manifestSha256: next.manifestSha256, recorded: [...(hand.recorded ?? []), ...checked] }
-}
-
-/** The checks of batches never dispatched, as `Deferred (finalized)` entries (a pre-batch run: its own deferred). */
-export const finalizedDeferred = (hand) => {
-  const later = new Set((hand.batches ?? []).slice(currentIndex(hand)).flatMap((b) => b.caseIds))
-  const finalized = (hand.selection?.selected ?? []).filter((s) => later.has(s.caseId)).map((s) => ({ ...s, reason: 'finalized' }))
-  return [...(hand.selection?.deferred ?? []), ...finalized]
 }

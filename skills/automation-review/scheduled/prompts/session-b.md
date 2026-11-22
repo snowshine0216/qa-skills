@@ -32,8 +32,8 @@ If the session runs out of time first, the recorded batches stay recorded and th
 
 A hand agent that failed or wrote nothing is not a reason to stop. When `hand-resume` exits 1 with
 `OUTPUTS_MISSING`, run that command once more with `--finalize` appended (a missing output becomes
-`INCONCLUSIVE (no output)`; `--finalize` also closes the round, so checks of batches not yet dispatched are
-listed `Deferred (finalized)`).
+`INCONCLUSIVE (no output)`). `--finalize` closes only the current batch: if batches remain it prints the
+next batch's `SPAWN_MANIFEST:` and `RESUME:`; dispatch it and continue as above).
 
 ## Commands
 

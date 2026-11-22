@@ -3,8 +3,8 @@
 // `| Case | IDs | Verdict | Class | Notes |`, one row per check (letters A, B, …). IDs = the
 // representative TC, then the cluster siblings marked `(inherited)`; an earlier open call on the
 // same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or
-// a line break. Checks deferred by --finalize (batches never dispatched, 2026-11-22) are listed under the table, not as verdict rows (they were
-// not checked). The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
+// a line break. There is no deferral line: every runnable check is done (batches, 2026-11-22).
+// The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
 // SPEC-hand-check F1: a tool-gap verdict INCONCLUSIVE (unresolved <field>) adds `hand-check gap:
 // <field>.` and a second dispatch names the first verdict. The caller scrubs secret values first.
 import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
@@ -60,14 +60,10 @@ const notesCell = (r) => cell([
 
 const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`
 
-const deferredLines = (deferred) => (deferred.length === 0
-  ? []
-  : ['', ...deferred.map((d) => `Deferred (${d.reason}): ${d.tcId} (${d.caseId})`)])
-
 /**
- * @param {{ title, runId, when: 'YYYY-MM-DD', results: object[], deferred: { caseId, tcId, reason }[] }} input
+ * @param {{ title, runId, when: 'YYYY-MM-DD', results: object[] }} input
  */
-export const handReportMarkdown = ({ title, runId, when, results, deferred }) => [
+export const handReportMarkdown = ({ title, runId, when, results }) => [
   `# HAND-REPORT — ${cell(title)} hand check, run ${runId}`,
   '',
   `**When:** ${when}`,
@@ -75,6 +71,5 @@ export const handReportMarkdown = ({ title, runId, when, results, deferred }) =>
   '| Case | IDs | Verdict | Class | Notes |',
   '|---|---|---|---|---|',
   ...results.map(row),
-  ...deferredLines(deferred),
   '',
 ].join('\n')

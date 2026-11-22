@@ -61,7 +61,7 @@ known add also appends a known-promoted event. An invalid outcomes.jsonl stops r
 Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
 of an earlier run; every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
 hand prints batch 1, each hand-resume records a batch and prints the next hand/manifest-batch-<n>.json until all
-are recorded; hand-resume --finalize lists checks of batches never dispatched as Deferred (finalized)); an unresolved account is
+are recorded; hand-resume --finalize closes only the current batch, nothing is deferred); an unresolved account is
 BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json
 (no password; "sequential": true) and stops at awaiting-hand with SPAWN_MANIFEST: + RESUME:. Dispatch the
 automation-review-hand requests one request at a time, then run hand-resume: it validates and audits each output

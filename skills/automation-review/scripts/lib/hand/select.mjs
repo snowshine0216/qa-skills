@@ -61,7 +61,7 @@ export const selectHandChecks = ({ current, earlier }) => {
 
 const publicGroup = (g) => ({
   caseId: g.caseId, tcId: g.tcId, slug: g.slug, origin: g.origin, siblings: g.siblings.map((s) => s.caseId),
-  ...(g.verdict ? { verdict: g.verdict } : {}), ...(g.reason ? { reason: g.reason } : {}),
+  ...(g.verdict ? { verdict: g.verdict } : {}),
   ...(g.unresolved?.length > 0 ? { unresolved: g.unresolved.map((u) => u.field), warnings: [...g.warnings] } : {}),
 })
 

@@ -102,13 +102,25 @@ describe('hand-resume: batch after batch until every check is recorded', () => {
   })
 })
 
-describe('hand-resume --finalize: closes the round', () => {
-  it('after batch 1, the checks of batches never dispatched are listed Deferred (finalized), with no event', async () => {
+// Coordinator follow-up (2026-11-22): --finalize closes only the current batch; nothing is deferred.
+describe('hand-resume --finalize: closes only the current batch', () => {
+  it('a missing output of batch 1 becomes INCONCLUSIVE (no output) after its one re-dispatch, then batch 2 is printed', async () => {
+    await hand()
+    expect(await resume(['--finalize'])).toMatchObject({ state: 'awaiting-hand', spawnManifest: join(t.dir, 'hand', 'manifest-retry.json') })
+    const next = await resume(['--finalize'])
+    expect(next).toMatchObject({ exitCode: 0, state: 'awaiting-hand', batch: { index: 2, of: 2 }, spawnManifest: join(t.dir, 'hand', 'manifest-batch-2.json') })
+    expect(readJson(join(t.dir, 'hand', `${OPEN_SLUG}.json`))).toMatchObject({ verdict: 'INCONCLUSIVE (no output)' })
+    expect(existsSync(t.secretsDir)).toBe(true)
+    t.writeOutput()
+    expect(await resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(t.handEvents().map((e) => [e.settles, e.value.verdict]).toSorted()).toEqual([[OPEN, 'INCONCLUSIVE (no output)'], [PROD, 'PASS']].toSorted())
+    expect(report()).not.toContain('Deferred')
+  })
+
+  it('with every output of batch 1 present, --finalize still advances to batch 2: no check is deferred', async () => {
     await hand()
     t.writeOutputOf(OPEN)
-    expect(await resume(['--finalize'])).toMatchObject({ exitCode: 0, state: 're-rendered' })
-    expect(report()).toContain(`Deferred (finalized): TC85654 (${PROD})`)
-    expect(t.handEvents().map((e) => e.settles)).toEqual([OPEN])
-    expect(existsSync(t.secretsDir)).toBe(false)
+    expect(await resume(['--finalize'])).toMatchObject({ exitCode: 0, state: 'awaiting-hand', batch: { index: 2, of: 2 } })
+    expect(t.handEvents()).toEqual([])
   })
 })

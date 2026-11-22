@@ -39,6 +39,11 @@ describe('scheduled session prompts', () => {
       expect(text).toMatch(/A new `SPAWN_MANIFEST:`[^\n]*is not a stop/)
     })
 
+    it('--finalize closes only the current batch: no check is deferred', () => {
+      expect(text).not.toContain('Deferred (finalized)')
+      expect(text).toContain('closes only the current batch')
+    })
+
     it('a timeout keeps the recorded batches: the run stays awaiting-hand', () => {
       expect(text).toContain('recorded batches stay recorded')
     })

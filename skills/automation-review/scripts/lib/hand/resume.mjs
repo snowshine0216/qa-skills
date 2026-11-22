@@ -15,11 +15,10 @@
 //                  the second outputs, verifies the retry manifest's sha, and the second result
 //                  stands (retryOf in the record).
 //                  Batches (Clarified 2026-11-22, batch.mjs / batchIo.mjs): the requests read are
-//                  those of the batch awaiting outputs, with its own one-retry round. A recorded batch
-//                  with batches left (no --finalize) moves run.json hand to the next batch and prints
-//                  its manifest (state awaiting-hand, secrets kept). The last batch, or --finalize,
-//                  finishes with every recorded batch's results; under --finalize the checks of
-//                  batches never dispatched are listed Deferred (finalized).
+//                  those of the batch awaiting outputs, with its own one-retry round; --finalize
+//                  closes only that batch. A recorded batch with batches left moves run.json hand to
+//                  the next batch and prints its manifest (state awaiting-hand, secrets kept). The
+//                  last batch finishes with every recorded batch's results. Nothing is deferred.
 //   hand-done      reRender only (a re-render that failed before).
 // The session start is stamped when this session has none in the run (automation-review-hand).
 import { readFile } from 'node:fs/promises'
@@ -27,7 +26,7 @@ import { join } from 'node:path'
 import { scrubHand } from './scrub.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { stampStartIfNewSession } from '../runstate/stamps.mjs'
-import { batchManifestFile, batchInfo, finalizedDeferred, nextBatch } from './batch.mjs'
+import { batchManifestFile, batchInfo, nextBatch } from './batch.mjs'
 import { startNextBatch } from './batchIo.mjs'
 import { finishFromSelection, finishHand, reRender } from './finish.mjs'
 import { handSecretValues, readHandOutputs, writeHandRecords } from './outputs.mjs'
@@ -57,15 +56,15 @@ const resultsOf = (ctx, run, reads, secrets) => {
 
 const missingBody = (missing, file) => ({
   exitCode: 1, error: 'OUTPUTS_MISSING', missing,
-  message: `no output yet for ${missing.length} hand check(s): dispatch ${file} (one request at a time), then run hand-resume again; --finalize records them as INCONCLUSIVE (no output) and closes the round`,
+  message: `no output yet for ${missing.length} hand check(s): dispatch ${file} (one request at a time), then run hand-resume again; --finalize records them as INCONCLUSIVE (no output) and closes this batch only`,
 })
 
 const currentManifest = (hand) => batchManifestFile(batchInfo(hand).index)
 
-// The last batch or --finalize: every recorded batch's results, the never-dispatched checks deferred (finalized).
+// The last batch: every recorded batch's results.
 const finishAll = (ctx, run, checked, blocked) => {
   const { recorded = [], ...hand } = run.hand
-  return finishHand(ctx, { ...run, hand }, { results: [...recorded, ...checked, ...blocked], deferred: finalizedDeferred(run.hand) })
+  return finishHand(ctx, { ...run, hand }, { results: [...recorded, ...checked, ...blocked] })
 }
 
 const checkOutputs = async (ctx, run, requests) => {
@@ -79,7 +78,7 @@ const checkOutputs = async (ctx, run, requests) => {
   const checked = markRetried(results.checked, run.hand.retry)
   const { blocked } = results
   await writeHandRecords(ctx.runDir, reads.map((read, i) => ({ read, result: checked[i] })), secrets)
-  if (nextBatch(run.hand) && !ctx.finalize) return { wait: await startNextBatch(ctx, run, checked) }
+  if (nextBatch(run.hand)) return { wait: await startNextBatch(ctx, run, checked) }
   return finishAll(ctx, run, checked, blocked)
 }
 

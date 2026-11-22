@@ -506,22 +506,23 @@ Evidence: afternoon:2026-11-21-2. Four open calls ended `Deferred (cap)` at `han
 - **`hand-resume`:** reads the manifest of the batch awaiting outputs. It checks that manifest's recorded sha and accepts
   only that batch's checks (`request … is not in hand batch <n>`). The one automatic re-dispatch runs per batch: batch
   1's retry manifest is `hand/manifest-retry.json`, batch n's is `hand/manifest-batch-<n>-retry.json`. When a batch is
-  recorded and batches remain, it writes that batch's final `hand/<slug>.json` records and keeps the results in run.json
+  recorded and batches remain (with or without `--finalize`), it writes that batch's final `hand/<slug>.json` records and keeps the results in run.json
   `hand.recorded`. run.json moves to the next batch, `hand/secrets` is kept, and the state stays `awaiting-hand`. It
   prints the next manifest with `SPAWN_MANIFEST:` + `RESUME:` again. After the last batch it finishes as before
   (HAND-REPORT, outcomes, `hand-done`, `re-rendered`) with every batch's results. `hand.recorded` is folded into
   `hand.results`.
-- **`--finalize`:** turns a missing output into `INCONCLUSIVE (no output)` (after the one re-dispatch, as before) and
-  closes the round. Checks of batches never dispatched get no verdict and no outcome. They are listed under the
-  HAND-REPORT table as `Deferred (finalized): <TC> (<caseId>)`. This and an unresolved account are the only ways a
-  runnable call is left unchecked. A run recorded before batches (no `batches` in run.json) is one batch and keeps its own
-  deferred entries.
+- **`--finalize`** (coordinator follow-up, same day; the owner wants every runnable check done): turns a missing output
+  of the current batch into `INCONCLUSIVE (no output)` (after the one re-dispatch, as before) and closes only that batch.
+  If batches remain, hand-resume advances and prints the next batch like a plain resume. There is no deferral path:
+  HAND-REPORT has no `Deferred (…)` line, and the selection and run.json hold no `deferred` list. Only an unresolved
+  account leaves a call unchecked (`BLOCKED (unresolved account)`). A run recorded before batches (no `batches` in
+  run.json) is one batch; any `deferred` entries it holds are no longer listed.
 - **Session B** (`scheduled/prompts/session-b.md`): dispatches each printed manifest and runs its `RESUME:` until the
   state is `re-rendered`. A session timeout leaves the run `awaiting-hand`, with the recorded batches kept.
 - **History:** every hand spawn manifest (`manifest.json`, `manifest-retry.json`, `manifest-batch-<n>[-retry].json`) is
   skipped as a hand result.
 - Done when: a run with 10 runnable checks and batch size 6 dispatches 6, then 4, and ends `re-rendered` with no
-  deferral. `--finalize` after batch 1 lists 4 `Deferred (finalized)`. Tests: `test/hand/batch.test.mjs` (pure) and
+  deferral. `--finalize` on batch 1 records its missing outputs as `INCONCLUSIVE (no output)` and then prints batch 2. Tests: `test/hand/batch.test.mjs` (pure) and
   `test/hand/batchIo.test.mjs` (two batches over a real handed-off run).
 
 ## Testing strategy

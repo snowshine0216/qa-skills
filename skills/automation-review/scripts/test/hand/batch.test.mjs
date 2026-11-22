@@ -1,7 +1,7 @@
 // Hand-check batches (SPEC-hand-check "Clarified (2026-11-22): batches, not a cap"), pure.
 import { describe, expect, it } from 'vitest'
 import {
-  advancedHand, batchCaseIds, batchInfo, batchManifestFile, finalizedDeferred, nextBatch, retryManifestFile, splitBatches,
+  advancedHand, batchCaseIds, batchInfo, batchManifestFile, nextBatch, retryManifestFile, splitBatches,
 } from '../../lib/hand/batch.mjs'
 
 const ids = (n) => Array.from({ length: n }, (_, i) => `r:wdio-jenkins:J:TC${i + 1}`)
@@ -58,22 +58,5 @@ describe('advancedHand', () => {
     expect(next).toMatchObject({ batch: 2, manifest: 'hand/manifest-batch-2.json', manifestSha256: 'sha-2', recorded: [{ caseId: 'old' }, { caseId: 'a' }, { caseId: 'b' }] })
     expect(next).not.toHaveProperty('retry')
     expect(hand.batch).toBe(1)
-  })
-})
-
-describe('finalizedDeferred', () => {
-  it('lists every check of a batch never dispatched as Deferred (finalized)', () => {
-    const out = finalizedDeferred(handOf(10, 6))
-    expect(out.map((d) => [d.caseId, d.reason])).toEqual(ids(10).slice(6).map((id) => [id, 'finalized']))
-    expect(out[0]).toMatchObject({ tcId: 'TC7' })
-  })
-
-  it('nothing on the last batch', () => {
-    expect(finalizedDeferred({ ...handOf(10, 6), batch: 2 })).toEqual([])
-  })
-
-  it('a run recorded before batches keeps its own deferred entries', () => {
-    const legacy = { selection: { selected: [], blocked: [], deferred: [{ ...entry('r:wdio-jenkins:J:TC9'), reason: 'cap' }] } }
-    expect(finalizedDeferred(legacy).map((d) => d.reason)).toEqual(['cap'])
   })
 })

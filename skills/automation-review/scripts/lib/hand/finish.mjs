@@ -18,7 +18,6 @@ import { renderStored } from '../runstate/renderPhase.mjs'
 import { saveRun, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { stampEnd } from '../runstate/stamps.mjs'
 import { addPhase, transition, withFields } from '../runstate/state.mjs'
-import { finalizedDeferred } from './batch.mjs'
 import { handVerdictEvents } from './events.mjs'
 import { HAND_REPORT_FILE, handReportMarkdown } from './report.mjs'
 import { blockedResult } from './results.mjs'
@@ -35,12 +34,12 @@ const move = (run, to, fields, at) => {
 
 /**
  * @param {{ runDir, dataRoot, profile, clock, afterStateSaved? }} ctx
- * @param {{ results: object[], deferred: object[] }} input
+ * @param {{ results: object[] }} input
  * @returns {Promise<{ run } | { error }>}
  */
-export const finishHand = async (ctx, run, { results, deferred }) => {
+export const finishHand = async (ctx, run, { results }) => {
   const when = latestWhen(results, run.hand.when)
-  await writeTextAtomic(join(ctx.runDir, HAND_REPORT_FILE), handReportMarkdown({ title: ctx.profile.title, runId: run.runId, when, results, deferred }))
+  await writeTextAtomic(join(ctx.runDir, HAND_REPORT_FILE), handReportMarkdown({ title: ctx.profile.title, runId: run.runId, when, results }))
   const observedAt = isoNow(ctx.clock)
   const appended = await appendOutcomes(ctx.dataRoot, handVerdictEvents(results, { runId: run.runId, observedAt }))
   if (!appended.ok) return { error: { exitCode: 1, error: 'INVALID_OUTCOMES', path: appended.path, errors: appended.errors } }
@@ -60,7 +59,7 @@ export const awaitHand = (ctx, run, hand) => saveRun(ctx, move(run, 'awaiting-ha
  */
 export const finishFromSelection = async (ctx, run) => {
   const results = run.hand.selection.blocked.map((entry) => blockedResult(entry, run.hand.when))
-  const done = await finishHand(ctx, run, { results, deferred: finalizedDeferred(run.hand) })
+  const done = await finishHand(ctx, run, { results })
   return done.error ? { ...done.error, state: run.state } : reRender(ctx, done.run)
 }
 
