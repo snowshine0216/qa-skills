@@ -1,11 +1,10 @@
 // attachUsage: join `session-usage` rows to the run rows their stamps name (SPEC-stage-2-receipts
-// §4.3 who pays, §4.4 Grok bot receipts, §4.5 the model field). Pure; inputs are never mutated.
+// §4.3 who pays, §4.5 the model field). Pure; inputs are never mutated.
 // A run row belongs to a stamped local run when one of its refs lies under that run's folder.
-// A Grok bot run (skill `grok-<bot>-bot`, run dir = the receipt's report folder) pays for its
-// bot's units instead: see GROK_UNITS.
+// The retired Grok bots' runs pay for nothing (SPEC-verify-areview-cost §4.2).
 
 import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
-import { AREVIEW_ORIGIN, GROK_ORIGIN, originOf } from '../../ledger/origin.mjs'
+import { AREVIEW_ORIGIN, originOf } from '../../ledger/origin.mjs'
 import { TOKEN_STATUSES, hasSessionUsd } from '../../metrics/sessionSpend.mjs'
 import { currentSkill } from '../../readers/usage/stamps.mjs'
 
@@ -19,31 +18,6 @@ const isRunRow = (row) => {
 }
 
 const underAny = (row, runDirs) => refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`)))
-
-// ── Grok bot runs (§4.4) ─────────────────────────────────────────────────────
-// Review pages and summaries often sit outside the day's folder (review-html/, aft1027/), and a
-// hand verdict lands on the review row, so review and test units match by the report day and
-// family (afternoon / reporteditor), or by lying in the folder itself. Grok fix rows carry the
-// path of their last Fix Bot artifact, so fix units match by folder only.
-const GROK_SKILL = /^grok-(review|test|fix)-bot$/
-const isGrokRun = (run) => GROK_SKILL.test(run.skill)
-const familyOf = (text) => {
-  if (/reporteditor/i.test(text)) return 'reporteditor'
-  return /afternoon|(^|[^a-z])aft\d{4}/i.test(text) ? 'afternoon' : null
-}
-const familiesAgree = (a, b) => a === null || b === null || a === b
-const inFolder = (row, folder) => typeof row.source?.ref === 'string' && row.source.ref.startsWith(`${folder}/`)
-const inReportRun = (row, run, reportDay) =>
-  inFolder(row, run.runDir) || (reportDay !== null && row.date === reportDay && familiesAgree(familyOf(row.source?.ref ?? ''), familyOf(run.runDir)))
-
-// bot skill → is this row one of its units: review.coverage, hand.conclusive and fix units. A
-// pipeline row of another origin (automation-review) is never a Grok bot's unit.
-const grokTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === GROK_ORIGIN
-const GROK_UNITS = Object.freeze({
-  'grok-review-bot': (row, run, day) => grokTc(row) && row.facts?.inSummary !== false && inReportRun(row, run, day),
-  'grok-test-bot': (row, run, day) => grokTc(row) && row.facts?.hand != null && inReportRun(row, run, day),
-  'grok-fix-bot': (row, run) => row.lane === 'fix' && row.source?.kind === 'grok-fix-artifacts' && inFolder(row, run.runDir),
-})
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
 // A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
@@ -78,12 +52,9 @@ const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill
 
 const matchedRowIds = (session, runRows, rows) => {
   const runs = runsOf(session)
-  const localDirs = runs.filter((r) => !isGrokRun(r) && r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
-  const grokRuns = runs.filter(isGrokRun)
-  const day = session.facts.reportDay ?? null
+  const localDirs = runs.filter((r) => r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
   const local = runRows.filter((row) => underAny(row, localDirs))
-  const grok = grokRuns.length ? rows.filter((row) => grokRuns.some((run) => GROK_UNITS[run.skill](row, run, day))) : []
-  return [...new Set([...local, ...grok, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
+  return [...new Set([...local, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
 }
 
 // §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.

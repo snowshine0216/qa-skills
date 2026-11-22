@@ -1,8 +1,8 @@
 // T20 fixture, end to end (SPEC-scorecard-areview §2): collect --sources areview reads three clearance
-// Outcomes from the data-root outcomes.jsonl; status --trace then shows one clearance settling a Grok
-// call and one settling an areview call, and an IMAGE call suspended; a later hand verdict settles the
-// suspended call. Real temp data root, real sqlite store; the Grok row is seeded as the Grok reader
-// would write it.
+// Outcomes from the data-root outcomes.jsonl; status --trace then shows one clearance settling an
+// areview call, and an IMAGE call suspended; a later hand verdict settles the suspended call. A stored
+// Grok call (seeded as the removed Grok reader wrote it) and the clearance on it stay in the ledger but
+// feed no number (SPEC-verify-areview-cost D6). Real temp data root, real sqlite store.
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -56,17 +56,17 @@ describe('clearance settlement, collected and traced', () => {
   })
   afterEach(() => rmSync(main, { recursive: true, force: true }))
 
-  it('one clearance settles the Grok call as a false prod call, visible in --trace', () => {
-    const out = status(paths, 'review.prod-precision')
-    expect(out.result).toMatchObject({ k: 0, n: 1, pending: 0 })
-    expect(out.trace.misses).toEqual([expect.objectContaining({
-      rowId: GROK_ID,
-      settlement: {
-        by: 'clearance', ref: `${OUTCOMES}#L2`, observedAt: '2026-11-22T05:00:00Z', attribution: 'test-changed-only',
-        commits: '?..1c0ffee5d18d45f38a38ee5ff9916a2ee7c43b8e', productVersion: { from: '11.6.1100.01311', to: '11.6.1100.01311' },
-        failRun: 'grok:2026-11-18', passRun: 'afternoon:2026-11-22',
-      },
-    })])
+  it('the stored Grok call and the clearance on it stay stored but are hidden from every number', () => {
+    const store = openStore(paths.store)
+    try {
+      const ids = store.latestRows().map((r) => r.id)
+      expect(ids).not.toContain(GROK_ID)
+      expect(ids.filter((id) => id.startsWith('clearance:') && id.includes('2026-11-18'))).toEqual([])
+      expect(store.allRevisions(GROK_ID)).toHaveLength(1)
+    } finally {
+      store.close()
+    }
+    expect(() => statusCommand(paths, ['--metric', 'review.prod-precision', '--as-of', '2026-11-23'])).toThrow('UNKNOWN_METRIC')
   })
 
   it('another settles the areview call (caseId → areview row id), visible in --trace', () => {

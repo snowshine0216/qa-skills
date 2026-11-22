@@ -24,7 +24,7 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
   const rows = [
     stored('session-usage', 'claude:s1', 'usage-claude', { attribution: { class: 'single', rowIds: [] } }),
     stored('fix', 'direct:TC1', 'fixjobs-run', { outcome: 'green', usage: { covered: true }, models: ['a', 'b'], modelSource: 'usage' }),
-    stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'),
+    stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'), // the retired Grok source: never carried
     stored('plan-scenario', 'BCIN-2:plan', 'qa-test-plan'),
     stored('defect', 'BCIN-5', 'jira-issue'),
     stored('verify', 'BCED-8036', 'jira-issue', { label: 'pass', usage: { covered: false } }),
@@ -32,15 +32,15 @@ describe('carriedRows: the stored side of the usage join a partial collect did n
   const ids = (read) => carriedRows(rows, new Set(read)).map((r) => r.id)
 
   it('session rows when usage was not read; run rows when their own source was not read; never other lanes', () => {
-    expect(ids(['fixjobs', 'grok', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
-    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'pipeline-tc:d:J:TC2', 'plan-scenario:BCIN-2:plan'])
-    expect(ids(['usage', 'fixjobs', 'grok', 'skills', 'jira'])).toEqual([])
+    expect(ids(['fixjobs', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
+    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'plan-scenario:BCIN-2:plan'])
+    expect(ids(['usage', 'fixjobs', 'skills', 'jira'])).toEqual([])
   })
 
   // An rtt-verify session pays for verify rows (Jira). A collect whose Jira read failed or was
   // skipped must still join it, or the session reads "unmatched" and RTT verify loses its spend.
   it('verify rows when Jira was not read, without their old usage facts', () => {
-    expect(ids(['usage', 'fixjobs', 'grok', 'skills'])).toEqual(['verify:BCED-8036'])
+    expect(ids(['usage', 'fixjobs', 'skills'])).toEqual(['verify:BCED-8036'])
     expect(carriedRows(rows, new Set(['usage'])).find((r) => r.lane === 'verify').facts).toEqual({ label: 'pass' })
   })
 

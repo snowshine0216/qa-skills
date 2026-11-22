@@ -4,12 +4,12 @@ import { sourceOfKind } from './families.mjs'
 
 // The usage join (settle/usage.mjs) needs both sides every collect. A partial collect carries the
 // stored latest rows of each side it did not read: session rows when `usage` was not read, and the
-// run rows a session can pay for when their source (grok, fixjobs, skills) was not read. They are
+// run rows a session can pay for when their source (fixjobs, skills) was not read. They are
 // joined again and written back (an unchanged digest is a no-op). Their old usage facts are
 // dropped first, so the join recomputes them from the current sessions. Verify rows come from Jira
 // and a defect-verify session pays for them, so they are carried when Jira was not read (or failed).
 const RUN_LANES = ['fix', 'author-pr', 'plan-scenario', 'run-finding', 'pipeline-tc']
-const RUN_SOURCES = ['grok', 'fixjobs', 'skills']
+const RUN_SOURCES = ['fixjobs', 'skills']
 
 // Usage rows: the session rows and the run-cost rows that split them (SPEC-verify-areview-cost §4.8).
 const USAGE_LANES = ['session-usage', 'run-cost']

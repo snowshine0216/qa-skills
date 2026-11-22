@@ -6,11 +6,13 @@ const r = (sourceId, status) => ({ sourceId, status })
 
 describe('retireFamilies: only sources whose read completed may retire rows', () => {
   it('maps complete receipts to source-kind prefixes; error or unavailable keep their rows', () => {
-    const receipts = [r('grok-summary-json', 'partial'), r('grok-hand-report', 'ok'), r('grok-fix-artifacts', 'ok'), r('qa-wdio-fix-jobs', 'ok'), r('qa-test-plan', 'error'), r('qa-test-run', 'ok'), r('qa-wdio-author', 'unavailable'), r('jira', 'ok'), r('github', 'ok')]
-    expect(retireFamilies(receipts)).toEqual(['fixjobs-', 'grok-', 'jira-', 'qa-test-run'])
+    const receipts = [r('qa-wdio-fix-jobs', 'ok'), r('qa-test-plan', 'error'), r('qa-test-run', 'ok'), r('qa-wdio-author', 'unavailable'), r('jira', 'ok'), r('github', 'ok')]
+    expect(retireFamilies(receipts)).toEqual(['fixjobs-', 'jira-', 'qa-test-run'])
   })
-  it('the Grok family retires only when all three Grok receipts completed', () => {
-    expect(retireFamilies([r('grok-summary-json', 'ok'), r('grok-hand-report', 'error'), r('grok-fix-artifacts', 'ok')])).toEqual([])
+  it('the retired Grok source has no family: its stored rows are never retired, a Grok receipt retires nothing (D6)', () => {
+    expect(retireFamilies([r('grok-summary-json', 'ok'), r('grok-hand-report', 'ok'), r('grok-fix-artifacts', 'ok')])).toEqual([])
+    expect(['grok-summary-json', 'grok-review-html', 'grok-hand-report', 'grok-fix-artifacts'].map(receiptOfKind)).toEqual([null, null, null, null])
+    expect(sourceOfKind('grok-summary-json')).toBe(null)
   })
   it('session-usage rows map to the usage receipt but are never retired (a deleted log must not drop a session)', () => {
     expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
@@ -38,7 +40,7 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(receiptOfKind('areview-run')).toBe('areview-summary')
   })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
-    expect(['grok-review-html', 'fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['grok-summary-json', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
+    expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })
 })
 

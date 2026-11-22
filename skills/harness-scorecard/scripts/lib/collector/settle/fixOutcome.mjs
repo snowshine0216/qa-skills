@@ -3,7 +3,7 @@
 // after merge; refailed otherwise (owner rule 2026-11-14: a repeat fix within 14 days = failed);
 // pending-window = merged < 14 days ago; abandoned = closed unmerged, stopped without code, or
 // stalled: no PR and no activity (episode date or latest attempt) for 14 days (owner 2026-11-15).
-import { normalizePr } from './fixJoin.mjs'
+import { normalizePr } from './fixDirect.mjs'
 
 const WINDOW_DAYS = 14
 const PR_JOIN_DAYS = 30

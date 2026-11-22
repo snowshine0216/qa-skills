@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,14 +10,9 @@ import { openStore } from '../../lib/ledger/store.mjs'
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../fixtures/skill-runs/fix-jobs/LibraryWeb_Report_Sort-20261027')
 const FOLDER = 'LibraryWeb_Report_Sort-20261027'
 const SID = 'aaaa-1111'
-const FIX_ID = 'fix:grok:TC85322:2026-10-27'
+// The fixture's task carries a Fix Bot signal; with the Grok Fix Bot removed it is a direct fix (D6).
+const FIX_ID = 'fix:direct:TC85322:2026-10-27'
 const SESSION_ID = `session-usage:claude:${SID}`
-const GROK_SID = '0199f3c2-7a41-7d10-9e55-2b8c4f1a6d03'
-const GROK_RECEIPT = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../fixtures/grok-usage/session.json'), 'utf8')
-const reviewSummary = JSON.stringify({ date: '2026-11-17', overall: { jobs: 5, passed: 3, failed: 2, notAssessed: 0 }, classifications: [
-  { class: 'Possible prod failure', view: 'LibraryHome', job: 'JOB_A', buildNumber: 3, testIds: ['TC1001_01'] },
-  { class: 'Script issue', view: 'LibraryHome', job: 'JOB_B', buildNumber: 4, testIds: ['TC1002_01'] },
-] })
 const costLine = JSON.stringify({
   type: 'cost-state', totalCostUSD: 3.25,
   modelUsage: { 'claude-opus-5-5': { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4, costUSD: 3.25 } },
@@ -32,7 +27,8 @@ const codexRollout = [
 
 describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () => {
   let main, projects, codexRoot, paths, qaRuns
-  // Temp qa-runs, Claude projects and Codex sessions roots: the usage source never reads the home dir.
+  // Temp Claude projects and Codex sessions roots: the usage source never reads the home dir. --root (the
+  // retired Grok qa-runs folder) is still passed, to show it is accepted and never read.
   const collect = (sources = 'fixjobs,usage') => collectCommand(paths, ['--sources', sources, '--root', qaRuns], { claudeProjectsRoot: projects, codexSessionsRoot: codexRoot })
   const putRun = (rel, body) => { mkdirSync(join(qaRuns, rel, '..'), { recursive: true }); writeFileSync(join(qaRuns, rel), body) }
   const latest = () => {
@@ -97,7 +93,7 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
   it('a partial collect keeps the usage join: run-row sources alone keep the fix row\'s usage and model; usage alone keeps the attribution; each writes 0 rows', async () => {
     await collect()
     const before = latest()
-    for (const sources of ['skills', 'fixjobs', 'grok']) {
+    for (const sources of ['skills', 'fixjobs']) {
       expect(await collect(sources), sources).toMatchObject({ exitCode: 0, written: 0, rejected: 0 })
       expect(latest()[FIX_ID], sources).toEqual(before[FIX_ID])
     }
@@ -118,16 +114,11 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     expect(await collect()).toMatchObject({ exitCode: 0, written: 0 })
   })
 
-  it('a Review Bot receipt in a report folder pays for that day\'s review rows (grok + usage)', async () => {
-    putRun('20261117-afternoon/afternoon-review-2026-11-17-summary.json', reviewSummary)
-    putRun(`20261117-afternoon/usage/review-${GROK_SID}.json`, GROK_RECEIPT)
-    const out = await collect('grok,usage')
+  it('a Grok bot usage receipt under the --root folder is never read (SPEC-verify-areview-cost §4.2)', async () => {
+    putRun('20261117-afternoon/usage/review-0199f3c2-7a41-7d10-9e55-2b8c4f1a6d03.json', JSON.stringify({ session: { primaryModelId: 'grok-4.5', inputTokens: 1, cachedReadTokens: 0, outputTokens: 1, cacheCreationTokens: 0, costUsdTicks: 1e10 } }))
+    const out = await collect('usage')
     expect(out).toMatchObject({ exitCode: 0, rejected: 0 })
-    const rows = latest()
-    const session = rows[`session-usage:grok:${GROK_SID}`]
-    expect(session).toMatchObject({ date: '2026-11-17', model: 'grok-4.5', facts: { status: 'reported', costUsd: 2.17345, reportDay: '2026-11-17', runs: [{ skill: 'grok-review-bot', runDir: '20261117-afternoon' }] } })
-    expect(session.facts.attribution).toMatchObject({ class: 'single', rowIds: ['pipeline-tc:2026-11-17:JOB_A:TC1001_01', 'pipeline-tc:2026-11-17:JOB_B:TC1002_01'] })
-    expect(rows['pipeline-tc:2026-11-17:JOB_A:TC1001_01']).toMatchObject({ model: 'grok-4.5', facts: { usage: { covered: true, costUsd: null }, modelSource: 'usage' } })
-    expect(JSON.stringify(rows)).not.toContain('PLANTED-PROMPT-TEXT')
+    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 1 })
+    expect(Object.keys(latest()).filter((id) => id.startsWith('session-usage:grok:'))).toEqual([])
   })
 })
