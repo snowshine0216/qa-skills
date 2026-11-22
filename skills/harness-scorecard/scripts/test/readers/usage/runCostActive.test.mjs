@@ -2,6 +2,8 @@
 // usage (same run windows, same subagent ownership, same steps), so a run's aiMs never holds the
 // idle part of its window. wallMs stays its own field. Pure.
 import { describe, expect, it } from 'vitest'
+import { parseActiveIntervals } from '../../../../../../lib/run-trace/usage/activeIntervals.mjs'
+import { readClaudeUsage } from '../../../lib/readers/usage/claude.mjs'
 import { buildRunCost } from '../../../lib/readers/usage/runCostCore.mjs'
 import { RUN_COST_CONFIG } from '../../../lib/readers/usage/runCostConfig.mjs'
 import { RATES, entry, run, t, traceStep } from './runCostFixtures.mjs'
@@ -77,5 +79,33 @@ describe('aiMs: cost-report runs', () => {
     const [row] = build({ runs: [run(A, 0, 60)], mainIntervals: [span(5, 7000)], stepSources: { [A]: { costReport: report, traceSteps: [traceStep('verdict', 0, 60)] } } }).rows
     expect(stepOf(row, 'verdict').aiMs).toBe(7000)
     expect(row.facts.totals).toMatchObject({ aiMs: 7000, wallMs: 5 })
+  })
+})
+
+// A session whose cost-state reports its whole active time (one process): API time is the model
+// time of its responses, tool time the tool_use → tool_result spans, so Σ run aiMs + the session's
+// parts equals totalAPIDuration + totalToolDuration. On 67 real single-process sessions the
+// transcript time ran at a median 0.97 of the reported figure (p10 0.85, p90 1.02): reported API
+// time also counts calls that write no transcript line. Resumed sessions report only their last
+// process (D9), so there the transcript time is the larger, complete one.
+describe('aiMs against a whole-session cost-state', () => {
+  const at = (min) => t(min)
+  const lines = [
+    JSON.stringify({ type: 'user', timestamp: at(0), message: { content: 'go' } }),
+    JSON.stringify({ type: 'assistant', timestamp: at(2), message: { id: 'a', content: [{ type: 'tool_use', id: 'u1', name: 'Bash' }] } }),
+    JSON.stringify({ type: 'user', timestamp: at(5), message: { content: [{ type: 'tool_result', tool_use_id: 'u1' }] } }),
+    JSON.stringify({ type: 'assistant', timestamp: at(6), message: { id: 'b', content: [{ type: 'text', text: 'done' }] } }),
+    JSON.stringify({ type: 'user', timestamp: at(30), message: { content: 'thanks, one more' } }),
+    JSON.stringify({ type: 'assistant', timestamp: at(31), message: { id: 'c', content: [{ type: 'text', text: 'ok' }] } }),
+    JSON.stringify({ type: 'cost-state', totalCostUSD: 1, totalAPIDuration: 4 * 60_000, totalToolDuration: 3 * 60_000, modelUsage: {} }),
+  ]
+
+  it('Σ run aiMs + rest of session = the reported active time', () => {
+    const reported = readClaudeUsage({ sessionId: 's1', lines, readAt: t(600) }).activeMs
+    const out = build({ runs: [run(A, 0, 10)], mainIntervals: parseActiveIntervals(lines), stepSources: { [A]: { traceSteps: [traceStep('verdict', 0, 10)] } } })
+    const runs = out.rows.reduce((sum, r) => sum + r.facts.totals.aiMs, 0)
+    expect(runs).toBe(6 * 60_000)
+    expect(runs + out.session.restOfSession.aiMs + out.session.shared.aiMs + out.session.notRecorded.aiMs).toBe(reported)
+    expect(out.session.pricedTotal.aiMs).toBe(reported)
   })
 })
