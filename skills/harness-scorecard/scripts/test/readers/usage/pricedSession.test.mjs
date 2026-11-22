@@ -1,5 +1,6 @@
-// D1 (SPEC-verify-areview-cost §4.8 "USD"): a session of a run-cost skill whose transcript has no
-// cost-state gets a priced total from its own usage lines; other sessions are unchanged.
+// D1 (SPEC-verify-areview-cost §4.8 "USD", owner 2026-11-22: every skill): a Claude session whose
+// transcript has no cost-state, or whose cost-state covers only its last process, gets a priced total
+// from its own main and subagent usage lines; a cost-state covering the whole session stays reported.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -68,7 +69,7 @@ describe('readUsage: priced session totals (real temp roots)', () => {
   })
   afterEach(() => { rmSync(tmp, { recursive: true, force: true }) })
 
-  it('an automation-review session with no cost-state is priced from its main and subagent lines; a qa-test-plan one stays not covered', async () => {
+  it('a session with no cost-state is priced from its main and subagent lines, whatever its skill', async () => {
     put('automation-review/afternoon/2026-11-21/receipts/session-claude-rev.json', stamp('automation-review', 'rev'))
     put('qa-test-plan/BCIN-2/receipts/session-claude-plan.json', stamp('qa-test-plan', 'plan'))
     log('rev', [assistant('2026-11-21T01:10:00.000Z'), assistant('2026-11-21T03:00:00.000Z')], [assistant('2026-11-21T01:20:00.000Z')])
@@ -79,16 +80,29 @@ describe('readUsage: priced session totals (real temp roots)', () => {
       status: 'priced', costUsd: 45, costSource: 'priced', costSkipReason: null, tokens: { input: 3_000_000, output: 0, cacheRead: 0, cacheCreation: 0 },
     })
     expect(byId['session-usage:claude:rev'].facts.costUsd).toBe(byId['run-cost:claude:rev:automation-review/afternoon/2026-11-21'].facts.session.pricedTotal.usd)
-    expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'not-covered', costUsd: null, costSkipReason: 'NO_USAGE' })
-    expect(out.notes.priced).toBe(1)
+    expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'priced', costUsd: 15, costSource: 'priced', costSkipReason: null })
+    expect(out.notes.priced).toBe(2)
     out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
     expect(JSON.stringify(out.rows)).not.toContain('secret')
   })
+
+  it('a session with no usage lines, or no transcript, stays not covered', async () => {
+    put('qa-test-plan/BCIN-2/receipts/session-claude-empty.json', stamp('qa-test-plan', 'empty'))
+    put('qa-test-plan/BCIN-4/receipts/session-claude-gone.json', stamp('qa-test-plan', 'gone'))
+    log('empty', [JSON.stringify({ type: 'user', timestamp: '2026-11-21T01:00:00.000Z', message: { content: 'hi' } })])
+    const out = await read()
+    const byId = Object.fromEntries(out.rows.map((r) => [r.id, r]))
+    expect(byId['session-usage:claude:empty'].facts).toMatchObject({ status: 'not-covered', costSkipReason: 'NO_USAGE' })
+    expect(byId['session-usage:claude:gone'].facts).toMatchObject({ status: 'not-covered', costSkipReason: 'NO_LOG' })
+  })
+
   // 554c3eab (2026-11-21): resumed at 05:20:31, cost-state $7.96, usage lines from 02:16.
-  it('a resumed run-cost session is priced over all its lines, the partial report kept; another skill keeps its numbers and gets the flag', async () => {
+  it('a resumed session is priced over all its lines, the partial report kept, whatever its skill; a whole-session report stays', async () => {
     const costState = (startIso) => JSON.stringify({ type: 'cost-state', totalCostUSD: 7.96, startTime: Date.parse(startIso), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: { 'claude-opus-4-7': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 7.96 } } })
     put('defect-verify/BCIN-1/20261121T0216Z-claude/receipts/session-claude-dv.json', { ...stamp('defect-verify', 'dv'), startedAt: '2026-11-21T02:16:00.000Z', endedAt: '2026-11-21T06:00:00.000Z' })
     put('qa-test-plan/BCIN-2/receipts/session-claude-plan.json', stamp('qa-test-plan', 'plan'))
+    put('qa-test-run/BCIN-3/runs/r1/receipts/session-claude-whole.json', stamp('qa-test-run', 'whole'))
+    log('whole', [assistant('2026-11-21T05:21:00.000Z'), costState('2026-11-21T05:20:31.000Z')])
     log('dv', [assistant('2026-11-21T02:16:00.000Z'), assistant('2026-11-21T05:30:00.000Z'), costState('2026-11-21T05:20:31.000Z')], [assistant('2026-11-21T03:00:00.000Z')])
     log('plan', [assistant('2026-11-21T01:10:00.000Z'), costState('2026-11-21T05:20:31.000Z')])
     const stage = (lifecycle, ts) => JSON.stringify({ kind: 'stage', stage: 'verdict', lifecycle, ts })
@@ -100,7 +114,8 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     })
     // The partial report is never the run's reported total, although the session is wholly this run.
     expect(byId['run-cost:claude:dv:defect-verify/BCIN-1/20261121T0216Z-claude'].facts).toMatchObject({ totals: { usd: 45, usdSource: 'priced' }, session: { pricedTotal: { usd: 45 } } })
-    expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'reported', costUsd: 7.96, costSource: 'reported', reportedPartial: true })
-    expect(byId['session-usage:claude:plan'].facts).not.toHaveProperty('reportedPartialUsd')
+    expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'priced', costUsd: 15, costSource: 'priced', reportedPartial: true, reportedPartialUsd: 7.96 })
+    expect(byId['session-usage:claude:whole'].facts).toMatchObject({ status: 'reported', costUsd: 7.96, costSource: 'reported' })
+    expect(byId['session-usage:claude:whole'].facts).not.toHaveProperty('reportedPartial')
   })
 })

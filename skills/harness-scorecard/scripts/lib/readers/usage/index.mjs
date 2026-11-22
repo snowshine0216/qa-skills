@@ -1,13 +1,15 @@
 // readUsage: session stamps under output/ + Grok bot receipts under qa-runs + each session's usage
 // reading → one `session-usage` row per (runtime, session id), one `usage` receipt
 // (SPEC-stage-2-receipts §4.1–4.2, §4.4), plus `run-cost` rows splitting the sessions of configured
-// skills into their runs' steps (runCost.mjs, SPEC-verify-areview-cost §4.8). Such a session with no
-// cost-state reads its priced total instead (pricedSession.mjs, D1).
+// skills into their runs' steps (runCost.mjs, SPEC-verify-areview-cost §4.8). A Claude session with no
+// cost-state, or one covering only its last process, reads its priced total instead (pricedSession.mjs,
+// D1, every skill): from its run-cost split, else from its transcript (sessionPricing.mjs).
 // I/O edge: stamps, logs and receipts are read-only; only the usage cache is written.
 import { hasReader, readSession as readCachedSession } from './cache.mjs'
 import { readRunCost } from './runCost.mjs'
 import { readGrokSession, receiptStamps, unknownSessionFolders } from './grokReceipts.mjs'
-import { pricedReading } from './pricedSession.mjs'
+import { needsPricing, pricedReading } from './pricedSession.mjs'
+import { priceSession } from './sessionPricing.mjs'
 import { buildSessionRow, groupSessions, notCoveredReading } from './sessionRows.mjs'
 import { readStamps } from './stamps.mjs'
 import { findUsageReceipts } from '../grok/usageReceipts.mjs'
@@ -47,10 +49,17 @@ const reportedOf = (sessions, reads) => Object.fromEntries(sessions.map((s, i) =
   `${s.runtime}:${s.sessionId}`, completeReport(reads[i].reading) ? reads[i].reading.costUsd : null,
 ]))
 
-// Each session's reading, priced from its run-cost split when it has no cost-state.
-const finalReadings = (sessions, reads, runCost) => {
+// The session's priced total: its run-cost split when it has one, else its transcript, read only
+// when the reading needs it.
+const summaryOf = (session, reading, summaries, projectsDir) => {
+  if (!needsPricing(reading)) return undefined
+  return summaries.get(`${session.runtime}:${session.sessionId}`) ?? priceSession({ projectsDir, sessionId: session.sessionId })
+}
+
+// Each session's reading, priced when it has no complete cost-state.
+const finalReadings = (sessions, reads, runCost, projectsDir) => {
   const summaries = new Map(runCost.sessions.map((s) => [s.key, s.session]))
-  return sessions.map((s, i) => pricedReading(reads[i].reading, summaries.get(`${s.runtime}:${s.sessionId}`)))
+  return sessions.map((s, i) => pricedReading(reads[i].reading, summaryOf(s, reads[i].reading, summaries, projectsDir)))
 }
 
 const grokReceiptsOf = (qaRunsRoot, extractRoot) => (qaRunsRoot ? findUsageReceipts({ root: qaRunsRoot, extractRoot }) : NO_RECEIPTS)
@@ -65,7 +74,7 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
   // One session at a time, so two cache writes never race.
   const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
   const runCost = readRunCost({ outputRoot, projectsDir: claudeProjectsRoot, sessions, reported: reportedOf(sessions, reads), readAt })
-  const readings = finalReadings(sessions, reads, runCost)
+  const readings = finalReadings(sessions, reads, runCost, claudeProjectsRoot)
   return {
     rows: [...sessions.map((session, i) => buildSessionRow(session, readings[i], readAt)), ...runCost.rows],
     quarantine,

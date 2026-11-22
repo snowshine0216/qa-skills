@@ -1,11 +1,11 @@
-// A priced session total for run-cost sessions with no cost-state (SPEC-verify-areview-cost §4.8
-// "USD", D1). Pure. A Claude transcript writes its cost-state when the session ends, so a session that
-// never ended reads NO_USAGE although its usage lines are there. When such a session is stamped by
-// a run-cost skill (readRunCost read it), its session-usage reading takes the priced total of the
-// same main and subagent lines: status 'priced', costSource 'priced', with the rate table's as_of.
-// An unpriced model keeps tokens only (unknown is never 0). A reported total that covers only the
-// last process of a resumed session (reportedPartial, partialReport.mjs) gives way to the priced
-// total the same way, kept as reportedPartialUsd. Every other reading is returned as is.
+// A priced session total for Claude sessions with no complete cost-state (SPEC-verify-areview-cost
+// §4.8 "USD", D1; owner 2026-11-22: every skill). Pure. A Claude transcript writes its cost-state when
+// the session ends, so a session that never ended reads NO_USAGE although its usage lines are there:
+// its reading takes the priced total of its main and subagent lines (readRunCost's split, else
+// sessionPricing.mjs): status 'priced', costSource 'priced', with the rate table's as_of. An unpriced
+// model keeps tokens only (unknown is never 0). A reported total that covers only the last process
+// of a resumed session (reportedPartial, partialReport.mjs) gives way to the priced total the same
+// way, kept as reportedPartialUsd. A whole-session report and every other reading stay as read.
 
 const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheCreation']
 
@@ -13,6 +13,9 @@ const hasTokens = (tokens) => Boolean(tokens) && TOKEN_KEYS.every((k) => Number.
 
 const lacksCostState = (reading) => reading.status === 'not-covered' && reading.costSkipReason === 'NO_USAGE'
 const partlyReported = (reading) => reading.status === 'reported' && reading.reportedPartial === true
+
+// Whether a reading would take a priced total, so its transcript is worth pricing.
+export const needsPricing = (reading) => reading.runtime === 'claude' && (lacksCostState(reading) || partlyReported(reading))
 
 const priced = (reading, { tokens, usd }, rateAsOf) =>
   ({ ...reading, status: 'priced', costUsd: usd, costSource: 'priced', costSkipReason: null, tokens, rateAsOf: rateAsOf ?? null })
