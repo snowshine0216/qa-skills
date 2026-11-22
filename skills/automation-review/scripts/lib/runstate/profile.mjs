@@ -116,10 +116,21 @@ const jiraErrors = (jira) => {
   ]
 }
 
+// Clarified (2026-11-22, SPEC-hand-check "batches, not a cap"): maxCases is the hand-check batch size;
+// batchSize is accepted as its alias (equal to maxCases when both are set).
+const batchSizeErrors = ({ maxCases, batchSize } = {}) => {
+  if (batchSize === undefined) return check(isPositiveInt(maxCases), 'handCheck.maxCases', 'must be a positive integer (the hand-check batch size)')
+  if (!isPositiveInt(batchSize)) return ['handCheck.batchSize: must be a positive integer (alias of handCheck.maxCases)']
+  return check(maxCases === undefined || maxCases === batchSize, 'handCheck.batchSize', 'must equal handCheck.maxCases when both are set')
+}
+
+/** The hand-check batch size: handCheck.batchSize (alias) or handCheck.maxCases. */
+export const handBatchSize = (profile) => profile.handCheck.batchSize ?? profile.handCheck.maxCases
+
 const policyErrors = (p) => [
   ...fixErrors(p.handoff?.fix),
   ...jiraErrors(p.handoff?.jira),
-  ...check(isPositiveInt(p.handCheck?.maxCases), 'handCheck.maxCases', 'must be a positive integer'),
+  ...batchSizeErrors(p.handCheck),
   ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
   ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
   ...check(p.publish?.dir === undefined || isHomeOrAbsolute(p.publish.dir), 'publish.dir', 'must be an absolute path or start with ~/ (optional)'),
