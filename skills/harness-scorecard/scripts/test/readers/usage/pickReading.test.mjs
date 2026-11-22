@@ -108,6 +108,17 @@ describe('pickReading: a later Claude process is not a decrease', () => {
     expect(pickReading(partial(5, '2026-11-21T05:20:00.000Z', { readAt: 'T1' }), fresh)).toBe(fresh)
   })
 
+  it('a cached COST_NOT_MONOTONIC (judged before the later-process rule) yields to a fresh claude partial reading', () => {
+    const fresh = partial(1, '2026-11-21T05:20:00.000Z')
+    expect(pickReading(NOT_MONOTONIC, fresh)).toBe(fresh)
+  })
+
+  it('a cached COST_NOT_MONOTONIC stays against a fresh whole-session reading, and for Codex', () => {
+    expect(pickReading(NOT_MONOTONIC, reading('reported', { costUsd: 9, readAt: 'T2' }))).toBe(NOT_MONOTONIC)
+    const codexVerdict = { ...NOT_MONOTONIC, runtime: 'codex' }
+    expect(pickReading(codexVerdict, { ...partial(1, '2026-11-21T05:20:00.000Z'), runtime: 'codex' })).toBe(codexVerdict)
+  })
+
   it('a lower partial reading from the same process is still COST_NOT_MONOTONIC', () => {
     const fresh = partial(1, '2026-11-21T05:20:00.000Z')
     expect(pickReading(partial(5, '2026-11-21T05:20:00.000Z', { readAt: 'T1' }), fresh)).toMatchObject({ status: 'not-covered', costSkipReason: 'COST_NOT_MONOTONIC' })

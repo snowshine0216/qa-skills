@@ -158,6 +158,15 @@ describe('readClaudeSession', () => {
     expect(await run('T3')).toMatchObject({ from: 'cache', reading: { costSkipReason: 'COST_NOT_MONOTONIC' } })
   })
 
+  it('re-reads a COST_NOT_MONOTONIC cached before the later-process rule: a drop at a later process start is a partial report', async () => {
+    const verdict = { runtime: 'claude', sessionId: SID, status: 'not-covered', costUsd: null, costSource: null, costSkipReason: 'COST_NOT_MONOTONIC', tokens: null, models: [], primaryModel: null, records: 2, skipped: 0, warnings: [], activeMs: null, timeSkipReason: 'COST_NOT_MONOTONIC', readAt: 'T0' }
+    saveReading(cacheDir, verdict)
+    writeLog([cost(5, ',"startTime":"2026-11-21T02:16:00.000Z"'), cost(1, ',"startTime":"2026-11-21T05:20:00.000Z"')])
+    const out = await run('T1')
+    expect(out).toMatchObject({ from: 'log', reading: { status: 'reported', costUsd: 1, reportedPartial: true, reportedFrom: '2026-11-21T05:20:00.000Z' } })
+    expect(loadReading(cacheDir, 'claude', SID)).toMatchObject({ status: 'reported', reportedPartial: true })
+  })
+
   it('returns none when there is neither a log nor a cache, and writes nothing', async () => {
     expect(await run('T1')).toEqual({ reading: null, from: 'none' })
     expect(existsSync(cacheDir)).toBe(false)
