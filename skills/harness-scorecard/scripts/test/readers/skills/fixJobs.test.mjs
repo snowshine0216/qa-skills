@@ -70,6 +70,14 @@ describe('buildFixJobRows: approval, PRs, disposition', () => {
     expect(row.facts.prs).toEqual([])
     expect(row.facts.disposition).toBe('no-pr')
   })
+
+  // T13c: settle/fixPrs.mjs matches an unrecorded PR by the run's spec files.
+  it('specPaths: the plan\'s spec_paths and declared spec files, once each; [] without a plan', () => {
+    const withSpecs = (data) => ({ ...data, authorization: { ...data.authorization, spec_paths: ['tests/wdio/specs/sort.spec.js', 7] } })
+    const planned = rec('plan', 'Sort-20261027/work/fix_plan.json', withSpecs(plan({ cases: ['TC85322'], declared: ['tests/wdio/specs/sort.spec.js', 'tests/wdio/specs/b.spec.ts', 'tests/wdio/pageObjects/Grid.js'] })), { pathDate: '2026-10-27' })
+    expect(only([start(), planned]).facts.specPaths).toEqual(['tests/wdio/specs/b.spec.ts', 'tests/wdio/specs/sort.spec.js'])
+    expect(only([start()]).facts.specPaths).toEqual([])
+  })
 })
 
 // SPEC-verify-areview-cost §4.2: a fix run that stops because the failure is product is a bounce. The
