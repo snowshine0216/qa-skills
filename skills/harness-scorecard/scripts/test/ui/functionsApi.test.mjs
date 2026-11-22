@@ -48,6 +48,22 @@ describe('/api/functions', () => {
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
     expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
   })
+  // SPEC-verify-areview-cost §4.1: RTT verify carries its cost by step; the other tabs do not yet.
+  it('RTT verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
+    const runDir = 'defect-verify/BCIN-2/r1'
+    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
+    const nothing = { tokens: null, usd: null }
+    const runCost = row('run-cost', `claude:s1:${runDir}`, '2026-11-18', {
+      skill: 'defect-verify', runDir, sessionId: 's1', window: { start: '2026-11-18T01:00:00Z', end: null }, stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED',
+      steps: [], totals: null, sharedWith: [], session: { pricedTotal: nothing, restOfSession: nothing, shared: { ...nothing, runs: [] }, notRecorded: { ...nothing, runs: [runDir] }, rateAsOf: '2026-08-26' },
+    })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session, runCost], receipts }, AS_OF).body.functions
+    const { costSteps } = fns.find((f) => f.id === 'rtt-verify')
+    expect(costSteps.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 2 })])
+    expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
+    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
+    expect(fns.find((f) => f.id === 'new-feature-test').costSteps).toBeUndefined()
+  })
   it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')
     expect(count('automation-review')).toMatchObject({ count: 1, workflow: 'pipeline' })
