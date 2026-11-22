@@ -9,7 +9,8 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] T1 verify-run rows
 - [x] T2 RTT verify tab
 - [x] T0b rate table (Opus 5.5 $4/$20, cache read $0.20, 5m/1h writes) verified against reported costs
-- [ ] Checkpoint A
+- [ ] T2b polish (after T10): legacy all-unrecorded sessions show their cost under "steps not recorded", not "(shared)"; Spend tile label "Spend" + "N priced"; outside-run-windows line; mobile screenshot
+- [ ] Checkpoint A (scratch 2026-11-22: RTT Spend $63.15 = 554c3eab priced $35.35 + 6c048265 $13.32 + df5ecbea $14.47; 15 runs, every session reconciles; desktop screenshot output/playwright/harness-scorecard/cost-steps-rtt-desktop.png, 0 console errors)
 - [x] T3 move Grok-shared helpers
 - [x] T4 adapt review metrics (areview.fallback, turnaround.hand-verdict:areview, evidence)
 - [ ] T5 remove Grok source and Grok-only metrics
