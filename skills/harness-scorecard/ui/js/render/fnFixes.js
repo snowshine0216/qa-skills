@@ -9,8 +9,10 @@ export const ORIGIN_WORDS = Object.freeze({ direct: 'qa-wdio-fix-jobs', areview:
 const ENDING_WORDS = Object.freeze({ 'draft-pr': 'draft PR', failed: 'failed', 'proposal-only': 'proposal only', open: 'in progress' });
 const OUTCOME_WORDS = Object.freeze({
   green: 'stayed green 14 days', refailed: 'failed again', abandoned: 'abandoned', 'pending-window': 'merged, in the 14-day window', open: 'open',
+  'proposal-only': 'proposal only (out of fix success)',
 });
-const OUTCOME_TONE = Object.freeze({ green: 'ok', refailed: 'fail', abandoned: 'fail', 'pending-window': 'pending', open: 'pending' });
+// proposal-only is neither a hit nor pending (owner D7: out of fix.success): a neutral chip.
+const OUTCOME_TONE = Object.freeze({ green: 'ok', refailed: 'fail', abandoned: 'fail', 'pending-window': 'pending', open: 'pending', 'proposal-only': 'model' });
 
 const words = (map, value) => (value == null ? '—' : map[value] ?? value);
 
