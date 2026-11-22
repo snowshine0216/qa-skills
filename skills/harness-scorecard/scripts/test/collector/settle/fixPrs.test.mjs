@@ -76,6 +76,11 @@ describe('matchFixPrs (T13c, ADR 0044 amendment)', () => {
     const out = matchFixPrs([areview, run], prMap(pr(18, '2026-11-05', { tcs: ['TC1'] })))
     expect(out).toEqual([areview, run])
   })
+
+  it('a fix row of any origin with its own PR is marked recorded (an automation-review draft PR is that fix\'s)', () => {
+    const areview = { id: 'fix:areview:y', lane: 'fix', date: '2026-11-03', facts: { origin: 'areview', tc: 'TC1', pr: `${WD}#19`, prs: [`${WD}#19`] } }
+    expect(matchFixPrs([areview], prMap(pr(19, '2026-11-04')))[0].facts).toMatchObject({ pr: `${WD}#19`, prSource: 'recorded' })
+  })
 })
 
 describe('settle: the matched PR settles the outcome', () => {
@@ -84,5 +89,21 @@ describe('settle: the matched PR settles the outcome', () => {
     const task = { ...fix('TC1', '2026-10-01', { origin: 'fixjobs', specPaths: [SPEC] }), id: 'fix:fixjobs:TC1:2026-10-01', source: { kind: 'fixjobs-run', ref: 'r', hash: null, readAt: 'x' } }
     const out = settle({ rows: [task], prs: [merged], asOf: '2026-11-30' })
     expect(out.find((r) => r.lane === 'fix').facts).toMatchObject({ pr: `${WD}#20`, prSource: 'github-match', outcome: 'green', step: 'merged' })
+  })
+
+  it('an automation-review fix\'s own draft PR is never taken by an author run\'s search', () => {
+    const draft = pr(21, '2026-11-05', { keys: ['BCIN-9'], tcs: ['TC1'] })
+    const areview = {
+      id: 'fix:areview:TC1:2026-11-04', lane: 'fix', date: '2026-11-04', project: null, view: null, job: null, model: null,
+      source: { kind: 'areview-fix', ref: 'automation-review/p/f/handoff/fix/s', hash: null, readAt: 'x' },
+      facts: { origin: 'areview', tc: 'TC1', disposition: 'draft-pr', pr: `${WD}#21`, prs: [`${WD}#21`], outcome: 'open' },
+    }
+    const author = {
+      id: 'author-pr:BCIN-9:r1', lane: 'author-pr', date: '2026-11-04', project: 'BCIN', view: null, job: null, model: null,
+      source: { kind: 'author-run', ref: 't', hash: null, readAt: 'x' },
+      facts: { key: 'BCIN-9', runId: 'r1', repo: WD, pr: null, prNumber: null, authorStage: 'completed', specPaths: [], contract: [] },
+    }
+    const out = settle({ rows: [areview, author], prs: [draft], asOf: '2026-11-10' })
+    expect(out.filter((r) => r.lane === 'author-pr').map((r) => r.id)).toEqual(['author-pr:BCIN-9:r1'])
   })
 })

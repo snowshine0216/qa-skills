@@ -4,7 +4,8 @@
 // within 30 days, that changes one of its spec files (fix_plan.json spec paths, or the TC's spec path),
 // else whose title or branch names the TC id. A PR any fix row or author run recorded is never claimed;
 // each PR is claimed once, latest run first. A PR whose changed files are unread never matches by
-// spec file (never guess). facts.prSource: 'recorded' (pr-link) or 'github-match' (this search).
+// spec file (never guess). facts.prSource: 'recorded' (pr-link, or any fix row's own PR) or
+// 'github-match' (this search).
 // Runs before fixOutcome.mjs, so the outcome settles from the matched PR.
 import { normalizePr } from './fixDirect.mjs'
 
@@ -61,7 +62,9 @@ const matches = (rows, prList) => rows.filter((r) => isDirect(r) && !hasPr(r)).s
     return { byRow: new Map(byRow).set(row, matchedRow(row, found)), claimed: new Set([...claimed, prKey(found.pr)]) }
   }, { byRow: new Map(), claimed: recordedClaims(rows) }).byRow
 
-const markRecorded = (row) => (isDirect(row) && hasPr(row) ? { ...row, facts: { ...row.facts, prSource: 'recorded' } } : row)
+// Any fix row with its own PR, whatever its origin (an automation-review fix's draft PR too), holds
+// that PR as recorded, so an author run's search never claims it (authorPrs.mjs fixClaims).
+const markRecorded = (row) => (row.lane === 'fix' && hasPr(row) ?{ ...row, facts: { ...row.facts, prSource: 'recorded' } } : row)
 
 // rows: every row after directFixes; prs: Map 'repo#n' → PR record (GitHub reader). Row order is kept.
 export const matchFixPrs = (rows, prs) => {
