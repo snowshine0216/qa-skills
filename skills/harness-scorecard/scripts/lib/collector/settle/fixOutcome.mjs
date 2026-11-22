@@ -5,8 +5,10 @@
 // stalled: no PR and no activity (episode date or latest attempt) for 14 days (owner 2026-11-15).
 // automation-review endings (SPEC-verify-areview-cost §4.3): failed with no PR is abandoned at once;
 // draft-pr follows its PR, and an unmerged draft with no activity (episode, attempt or PR opened) for
-// 14 days is abandoned like a fix with no PR.
+// 14 days is abandoned like a fix with no PR. proposal-only with no PR keeps outcome 'proposal-only'
+// however old: it is left out of fix.success (D7), so it never turns abandoned.
 import { normalizePr } from './fixDirect.mjs'
+import { isProposalOnly } from '../../metrics/fix.mjs'
 
 const WINDOW_DAYS = 14
 const PR_JOIN_DAYS = 30
@@ -34,6 +36,7 @@ const lastActivity = (row, pr = null) => [row.date, ...(row.facts.attempts ?? []
 const isStalled = (row, pr, asOf) => (pr ? isOpenDraft(row, pr) : true) && after(lastActivity(row, pr), asOf) >= WINDOW_DAYS
 
 const outcomeOf = (row, pr, ctx) => {
+  if (!pr && isProposalOnly(row)) return 'proposal-only'
   if (!pr) return stoppedWithoutCode(row) || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
   if (pr.mergedAt) return mergedOutcome(row, pr, ctx)
   return pr.state === 'CLOSED' || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
@@ -60,7 +63,7 @@ const settleOne = (row, ctx) => {
   const pr = own ?? joined
   const prFacts = pr ? { pr: `${pr.repo}#${pr.number}`, prState: pr.state, mergedAt: day(pr.mergedAt), ...(joined ? { prJoinedBy: 'tc' } : {}) } : {}
   const step = pr?.mergedAt ? 'merged' : row.facts.step
-  const stalled = isStalled(row, pr, ctx.asOf) && !stoppedWithoutCode(row)
+  const stalled = isStalled(row, pr, ctx.asOf) && !stoppedWithoutCode(row) && !isProposalOnly(row)
   return { ...row, facts: { ...row.facts, ...prFacts, step, risky: riskyWithPr(row.facts.risky, pr), outcome: outcomeOf(row, pr, ctx), ...(stalled ? { stalled: true } : {}) } }
 }
 

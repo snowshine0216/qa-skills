@@ -112,6 +112,13 @@ describe('settleFixOutcomes', () => {
       expect(settled[0].facts.stalled).toBe(true)
     })
 
+    // T15: a proposal-only ending is out of fix.success (D7), so it never turns abandoned with age.
+    it('proposal-only keeps its outcome proposal-only, recent or 14+ days old, and is never marked stalled', () => {
+      const settled = settleFixOutcomes([ar('A', '2026-10-01', { disposition: 'proposal-only' }), ar('B', '2026-11-28', { disposition: 'proposal-only' })], new Map(), AS_OF)
+      expect(settled.map((r) => r.facts.outcome)).toEqual(['proposal-only', 'proposal-only'])
+      expect(settled.map((r) => r.facts.stalled)).toEqual([undefined, undefined])
+    })
+
     it('a direct fix with an open PR stays open however old (the draft rule is automation-review only)', () => {
       const prs = prMap(pr(1, { state: 'OPEN', mergedAt: null, closedAt: null }))
       expect(outcome([fix('A', '2026-10-01', { disposition: 'draft-pr', pr: `${WD}#1` })], prs)).toEqual(['open'])
