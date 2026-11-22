@@ -10,7 +10,7 @@ import { originOf } from '../../lib/ledger/origin.mjs'
 import { allSources, defect, GROK_SOURCES, tc } from './fixtures.mjs'
 
 const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'areview-outcomes']
-const ctx = { sources: allSources(...GROK_SOURCES, ...AREVIEW_SOURCES, 'jira'), asOf: '2026-11-14' }
+const ctx = { sources: allSources(...GROK_SOURCES, ...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs'), asOf: '2026-11-14' }
 const run = (id, rows) => PIPELINE_METRICS[id](rows, ctx)
 const ar = (id, facts = {}) => tc(id, { origin: 'areview', inSummary: true, ...facts }, { id: `pipeline-tc:areview:afternoon:2026-11-01:JOB:${id}` })
 
@@ -48,11 +48,11 @@ describe('the catalog names both families (catalog rule: a metric not in the cat
     expect(catalogEntry('areview.coverage')).toMatchObject({ kind: 'rate', better: 'higher', requiredSources: ['areview-summary'] })
     expect(catalogEntry('areview.prod-precision')).toMatchObject({ better: 'higher', requiredSources: ['areview-summary', 'areview-hand'] })
     expect(catalogEntry('areview.unchecked-prod')).toMatchObject({ better: 'lower', requiredSources: ['areview-summary', 'areview-hand'] })
-    expect(catalogEntry('areview.misclassified')).toMatchObject({ better: 'lower', optionalSources: ['grok-fix-artifacts', 'jira'] })
+    expect(catalogEntry('areview.misclassified')).toMatchObject({ better: 'lower', optionalSources: ['qa-wdio-fix-jobs', 'areview-fix', 'jira'] })
     expect(catalogEntry('areviewhand.conclusive')).toMatchObject({ requiredSources: ['areview-hand'] })
     expect(catalogEntry('areviewhand.product-precision')).toMatchObject({ requiredSources: ['areview-hand', 'jira'] })
     expect(catalogEntry('areviewhand.product-recall-observed')).toMatchObject({
-      kind: 'rate', better: 'higher', requiredSources: ['areview-hand'], optionalSources: ['grok-fix-artifacts', 'jira'],
+      kind: 'rate', better: 'higher', requiredSources: ['areview-hand'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix', 'jira'],
     })
   })
 })

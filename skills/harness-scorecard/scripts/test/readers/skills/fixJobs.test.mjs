@@ -72,6 +72,27 @@ describe('buildFixJobRows: approval, PRs, disposition', () => {
   })
 })
 
+// SPEC-verify-areview-cost §4.2: a fix run that stops because the failure is product is a bounce. The
+// only product disposition qa-wdio-fix-jobs records is the plan's diagnosis (real run
+// LibraryWeb_Report_Sort-20261023: decision "no change — product hold", diagnosis.classification "product").
+describe('buildFixJobRows: a product diagnosis is a bounce', () => {
+  const productPlan = (classification, folder = 'Sort-20261028') => rec('plan', `${folder}/work/fix_plan.json`, {
+    ...plan({ cases: ['TC85322'], approved: false }), decision: 'no change — product hold', diagnosis: { classification, confidence: 'high' },
+  }, { pathDate: '2026-10-28' })
+
+  it('diagnosis.classification "product" → bounced, dated by the plan', () => {
+    expect(only([start(), productPlan('product')]).facts).toMatchObject({ bounced: true, bouncedAt: '2026-10-28' })
+    expect(only([start(), productPlan(' Product ')]).facts).toMatchObject({ bounced: true, bouncedAt: '2026-10-28' })
+  })
+
+  it('any other diagnosis, or none, is not a bounce', () => {
+    expect(only([start(), productPlan('oracle/script')]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start(), productPlan('real wait/auth: product build suspected')]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start(), planRec({ approved: true })]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+    expect(only([start()]).facts).toMatchObject({ bounced: false, bouncedAt: null })
+  })
+})
+
 describe('buildFixJobRows: risky flags with approval state', () => {
   const scan = (folder, findings) => rec('scan', `${folder}/work/safety-scan.json`, { ok: true, safetyScan: { kind: 'safety-scan', flags: [...new Set(findings.map((f) => f.flag))] }, findings })
   const table = (folder, paths) => rec('assertion-table', `${folder}/work/assertion_changes.json`, { assertion_changes_requiring_approval: paths.map((path, i) => ({ id: `A${i + 1}`, path })) })

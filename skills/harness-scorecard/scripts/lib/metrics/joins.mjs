@@ -1,6 +1,7 @@
 // Pure joins between lanes, keyed by TC id and Jira key, plus the shared unit builder.
 import { genuineness } from './genuineness.mjs'
 import { clearanceIndex } from './clearance.mjs'
+import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const LATE_DEFECT_WINDOW_DAYS = 30
 const NEARBY_HAND_DAYS = 7
@@ -57,13 +58,15 @@ const lateRealDefect = (row, index) =>
 
 // The review page was later revised by hand (facts.finalTriage differs from the first call).
 // The owner's rule: a later hand revision proves the first call was a false classification.
-export const revisedToProd = (row) => row.facts.finalTriage === 'possible-prod' && row.facts.triage !== 'possible-prod'
+// Only Grok review pages carry one: the step is dropped for automation-review rows (SPEC-verify-areview-cost §4.2).
+const pageClass = (row) => (originOf(row) === AREVIEW_ORIGIN ? null : row.facts.finalTriage ?? null)
+export const revisedToProd = (row) => pageClass(row) === 'possible-prod' && row.facts.triage !== 'possible-prod'
 export const revisedFromProd = (row) =>
-  row.facts.triage === 'possible-prod' && Boolean(row.facts.finalTriage) && row.facts.finalTriage !== 'possible-prod'
+  row.facts.triage === 'possible-prod' && Boolean(pageClass(row)) && pageClass(row) !== 'possible-prod'
 
 // The call names a known product issue: the hand report skipped it as known (SKIPPED_KNOWN), or
 // the review page was later revised to KNOWN. Counts as a correct prod call (owner 2026-11-16).
-export const knownIssue = (row) => row.facts.known === true || row.facts.finalTriage === 'known'
+export const knownIssue = (row) => row.facts.known === true || pageClass(row) === 'known'
 
 // The row with a conclusive hand verdict ('product' | 'hand-pass') for the same TC from another review
 // day at most 7 days before or after the call, nearest first, the later one on a tie; else null

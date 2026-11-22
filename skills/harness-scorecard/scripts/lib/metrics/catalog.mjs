@@ -6,13 +6,19 @@ import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 export const SOURCES = Object.freeze([
   'grok-summary-json', 'grok-hand-report', 'grok-fix-artifacts',
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
-  'areview-summary', 'areview-hand', 'areview-outcomes',
+  'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
 ])
+
+// Source ids no reader produces yet (automation-review fix results, SPEC-verify-areview-cost §4.3):
+// optional only, and their absence never makes a metric partial.
+export const PLANNED_SOURCES = Object.freeze(['areview-fix'])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const GROK = ['grok-summary-json', 'grok-hand-report']
 const AREVIEW = ['areview-summary', 'areview-hand']
+// Later evidence for automation-review calls: fixes of either origin (SPEC-verify-areview-cost §4.2) and Jira.
+const AREVIEW_EVIDENCE = ['qa-wdio-fix-jobs', 'areview-fix', 'jira']
 // Every areview.* rate also breaks down by decision layer and rule id (SPEC-scorecard-areview §4).
 const AREVIEW_DIMS = [...TC_DIMS, 'layer', 'rule']
 const ar = (id, title, kind, better, requiredSources, optionalSources = []) =>
@@ -51,18 +57,18 @@ const STAGE_1 = [
   ar('areview.coverage', 'automation-review triage coverage', 'rate', 'higher', ['areview-summary']),
   ar('areview.prod-precision', 'automation-review: possible-prod confirmed', 'rate', 'higher', AREVIEW),
   ar('areview.unchecked-prod', 'automation-review: possible-prod calls left unchecked after 2 days', 'rate', 'lower', AREVIEW),
-  ar('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, ['grok-fix-artifacts', 'jira']),
-  ar('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  ar('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, AREVIEW_EVIDENCE),
+  ar('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, AREVIEW_EVIDENCE),
   // Grok's `fallback` adapted (SPEC-verify-areview-cost §4.2, D6).
   ar('areview.fallback', 'Pipeline fallback rate', 'rate', 'lower', AREVIEW),
-  ar('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
-  ar('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
+  ar('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], AREVIEW_EVIDENCE),
+  ar('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], AREVIEW_EVIDENCE),
   ar('areview.field-completeness', 'automation-review: possible-prod cards with every STR field resolved', 'rate', 'higher', ['areview-summary']),
   ar('areview.rule-share', 'automation-review: assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
   entry('areviewhand.conclusive', 'automation-review hand check: conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'automation-review hand check: product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.
-  entry('areviewhand.product-recall-observed', 'automation-review hand check: product issues caught (observed)', 'rate', 'higher', ['areview-hand'], ['grok-fix-artifacts', 'jira']),
+  entry('areviewhand.product-recall-observed', 'automation-review hand check: product issues caught (observed)', 'rate', 'higher', ['areview-hand'], AREVIEW_EVIDENCE),
   entry('areviewhand.blocked-by-scope', 'automation-review hand check: checks stopped by the scope guard', 'rate', 'lower', ['areview-hand']),
   entry('defect.precision', 'AI-claimed defects that are real', 'rate', 'higher', ['jira', 'github'], [], { dims: LANE_DIMS }),
   entry('defect.count', 'AI-claimed defects', 'count', null, ['jira'], [], { dims: LANE_DIMS }),

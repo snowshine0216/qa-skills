@@ -1,6 +1,7 @@
 // Builds a metric Result with an explicit state (SPEC-ledger-core "State rules"). Pure.
 // Units: [{ hit: true | false | null, corrected: boolean }], null = pending.
 import { wilson } from '../../../../../lib/stats/wilson.mjs'
+import { PLANNED_SOURCES } from './catalog.mjs'
 
 const empty = (entry, state, extra) => ({
   metricId: entry.id, kind: entry.kind, state, value: null, k: null, n: null, pending: null,
@@ -19,7 +20,7 @@ export const requiredError = (entry, units, sources) => {
 
 export const partialReasons = (entry, sources, quarantinedInScope) => [
   ...entry.requiredSources.filter((id) => sources.get(id).status !== 'ok').map((id) => `SOURCE_PARTIAL:${id}`),
-  ...entry.optionalSources.filter((id) => !sources.has(id)).map((id) => `OPTIONAL_SOURCE_NOT_COLLECTED:${id}`),
+  ...entry.optionalSources.filter((id) => !sources.has(id) && !PLANNED_SOURCES.includes(id)).map((id) => `OPTIONAL_SOURCE_NOT_COLLECTED:${id}`),
   ...entry.optionalSources.filter((id) => sources.has(id) && sources.get(id).status !== 'ok').map((id) => `SOURCE_PARTIAL:${id}`),
   ...(quarantinedInScope > 0 ? [`QUARANTINED:${quarantinedInScope}`] : []),
 ]

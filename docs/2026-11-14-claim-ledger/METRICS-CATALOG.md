@@ -86,6 +86,17 @@ so a hand verdict settles calls of its own origin (an automation-review hand ver
 from the sibling representative, settles like a Test Bot verdict, 7-day match included); the fix,
 defect and clearance evidence is shared.
 
+**Settle evidence adapted for automation-review** (SPEC-verify-areview-cost §4.2, D6, T4). On
+automation-review rows the evidence steps read: a **fix bounce from either fix origin** (a Grok Fix Bot
+bounce, or a qa-wdio-fix-jobs run whose `work/fix_plan.json` diagnoses the failure as product,
+`diagnosis.classification: "product"`, a "product hold": the reader sets `facts.bounced` and
+`bouncedAt` = the plan's date; task-end dispositions name no product outcome), and **a script fix that
+stayed green 14 days** from fix rows of any origin. The **review-page revision** step (and KNOWN by
+page revision) is Grok-only: an automation-review row never settles by it. The `areview.*` and
+`areviewhand.*` entries list `qa-wdio-fix-jobs` and `areview-fix` (automation-review fix results, no
+reader yet) as optional sources in place of `grok-fix-artifacts`; a source no reader produces yet is
+never reported as `OPTIONAL_SOURCE_NOT_COLLECTED`.
+
 **Clearance** (SPEC-scorecard-areview §2, T20). automation-review writes one `clearance` Outcome per
 earlier call it later sees passing (`<primary>/output/automation-review/registry/outcomes.jsonl`). The
 `areview` collect source stores each as a `clearance` ledger row keyed by the row id of the call it

@@ -65,7 +65,7 @@ describe('metric catalog registry', () => {
 
   it('script- and image-precision read the areview receipts including outcomes (clearance), fix and Jira evidence optional', () => {
     ;['areview.script-precision', 'areview.image-precision'].forEach((id) => expect(catalogEntry(id)).toMatchObject({
-      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['grok-fix-artifacts', 'jira'],
+      kind: 'rate', better: 'higher', stage: 1, requiredSources: ['areview-summary', 'areview-hand', 'areview-outcomes'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix', 'jira'],
     }))
   })
 
