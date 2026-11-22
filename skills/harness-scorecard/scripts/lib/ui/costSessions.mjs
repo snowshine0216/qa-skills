@@ -42,6 +42,9 @@ const view = (s) => {
     model: f.primaryModel ?? null, costUsd, costSource: costUsd === null ? null : f.costSource ?? 'reported', activeMs,
     costNote: costUsd === null ? skipWords(f.costSkipReason ?? 'NO_USAGE', f.runtime) : null,
     timeNote: activeMs === null ? skipWords(f.timeSkipReason ?? f.costSkipReason ?? 'NO_USAGE', f.runtime) : null,
+    // A priced session: its rate table date, and the report covering only the last process it replaced.
+    ...(costUsd !== null && f.costSource === 'priced' ? { rateAsOf: f.rateAsOf ?? null } : {}),
+    ...(costUsd !== null && num(f.reportedPartialUsd) !== null ? { reportedPartialUsd: f.reportedPartialUsd } : {}),
   }
 }
 

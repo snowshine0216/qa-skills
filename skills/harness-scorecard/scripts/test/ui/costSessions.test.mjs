@@ -58,4 +58,10 @@ describe('costSessions', () => {
     expect(out.shared).toEqual([])
     expect(out.members).toEqual([expect.objectContaining({ sessionId: 's6', costUsd: 10, counted: { costUsd: 6, activeMs: 1000, outsideUsd: 4 } })])
   })
+  it('a priced session keeps the partial reported figure it replaced, so the page can say why it was priced', () => {
+    const resumed = session('s7', verifyRuns, { status: 'priced', costSource: 'priced', costUsd: 9.5, reportedPartialUsd: 3.1, rateAsOf: '2026-08-26' })
+    const noState = session('s8', verifyRuns, { status: 'priced', costSource: 'priced', costUsd: 2 })
+    const out = costSessions(rtt, [resumed, noState], { filter: {} }).members
+    expect(out.map((m) => [m.sessionId, m.costSource, m.costUsd, m.reportedPartialUsd, m.rateAsOf])).toEqual([['s7', 'priced', 9.5, 3.1, '2026-08-26'], ['s8', 'priced', 2, undefined, null]])
+  })
 })
