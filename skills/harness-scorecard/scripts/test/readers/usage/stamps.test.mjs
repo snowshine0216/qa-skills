@@ -122,6 +122,35 @@ describe('readStamps (real temp output root)', () => {
     ])
   })
 
+  it('automation-review-file stamps a run folder, in its default or skill-specific stamp file (D5)', () => {
+    const dir = 'automation-review/afternoon/2026-11-20/receipts'
+    put(`${dir}/session-claude-f1.json`, stamp({ skill: 'automation-review-file', sessionId: 'f1' }))
+    put(`${dir}/session-claude-s1-automation-review-file.json`, stamp({ skill: 'automation-review-file', sessionId: 's1' }))
+    const out = readStamps(root)
+    expect(out.quarantine).toEqual([])
+    expect(out.stamps.map((s) => [s.skill, s.sessionId, s.runDir])).toEqual([
+      ['automation-review-file', 'f1', 'automation-review/afternoon/2026-11-20'],
+      ['automation-review-file', 's1', 'automation-review/afternoon/2026-11-20'],
+    ])
+  })
+
+  it('a fix folder handoff/fix/<slug>/ holds automation-review-fix and qa-wdio-fix-jobs (--case) stamps, nothing else; they stamp only fix folders', () => {
+    const fix = 'automation-review/afternoon/2026-11-20/handoff/fix/tc-1'
+    put(`${fix}/receipts/session-claude-x1.json`, stamp({ skill: 'automation-review-fix', sessionId: 'x1' }))
+    put(`${fix}/receipts/session-claude-x1-qa-wdio-fix-jobs.json`, stamp({ skill: 'qa-wdio-fix-jobs', sessionId: 'x1' }))
+    put(`${fix}/receipts/session-claude-h2.json`, stamp({ skill: 'automation-review-hand', sessionId: 'h2' }))
+    put('automation-review/afternoon/2026-11-20/receipts/session-claude-x2.json', stamp({ skill: 'automation-review-fix', sessionId: 'x2' }))
+    put('automation-review/afternoon/2026-11-20/receipts/session-claude-x3.json', stamp({ skill: 'qa-wdio-fix-jobs', sessionId: 'x3' }))
+    const out = readStamps(root)
+    expect(out.stamps.map((s) => [s.skill, s.sessionId, s.runDir])).toEqual([
+      ['qa-wdio-fix-jobs', 'x1', fix],
+      ['automation-review-fix', 'x1', fix],
+    ])
+    expect(out.quarantine.map((q) => [q.ref.split('/').at(-1), q.detail])).toEqual([
+      ['session-claude-h2.json', 'SKILL_FOLDER_MISMATCH'], ['session-claude-x2.json', 'SKILL_FOLDER_MISMATCH'], ['session-claude-x3.json', 'SKILL_FOLDER_MISMATCH'],
+    ])
+  })
+
   it('a migrated stamp under defect-verify/ that still says skill rtt-verify is read as defect-verify, not quarantined', () => {
     const uuid = '0f9e2c4a-1b2c-4d5e-8f90-123456789abc'
     put(`defect-verify/BCIN-1/20261119T0107Z-claude/receipts/session-claude-${uuid}.json`, stamp({ skill: 'rtt-verify', sessionId: uuid }))
