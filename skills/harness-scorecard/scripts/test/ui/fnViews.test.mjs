@@ -48,7 +48,7 @@ describe('function panels', () => {
   it('Automation review lists the automation-review skills and their run wall time', () => {
     const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
     expect(html).toContain('automation-review hand check')
-    expect(html).toContain('<span>automation-review: wall time per run</span>')
+    expect(html).toContain('<span>Wall time per run</span>')
     expect(html).not.toContain('<span>duration.per-run:areview</span>')
   })
 
@@ -58,7 +58,8 @@ describe('function panels', () => {
     ;['automation-review triage', 'automation-review hand check'].forEach((h) => expect(html).toContain(`>${h}</h2>`))
     ;['areview.coverage', 'areview.prod-precision', 'areview.script-precision', 'areview.image-precision', 'areview.rule-share', 'areviewhand.conclusive', 'areviewhand.blocked-by-scope']
       .forEach((id) => expect(html).toContain(`<span>${id}</span>`))
-    expect(html).toContain('Possible-prod calls that were product (automation-review)')
+    expect(html).toContain('Possible-prod calls that were product')
+    expect(html).not.toContain('(automation-review')
     expect(html).not.toMatch(/<h3>areview/)
   })
 
