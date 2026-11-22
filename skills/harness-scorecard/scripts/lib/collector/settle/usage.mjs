@@ -10,14 +10,27 @@ import { currentSkill } from '../../readers/usage/stamps.mjs'
 
 const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
 
+// An automation-review fix row (SPEC-verify-areview-cost §4.3): its source.ref is its fix folder
+// handoff/fix/<slug>/, and only the sessions stamped in exactly that folder pay for it (a stamp of the
+// review run folder above it does not).
+const isAreviewFix = (row) => row.lane === 'fix' && row.source?.kind === 'areview-fix'
+
 // Only skill-run rows can be paid for by a stamped session.
 const isRunRow = (row) => {
+  if (isAreviewFix(row)) return typeof row.source.ref === 'string'
   if (row.lane === 'fix') return refsOf(row).some((ref) => ref.startsWith('qa-wdio-fix-jobs/'))
   if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run' && row.facts?.kind !== 'run'
   return row.lane === 'author-pr' || row.lane === 'plan-scenario'
 }
 
-const underAny = (row, runDirs) => refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`)))
+const underAny = (row, runDirs) => (isAreviewFix(row)
+  ? runDirs.includes(row.source.ref)
+  : refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`))))
+
+// One fix is one run however many skills stamped its folder: qa-wdio-fix-jobs --case stamps there too.
+const FIX_RUN_DIR = /^automation-review\/[^/]+\/[^/]+\/handoff\/fix\/[^/]+$/
+const AREVIEW_FIX_SKILL = 'automation-review-fix'
+const runSkillOf = (skill, runDir) => (skill === 'qa-wdio-fix-jobs' && FIX_RUN_DIR.test(runDir ?? '') ? AREVIEW_FIX_SKILL : skill)
 
 // ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
 // A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
@@ -48,7 +61,7 @@ const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UN
   .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
 
 // A session's stamped runs with each skill under its current name.
-const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: currentSkill(r.skill) }))
+const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: runSkillOf(currentSkill(r.skill), r.runDir) }))
 
 const matchedRowIds = (session, runRows, rows) => {
   const runs = runsOf(session)

@@ -273,3 +273,37 @@ describe('attachUsage: the features a session paid for (SPEC-by-function §6)', 
     expect(session.facts.attribution.features).toEqual(['BCIN-1140', 'BCIN-9'])
   })
 })
+
+// ── automation-review fix rows (SPEC-verify-areview-cost §4.3, T12) ───────────
+const FIX_DIR = 'automation-review/afternoon/2026-11-22/handoff/fix/afternoon_2026-11-22_wdio-jenkins_J_TC1'
+const runSess = (sessionId, runs, { costUsd = 3 } = {}) => ({
+  id: `session-usage:claude:${sessionId}`, lane: 'session-usage', date: '2026-11-22', project: null, view: null, job: null, model: 'claude-opus-5-5',
+  facts: { runtime: 'claude', sessionId, status: 'reported', costUsd, primaryModel: 'claude-opus-5-5', runs: runs.map(([skill, runDir]) => ({ skill, runDir })) },
+  source: { kind: 'usage-claude', ref: `harness-scorecard/cache/usage/claude-${sessionId}.json`, hash: null, readAt: READ_AT },
+})
+const areviewFix = (ref = FIX_DIR) => row('fix:areview:TC1:2026-11-22', 'fix', 'areview-fix', ref, { facts: { origin: 'areview', tc: 'TC1', fixJobsRefs: [ref] } })
+
+describe('attachUsage: automation-review fix rows are paid by the sessions stamped in their fix folder (T12)', () => {
+  it('an automation-review-fix session stamped in the fix folder pays for its row alone', () => {
+    const { byId } = settle([runSess('f1', [['automation-review-fix', FIX_DIR]]), areviewFix()])
+    expect(byId['session-usage:claude:f1'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:areview:TC1:2026-11-22'] })
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage).toMatchObject({ covered: true, costUsd: 3 })
+  })
+
+  it('qa-wdio-fix-jobs --case stamps in the same fix folder are the same run, not a cross-skill share', () => {
+    const { byId } = settle([runSess('f2', [['automation-review-fix', FIX_DIR], ['qa-wdio-fix-jobs', FIX_DIR]]), areviewFix()])
+    expect(byId['session-usage:claude:f2'].facts.attribution).toMatchObject({ class: 'single', rowIds: ['fix:areview:TC1:2026-11-22'] })
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage.costUsd).toBe(3)
+  })
+
+  it('a stamp of the review run folder above it (file stage) does not pay for the fix', () => {
+    const { byId } = settle([runSess('f3', [['automation-review-file', 'automation-review/afternoon/2026-11-22']]), areviewFix()])
+    expect(byId['session-usage:claude:f3'].facts.attribution.rowIds).toEqual([])
+    expect(byId['fix:areview:TC1:2026-11-22'].facts.usage).toBeUndefined()
+  })
+
+  it('another fix folder does not pay for it', () => {
+    const { byId } = settle([runSess('f4', [['automation-review-fix', `${FIX_DIR}2`]]), areviewFix()])
+    expect(byId['session-usage:claude:f4'].facts.attribution.rowIds).toEqual([])
+  })
+})
