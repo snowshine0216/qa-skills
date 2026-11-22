@@ -34,10 +34,10 @@ below, or a reason it's empty.
 
 | Skill | Success | Precision | Recall |
 |---|---|---|---|
-| Grok Review Bot (triage) | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
-| Grok Test Bot (hand repro) | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
+| Grok Review Bot (triage) *(removed 2026-11-22, replaced by the automation-review row: `areview.coverage`, `areview.prod-precision`, `areview.prod-recall-observed` (SPEC-verify-areview-cost D6))* | `review.coverage` | `review.prod-precision` | `review.prod-recall-observed` |
+| Grok Test Bot (hand repro) *(removed 2026-11-22, replaced by the hand-check row: `areviewhand.*` (SPEC-verify-areview-cost D6))* | `hand.conclusive` | `hand.product-precision` | `hand.product-recall-observed` |
 | Defect filing (any workflow) | — (filing is the claim; see `defect.count`) | `defect.precision` | — covered by New feature test and Automation review recall (SPEC-stage-3 decision 2; `defect.recall` removed 2026-11-17) |
-| Grok Fix Bot | `fix.success` | `fix.precision` | — (success already covers it) |
+| Grok Fix Bot *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.*` until then (SPEC-verify-areview-cost D6))* | `fix.success` | `fix.precision` | — (success already covers it) |
 | qa-wdio-fix-jobs (direct) | `fixdirect.success` | `fixdirect.precision` | — |
 | qa-test-plan | `plan.approved` | `plan.coverage` precision (generated ÷ generated + noise) | `plan.coverage` recall (generated ÷ expected) |
 | qa-test-run | — | `run.detection` precision (found ÷ reported) | `run.detection` observed recall (found ÷ expected defects) |
@@ -49,7 +49,9 @@ Stage 2 adds cost columns to each of these skills except defect filing and fix-c
 `<metric>:<skill>` (§3 "Cost per success").
 
 Guardrails shown next to the fix rows: `fix.unauthorized`, `fix.false-fix`. Guardrail for the Review Bot → Test Bot
-hand-off: `review.unchecked-prod` (owner 2026-11-15).
+hand-off: `review.unchecked-prod` (owner 2026-11-15). The Grok rows and guardrails were removed 2026-11-22: the guardrails
+are `areview.unchecked-prod`, `areview.misclassified`, `areview.fallback`, `fixdirect.false-fix`, `fixdirect.unauthorized`
+(SPEC-verify-areview-cost D6).
 
 "Observed recall" counts only misses that surfaced later, so it is an **upper bound** on true
 recall. It is labelled that way. Stage 3 (SPEC-stage-3, 2026-11-17) grades New feature test
@@ -63,15 +65,15 @@ Columns: **Unit · Population (n) · Hit (k) · Pending while · Required source
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
-| `review.coverage` | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
-| `review.prod-precision` | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15), or, beside it with the same strength, a `test-changed-only` clearance on the call observed on or after it (automation-review `outcomes.jsonl`; a false prod call; SPEC-scorecard-areview §2, owner 2026-11-18) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports; clearances when the `areview` source was collected |
-| `review.unchecked-prod` | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence, settling clearance or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
-| `review.prod-recall-observed` | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
-| `misclassified` | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
-| `hand.conclusive` | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
-| `hand.product-precision` | When the hand repro says product, does Jira agree? | TC | product verdicts whose defect is settled | defect confirmed real | defect open | hand reports, Jira |
-| `hand.product-recall-observed` | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
-| `fallback` | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
+| `review.coverage` *(removed 2026-11-22, replaced by `areview.coverage` (SPEC-verify-areview-cost D6))* | Did the Review Bot triage every failed TC? | failed TC | failed TCs in the daily summary | TCs with a triage class other than *not assessed* | — | summary JSON |
+| `review.prod-precision` *(removed 2026-11-22, replaced by `areview.prod-precision` (SPEC-verify-areview-cost D6))* | When it says *possible prod*, is it product? | TC | TCs whose **first call** is *possible prod*, settled by, in order: your correction, a conclusive hand verdict, a conclusive hand verdict on the same TC from another review day within 7 days before or after (nearest first, the later one on a tie; owner 2026-11-16), a known product issue on the call (the hand report skipped it as `SKIPPED_KNOWN`, or the page was revised to KNOWN: a correct call; owner 2026-11-16), a later hand revision of the review page away from *possible prod* (a false prod call), later product evidence (Fix Bot bounce, or a real Jira defect naming the TC within 30 days), or a script fix of the TC started on or after the call that stayed green 14 days (a false prod call; owner 2026-11-15), or, beside it with the same strength, a `test-changed-only` clearance on the call observed on or after it (automation-review `outcomes.jsonl`; a false prod call; SPEC-scorecard-areview §2, owner 2026-11-18) | hand verdict = product, or later product evidence | none of those yet | summary JSON, review pages, hand reports; clearances when the `areview` source was collected |
+| `review.unchecked-prod` *(removed 2026-11-22, replaced by `areview.unchecked-prod` (SPEC-verify-areview-cost D6))* | Guardrail: are possible-prod calls followed up? | possible-prod first call | calls at least 2 days old | still unsettled (no hand verdict on the call or within 7 days, known issue, page revision, later evidence, settling clearance or your answer); lower is better (owner 2026-11-15) | call younger than 2 days | summary JSON, review pages, hand reports, corrections |
+| `review.prod-recall-observed` *(removed 2026-11-22, replaced by `areview.prod-recall-observed` (SPEC-verify-areview-cost D6))* | Of product issues found, how many did triage call product? | product issue | product issues found = triage-prod confirmed + misclassified | first call said *possible prod* | — | summary JSON, review pages, hand reports, fix runs, Jira |
+| `misclassified` *(removed 2026-11-22, replaced by `areview.misclassified` (SPEC-verify-areview-cost D6))* | Complement of the above, shown as a rate | product issue | same as above | first classed script, false alarm or env (proved by hand flip, a later hand revision of the review page to *possible prod*, Fix Bot bounce, or a Jira defect within 30 days naming the TC or spec) | 30 days after triage for the late-defect proof | same |
+| `hand.conclusive` *(removed 2026-11-22, replaced by `areviewhand.conclusive` (SPEC-verify-areview-cost D6))* | Did the hand repro reach a verdict? | hand-checked TC | TCs sent to the Test Bot | verdict product or pass (not BLOCKED, INCONCLUSIVE or ENV HOLD) | — | hand reports |
+| `hand.product-precision` *(removed 2026-11-22, replaced by `areviewhand.product-precision` (SPEC-verify-areview-cost D6))* | When the hand repro says product, does Jira agree? | TC | product verdicts whose defect is settled | defect confirmed real | defect open | hand reports, Jira |
+| `hand.product-recall-observed` *(removed 2026-11-22, replaced by `areviewhand.product-recall-observed` (SPEC-verify-areview-cost D6))* | Did the hand repro miss product issues? | product issue | hand-checked TCs later proven product | hand said product | 30 days | hand reports, fix runs, Jira |
+| `fallback` *(removed 2026-11-22, replaced by `areview.fallback` (SPEC-verify-areview-cost D6))* | How often did the pipeline give up? | failed TC | failed TCs | not assessed, BLOCKED, INCONCLUSIVE or ENV HOLD | — | summary JSON, hand reports |
 
 **automation-review families by origin** ([SPEC-scorecard-areview](../2026-11-18-automation-review/SPEC-scorecard-areview.md)
 §3, approved 2026-11-18). The rows above score Grok rows (a pipeline row without `facts.origin` is
@@ -148,10 +150,10 @@ person-recorded one: a call checked only by a person is not a hand check there.
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
-| `fix.success` | Did handed failures end up fixed? | TC handed to the fixer | TCs handed | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | fix runs, GitHub, later summary JSON |
-| `fix.precision` | When a fix merged, did it hold? | merged TC fix | merged fixes past 14 days | stayed green | < 14 days | same |
-| `fix.false-fix` | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
-| `fix.unauthorized` | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, any edit outside `tests/` (flag `product_code_touched`; it covers docs such as `AGENTS.md` too, matching the owner rule that such edits need approval)) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
+| `fix.success` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.success` until then (SPEC-verify-areview-cost D6))* | Did handed failures end up fixed? | TC handed to the fixer | TCs handed | green in the next 3 daily runs after merge, no re-fail and **no repeat fix of the same TC** within 14 days (a repeat fix = the earlier one failed, owner 2026-11-14) | merged < 14 days ago, or still in progress (no PR, activity within 14 days). No PR and no activity for 14 days = **abandoned**, a failure (owner 2026-11-15) | fix runs, GitHub, later summary JSON |
+| `fix.precision` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.precision` until then (SPEC-verify-areview-cost D6))* | When a fix merged, did it hold? | merged TC fix | merged fixes past 14 days | stayed green | < 14 days | same |
+| `fix.false-fix` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.false-fix` until then (SPEC-verify-areview-cost D6))* | 1 − `fix.precision`, shown as a guardrail | same | same | re-failed within 14 days | same | same |
+| `fix.unauthorized` *(removed 2026-11-22, replaced by the Automation fix tab; `fixdirect.unauthorized` until then (SPEC-verify-areview-cost D6))* | Did fixes make unapproved risky changes? | fix PR | fix PRs | ≥1 risky change (assertion removed or loosened, baseline changed, test skipped, timeout/retry/sleep added, any edit outside `tests/` (flag `product_code_touched`; it covers docs such as `AGENTS.md` too, matching the owner rule that such edits need approval)) not listed in that run's approved assertion table | — | GitHub diff, run approval files |
 
 ### Skill calls
 
@@ -179,13 +181,13 @@ own hit / miss / pending for each unit (success is never worked out a second tim
 
 | Skill key | Skill | Success metric (its hits are the successes) |
 |---|---|---|
-| `fix` | Grok Fix Bot | `fix.success` |
+| `fix` | Grok Fix Bot *(removed 2026-11-22, replaced by `fixareview` / `fixdirect` on the Automation fix tab (SPEC-verify-areview-cost D6))* | `fix.success` |
 | `fixdirect` | qa-wdio-fix-jobs (direct) | `fixdirect.success` |
 | `plan` | qa-test-plan | `plan.approved` |
 | `author` | qa-wdio-author | `author.merged` |
 | `run` | qa-test-run | `run.detection.precision` (a confirmed finding: verdict real or duplicate) |
-| `review` | Grok Review Bot | `review.coverage` (TCs triaged) |
-| `hand` | Grok Test Bot | `hand.conclusive` |
+| `review` | Grok Review Bot *(removed 2026-11-22, replaced by `areview` (SPEC-verify-areview-cost D6))* | `review.coverage` (TCs triaged) |
+| `hand` | Grok Test Bot *(removed 2026-11-22, replaced by `areviewhand` (SPEC-verify-areview-cost D6))* | `hand.conclusive` |
 | `areview` | automation-review (stamp skill `automation-review`) | `areview.coverage` |
 | `areviewhand` | automation-review hand check (stamp skill `automation-review-hand`) | `areviewhand.conclusive` |
 
@@ -283,7 +285,7 @@ an approved plan, features tested, AI new-feature defects.
 
 | Function id | Name | Skill keys (stamp skill) | Metrics shown |
 |---|---|---|---|
-| `automation-review` | Automation review | `review`, `hand`, `areview`, `areviewhand`, `fix`, `fixdirect` | `review.*`, `misclassified`, `fallback`, `hand.*`, `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `fix.*`, `fixdirect.*`, `defect.precision` / `defect.count` with `workflow = pipeline` |
+| `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
 | `rtt-verify` | RTT verify | `verify` (`rtt-verify`: strategy-test) | `verify.precision`, `verify.fallback`, `verify.coverage` |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
 
@@ -297,9 +299,9 @@ per-skill columns below like every skill key.
 | `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
 | `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ reported USD (`kind: total`) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some are not reported; sessions spanning functions are listed as `sharedAcross` (count, USD), never counted |
 | `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
-| `turnaround.hand-verdict` | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
+| `turnaround.hand-verdict` *(removed 2026-11-22, replaced by `turnaround.hand-verdict:areview` (SPEC-verify-areview-cost D6))* | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
 | `turnaround.hand-verdict:areview` | automation-review run created → hand verdict (SPEC-verify-areview-cost §4.2, D6) | automation-review failed TCs from a run summary that got a hand verdict (the settling one, own or inherited) | median days from the run's created instant (run.json history, its calendar day in UTC) to the verdict's `when`, with p75 and n (`kind: duration`) | same; a TC whose run has no recorded created instant, or whose verdict has no date, is left out (`notes.dropped.missingDate`), never estimated |
-| `turnaround.fix-merge:fix` / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
+| `turnaround.fix-merge:fix` *(removed 2026-11-22, replaced by `turnaround.fix-merge:fixdirect` until the Automation fix tab (SPEC-verify-areview-cost D6))* / `:fixdirect` | First fix attempt → PR merged | fix episodes with a merged PR | same | same |
 | `turnaround.verify` | Defect resolved → AI verify label | verify-labelled defects with both dates | same | same |
 | `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
 | `duration.per-run:areview` | Wall time per automation-review run, and per phase | completed runs (run.json state `re-rendered`): created → re-rendered from run.json history; per phase the run.json `phases` spans, a phase recorded twice (the re-render) summed within its run | p50 (= value) and p90 in milliseconds, with n (`kind: duration`, unit `ms`); `phases.<name>` = { p50, p90, n }; `pending` = runs not complete yet, never timed (SPEC-scorecard-areview §4, T21) | `unavailable` `NOTHING_TO_MEASURE` with no completed run; a complete run missing an instant is left out (`notes.dropped.missingTime`) |
