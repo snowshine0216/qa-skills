@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
 import { loadFunctionExtras } from '../../../ui/js/api.js'
+import { LABELS, SECTIONS } from '../../../ui/js/render/fnConfig.js'
 import { functionPanel } from '../../../ui/js/render/fnPanel.js'
 
 const read = (path) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8')
@@ -25,6 +26,12 @@ describe('no Schedule panel (D4)', () => {
     const schedule = { readOnly: false, rows: [{ profile: 'afternoon', timeZone: 'Asia/Shanghai', settings: { enabled: true, days: ['mon'], at: '13:30' }, trigger: 'grok-bot', lastFire: null, scheduledShPresent: false, nextSlot: null, lastLines: [] }] }
     document.body.innerHTML = functionPanel(fn, { schedule })
     expect(document.querySelector('#h-schedule, [data-schedule-save]')).toBeNull()
+  })
+
+  it('the tab has no areview.on-schedule tile, in the API body or the page config', () => {
+    expect(fn.metrics.map((r) => r.metricId)).not.toContain('areview.on-schedule')
+    expect(SECTIONS['automation-review'].flatMap((s) => s.ids)).not.toContain('areview.on-schedule')
+    expect(LABELS).not.toHaveProperty(['areview.on-schedule'])
   })
 
   it('loading the Automation review tab never requests /api/schedule', async () => {

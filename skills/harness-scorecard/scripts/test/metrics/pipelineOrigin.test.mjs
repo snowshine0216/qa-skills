@@ -41,7 +41,7 @@ describe('the catalog names both families (catalog rule: a metric not in the cat
       'areview.script-precision', 'areview.image-precision',
       'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed',
     ]))
-    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(14) // + field-completeness, rule-share, on-schedule, blocked-by-scope (T21), hand recall (T22c)
+    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(13) // + field-completeness, rule-share, blocked-by-scope (T21), hand recall (T22c); on-schedule removed (D4)
   })
 
   it('the areview entries read the areview receipts, with the review.* kinds and directions', () => {

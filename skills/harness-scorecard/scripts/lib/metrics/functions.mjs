@@ -6,7 +6,7 @@ import { COST_SKILLS } from './costSkills.mjs'
 // SPEC-scorecard-areview §4: the automation-review families, shown on the Automation review tab (T22).
 const AREVIEW_METRICS = Object.freeze([
   'areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod',
-  'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule',
+  'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share',
   'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope',
 ])
 

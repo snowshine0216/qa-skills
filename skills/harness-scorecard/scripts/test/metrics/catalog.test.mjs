@@ -34,7 +34,8 @@ describe('metric catalog registry', () => {
       'areview.script-precision', 'areview.image-precision',
       'areviewhand.conclusive', 'areviewhand.product-precision',
       // SPEC-scorecard-areview §4 rows 4, 5, 6 and 8 (T21).
-      'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule', 'areviewhand.blocked-by-scope',
+      // areview.on-schedule was removed 2026-11-22 (owner, SPEC-verify-areview-cost D4).
+      'areview.field-completeness', 'areview.rule-share', 'areviewhand.blocked-by-scope',
       // Owner answer 5 to Checkpoint E (T22c).
       'areviewhand.product-recall-observed',
     ]
@@ -48,6 +49,7 @@ describe('metric catalog registry', () => {
 
   it('defect.recall is gone (SPEC-stage-3 decision 2), and no catalog entry is later-stage', () => {
     expect(() => catalogEntry('defect.recall')).toThrow('UNKNOWN_METRIC')
+    expect(() => catalogEntry('areview.on-schedule')).toThrow('UNKNOWN_METRIC') // D4, SPEC-verify-areview-cost
     expect(CATALOG.filter((e) => e.stage > 3)).toEqual([])
   })
 

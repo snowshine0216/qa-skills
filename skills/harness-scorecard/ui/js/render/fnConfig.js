@@ -18,7 +18,7 @@ export const SECTIONS = Object.freeze({
   'automation-review': [
     { title: 'Product issue classification', who: 'Grok Review Bot', ids: ['review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified', 'review.unchecked-prod', 'fallback'] },
     { title: 'Product issue confirmation', who: 'Grok Test Bot (hand repro)', ids: ['hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed'] },
-    { title: 'automation-review triage', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share', 'areview.on-schedule'] },
+    { title: 'automation-review triage', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
     { title: 'automation-review hand check', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
     { title: 'Automation script fixing', who: 'Grok Fix Bot · qa-wdio-fix-jobs', ids: ['fix.success', 'fix.precision', 'fixdirect.success', 'fixdirect.precision', 'fix.false-fix', 'fix.unauthorized'] },
     { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
@@ -59,7 +59,6 @@ export const LABELS = Object.freeze({
   'areview.image-precision': 'IMAGE calls that were only a baseline change',
   'areview.field-completeness': 'Possible-prod cards complete enough to reproduce',
   'areview.rule-share': 'Assessed TCs decided by a rule (no LLM)',
-  'areview.on-schedule': 'Due schedule slots that produced a report',
   'areviewhand.conclusive': 'Hand checks that reached a verdict',
   'areviewhand.product-precision': 'Hand-check product verdicts Jira agreed with',
   'areviewhand.product-recall-observed': 'Product issues the hand check caught (observed)',
