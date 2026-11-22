@@ -115,6 +115,16 @@ describe('run.mjs main guard', () => {
     expect(sh(['--help']).stdout).toContain('run.sh fix-record --run <run folder> --case <caseId>')
   }, TWO_SPAWNS_BUDGET_MS)
 
+  it('fix / fix-resume without --run / --case exit 1 USAGE (SPEC-actions F5 as amended 2026-11-21), and --help names them', () => {
+    const fix = node(['fix'])
+    expect(fix.status).toBe(1)
+    expect(jsonLine(fix.stdout)).toMatchObject({ command: 'fix', error: 'USAGE', errors: ['--run is required', '--case is required'] })
+    const help = sh(['--help']).stdout
+    expect(help).toContain('run.sh fix --run <run folder> --case <caseId>')
+    expect(help).toContain('run.sh fix-resume --run <run folder> --case <caseId> [--finalize]')
+    expect(help).toContain('handoff/fix/<slug>/manifest.json')
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('--help exits 0', () => {
     const out = node(['--help'])
     expect(out.status).toBe(0)

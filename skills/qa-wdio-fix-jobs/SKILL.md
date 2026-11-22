@@ -250,11 +250,12 @@ after any new commit.
 
 **Done when:** `pr-body` exits 0 and the PR was opened with that body.
 
-## Approved-draft mode (automation-review session D only)
+## Approved-draft mode (automation-review approved fixes)
 
-ADR 0055. The human path above is unchanged: the skill stays human-invoked, and every command without `--mode`
-behaves as before. `automation-review` runs these verbs for one owner-approved case (`run.sh approve --for fix`),
-from its scheduler, never from an agent: session D's agent only writes the plan, the evidence, the PR prose and the
+ADR 0055 and its 2026-11-21 amendment. The human path above is unchanged: the skill stays human-invoked, and every
+command without `--mode` behaves as before. `automation-review` runs these verbs for one owner-approved case
+(`run.sh approve --for fix`) from its CLI, never from an agent: `run.sh fix` / `run.sh fix-resume` from any session,
+or its scheduler around session D. The fix agent only writes the plan, the evidence, the PR prose and the
 change in the fix worktree. The owner's approval of the case stands in for the step-3 halt, for
 **locator and interaction-step changes only**. Every verb takes `--mode approved-draft --case <caseId>` and nothing
 else; the paths, branch, base, repo, CI label and job are derived from the case (`lib/qa-review/fixContextIo.mjs`),

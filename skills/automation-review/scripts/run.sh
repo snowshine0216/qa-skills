@@ -27,7 +27,9 @@ automation-review: review a Jenkins view's failed WDIO jobs.
       --when YYYY-MM-DD [--jira KEY] [--note "<words>"]                    # a hand check done by a person, as reported
   bash skills/automation-review/scripts/run.sh outcome list [--tc <tcId>]  # outcomes.jsonl (read-only)
   bash skills/automation-review/scripts/run.sh file --run <run folder> --case <caseId>   # session C: file an approved ticket
-  bash skills/automation-review/scripts/run.sh fix-record --run <run folder> --case <caseId> (--pr <url> --plan <fix_plan.json> [--ci-build <url>] | --status proposal-only|failed --reason "<words>" [--plan <fix_plan.json>] | --check)   # session D
+  bash skills/automation-review/scripts/run.sh fix --run <run folder> --case <caseId>   # an approved fix, any session, any time
+  bash skills/automation-review/scripts/run.sh fix-resume --run <run folder> --case <caseId> [--finalize]
+  bash skills/automation-review/scripts/run.sh fix-record --run <run folder> --case <caseId> (--pr <url> --plan <fix_plan.json> [--ci-build <url>] | --status proposal-only|failed --reason "<words>" [--plan <fix_plan.json>] | --check)   # records a fix ending
   bash skills/automation-review/scripts/run.sh schedule status --profile <id>   # settings, trigger (Grok bot), last fire, next slot
   bash skills/automation-review/scripts/run.sh schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard]
   bash skills/automation-review/scripts/run.sh schedule due --profile <id> [--force]   # the scheduler gate (read-only)
@@ -48,7 +50,7 @@ its saved files (checked first; a changed file or rule pack is exit 1, never sil
 After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
 per eligible case (qa-test: POSSIBLE PROD not hand-checked; fix: SCRIPT with spec, build and error, plan-only unless
 the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for its own owner approval) and
-handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). Nothing is sent, filed or fixed.
+handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). The handoff itself sends, files and fixes nothing.
 approve appends to <primary checkout>/output/automation-review/registry/approvals.jsonl (--cluster: every case of
 the case's cluster) and regenerates the run's packets; resume on a rendered run hands it off.
 Clearance: every run reads the open calls (this profile's earlier calls and, read-only, Grok's from the
@@ -98,6 +100,15 @@ open ticket naming the TC id (skills/jira-cli search-jira.sh) and adds ONE evide
 the ticket with the profile fields and label ai-discovered and attaches hand/<slug>/attempt-*.png (filed); then appends
 a jira-linked outcome, writes handoff/jira/<slug>.result.json { status filed|linked|failed, reason?, at } and re-renders
 the report in place. A failed attempt writes the result file only (ticket: failed; approve again to retry).
+fix (owner decision 2026-11-21: any session, any time; scheduled.sh session D is one trigger of the same steps, never the
+only one): only for a case whose fix state is approved in a profile with handoff.fix.mode approved-draft (the fix-record
+--check gate; else exit 1, nothing written). It runs qa-wdio-fix-jobs worktree --mode approved-draft --case (a fresh
+worktree; failed → recorded failed), writes handoff/fix/<slug>/manifest.json (one automation-review-fix request; its task
+is the fix prompt shared with session D, its output work/fix_plan.json) and handoff/fix/<slug>/fix-session.json (the start),
+and stops with SPAWN_MANIFEST: + RESUME:. fix-resume after the dispatch: a plan written since the start → validate →
+candidate → local-run → publish (a draft PR only), then fix-record, the report re-rendered and the publish copy refreshed;
+prints status draft-pr (pr) | proposal-only | failed (reason). No plan: exit 1 OUTPUTS_MISSING; --finalize records failed
+(no fix output). The agent writes; the CLI acts; nothing is ever merged or marked ready.
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).
 USAGE
   exit 0

@@ -155,6 +155,26 @@ describe('scheduled session D', () => {
     expect(rules.slice(Number(count))).toContain(`Edit(/${root}/output/automation-review/fix-worktrees/**/node_modules/**)`)
   })
 
+  it('names the newest hand result of the TC from a later run, and allows reading only its result file and evidence folder', async () => {
+    const caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
+    const later = runFolder(root, 'afternoon', '2026-11-19')
+    const laterCase = caseId.replace('2026-11-18', '2026-11-19')
+    const handSlug = slug(laterCase)
+    mkdirSync(join(later, 'hand', handSlug), { recursive: true })
+    writeFileSync(join(later, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'afternoon:2026-11-19', hand: { results: [
+      { caseId: laterCase, slug: handSlug, siblings: [{ caseId }], verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', status: 'checked' },
+    ] } }))
+    writeFileSync(join(later, 'hand', `${handSlug}.json`), '{}')
+    writeFileSync(join(later, 'hand', handSlug, 'REPRO.md'), '# repro\n')
+    expect(await callD(caseId)).toBe(0)
+    const [, prompt, count, ...rules] = nulFields()
+    expect(prompt).toContain(`- hand result (the newest hand check of this TC): \`${later}/hand/${handSlug}.json\``)
+    expect(prompt).toContain(`REPRO.md: \`${later}/hand/${handSlug}/REPRO.md\``)
+    expect(prompt).not.toContain('the close button moved')
+    expect(rules.slice(0, Number(count))).toEqual(expect.arrayContaining([`Read(/${later}/hand/${handSlug}.json)`, `Read(/${later}/hand/${handSlug}/**)`]))
+    expect(rules.slice(0, Number(count)).filter((r) => r.includes(later))).toHaveLength(2)
+  })
+
   it('a case not in fixReady gets no session (exit 1, nothing printed)', async () => {
     const caseId = plantFixable(root, { date: '2026-11-18' })
     expect(await callD(caseId)).toBe(1)

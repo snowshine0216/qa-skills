@@ -1,6 +1,6 @@
 // One filing attempt with a recording jira io (the boundary object; file.test.mjs runs the real wrappers).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileAttempt } from '../../lib/file/attempt.mjs'
@@ -12,11 +12,20 @@ const where = { runId: 'reporteditor:2026-11-18', reviewDate: '2026-11-18' }
 const fields = { project: 'BCIN', issueType: 'Bug', components: [], priority: null, assignee: null, labels: ['ai-discovered'] }
 const TICKET = { summary: 'S', description: 'D', steps: '1. Open', expected: 'E', actual: 'A', environment: 'Env', comment: 'C' }
 
-const recordingJira = (search) => {
+const CONFIG = [
+  { name: 'Regression', key: 'customfield_10040', datatype: 'option' },
+  { name: 'Build Number', key: 'customfield_10044', datatype: 'string' },
+  { name: 'Release', key: 'customfield_10422', datatype: 'version' },
+]
+
+// The create call records the payload file's content (the temp folder is gone after the attempt).
+const recordingJira = (search, { config = { ok: true, fields: CONFIG }, users = { ok: true, ids: ['acc-1'] } } = {}) => {
   const calls = []
   const io = {
     search: async (a) => { calls.push(['search', a]); return search },
-    create: async (a) => { calls.push(['create', a]); return { ok: true, key: 'BCIN-5' } },
+    create: async (a) => { calls.push(['create', { ...a, payload: JSON.parse(readFileSync(a.payloadFile, 'utf8')) }]); return { ok: true, key: 'BCIN-5' } },
+    users: async (a) => { calls.push(['users', a]); return users },
+    customFields: async () => config,
     comment: async (a) => { calls.push(['comment', a]); return { ok: true } },
     attach: async (a) => { calls.push(['attach', a]); return { ok: true, attached: a.files } },
   }
@@ -60,7 +69,9 @@ describe('fileAttempt', () => {
     const { io, calls } = recordingJira({ ok: true, keys: [] })
     expect(await attempt(io)).toMatchObject({ status: 'filed', key: 'BCIN-5', mode: 'filed', commented: false })
     expect(calls.map((c) => c[0])).toEqual(['search', 'create', 'attach'])
-    expect(calls[1][1]).toMatchObject({ fields, summary: 'S' })
+    expect(calls[1][1]).toMatchObject({ project: 'BCIN', payload: { fields: { project: { key: 'BCIN' }, issuetype: { name: 'Bug' }, summary: 'S', labels: ['ai-discovered'] } } })
+    expect(calls[1][1].payload.fields.description).toMatchObject({ version: 1, type: 'doc' })
+    expect(JSON.stringify(calls[1][1].payload.fields.description)).toContain('Test case: TC85654 (Menubar)')
   })
 
   it('a validation failure never reaches Jira; neither does a missing REPRO.md', async () => {
@@ -82,5 +93,49 @@ describe('fileAttempt', () => {
   it('a search failure is a jira failure', async () => {
     const { io } = recordingJira({ ok: false, reason: 'jira search failed: 401' })
     expect(await attempt(io)).toEqual({ status: 'failed', kind: 'jira', reason: 'jira search failed: 401' })
+  })
+})
+
+describe('fileAttempt: custom fields and the assignee', () => {
+  const bcin = { ...fields, issueType: 'Defect', custom: { regression: 'Yes', release: '26.12' }, buildNumber: 'build-number' }
+  const built = { ...kase, server: { libraryVersion: { value: '11.6.1200.01647', source: 'console:L9' } } }
+
+  it('the custom fields by id, serialized per the jira-cli config datatype', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] })
+    expect(await attempt(io, { fields: bcin, kase: built })).toMatchObject({ status: 'filed', key: 'BCIN-5' })
+    expect(calls[1][1].payload.fields).toMatchObject({
+      customfield_10040: { value: 'Yes' }, customfield_10422: { name: '26.12' }, customfield_10044: '11.6.1200.01647',
+    })
+  })
+
+  it('a custom field missing from the jira-cli config: validation failure naming it, before any Jira call', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] })
+    const out = await attempt(io, { fields: { ...bcin, custom: { regresion: 'Yes' } }, kase: built })
+    expect(out).toMatchObject({ status: 'failed', kind: 'validation', reason: expect.stringContaining('custom field regresion') })
+    expect(calls).toEqual([])
+  })
+
+  it('an unreadable jira-cli config: validation failure, no Jira call', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] }, { config: { ok: false, reason: 'jira-cli config not readable: /x' } })
+    expect(await attempt(io, { fields: bcin, kase: built })).toMatchObject({ status: 'failed', kind: 'validation', reason: 'jira-cli config not readable: /x' })
+    expect(calls).toEqual([])
+  })
+
+  it('a configured assignee is looked up before the pending marker and sent as its account id', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] })
+    await attempt(io, { fields: { ...fields, assignee: 'qa@example.com' }, beforeWrite: async (info) => { calls.push(['mark', info]) } })
+    expect(calls.map((c) => c[0])).toEqual(['search', 'users', 'mark', 'create', 'attach'])
+    expect(calls[1][1]).toBe('qa@example.com')
+    expect(calls[3][1].payload.fields.assignee).toEqual({ accountId: 'acc-1' })
+  })
+
+  it('an assignee matching no single user is a validation failure; a lookup error a jira failure; neither writes', async () => {
+    const none = recordingJira({ ok: true, keys: [] }, { users: { ok: true, ids: [] } })
+    expect(await attempt(none.io, { fields: { ...fields, assignee: 'nobody' } })).toMatchObject({
+      status: 'failed', kind: 'validation', reason: 'handoff.jira.assignee nobody matches 0 Jira users (needs exactly one)',
+    })
+    const error = recordingJira({ ok: true, keys: [] }, { users: { ok: false, reason: 'jira user lookup failed: 401' } })
+    expect(await attempt(error.io, { fields: { ...fields, assignee: 'qa' } })).toEqual({ status: 'failed', kind: 'jira', reason: 'jira user lookup failed: 401' })
+    expect([...none.calls, ...error.calls].map((c) => c[0])).toEqual(['search', 'users', 'search', 'users'])
   })
 })

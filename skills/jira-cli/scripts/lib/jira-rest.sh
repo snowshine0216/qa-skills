@@ -41,6 +41,13 @@ jira_require_runtime() {
   }
 }
 
+# curl config (`-K -`) carrying the basic-auth user, so the token never reaches curl's argv; never print it.
+jira_curl_credentials() {
+  local user="$(jira_user_email):${JIRA_API_TOKEN}"
+  user=${user//\\/\\\\}
+  printf 'user = "%s"\n' "${user//\"/\\\"}"
+}
+
 jira_api_base() {
   printf '%s/rest/api/3' "${JIRA_BASE_URL%/}"
 }

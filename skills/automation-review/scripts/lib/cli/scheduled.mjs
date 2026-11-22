@@ -3,7 +3,8 @@
 //   session  the pinned model, the filled prompt (scheduled/prompts/session-{a,b,c,d}.md), the session's allow
 //            rules and its deny rules, NUL-separated: model \0 prompt \0 <n allow> \0 allow… \0 deny…; C's prompt
 //            lists the ready cases of the pre-session due.json (--due; the same list finish-file files, Checkpoint F O2);
-//            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5)
+//            session D's names its one case (--case, one of schedule due's fixReady, SPEC-actions F5); its frame
+//            takes the fix rules shared with the interactive `run.sh fix` (fix/promptIo.mjs)
 //   log      one schedule-log.jsonl line (slot = the latest weekday slot at or before startedAt; the run
 //            the session worked on and the state it left it at, read from the profile's runs; trigger),
 //            validated before it is appended; a not-due skip (and a repeated disabled skip of a logged
@@ -30,6 +31,8 @@ import { readyBlock } from '../file/readyPrompt.mjs'
 import { readDueFileReady } from './dueFile.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
 import { fixSessionVars } from '../fix/readyPrompt.mjs'
+import { readScheduledFixTemplate } from '../fix/promptIo.mjs'
+import { handPromptVars } from '../fix/handEvidenceIo.mjs'
 import { readCaseFile } from './knownCase.mjs'
 import { CHAIN_VERBS } from './scheduledChain.mjs'
 import { profileRunFacts } from './scheduleDue.mjs'
@@ -61,7 +64,9 @@ const nul = (values) => values.map((v) => `${v}\0`).join('')
 const fixVars = async (d, a, profile, dataRoot) => {
   const entry = (await fixReadyFor({ dataRoot, profile, now: d.now() })).find((e) => e.caseId === a.case)
   const found = entry ? await readCaseFile(dataRoot, entry.caseId) : null
-  return found?.ok ? fixSessionVars({ entry, profileId: profile.id, dataRoot, build: found.kase.build?.number }) : null
+  if (!found?.ok) return null
+  const vars = fixSessionVars({ entry, profileId: profile.id, dataRoot, build: found.kase.build?.number })
+  return { ...vars, ...(await handPromptVars(dataRoot, entry.caseId, vars.RUN_DIR)) }
 }
 
 const sessionVars = async (d, a, profile, dataRoot) => {
@@ -75,13 +80,13 @@ const sessionVars = async (d, a, profile, dataRoot) => {
 const session = async (d, a, dataRoot) => {
   const loaded = await loadProfile(a.profile, d.profilesDir)
   if (!loaded.ok) return fail(d, loaded.errors)
-  const template = await readFile(join(d.promptsDir, `session-${a.session.toLowerCase()}.md`), 'utf8')
+  const template = a.session === 'D' ? await readScheduledFixTemplate(d.promptsDir) : await readFile(join(d.promptsDir, `session-${a.session.toLowerCase()}.md`), 'utf8')
   const own = await sessionVars(d, a, loaded.profile, dataRoot)
   if (own === null) return fail(d, [`${a.case} is not in fixReady (not approved, not approved-draft, or past the cap)`])
   if (own.refused) return fail(d, [own.refused])
   const vars = { PROFILE: a.profile, DATA_ROOT: dataRoot, ...own }
   const prompt = renderPrompt(template, vars)
-  const allow = sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR })
+  const allow = [...sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR }), ...(own.handReads ?? [])]
   d.write(nul([loaded.profile.schedule.model, prompt, String(allow.length), ...allow, ...sessionDenyRules(a.session, dataRoot)]))
   return 0
 }

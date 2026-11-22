@@ -37,7 +37,14 @@ describe('committed profiles', () => {
   // Owner decision 2026-11-20 (SPEC-actions Q1): both profiles file into BCIN as Defect, priority Low, label
   // ai-discovered; no components, no assignee.
   it.each(['afternoon', 'reporteditor'])('%s files into BCIN as a Low Defect labelled ai-discovered (owner decision)', (id) => {
-    expect(load(id).handoff.jira).toEqual({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low' })
+    expect(load(id).handoff.jira).toMatchObject({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low' })
+  })
+
+  // Owner decision 2026-11-21: BCIN Defects require Regression, Release and Build Number (jira-cli custom fields).
+  it.each(['afternoon', 'reporteditor'])('%s sends Regression Yes, Release 26.12 and the case Library build as Build Number', (id) => {
+    const { custom, buildNumber } = load(id).handoff.jira
+    expect(custom).toEqual({ regression: 'Yes', release: '26.12' })
+    expect(buildNumber).toBe('build-number')
   })
 
   it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {
@@ -96,6 +103,18 @@ describe('validateProfile rejects', () => {
     ['an empty Jira project', set(base, 'handoff.jira', { project: '' }), 'reporteditor', 'handoff.jira.project'],
     ['Jira labels not a list', set(base, 'handoff.jira', { labels: 'ai-discovered' }), 'reporteditor', 'handoff.jira.labels'],
     ['Jira components not a list', set(base, 'handoff.jira', { components: 'Grid' }), 'reporteditor', 'handoff.jira.components'],
+    ['Jira custom not an object', set(base, 'handoff.jira', { custom: ['regression=Yes'] }), 'reporteditor', 'handoff.jira.custom'],
+    ['Jira custom a string', set(base, 'handoff.jira', { custom: 'regression=Yes' }), 'reporteditor', 'handoff.jira.custom'],
+    ['a Jira custom value not a string', set(base, 'handoff.jira', { custom: { regression: true } }), 'reporteditor', 'handoff.jira.custom.regression'],
+    ['a Jira custom value nested', set(base, 'handoff.jira', { custom: { regression: { value: 'Yes' } } }), 'reporteditor', 'handoff.jira.custom.regression'],
+    ['an empty Jira custom value', set(base, 'handoff.jira', { custom: { release: ' ' } }), 'reporteditor', 'handoff.jira.custom.release'],
+    ['a Jira custom key with capitals', set(base, 'handoff.jira', { custom: { Regression: 'Yes' } }), 'reporteditor', 'handoff.jira.custom.Regression'],
+    ['a Jira custom key with a space', set(base, 'handoff.jira', { custom: { 'build number': '1' } }), 'reporteditor', 'handoff.jira.custom.build number'],
+    ['a Jira custom key with =', set(base, 'handoff.jira', { custom: { 'a=b': '1' } }), 'reporteditor', 'handoff.jira.custom.a=b'],
+    ['a Jira buildNumber with capitals', set(base, 'handoff.jira', { buildNumber: 'Build Number' }), 'reporteditor', 'handoff.jira.buildNumber'],
+    ['an empty Jira buildNumber', set(base, 'handoff.jira', { buildNumber: '' }), 'reporteditor', 'handoff.jira.buildNumber'],
+    ['a Jira buildNumber not a string', set(base, 'handoff.jira', { buildNumber: 44 }), 'reporteditor', 'handoff.jira.buildNumber'],
+    ['a Jira buildNumber also fixed in custom', set(base, 'handoff.jira', { custom: { 'build-number': '1' }, buildNumber: 'build-number' }), 'reporteditor', 'handoff.jira.buildNumber'],
     ['a bad schedule time', set(base, 'schedule.at', '25:00'), 'reporteditor', 'schedule.at'],
     ['empty schedule days', set(base, 'schedule.days', []), 'reporteditor', 'schedule.days'],
     ['a repeated schedule day', set(base, 'schedule.days', ['mon', 'mon']), 'reporteditor', 'schedule.days'],
@@ -131,6 +150,13 @@ describe('validateProfile rejects', () => {
 
   it('optional schedule days in week order are accepted', () => {
     expect(validateProfile(set(base, 'schedule.days', ['tue', 'thu']), 'reporteditor')).toEqual({ ok: true, errors: [] })
+  })
+
+  it('Jira custom fields and a build number field of the jira-cli name shape are accepted; both optional', () => {
+    const jira = { project: 'BCIN', issueType: 'Defect', custom: { regression: 'Yes', 'story-points': '3', release: '26.12' }, buildNumber: 'build-number' }
+    expect(validateProfile(set(base, 'handoff.jira', jira), 'reporteditor')).toEqual({ ok: true, errors: [] })
+    expect(validateProfile(set(base, 'handoff.jira', { project: 'BCIN', issueType: 'Defect', custom: {} }), 'reporteditor')).toEqual({ ok: true, errors: [] })
+    expect(validateProfile(set(base, 'handoff.jira', { project: 'BCIN', issueType: 'Defect' }), 'reporteditor')).toEqual({ ok: true, errors: [] })
   })
 
   it('a non-object', () => {

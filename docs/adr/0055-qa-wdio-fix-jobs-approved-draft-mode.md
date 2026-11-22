@@ -3,7 +3,8 @@
 ## Status
 
 Accepted — 2026-11-20 (owner decisions 2026-11-20, `docs/2026-11-18-automation-review/SPEC-actions.md` Q3–Q5;
-built with SPEC-actions "F5").
+built with SPEC-actions "F5"). Amended 2026-11-21 (owner): fixes run from any session through `run.sh fix` /
+`fix-resume`; session D is one trigger, not the only one (see "Amendment" at the end).
 
 ## Context
 
@@ -105,6 +106,15 @@ draft PR with such a change is what the owner ruled out. The limit has to be enf
     failed: Operation not permitted"); the outer sandbox replaces it. The flag (and `--proxy-server`) reach Chrome
     through a chromedriver shim in front of WDIO's seeded chromedriver cache and a Chrome wrapper in the temporary HOME,
     because the WDIO config, which a fix may not change, sets Chrome's arguments.
+  - the chromedriver (amended 2026-11-21, live 403): WDIO's launcher looks for a chromedriver of the system Chrome's
+    build in its cache (`os.tmpdir()`, the run's TMPDIR) and downloads it from Chrome for Testing when missing, which
+    the egress proxy refuses. Before the first run, outside the sandbox, the local-run process provisions it into a
+    shared versioned cache (`<dataRoot>/output/qa-wdio-fix-jobs/browser-cache`): an exact-build driver already on the
+    machine (shared, WDIO's or Selenium's cache), else the Chrome for Testing download, else the WDIO chromedriver
+    service's own driver (`node_modules/chromedriver`, the driver the session actually uses; the launcher only checks
+    the file exists). The driver is copied into each run's TMPDIR in WDIO's layout, so the sandbox needs no new read
+    rule and cannot touch the shared cache; `local_runs.json` records `browser` (Chrome build, driver source / build /
+    path, the fallback's reason).
   **Not isolated:** reads outside the home folder (system files, `/Applications`, `/private/tmp` of other processes,
   the rest of the per-user temp dir) stay allowed by the default; the Library host itself is reachable (it is the system
   under test; the run's account is a test account); a hostile spec could still try to abuse the Library host or keep
@@ -181,3 +191,42 @@ data root): the real `worktree` verb (fresh worktree, 75 s) and the real `local-
 (`👉✅ [TC82384]`, WDIO 3:20 / 3:23 / 3:20, 681 s in all, integrity checked before and after each run, 35 local ports
 denied, only the Library host admitted by the proxy). The probes inside the same sandbox, with harmless targets only
 (a non-existent app, a non-existent file), were all denied as listed above; worktree and branch removed afterwards.
+
+## Amendment (owner, 2026-11-21): fixes run from any session, not only session D
+
+Owner decision (verbatim, 2026-11-21): "fold in the handoff -> this session should be able to fix scripts, it should
+never ever be confined to scheduled.sh and it can be done anywhere any time."
+
+**Decision.** An approved fix runs from any agent session, at any time, through two automation-review verbs; scheduled
+session D is one trigger of the same steps, never the only one.
+
+- `run.sh fix --run <dir> --case <id>`: the same gate as `fix-record --check` (fix state approved in an
+  `approved-draft` profile; else exit 1, nothing written), the same `prepareFix` as before session D (`worktree --mode
+  approved-draft --case`, the public case view), then `handoff/fix/<slug>/manifest.json`: one `automation-review-fix`
+  request whose task is the fix prompt and whose output is `work/fix_plan.json`, and the start stamp
+  `fix-session.json`. It prints `SPAWN_MANIFEST:` / `RESUME:` and stops; the orchestrator dispatches (no code path
+  starts an agent CLI).
+- `run.sh fix-resume --run <dir> --case <id> [--finalize]`: the same `finishFix` as after session D (`validate` →
+  `candidate` → `local-run` → `publish`, then `fix-record`), the re-render and the publish copy. No plan written since
+  the start is `OUTPUTS_MISSING`; `--finalize` records failed ("no fix output").
+- One prompt source: `skills/automation-review/prompts/fix-rules.md`, framed by `scheduled/prompts/session-d.md` and
+  `prompts/fix-interactive.md`. The rules are unchanged: locator and interaction-step changes only, assertion and
+  scan-flagged changes as proposals, only the worktree's specs and page objects and the fix folder's files, no secrets,
+  no git / gh / npm; the agent writes, the CLI acts.
+- The agent `automation-review-fix` (`.claude/agents`, mirrored `.github/agents`, Codex role
+  `.codex/agents/automation-review-fix.toml`, effort high, no model) has Read, Write, Edit, Glob and Grep, and no Bash.
+
+**Consequences.**
+
+- Everything this ADR holds in code still holds: the approval gate, the derived paths, `validate` / `candidate` /
+  `publish` refusing assertion and out-of-scope changes, the sandboxed local run, a draft PR only, never merged or
+  marked ready, `fix-record` checking the PR is a draft of the case's branch.
+- What the interactive path does not carry from session D: the per-session `--allowedTools` Edit rules and the deny
+  rules in code (`.env`, `hand/secrets`, `cases/`, `node_modules`, `.git`, package files). The subagent's file access is
+  the dispatching session's permission settings plus the prompt's rules; a write outside the worktree is not refused by
+  code, though `candidate` still refuses any change outside the selected specs and page objects from reaching a commit.
+- No lock is held across the dispatch: the owner can run `fix` while a scheduled fire's session D works on the same
+  case (`fixReady` still lists it until a result exists); the later `worktree` replaces the earlier one. Not handled.
+- The chain takes up to about 75 minutes (three local runs); `fix-resume` must run where a long command is allowed (in
+  the background of a time-limited tool call).
+- `maxPerRun` caps session D per fire only; the interactive verb fixes the one case it is given.

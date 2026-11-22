@@ -126,10 +126,26 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 ## F4: session C, approve then file
 
 - **Ready** = `ticket.state = approved` with `handoff.jira` configured, across this profile's runs of the last 30 days.
-- **Jira fields (Q1):** per profile `handoff.jira { project, issueType, components, priority, assignee, labels }`, confirmed by
+- **Jira fields (Q1):** per profile `handoff.jira { project, issueType, components, priority, assignee, labels, custom, buildNumber }`, confirmed by
   the owner with each project's owner. `labels` always contains `ai-discovered` (the validator adds it if missing and refuses
   a profile that removes it). Until `project` and `issueType` are set, nothing is filed: the case stays `approved` with
   `reason: 'handoff.jira not configured'`. No field is guessed.
+- **Required custom fields (owner decision 2026-11-21):** BCIN Defects require Regression (`customfield_10040`), Release
+  (`customfield_10422`) and Build Number (`customfield_10044`). `handoff.jira.custom` maps a jira-cli custom field name
+  (the operator's jira-cli config name lower-cased and hyphenated, `/^[a-z0-9][a-z0-9-]*$/`) to a fixed non-empty string;
+  `handoff.jira.buildNumber` names the custom field that receives the case's Library build
+  (`server.libraryVersion`, a dotted number). Both profiles: `custom { regression: "Yes", release: "26.12" }`,
+  `buildNumber: "build-number"`. jira-cli 1.7's `issue create --custom` cannot send Release (a version field must be
+  `{ "name": … }`; it serializes only string, option, number, project and array fields), so `run.sh file` creates
+  through REST (`skills/jira-cli/scripts/create-jira.sh`, `POST /rest/api/3/issue`, same jira-env credentials as
+  `attach-jira.sh`). Each custom name is mapped to its field id and datatype through the operator's jira-cli config
+  (`issue.fields.custom` name / key / `schema.datatype` of `JIRA_CONFIG_FILE`, else `~/.config/.jira/.config.yml`)
+  and serialized per datatype: option `{ value }`, version `{ name }`, string, number. An unknown name, another
+  datatype or an unreadable config refuses before any Jira call (`FILE_FAILED`, the reason names the field). A
+  configured `buildNumber` with an unresolved Library build refuses the same way (the result names
+  `server.libraryVersion`; no pending marker). A refused create's reason is Jira's error body as `id: message`
+  entries (`jira issue create failed: customfield_10422: …`, at most 300 characters); other jira-cli failures keep the
+  detail after its `Error:` line.
 - **Trigger:** `scheduled.sh` runs session C on any hourly fire when `schedule due` reports ready cases (new field
   `fileReady`), after A and B when those run, even when no review is due. Timeout 30 min.
 - **Who writes what:** the session's agent writes the ticket text (repo rule: agents write documents) from the jira packet,
@@ -141,8 +157,9 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
      project); found → **links and adds one comment (Q2)** with the new evidence (`comment`, run date, REPRO.md summary,
      screenshots) through the jira-cli comment wrapper, records `linked-existing` with `commented: true`; no other change to
      that ticket; a case already commented on for this run is not commented on again;
-  3. otherwise creates the ticket through the jira-cli wrappers with the profile's `handoff.jira` fields, attaches the
-     screenshots, and records `filed`;
+  3. otherwise creates the ticket through the jira-cli skill's REST create wrapper (`create-jira.sh`) with the
+     profile's `handoff.jira` fields (a configured assignee resolved to its account id by `resolve-jira-user.sh`),
+     attaches the screenshots, and records `filed`;
   4. appends `jira-linked`, writes the result file, re-renders.
 - **Tools of session C:** `Read`, `Edit(<run>/handoff/jira/**)`, `Bash(run.sh file *)`, `Bash(run.sh status *)`. The agent never
   calls jira-cli itself.
@@ -173,8 +190,9 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - **Search.** JQL `project = "<project>" AND statusCategory != Done AND (summary ~ "\"<tc>\"" OR description ~ "\"<tc>\"")`
   through `search-jira.sh --project <project>`; jira-cli's "No result found" (exit 1) is a miss. Several hits: the oldest
   (lowest number) is the one linked.
-- **Bodies.** jira-cli takes markdown for `issue create` (`-T <file>`) and `issue comment add --template <file>` and
-  converts it itself, so `build-adf.sh` is not used. The description is the ticket's sections plus an evidence section
+- **Bodies.** jira-cli takes markdown for `issue comment add --template <file>` and converts it itself. The REST
+  create takes ADF: the description markdown goes through `lib/jira/adf.mjs` (the converter of `build-adf.sh`; an
+  underscore inside a word, as in run-folder paths, stays text). The description is the ticket's sections plus an evidence section
   that names the TC id (a later search finds the filed ticket) and the run-folder evidence paths; the comment is the
   agent's `comment`, the run date (the review date), the REPRO.md line (its `Actual` line, else its first line) and the
   screenshot names. Screenshots go to the issue (jira-cli has no attachment command: `skills/jira-cli/scripts/attach-jira.sh`,
@@ -212,6 +230,12 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
     draft (`gh pr view --json isDraft`), appends `fix-opened`, writes the result file and re-renders.
 - **Never:** fix a case without its `Approval { for: 'fix' }`; merge, mark ready for review, or push to a protected branch;
   implement a proposal; fix ENV, held or unresolved cases.
+
+**Amended 2026-11-21: fixes run from any session via `fix` / `fix-resume`.** Owner decision (verbatim): "fold in the
+handoff -> this session should be able to fix scripts, it should never ever be confined to scheduled.sh and it can be
+done anywhere any time." Session D stays one trigger of the same steps, never the only one; the limits below
+(approved cases only, the agent writes and the CLI acts, locator and interaction-step changes only, a draft PR only)
+hold for both. See "Amended 2026-11-21" at the end of F5 and ADR 0055 "Amendment (owner, 2026-11-21)".
 
 ### Amended after the F4 / F5 security audit and code review (2026-11-20)
 
@@ -349,6 +373,30 @@ These override the F4 / F5 text above and the first bullets of "Clarified in F5"
   which lets the next attempt go. Chosen over reading the ticket's comments for a run marker: no new Jira read, and a
   person decides the one ambiguous case. The marker is per run folder: an attempt from another run carrying the same TC
   does not see it (open).
+
+### Amended 2026-11-21: fixes run from any session via `fix` / `fix-resume`
+
+Owner decision (verbatim, 2026-11-21): "fold in the handoff -> this session should be able to fix scripts, it should
+never ever be confined to scheduled.sh and it can be done anywhere any time." This overrides "Trigger" above and every
+line that makes session D the only way to fix: the interactive session runs the same steps through two run.sh verbs.
+
+- **`run.sh fix --run <dir> --case <id>`**: the `fix-record --check` gate (fix state approved in an `approved-draft`
+  profile; else exit 1, nothing written), then `prepareFix` (the `worktree` verb and `work/case.public.json`, as before
+  session D; a failed worktree is recorded failed), then `handoff/fix/<slug>/manifest.json` with one
+  `automation-review-fix` request (task: the fix prompt; output: `work/fix_plan.json`) and the start stamp
+  `handoff/fix/<slug>/fix-session.json`. It prints `SPAWN_MANIFEST:` and `RESUME:` and stops: orchestrator dispatch.
+- **One prompt source.** The rules live in `skills/automation-review/prompts/fix-rules.md`; session D's
+  `scheduled/prompts/session-d.md` and the interactive `prompts/fix-interactive.md` are frames around them (result line
+  `SCHEDULED-RESULT` / `FIX-RESULT`). The agent (`automation-review-fix`: Read, Write, Edit, Glob, Grep; no Bash) writes;
+  the CLI acts.
+- **`run.sh fix-resume --run <dir> --case <id> [--finalize]`**: a plan written since the start runs `finishFix` (validate →
+  candidate → local-run → publish, then `fix-record`, as after session D), re-renders and refreshes the publish copy;
+  no plan is exit 1 `OUTPUTS_MISSING`; `--finalize` records failed ("session ended without a result (no fix output)");
+  an ending already recorded since the start is reported again.
+- **Unchanged:** the approval, the code-held limits of qa-wdio-fix-jobs `--mode approved-draft`, draft PRs only (never
+  merged or marked ready), the result file and `fix-opened`. `maxPerRun` caps session D per fire; the interactive verb
+  fixes one named case. Open: the interactive verb holds no lock across the dispatch, so a scheduled session D on the
+  same case at the same time is not excluded.
 
 ## Scheduler changes (SPEC-scheduler "F2" names them)
 

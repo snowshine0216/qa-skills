@@ -1,29 +1,24 @@
 // The one place `run.sh file` reaches Jira (SPEC-actions F4), always through the jira-cli wrappers
-// ("Always reuse existing skill"): search-jira.sh (search), jira-run.sh issue create / issue comment add,
-// and attach-jira.sh (jira-cli has no attachment command). Credentials stay inside those wrappers (their
-// jira-env loader); nothing here reads or prints the token. Only these four verbs exist: an existing
-// ticket is never edited, moved or reassigned. Every call: bash <script> <args> without a shell, a time
-// limit, and { ok, … } | { ok: false, reason } back (the reason is the tool's own first error line).
-// createArgs / searchKeys / createdKey are pure (exported for tests).
+// ("Always reuse existing skill"): search-jira.sh (search), create-jira.sh (the REST create: jira-cli 1.7 cannot send
+// a version-typed custom field such as BCIN's Release), jira-run.sh issue comment add, attach-jira.sh (jira-cli has no
+// attachment command) and resolve-jira-user.sh (a configured assignee's account id). customFields() reads the
+// operator's jira-cli config (file/jiraConfig.mjs). Credentials stay inside those wrappers (their jira-env loader);
+// nothing here reads or prints the token. Only these verbs exist: an existing ticket is never edited, moved or
+// reassigned. Every call: bash <script> <args> without a shell, a time limit, stdin closed, and { ok, … } back or
+// { ok: false, reason }: for the create, Jira's error body as `id: message` entries when the wrapper printed one
+// (restErrorText); else the tool's own first error line (a line ending in ':', like jira-cli's "Error:", is joined
+// with the detail lines after it). Capped at 300 characters, the token redacted if it ever appears.
+// searchKeys / createdKey / reasonOf / restErrorText are pure (exported for tests).
 import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readCustomFieldConfig } from './jiraConfig.mjs'
 
 export const JIRA_SCRIPTS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..', 'jira-cli', 'scripts')
 const TIMEOUT_MS = 120_000
 const KEY_LINE = /^[A-Z][A-Z0-9_]+-\d+$/
 const NO_RESULT = /No result found/i
 const REASON_MAX = 300
-
-const flagPairs = (flag, values) => values.flatMap((v) => [flag, v])
-const optional = (flag, value) => (value ? [flag, value] : [])
-
-/** jira-cli flags for a new issue with the profile's handoff.jira fields (labels already hold ai-discovered). */
-export const createArgs = ({ fields, summary, bodyFile }) => [
-  'issue', 'create', '-p', fields.project, '-t', fields.issueType, '-s', summary, '-T', bodyFile, '--no-input', '--raw',
-  ...optional('-y', fields.priority), ...optional('-a', fields.assignee),
-  ...flagPairs('-l', fields.labels), ...flagPairs('-C', fields.components),
-]
 
 export const searchKeys = (stdout) => stdout.split('\n').map((l) => l.trim()).filter((l) => KEY_LINE.test(l))
 
@@ -41,41 +36,86 @@ const rawKey = (stdout) => {
 export const createdKey = (stdout, project) =>
   rawKey(stdout.trim()) ?? new RegExp(`\\b${escape(project)}-\\d+\\b`).exec(stdout)?.[0] ?? null
 
-const firstLine = (text) => text.split('\n').map((l) => l.trim()).find((l) => l !== '') ?? ''
+const nonEmptyLines = (text) => text.split('\n').map((l) => l.trim()).filter((l) => l !== '')
 
-const reasonOf = (r) => {
-  const line = firstLine(r.stderr) || firstLine(r.stdout) || `exit ${r.code}`
-  return line.slice(0, REASON_MAX)
+// The first line, or a "label:" first line with the detail lines after it (jira-cli prints "Error:" then the details).
+const leadText = (text) => {
+  const [first = '', ...rest] = nonEmptyLines(text)
+  return first.endsWith(':') && rest.length > 0 ? [first, ...rest].join(' ') : first
+}
+
+const redact = (text, secrets) => secrets.filter((s) => s).reduce((t, s) => t.replaceAll(s, '[redacted]'), text)
+
+export const reasonOf = (r, secrets = []) => {
+  const text = leadText(r.stderr) || leadText(r.stdout) || `exit ${r.code}`
+  return redact(text, secrets).slice(0, REASON_MAX)
+}
+
+const parsedObject = (text) => {
+  try {
+    const value = JSON.parse(text)
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+/** Jira's error body ({ errorMessages: [], errors: { id: message } }) as "message; id: message", or null. */
+export const restErrorText = (body, secrets = []) => {
+  const value = parsedObject(body.trim())
+  if (!value) return null
+  const messages = Array.isArray(value.errorMessages) ? value.errorMessages.map(String) : []
+  const errors = value.errors && typeof value.errors === 'object' ? Object.entries(value.errors).map(([id, m]) => `${id}: ${m}`) : []
+  const entries = [...messages, ...errors].filter((e) => e.trim() !== '')
+  return entries.length > 0 ? redact(entries.join('; '), secrets).slice(0, REASON_MAX) : null
+}
+
+const accountIds = (stdout) => {
+  try {
+    const list = JSON.parse(stdout)
+    return Array.isArray(list) ? list.map((u) => u?.id).filter((id) => typeof id === 'string' && id !== '') : null
+  } catch {
+    return null
+  }
 }
 
 const runBash = (env) => (script, args) => new Promise((resolve) => {
-  execFile('bash', [join(JIRA_SCRIPTS, script), ...args], { env, timeout: TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
+  const child = execFile('bash', [join(JIRA_SCRIPTS, script), ...args], { env, timeout: TIMEOUT_MS, maxBuffer: 4 * 1024 * 1024 }, (error, stdout, stderr) => {
     resolve({ code: error ? (typeof error.code === 'number' ? error.code : 1) : 0, stdout: String(stdout), stderr: String(stderr) })
   })
+  child.stdin?.end()
 })
-
-const failed = (r, what) => ({ ok: false, reason: `${what}: ${reasonOf(r)}` })
 
 /** @param {{ env: object, run?: (script, args) => Promise<{ code, stdout, stderr }> }} deps */
-export const createJiraIo = ({ env, run = runBash(env) }) => Object.freeze({
-  search: async ({ project, jql }) => {
-    const r = await run('search-jira.sh', ['--jql', jql, '--project', project, '--plain', '--no-headers', '--columns', 'key', '--paginate', '0:50'])
-    if (r.code === 0) return { ok: true, keys: searchKeys(r.stdout) }
-    return NO_RESULT.test(`${r.stderr}\n${r.stdout}`) ? { ok: true, keys: [] } : failed(r, 'jira search failed')
-  },
-  create: async ({ fields, summary, bodyFile }) => {
-    const r = await run('jira-run.sh', createArgs({ fields, summary, bodyFile }))
-    if (r.code !== 0) return failed(r, 'jira issue create failed')
-    const key = createdKey(r.stdout, fields.project)
-    return key ? { ok: true, key } : { ok: false, reason: 'jira issue create printed no issue key' }
-  },
-  comment: async ({ key, bodyFile }) => {
-    const r = await run('jira-run.sh', ['issue', 'comment', 'add', key, '--template', bodyFile, '--no-input'])
-    return r.code === 0 ? { ok: true } : failed(r, 'jira comment failed')
-  },
-  attach: async ({ key, files }) => {
-    if (files.length === 0) return { ok: true, attached: [] }
-    const r = await run('attach-jira.sh', [key, ...files])
-    return r.code === 0 ? { ok: true, attached: files.map((f) => basename(f)) } : failed(r, 'jira attachment failed')
-  },
-})
+export const createJiraIo = ({ env, run = runBash(env) }) => {
+  const secrets = [env.JIRA_API_TOKEN]
+  const failed = (r, what, detail = reasonOf(r, secrets)) => ({ ok: false, reason: `${what}: ${detail}` })
+  return Object.freeze({
+    search: async ({ project, jql }) => {
+      const r = await run('search-jira.sh', ['--jql', jql, '--project', project, '--plain', '--no-headers', '--columns', 'key', '--paginate', '0:50'])
+      if (r.code === 0) return { ok: true, keys: searchKeys(r.stdout) }
+      return NO_RESULT.test(`${r.stderr}\n${r.stdout}`) ? { ok: true, keys: [] } : failed(r, 'jira search failed')
+    },
+    create: async ({ payloadFile, project }) => {
+      const r = await run('create-jira.sh', [payloadFile])
+      if (r.code !== 0) return failed(r, 'jira issue create failed', restErrorText(r.stdout, secrets) ?? reasonOf(r, secrets))
+      const key = createdKey(r.stdout, project)
+      return key ? { ok: true, key } : { ok: false, reason: 'jira issue create printed no issue key' }
+    },
+    comment: async ({ key, bodyFile }) => {
+      const r = await run('jira-run.sh', ['issue', 'comment', 'add', key, '--template', bodyFile, '--no-input'])
+      return r.code === 0 ? { ok: true } : failed(r, 'jira comment failed')
+    },
+    attach: async ({ key, files }) => {
+      if (files.length === 0) return { ok: true, attached: [] }
+      const r = await run('attach-jira.sh', [key, ...files])
+      return r.code === 0 ? { ok: true, attached: files.map((f) => basename(f)) } : failed(r, 'jira attachment failed')
+    },
+    users: async (query) => {
+      const r = await run('resolve-jira-user.sh', [query])
+      const ids = r.code === 0 ? accountIds(r.stdout) : null
+      return ids ? { ok: true, ids } : failed(r, 'jira user lookup failed')
+    },
+    customFields: () => readCustomFieldConfig(env),
+  })
+}

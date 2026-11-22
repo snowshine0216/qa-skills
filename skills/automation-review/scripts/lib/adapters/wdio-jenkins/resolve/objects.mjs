@@ -1,13 +1,14 @@
-// Project and object of a TC: the first open/edit/create helper call in its it block
-// (arguments followed to constants), else the first constant shaped { id, name, project }
-// it references. Names come from the constant beside the GUID, or a project table. Pure.
+// Project and object of a TC: the first open/edit/create helper call in its it block (directly or
+// through a local function it calls: helperCall.mjs), else the first one in its before hooks
+// (innermost describe first; the open records the hook), arguments followed to constants; else the
+// first constant shaped { id, name, project } it references (a candidate only). Names come from
+// the constant beside the GUID, or a project table. Pure.
 import { GUID_PATTERN, resolved, unresolved } from '../../../../../../../lib/qa-review/index.mjs'
 import { collect, firstMapped, propName } from './ast.mjs'
 import { evaluate, exprText, memberValue, sourceOf } from './evaluate.mjs'
-import { learnUrlShape } from './openUrl.mjs'
+import { helperCall } from './helperCall.mjs'
 import { projectNameByGuid } from './projects.mjs'
 
-const URL_NAME = /ByUrl$|ById$|^openUrl$/
 const OBJECT_KEYS = ['dossierId', 'documentId', 'objectId', 'reportId']
 const MAX_REFERENCES = 400
 
@@ -57,8 +58,7 @@ const defaultProject = (program, shape) =>
 
 // A custom app (`openCustomAppById({ id })`, SPEC-hand-check F1 shape (a)): the app id is the object;
 // the app/config URL names no project.
-const fromConfigCall = (ctx, call, shape, open) => {
-  const { program, scope } = ctx
+const fromConfigCall = ({ program }, { call, shape, scope }, open) => {
   const { keyed, index } = shape.idParam
   const arg = keyed ? call.arguments[0] : call.arguments[index]
   if (!arg) return { ...all(`need the id argument of ${open.method}`), open }
@@ -68,11 +68,17 @@ const fromConfigCall = (ctx, call, shape, open) => {
   return { project: { name: project, guid: project }, object: { guid, name: unresolved(guid.value ? `custom app ${given.expr}: the script names no object name` : guid.unresolved) }, open }
 }
 
-const fromCall = (ctx, call, shape) => {
-  const { program, scope } = ctx
-  const method = propName(call.callee)
-  const open = { method, line: call.loc.start.line, shape, call }
-  if (shape.kind === 'config') return fromConfigCall(ctx, call, shape, open)
+// `open` records where the call is: `via` the local function the site called, `hook` the before hook.
+const openOf = ({ call, shape, via, hook }) => ({
+  method: propName(call.callee), line: call.loc.start.line, shape, call, ...(via ? { via } : {}), ...(hook ? { hook } : {}),
+})
+
+const fromCall = (ctx, helper) => {
+  const { program } = ctx
+  const { call, shape, scope } = helper
+  const open = openOf(helper)
+  const { method } = open
+  if (shape.kind === 'config') return fromConfigCall(ctx, helper, open)
   const [arg0, arg1] = call.arguments
   if (shape.kind === 'create') {
     const given = arg0 ? argProp(program, scope, arg0, ['projectId']) : { val: { missing: true } }
@@ -93,14 +99,13 @@ const fromCall = (ctx, call, shape) => {
   return { ...pair(program, p.val, p.expr, o.val, o.expr), open }
 }
 
-const helperCall = (ctx) => {
-  const calls = collect(ctx.it.body, (n) => n.type === 'CallExpression' && propName(n.callee) !== null)
-  const shapeOf = (name) => learnUrlShape(ctx.program, name) ?? (URL_NAME.test(name) ? { kind: 'unknown', method: name } : null)
-  return firstMapped(calls, (call) => {
-    const shape = shapeOf(propName(call.callee))
-    return shape ? { call, shape } : null
+// The it block's open helper call, else the first in its before hooks (`hook`: its line and body).
+const openHelper = (ctx) =>
+  helperCall(ctx.program, { body: ctx.it.body, scope: ctx.scope }) ??
+  firstMapped(ctx.hooks, (h) => {
+    const found = helperCall(ctx.program, h)
+    return found ? { ...found, hook: { line: h.body.loc.start.line, body: h.body } } : null
   })
-}
 
 const isReference = (n, anc) => {
   const parent = anc.at(-1)
@@ -160,11 +165,11 @@ const fromReference = (ctx) => {
   return { object: { guid: objectReason, name: objectReason }, project: { guid: projectReason, name: projectReason } }
 }
 
-/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call } | null }} */
+/** @returns {{ project: { name, guid }, object: { name, guid }, open: { method, line, shape, call, via?, hook? } | null }} */
 export const resolveObjects = (ctx) => {
   if (ctx.reason) return all(ctx.reason)
-  const helper = helperCall(ctx)
-  if (helper) return fromCall(ctx, helper.call, helper.shape)
+  const helper = openHelper(ctx)
+  if (helper) return fromCall(ctx, helper)
   const ref = fromReference(ctx)
   if (ref) return { ...ref, open: null }
   return all(`need an open/edit helper call or a constant shaped { id, name, project } in the it block for [${ctx.tcId}]`)

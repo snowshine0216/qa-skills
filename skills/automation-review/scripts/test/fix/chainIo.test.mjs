@@ -2,54 +2,35 @@
 // approved-draft verbs for the case (a fake run.sh through the AUTOMATION_REVIEW_TEST_FIX_RUN_SH seam, honoured under
 // AUTOMATION_REVIEW_TEST_SEAMS=1 only) and the recorded ending through the real fix-record (a fake gh on PATH).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fixDirOf } from '../../../../../lib/qa-review/fixLayout.mjs'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { finishFix, prepareFix, settleFix } from '../../lib/fix/chainIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
+import { fakeFixRunSh, fixVerbs } from './fakeFixRunSh.mjs'
 import { fakeGh } from './fakeGh.mjs'
 import { plantFixable, runFolder } from './readyFixture.mjs'
-
-const FAKE_RUN_SH = `#!/bin/bash
-verb="$1"
-echo "$verb|$AUTOMATION_REVIEW_SESSION_CASE|$*" >> "$FAKE_DIR/verbs.log"
-var="FAKE_$(echo "$verb" | tr 'a-z-' 'A-Z_')"
-mode="\${!var:-ok}"
-case "$verb:$mode" in
-  worktree:ok) echo '{"ok":true,"status":"ready"}' ;;
-  worktree:fail) echo '{"ok":false,"status":"refused","reason":"git failed: no origin"}'; exit 3 ;;
-  validate:ok) echo '{"ok":true}' ;;
-  candidate:ok) echo '{"ok":true,"status":"candidate"}' ;;
-  candidate:proposal) echo '{"ok":false,"status":"proposal-only","reason":"the safety scan flagged retry_added"}'; exit 3 ;;
-  local-run:ok) echo '{"ok":true,"status":"green"}' ;;
-  publish:ok) echo '{"ok":true,"status":"draft-pr","pr":"https://github.com/mstr-kiai/web-dossier/pull/77","ciBuild":"https://ci.example/job/LibraryHome/9/"}' ;;
-  publish:garbage) echo 'Usage: nope' >&2; exit 1 ;;
-esac
-`
 
 let root
 let ctx
 let caseId
 const NOW = new Date('2026-11-20T06:00:00Z')
 const since = '2026-11-20T05:00:00Z'
-const verbs = () => (existsSync(join(root, 'fake', 'verbs.log')) ? readFileSync(join(root, 'fake', 'verbs.log'), 'utf8').trim().split('\n').map((l) => l.split('|').slice(0, 2)) : [])
+const verbs = () => fixVerbs(join(root, 'fake'))
 const result = () => JSON.parse(readFileSync(join(runFolder(root, 'afternoon', '2026-11-18'), 'handoff', 'fix', `${slug(caseId)}.result.json`), 'utf8'))
 const withEnv = (extra) => ({ ...ctx, env: { ...ctx.env, ...extra }, deps: { ...ctx.deps, env: { ...ctx.env, ...extra } } })
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-fix-chain-')))
   caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
-  mkdirSync(join(root, 'fake'), { recursive: true })
-  writeFileSync(join(root, 'fake', 'run.sh'), FAKE_RUN_SH)
-  chmodSync(join(root, 'fake', 'run.sh'), 0o755)
   const plan = join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId), 'work', 'fix_plan.json')
   mkdirSync(join(plan, '..'), { recursive: true })
   writeFileSync(plan, JSON.stringify({ authorization: { spec_paths: ['tests/wdio/specs/library/home.spec.js'] }, proposals: [] }))
   const env = {
     ...fakeGh(join(root, 'fake'), { FAKE_GH_HEAD: 'areview/afternoon/LibraryHome-TC76714' }),
-    QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_TEST_SEAMS: '1', AUTOMATION_REVIEW_TEST_FIX_RUN_SH: join(root, 'fake', 'run.sh'),
+    ...fakeFixRunSh(join(root, 'fake')), QA_SKILLS_MAIN_ROOT: root,
   }
   ctx = { dataRoot: root, env, deps: { env, now: () => NOW, profilesDir: PROFILES_DIR } }
 })
@@ -94,6 +75,19 @@ describe('prepareFix and settleFix', () => {
     expect(await prepareFix(ctx, other)).toMatchObject({ exitCode: 0 })
     const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), other), 'work', 'case.public.json'), 'utf8'))
     expect(view).toMatchObject({ caseId: other, job: 'LibraryHome' })
+  })
+
+  it('the public case view\'s hand is the newest hand result of the TC (verdict, when, notes), not the stale case file\'s', async () => {
+    const later = runFolder(root, 'afternoon', '2026-11-19')
+    const laterCase = caseId.replace('2026-11-18', '2026-11-19')
+    mkdirSync(join(later, 'hand'), { recursive: true })
+    writeFileSync(join(later, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'afternoon:2026-11-19', hand: { results: [
+      { caseId: laterCase, slug: slug(laterCase), siblings: [{ caseId }], verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', status: 'checked' },
+    ] } }))
+    writeFileSync(join(later, 'hand', `${slug(laterCase)}.json`), JSON.stringify({ kind: 'HandResult', caseId: laterCase, verdict: 'FAIL SCRIPT' }))
+    expect(await prepareFix(ctx, caseId)).toMatchObject({ exitCode: 0 })
+    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId), 'work', 'case.public.json'), 'utf8'))
+    expect(view.hand).toMatchObject({ verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', source: 'hand-check', runId: 'afternoon:2026-11-19' })
   })
 
   it('settleFix records failed only when no result is newer than the session start', async () => {

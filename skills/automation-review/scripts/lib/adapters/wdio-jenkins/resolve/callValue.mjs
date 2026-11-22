@@ -31,7 +31,8 @@ const returnedExpression = (fn) => {
   return tried.length === 1 && tried[0].type === 'ReturnStatement' && head.length === 0 ? { expr: tried[0].argument, locals } : null
 }
 
-const paramBinding = (param, arg, callerScope, fnScope) => {
+/** [name, binding] of a parameter for a call's argument (absent: the default, else `undefined`), or null for a pattern. */
+export const paramBinding = (param, arg, callerScope, fnScope) => {
   if (param.type === 'Identifier') return [param.name, arg ? { node: arg, scope: callerScope } : { undef: true }]
   if (param.type === 'AssignmentPattern' && param.left.type === 'Identifier') {
     return [param.left.name, arg ? { node: arg, scope: callerScope } : { node: param.right, scope: fnScope }]
