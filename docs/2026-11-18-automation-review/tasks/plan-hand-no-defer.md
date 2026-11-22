@@ -8,10 +8,10 @@ Evidence: afternoon:2026-11-21-2 HAND-REPORT. Four open calls were `Deferred (ca
 - `handCheck.maxCases` becomes the **batch size** (the profile key is kept; `batchSize` is accepted as an alias). `selectHandChecks` no longer defers for `cap`: every runnable group is selected and split into ordered batches.
 - `hand` writes `hand/manifest.json` for batch 1. It writes secrets and setup files for every selected check up front, or per batch if that is simpler and keeps H1 pins intact.
 - `hand-resume` records the batch's verdicts, including the existing one-retry round per batch. If batches remain, it writes `hand/manifest-batch-<n>.json`, prints `SPAWN_MANIFEST:` and `RESUME:` again, and the state stays `awaiting-hand`. Once all batches are recorded it finishes as today (`re-rendered`).
-- `hand-resume --finalize` closes the round. Checks of batches never dispatched are listed `Deferred (finalized)`. This is the only remaining deferral besides an unresolved account (BLOCKED, unchanged).
+- `hand-resume --finalize` closes only the current batch: its missing outputs become `INCONCLUSIVE (no output)`, and the next batch is printed. Nothing is deferred. Only an unresolved account leaves a check undone (BLOCKED, unchanged). Changed on 2026-11-22, the same day as the plan.
 - HAND-REPORT, review-summary, and the report show no `cap` deferral.
 - `scheduled/prompts/session-b.md`: keep dispatching each printed manifest until the state is `re-rendered`. A session-B timeout leaves the run `awaiting-hand`, with completed batches persisted.
-- Done when: a run with 10 runnable checks and batch size 6 dispatches 6, then 4, ending `re-rendered` with no deferral. `--finalize` after batch 1 lists 4 `Deferred (finalized)`.
+- Done when: a run with 10 runnable checks and batch size 6 dispatches 6, then 4, ending `re-rendered` with no deferral. `--finalize` after batch 1 still dispatches the remaining 4.
 
 ## Slice 2: runtime REST copies and other custom-app body functions (resolver, setup recipes)
 - New closed recipes:
