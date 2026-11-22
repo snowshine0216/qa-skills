@@ -38,7 +38,15 @@ describe('cache files', () => {
     expect(loadReading(dir, 'claude', SID)).toEqual({ ...stored, warnings: [], activeMs: null, timeSkipReason: 'TIME_NOT_CACHED' })
   })
 
+  it('keeps the partial-report flag of a resumed session (cost-state covers its last process only)', () => {
+    const partial = { reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' }
+    const stored = { ...reading('reported'), tokens: null, models: [], primaryModel: null, records: 1, skipped: 0, costSource: 'reported', warnings: [], activeMs: 1, timeSkipReason: null, ...partial }
+    writeFileSync(cacheFile(dir, 'claude', SID), JSON.stringify(stored))
+    expect(loadReading(dir, 'claude', SID)).toEqual(stored)
+  })
+
   it.each([
+    ['free text as a partial-report time', { reportedPartial: true, reportedFrom: 'my notes', firstUsageAt: '2026-11-21T02:16:00.000Z' }],
     ['another session id', { sessionId: 'other' }],
     ['another runtime', { runtime: 'codex' }],
     ['an unknown status', { status: 'great' }],

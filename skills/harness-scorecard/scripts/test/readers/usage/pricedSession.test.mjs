@@ -25,6 +25,14 @@ describe('pricedReading (pure)', () => {
     expect(pricedReading(noUsage, summary(null))).toMatchObject({ status: 'tokens-only', costUsd: null, costSource: null, costSkipReason: 'UNKNOWN_MODEL_COST', tokens: TOKENS })
   })
 
+  it('a reported total covering only the last process of a resumed session gives way to the priced total, kept as reportedPartialUsd', () => {
+    const partial = { ...noUsage, status: 'reported', costUsd: 7.96, costSource: 'reported', costSkipReason: null, reportedPartial: true, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z' }
+    expect(pricedReading(partial, summary(35.35))).toEqual({
+      ...partial, status: 'priced', costUsd: 35.35, costSource: 'priced', reportedPartialUsd: 7.96, tokens: TOKENS, rateAsOf: '2026-08-26',
+    })
+    expect(pricedReading(partial, summary(null))).toBe(partial)
+  })
+
   it('changes nothing for a reported reading, another skip reason, a missing transcript or no usage lines', () => {
     const reported = { ...noUsage, status: 'reported', costUsd: 2, costSource: 'reported', costSkipReason: null }
     expect(pricedReading(reported, summary(30))).toBe(reported)
@@ -75,5 +83,24 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     expect(out.notes.priced).toBe(1)
     out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
     expect(JSON.stringify(out.rows)).not.toContain('secret')
+  })
+  // 554c3eab (2026-11-21): resumed at 05:20:31, cost-state $7.96, usage lines from 02:16.
+  it('a resumed run-cost session is priced over all its lines, the partial report kept; another skill keeps its numbers and gets the flag', async () => {
+    const costState = (startIso) => JSON.stringify({ type: 'cost-state', totalCostUSD: 7.96, startTime: Date.parse(startIso), totalAPIDuration: 1, totalToolDuration: 1, modelUsage: { 'claude-opus-4-7': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0, costUSD: 7.96 } } })
+    put('defect-verify/BCIN-1/20261121T0216Z-claude/receipts/session-claude-dv.json', { ...stamp('defect-verify', 'dv'), startedAt: '2026-11-21T02:16:00.000Z', endedAt: '2026-11-21T06:00:00.000Z' })
+    put('qa-test-plan/BCIN-2/receipts/session-claude-plan.json', stamp('qa-test-plan', 'plan'))
+    log('dv', [assistant('2026-11-21T02:16:00.000Z'), assistant('2026-11-21T05:30:00.000Z'), costState('2026-11-21T05:20:31.000Z')], [assistant('2026-11-21T03:00:00.000Z')])
+    log('plan', [assistant('2026-11-21T01:10:00.000Z'), costState('2026-11-21T05:20:31.000Z')])
+    const stage = (lifecycle, ts) => JSON.stringify({ kind: 'stage', stage: 'verdict', lifecycle, ts })
+    writeFileSync(join(outputRoot, 'defect-verify/BCIN-1/20261121T0216Z-claude/trace.jsonl'), `${stage('open', '2026-11-21T02:16:00.000Z')}\n${stage('close', '2026-11-21T06:00:00.000Z')}\n`)
+    const out = await read()
+    const byId = Object.fromEntries(out.rows.map((r) => [r.id, r]))
+    expect(byId['session-usage:claude:dv'].facts).toMatchObject({
+      status: 'priced', costUsd: 45, costSource: 'priced', reportedPartial: true, reportedPartialUsd: 7.96, reportedFrom: '2026-11-21T05:20:31.000Z', firstUsageAt: '2026-11-21T02:16:00.000Z',
+    })
+    // The partial report is never the run's reported total, although the session is wholly this run.
+    expect(byId['run-cost:claude:dv:defect-verify/BCIN-1/20261121T0216Z-claude'].facts).toMatchObject({ totals: { usd: 45, usdSource: 'priced' }, session: { pricedTotal: { usd: 45 } } })
+    expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'reported', costUsd: 7.96, costSource: 'reported', reportedPartial: true })
+    expect(byId['session-usage:claude:plan'].facts).not.toHaveProperty('reportedPartialUsd')
   })
 })

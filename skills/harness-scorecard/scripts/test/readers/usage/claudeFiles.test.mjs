@@ -54,12 +54,12 @@ describe('findClaudeLog', () => {
 })
 
 describe('costStateLines', () => {
-  it('passes through only cost-state lines, in order', async () => {
+  it('passes through only cost-state lines and the first assistant line (its time starts the session), in order', async () => {
     const second = COST.replace('2}', '3}')
     const path = write('p/aaaa-1111.jsonl', [
-      '{"type":"user","message":{"content":"secret words"}}', COST, '', '{"type":"assistant"}', second,
+      '{"type":"user","message":{"content":"secret words"}}', COST, '', '{"type":"assistant","n":1}', second, '{"type":"assistant","n":2}',
     ].join('\n'))
-    expect(await costStateLines(path)).toEqual([COST, second])
+    expect(await costStateLines(path)).toEqual([COST, '{"type":"assistant","n":1}', second])
   })
 
   it('handles CRLF line endings and a file with no trailing newline', async () => {

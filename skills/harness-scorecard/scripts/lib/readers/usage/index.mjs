@@ -41,8 +41,10 @@ const receiptOf = ({ startedAt, itemsRead, quarantine, warnings = [] }) => ({
 const countFrom = (reads, from) => reads.filter((r) => r.from === from).length
 
 // The session's own reported USD, so a session that is wholly one run reports that run's total.
+// A partial report (a resumed session's last process only) is never a session total.
+const completeReport = (reading) => reading.costSource === 'reported' && reading.reportedPartial !== true
 const reportedOf = (sessions, reads) => Object.fromEntries(sessions.map((s, i) => [
-  `${s.runtime}:${s.sessionId}`, reads[i].reading.costSource === 'reported' ? reads[i].reading.costUsd : null,
+  `${s.runtime}:${s.sessionId}`, completeReport(reads[i].reading) ? reads[i].reading.costUsd : null,
 ]))
 
 // Each session's reading, priced from its run-cost split when it has no cost-state.

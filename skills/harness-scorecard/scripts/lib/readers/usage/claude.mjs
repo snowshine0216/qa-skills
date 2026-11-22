@@ -3,6 +3,9 @@
 // numbers, model ids, the session id and fixed strings — never message text. Active time is
 // totalAPIDuration + totalToolDuration of the same record (SPEC-by-function §4). A modelUsage key
 // that is not a plain model id becomes null and adds the warning MODEL_ID_INVALID.
+// A resumed session's cost-state covers only its last process: partialReport.mjs flags a reported
+// reading whose process began after the session's first assistant line (numbers unchanged).
+import { partialReport } from './partialReport.mjs'
 import { MODEL_ID_INVALID, isModelId } from './values.mjs'
 
 const MARKER = '"type":"cost-state"'
@@ -86,5 +89,7 @@ const verdictOf = (records) => {
 
 export const readClaudeUsage = ({ sessionId, lines, readAt }) => {
   const { records, skipped } = scan(lines)
-  return { runtime: 'claude', sessionId, ...verdictOf(records), records: records.length, skipped, readAt }
+  const verdict = verdictOf(records)
+  const partial = verdict.status === 'reported' ? partialReport(lines, records.at(-1)) : null
+  return { runtime: 'claude', sessionId, ...verdict, records: records.length, skipped, readAt, ...(partial ?? {}) }
 }
