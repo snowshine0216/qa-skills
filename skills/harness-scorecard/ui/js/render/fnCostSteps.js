@@ -12,8 +12,8 @@ import { runCostPanel } from './runCostPanel.js';
 
 const ROW_TITLES = Object.freeze({
   between: 'Usage of a run outside every one of its trace steps',
-  shared: 'Usage inside the overlap of two runs of one session: counted once per session, never once per run',
-  'not-recorded': 'Runs with no step records: each session\'s cost is shown once, shared by its runs',
+  shared: 'Usage inside the overlap of two runs with steps in one session: counted once per session, never once per run',
+  'not-recorded': 'Runs with no step records: each session\'s cost is shown once, shared by its runs (usage shared only by such runs included)',
 });
 
 const sessionNote = (s) => `<span class="note">Session <span class="mono">${esc(s.sessionId)}</span>: ${s.usd === null ? 'cost unknown' : esc(usd(s.usd))}, shared by ${esc(plural(s.runs, 'run'))}</span>`;
@@ -75,7 +75,7 @@ export const costStepsSection = (fn, tables) => {
   const cs = fn.costSteps;
   return `<section class="section" aria-labelledby="h-${fn.id}-cost-steps">
     <div class="section-head"><h2 id="h-${fn.id}-cost-steps">${isStaged(cs) ? 'Cost by stage' : 'Cost by step'}</h2>
-      <p>Each session split into its runs' ${isStaged(cs) ? 'stages and ' : ''}steps. The Spend above stays the reported session total; a step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its session add up.</p></div>
+      <p>Each session split into its runs' ${isStaged(cs) ? 'stages and ' : ''}steps. The Spend above counts each session's total, reported or priced where the runtime reported no whole-session total; a step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its session add up.</p></div>
     ${cs.runs.length ? `${stepsTable(cs)}${runsTable(fn, cs, tables)}` : '<p class="empty">No run in this span.</p>'}
   </section>`;
 };

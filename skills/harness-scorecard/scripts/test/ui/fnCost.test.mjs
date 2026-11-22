@@ -55,9 +55,9 @@ describe('costBlock totals notes', () => {
   const fn = (cost) => ({ id: 'automation-review', totals: { cost, time: total({}) }, turnaround: [], sessions: null, skills: [] })
   it('names the usage outside every run window, never counted', () => {
     const html = costBlock(fn(total({ sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 1, costUsd: 4 } } })))
-    expect(html).toContain('Not counted here: $4.00 of 1 session outside its runs\' windows')
+    expect(html).toContain('+ $4.00 outside run windows in 1 session, not counted')
   })
   it('no outside usage → no note', () => {
-    expect(costBlock(fn(total({ notes: { outsideRunWindows: { sessions: 0, costUsd: 0 } } })))).not.toContain('outside its runs')
+    expect(costBlock(fn(total({ notes: { outsideRunWindows: { sessions: 0, costUsd: 0 } } })))).not.toContain('outside run windows')
   })
 })

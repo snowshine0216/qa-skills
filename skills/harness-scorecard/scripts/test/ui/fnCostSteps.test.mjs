@@ -49,6 +49,12 @@ describe('Cost by step table (jsdom)', () => {
     expect(cellTexts(gate)).toEqual(['approve-cases', '1', '0', '$0.00 priced', '—', '10 min'])
     expect(build.querySelector('.chip-priced').getAttribute('title')).toContain('rate table as of 2026-08-26')
   })
+  it('the section never claims the Spend is reported only (priced sessions count too: D1, D9)', () => {
+    render()
+    const head = document.querySelector('.section-head').textContent
+    expect(head).not.toContain('reported session total')
+    expect(head).toContain('priced where the runtime reported no whole-session total')
+  })
   it('"(shared)" and "steps not recorded" rows; the legacy session shows its cost once with how many runs share it', () => {
     render()
     const texts = rowsOf('.cost-steps-table').map((tr) => cellTexts(tr)[0])
