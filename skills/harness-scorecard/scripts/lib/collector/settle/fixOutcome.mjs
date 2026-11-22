@@ -6,7 +6,8 @@
 // automation-review endings (SPEC-verify-areview-cost §4.3): failed with no PR is abandoned at once;
 // draft-pr follows its PR, and an unmerged draft with no activity (episode, attempt or PR opened) for
 // 14 days is abandoned like a fix with no PR. proposal-only with no PR keeps outcome 'proposal-only'
-// however old: it is left out of fix.success (D7), so it never turns abandoned.
+// however old: it is left out of fix.success (D7), so it never turns abandoned, and it produced no
+// code, so it never joins a PR by TC. The TC join never takes a PR another fix row holds.
 import { normalizePr } from './fixDirect.mjs'
 import { isProposalOnly } from '../../metrics/fix.mjs'
 
@@ -42,10 +43,21 @@ const outcomeOf = (row, pr, ctx) => {
   return pr.state === 'CLOSED' || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
 }
 
-// A row without a PR id takes the earliest PR whose TCs name it, opened within 30 days of the start.
-const prByTc = (row, prList) =>
-  prList.filter((p) => (p.tcs ?? []).includes(row.facts.tc) && after(row.date, day(p.createdAt)) >= 0 && after(row.date, day(p.createdAt)) <= PR_JOIN_DAYS)
+// PR key → the ids of the fix rows that hold it (pr / prs: recorded, or matched by fixPrs.mjs).
+const claimsOf = (fixes) => fixes.reduce((m, r) => [r.facts.pr, ...(r.facts.prs ?? [])].map(normalizePr).filter(Boolean)
+  .reduce((acc, key) => new Map(acc).set(key, [...(acc.get(key) ?? []), r.id]), m), new Map())
+const claimedByOther = (claims, row) => (p) => (claims.get(`${p.repo}#${p.number}`) ?? []).some((id) => id !== row.id)
+
+const inJoinWindow = (row) => (p) => after(row.date, day(p.createdAt)) >= 0 && after(row.date, day(p.createdAt)) <= PR_JOIN_DAYS
+
+// A row without a PR id takes the earliest PR whose TCs name it, opened within 30 days of the start,
+// that no other fix row holds. A proposal-only row produced no code (D7), so it joins none.
+const prByTc = (row, ctx) => {
+  if (isProposalOnly(row)) return null
+  const taken = claimedByOther(ctx.claims, row)
+  return ctx.prList.filter((p) => (p.tcs ?? []).includes(row.facts.tc) && inJoinWindow(row)(p) && !taken(p))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0] ?? null
+}
 
 // The PR diff's risky flags join the row. Approval: the PR's ai-qa block, else the row's own
 // approval record, else unknown (null → pending, review queue).
@@ -59,7 +71,7 @@ const riskyWithPr = (rowRisky = [], pr) => {
 
 const settleOne = (row, ctx) => {
   const own = ctx.prs.get(normalizePr(row.facts.pr)) ?? null
-  const joined = own ? null : prByTc(row, ctx.prList)
+  const joined = own ? null : prByTc(row, ctx)
   const pr = own ?? joined
   const prFacts = pr ? { pr: `${pr.repo}#${pr.number}`, prState: pr.state, mergedAt: day(pr.mergedAt), ...(joined ? { prJoinedBy: 'tc' } : {}) } : {}
   const step = pr?.mergedAt ? 'merged' : row.facts.step
@@ -74,7 +86,7 @@ const groupRows = (rows) => rows.reduce((m, r) => new Map(m).set(r.facts.tc, [..
 export const settleFixOutcomes = (rows, prs, asOf) => {
   const fixes = rows.filter((r) => r.lane === 'fix' && r.facts.origin !== 'fixjobs')
   const ctx = {
-    prs, prList: [...prs.values()], asOf,
+    prs, prList: [...prs.values()], asOf, claims: claimsOf(fixes),
     failuresByTc: groupDates(rows.filter((r) => r.lane === 'pipeline-tc')),
     fixesByTc: groupRows(fixes),
   }

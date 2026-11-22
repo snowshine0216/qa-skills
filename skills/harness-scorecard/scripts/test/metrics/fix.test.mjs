@@ -66,6 +66,18 @@ describe('fix.* over both fix origins', () => {
     ]
     expect(run('fix.unauthorized', rows)).toMatchObject({ k: 2, n: 4, pending: 1 })
   })
+  // D7: a proposal-only fix produced no code; a PR it carries (e.g. a stored row joined by TC before
+  // settle stopped that) is no evidence of a merged, false or unauthorized fix.
+  it('proposal-only rows are left out of fix.precision, fix.false-fix and fix.unauthorized', () => {
+    const risky = [{ flag: 'test_skipped', approved: false }]
+    const proposals = [
+      areview('P', { disposition: 'proposal-only', outcome: 'green', pr: 'o/r#9', step: 'merged', risky }),
+      areview('Q', { disposition: 'proposal-only', outcome: 'refailed', pr: 'o/r#10', step: 'merged', risky }),
+    ]
+    expect(run('fix.precision', [...areviewEpisodes, ...proposals])).toMatchObject({ k: 1, n: 1 })
+    expect(run('fix.false-fix', [...areviewEpisodes, ...proposals])).toMatchObject({ k: 0, n: 1 })
+    expect(run('fix.unauthorized', proposals)).toMatchObject({ n: 0 })
+  })
   it('breaks down by origin', () => {
     const groups = breakdown('fix.success', [...directEpisodes, ...areviewEpisodes], { dim: 'origin', receipts: [] })
     expect(groups.map((g) => g.key).sort()).toEqual(['areview', 'direct'])

@@ -4,7 +4,8 @@
 // One fix row = one fix episode for one TC (id fix:<origin>:<tc>:<episode start>). facts.outcome:
 //   green | refailed | abandoned | pending-window (merged < 14 days) | open (still in progress)
 // automation-review endings (facts.disposition): draft-pr follows its PR like any fix; failed is settled
-// abandoned (settle/fixOutcome.mjs); proposal-only is left out of fix.success and counted apart (D7).
+// abandoned (settle/fixOutcome.mjs); proposal-only is left out of fix.success and counted apart (D7),
+// and, having produced no code, out of fix.precision, fix.false-fix and fix.unauthorized.
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
@@ -29,11 +30,15 @@ const proposalUnit = (f) => unit(f, OUTSIDE, null, {
 })
 const successUnit = (f) => (isProposalOnly(f) ? proposalUnit(f) : unit(f, successHit(f.facts.outcome)))
 
+// A proposal-only fix produced no code (D7): it is never a merged fix or a PR with risky changes.
+const withCode = (fixes) => fixes.filter((f) => !isProposalOnly(f))
+const mergedFixes = (fixes) => withCode(fixes).filter((f) => MERGED.includes(f.facts.outcome))
+
 const UNITS = Object.freeze({
   success: (fixes) => fixes.filter((f) => !f.facts.bounced).map(successUnit),
-  precision: (fixes) => fixes.filter((f) => MERGED.includes(f.facts.outcome)).map((f) => unit(f, mergedHit(f.facts.outcome, false))),
-  'false-fix': (fixes) => fixes.filter((f) => MERGED.includes(f.facts.outcome)).map((f) => unit(f, mergedHit(f.facts.outcome, true))),
-  unauthorized: (fixes) => fixes.filter((f) => f.facts.pr != null).map((f) => unit(f, unauthorizedHit(f.facts.risky ?? []))),
+  precision: (fixes) => mergedFixes(fixes).map((f) => unit(f, mergedHit(f.facts.outcome, false))),
+  'false-fix': (fixes) => mergedFixes(fixes).map((f) => unit(f, mergedHit(f.facts.outcome, true))),
+  unauthorized: (fixes) => withCode(fixes).filter((f) => f.facts.pr != null).map((f) => unit(f, unauthorizedHit(f.facts.risky ?? []))),
 })
 
 // The fix rows of both origins (a retired Grok row has origin 'grok' and is never one).

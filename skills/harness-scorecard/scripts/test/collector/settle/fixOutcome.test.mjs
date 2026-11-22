@@ -68,6 +68,21 @@ describe('settleFixOutcomes', () => {
     expect(row.facts).toMatchObject({ pr: `${WD}#5`, prJoinedBy: 'tc', outcome: 'green' })
   })
 
+  it('the TC join passes over a PR another fix row claimed and takes the next one', () => {
+    const prs = prMap(pr(5, { tcs: ['A'], createdAt: '2026-10-05T00:00:00Z' }), pr(6, { tcs: ['A'], createdAt: '2026-10-06T00:00:00Z' }))
+    const other = { ...fix('A', '2026-09-20', { pr: `${WD}#5`, prs: [`${WD}#5`] }), id: 'fix:direct:A:other' }
+    const settled = settleFixOutcomes([other, fix('A', '2026-10-01')], prs, AS_OF)
+    expect(settled[1].facts).toMatchObject({ pr: `${WD}#6`, prJoinedBy: 'tc' })
+  })
+
+  it('the TC join takes no PR when the only one naming the TC is another fix row\'s', () => {
+    const prs = prMap(pr(5, { tcs: ['A'], createdAt: '2026-10-05T00:00:00Z' }))
+    const other = { ...fix('A', '2026-09-20', { pr: `${WD}#5`, prs: [`${WD}#5`] }), id: 'fix:direct:A:other' }
+    const settled = settleFixOutcomes([other, fix('A', '2026-10-01')], prs, AS_OF)
+    expect(settled[1].facts.pr).toBeNull()
+    expect(settled[1].facts.prJoinedBy).toBeUndefined()
+  })
+
   it('the PR diff\'s risky flags join the fix row; approval from the ai-qa block, else the row, else unknown', () => {
     const prs = prMap(pr(1, {
       risky: ['assertion_loosened', 'timeout_increased', 'test_skipped'],
@@ -117,6 +132,14 @@ describe('settleFixOutcomes', () => {
       const settled = settleFixOutcomes([ar('A', '2026-10-01', { disposition: 'proposal-only' }), ar('B', '2026-11-28', { disposition: 'proposal-only' })], new Map(), AS_OF)
       expect(settled.map((r) => r.facts.outcome)).toEqual(['proposal-only', 'proposal-only'])
       expect(settled.map((r) => r.facts.stalled)).toEqual([undefined, undefined])
+    })
+
+    // D7: a proposal-only fix produced no code, so no PR naming its TC is its PR.
+    it('proposal-only never joins a PR by TC: it stays proposal-only and its step is not merged', () => {
+      const prs = prMap(pr(5, { tcs: ['A'], createdAt: '2026-10-05T00:00:00Z' }))
+      const [row] = settleFixOutcomes([ar('A', '2026-10-01', { disposition: 'proposal-only', step: 'proposed' })], prs, AS_OF)
+      expect(row.facts).toMatchObject({ pr: null, outcome: 'proposal-only', step: 'proposed' })
+      expect(row.facts.prJoinedBy).toBeUndefined()
     })
 
     it('a direct fix with an open PR stays open however old (the draft rule is automation-review only)', () => {
