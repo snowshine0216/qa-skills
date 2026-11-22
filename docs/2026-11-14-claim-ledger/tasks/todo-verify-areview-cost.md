@@ -27,4 +27,8 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] T13c direct fix PRs matched from GitHub; ADR 0044 amendment
 - [ ] Polish after T13: "matched by GitHub" label on fix episodes (facts.prSource); authorPrs search must skip PRs a fix row claimed
 - [ ] T14 docs, answer-key amendment
+- [x] T10 Cost by stage + run-cost function totals; T13 Automation fix tab; T15 follow-ups; T2b polish; T5b
+- [x] Review: security-auditor (0 Critical/High, 1 Medium, 4 Low), code-reviewer (1 High, 6 Medium, Low/nits), test-engineer (1 High, 4 Medium, Low)
+- [ ] Review fixes: Fix-A1 (split double count, shared groups, per-function session view, panel key), Fix-B (pricing/readers: multi cost-state, priced cache, unknown 5.x unpriced, capped no-follow transcript reads + cache, model ids), Fix-C (fix PR claims, proposal-only, scheduled D key), Fix-D (reason cleaning, record-pr paths, stamp reads, comments)
+- [ ] Then: AI time per run from transcript intervals (code-reviewer 6); per-skill cost table from run-cost rows (RTT table shows $63.15 spent vs Spend $48.52)
 - [ ] Checkpoint B: real check, three-persona review, fixes, PR
