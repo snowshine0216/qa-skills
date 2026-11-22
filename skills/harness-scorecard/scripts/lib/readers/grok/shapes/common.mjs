@@ -1,5 +1,5 @@
 // Helpers shared by the summary-JSON shape parsers. Pure.
-import { extractTcIds } from '../tcIds.mjs'
+import { extractTcIds } from '../../shared/tcIds.mjs'
 
 export const normalizeTriage = (raw) => {
   const text = String(raw ?? '').toLowerCase().replaceAll('_', ' ')

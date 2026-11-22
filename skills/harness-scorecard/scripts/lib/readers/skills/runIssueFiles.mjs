@@ -3,7 +3,7 @@
 // and the issues folder itself must resolve inside the run folder.
 import { readdirSync, realpathSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
-import { readCandidate } from '../grok/files.mjs'
+import { readCandidate } from '../shared/files.mjs'
 import { issueIdOf } from './runIssues.mjs'
 
 const ISSUES = join('findings', 'issues')

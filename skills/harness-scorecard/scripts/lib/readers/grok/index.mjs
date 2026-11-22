@@ -2,11 +2,12 @@
 // I/O edge; everything it calls after reading is pure. Read-only on the root.
 import { join } from 'node:path'
 import { classifyFile } from './classify.mjs'
-import { expandArchive, readCandidate, walkFiles } from './files.mjs'
+import { expandArchive } from './files.mjs'
+import { readCandidate, walkFiles } from '../shared/files.mjs'
 import { parseCandidate } from './parse.mjs'
 import { assembleRows } from './assemble.mjs'
 import { buildReceipts } from './receipts.mjs'
-import { extractJiraKeys } from './jiraKeys.mjs'
+import { extractJiraKeys } from '../shared/jiraKeys.mjs'
 
 const SKIPPED = new Set(['ignore', 'archive', 'verification-report', 'helper', 'superseded', 'areview-publish-copy'])
 

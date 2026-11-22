@@ -2,7 +2,7 @@
 // well-anchored facts are extracted; anything else stays null (unknown), never false.
 import { SAFETY_FLAGS as SAFETY_FLAG_LIST } from '../../../../../../lib/ai-qa/safetyFlags.mjs'
 import { markdownTables } from './markdownTables.mjs'
-import { extractTcIds } from './tcIds.mjs'
+import { extractTcIds } from '../shared/tcIds.mjs'
 
 const SAFETY_FLAGS = new Set(SAFETY_FLAG_LIST)
 const TITLE = /^#\s*[A-Z_]*SUMMARY\s*—\s*(.+?)\s*—\s*(\d{4}-\d{2}-\d{2})\s*$/m

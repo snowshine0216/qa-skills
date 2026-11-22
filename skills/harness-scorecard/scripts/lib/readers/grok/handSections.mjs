@@ -7,9 +7,9 @@
 //   (or a nested "### Overall verdict: **PASS SCRIPT**" heading)
 // Only TC ids in a heading count (prose mentions unrelated TCs). No verdict found → nothing, never a guess.
 import { markdownTables } from './markdownTables.mjs'
-import { extractTcIds } from './tcIds.mjs'
-import { extractJiraKeys } from './jiraKeys.mjs'
-import { classVerdict, fallbackReason, normalizeVerdict } from './verdicts.mjs'
+import { extractTcIds } from '../shared/tcIds.mjs'
+import { extractJiraKeys } from '../shared/jiraKeys.mjs'
+import { classVerdict, fallbackReason, normalizeVerdict } from '../areview/verdicts.mjs'
 
 const HEADING = /^(#{1,4})\s+(.*)$/
 const firstBold = (text) => (String(text).match(/\*\*([^*]+)\*\*/) ?? [])[1] ?? null

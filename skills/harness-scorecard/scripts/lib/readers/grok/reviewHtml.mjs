@@ -3,7 +3,7 @@
 // header (usually first). Columns are found by header name: job (/job/), ids (/test|ids|cases/), view.
 import { extractTables, htmlText, withoutNoise } from './htmlTables.mjs'
 import { normalizeTriage } from './shapes/common.mjs'
-import { extractTcIds } from './tcIds.mjs'
+import { extractTcIds } from '../shared/tcIds.mjs'
 import { dateFromPath } from './classify.mjs'
 
 const CLASS_HEADER = /^class(ification)?$/i

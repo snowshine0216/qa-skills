@@ -5,7 +5,8 @@
 // into extractRoot exactly like the Grok reader does, so an archive already extracted is reused).
 import { join } from 'node:path'
 import { classifyFile, dateFromPath } from './classify.mjs'
-import { expandArchive, readCandidate, walkFiles } from './files.mjs'
+import { expandArchive } from './files.mjs'
+import { readCandidate, walkFiles } from '../shared/files.mjs'
 
 const RECEIPT_NAME = /^(review|test|fix)-([A-Za-z0-9._-]{1,128}?)(\.error\.txt|\.json)$/
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024

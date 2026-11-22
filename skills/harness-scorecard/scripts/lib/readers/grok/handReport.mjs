@@ -5,9 +5,9 @@
 // verdict. Every data row becomes verdicts, one quarantine entry, or an explicit skip ("out of
 // scope"), never nothing. Section-style reports (handSections.mjs) add TCs no table covers.
 import { markdownTables } from './markdownTables.mjs'
-import { extractTcIds } from './tcIds.mjs'
-import { classVerdict, fallbackReason, normalizeVerdict } from './verdicts.mjs'
-import { extractJiraKeys } from './jiraKeys.mjs'
+import { extractTcIds } from '../shared/tcIds.mjs'
+import { classVerdict, fallbackReason, normalizeVerdict } from '../areview/verdicts.mjs'
+import { extractJiraKeys } from '../shared/jiraKeys.mjs'
 import { hasVerdictWords, sectionVerdicts } from './handSections.mjs'
 
 const firstIndex = (header, patterns) => patterns.map((p) => header.findIndex((h) => p.test(h))).find((i) => i >= 0) ?? -1

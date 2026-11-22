@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { parseRunId, slug } from '../../../../../../lib/qa-review/index.mjs'
 import { AREVIEW_OUTPUT_DIR, REGISTRY_DIR_NAME } from '../../../../../../lib/qa-review/dataRoot.mjs'
-import { readCandidate } from '../grok/files.mjs'
+import { readCandidate } from '../shared/files.mjs'
 import { checkHand, checkLine, checkStamp, checkSummary, publicCase } from './validate.mjs'
 import { runFacts } from './runRows.mjs'
 

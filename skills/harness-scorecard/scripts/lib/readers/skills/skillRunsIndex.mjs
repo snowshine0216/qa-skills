@@ -5,7 +5,7 @@
 import { existsSync, lstatSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { readRunsInWindow } from '../../../../../../lib/qa-plans/run-reader/readRuns.mjs'
-import { readCandidate } from '../grok/files.mjs'
+import { readCandidate } from '../shared/files.mjs'
 import { linkedCaseFiles, parseCaseHeadings } from './planMatch.mjs'
 import { buildPlanRows } from './testPlan.mjs'
 import { buildRunRows } from './testRun.mjs'

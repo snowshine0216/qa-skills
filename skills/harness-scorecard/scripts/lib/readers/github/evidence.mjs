@@ -2,7 +2,7 @@
 // the key. Pure. GitHub search also matches bodies and near-misses, so each hit is re-checked with the
 // shared Jira-key extractor: `BCIN-10706_02` is a TC id under the key and `BCIN-107060` another key.
 // QAC- keys link PRs to TCs and are never defects, so they are never searched.
-import { extractJiraKeys } from '../grok/jiraKeys.mjs'
+import { extractJiraKeys } from '../shared/jiraKeys.mjs'
 
 const OWNER = 'mstr-kiai'
 const isQac = (key) => key.startsWith('QAC-')

@@ -2,7 +2,7 @@
 // the meaning is the same (triage, hand, fallbackReason, handAt, known, jiraKeys), so the existing
 // pipeline metrics compute over areview rows unchanged.
 import { decidedByFamily } from '../../../../../../lib/qa-review/index.mjs'
-import { fallbackReason, normalizeVerdict } from '../grok/verdicts.mjs'
+import { fallbackReason, normalizeVerdict } from './verdicts.mjs'
 
 const TRIAGE = Object.freeze({
   'POSSIBLE PROD': 'possible-prod', SCRIPT: 'script', IMAGE: 'image', ENV: 'env', KNOWN: 'known', 'NOT ASSESSED': 'not-assessed',

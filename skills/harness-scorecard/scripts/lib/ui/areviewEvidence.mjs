@@ -7,7 +7,7 @@
 // the I/O boundary (no symlinked file, a real folder inside output/automation-review/).
 import { realpathSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
-import { readCandidate } from '../readers/grok/files.mjs'
+import { readCandidate } from '../readers/shared/files.mjs'
 import { publicCase } from '../readers/areview/validate.mjs'
 
 const SEGMENT = '[A-Za-z0-9_][A-Za-z0-9_.-]*'

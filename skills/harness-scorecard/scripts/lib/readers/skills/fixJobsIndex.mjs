@@ -4,7 +4,7 @@
 import { lstatSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { isIsoDate } from '../../ledger/schema.mjs'
-import { readCandidate, walkFiles } from '../grok/files.mjs'
+import { readCandidate, walkFiles } from '../shared/files.mjs'
 import { buildFixJobRows, DEFAULT_CUTOFF } from './fixJobs.mjs'
 
 export const SOURCE_ID = 'qa-wdio-fix-jobs'

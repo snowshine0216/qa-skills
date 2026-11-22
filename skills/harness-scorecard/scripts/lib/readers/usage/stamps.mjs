@@ -11,7 +11,7 @@
 // text from a stamp reaches the ledger and a stamp with a bad field never counts half-read.
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { readCandidate } from '../grok/files.mjs'
+import { readCandidate } from '../shared/files.mjs'
 import { EVIDENCE_FILE, evidenceDetail, evidenceStamp } from './evidence.mjs'
 import { isIsoUtc, isSafeSessionId } from './values.mjs'
 

@@ -2,8 +2,8 @@
 // here and dropped: only keys, TC ids, the ai-qa/v1 summary and the head's CI verdict leave
 // (firstCi.mjs replaces it with the first CI run's verdict).
 // QAC- keys stay in `keys` (they link a PR to its TCs); settle never treats them as defects.
-import { extractJiraKeys } from '../grok/jiraKeys.mjs'
-import { extractTcIds } from '../grok/tcIds.mjs'
+import { extractJiraKeys } from '../shared/jiraKeys.mjs'
+import { extractTcIds } from '../shared/tcIds.mjs'
 import { parseAiQaBlock } from './aiQa.mjs'
 import { firstCiGreen } from './checks.mjs'
 
