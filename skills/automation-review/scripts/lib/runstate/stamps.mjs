@@ -28,7 +28,7 @@ export const stampEnd = (stampIo, runDir, skill = SKILL) => call('end', () => st
 
 export const stampStartIfNewSession = async (stampIo, runDir, skill = SKILL) => {
   try {
-    if (stampIo.hasSessionStamp(runDir)) return []
+    if (stampIo.hasSessionStamp(runDir, skill)) return []
   } catch (error) {
     return [`stamp start: ${error.message}`]
   }

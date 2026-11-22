@@ -79,6 +79,15 @@ describe('loadSessionUsage for a Claude session', () => {
     stamp('claude', 'new', '2026-11-21T10:00:00Z')
     expect(load().sessionId).toBe('new')
   })
+
+  // lib/run-receipt names a second skill of one session in one run folder session-<runtime>-<id>-<skill>.json.
+  it('reads a skill-specific stamp file (session-<runtime>-<id>-<skill>.json) with its window', () => {
+    writeFileSync(
+      join(runDir, 'receipts', 'session-claude-sess-2-defect-verify.json'),
+      JSON.stringify({ schema: 1, skill: 'defect-verify', runtime: 'claude', sessionId: 'sess-2', startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T11:00:00Z' }),
+    )
+    expect(load()).toMatchObject({ runtime: 'claude', sessionId: 'sess-2', startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T11:00:00Z' })
+  })
 })
 
 describe('loadSessionUsage for other runtimes', () => {

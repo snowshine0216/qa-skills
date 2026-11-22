@@ -1,14 +1,15 @@
 // Session stamp boundary (docs/2026-11-14-claim-ledger/SPEC-stage-2-receipts.md §4.1): runs
 // `node lib/run-receipt/stamp.mjs --skill <name> --run-dir <dir> --phase start|end` through
 // execFile with an argument array and a timeout, never a shell. The CLI writes
-// <runDir>/receipts/session-<runtime>-<id>.json (one file per session; the scorecard sums them).
+// <runDir>/receipts/session-<runtime>-<id>.json (one file per session; the scorecard sums them), or
+// session-<runtime>-<id>-<skill>.json for a second skill of the same session in the same folder.
 // A failure is returned as a warning and never thrown: a stamp never fails a run.
 import { execFile as execFileCb } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { runtimeOf, stampFileName } from '../../../../../lib/run-receipt/session.mjs'
+import { holdsOtherSkill, runtimeOf, stampFileName } from '../../../../../lib/run-receipt/session.mjs'
 
 /** The review run (run → resume). */
 export const SKILL = 'automation-review'
@@ -25,6 +26,14 @@ const MAX_BUFFER = 64 * 1024
 
 /** Pure: the argv after the node binary. */
 export const stampArgs = ({ cliPath, skill, runDir, phase }) => [cliPath, '--skill', skill, '--run-dir', runDir, '--phase', phase]
+
+const readJsonOrNull = (path) => {
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'))
+  } catch {
+    return null
+  }
+}
 
 const cliError = (stderr) => {
   try {
@@ -43,7 +52,7 @@ export const failureReason = (error, timeoutMs) => {
 /**
  * @param {{ env?: object, execFile?: Function, nodePath?: string, cliPath?: string, timeoutMs?: number }} options
  * @returns {{ stamp: ({ skill, runDir, phase }) => Promise<{ ok: true, path } | { ok: false, warning }>,
- *   hasSessionStamp: (runDir) => boolean }}
+ *   hasSessionStamp: (runDir, skill?) => boolean }}
  */
 export const createStampIo = ({
   env = process.env, execFile = promisify(execFileCb), nodePath = process.execPath, cliPath = STAMP_CLI, timeoutMs = STAMP_TIMEOUT_MS,
@@ -56,10 +65,16 @@ export const createStampIo = ({
       return { ok: false, warning: `stamp ${phase}: ${failureReason(error, timeoutMs)}` }
     }
   }
-  // This session's stamp file already in receipts/? (The CLI names it from the same env.)
-  const hasSessionStamp = (runDir) => {
+  // This session's stamp file already in receipts/? (The CLI names it from the same env.) With a skill: a stamp of
+  // that skill, in the skill's own file or in the default file when that one does not hold another skill.
+  const hasSessionStamp = (runDir, skill) => {
     const name = stampFileName(runtimeOf(env))
-    return name !== null && existsSync(join(runDir, 'receipts', name))
+    if (name === null) return false
+    const defaultPath = join(runDir, 'receipts', name)
+    if (skill === undefined) return existsSync(defaultPath)
+    const own = stampFileName({ ...runtimeOf(env), skill })
+    if (own !== null && existsSync(join(runDir, 'receipts', own))) return true
+    return existsSync(defaultPath) && !holdsOtherSkill(readJsonOrNull(defaultPath), skill)
   }
   return Object.freeze({ stamp, hasSessionStamp })
 }

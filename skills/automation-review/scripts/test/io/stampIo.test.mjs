@@ -86,4 +86,15 @@ describe('createStampIo().hasSessionStamp', () => {
     expect(io.hasSessionStamp(dir)).toBe(true)
     expect(createStampIo({ env: { CODEX_THREAD_ID: 'other' } }).hasSessionStamp(dir)).toBe(false)
   })
+
+  it('with a skill: true only when this session stamped that skill here (default or skill-specific file)', async () => {
+    const io = createStampIo({ env: { CODEX_THREAD_ID: 'thread-9' } })
+    await io.stamp({ skill: SKILL, runDir: dir, phase: 'start' })
+    expect(io.hasSessionStamp(dir, SKILL)).toBe(true)
+    expect(io.hasSessionStamp(dir, HAND_SKILL)).toBe(false)
+    await io.stamp({ skill: HAND_SKILL, runDir: dir, phase: 'start' })
+    expect(existsSync(join(dir, 'receipts', 'session-codex-thread-9-automation-review-hand.json'))).toBe(true)
+    expect(io.hasSessionStamp(dir, HAND_SKILL)).toBe(true)
+    expect(io.hasSessionStamp(dir, FILE_SKILL)).toBe(false)
+  })
 })

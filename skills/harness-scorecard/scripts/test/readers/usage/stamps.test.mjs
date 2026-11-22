@@ -110,6 +110,18 @@ describe('readStamps (real temp output root)', () => {
     expect(out.quarantine.map((q) => [q.ref.split('/').at(-1), q.detail])).toEqual([['session-claude-x1.json', 'SKILL_FOLDER_MISMATCH'], ['session-claude-y1.json', 'SKILL_FOLDER_MISMATCH']])
   })
 
+  it('one session stamping two skills in one run folder: the default and the skill-specific file, each its own window', () => {
+    const dir = 'automation-review/afternoon/2026-11-20/receipts'
+    put(`${dir}/session-claude-s1.json`, stamp({ skill: 'automation-review', sessionId: 's1', startedAt: '2026-11-20T01:00:00.000Z', endedAt: '2026-11-20T02:00:00.000Z' }))
+    put(`${dir}/session-claude-s1-automation-review-hand.json`, stamp({ skill: 'automation-review-hand', sessionId: 's1', startedAt: '2026-11-20T03:00:00.000Z', endedAt: '2026-11-20T04:00:00.000Z' }))
+    const out = readStamps(root)
+    expect(out.quarantine).toEqual([])
+    expect(out.stamps.map((s) => [s.skill, s.sessionId, s.startedAt, s.endedAt]).sort()).toEqual([
+      ['automation-review', 's1', '2026-11-20T01:00:00.000Z', '2026-11-20T02:00:00.000Z'],
+      ['automation-review-hand', 's1', '2026-11-20T03:00:00.000Z', '2026-11-20T04:00:00.000Z'],
+    ])
+  })
+
   it('a migrated stamp under defect-verify/ that still says skill rtt-verify is read as defect-verify, not quarantined', () => {
     const uuid = '0f9e2c4a-1b2c-4d5e-8f90-123456789abc'
     put(`defect-verify/BCIN-1/20261119T0107Z-claude/receipts/session-claude-${uuid}.json`, stamp({ skill: 'rtt-verify', sessionId: uuid }))

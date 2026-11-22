@@ -1,7 +1,7 @@
 // The stage stamp wrappers (runstate/stamps.mjs): a start and an end stamp around a piece of work, or an end
 // stamp after it; the end stamp also follows a failure; a stamp failure is a warning, never a throw.
 import { describe, expect, it } from 'vitest'
-import { stampAround, stampEndAfter } from '../../lib/runstate/stamps.mjs'
+import { stampAround, stampEndAfter, stampStartIfNewSession } from '../../lib/runstate/stamps.mjs'
 
 const recording = (result = { ok: true }) => {
   const calls = []
@@ -58,5 +58,17 @@ describe('stampEndAfter', () => {
     const { calls, stampIo } = recording()
     await expect(stampEndAfter(stampIo, '/f', 'automation-review-fix', async () => { throw new Error('x') })).rejects.toThrow('x')
     expect(calls.map((c) => c.phase)).toEqual(['end'])
+  })
+})
+
+describe('stampStartIfNewSession', () => {
+  it('asks whether this session already stamped the given skill; starts it when not', async () => {
+    const asked = []
+    const calls = []
+    const stampIo = { stamp: async (a) => { calls.push(a); return { ok: true } }, hasSessionStamp: (dir, skill) => { asked.push([dir, skill]); return skill === 'automation-review' } }
+    expect(await stampStartIfNewSession(stampIo, '/r', 'automation-review-hand')).toEqual([])
+    expect(await stampStartIfNewSession(stampIo, '/r')).toEqual([])
+    expect(asked).toEqual([['/r', 'automation-review-hand'], ['/r', 'automation-review']])
+    expect(calls).toEqual([{ skill: 'automation-review-hand', runDir: '/r', phase: 'start' }])
   })
 })
