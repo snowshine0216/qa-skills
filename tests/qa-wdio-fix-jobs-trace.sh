@@ -62,6 +62,18 @@ out="$(bash "${RUN_SH}" pr-body --run-dir "${RUN_DIR}" --job J --build 1 --scan 
 [[ "$(stages_of "${RUN_DIR}/trace.jsonl")" == "pr-body:open pr-body:fail" ]] || fail "pr-body trace: $(cat "${RUN_DIR}/trace.jsonl")"
 pass "run.sh pr-body traces open/fail next to its stamp"
 
+# scan takes an optional --run-dir for its stamp and trace only: the scan itself runs (a missing worktree is
+# its own refusal, exit 3 with one JSON line), not a usage error.
+rm -f "${RUN_DIR}/trace.jsonl"
+status=0
+out="$(bash "${RUN_SH}" scan --worktree "${TMP}/no-worktree" --base main --run-dir "${RUN_DIR}" 2>/dev/null)" || status=$?
+[[ "${status}" == "3" && "${out}" == '{"ok":false,"errors":["worktree not found: '* ]] || fail "scan --run-dir: exit ${status}, stdout '${out}'"
+[[ "$(stages_of "${RUN_DIR}/trace.jsonl")" == "scan:open scan:fail" ]] || fail "scan --run-dir trace: $(cat "${RUN_DIR}/trace.jsonl")"
+status=0
+bash "${RUN_SH}" scan --worktree "${TMP}/no-worktree" --base main >/dev/null 2>&1 || status=$?
+[[ "${status}" == "3" ]] || fail "scan without --run-dir must keep working, got exit ${status}"
+pass "run.sh scan accepts --run-dir for its stamp and trace; callers without it keep working"
+
 # A direct worktree verb without a resolvable case writes nothing.
 rm -f "${RUN_DIR}/trace.jsonl"
 bash "${RUN_SH}" worktree --run-dir "${RUN_DIR}" >/dev/null 2>&1 || true

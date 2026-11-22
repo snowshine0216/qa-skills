@@ -16,7 +16,7 @@ const execFile = promisify(execFileCallback)
 const READ_ONLY_ENV = { ...process.env, GIT_OPTIONAL_LOCKS: '0' }
 const DIFF_OPTIONS = ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-textconv', '--find-renames',
   '--no-relative', '--unified=0', '--src-prefix=a/', '--dst-prefix=b/']
-const USAGE = 'Usage: scan --worktree <path> --base <ref>'
+const USAGE = 'Usage: scan --worktree <path> --base <ref> [--run-dir <run-dir>]'
 const NOT_THE_CANDIDATE = 'the worktree has uncommitted changes or untracked files that are not gitignored; ' +
   'commit the candidate (or remove the files), then scan it'
 const EMPTY_PATCH = 'the candidate has no changes against the base; check --base'
@@ -63,8 +63,10 @@ function scanResult(candidateRevision, patch) {
     scannerVersion: SCANNER_VERSION, patchDigest: `sha256:${sha256(patch)}` }, findings }
 }
 
-// --worktree and --base, each once with a value, in either order.
-const OPTION_NAMES = { '--worktree': 'worktreePath', '--base': 'baseRef' }
+// --worktree and --base, each once with a value, in any order. An optional --run-dir names the run folder for
+// run.sh's stamp and trace only; the scan ignores it.
+const REQUIRED_OPTIONS = { '--worktree': 'worktreePath', '--base': 'baseRef' }
+const OPTION_NAMES = { ...REQUIRED_OPTIONS, '--run-dir': 'runDir' }
 
 function parseArgs(argv) {
   let options = {}
@@ -74,8 +76,9 @@ function parseArgs(argv) {
     if (!name || Object.hasOwn(options, name) || !value || value.startsWith('--')) throw new Error(USAGE)
     options = { ...options, [name]: value }
   }
-  if (Object.values(OPTION_NAMES).some(name => !Object.hasOwn(options, name))) throw new Error(USAGE)
-  return options
+  if (Object.values(REQUIRED_OPTIONS).some(name => !Object.hasOwn(options, name))) throw new Error(USAGE)
+  const { runDir: _runDir, ...scanOptions } = options
+  return scanOptions
 }
 
 const invokedPath = () => {

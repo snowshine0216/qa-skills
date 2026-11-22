@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from 'vitest'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, realpathSync, rmSync, utimesSync } from 'node:fs'
+import { mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -76,6 +76,21 @@ test('T11-02 scan arguments may come in any order; a flag without its value or a
   expect(run(['scan', '--worktree', candidate.root, '--base', '--worktree'], repository).status).toBe(1)
   expect(run(['scan', '--worktree', candidate.root, '--base', candidate.base, '--base', candidate.base], repository).status).toBe(1)
 }, 5 * BASH_TIMEOUT_MS)
+
+test('T11b scan takes an optional --run-dir for its stamp and trace only; the scan result is unchanged', () => {
+  const candidate = openCandidate()
+  const runDir = mkdtempSync(join(realpathSync(tmpdir()), 'fix-jobs-scan-run-'))
+  cleanups.push(() => rmSync(runDir, { recursive: true, force: true }))
+  const before = repositoryState(candidate.root)
+  const scanned = run(['scan', '--worktree', candidate.root, '--run-dir', runDir, '--base', candidate.base], repository)
+  expect(scanned.status, scanned.stderr).toBe(0)
+  expect(lastJson(scanned.stdout)).toEqual(lastJson(scan(candidate.root, candidate.base).stdout))
+  expect(repositoryState(candidate.root)).toEqual(before)
+  const trace = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
+  expect(trace.map(record => `${record.stage}:${record.lifecycle}`)).toEqual(['scan:open', 'scan:close'])
+  expect(run(['scan', '--worktree', candidate.root, '--base', candidate.base, '--run-dir', runDir, '--run-dir', runDir],
+    repository).status).toBe(1)
+}, 4 * BASH_TIMEOUT_MS)
 
 test('T11-02 scan refuses any untracked file that is not gitignored, since the reruns would run it unscanned', () => {
   const candidate = openCandidate(CLEAN_CANDIDATES[0].changes)
