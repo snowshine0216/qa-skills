@@ -11,6 +11,7 @@ const KIND_LABEL = {
   'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod',
   'escape-candidate': 'Escape candidate', 'escape-reason': 'Escape: where was it missed?', 'escape-label-retry': 'Label not in Jira yet',
   'escape-code': 'Escape code', 'finding-verdict': 'Run finding', 'finding-match': 'Run finding', 'finding-unfiled': 'Run finding', 'escape-restep': 'Escape step',
+  'fix-proposal': 'Fix: proposal only',
 };
 const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code', 'escape-restep']);
 const titleOf = (item) => (ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`);
@@ -21,7 +22,9 @@ const answerButtons = (item) =>
 // Answers that record no correction need no reason (the server agrees): no box, and main.js skips
 // the reason check for a card without one.
 const RECORDS_NOTHING = new Set(['escape-label-retry']);
-const reasonBox = (item) => (RECORDS_NOTHING.has(item.kind) ? '' : `<label class="queue-reason">Reason (required)
+// A proposal-only fix card (SPEC-verify-areview-cost D7): the free text is the answer itself.
+const REASON_LABEL = { 'fix-proposal': 'Why (required)' };
+const reasonBox = (item) => (RECORDS_NOTHING.has(item.kind) ? '' : `<label class="queue-reason">${esc(REASON_LABEL[item.kind] ?? 'Reason (required)')}
       <textarea rows="2" data-reason-for="${esc(item.id)}" required></textarea>
     </label>`);
 

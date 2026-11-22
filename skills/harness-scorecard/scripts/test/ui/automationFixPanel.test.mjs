@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
 import { functionPanel, overviewCards, renderTabs } from '../../../ui/js/render/fnPanel.js'
+import { renderQueue } from '../../../ui/js/render/queue.js'
+import { reviewQueue } from '../../lib/queue/reviewQueue.mjs'
 
 const source = (ref = 't', kind = 't') => ({ kind, ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: 'JOB', model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
@@ -63,5 +65,18 @@ describe('Automation fix tab (jsdom)', () => {
     expect(mount(functionPanel(fn)).textContent).toContain('Cost by step')
     const card = [...mount(overviewCards(functions)).querySelectorAll('.fn-card')].find((c) => c.querySelector('h3').textContent === 'Automation fix')
     expect(card.querySelector('.fn-headline').textContent).toContain('Fixes that stayed green')
+  })
+})
+
+describe('Needs your input: the proposal-only card (jsdom, D7)', () => {
+  it('asks why, with a required free-text box and one Save reason button', () => {
+    const open = { ...rows[1], facts: { ...rows[1].facts, proposalReasonGiven: undefined }, corrections: [] }
+    const body = mount(renderQueue(reviewQueue([open])))
+    const item = body.querySelector('[data-item-id="fix-proposal:fix:areview:J_01:2026-11-21"]')
+    expect(item.querySelector('.stage-tag').textContent).toBe('Fix: proposal only')
+    expect(item.querySelector('.queue-question').textContent).toBe('Why was this fix only a proposal?')
+    expect(item.querySelector('textarea[required]')).toBeTruthy()
+    expect(item.querySelector('label.queue-reason').textContent).toContain('Why (required)')
+    expect([...item.querySelectorAll('button[data-answer]')].map((b) => b.textContent)).toEqual(['Save reason'])
   })
 })
