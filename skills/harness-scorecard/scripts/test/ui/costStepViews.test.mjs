@@ -18,6 +18,15 @@ describe('COST_STEP_VIEWS', () => {
     expect(stageOf('automation-review-hand', null)).toBe('hand check')
   })
 
+  it('steps only the review does count as analyze whatever stamp window they fell in; hand is hand check', () => {
+    // A review run inside a hand session with no review stamp (2026-11-21 "-2" runs) still bills its
+    // judge and synth to analyze, not to hand check.
+    const { stageOf } = COST_STEP_VIEWS['automation-review']
+    expect(['gather', 'extract', 'rules', 'judge', 'synth', 'handoff'].map((step) => stageOf('automation-review-hand', step))).toEqual(Array(6).fill('analyze'))
+    expect(stageOf('automation-review', 'hand')).toBe('hand check')
+    expect([stageOf('automation-review-hand', 'render'), stageOf('automation-review-hand', '(between steps)')]).toEqual(['hand check', 'hand check'])
+  })
+
   it('a skill with no stage keeps its own name, never dropped', () => {
     expect(COST_STEP_VIEWS['automation-review'].stageOf('some-new-skill', 'x')).toBe('some-new-skill')
   })
