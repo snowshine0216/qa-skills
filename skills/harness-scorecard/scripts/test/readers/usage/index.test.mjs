@@ -105,6 +105,29 @@ describe('readUsage (real temp roots)', () => {
     expect(second.notes).toMatchObject({ fromCache: 1, fromLog: 0 })
   })
 
+  it('a defect-verify session also gets run-cost rows; its session-usage row keeps the reported total', async () => {
+    const runDir = 'defect-verify/BCIN-1/r1'
+    put(`${runDir}/receipts/session-claude-v1.json`, { ...stamp('defect-verify', 'claude', 'v1'), endedAt: '2026-11-15T02:00:00.000Z' })
+    put(`${runDir}/trace.jsonl`, [
+      { kind: 'stage', stage: 'verdict', lifecycle: 'open', ts: '2026-11-15T01:00:00.000Z' },
+      { kind: 'stage', stage: 'verdict', lifecycle: 'close', ts: '2026-11-15T01:30:00.000Z' },
+    ].map((r) => JSON.stringify(r)).join('\n'))
+    const usage = { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
+    log('v1', [
+      JSON.stringify({ type: 'assistant', timestamp: '2026-11-15T01:10:00.000Z', requestId: 'q1', message: { id: 'm1', model: 'claude-opus-4-7', usage, content: [{ type: 'text', text: 'hello' }] } }),
+      costLine(0.5, 'claude-opus-4-7'),
+    ])
+    const out = await read()
+    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:v1', `run-cost:claude:v1:${runDir}`])
+    out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
+    const [session, runCost] = out.rows
+    expect(session.facts).toMatchObject({ costUsd: 0.5, costSource: 'reported' })
+    expect(runCost.facts).toMatchObject({ stepsFrom: 'trace', totals: { usd: 0.5, usdSource: 'reported' } })
+    expect(runCost.facts.totals.pricedUsd).toBeCloseTo((1000 * 15 + 100 * 75) / 1e6, 12)
+    expect(JSON.stringify(out.rows)).not.toContain('hello')
+    expect(out.notes.runCost).toEqual({ sessions: 1, rows: 1, unreconciled: [] })
+  })
+
   it('a bad stamp makes the receipt partial', async () => {
     put('qa-wdio-fix-jobs/A/receipts/session-claude-s1.json', '{')
     const out = await read()

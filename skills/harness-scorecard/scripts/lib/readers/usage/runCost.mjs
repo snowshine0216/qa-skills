@@ -1,0 +1,103 @@
+// readRunCost: run-cost rows for sessions stamped by a configured skill (SPEC-verify-areview-cost
+// §4.1, §4.8). I/O edge, read-only: per run folder its cost_report.json, else its trace file; per
+// Claude session its main and subagent transcripts (lib/run-trace/usage/sessionFiles.mjs). Lines
+// are reduced at once to usage numbers, first timestamps and the run folders a subagent names; no
+// message text is returned. The split itself is the pure runCostCore.
+import { join } from 'node:path'
+import { LLM_RATE_AUTHORITY } from '../../../../../../lib/run-trace/metrics/rateAuthority.mjs'
+import { parseAssistantUsage } from '../../../../../../lib/run-trace/usage/assistantUsage.mjs'
+import { locateSession, readLines } from '../../../../../../lib/run-trace/usage/sessionFiles.mjs'
+import { stepsFromTrace } from '../../../../../../lib/run-trace/usage/traceSteps.mjs'
+import { readCandidate } from '../shared/files.mjs'
+import { RUN_COST_CONFIG } from './runCostConfig.mjs'
+import { buildRunCost } from './runCostCore.mjs'
+import { reconcileRunCost } from './runCostReconcile.mjs'
+import { firstTimestamp, namedRunDirs } from './runCostTranscript.mjs'
+import { currentSkill } from './stamps.mjs'
+
+const MAX_REPORT_BYTES = 4 * 1024 * 1024
+
+// Missing, unreadable, oversized or malformed → null: the next source is tried.
+const readText = (path, maxBytes) => {
+  try {
+    return readCandidate(path, maxBytes ? { maxBytes } : undefined).text
+  } catch {
+    return null
+  }
+}
+
+const parseJson = (text) => {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const isReport = (r) => isPlainObject(r) && Array.isArray(r.steps) && r.steps.every(isPlainObject) && isPlainObject(r.totals)
+
+const readCostReport = (path) => {
+  const report = parseJson(readText(path, MAX_REPORT_BYTES) ?? '')
+  return isReport(report) ? report : null
+}
+
+const readTraceSteps = (path) => {
+  const text = readText(path)
+  if (text === null) return null
+  return stepsFromTrace(text.split('\n').map(parseJson).filter(Boolean))
+}
+
+const stepSourceOf = (outputRoot, runDir, cfg) => {
+  const dir = join(outputRoot, ...runDir.split('/'))
+  return { costReport: readCostReport(join(dir, cfg.costReportFile ?? '')), traceSteps: readTraceSteps(join(dir, cfg.traceFile)) }
+}
+
+const subagentOf = (located, runDirs) => {
+  const lines = readLines(located.transcript)
+  return { id: located.id, agentType: located.agentType, namedRuns: namedRunDirs(lines, runDirs), firstTs: firstTimestamp(lines), usage: parseAssistantUsage(lines) }
+}
+
+const NO_TRANSCRIPT = Object.freeze({ transcriptFound: false, main: [], subagents: [] })
+
+// A transcript that cannot be read leaves the session unsplit rather than failing the usage source.
+const transcriptOf = ({ runtime, sessionId }, projectsDir, runDirs) => {
+  if (runtime !== 'claude') return NO_TRANSCRIPT
+  try {
+    const located = locateSession({ projectsDir, sessionId })
+    if (!located) return NO_TRANSCRIPT
+    return { transcriptFound: true, main: parseAssistantUsage(readLines(located.mainLog)), subagents: located.subagents.map((s) => subagentOf(s, runDirs)) }
+  } catch {
+    return NO_TRANSCRIPT
+  }
+}
+
+const configuredRuns = (session, config) =>
+  session.stamps.map((s) => ({ ...s, skill: currentSkill(s.skill) })).filter((s) => config[s.skill])
+
+const sessionKey = (session) => `${session.runtime}:${session.sessionId}`
+
+const readSession = (session, runs, ctx) => {
+  const runDirs = [...new Set(runs.map((r) => r.runDir))].sort()
+  const stepSources = Object.fromEntries(runDirs.map((d) => [d, stepSourceOf(ctx.outputRoot, d, ctx.config[runs.find((r) => r.runDir === d).skill])]))
+  const reportedUsd = ctx.reported[sessionKey(session)] ?? null
+  return buildRunCost({
+    runtime: session.runtime, sessionId: session.sessionId, runs, stepSources, ...transcriptOf(session, ctx.projectsDir, runDirs),
+    config: ctx.config, rates: ctx.rates, now: ctx.now, readAt: ctx.readAt, reportedUsd,
+  })
+}
+
+// sessions: groupSessions output; reported: { 'runtime:sessionId': reported session USD }.
+// → { rows, sessions: [{ key, rows, session }], notes: { sessions, rows, unreconciled: [key] } }
+export const readRunCost = ({ outputRoot, projectsDir, sessions, reported = {}, readAt, now = readAt, rates = LLM_RATE_AUTHORITY, config = RUN_COST_CONFIG }) => {
+  const ctx = { outputRoot, projectsDir, reported, readAt, now, rates, config }
+  const read = sessions
+    .map((session) => ({ session, runs: configuredRuns(session, config) }))
+    .filter(({ runs }) => runs.length > 0)
+    .map(({ session, runs }) => ({ key: sessionKey(session), ...readSession(session, runs, ctx) }))
+  return {
+    rows: read.flatMap((s) => s.rows),
+    sessions: read,
+    notes: { sessions: read.length, rows: read.reduce((n, s) => n + s.rows.length, 0), unreconciled: read.filter((s) => !reconcileRunCost(s).ok).map((s) => s.key) },
+  }
+}
