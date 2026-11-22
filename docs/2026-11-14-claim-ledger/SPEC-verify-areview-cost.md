@@ -260,6 +260,7 @@ columns.
 | D5 | Stamps for file and fix | **Owner: yes** |
 | D6 | Grok-era metrics | **Owner:** adapt to automation-review (§4.2) |
 | D7 | An automation-review fix that ends `proposal-only` | **Owner:** left out of `fix.success`; a Needs your input card asks the owner for the reason (free text, `corrections.jsonl`), shown on the episode |
+| D9 | A resumed session's cost-state covers only its last process (554c3eab: reported $7.96 from 05:20, full transcript prices at $35.35 from 02:16). Price such sessions, and sessions with no cost-state, over all their usage — for every function? | **Owner (2026-11-22): yes, every function, New feature test included.** Rates verified against Claude Code's reported costs (Opus 5.5 $4/$20, cache read $0.20, writes ×1.25 5m / ×2 1h) |
 | D8 | Reuse the ids `fix.*` for the merged two-origin family, retire `fixdirect.*` | **Owner: yes** |
 
 ## 7. Acceptance (real check on a scratch copy of the live data)
