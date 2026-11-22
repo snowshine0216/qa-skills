@@ -1,10 +1,10 @@
 // The parts of one session a function may pay, from a run-cost row's facts.session
-// (SPEC-verify-areview-cost §4.8). Pure. Each part is { id, runs, tokens, usd }: one per shared
+// (SPEC-verify-areview-cost §4.8). Pure. Each part is { id, runs, tokens, usd, aiMs }: one per shared
 // overlap group (shared.groups) and one per not-recorded run (notRecorded.byRun). A summary written
 // before those lists existed reads its whole shared part, and its whole not-recorded part, as one
 // part each, so old ledger rows split exactly as they did.
 const legacyPart = (part) => (part?.runs?.length
-  ? [{ id: part.runs.join(' + '), runs: part.runs, tokens: part.tokens ?? null, usd: part.usd ?? null }] : [])
+  ? [{ id: part.runs.join(' + '), runs: part.runs, tokens: part.tokens ?? null, usd: part.usd ?? null, aiMs: part.aiMs ?? null }] : [])
 
 export const sharedPartsOf = (summary) => summary?.shared?.groups ?? legacyPart(summary?.shared)
 export const notRecordedPartsOf = (summary) => summary?.notRecorded?.byRun ?? legacyPart(summary?.notRecorded)

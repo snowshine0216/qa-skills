@@ -16,7 +16,7 @@ const session = (sid, runs, { costUsd = 10, activeMs = 9000 } = {}) => {
   const row = sessionRow(sid, [], { costUsd, runs: runs.map(([skill, runDir]) => ({ skill, runDir: runDir.split('#')[0] })), date: DATE })
   return { ...row, facts: { ...row.facts, activeMs } }
 }
-const part = (usd, runs = []) => ({ usd, tokens: { input: 1, output: 1, cacheRead: 0, cacheCreation: 0 }, runs })
+const part = (usd, runs = [], aiMs = 0) => ({ usd, tokens: { input: 1, output: 1, cacheRead: 0, cacheCreation: 0 }, aiMs, runs })
 const summary = ({ rest = 0, shared = part(0), notRecorded = part(0), transcriptFound = true } = {}) => ({
   transcriptFound, pricedTotal: part(null), restOfSession: part(rest), shared, notRecorded, rateAsOf: '2026-11-22',
 })
@@ -28,7 +28,8 @@ const runCost = (sid, runKey, skill, totals, sessionSummary) => ({
   },
   source: { kind: 'usage-run-cost', ref: 'test', hash: null, readAt: `${DATE}T00:00:00Z` }, corrections: [], verdictOverride: null,
 })
-const totals = (usd, wallMs) => ({ usd, usdSource: 'priced', wallMs, gateWaitMs: 0, tokens: null, unpricedModels: [] })
+// aiMs is the run's AI time; its wall time (whole window, idle included) is never active time.
+const totals = (usd, aiMs) => ({ usd, usdSource: 'priced', wallMs: 99_000_000, aiMs, gateWaitMs: 0, tokens: null, unpricedModels: [] })
 
 describe('a single-function session with run-cost rows', () => {
   const s = summary({ rest: 4, shared: part(1, [HAND_A, HAND_B]) })
@@ -48,10 +49,16 @@ describe('a single-function session with run-cost rows', () => {
     expect(TOTAL_METRICS['time.active-total:automation-review'](rows, ctx)).toMatchObject({ state: 'ok', value: 1500, n: 1 })
   })
 
-  it('a run with no step records is paid from the session\'s "not recorded" part; its time is unknown, never 0', () => {
-    const nr = summary({ rest: 1, notRecorded: part(2, [HAND_A]) })
+  it('a run with no step records is paid from the session\'s "not recorded" part, its AI time too', () => {
+    const nr = summary({ rest: 1, notRecorded: part(2, [HAND_A], 300) })
     const bare = [session('s2', [['automation-review-hand', HAND_A]]), runCost('s2', HAND_A, 'automation-review-hand', null, nr)]
     expect(TOTAL_METRICS['cost.total:automation-review'](bare, ctx)).toMatchObject({ value: 2, k: 1, n: 1 })
+    expect(TOTAL_METRICS['time.active-total:automation-review'](bare, ctx)).toMatchObject({ state: 'ok', value: 300 })
+  })
+
+  it('a part collected before active time existed (no aiMs) leaves the time unknown, never 0', () => {
+    const old = summary({ rest: 1, notRecorded: { usd: 2, tokens: null, runs: [HAND_A] } })
+    const bare = [session('s2', [['automation-review-hand', HAND_A]]), runCost('s2', HAND_A, 'automation-review-hand', null, old)]
     expect(TOTAL_METRICS['time.active-total:automation-review'](bare, ctx)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null })
   })
 

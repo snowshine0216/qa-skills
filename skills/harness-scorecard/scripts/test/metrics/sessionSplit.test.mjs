@@ -5,7 +5,8 @@ import { runCostBySession, runRowsOf, splitSession } from '../../lib/metrics/ses
 const part = (usd, runs = []) => ({ usd, tokens: null, runs })
 const summary = (patch = {}) => ({ transcriptFound: true, restOfSession: part(1), shared: part(0), notRecorded: part(0), ...patch })
 const row = (runKey, skill, totals, session = summary()) => ({ id: `run-cost:claude:s1:${runKey}`, lane: 'run-cost', facts: { skill, runKey, sessionId: 's1', totals, session } })
-const totals = (usd, wallMs, usdSource = 'priced') => ({ usd, wallMs, usdSource })
+const tok = (input) => ({ input, output: 0, cacheRead: 0, cacheCreation: 0 })
+const totals = (usd, aiMs, usdSource = 'priced') => ({ usd, aiMs, wallMs: 1_000_000, usdSource, tokens: tok(usd ?? 0) })
 const own = new Set(['automation-review', 'automation-review-hand'])
 const owned = new Set([...own, 'defect-verify'])
 
@@ -17,7 +18,18 @@ describe('splitSession', () => {
 
   it('Σ own runs; a reported run alone with no parts is not priced; the rest of session is outsideUsd', () => {
     expect(splitSession({ runRows: [row('a', 'automation-review', totals(2, 10, 'reported'), summary({ restOfSession: part(0) }))], own, owned }))
-      .toEqual({ runs: 1, costUsd: 2, activeMs: 10, priced: false, paidParts: [], across: { listed: false, costUsd: 0, parts: [] }, outsideUsd: 0 })
+      .toEqual({ runs: 1, costUsd: 2, activeMs: 10, tokens: tok(2), priced: false, paidParts: [], across: { listed: false, costUsd: 0, parts: [] }, outsideUsd: 0 })
+  })
+
+  it('active time is the runs\' AI time (aiMs), never their wall time, plus the parts the function pays', () => {
+    const s = summary({ notRecorded: { usd: 0.5, tokens: tok(1), aiMs: 7, runs: ['n'], byRun: [{ id: 'n', runs: ['n'], usd: 0.5, tokens: tok(1), aiMs: 7 }] } })
+    const out = splitSession({ runRows: [row('a', 'automation-review', totals(2, 10), s), row('n', 'automation-review', null, s)], own, owned })
+    expect(out).toMatchObject({ activeMs: 17, costUsd: 2.5, tokens: tok(3) })
+  })
+
+  it('a run total with no aiMs (a row collected before it existed) leaves active time unknown, never its wall time', () => {
+    const out = splitSession({ runRows: [row('a', 'automation-review', { usd: 1, wallMs: 50, usdSource: 'priced', tokens: tok(1) })], own, owned })
+    expect(out.activeMs).toBeNull()
   })
 
   it('a run of a skill no function owns (a fix before its function exists) is listed across, never dropped', () => {

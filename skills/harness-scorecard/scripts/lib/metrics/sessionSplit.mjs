@@ -5,9 +5,12 @@
 // function's runs but also another function's, and the totals of runs no function owns, are listed
 // as sharedAcross (never counted, never dropped); each listed part carries its id, so a page summing
 // several functions counts it once. The rest of the session (usage outside every run window) is
-// never spend: listed as outside.
+// never spend: listed as outside. Active time is Σ the runs' AI time (totals.aiMs: transcript active
+// intervals, never the window's wall time) plus the paid parts' aiMs; tokens add up the same way.
+// A value missing on any counted run or part (a row collected before it existed) is unknown: null.
 // No run-cost row of the function, no readable transcript, or parts that do not reconcile to the
 // priced session total (facts.session.reconciled false) → null: the whole-session rule applies.
+import { addTokens, zeroTokens } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { notRecordedPartsOf, partClass, sharedPartsOf } from './sessionParts.mjs'
 
 export const RUN_COST_LANE = 'run-cost'
@@ -16,6 +19,9 @@ const sessionKey = (runtime, sessionId) => `${runtime}\u0000${sessionId}`
 const runtimeOfRow = (row) => row.id.split(':')[1] ?? null
 const finiteOrNull = (v) => (Number.isFinite(v) ? v : null)
 const sumOrNull = (values) => (values.some((v) => v === null) ? null : values.reduce((a, b) => a + b, 0))
+const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheCreation']
+const tokensOrNull = (t) => (t && TOKEN_KEYS.every((k) => Number.isFinite(t[k])) ? t : null)
+const sumTokens = (list) => (list.some((t) => t === null) ? null : list.reduce((a, b) => addTokens(a, b), zeroTokens()))
 
 // rows: ledger rows → Map(session key → its run-cost rows).
 export const runCostBySession = (rows) => Map.groupBy(
@@ -27,9 +33,9 @@ export const runRowsOf = (bySession, session) => bySession.get(sessionKey(sessio
 
 const isPriced = (recorded, paid) => recorded.some((r) => r.facts.totals.usdSource !== 'reported') || paid.some((p) => p.usd !== 0)
 
-const partView = (p) => ({ id: p.id, usd: finiteOrNull(p.usd) })
+const partView = (p) => ({ id: p.id, usd: finiteOrNull(p.usd), tokens: tokensOrNull(p.tokens), aiMs: finiteOrNull(p.aiMs) })
 
-// → { paid, listed }: the session parts the function pays and the ones it lists, as { id, usd }.
+// → { paid, listed }: the session parts the function pays and the ones it lists, as { id, usd, tokens, aiMs }.
 const partsFor = (summary, ctx) => {
   const parts = [...sharedPartsOf(summary), ...notRecordedPartsOf(summary)].map((p) => ({ ...p, cls: partClass(p, ctx) }))
   return { paid: parts.filter((p) => p.cls === 'mine').map(partView), listed: parts.filter((p) => p.cls === 'listed').map(partView) }
@@ -48,7 +54,8 @@ export const splitSession = ({ runRows, own, owned }) => {
   return {
     runs: mine.length,
     costUsd: sumOrNull([...recorded.map((r) => finiteOrNull(r.facts.totals.usd)), ...paid.map((p) => p.usd)]),
-    activeMs: recorded.length === mine.length ? sumOrNull(recorded.map((r) => finiteOrNull(r.facts.totals.wallMs))) : null,
+    activeMs: sumOrNull([...recorded.map((r) => finiteOrNull(r.facts.totals.aiMs)), ...paid.map((p) => p.aiMs)]),
+    tokens: sumTokens([...recorded.map((r) => tokensOrNull(r.facts.totals.tokens)), ...paid.map((p) => p.tokens)]),
     priced: isPriced(recorded, paid),
     paidParts: paid,
     across: {

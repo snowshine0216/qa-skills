@@ -51,7 +51,7 @@ describe('costSessions', () => {
     const summary = { transcriptFound: true, restOfSession: { usd: 4, tokens: null }, shared: { usd: 0, runs: [] }, notRecorded: { usd: 0, runs: [] } }
     const runCost = {
       id: `run-cost:claude:s6:${runDir}`, lane: 'run-cost', date: '2026-11-18', source,
-      facts: { skill: 'defect-verify', runDir, runKey: runDir, sessionId: 's6', totals: { usd: 6, usdSource: 'priced', wallMs: 1000 }, session: summary },
+      facts: { skill: 'defect-verify', runDir, runKey: runDir, sessionId: 's6', totals: { usd: 6, usdSource: 'priced', wallMs: 9000, aiMs: 1000 }, session: summary },
     }
     const cross = session('s6', [verifyRuns[0], ['qa-test-run', 'qa-test-run/BCIN-1/runs/r1']], { costUsd: 10 })
     const out = costSessions(rtt, [cross, runCost], { filter: {} })

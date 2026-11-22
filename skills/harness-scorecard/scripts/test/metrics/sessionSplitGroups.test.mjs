@@ -25,12 +25,12 @@ describe('splitSession: two overlap groups (V1+V2, AR+FIX)', () => {
 
   it('RTT verify pays its own overlap ($1) on top of its two runs ($2 own lines)', () => {
     expect(verify.costUsd).toBe(3)
-    expect(verify.paidParts).toEqual([{ id: `${V1} + ${V2}`, usd: 1 }])
+    expect(verify.paidParts).toEqual([expect.objectContaining({ id: `${V1} + ${V2}`, usd: 1 })])
   })
   it('a function lists only the groups it touches, not the other overlap', () => {
     expect(verify.across).toEqual({ listed: false, costUsd: 0, parts: [] })
-    expect(review.across).toEqual({ listed: true, costUsd: 2, parts: [{ id: `${AR} + ${FIX}`, usd: 2 }] })
-    expect(fix.across).toEqual({ listed: true, costUsd: 2, parts: [{ id: `${AR} + ${FIX}`, usd: 2 }] })
+    expect(review.across).toEqual({ listed: true, costUsd: 2, parts: [expect.objectContaining({ id: `${AR} + ${FIX}`, usd: 2 })] })
+    expect(fix.across).toEqual({ listed: true, costUsd: 2, parts: [expect.objectContaining({ id: `${AR} + ${FIX}`, usd: 2 })] })
     expect([review.costUsd, fix.costUsd]).toEqual([1, 1])
   })
   it('page level: each group is paid once or listed, never both, and distinct groups add up to the session shared total', () => {
