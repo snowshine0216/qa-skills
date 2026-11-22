@@ -4,6 +4,7 @@ import { NO_FEATURE, featuresOf, pipelineOf } from '../metrics/dims.mjs'
 import { escapeRows, isConfirmed, stepOf } from '../metrics/escape.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { AREVIEW_ORIGIN, isOrigin } from '../ledger/origin.mjs'
+import { fixCounts } from './fixEpisodes.mjs'
 
 const AI_DISCOVERED = 'ai-discovered'
 const lane = (rows, name) => rows.filter((r) => r.lane === name)
@@ -59,6 +60,6 @@ const newFeatureTest = (rows) => [
   leaked(rows),
 ]
 
-const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest })
+const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'automation-fix': fixCounts, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest })
 
 export const functionCounts = (fnId, rows, { filter }) => BY_FUNCTION[fnId]?.(rows.filter(rowPredicate(filter))) ?? []

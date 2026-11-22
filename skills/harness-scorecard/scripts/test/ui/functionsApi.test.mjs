@@ -30,9 +30,9 @@ describe('/api/functions', () => {
   const { status, body } = get('/api/functions')
   const fn = (id) => body.functions.find((f) => f.id === id)
 
-  it('returns the three functions with their own metrics, skills, totals and turnaround', () => {
+  it('returns the four functions with their own metrics, skills, totals and turnaround', () => {
     expect(status).toBe(200)
-    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'rtt-verify', 'new-feature-test'])
+    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test'])
     expect(fn('rtt-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.coverage'])
     expect(fn('rtt-verify').skills.map((s) => s.key)).toEqual(['verify'])
     expect(Object.keys(fn('rtt-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
