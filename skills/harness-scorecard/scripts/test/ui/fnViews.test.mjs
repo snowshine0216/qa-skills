@@ -74,6 +74,14 @@ describe('function panels', () => {
     expect(functionPanel(fn('rtt-verify'))).toContain('Cost · time · model')
   })
 
+  // SPEC-verify-areview-cost §4.1: Cost by step on the RTT verify tab only.
+  it('RTT verify shows Cost by step after the cost block; a tab with no costSteps does not', () => {
+    const html = functionPanel(fn('rtt-verify'))
+    expect(html).toContain('id="h-rtt-verify-cost-steps">Cost by step')
+    expect(html.indexOf('Cost by step')).toBeGreaterThan(html.indexOf('Cost · time · model'))
+    expect(functionPanel(fn('new-feature-test'))).not.toContain('Cost by step')
+  })
+
   it('Overview: one card per function with spend, active time and a turnaround', () => {
     const html = overviewCards(functions)
     expect(html.match(/class="fn-card"/g)).toHaveLength(3)

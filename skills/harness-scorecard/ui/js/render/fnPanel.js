@@ -1,6 +1,7 @@
 // One function tab, and the Overview cards (SPEC-by-function §1). Pure HTML from /api/functions.
 import { esc, pct } from '../format.js';
 import { costBlock, functionModels } from './fnCost.js';
+import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
 import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
@@ -52,6 +53,7 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
     ${countStrip(fn)}</section>
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${costBlock(fn)}
+  ${fn.costSteps ? costStepsSection(fn, tables) : ''}
   ${BREAKDOWN[fn.id](extras, tables)}`;
 };
 

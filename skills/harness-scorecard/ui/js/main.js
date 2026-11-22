@@ -17,6 +17,7 @@ import { initTheme } from './theme.js';
 import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
 import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
 import { bindEvidence } from './evidenceController.js';
+import { bindRunCost } from './runCostController.js';
 import { bindUnits } from './unitsController.js';
 
 const $ = (id) => document.getElementById(id);
@@ -235,6 +236,7 @@ $('bm-skill').innerHTML = skillOptions();
 $('dd-query').value = current.ddQuery;
 bindEvents();
 bindEvidence();
+bindRunCost();
 bindUnits(() => filterFromState(current).filter);
 applyAccess();
 reload();
