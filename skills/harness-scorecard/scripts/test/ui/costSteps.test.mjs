@@ -141,10 +141,50 @@ describe('costSteps: filters and scope', () => {
   it('the feature filter keeps the sessions that paid for that feature', () => {
     expect(names({ feature: 'BCIN-200' })).toEqual(['comment'])
   })
-  it('a session shared with another function is not split here (the Spend does not count it either)', () => {
+  it('a session shared with another function and no readable transcript is not split here (the Spend lists it as shared)', () => {
     expect(names({})).toEqual(['read-ticket', 'comment'])
+  })
+  it('a session shared with another function whose transcript was read shows this function\'s runs (the Spend pays them)', () => {
+    const read = rows.map((r) => (r.id === 'run-cost:claude:cross:' + dir('BCIN-3') ? { ...r, facts: { ...r.facts, session: { ...r.facts.session, transcriptFound: true } } } : r))
+    expect(costSteps(read, { skills: SKILLS, filter: {} }).steps.map((s) => s.name)).toEqual(['read-ticket', 'comment', 'verdict'])
   })
   it('nothing in span → empty lists', () => {
     expect(costSteps(rows, { skills: SKILLS, filter: { from: '2026-12-01' } })).toEqual({ steps: [], runs: [], sessions: [], rateAsOf: null })
   })
 })
+
+describe('costSteps: stages (Automation review: analyze · hand check · file)', () => {
+  const RUN = 'automation-review/20261121T0100Z-lib'
+  const STAGE = { 'automation-review': 'analyze', 'automation-review-hand': 'hand check', 'automation-review-file': 'file' }
+  const view = { skills: new Set(Object.keys(STAGE)), filter: {}, stageOf: (skill) => STAGE[skill], stages: ['analyze', 'hand check', 'file'] }
+  const stamped = (skill) => ({ skill, runDir: RUN })
+  const staged = (skill, runKey, steps, start) => {
+    const row = runRow('ar1', runKey, { steps, start, session: summary({ pricedTotal: part(2.6), transcriptFound: true }) })
+    return { ...row, id: `run-cost:claude:ar1:${runKey}`, facts: { ...row.facts, skill, runDir: RUN, runKey } }
+  }
+  const rows = [
+    sessionRow('ar1', [], { runs: Object.keys(STAGE).map(stamped) }),
+    staged('automation-review', RUN, [step('gather', 0.2), step('judge', 1), step('render', 0.1)], '2026-11-21T01:00:00Z'),
+    staged('automation-review-hand', `${RUN}#hand`, [step('hand', 1), step('render', 0.2)], '2026-11-21T02:00:00Z'),
+    staged('automation-review-file', `${RUN}#file`, [step('file', 0.1)], '2026-11-21T03:00:00Z'),
+  ]
+  const out = costSteps(rows, view)
+
+  it('steps are grouped into stage header rows, each followed by its own steps', () => {
+    expect(out.steps.map((s) => [s.kind, s.stage, s.name])).toEqual([
+      ['stage', 'analyze', 'analyze'], ['step', 'analyze', 'gather'], ['step', 'analyze', 'judge'], ['step', 'analyze', 'render'],
+      ['stage', 'hand check', 'hand check'], ['step', 'hand check', 'hand'], ['step', 'hand check', 'render'],
+      ['stage', 'file', 'file'], ['step', 'file', 'file'],
+    ])
+    expect(out.steps.find((s) => s.kind === 'stage' && s.stage === 'hand check').usd).toBeCloseTo(1.2, 12)
+  })
+  it('each run carries its stage and its own run key (stages share one run folder)', () => {
+    expect(out.runs.map((r) => [r.stage, r.runKey])).toEqual([['file', `${RUN}#file`], ['hand check', `${RUN}#hand`], ['analyze', RUN]])
+  })
+  it('without stageOf the rows stay flat and runs carry no stage', () => {
+    const flat = costSteps(rows, { skills: view.skills, filter: {} })
+    expect(flat.steps.some((s) => s.kind === 'stage')).toBe(false)
+    expect(flat.runs[0].stage).toBeNull()
+  })
+})
+
