@@ -4,7 +4,8 @@
 // controller's; closing returns focus to the button that opened the panel.
 const dialogEl = () => document.getElementById('evidence-dialog');
 
-const templateFor = (runDir) => [...document.querySelectorAll('template[data-run-cost-for]')].find((t) => t.dataset.runCostFor === runDir);
+// key: `<runtime>:<sessionId>|<run key>` (fnCostSteps.js), so one run in two sessions opens the right panel.
+const templateFor = (key) => [...document.querySelectorAll('template[data-run-cost-for]')].find((t) => t.dataset.runCostFor === key);
 
 const openPanel = (button) => {
   const template = templateFor(button.dataset.runCost);

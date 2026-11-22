@@ -3,8 +3,8 @@
 // "(between steps)", "(shared)" and "steps not recorded" rows, then the runs, each with a Cost button
 // whose panel (runCostPanel.js) waits in a <template> beside it for runCostController.js. A view
 // with stages (Automation review) reads "Cost by stage": each stage row (its subtotal) is followed
-// by its own step rows, and the runs table names each run's stage. Panels are keyed by run key, so
-// two stages of one run folder keep their own panels.
+// by its own step rows, and the runs table names each run's stage. Panels are keyed by session and
+// run key, so two stages of one run folder, and one run seen in two sessions, keep their own panels.
 import { esc, plural, usd } from '../format.js';
 import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
 import { dataTable, tableView } from './dataTable.js';
@@ -49,7 +49,7 @@ const runTotals = (r, rateAsOf) => (r.totals
   ? `<td>${tokensText(r.totals.tokens)}</td><td>${usdText(r.totals.usd, [r.totals.usdSource].filter(Boolean), rateAsOf)}</td><td>${msText(r.totals.wallMs)}</td><td>${msText(r.totals.gateWaitMs)}</td>`
   : '<td colspan="4"><span class="note">steps not recorded: see the session</span></td>');
 
-const panelKey = (r) => r.runKey ?? r.runDir;
+const panelKey = (r) => `${r.runtime}:${r.sessionId}|${r.runKey ?? r.runDir}`;
 const stageCell = (r, staged) => (staged ? `<td>${esc(r.stage ?? '—')}</td>` : '');
 
 const runRow = (sessions, rateAsOf, staged) => (r) => `<tr>
@@ -75,7 +75,7 @@ export const costStepsSection = (fn, tables) => {
   const cs = fn.costSteps;
   return `<section class="section" aria-labelledby="h-${fn.id}-cost-steps">
     <div class="section-head"><h2 id="h-${fn.id}-cost-steps">${isStaged(cs) ? 'Cost by stage' : 'Cost by step'}</h2>
-      <p>Each session split into its runs' ${isStaged(cs) ? 'stages and ' : ''}steps. The Spend above counts each session's total, reported or priced where the runtime reported no whole-session total; a step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its session add up.</p></div>
+      <p>Each session split into its runs' ${isStaged(cs) ? 'stages and ' : ''}steps. In the Spend above, a session split by runs counts only this function's runs and the parts wholly its own; any other session counts its total, reported or priced where the runtime reported no whole-session total. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its session add up.</p></div>
     ${cs.runs.length ? `${stepsTable(cs)}${runsTable(fn, cs, tables)}` : '<p class="empty">No run in this span.</p>'}
   </section>`;
 };

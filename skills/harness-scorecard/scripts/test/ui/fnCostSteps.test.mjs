@@ -73,7 +73,7 @@ describe('Cost by step table (jsdom)', () => {
     const runs = rowsOf('.cost-runs-table')
     expect(runs.map((tr) => tr.querySelector('th').textContent)).toEqual([expect.stringContaining('BCIN-1'), expect.stringContaining('BCED-2')])
     expect(cellTexts(runs[1])).toContain('not recorded')
-    expect(runs[0].querySelector('[data-run-cost]').dataset.runCost).toBe(RUN_A)
+    expect(runs[0].querySelector('[data-run-cost]').dataset.runCost).toBe(`claude:s1|${RUN_A}`)
   })
   it('nothing in span → a note, no table', () => {
     document.body.innerHTML = costStepsSection({ id: 'rtt-verify', costSteps: { steps: [], runs: [], sessions: [], rateAsOf: null } }, {})
@@ -92,7 +92,7 @@ describe('per-run cost panel (jsdom)', () => {
 
   it('a run row opens its panel in the evidence dialog: its steps and its session reconciled', () => {
     render()
-    document.querySelector(`[data-run-cost="${RUN_A}"]`).click()
+    document.querySelector(`[data-run-cost="claude:s1|${RUN_A}"]`).click()
     const dialog = document.getElementById('evidence-dialog')
     expect(dialog.open).toBe(true)
     expect(dialog.querySelector('#evidence-title').textContent).toContain('BCIN-1')
@@ -107,6 +107,21 @@ describe('per-run cost panel (jsdom)', () => {
     expect(recon).toContain('Session total (priced): $1.20')
     expect(recon).toContain('adds up')
     expect(recon).toContain('reported by the runtime: $1.31')
+  })
+  it('one run in two sessions opens each session\'s own panel (panels are keyed by session and run)', () => {
+    const again = { ...costSteps.runs[0], sessionId: 's2', totals: { ...costSteps.runs[0].totals, usd: 0.3 } }
+    const two = { ...costSteps, runs: [costSteps.runs[0], again], sessions: [...costSteps.sessions, { ...costSteps.sessions[0], sessionId: 's2', total: 0.3 }] }
+    document.body.innerHTML = `<main>${costStepsSection({ id: 'rtt-verify', costSteps: two }, {})}</main><dialog id="evidence-dialog"></dialog>`
+    document.querySelector(`[data-run-cost="claude:s2|${RUN_A}"]`).click()
+    const dialog = document.getElementById('evidence-dialog')
+    expect(dialog.querySelector('.dialog-head').textContent).toContain('s2')
+    expect(dialog.querySelector('.run-cost-total').textContent).toContain('$0.30')
+  })
+  it('the section copy never says the Spend counts each split session\'s total', () => {
+    render()
+    const head = document.querySelector('.section-head').textContent
+    expect(head).not.toContain('counts each session\'s total')
+    expect(head).toContain('a session split by runs counts only this function\'s runs and the parts wholly its own')
   })
   it('a legacy run says its steps were not recorded and shows the session cost once, shared by its runs', () => {
     const html = runCostPanel(costSteps.runs[1], costSteps.sessions[1], costSteps.rateAsOf)
@@ -170,7 +185,7 @@ describe('Automation review → Cost by stage (jsdom)', () => {
     bindRunCost()
     const runs = rowsOf('.cost-runs-table')
     expect(runs.map((tr) => cellTexts(tr)[1])).toEqual(['hand check', 'analyze'])
-    document.querySelector(`[data-run-cost="${RUN}#hand"]`).click()
+    document.querySelector(`[data-run-cost="claude:a1|${RUN}#hand"]`).click()
     const dialog = document.getElementById('evidence-dialog')
     expect(dialog.querySelector('#evidence-title').textContent).toContain(RUN)
     expect(dialog.textContent).toContain('stage hand check')
