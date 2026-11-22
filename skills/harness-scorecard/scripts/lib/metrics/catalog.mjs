@@ -53,6 +53,8 @@ const STAGE_1 = [
   ar('areview.unchecked-prod', 'automation-review: possible-prod calls left unchecked after 2 days', 'rate', 'lower', AREVIEW),
   ar('areview.prod-recall-observed', 'automation-review: product issues called product (observed)', 'rate', 'higher', AREVIEW, ['grok-fix-artifacts', 'jira']),
   ar('areview.misclassified', 'automation-review: misclassified product issues', 'rate', 'lower', AREVIEW, ['grok-fix-artifacts', 'jira']),
+  // Grok's `fallback` adapted (SPEC-verify-areview-cost §4.2, D6).
+  ar('areview.fallback', 'Pipeline fallback rate', 'rate', 'lower', AREVIEW),
   ar('areview.script-precision', 'automation-review: SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
   ar('areview.image-precision', 'automation-review: IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], ['grok-fix-artifacts', 'jira']),
   ar('areview.field-completeness', 'automation-review: possible-prod cards with every STR field resolved', 'rate', 'higher', ['areview-summary']),
@@ -97,6 +99,7 @@ const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
 ])
 const turnaroundEntries = () => [
   entry('turnaround.hand-verdict', 'Review day → hand verdict (days)', 'duration', 'lower', GROK),
+  entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),
   entry('turnaround.fix-merge:fix', 'Grok Fix Bot: first attempt → PR merged (days)', 'duration', 'lower', ['grok-fix-artifacts', 'github']),
   entry('turnaround.fix-merge:fixdirect', 'qa-wdio-fix-jobs: first attempt → PR merged (days)', 'duration', 'lower', ['qa-wdio-fix-jobs', 'github']),
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),

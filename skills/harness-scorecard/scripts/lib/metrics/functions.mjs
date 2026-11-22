@@ -5,7 +5,7 @@ import { COST_SKILLS } from './costSkills.mjs'
 
 // SPEC-scorecard-areview §4: the automation-review families, shown on the Automation review tab (T22).
 const AREVIEW_METRICS = Object.freeze([
-  'areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod',
+  'areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback',
   'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share',
   'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope',
 ])
@@ -22,7 +22,7 @@ export const FUNCTIONS = Object.freeze([
     ],
     workflow: 'pipeline',
     // duration.per-run:areview is a wall time, not a turnaround; it is listed here so the tab shows it.
-    turnaround: ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'],
+    turnaround: ['turnaround.hand-verdict', 'turnaround.hand-verdict:areview', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'],
   },
   {
     id: 'rtt-verify', name: 'RTT verify', skills: ['verify'],

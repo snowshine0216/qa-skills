@@ -13,8 +13,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 121 ids: 46 Stage 1 rates and counts (13 of them the automation-review families; on-schedule removed, D4), 3 Stage 3 escape metrics, 60 per-skill cost and time ids (10 skills), 6 function totals, 5 turnarounds, 1 run duration', () => {
-    expect(CATALOG).toHaveLength(121)
+  it('has 123 ids: 47 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4), 3 Stage 3 escape metrics, 60 per-skill cost and time ids (10 skills), 6 function totals, 6 turnarounds, 1 run duration', () => {
+    expect(CATALOG).toHaveLength(123)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -126,7 +126,7 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   })
 
   it('automation-review shows the run wall time after the Grok turnarounds (the headline turnaround stays first)', () => {
-    expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
+    expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict', 'turnaround.hand-verdict:areview', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'duration.per-run:areview'])
   })
 
   it('a session that ran both automation-review stages (or one with a Grok bot) counts for cost.total:automation-review', () => {

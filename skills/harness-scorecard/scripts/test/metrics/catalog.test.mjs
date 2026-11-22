@@ -38,12 +38,14 @@ describe('metric catalog registry', () => {
       'areview.field-completeness', 'areview.rule-share', 'areviewhand.blocked-by-scope',
       // Owner answer 5 to Checkpoint E (T22c).
       'areviewhand.product-recall-observed',
+      // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
+      'areview.fallback',
     ]
     const cost = ['fix', 'fixdirect', 'plan', 'author', 'run', 'review', 'hand', 'verify', 'areview', 'areviewhand']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
     const byFunction = ['automation-review', 'rtt-verify', 'new-feature-test'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
-    const turnaround = ['turnaround.hand-verdict', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
+    const turnaround = ['turnaround.hand-verdict', 'turnaround.hand-verdict:areview', 'turnaround.fix-merge:fix', 'turnaround.fix-merge:fixdirect', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
     expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
   })
 

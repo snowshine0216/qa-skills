@@ -18,7 +18,7 @@ export const SECTIONS = Object.freeze({
   'automation-review': [
     { title: 'Product issue classification', who: 'Grok Review Bot', ids: ['review.coverage', 'review.prod-precision', 'review.prod-recall-observed', 'misclassified', 'review.unchecked-prod', 'fallback'] },
     { title: 'Product issue confirmation', who: 'Grok Test Bot (hand repro)', ids: ['hand.conclusive', 'hand.product-precision', 'hand.product-recall-observed'] },
-    { title: 'automation-review triage', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
+    { title: 'automation-review triage', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
     { title: 'automation-review hand check', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
     { title: 'Automation script fixing', who: 'Grok Fix Bot · qa-wdio-fix-jobs', ids: ['fix.success', 'fix.precision', 'fixdirect.success', 'fixdirect.precision', 'fix.false-fix', 'fix.unauthorized'] },
     { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
@@ -55,6 +55,7 @@ export const LABELS = Object.freeze({
   'areview.prod-recall-observed': 'Product issues called prod first (automation-review, observed)',
   'areview.misclassified': 'Product issues first called script / env (automation-review)',
   'areview.unchecked-prod': 'Possible-prod calls not followed up (automation-review, 2+ days)',
+  'areview.fallback': 'Failed TCs the pipeline gave up on (automation-review)',
   'areview.script-precision': 'SCRIPT calls that were script',
   'areview.image-precision': 'IMAGE calls that were only a baseline change',
   'areview.field-completeness': 'Possible-prod cards complete enough to reproduce',
@@ -105,6 +106,7 @@ export const NOTES = Object.freeze({
 
 export const TURNAROUND_LABELS = Object.freeze({
   'turnaround.hand-verdict': 'Review day → hand verdict',
+  'turnaround.hand-verdict:areview': 'automation-review: run created → hand verdict',
   'turnaround.fix-merge:fix': 'Grok fix: first attempt → PR merged',
   'turnaround.fix-merge:fixdirect': 'qa-wdio-fix-jobs: first attempt → PR merged',
   'turnaround.verify': 'Defect resolved → AI verify label',

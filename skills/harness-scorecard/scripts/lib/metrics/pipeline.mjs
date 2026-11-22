@@ -1,6 +1,7 @@
 // Pipeline metrics (METRICS-CATALOG §3 "Grok pipeline"), in families by origin (SPEC-scorecard-areview
 // §3): review.* / misclassified / fallback / hand.* score Grok rows (no facts.origin = grok);
-// areview.* / areviewhand.* score automation-review rows with identical definitions. A family sees
+// areview.* / areviewhand.* score automation-review rows with identical definitions (areview.fallback
+// is Grok's fallback; SPEC-verify-areview-cost §4.2). A family sees
 // only its own pipeline-tc rows, so a call settles only by hand verdicts of its own origin; the
 // evidence lanes (fix, defect, clearance) are shared. areview.script-precision and
 // areview.image-precision (classPrecision.mjs), areview.field-completeness and areview.rule-share
@@ -131,6 +132,8 @@ export const PIPELINE_METRICS = Object.freeze({
   ...family(REVIEW_UNITS, 'areview', AREVIEW_ORIGIN, REVIEW_NAMES),
   ...family(CLASS_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(CLASS_UNITS)),
   ...family(AREVIEW_UNITS, 'areview', AREVIEW_ORIGIN, Object.keys(AREVIEW_UNITS)),
+  // areview.fallback (SPEC-verify-areview-cost §4.2): the Grok fallback over the call's own (executor's) hand check.
+  ...family(FALLBACK_UNITS, 'areview', AREVIEW_ORIGIN, ['fallback'], {}, executorView),
   ...family(HAND_UNITS, 'areviewhand', AREVIEW_ORIGIN, AREVIEW_HAND_NAMES, {}, executorView),
   ...family(SCOPE_UNITS, 'areviewhand', AREVIEW_ORIGIN, Object.keys(SCOPE_UNITS), {}, executorView),
 })
