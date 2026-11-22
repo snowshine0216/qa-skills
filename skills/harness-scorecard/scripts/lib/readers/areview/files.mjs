@@ -13,7 +13,8 @@ import { runFacts } from './runRows.mjs'
 
 export const AREVIEW_DIR = AREVIEW_OUTPUT_DIR
 const REGISTRY = REGISTRY_DIR_NAME
-const HAND_MANIFEST = 'manifest.json' // the hand-check spawn manifest, not a result
+// The hand-check spawn manifests, not results: batch 1 and its retry, batch n and its retry (automation-review hand batches).
+const HAND_MANIFEST = /^manifest(-batch-\d+)?(-retry)?\.json$/
 const STAMP = /^session-.+\.json$/
 
 const entries = (dir) => {
@@ -62,7 +63,7 @@ const readCase = (dir, ref, entry) => {
   return { caseId: entry.caseId, ref: `${ref}/cases/${name}`, ...(read ?? { problem: { reason: 'CASE_FILE_MISSING', detail: null } }) }
 }
 
-const readHands = (dir, ref, runId) => listFiles(join(dir, 'hand')).filter((n) => n.endsWith('.json') && n !== HAND_MANIFEST)
+const readHands = (dir, ref, runId) => listFiles(join(dir, 'hand')).filter((n) => n.endsWith('.json') && !HAND_MANIFEST.test(n))
   .map((name) => ({ ref: `${ref}/hand/${name}`, ...readChecked(join(dir, 'hand', name), (v) => checkHand(v, runId), 'INVALID_HAND_RESULT') }))
 
 const readStamps = (dir, ref) => listFiles(join(dir, 'receipts')).filter((n) => STAMP.test(n))
