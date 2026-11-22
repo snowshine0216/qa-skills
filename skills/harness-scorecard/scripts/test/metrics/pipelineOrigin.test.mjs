@@ -5,10 +5,10 @@
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_METRICS, prodCallUnits } from '../../lib/metrics/pipeline.mjs'
 import { CATALOG, catalogEntry } from '../../lib/metrics/catalog.mjs'
-import { allSources, defect, tc } from './fixtures.mjs'
+import { allSources, defect, fix, tc } from './fixtures.mjs'
 
 const AREVIEW_SOURCES = ['areview-summary', 'areview-hand', 'areview-outcomes']
-const ctx = { sources: allSources(...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs'), asOf: '2026-11-14' }
+const ctx = { sources: allSources(...AREVIEW_SOURCES, 'jira', 'qa-wdio-fix-jobs', 'areview-fix'), asOf: '2026-11-14' }
 const run = (id, rows) => PIPELINE_METRICS[id](rows, ctx)
 const ar = (id, facts = {}) => tc(id, { origin: 'areview', inSummary: true, ...facts }, { id: `pipeline-tc:areview:afternoon:2026-11-01:JOB:${id}` })
 
@@ -80,6 +80,32 @@ describe('areview.* and areviewhand.* score automation-review rows only', () => 
     const rows = [ar('A9', { triage: 'image', jiraKeys: ['BCIN-1'] }), defect('BCIN-1', { tcs: ['A9'], resolution: 'Done', mergedPrs: 1 }, { date: '2026-11-03' })]
     expect(run('areview.prod-recall-observed', rows).n).toBe(run('areview.misclassified', rows).n)
     expect(run('areview.misclassified', rows).k + run('areview.prod-recall-observed', rows).k).toBe(run('areview.misclassified', rows).n)
+  })
+})
+
+// D6: a fix whose plan names a product cause (bounced) proves a product issue, whichever origin wrote
+// it: a direct qa-wdio-fix-jobs run, or an automation-review fix folder (readers/areview/fixes.mjs).
+describe('fix-bounce evidence from both fix origins (D6)', () => {
+  const areviewFix = (id, facts) => fix(id, { origin: 'areview', disposition: 'proposal-only', ...facts }, {
+    id: `fix:areview:${id}:2026-11-02`, source: { kind: 'areview-fix', ref: `automation-review/afternoon/2026-11-01/handoff/fix/${id}`, hash: null, readAt: 'x' },
+  })
+  const directFix = (id, facts) => fix(id, { origin: 'direct', ...facts }, { id: `fix:direct:${id}:2026-11-02` })
+  const BOUNCE = { bounced: true, bouncedAt: '2026-11-02' }
+
+  it.each([['automation-review', areviewFix], ['direct', directFix]])('a %s fix that bounced settles a possible-prod call as correct', (_, made) => {
+    const rows = [ar('P1', { triage: 'possible-prod' }), made('P1', BOUNCE)]
+    expect(run('areview.prod-precision', rows)).toMatchObject({ k: 1, n: 1, pending: 0 })
+  })
+
+  it.each([['automation-review', areviewFix], ['direct', directFix]])('a %s fix that bounced makes a script call misclassified', (_, made) => {
+    const rows = [ar('S1', { triage: 'script' }), made('S1', BOUNCE)]
+    expect(run('areview.misclassified', rows)).toMatchObject({ k: 1, n: 1 })
+  })
+
+  it('an automation-review fix that did not bounce is no product evidence', () => {
+    const rows = [ar('P1', { triage: 'possible-prod' }), ar('S1', { triage: 'script' }), areviewFix('P1', { bounced: false }), areviewFix('S1', { bounced: false })]
+    expect(run('areview.prod-precision', rows)).toMatchObject({ n: 0, pending: 1 })
+    expect(run('areview.misclassified', rows)).toMatchObject({ state: 'unavailable' })
   })
 })
 
