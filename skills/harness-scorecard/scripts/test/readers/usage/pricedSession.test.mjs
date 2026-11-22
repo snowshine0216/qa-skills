@@ -1,7 +1,7 @@
 // D1 (SPEC-verify-areview-cost §4.8 "USD", owner 2026-11-22: every skill): a Claude session whose
 // transcript has no cost-state, or whose cost-state covers only its last process, gets a priced total
 // from its own main and subagent usage lines; a cost-state covering the whole session stays reported.
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -117,6 +117,22 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     expect(byId['session-usage:claude:plan'].facts).toMatchObject({ status: 'priced', costUsd: 15, costSource: 'priced', reportedPartial: true, reportedPartialUsd: 7.96 })
     expect(byId['session-usage:claude:whole'].facts).toMatchObject({ status: 'reported', costUsd: 7.96, costSource: 'reported' })
     expect(byId['session-usage:claude:whole'].facts).not.toHaveProperty('reportedPartial')
+  })
+
+  it('a symlinked transcript is not priced through the link: the reading records TRANSCRIPT_SYMLINK', async () => {
+    put('qa-test-plan/BCIN-2/receipts/session-claude-linked.json', stamp('qa-test-plan', 'linked'))
+    writeFileSync(join(tmp, 'elsewhere.jsonl'), `${assistant('2026-11-21T01:10:00.000Z')}\n`)
+    mkdirSync(join(projects, '-proj'), { recursive: true })
+    symlinkSync(join(tmp, 'elsewhere.jsonl'), join(projects, '-proj', 'linked.jsonl'))
+    const out = await read()
+    expect(out.rows.find((r) => r.id === 'session-usage:claude:linked').facts).toMatchObject({ status: 'not-covered', costSkipReason: 'NO_USAGE', pricingSkipReason: 'TRANSCRIPT_SYMLINK' })
+  })
+
+  it('caches parsed transcript usage under the usage cache dir', async () => {
+    put('qa-test-plan/BCIN-2/receipts/session-claude-plan.json', stamp('qa-test-plan', 'plan'))
+    log('plan', [assistant('2026-11-21T01:10:00.000Z')], [assistant('2026-11-21T01:20:00.000Z')])
+    await read()
+    expect(readdirSync(join(tmp, 'cache', 'transcripts'))).toHaveLength(2)
   })
 
   // Claude Code deletes old transcripts: a priced past session keeps its Spend.

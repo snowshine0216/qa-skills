@@ -84,8 +84,10 @@ export const settleReading = ({ cacheDir, runtime, sessionId, fresh }) => {
 // After pricing (raw: the settled reading, final: pricedReading's result) → the reading to keep.
 // A priced reading is saved. A reading that needed pricing but got no priced total (transcript
 // deleted or unreadable) keeps the cached priced one.
+const unpriced = (raw, final) => final.status === raw.status && needsPricing(raw)
+
 export const settlePriced = ({ cacheDir, raw, final }) => {
-  if (final.status !== 'priced' && (final !== raw || !needsPricing(raw))) return final
+  if (final.status !== 'priced' && !unpriced(raw, final)) return final
   const cached = loadReading(cacheDir, raw.runtime, raw.sessionId)
   if (final.status !== 'priced') return cached?.status === 'priced' ? cached : final
   if (!sameReading(final, cached)) saveReading(cacheDir, final)

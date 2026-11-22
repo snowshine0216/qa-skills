@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -129,6 +129,30 @@ describe('readRunCost (real temp roots)', () => {
     const out = read()
     expect(out.rows.map((r) => r.id)).toEqual(['run-cost:claude:gone:defect-verify/BCIN-1/r1'])
     expect(out.rows[0].facts).toMatchObject({ stepsFrom: 'none', reason: 'NO_TRANSCRIPT' })
+  })
+
+  it('a symlinked transcript is not followed: the run says TRANSCRIPT_SYMLINK, not NO_TRANSCRIPT', () => {
+    const R = 'defect-verify/BCIN-1/r1'
+    stampRun(R, 0, 60)
+    trace(R, [stage('verdict', 'open', 0), stage('verdict', 'close', 60)])
+    write(join(tmp, 'elsewhere.jsonl'), `${assistant(5)}\n`)
+    mkdirSync(join(projects, '-proj'), { recursive: true })
+    symlinkSync(join(tmp, 'elsewhere.jsonl'), join(projects, '-proj', `${SID}.jsonl`))
+    const out = read()
+    expect(out.rows[0].facts).toMatchObject({ stepsFrom: 'none', reason: 'TRANSCRIPT_SYMLINK', session: { transcriptFound: false, transcriptSkipReason: 'TRANSCRIPT_SYMLINK' } })
+    expect(out.sessions[0].session).toMatchObject({ transcriptFound: false, transcriptSkipReason: 'TRANSCRIPT_SYMLINK' })
+  })
+
+  it('caches the main transcript usage per file under the cache dir', () => {
+    const R = 'defect-verify/BCIN-1/r1'
+    stampRun(R, 0, 60)
+    trace(R, [stage('verdict', 'open', 0), stage('verdict', 'close', 60)])
+    mainLog([assistant(5)])
+    const cacheDir = join(tmp, 'cache')
+    const { sessions } = groupSessions(readStamps(outputRoot).stamps)
+    const once = readRunCost({ outputRoot, projectsDir: projects, sessions, readAt: t(2000), rates: RATES, cacheDir })
+    expect(readdirSync(join(cacheDir, 'transcripts'))).toHaveLength(1)
+    expect(readRunCost({ outputRoot, projectsDir: projects, sessions, readAt: t(2000), rates: RATES, cacheDir }).rows).toEqual(once.rows)
   })
 
   it('uses the session reported total when the session is wholly one run', () => {

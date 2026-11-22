@@ -2,11 +2,15 @@
 // §4.1, §4.8). I/O edge, read-only: per run folder its cost_report.json, else its trace file; per
 // Claude session its main and subagent transcripts (lib/run-trace/usage/sessionFiles.mjs). Lines
 // are reduced at once to usage numbers, first timestamps and the run folders a subagent names; no
-// message text is returned. The split itself is the pure runCostCore.
+// message text is returned. The split itself is the pure runCostCore. Transcripts are read capped and
+// never through a symlink (lib/run-trace/usage/transcriptRead.mjs); a refused one is recorded by its
+// code (TRANSCRIPT_SYMLINK, TRANSCRIPT_TOO_LARGE) instead of NO_TRANSCRIPT. The main transcript's
+// usage is cached per file under cacheDir, so an unchanged transcript is not parsed again.
 import { join } from 'node:path'
 import { LLM_RATE_AUTHORITY } from '../../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { parseAssistantUsage } from '../../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { locateSession, readLines } from '../../../../../../lib/run-trace/usage/sessionFiles.mjs'
+import { readTranscriptUsage, transcriptSkipCode } from '../../../../../../lib/run-trace/usage/transcriptRead.mjs'
 import { stepsFromTrace } from '../../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { readCandidate } from '../shared/files.mjs'
 import { RUN_COST_CONFIG } from './runCostConfig.mjs'
@@ -62,15 +66,25 @@ const subagentOf = (located, runDirs) => {
 const NO_TRANSCRIPT = Object.freeze({ transcriptFound: false, main: [], subagents: [] })
 
 // A transcript that cannot be read leaves the session unsplit rather than failing the usage source.
-const transcriptOf = ({ runtime, sessionId }, projectsDir, runDirs) => {
+const transcriptOf = ({ runtime, sessionId }, { projectsDir, cacheDir }, runDirs) => {
   if (runtime !== 'claude') return NO_TRANSCRIPT
   try {
     const located = locateSession({ projectsDir, sessionId })
     if (!located) return NO_TRANSCRIPT
-    return { transcriptFound: true, main: parseAssistantUsage(readLines(located.mainLog)), subagents: located.subagents.map((s) => subagentOf(s, runDirs)) }
-  } catch {
-    return NO_TRANSCRIPT
+    const main = readTranscriptUsage(located.mainLog, { cacheDir, parse: parseAssistantUsage })
+    return { transcriptFound: true, main, subagents: located.subagents.map((s) => subagentOf(s, runDirs)) }
+  } catch (error) {
+    const code = transcriptSkipCode(error)
+    return code ? { ...NO_TRANSCRIPT, transcriptSkipReason: code } : NO_TRANSCRIPT
   }
+}
+
+// A refused transcript: its code on the session summary and in place of each run's NO_TRANSCRIPT.
+const withSkipReason = ({ rows, session }, reason) => {
+  if (!reason) return { rows, session }
+  const withReason = { ...session, transcriptSkipReason: reason }
+  const rowOf = (row) => ({ ...row, facts: { ...row.facts, session: withReason, ...(row.facts.reason === 'NO_TRANSCRIPT' ? { reason } : {}) } })
+  return { rows: rows.map(rowOf), session: withReason }
 }
 
 const sessionKey = (session) => `${session.runtime}:${session.sessionId}`
@@ -80,16 +94,18 @@ const readSession = (session, runs, ctx) => {
   const byKey = new Map(runs.map((r) => [r.key, r]))
   const stepSources = Object.fromEntries([...byKey.values()].map((r) => [r.key, stepSourceOf(ctx.outputRoot, r.runDir, ctx.config[r.skill])]))
   const reportedUsd = ctx.reported[sessionKey(session)] ?? null
-  return buildRunCost({
-    runtime: session.runtime, sessionId: session.sessionId, runs, stepSources, ...transcriptOf(session, ctx.projectsDir, runDirs),
+  const { transcriptSkipReason, ...transcript } = transcriptOf(session, ctx, runDirs)
+  return withSkipReason(buildRunCost({
+    runtime: session.runtime, sessionId: session.sessionId, runs, stepSources, ...transcript,
     config: ctx.config, rates: ctx.rates, now: ctx.now, readAt: ctx.readAt, reportedUsd,
-  })
+  }), transcriptSkipReason)
 }
 
 // sessions: groupSessions output; reported: { 'runtime:sessionId': reported session USD }.
 // → { rows, sessions: [{ key, rows, session }], notes: { sessions, rows, unreconciled: [key] } }
-export const readRunCost = ({ outputRoot, projectsDir, sessions, reported = {}, readAt, now = readAt, rates = LLM_RATE_AUTHORITY, config = RUN_COST_CONFIG }) => {
-  const ctx = { outputRoot, projectsDir, reported, readAt, now, rates, config }
+// cacheDir: the usage cache dir (optional); parsed main-transcript usage is cached under it.
+export const readRunCost = ({ outputRoot, projectsDir, sessions, reported = {}, readAt, now = readAt, rates = LLM_RATE_AUTHORITY, config = RUN_COST_CONFIG, cacheDir }) => {
+  const ctx = { outputRoot, projectsDir, reported, readAt, now, rates, config, cacheDir }
   const read = sessions
     .map((session) => ({ session, runs: configuredRuns(session.stamps, config) }))
     .filter(({ runs }) => runs.length > 0)

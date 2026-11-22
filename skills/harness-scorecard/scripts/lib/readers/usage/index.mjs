@@ -48,18 +48,18 @@ const reportedOf = (sessions, reads) => Object.fromEntries(sessions.map((s, i) =
 
 // The session's priced total: its run-cost split when it has one, else its transcript, read only
 // when the reading needs it.
-const summaryOf = (session, reading, summaries, projectsDir) => {
+const summaryOf = (session, reading, summaries, { projectsDir, cacheDir }) => {
   if (!needsPricing(reading)) return undefined
-  return summaries.get(`${session.runtime}:${session.sessionId}`) ?? priceSession({ projectsDir, sessionId: session.sessionId })
+  return summaries.get(`${session.runtime}:${session.sessionId}`) ?? priceSession({ projectsDir, sessionId: session.sessionId, cacheDir })
 }
 
 // Each session's reading, priced when it has no complete cost-state; a priced reading is cached, and
 // kept when its transcript is gone (cache.mjs settlePriced).
-const finalReadings = (sessions, reads, runCost, { projectsDir, cacheDir }) => {
+const finalReadings = (sessions, reads, runCost, dirs) => {
   const summaries = new Map(runCost.sessions.map((s) => [s.key, s.session]))
   return sessions.map((s, i) => {
     const raw = reads[i].reading
-    return settlePriced({ cacheDir, raw, final: pricedReading(raw, summaryOf(s, raw, summaries, projectsDir)) })
+    return settlePriced({ cacheDir: dirs.cacheDir, raw, final: pricedReading(raw, summaryOf(s, raw, summaries, dirs)) })
   })
 }
 
@@ -72,7 +72,7 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
   const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
   const scheduled = readSessionLogs({ dataRoot: dirname(outputRoot) })
   const reported = preferScheduled(reportedOf(sessions, reads), scheduled.sessions)
-  const runCost = readRunCost({ outputRoot, projectsDir: claudeProjectsRoot, sessions, reported, readAt })
+  const runCost = readRunCost({ outputRoot, projectsDir: claudeProjectsRoot, sessions, reported, readAt, cacheDir })
   const readings = finalReadings(sessions, reads, runCost, { projectsDir: claudeProjectsRoot, cacheDir })
   const read = [...sessions.map((session, i) => buildSessionRow(session, readings[i], readAt)), ...runCost.rows]
   const withLogs = applySessionLogs({ rows: read, sessions: scheduled.sessions, readAt })

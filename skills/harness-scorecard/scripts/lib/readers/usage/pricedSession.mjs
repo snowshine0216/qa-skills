@@ -5,7 +5,9 @@
 // sessionPricing.mjs): status 'priced', costSource 'priced', with the rate table's as_of. An unpriced
 // model keeps tokens only (unknown is never 0). A reported total that covers only the last process
 // of a resumed session (reportedPartial, partialReport.mjs) gives way to the priced total the same
-// way, kept as reportedPartialUsd. A whole-session report and every other reading stay as read.
+// way, kept as reportedPartialUsd. A whole-session report and every other reading stay as read. A
+// transcript refused by its reader (TRANSCRIPT_SYMLINK, TRANSCRIPT_TOO_LARGE) leaves the reading
+// unpriced with that code as pricingSkipReason.
 
 const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheCreation']
 
@@ -28,6 +30,7 @@ const repriced = (reading, total, rateAsOf) => {
 
 // summary: the session part of buildRunCost ({ transcriptFound, pricedTotal: { tokens, usd }, rateAsOf }).
 export const pricedReading = (reading, summary) => {
+  if (summary?.transcriptSkipReason && needsPricing(reading)) return { ...reading, pricingSkipReason: summary.transcriptSkipReason }
   if (summary?.transcriptFound !== true || !hasTokens(summary.pricedTotal?.tokens)) return reading
   if (partlyReported(reading)) return repriced(reading, summary.pricedTotal, summary.rateAsOf)
   if (!lacksCostState(reading)) return reading
