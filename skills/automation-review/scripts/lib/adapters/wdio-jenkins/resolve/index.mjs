@@ -8,6 +8,7 @@ import { ciPasswordFallback } from '../caseBase.mjs'
 import { resolveAccount } from './account.mjs'
 import { resolveActions } from './actions.mjs'
 import { buildProgram, caseContext } from './context.mjs'
+import { resolveCopySetup } from './copySetup.mjs'
 import { resolveObjects } from './objects.mjs'
 import { openPath } from './openPath.mjs'
 import { refEvidence, specRefs } from './refs.mjs'
@@ -39,9 +40,11 @@ const sourceReason = (specSources, specPath) => {
 }
 
 // The setup steps and the account their call passes (F1d); its password falls back to the console's
-// CI password the same way the case account's does.
-const setupFields = (ctx, open, env) => {
-  const { setupAccount, ...steps } = resolveSetup(ctx, open, { ciUser: env.ciUser })
+// CI password the same way the case account's does. A custom-app open (setup.mjs), else an open of a
+// runtime REST copy (copySetup.mjs, clarified 2026-11-22).
+const setupFields = (ctx, open, env, caseUser) => {
+  const app = resolveSetup(ctx, open, { ciUser: env.ciUser })
+  const { setupAccount, ...steps } = app.setup ? app : resolveCopySetup(ctx, open, { ciUser: env.ciUser, caseUser })
   if (!setupAccount) return steps
   return { ...steps, setupAccount: { user: setupAccount.user, password: setupAccount.password ?? ciPasswordFallback(env.password) } }
 }
@@ -71,6 +74,6 @@ export const resolveSpecFields = ({ program, specSources, specPath, tcId, frames
     actual: unresolved(JUDGMENT_PENDING),
     specRefs: refs,
     evidence: refEvidence(specSources, refs),
-    ...(isResolved(object.guid) ? {} : setupFields(ctx, found.open, env)),
+    ...(isResolved(object.guid) ? {} : setupFields(ctx, found.open, env, account.user)),
   }
 }

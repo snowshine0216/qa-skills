@@ -23,9 +23,44 @@ const at = (path, line) => `spec:${path}@${SHA8}:L${line}`
 const DELETE = (path, line) => [{ recipe: 'custom-app.delete', args: {}, source: at(path, line) }]
 
 describe('setup recipes known to the resolver', () => {
-  it('are the closed V1 pair', () => {
-    expect(SETUP_RECIPES).toEqual(['custom-app.create', 'custom-app.delete'])
+  it('are the closed set: the custom-app pair and the runtime REST copy pair (clarified 2026-11-22)', () => {
+    expect(SETUP_RECIPES).toEqual(['custom-app.create', 'custom-app.delete', 'object.copy', 'object.delete'])
     expect(CUSTOM_APP_BODY_MODULE).toBe('constants/customApp/customAppBody.js')
+  })
+})
+
+// Clarified (2026-11-22): the body may come from any body builder a constants/customApp/ module exports
+// (a function named get…Body…), not only getCustomAppBody.
+describe('resolveSpecFields: other custom-app body builders', () => {
+  const REMOVE_INFO = [
+    "export const mstrUser = { credentials: { username: 'mstr1', password: '***' } };",
+    'export function getRemoveObjectsCustomAppBody({ name, dropZoneRemoveFromReportByDefault }) { return { name, reportSettings: { dropZoneRemoveFromReportByDefault } }; }',
+    'export function removeAllObjects({ name }) { return { name }; }',
+  ].join('\n')
+  const synthetic = (call) => {
+    const SPEC = 'tests/wdio/specs/regression/customapp/Builder.spec.js'
+    const text = [
+      "import { mstrUser, getRemoveObjectsCustomAppBody, removeAllObjects } from '../../../constants/customApp/info.js';",
+      "import createCustomApp from '../../../api/customApp/createCustomApp.js';",
+      "describe('b', () => {",
+      '    let { libraryPage } = browsers.pageObj1;',
+      "    it('[TC10003] builder', async () => {",
+      `        const id = await createCustomApp({ credentials: mstrUser.credentials, customAppInfo: ${call} });`,
+      '        await libraryPage.openCustomAppById({ id });',
+      '    });',
+      '});',
+    ].join('\n')
+    const own = fixtureSpecSources({ ...fixtureFiles(CUSTOMAPP_DIR), [INFO]: REMOVE_INFO, [SPEC]: text })
+    return resolveSpecFields({ program: programOf(own, SPEC_ROOT), specSources: own, specPath: resolved(SPEC, 'console:L1'), tcId: 'TC10003', frames: [], env: ENV })
+  }
+
+  it('a literal call of an exported get…Body… function is the call form with its own name and module', () => {
+    const out = synthetic("getRemoveObjectsCustomAppBody({ name: 'auto_x', dropZoneRemoveFromReportByDefault: true })")
+    expect(out.setup[0].args.body).toEqual({ call: 'getRemoveObjectsCustomAppBody', module: INFO, args: { name: 'auto_x', dropZoneRemoveFromReportByDefault: true } })
+  })
+
+  it('a function not named like a body builder gives no setup step', () => {
+    expect(synthetic("removeAllObjects({ name: 'auto_x' })").setup).toBeUndefined()
   })
 })
 
