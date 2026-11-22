@@ -16,13 +16,14 @@ Spec `SPEC-verify-areview-cost.md`, plan `plan-verify-areview-cost.md`.
 - [x] T5 remove Grok source and Grok-only metrics
 - [x] T6 remove schedules
 - [x] T7 automation-review file / fix stamps
-- [ ] T8 scheduled session cost reader
+- [x] T8 scheduled session cost reader
 - [x] T9 windowed, priced attribution
 - [ ] T10 Automation review tab: Cost by stage
 - [x] T11 qa-wdio-fix-jobs capture in both modes
 - [x] T7b per-skill stamp files; interactive fix / fix-resume stamps; failed prepare-fix closes window
 - [x] T11b qa-wdio-fix-jobs record-pr (direct PR capture); scan --run-dir
-- [ ] T12 automation-review fix rows
+- [x] T12 automation-review fix rows
 - [ ] T13 automation-fix function, metrics, tab
+- [ ] T13c direct fix PRs matched from GitHub; ADR 0044 amendment
 - [ ] T14 docs, answer-key amendment
 - [ ] Checkpoint B: real check, three-persona review, fixes, PR
