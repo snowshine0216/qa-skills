@@ -66,6 +66,14 @@ describe('outcome add on a call of a re-rendered run', () => {
     expect(summary.cases.find((c) => c.caseId === PROD).actions.ticket.state).toBe('not-needed')
   })
 
+  it('a throwing renderRun: exit 1 RENDER_FAILED, the outcome line kept (review 6)', async () => {
+    const out = await outcomeCommand(['add', '--case', PROD, '--event', 'hand-verdict', '--verdict', 'PASS', '--when', '2026-11-20'],
+      { ...deps(), renderRun: () => { throw new Error('render boom') } })
+    expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', errors: ['render boom'] })
+    const outcomes = readText(join(root, 'output/automation-review/registry/outcomes.jsonl')).split('\n').filter(Boolean).map((l) => JSON.parse(l))
+    expect(outcomes.filter((o) => o.source?.kind === 'person')).toEqual([expect.objectContaining({ settles: PROD, event: 'hand-verdict', value: expect.objectContaining({ verdict: 'PASS' }) })])
+  })
+
   it('a person verdict older than the run hand check is recorded but does not change the page', async () => {
     const out = await report('PASS', '2026-11-18')
     expect(out).toMatchObject({ exitCode: 0, appended: 1 })

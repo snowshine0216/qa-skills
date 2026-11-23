@@ -37,7 +37,7 @@ const RENDER_STATES = Object.freeze(['handed-off', 'awaiting-hand', 're-rendered
 
 // The report of the call's run, re-rendered in place with the outcome just recorded; { skipped } for a run that has no
 // page to refresh yet (or none at all).
-const reRenderRun = async (d, dataRoot, kase) => {
+const reRenderUnsafe = async (d, dataRoot, kase) => {
   const ref = caseRef(kase.caseId)
   const runDir = join(dataRoot, 'output', 'automation-review', ref.profile, ref.folder)
   const run = await readJsonOrNull(join(runDir, 'run.json'))
@@ -45,8 +45,13 @@ const reRenderRun = async (d, dataRoot, kase) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: loaded.errors ?? [loaded.error] } }
   const ctx = { runDir, run, profile: loaded.profile, clock: d.now, dataRoot, env: d.env, qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun }
-  return reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
+  return reRenderInPlace(ctx, run, false)
 }
+
+const renderFailed = (error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } })
+
+// Any throw after the outcome is appended (the profile, the case ref, the render) is RENDER_FAILED; the outcome is kept.
+const reRenderRun = (d, dataRoot, kase) => reRenderUnsafe(d, dataRoot, kase).catch(renderFailed)
 
 const renderPart = (rendered) => {
   if (rendered.error) return rendered.error
