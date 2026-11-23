@@ -8,6 +8,8 @@
 //     spec sources (reresolveIo.mjs; a URL helper it did not save is read from the test repo, and the
 //     files used are saved into this run: `sources`); unusable sources keep the stored resolution
 //     with a warning.
+//     A call decided as already checked (R-HAND: hand FAIL PRODUCT in the window; R-DUP: a duplicate of a checked
+//     failure, SPEC-duplicates-and-login D1) is not checked again: skipped with a note.
 //   - approvals.jsonl (hand-action approvals; invalid → the caller stops with exit 1).
 import { dirname, join } from 'node:path'
 import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
@@ -17,6 +19,10 @@ import { loadOpenCalls } from '../outcomes/openCallsIo.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { reresolveEarlier } from './reresolveIo.mjs'
+import { DECIDED_BY as DUPLICATE } from '../rules/duplicate.mjs'
+import { RULE_ID as HAND_RULE } from '../rules/hand.mjs'
+
+const ALREADY_CHECKED = Object.freeze([DUPLICATE, `rule:${HAND_RULE}`])
 
 export const QA_TEST_GATE = Object.freeze({ target: 'qa-test', required: [], satisfied: [] })
 
@@ -39,6 +45,8 @@ const currentItems = async (runDir) => {
 const earlierItem = (runDir, ctx) => async (call) => {
   const kase = await readJsonOrNull(caseFileOf(runDir, call.id))
   if (kase === null) return { warning: `hand: open call ${call.id} skipped: its case file is missing` }
+  const by = kase.decision?.decidedBy
+  if (ALREADY_CHECKED.includes(by)) return { note: `hand: open call ${call.id} skipped: already checked (${by.slice('rule:'.length)})` }
   const stored = await readJsonOrNull(join(runFolderOf(runDir, call.id), 'handoff', 'qa-test', `${slug(call.id)}.json`))
   if (isReady(stored)) return { item: { kase, packet: stored } }
   const built = buildPacket(kase, QA_TEST_GATE, { runId: call.runId, profile: ctx.profile, patterns: ctx.patterns, createdAt: ctx.createdAt })
@@ -62,6 +70,6 @@ export const loadHandInputs = async (ctx) => {
     approvals: approvals.approvals,
     warnings: [...open.warnings, ...read.filter((r) => r.warning).map((r) => r.warning), ...fresh.warnings],
     sources: fresh.sources,
-    notes: open.notes,
+    notes: [...(open.notes ?? []), ...read.filter((r) => r.note).map((r) => r.note)],
   }
 }

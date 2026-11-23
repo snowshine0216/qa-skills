@@ -2,6 +2,6 @@
 
 - [x] Owner answers (2026-11-23): login accepted (narrow), duplicates look back 7 days
 - [x] outcome add re-renders; person verdict wins (TC78888 refreshed)
-- [ ] L1 login in new tickets
-- [ ] D1 R-DUP duplicates skip the hand repro
+- [x] L1 login in new tickets (implementer; e2e test: no file but the case file holds the password)
+- [x] D1 R-DUP duplicates skip the hand repro (implementer) + later runs skip already-checked open calls (coordinator)
 - [ ] Integrate, gate, review, PR + merge

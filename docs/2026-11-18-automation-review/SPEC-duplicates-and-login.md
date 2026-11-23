@@ -19,7 +19,9 @@ run's hand check wins on the page and in the action gate (TC78888, afternoon 202
 - The password is added by the script at send time, after `ticket.json` is validated. The agent never sees or writes
   it (`ticket.json` still refuses any password or secret value: `FILE_FAILED`), so it never enters a transcript.
 - Nothing `file` writes or prints holds the password: the JSON line, `<slug>.result.json`, `<slug>.attempt.json`,
-  the jira-linked Outcome, the report. Only the Jira create payload carries it.
+  the jira-linked Outcome. Only the Jira create payload carries it (a refused create's Jira error text has it
+  replaced by `[redacted]`). The report page's Login row and `{{login}}` steps show it as before (SPEC-report-render
+  "Login row", unchanged); `file` re-rendering the page adds it nowhere else.
 - The **linked** path (one evidence comment on an existing ticket) is unchanged: no login.
 - Acceptance: create payload description has the line under Environment; comment payload has none; a temp-root run
   of `file` leaves no file containing the password; the empty / unknown / unresolved-user cases.
@@ -28,7 +30,8 @@ run's hand check wins on the page and in the action gate (TC78888, afternoon 202
 
 - Runs in decide **after R-HAND and R-CARRY** (they win when they decide) and before the judge, on a case no
   terminal rule decided. Pack param `duplicateWindowDays: 7` (`rules/wdio-jenkins.json`).
-- It matches the latest earlier call (history `calls`, an earlier run) of the **same caseKey** when ALL hold:
+- It matches the latest earlier call (history `calls`, an earlier run) of the **same caseKey** that has a result of
+  its own (Jira key, owner, hand result; calls decided by R-HAND / R-DUP are passed over) when ALL hold:
   - reviewed at most `duplicateWindowDays` days before the review date;
   - the **same signature** (both non-null);
   - spec and helpers unchanged since that call (`specChangedSince` is `[]`; null / unknown → no match);
@@ -48,7 +51,12 @@ run's hand check wins on the page and in the action gate (TC78888, afternoon 202
   `decidedBy` `rule:R-DUP`, `rulesFired` names R-DUP.
 - **The user is told:** the run's JSON line lists `duplicates: [{ caseId, tcId, of, ofDate, decided, jira? }]`; the
   report card note says it; SKILL.md tells the calling agent to name the duplicates to the owner. A duplicate is
-  not in the hand selection (handTo null), so no packet, no manifest entry.
+  not in the hand selection (handTo null; the qa-test gate refuses `rule:R-DUP`), so no packet, no manifest entry.
+  A later run's `hand` does not re-check an earlier open call decided by R-DUP or R-HAND either (already checked:
+  skipped with a note in run.json `hand.notes`).
+- A rule POSSIBLE PROD decision carries the Open / Expect steps the case contract requires (`rules/ruleProse.mjs`;
+  before this, `validateCase` dropped every R-HAND POSSIBLE PROD decision).
+- Known gap: a run resumed after a crash at `decided-by-rules` re-renders without `duplicates` in its JSON line.
 - The scorecard's areview reader keeps working (an unknown rule id is a rule decision).
 - Acceptance: unit table for every row and every blocker (8 days old, other signature, spec changed, spec unknown,
   cleared, PASS earlier); decide order (R-HAND / R-CARRY first); a pipeline test: a re-run within 7 days of a FAIL

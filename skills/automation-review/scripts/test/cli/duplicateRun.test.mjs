@@ -88,4 +88,16 @@ describe('a re-run within 7 days of a FAIL PRODUCT hand check, same signature', 
     expect(manifest).not.toContain('TC85654')
     expect(JSON.stringify(hand)).not.toContain('TC85654')
   })
+
+  it('a later run does not hand-check the earlier duplicate call as an open call (it was already checked)', async () => {
+    await runCommand(['--profile', 'reporteditor'], rerunDeps())
+    const third = await runCommand(['--profile', 'reporteditor'], { ...rerunDeps(), now: at('2026-11-24T05:00:00Z') })
+    expect(third).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-24', state: 'handed-off' })
+    const dir = join(root, 'output/automation-review/reporteditor/2026-11-24')
+    const hand = await handCommand(['--run', dir], { ...rerunDeps(), now: at('2026-11-24T06:00:00Z') })
+    const manifest = existsSync(join(dir, 'hand', 'manifest.json')) ? readFileSync(join(dir, 'hand', 'manifest.json'), 'utf8') : ''
+    expect(manifest).not.toContain('TC85654')
+    expect(JSON.stringify(hand.selected ?? hand.checks ?? [])).not.toContain('TC85654')
+    expect(readJson(join(dir, 'run.json')).hand.notes).toContain(`hand: open call ${RERUN}:${KEY} skipped: already checked (R-DUP)`)
+  })
 })
