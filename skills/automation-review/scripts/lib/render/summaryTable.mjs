@@ -36,7 +36,7 @@ const classTd = (cls, knownRef, span) => {
   return `<td${attr}>${badge(cls, knownRef)}</td>`
 }
 
-const handText = (hand) => `${hand.when} ${hand.verdict}`
+const handText = (hand) => `${hand.when} ${hand.verdict}${hand.by === 'person' ? ' (reported by a person)' : ''}`
 // This run's hand check (handCheck, re-render after hand-resume) wins over the decide-time result.
 const handOf = (kase) => [kase.handCheck, kase.hand].find((h) => h?.verdict && h?.when) ?? null
 
