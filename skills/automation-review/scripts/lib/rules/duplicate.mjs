@@ -11,12 +11,13 @@
 import { isJiraKey, isKnownRef } from '../../../../../lib/qa-review/index.mjs'
 import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
 import { daysBetween } from './dates.mjs'
-import { isConclusive } from './hand.mjs'
+import { DECIDED_BY as HAND, isConclusive } from './hand.mjs'
+import { RULE_ID as CARRY } from './carry.mjs'
 
 export const RULE_ID = 'R-DUP'
 export const DECIDED_BY = `rule:${RULE_ID}`
 // Rules that decide from an earlier call: their class and ref are not a result of their own.
-const RULE_DECIDED = Object.freeze(['rule:R-HAND', 'rule:R-CARRY', DECIDED_BY])
+const RULE_DECIDED = Object.freeze([HAND, `rule:${CARRY}`, DECIDED_BY])
 const isRuleDecided = (call) => RULE_DECIDED.includes(call.decidedBy)
 
 const handProduct = (call) => call.settlement?.by === 'hand' && call.settlement.verdict === 'FAIL PRODUCT'

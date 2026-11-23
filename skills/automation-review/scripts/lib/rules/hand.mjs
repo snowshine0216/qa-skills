@@ -8,6 +8,7 @@ import { daysBetween } from './dates.mjs'
 
 export { isHandVerdict }
 export const RULE_ID = 'R-HAND'
+export const DECIDED_BY = `rule:${RULE_ID}`
 export const CONCLUSIVE_VERDICTS = CONCLUSIVE_HAND_VERDICTS
 export const isConclusive = (v) => CONCLUSIVE_VERDICTS.includes(v)
 

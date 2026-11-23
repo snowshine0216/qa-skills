@@ -20,9 +20,9 @@ import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { reresolveEarlier } from './reresolveIo.mjs'
 import { DECIDED_BY as DUPLICATE } from '../rules/duplicate.mjs'
-import { RULE_ID as HAND_RULE } from '../rules/hand.mjs'
+import { DECIDED_BY as HAND } from '../rules/hand.mjs'
 
-const ALREADY_CHECKED = Object.freeze([DUPLICATE, `rule:${HAND_RULE}`])
+const ALREADY_CHECKED = Object.freeze([DUPLICATE, HAND])
 
 export const QA_TEST_GATE = Object.freeze({ target: 'qa-test', required: [], satisfied: [] })
 
