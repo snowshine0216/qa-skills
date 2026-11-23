@@ -160,3 +160,50 @@ describe('duplicateRule and duplicatesOf', () => {
     expect(duplicatesOf([current], plain, AS_OF, params)).toEqual([])
   })
 })
+
+describe('duplicateEval: rule-decided calls are never the subject (review R-DUP 2)', () => {
+  const at = (date, over = {}) => call({ runId: `reporteditor:${date}`, caseId: `reporteditor:${date}:${current.caseKey}`, reviewDate: date, ...over })
+  const original = (date) => at(date, { settlement: { ...handProduct, when: date, knownRef: 'BCIN-1' } })
+
+  it('an R-DUP KNOWN call (3 days old) is passed over: the 30-day-old original decides nothing', () => {
+    const viaDup = at('2026-11-20', { class: 'KNOWN', knownRef: 'BCIN-1', decidedBy: 'rule:R-DUP', settlement: null })
+    const out = evalOf([viaDup, original('2026-10-24')])
+    expect(out.decision).toBeNull()
+    expect(out.call.runId).toBe('reporteditor:2026-10-24')
+  })
+
+  it('an R-HAND KNOWN call (2 days old) is passed over: the 5-day-old original with BCIN-1 decides', () => {
+    const viaHand = at('2026-11-21', { class: 'KNOWN', knownRef: 'BCIN-1', decidedBy: 'rule:R-HAND', settlement: null })
+    const out = evalOf([viaHand, original('2026-11-18')])
+    expect(out.decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-1', ruleId: 'R-DUP' })
+    expect(out.decision.note).toMatch(/^Duplicate of reporteditor:2026-11-18 \(/)
+  })
+
+  it('an R-CARRY KNOWN call is passed over too', () => {
+    const viaCarry = at('2026-11-21', { class: 'KNOWN', knownRef: 'K-0007', decidedBy: 'rule:R-CARRY', settlement: null })
+    expect(evalOf([viaCarry, original('2026-11-18')]).call.runId).toBe('reporteditor:2026-11-18')
+  })
+
+  it('a rule-decided call with its own jira-linked key or its own settlement is the subject', () => {
+    const linked = at('2026-11-21', { class: 'KNOWN', knownRef: 'K-0007', decidedBy: 'rule:R-HAND', settlement: null, jira: 'BCIN-55' })
+    expect(evalOf([linked, original('2026-11-18')]).decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-55' })
+    const settled = at('2026-11-21', { class: 'KNOWN', knownRef: 'BCIN-1', decidedBy: 'rule:R-DUP', settlement: { ...handProduct, when: '2026-11-21', knownRef: 'BCIN-2' } })
+    expect(evalOf([settled, original('2026-11-18')]).decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-2' })
+  })
+
+  it('a rule-decided call with only its own inconclusive hand record is the subject and decides nothing', () => {
+    const viaHand = at('2026-11-21', { class: 'KNOWN', knownRef: 'BCIN-1', decidedBy: 'rule:R-HAND', settlement: null })
+    const blocked = { verdict: 'BLOCKED (login)', when: '2026-11-21', caseId: viaHand.caseId, runId: viaHand.runId, source: 'hand-file', jira: null, knownRef: null, class: null }
+    expect(evalOf([viaHand, original('2026-11-18')], [blocked]).decision).toBeNull()
+  })
+})
+
+describe('duplicateEval: an outcome-sourced hand record settles its call by `settles` (review R-DUP 4)', () => {
+  it('a person BLOCKED on the latest call (caseId null, settles = that call) is that call\'s result: no decision', () => {
+    const latest = call({ runId: 'reporteditor:2026-11-21', caseId: `reporteditor:2026-11-21:${current.caseKey}`, reviewDate: '2026-11-21', settlement: null })
+    const person = { verdict: 'BLOCKED (account locked)', when: '2026-11-21', caseId: null, runId: null, source: 'outcome', jira: null, knownRef: null, class: null, settles: latest.caseId }
+    const out = evalOf([latest, call()], [person])
+    expect(out.call.runId).toBe('reporteditor:2026-11-21')
+    expect(out.decision).toBeNull()
+  })
+})

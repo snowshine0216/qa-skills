@@ -23,4 +23,9 @@ describe('assembleEntries: the facts R-DUP needs on each earlier call', () => {
     expect(assemble({ views }).calls[0].jira).toBe('BCIN-10526')
     expect(assemble().calls[0].jira).toBeNull()
   })
+
+  it('an outcome-sourced hand record keeps `settles` (the call it names; its caseId is null)', () => {
+    const person = hand({ verdict: 'BLOCKED (login)', caseId: null, runId: null, source: 'outcome', settles: CALL_ID })
+    expect(assemble({ hands: [person] }).hand).toEqual([person])
+  })
 })

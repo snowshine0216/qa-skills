@@ -1,7 +1,8 @@
 // R-DUP (SPEC-duplicates-and-login D1), pure: a duplicate of a recent failure skips the hand
 // repro. The subject is the latest earlier call of the same caseKey that holds a result of its own
-// (a Jira key, an owner settlement or decision, or a hand result); later calls without one (an
-// R-HAND, R-CARRY or R-DUP call) are skipped. It matches when ALL hold: reviewed at most
+// (a Jira key, an owner settlement or decision, or a hand result). A call decided by R-HAND, R-CARRY or R-DUP is
+// passed over even when called KNOWN with a ref, unless it has its own jira-linked key, settlement or hand record
+// (caseId, or an outcome's `settles`, names it). It matches when ALL hold: reviewed at most
 // duplicateWindowDays before the review date; the same signature (both non-null);
 // specChangedSince is [] (null = unknown blocks); no clearance on that call or a later one.
 // Library / iServer builds are ignored. The subject's result decides (SPEC D1 table); PASS,
@@ -11,6 +12,9 @@ import { daysBetween } from './dates.mjs'
 
 export const RULE_ID = 'R-DUP'
 export const DECIDED_BY = `rule:${RULE_ID}`
+// Rules that decide from an earlier call: their class and ref are not a result of their own.
+const RULE_DECIDED = Object.freeze(['rule:R-HAND', 'rule:R-CARRY', DECIDED_BY])
+const isRuleDecided = (call) => RULE_DECIDED.includes(call.decidedBy)
 
 const handProduct = (call) => call.settlement?.by === 'hand' && call.settlement.verdict === 'FAIL PRODUCT'
 
@@ -20,6 +24,7 @@ const keyOf = (call) => {
   if (handProduct(call) && isKnownRef(call.settlement.knownRef)) {
     return [call.settlement.knownRef, `hand FAIL PRODUCT on ${call.settlement.when} (${call.settlement.knownRef})`]
   }
+  if (isRuleDecided(call)) return null
   return call.class === 'KNOWN' && isKnownRef(call.knownRef) ? [call.knownRef, `called KNOWN (${call.knownRef})`] : null
 }
 
@@ -45,9 +50,11 @@ const resultOf = (call) => {
   return ownerOf(call) ?? handResultOf(call)
 }
 
+/** A hand record of this call: its own caseId, or an outcome's `settles`. */
+export const settlesCall = (call) => (h) => h.caseId === call.caseId || (h.caseId == null && h.settles === call.caseId)
+
 const hasResult = (entry) => (call) =>
-  keyOf(call) !== null || ownerOf(call) !== null || Boolean(call.settlement) ||
-  (entry?.hand ?? []).some((h) => h.caseId === call.caseId)
+  keyOf(call) !== null || ownerOf(call) !== null || Boolean(call.settlement) || (entry?.hand ?? []).some(settlesCall(call))
 
 const signatureBlockers = (kase, call) => {
   if (kase.signature == null || call.signature == null) return ['signature unknown']

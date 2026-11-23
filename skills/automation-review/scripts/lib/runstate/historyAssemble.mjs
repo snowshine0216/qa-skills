@@ -125,7 +125,7 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
     }))
     const latest = full[0]
     return [kase.caseKey, {
-      calls: full, hand: hand.map(({ settles, ...h }) => h), owner: own,
+      calls: full, hand, owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
       openCalls: views[kase.caseKey]?.openCalls ?? [], suspendedCalls: views[kase.caseKey]?.suspendedCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,

@@ -112,7 +112,7 @@ describe('buildHistory (temp data root + temp git repo)', () => {
       { verdict: 'FAIL SCRIPT', when: '2026-11-11', class: 'SCRIPT', jira: null, knownRef: null, caseId: `${RUN_A}:wdio-jenkins:Cluster_WDIO:BCIN-1_01`, runId: RUN_A, source: 'hand-file' },
     ])
     expect(h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_02'].hand).toEqual([
-      { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: null, jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome' },
+      { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: null, jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome', settles: null },
     ])
   })
 
