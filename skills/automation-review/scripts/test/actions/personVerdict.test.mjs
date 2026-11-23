@@ -37,6 +37,24 @@ describe('withPersonVerdict', () => {
     expect(withPersonVerdict(kase, [person(kase.caseId, 'PASS', '2026-11-20')])).toBe(kase)
     expect(withPersonVerdict(kase, [])).toBe(kase)
   })
+
+  it('an inconclusive person verdict replaces the hand check only when strictly newer (review 5)', () => {
+    const kase = failed()
+    expect(withPersonVerdict(kase, [person(kase.caseId, 'BLOCKED (account locked)', '2026-11-21')])).toBe(kase)
+    expect(withPersonVerdict(kase, [person(kase.caseId, 'INCONCLUSIVE (page timeout)', '2026-11-21')])).toBe(kase)
+    expect(withPersonVerdict(kase, [person(kase.caseId, 'BLOCKED (account locked)', '2026-11-22')]).handCheck)
+      .toEqual({ verdict: 'BLOCKED (account locked)', when: '2026-11-22', by: 'person' })
+  })
+
+  it('two same-day person verdicts: the later observedAt wins (conclusive or not)', () => {
+    const kase = failed()
+    const early = person(kase.caseId, 'PASS', '2026-11-23', { observedAt: '2026-11-23T08:00:00Z' })
+    const late = person(kase.caseId, 'FAIL SCRIPT', '2026-11-23', { observedAt: '2026-11-23T10:00:00Z' })
+    expect(withPersonVerdict(kase, [late, early]).handCheck.verdict).toBe('FAIL SCRIPT')
+    expect(withPersonVerdict(kase, [early, late]).handCheck.verdict).toBe('FAIL SCRIPT')
+    const blocked = person(kase.caseId, 'BLOCKED (login)', '2026-11-23', { observedAt: '2026-11-23T11:00:00Z' })
+    expect(personVerdictOf(kase.caseId, [early, blocked]).value.verdict).toBe('BLOCKED (login)')
+  })
 })
 
 describe('withIndicators with a person verdict', () => {
