@@ -74,6 +74,38 @@ describe('fileAttempt', () => {
     expect(JSON.stringify(calls[1][1].payload.fields.description)).toContain('Test case: TC85654 (Menubar)')
   })
 
+  // SPEC-duplicates-and-login L1: the case's login goes into the create payload only, after the checks (the password is
+  // one of the secrets, so a body holding it would fail them).
+  it('a miss: the description has the login line under Environment, though the password is a secret value', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] })
+    const account = { user: { value: 'qa_tester', source: 'spec:L4' }, password: { value: 'Pw-Login-77', source: 'spec:L5', secret: true } }
+    expect(await attempt(io, { kase: { ...kase, account }, secrets: ['Pw-Login-77'] })).toMatchObject({ status: 'filed', key: 'BCIN-5' })
+    const nodes = calls[1][1].payload.fields.description.content
+    const at = nodes.findIndex((n) => n.type === 'heading' && n.content[0].text === 'Evidence')
+    expect(nodes[at - 1]).toEqual({ type: 'paragraph', content: [{ type: 'text', text: 'Login: qa_tester / Pw-Login-77' }] })
+    expect(nodes[at - 3]).toMatchObject({ type: 'heading', content: [{ text: 'Environment' }] })
+  })
+
+  it('a refused create whose error echoes the description: the reason never holds the password', async () => {
+    const { io } = recordingJira({ ok: true, keys: [] })
+    const echoing = { ...io, create: async () => ({ ok: false, reason: 'jira issue create failed: description: Login: qa_tester / Pw-Login-77 is too long' }) }
+    const account = { user: { value: 'qa_tester', source: 'spec:L4' }, password: { value: 'Pw-Login-77', source: 'spec:L5', secret: true } }
+    expect(await attempt(echoing, { kase: { ...kase, account } })).toEqual({
+      status: 'failed', kind: 'jira', reason: 'jira issue create failed: description: Login: qa_tester / [redacted] is too long',
+    })
+  })
+
+  it('a hit: the evidence comment has no login line', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: ['BCIN-3'] })
+    let body = null
+    const reading = { ...io, comment: async (a) => { body = readFileSync(a.bodyFile, 'utf8'); return io.comment(a) } }
+    const account = { user: { value: 'qa_tester', source: 'spec:L4' }, password: { value: 'Pw-Login-77', source: 'spec:L5', secret: true } }
+    expect(await attempt(reading, { kase: { ...kase, account }, secrets: ['Pw-Login-77'] })).toMatchObject({ status: 'linked' })
+    expect(calls.map((c) => c[0])).toEqual(['search', 'comment', 'attach'])
+    expect(body).not.toContain('Login:')
+    expect(body).not.toContain('Pw-Login-77')
+  })
+
   it('a validation failure never reaches Jira; neither does a missing REPRO.md', async () => {
     const { io, calls } = recordingJira({ ok: true, keys: [] })
     writeFileSync(join(dir, ticketPath(CASE)), JSON.stringify({ ...TICKET, comment: 'TBD' }))
