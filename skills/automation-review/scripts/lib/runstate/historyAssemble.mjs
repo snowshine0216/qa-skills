@@ -4,7 +4,7 @@
 import { isResolved, parseRunId } from '../../../../../lib/qa-review/index.mjs'
 import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
 import { handRef, isConclusive, isHandVerdict } from '../rules/hand.mjs'
-import { isDate } from '../rules/dates.mjs'
+import { daysBetween, isDate } from '../rules/dates.mjs'
 
 export const MAX_CALLS = 5
 export const MAX_RUNS = 60
@@ -92,12 +92,20 @@ const productSince = (kase, call) => ({
 
 const handOrder = (a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0)
 
-/** calls by caseKey (latest first, at most MAX_CALLS) from runs read latest first. */
-export const callsByKey = (runs) =>
+const inWindow = (call, asOf, windowDays) => {
+  const age = asOf ? daysBetween(call.reviewDate, asOf) : null
+  return age !== null && age >= 0 && age <= windowDays
+}
+
+/**
+ * calls by caseKey (latest first) from runs read latest first: at most MAX_CALLS, plus every call reviewed within
+ * `windowDays` of `asOf` (R-DUP's duplicateWindowDays, so rule-decided calls never hide the checked call).
+ */
+export const callsByKey = (runs, { asOf = null, windowDays = 0 } = {}) =>
   runs.flatMap((run) => run.calls).reduce((m, call) => {
     const key = call.caseId.slice(call.runId.length + 1)
     const list = m.get(key) ?? []
-    return list.length >= MAX_CALLS ? m : new Map([...m, [key, [...list, call]]])
+    return list.length >= MAX_CALLS && !inWindow(call, asOf, windowDays) ? m : new Map([...m, [key, [...list, call]]])
   }, new Map())
 
 const viewOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)
@@ -108,7 +116,7 @@ const jiraOf = (view, call) => viewOf(view, call)?.jira ?? null
 /**
  * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
  *   views?: { [caseKey]: historyFor result } (outcomes/history.mjs: clearance per call, open calls, owner decision) }
- * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
+ * @returns {{ [caseKey]: { calls (the shown MAX_CALLS), windowCalls (every call read, R-DUP), hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
  */
 export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {} }) =>
   Object.fromEntries(cases.map((kase) => {
@@ -125,7 +133,7 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
     }))
     const latest = full[0]
     return [kase.caseKey, {
-      calls: full, hand, owner: own,
+      calls: full.slice(0, MAX_CALLS), windowCalls: full, hand, owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
       openCalls: views[kase.caseKey]?.openCalls ?? [], suspendedCalls: views[kase.caseKey]?.suspendedCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,

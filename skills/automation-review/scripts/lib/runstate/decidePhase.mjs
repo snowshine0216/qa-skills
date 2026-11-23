@@ -60,9 +60,10 @@ const DEFAULT_PARAMS = Object.freeze({ handWindowDays: 3, carryForwardMaxDays: 1
 const dataRootOf = (ctx) => ctx.dataRoot ?? join(ctx.runDir, '..', '..', '..', '..')
 
 // History I/O (earlier runs, outcomes, git) happens here, before the pure decide.
-const historyFor = async (ctx, run, cases) => {
+// windowDays: R-DUP sees every call in its window, not only the shown five.
+const historyFor = async (ctx, run, cases, windowDays) => {
   const build = ctx.buildHistory ?? buildHistory
-  const history = await build({ cases, dataRoot: dataRootOf(ctx), profile: ctx.profile, runId: ctx.runId ?? run.runId, io: { git: ctx.io?.git } })
+  const history = await build({ cases, dataRoot: dataRootOf(ctx), profile: ctx.profile, runId: ctx.runId ?? run.runId, io: { git: ctx.io?.git }, windowDays })
   const record = historyRecord(ctx.runId ?? run.runId, history)
   await writeJsonAtomic(join(ctx.runDir, 'history.json'), record)
   return { entries: history.entries, report: { runsRead: history.runsRead.length, stats: record.stats, warnings: history.warnings } }
@@ -83,8 +84,8 @@ export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const trace = phaseTracer(ctx.runDir, ctx.runId ?? run.runId)
   const startedAt = isoNow(ctx.clock)
   trace('rules', 'open', startedAt)
-  const history = await historyFor(ctx, run, cases)
   const params = { ...DEFAULT_PARAMS, ...ctx.rules.pack.params }
+  const history = await historyFor(ctx, run, cases, params.duplicateWindowDays)
   const withHand = attachRecentHand(cases, history.entries, run.reviewDate, params.handWindowDays)
   const jobStates = jobStatesOf(snapshots, run.gather?.childBuilds ?? [])
   const registry = ctx.registry ?? null

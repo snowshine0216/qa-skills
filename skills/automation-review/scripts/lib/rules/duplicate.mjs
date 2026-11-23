@@ -85,11 +85,11 @@ const noteOf = (call, what) =>
 
 /**
  * @param kase the current Case (caseKey, signature)
- * @param entry its history entry ({ calls: latest first, hand }) or undefined
+ * @param entry its history entry ({ calls, windowCalls: latest first, hand }) or undefined (windowCalls, else calls)
  * @returns {{ decision: object|null, call: object|null, blockers: string[] }}
  */
 export const duplicateEval = (kase, entry, { asOf, windowDays }) => {
-  const calls = entry?.calls ?? []
+  const calls = entry?.windowCalls ?? entry?.calls ?? []
   const at = calls.findIndex(hasResult(entry))
   if (at < 0) return { decision: null, call: null, blockers: ['no earlier call with a result'] }
   const call = calls[at]

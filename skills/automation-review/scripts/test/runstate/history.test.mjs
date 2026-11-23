@@ -186,6 +186,28 @@ describe('historyRecord (history.json)', () => {
   })
 })
 
+describe('buildHistory windowDays (review R-DUP 3)', () => {
+  it('reads every call within windowDays of the review date into windowCalls; calls stays the shown five', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-window-'))
+    try {
+      const folders = ['2026-11-17', '2026-11-16', '2026-11-15', '2026-11-14', '2026-11-13', '2026-11-12']
+      for (const folder of folders) {
+        const kase = caseAt({ runId: `reporteditor:${folder}`, tcId: 'BCIN-1_01', commit: 'a'.repeat(40) })
+        writeRun(dataRoot, folder, { summary: summaryOf(`reporteditor:${folder}`, [{ kase, cls: 'POSSIBLE PROD', decidedBy: 'rule:R-HAND' }]), cases: [kase] })
+      }
+      const cases = [caseAt({ runId: CURRENT, tcId: 'BCIN-1_01', commit: 'b'.repeat(40) })]
+      const h = await buildHistory({ cases, dataRoot, profile: PROFILE, runId: CURRENT, windowDays: 7 })
+      const e = h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01']
+      expect(e.calls.map((c) => c.reviewDate)).toEqual(folders.slice(0, 5))
+      expect(e.windowCalls.map((c) => c.reviewDate)).toEqual(folders)
+      const plain = await buildHistory({ cases, dataRoot, profile: PROFILE, runId: CURRENT })
+      expect(plain.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01'].windowCalls).toHaveLength(5)
+    } finally {
+      rmSync(dataRoot, { recursive: true, force: true })
+    }
+  })
+})
+
 describe('hand files written by hand-resume (T18)', () => {
   it('buildHistory skips the hand files of a run still at awaiting-hand (agent outputs, not final records)', async () => {
     const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-awaiting-'))

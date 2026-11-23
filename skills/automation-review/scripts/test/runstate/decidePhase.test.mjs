@@ -61,7 +61,7 @@ describe('decidePhase: history before decide (temp run dir, injected buildHistor
     const seen = []
     const run = { ...syntheticRun(), state: 'extracted', history: [], errors: [] }
     const out = await decidePhase(ctxFor(seen), run, { snapshots: syntheticSnapshots(), cases: [tc1, tc2] })
-    expect(seen[0]).toMatchObject({ dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, cases: [tc1, tc2] })
+    expect(seen[0]).toMatchObject({ dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, cases: [tc1, tc2], windowDays: 7 })
     const one = out.cases.find((c) => c.caseId === tc1.caseId)
     expect(one.decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-9', decidedBy: 'rule:R-HAND' })
     const two = out.cases.find((c) => c.caseId === tc2.caseId)
