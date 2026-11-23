@@ -3,6 +3,7 @@
 // gate satisfied; nothing is ever ready without its gate.
 //   qa-test   POSSIBLE PROD (visual too) not hand-checked (conclusive verdict) within the window;
 //             no gate. An unresolved open URL still gets a packet (hand-check dispatches it with a warning).
+//             Never a duplicate (decidedBy rule:R-DUP, handTo null: its earlier call was checked).
 //   diagnose  hand verdict FAIL PRODUCT within the window + an Approval for: 'diagnose'.
 //   fix       SCRIPT with a resolved spec, a build and an error; no approval (the profile's
 //             handoff.fix.mode says plan-only or approved-draft). Never ENV, never POSSIBLE PROD.
@@ -12,6 +13,7 @@
 import { isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { isConclusive, recentHand } from '../rules/hand.mjs'
 import { fixPolicyOf } from './policy.mjs'
+import { DECIDED_BY as DUPLICATE } from '../rules/duplicate.mjs'
 
 export const TARGETS = Object.freeze(['qa-test', 'diagnose', 'fix', 'jira'])
 const OWNER_GATED = Object.freeze(['hand-product', 'owner-approval'])
@@ -37,6 +39,7 @@ const qaTest = (kase, checked) => {
   const cls = kase.decision?.class ?? null
   if (cls !== 'POSSIBLE PROD') return open('qa-test', false, `class ${cls ?? 'undecided'}: qa-test takes POSSIBLE PROD only`)
   if (checked) return open('qa-test', false, `already hand-checked ${checked.when}: ${checked.verdict}`)
+  if (kase.decision.decidedBy === DUPLICATE) return open('qa-test', false, 'duplicate of an earlier checked failure (R-DUP): hand repro skipped')
   const marker = isResolved(kase.openUrl) ? '' : ' (open URL UNRESOLVED: hand-check will BLOCK it)'
   return open('qa-test', true, `POSSIBLE PROD, not hand-checked within the window${marker}`)
 }

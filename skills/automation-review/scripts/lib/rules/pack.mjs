@@ -10,11 +10,19 @@ export const PACK_API_VERSION = 'qa-review-rules/v1'
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const check = (ok, message) => (ok ? [] : [message])
 
+const isDays = (v) => Number.isInteger(v) && v >= 0
+
+// Window params checked when present (SPEC-duplicates-and-login D1: duplicateWindowDays).
+const paramErrors = (params) => (isObject(params) && 'duplicateWindowDays' in params
+  ? check(isDays(params.duplicateWindowDays), 'params.duplicateWindowDays: must be a whole number of days (0 or more)')
+  : [])
+
 const headerErrors = (p, opts) => [
   ...check(p.apiVersion === PACK_API_VERSION, `apiVersion: must be ${PACK_API_VERSION}`),
   ...check(typeof p.adapter === 'string' && (!opts.adapter || p.adapter === opts.adapter),
     `adapter: must be ${opts.adapter ?? 'an adapter id'}`),
   ...check(p.params === undefined || isObject(p.params), 'params: must be an object'),
+  ...paramErrors(p.params),
   ...check(Array.isArray(p.rules), 'rules: must be an array'),
 ]
 

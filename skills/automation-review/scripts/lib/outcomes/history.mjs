@@ -3,7 +3,8 @@
 //   calls          the last 5 calls on the TC (latest first, runs on or before asOf), each with its
 //                  class, the hand verdict that settles it (an Outcome naming it, or naming none
 //                  and dated on/after it when it is the latest call on or before the verdict) and
-//                  its clearance (with what the clearance settles: clearanceSettles)
+//                  its clearance (with what the clearance settles: clearanceSettles) and the Jira
+//                  key of the latest jira-linked Outcome that settles it (`jira`, else null; R-DUP)
 //   ownerDecision  the latest call carried forward from an owner answer (decidedBy 'owner'), or null
 //   openCalls      caseIds of the TC's calls that are still open (openCalls.openCallsFrom)
 //   suspendedCalls caseIds of the TC's suspended calls (openCalls.suspendedCallsFrom, owner 2026-11-19)
@@ -36,6 +37,9 @@ const clearanceFor = (call, clearances) => {
   return { attribution: c.value.attribution ?? null, passRun: c.value.passRun ?? null, observedAt: c.observedAt, settles: clearanceSettles(c.value.attribution, call.class) }
 }
 
+const jiraFor = (call, links) =>
+  links.filter((o) => o.settles === call.caseId).toSorted((a, b) => (a.observedAt < b.observedAt ? 1 : -1))[0]?.value?.jira ?? null
+
 const ownerDecisionOf = (calls) => {
   const owner = calls.find((c) => c.decidedBy === 'owner')
   return owner ? { caseId: owner.caseId, reviewDate: owner.reviewDate, class: owner.class, knownRef: owner.knownRef ?? null } : null
@@ -48,9 +52,10 @@ export const historyFor = (caseKey, { runs = [], outcomes = [], asOf }) => {
   const mine = outcomes.filter((o) => o.caseKey === caseKey)
   const hands = mine.filter((o) => o.event === 'hand-verdict')
   const clearances = mine.filter((o) => o.event === 'clearance')
+  const links = mine.filter((o) => o.event === 'jira-linked')
   const shown = calls.slice(0, HISTORY_CALLS).map((call) => ({
     caseId: call.caseId, runId: call.runId, reviewDate: call.reviewDate, class: call.class, knownRef: call.knownRef ?? null, decidedBy: call.decidedBy ?? null,
-    hand: handFor(call, calls, hands), clearance: clearanceFor(call, clearances),
+    hand: handFor(call, calls, hands), jira: jiraFor(call, links), clearance: clearanceFor(call, clearances),
   }))
   const input = { areview: calls.map(asOpenCall(caseKey)), outcomes: mine, asOf }
   const ids = (list) => list.map((c) => c.id)

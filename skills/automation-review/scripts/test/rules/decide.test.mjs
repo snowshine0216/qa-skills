@@ -4,6 +4,7 @@ import { loadPack } from '../../lib/rules/pack.mjs'
 import { handRule } from '../../lib/rules/hand.mjs'
 import { carryRule } from '../../lib/rules/carry.mjs'
 import { knownRule } from '../../lib/rules/known.mjs'
+import { duplicateRule } from '../../lib/rules/duplicate.mjs'
 import { loadRegistry } from '../../lib/rules/knownRegistry.mjs'
 import { entry, registry } from './knownFixtures.mjs'
 import { validateDecision } from '../../../../../lib/qa-review/index.mjs'
@@ -75,6 +76,16 @@ describe('decide: evaluation order', () => {
     const spy = (name) => () => { calls.push(name); return null }
     run([c], { builtins: { known: spy('known'), hand: spy('hand'), carry: spy('carry') } })
     expect(calls).toEqual(['known', 'hand', 'carry'])
+  })
+
+  it('the duplicate built-in (R-DUP) runs after carry and before env', () => {
+    const c = kase({ tcId: 'BCIN-1_03', signals: ['network', 'retry-consistent'] })
+    const calls = []
+    const spy = (name) => () => { calls.push(name); return null }
+    run([c], { builtins: { known: spy('known'), hand: spy('hand'), carry: spy('carry'), duplicate: spy('duplicate') } })
+    expect(calls).toEqual(['known', 'hand', 'carry', 'duplicate'])
+    const duplicate = () => ({ class: 'SCRIPT', knownRef: null, ruleId: 'R-DUP', note: 'dup' })
+    expect(decisionOf(run([c], { builtins: { duplicate } }), 'BCIN-1_03').decision.decidedBy).toBe('rule:R-DUP')
   })
 
   it('a not-assessed match never reaches the built-ins', () => {
@@ -206,5 +217,43 @@ describe('decide: the real known built-in (2) before hand (3), carry (4) and env
     expect(decisionFor(proposed, []).decision.decidedBy).toBe('rule:R-CARRY')
     const bare = decide([c], LOADED, { decidedAt: AT, builtins: { known: knownRule({ loaded: null, asOf: '2026-11-18' }) } })
     expect(decisionOf(bare, 'BCIN-7840_10').decision.decidedBy).toBe('rule:R-ENV-NETWORK')
+  })
+})
+
+describe('decide: the real duplicate built-in (R-DUP) after hand and carry', () => {
+  const c = { ...kase({ tcId: 'TC85654', job: 'Menubar', signals: ['network', 'retry-consistent'] }), signature: 'aaaa1111' }
+  const RUN_A = 'reporteditor:2026-11-18'
+  const checked = {
+    runId: RUN_A, caseId: `${RUN_A}:${c.caseKey}`, reviewDate: '2026-11-18', class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'llm:x',
+    signature: 'aaaa1111', build: 1, commit: '0123456789abcdef0123456789abcdef01234567', libraryVersion: 'L1', iServerVersion: 'I1',
+    specChangedSince: [], productVersionSince: { library: { from: 'L1', to: 'L2' }, iServer: { from: 'I1', to: 'I2' } },
+    settlement: { by: 'hand', verdict: 'FAIL PRODUCT', when: '2026-11-18', ref: RUN_A, knownRef: null }, clearance: null, jira: null,
+  }
+  const failProduct = { verdict: 'FAIL PRODUCT', when: '2026-11-21', class: 'PRODUCT', jira: null, knownRef: null, caseId: null, runId: null, source: 'outcome' }
+  const builtinsAt = (asOf, entry) => {
+    const ctx = { history: { [c.caseKey]: entry }, asOf, params: { ...LOADED.pack.params, duplicateWindowDays: 7 } }
+    return { hand: handRule(ctx), carry: carryRule(ctx), duplicate: duplicateRule(ctx) }
+  }
+  const decisionAt = (asOf, entry) => decisionOf(run([c], { builtins: builtinsAt(asOf, entry) }), 'TC85654')
+
+  it('5 days after a FAIL PRODUCT hand check (outside R-HAND, builds changed for R-CARRY): R-DUP decides POSSIBLE PROD, handTo null, before env', () => {
+    const d = decisionAt('2026-11-23', { hand: [], calls: [checked] })
+    expect(d.decision).toMatchObject({ class: 'POSSIBLE PROD', decidedBy: 'rule:R-DUP', rulesFired: ['R-DUP'], handTo: null, couldBeProduct: true })
+    expect(d.prose.notes).toBe(`Duplicate of ${RUN_A} (2026-11-18, POSSIBLE PROD): same signature aaaa1111, hand FAIL PRODUCT on 2026-11-18, no Jira key yet; hand repro skipped.`)
+    expect(d.prose.authoredBy).toBe('rule:R-DUP')
+    expect(validateDecision(d.decision).errors).toEqual([])
+  })
+
+  it('R-HAND wins when its window holds a hand result', () => {
+    expect(decisionAt('2026-11-23', { hand: [failProduct], calls: [checked] }).decision.decidedBy).toBe('rule:R-HAND')
+  })
+
+  it('R-CARRY wins when its conditions hold (builds unchanged)', () => {
+    const same = { ...checked, productVersionSince: { library: { from: 'L1', to: 'L1' }, iServer: { from: 'I1', to: 'I1' } } }
+    expect(decisionAt('2026-11-23', { hand: [], calls: [same] }).decision.decidedBy).toBe('rule:R-CARRY')
+  })
+
+  it('outside duplicateWindowDays the case goes on (env here)', () => {
+    expect(decisionAt('2026-11-26', { hand: [], calls: [checked] }).decision.decidedBy).toBe('rule:R-ENV-NETWORK')
   })
 })

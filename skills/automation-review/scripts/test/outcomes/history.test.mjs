@@ -22,11 +22,18 @@ describe('historyFor(caseKey, { runs, outcomes, asOf }) (pure)', () => {
     expect(h.calls.map((c) => c.reviewDate)).toEqual(['2026-11-18', '2026-11-17', '2026-11-16', '2026-11-15', '2026-11-14'])
     expect(h.calls[0]).toEqual({
       caseId: idOf('2026-11-18'), runId: 'reporteditor:2026-11-18', reviewDate: '2026-11-18', class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'llm:c',
-      hand: null,
+      hand: null, jira: null,
       clearance: { attribution: 'test-changed-only', passRun: 'reporteditor:2026-11-19', observedAt: '2026-11-19T05:00:00Z', settles: 'false-prod-call' },
     })
     expect(h.calls[1].hand).toEqual({ verdict: 'FAIL SCRIPT', when: '2026-11-17', jira: null })
     expect(h.calls[1].clearance).toBeNull()
+  })
+
+  it('a jira-linked Outcome names its key on the call it settles (the latest one wins; R-DUP reads it)', () => {
+    const runs = [run('2026-11-18', 'POSSIBLE PROD'), run('2026-11-17', 'POSSIBLE PROD')]
+    const linked = (jira, at) => outcome('jira-linked', { jira, url: `https://jira.test/browse/${jira}`, mode: 'filed' }, { settles: idOf('2026-11-17'), observedAt: at })
+    const h = historyFor(KEY, { runs, outcomes: [linked('BCIN-1', '2026-11-17T09:00:00Z'), linked('BCIN-2', '2026-11-18T09:00:00Z')], asOf: '2026-11-19' })
+    expect(h.calls.map((c) => c.jira)).toEqual([null, 'BCIN-2'])
   })
 
   it('open calls: unsettled judged calls of the TC within 30 days (a clearance or a conclusive hand verdict settles)', () => {

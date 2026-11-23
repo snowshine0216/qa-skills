@@ -7,7 +7,8 @@
 //      oldest hit, then the screenshots attached (linked-existing, commented); nothing else on that ticket;
 //   3. not found → a configured assignee resolved to one account id, then create it with the profile's handoff.jira
 //      fields (custom fields and build number included; the REST payload of file/createPayload.mjs), then attach the
-//      screenshots (filed).
+//      screenshots (filed). Only the create payload carries the case's test login under Environment (file/login.mjs,
+//      SPEC-duplicates-and-login L1), added after the checks; the comment never does.
 // After the comment / create succeeded the attempt stands: a failed upload only adds a reason (the ticket
 // already exists or has the comment; recording it keeps a retry from filing or commenting twice).
 // beforeWrite({ action: 'comment', key } | { action: 'create' }) runs right before that one Jira write (the
@@ -19,6 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commentBody, descriptionBody, pickExisting, searchJql } from './compose.mjs'
 import { createPayload } from './createPayload.mjs'
+import { loginLine, passwordSecrets, withoutPassword } from './login.mjs'
 import { buildNumberError, customEntries, customFieldValues, libraryVersionOf } from './customFields.mjs'
 import { readEvidence, readTicket } from './evidenceIo.mjs'
 import { linkHosts, textErrors, ticketErrors } from './ticket.mjs'
@@ -81,17 +83,18 @@ const assigneeOf = async (jira, assignee) => {
   return invalid([`handoff.jira.assignee ${assignee} matches ${found.ids.length} Jira users (needs exactly one)`])
 }
 
-const fileNew = async ({ jira, fields, runDir, prepared, tmp, beforeWrite }) => {
+const fileNew = async ({ jira, kase, fields, runDir, prepared, tmp, beforeWrite }) => {
   const assignee = await assigneeOf(jira, fields.assignee)
   if (assignee.status === 'failed') return assignee
   const { summary, description } = prepared.bodies
   const payloadFile = join(tmp, 'create.json')
-  const payload = createPayload({ fields, summary, description, custom: prepared.custom, accountId: assignee.accountId })
+  const login = loginLine(kase.account)
+  const payload = createPayload({ fields, summary, description, custom: prepared.custom, accountId: assignee.accountId, login })
   await writeFile(payloadFile, JSON.stringify(payload), { mode: 0o600 })
   const unmarked = await marked(beforeWrite, { action: 'create' })
   if (unmarked) return unmarked
-  const created = await jira.create({ payloadFile, project: fields.project })
-  if (!created.ok) return jiraFailed(created.reason)
+  const created = await jira.create({ payloadFile, project: fields.project, secrets: passwordSecrets(kase.account) })
+  if (!created.ok) return jiraFailed(withoutPassword(created.reason, kase.account))
   const attached = await jira.attach({ key: created.key, files: shotFiles(runDir, prepared.evidence) })
   return { status: 'filed', key: created.key, mode: 'filed', commented: false, evidence: prepared.evidence, ...attachReason(attached) }
 }
@@ -111,7 +114,7 @@ export const fileAttempt = async ({ runDir, kase, where, fields, jira, secrets, 
   try {
     const key = pickExisting(found.keys)
     const input = { jira, fields, runDir, prepared, tmp, beforeWrite }
-    return key ? await linkExisting({ ...input, key }) : await fileNew(input)
+    return key ? await linkExisting({ ...input, key }) : await fileNew({ ...input, kase })
   } finally {
     await rm(tmp, { recursive: true, force: true })
   }

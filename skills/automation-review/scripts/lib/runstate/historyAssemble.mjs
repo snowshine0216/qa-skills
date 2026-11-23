@@ -3,8 +3,8 @@
 // stays null; an empty list only ever means "looked, found nothing".
 import { isResolved, parseRunId } from '../../../../../lib/qa-review/index.mjs'
 import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
-import { isConclusive, isHandVerdict } from '../rules/hand.mjs'
-import { isDate } from '../rules/dates.mjs'
+import { handRef, isConclusive, isHandVerdict } from '../rules/hand.mjs'
+import { daysBetween, isDate } from '../rules/dates.mjs'
 
 export const MAX_CALLS = 5
 export const MAX_RUNS = 60
@@ -56,7 +56,7 @@ const settlementOf = (call, calls, hands, owner) => {
   const answer = owner.find((o) => o.caseId === call.caseId)
   if (answer) return { by: 'owner', class: answer.class, knownRef: answer.knownRef ?? null, answeredAt: answer.answeredAt }
   const h = hands.filter((x) => isConclusive(x.verdict) && settledCall(calls, x) === call).toSorted((a, b) => (a.when < b.when ? 1 : -1))[0]
-  return h ? { by: 'hand', verdict: h.verdict, when: h.when, ref: h.runId ?? 'outcomes.jsonl' } : null
+  return h ? { by: 'hand', verdict: h.verdict, when: h.when, ref: h.runId ?? 'outcomes.jsonl', knownRef: handRef(h) } : null
 }
 
 /** The current case's spec and saved helper repo paths, or null when the spec is unresolved. */
@@ -92,20 +92,31 @@ const productSince = (kase, call) => ({
 
 const handOrder = (a, b) => (a.when < b.when ? 1 : a.when > b.when ? -1 : 0)
 
-/** calls by caseKey (latest first, at most MAX_CALLS) from runs read latest first. */
-export const callsByKey = (runs) =>
+const inWindow = (call, asOf, windowDays) => {
+  const age = asOf ? daysBetween(call.reviewDate, asOf) : null
+  return age !== null && age >= 0 && age <= windowDays
+}
+
+/**
+ * calls by caseKey (latest first) from runs read latest first: at most MAX_CALLS, plus every call reviewed within
+ * `windowDays` of `asOf` (R-DUP's duplicateWindowDays, so rule-decided calls never hide the checked call).
+ */
+export const callsByKey = (runs, { asOf = null, windowDays = 0 } = {}) =>
   runs.flatMap((run) => run.calls).reduce((m, call) => {
     const key = call.caseId.slice(call.runId.length + 1)
     const list = m.get(key) ?? []
-    return list.length >= MAX_CALLS ? m : new Map([...m, [key, [...list, call]]])
+    return list.length >= MAX_CALLS && !inWindow(call, asOf, windowDays) ? m : new Map([...m, [key, [...list, call]]])
   }, new Map())
 
-const clearanceOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)?.clearance ?? null
+const viewOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)
+const clearanceOf = (view, call) => viewOf(view, call)?.clearance ?? null
+// The Jira key a jira-linked Outcome put on the call (R-DUP), else null.
+const jiraOf = (view, call) => viewOf(view, call)?.jira ?? null
 
 /**
  * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
  *   views?: { [caseKey]: historyFor result } (outcomes/history.mjs: clearance per call, open calls, owner decision) }
- * @returns {{ [caseKey]: { calls, hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
+ * @returns {{ [caseKey]: { calls (the shown MAX_CALLS), windowCalls (every call read, R-DUP), hand, owner, specChangedSince, productVersionSince, openCalls, suspendedCalls, ownerDecision } }}
  */
 export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {} }) =>
   Object.fromEntries(cases.map((kase) => {
@@ -118,10 +129,11 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
       productVersionSince: productSince(kase, call),
       settlement: settlementOf(call, raw, hand, own),
       clearance: clearanceOf(views[kase.caseKey], call),
+      jira: jiraOf(views[kase.caseKey], call),
     }))
     const latest = full[0]
     return [kase.caseKey, {
-      calls: full, hand: hand.map(({ settles, ...h }) => h), owner: own,
+      calls: full.slice(0, MAX_CALLS), windowCalls: full, hand, owner: own,
       specChangedSince: latest ? latest.specChangedSince : null,
       productVersionSince: latest ? latest.productVersionSince : null,
       openCalls: views[kase.caseKey]?.openCalls ?? [], suspendedCalls: views[kase.caseKey]?.suspendedCalls ?? [], ownerDecision: views[kase.caseKey]?.ownerDecision ?? null,

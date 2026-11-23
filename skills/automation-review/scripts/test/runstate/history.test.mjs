@@ -112,7 +112,7 @@ describe('buildHistory (temp data root + temp git repo)', () => {
       { verdict: 'FAIL SCRIPT', when: '2026-11-11', class: 'SCRIPT', jira: null, knownRef: null, caseId: `${RUN_A}:wdio-jenkins:Cluster_WDIO:BCIN-1_01`, runId: RUN_A, source: 'hand-file' },
     ])
     expect(h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_02'].hand).toEqual([
-      { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: null, jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome' },
+      { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: null, jira: 'BCIN-9', knownRef: null, caseId: null, runId: null, source: 'outcome', settles: null },
     ])
   })
 
@@ -183,6 +183,28 @@ describe('historyRecord (history.json)', () => {
       hand: [{ verdict: 'FAIL SCRIPT', when: '2026-11-11' }], specChangedSince: [], productVersionSince: { library: { from: '11.6.1200.01281' } },
     })
     expect(record.stats).toEqual({ caseKeys: 2, withCalls: 1, withHand: 2, specChanged: { empty: 1, changed: 0, unknown: 1 } })
+  })
+})
+
+describe('buildHistory windowDays (review R-DUP 3)', () => {
+  it('reads every call within windowDays of the review date into windowCalls; calls stays the shown five', async () => {
+    const dataRoot = mkdtempSync(join(tmpdir(), 'ar-history-window-'))
+    try {
+      const folders = ['2026-11-17', '2026-11-16', '2026-11-15', '2026-11-14', '2026-11-13', '2026-11-12']
+      for (const folder of folders) {
+        const kase = caseAt({ runId: `reporteditor:${folder}`, tcId: 'BCIN-1_01', commit: 'a'.repeat(40) })
+        writeRun(dataRoot, folder, { summary: summaryOf(`reporteditor:${folder}`, [{ kase, cls: 'POSSIBLE PROD', decidedBy: 'rule:R-HAND' }]), cases: [kase] })
+      }
+      const cases = [caseAt({ runId: CURRENT, tcId: 'BCIN-1_01', commit: 'b'.repeat(40) })]
+      const h = await buildHistory({ cases, dataRoot, profile: PROFILE, runId: CURRENT, windowDays: 7 })
+      const e = h.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01']
+      expect(e.calls.map((c) => c.reviewDate)).toEqual(folders.slice(0, 5))
+      expect(e.windowCalls.map((c) => c.reviewDate)).toEqual(folders)
+      const plain = await buildHistory({ cases, dataRoot, profile: PROFILE, runId: CURRENT })
+      expect(plain.entries['wdio-jenkins:Cluster_WDIO:BCIN-1_01'].windowCalls).toHaveLength(5)
+    } finally {
+      rmSync(dataRoot, { recursive: true, force: true })
+    }
   })
 })
 

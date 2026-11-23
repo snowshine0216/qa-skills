@@ -1,7 +1,7 @@
 {
   "apiVersion": "qa-review-rules/v1",
   "adapter": "wdio-jenkins",
-  "params": { "handWindowDays": 3, "carryForwardMaxDays": 14 },
+  "params": { "handWindowDays": 3, "carryForwardMaxDays": 14, "duplicateWindowDays": 7 },
   "handoff": {
     "permissionPatterns": ["save", "subscri", "share", "delete", "remove", "send", "publish", "create", "schedule", "export", "email", "certif"]
   },

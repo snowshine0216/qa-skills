@@ -46,6 +46,16 @@ describe('validatePack: invalid packs name the rule', () => {
     expect(errors.some((e) => message.test(e)), errors.join('\n')).toBe(true)
   })
 
+  it.each([[-1], [1.5], ['7'], [null]])('rejects params.duplicateWindowDays %j (a whole number of days, 0 or more)', (value) => {
+    const p = { ...pack([]), params: { ...pack([]).params, duplicateWindowDays: value } }
+    expect(errorsOf(p)).toContain('params.duplicateWindowDays: must be a whole number of days (0 or more)')
+  })
+
+  it('accepts params.duplicateWindowDays 7 and its absence', () => {
+    expect(errorsOf({ ...pack([]), params: { ...pack([]).params, duplicateWindowDays: 7 } })).toEqual([])
+    expect(errorsOf(pack([]))).toEqual([])
+  })
+
   it('rejects a wrong apiVersion and a missing rules array', () => {
     expect(errorsOf({ apiVersion: 'v0', adapter: 'wdio-jenkins', params: {} })).toEqual(expect.arrayContaining([
       expect.stringMatching(/^apiVersion: must be qa-review-rules\/v1/), expect.stringMatching(/^rules: must be an array/),

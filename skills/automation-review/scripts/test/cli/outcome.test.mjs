@@ -77,6 +77,26 @@ describe('outcome add (a hand check done by a person)', () => {
   })
 })
 
+describe('outcome add: the re-render after the append (review 6)', () => {
+  const runJson = (state) => writeFileSync(join(root, 'output/automation-review/reporteditor/2026-11-18/run.json'),
+    JSON.stringify({ apiVersion: 'automation-review/v1', runId: RUN, profile: 'reporteditor', state }))
+
+  it('a run whose state has no page to refresh: exit 0 with a note, the outcome appended', async () => {
+    runJson('decided-by-rules')
+    const out = await add()
+    expect(out).toMatchObject({ exitCode: 0, appended: 1, note: `run ${RUN} is decided-by-rules: report not re-rendered` })
+    expect(lines()).toHaveLength(1)
+  })
+
+  it('any throw after the append (here loading the profile) is exit 1 RENDER_FAILED with the outcome kept', async () => {
+    runJson('handed-off')
+    const out = await outcomeCommand(['add', '--case', kase.caseId, '--event', 'hand-verdict', '--verdict', 'PASS', '--when', '2026-11-18'], { ...deps(), profilesDir: null })
+    expect(out).toMatchObject({ exitCode: 1, command: 'outcome add', error: 'RENDER_FAILED', appended: 1 })
+    expect(out.errors).toEqual([expect.any(String)])
+    expect(lines()).toHaveLength(1)
+  })
+})
+
 describe('outcome list (read-only)', () => {
   it('lists every event, or one TC\'s', async () => {
     await add()

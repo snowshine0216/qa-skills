@@ -108,10 +108,11 @@ const groupHands = (records) =>
   records.reduce((m, r) => new Map([...m, [r.caseKey, [...(m.get(r.caseKey) ?? []), r.hand]]]), new Map())
 
 /**
- * @param {{ cases, dataRoot, profile: { id }, runId, io: { git?, readText?, listNames? }, owner? }} input
+ * @param {{ cases, dataRoot, profile: { id }, runId, io: { git?, readText?, listNames? }, owner?, windowDays? }} input
+ *   windowDays: also keep every call reviewed within that many days (the pack's duplicateWindowDays; default 0)
  * @returns {Promise<{ entries, runsRead: string[], warnings: string[] }>}
  */
-export const buildHistory = async ({ cases, dataRoot, profile, runId, io = {}, owner = [] }) => {
+export const buildHistory = async ({ cases, dataRoot, profile, runId, io = {}, owner = [], windowDays = 0 }) => {
   const fsIo = { readText: io.readText ?? defaultReadText, listNames: io.listNames ?? listNames }
   const warnings = []
   const keys = new Set(cases.map((c) => c.caseKey))
@@ -122,10 +123,10 @@ export const buildHistory = async ({ cases, dataRoot, profile, runId, io = {}, o
     if (read) runs.push(read)
   }
   const outcomes = await readOutcomes(fsIo, dataRoot, warnings)
-  const calls = callsByKey(runs)
+  const asOf = parseRunId(runId)?.reviewDate ?? null
+  const calls = callsByKey(runs, { asOf, windowDays })
   const answers = await answerQueries(io.git ?? null, specQueries(cases, calls))
   const hands = groupHands([...runs.flatMap((r) => r.hand), ...outcomes.hands].filter((r) => keys.has(r.caseKey)))
-  const asOf = parseRunId(runId)?.reviewDate ?? null
   const views = Object.fromEntries([...keys].map((key) => [key, historyFor(key, { runs, outcomes: outcomes.events, asOf })]))
   return { entries: assembleEntries({ cases, calls, hands, owner, answers, views }), runsRead: runs.map((r) => r.runId), warnings }
 }
