@@ -1,0 +1,62 @@
+---
+title: "BCIN-152 Library report derived elements"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: closed
+    lg1: consume
+    lg2: author
+    lg3: Breaks INV_2
+    lg4: Path to the INV_2 bug
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 orange
+  class lg3 breaks
+  class lg4 bugPath
+  s0: Report closed
+  s1: Consumption, grid shows the saved report
+  s2: Authoring, matches the saved report
+  s3: Derived element editor open
+  s4: Authoring, data retrieval paused
+  s5: Authoring, unsaved derived-element change
+  s6: Consumption, grid shows an unsaved derived element
+  [*] --> s0
+  s0 --> s1: you open the saved report
+  s1 --> s0: you close the report without saving
+  s1 --> s2: you switch to authoring
+  s2 --> s0: you close the report without saving
+  s2 --> s1: you go back to consumption without saving
+  s2 --> s3: you create or edit a derived element (objects panel or grid)
+  s2 --> s4: you pause data retrieval
+  s3 --> s2: you cancel the editor or you click OK in the editor
+  s3 --> s5: you click OK in the editor or you cancel the editor
+  s4 --> s0: you close the report without saving
+  s4 --> s1: you go back to consumption without saving
+  s4 --> s2: you resume data retrieval
+  s5 --> s0: you close the report without saving
+  s5 --> s2: you delete, clear, link or undo a derived element or you save the report
+  s5 --> s3: you create or edit a derived element (objects panel or grid)
+  s5 --> s4: you pause data retrieval
+  s5 --> s6: you go back to consumption without saving
+  s2 --> s5: you delete, clear, link or undo a derived element
+  s4 --> s5: you resume data retrieval
+  s4 --> s6: you go back to consumption without saving
+  s6 --> s0: you close the report without saving
+  s6 --> s1: you re-execute the report
+  s6 --> s5: you switch to authoring
+  classDef breaks fill:#ffecee,stroke:#e72e3b,stroke-width:2.5px,color:#cd2834
+  class s0 tan
+  class s0 bugPath
+  class s1 blue
+  class s1 bugPath
+  class s2 orange
+  class s2 bugPath
+  class s3 orange
+  class s3 bugPath
+  class s4 orange
+  class s5 orange
+  class s5 bugPath
+  class s6 blue
+  class s6 breaks
+  class s6 bugPath

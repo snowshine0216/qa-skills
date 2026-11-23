@@ -25,6 +25,17 @@ Install only the tools needed for the skills you use:
 - Mobile QA: Xcode with an iOS Simulator runtime, and for Android
   `brew install openjdk@21 && brew install --cask android-commandlinetools`
   (see [Mobile app testing](#mobile-app-testing-ios-simulator-and-android-emulator))
+- Formal-coverage experiments (optional; no skill needs these yet, see
+  [ADR 0056](docs/adr/0056-feature-behavior-models-not-adopted.md) and
+  [ADR 0057](docs/adr/0057-property-exploration-lane-pending.md)):
+  - TLA+ via pstack `statechart`: `brew install mise`, then
+    `npx skills add backnotprop/pstack -s statechart -a claude-code -g -y`. The first
+    `statechart` run installs TLC and a JDK through mise (needs the network).
+  - Bombadil property-based UI testing: download the `bombadil-aarch64-darwin` binary
+    from the [releases](https://github.com/antithesishq/bombadil/releases) (Phase 0 used
+    v0.8.0) and keep Google Chrome installed. On Library, attach with `browser test-external`
+    after logging in, never with credentials on argv; see the
+    [Phase 0 results](docs/plans/2026-11-23-formal-coverage-phase0/results.md).
 
 For Jira-backed workflows, set `JIRA_BASE_URL`, `JIRA_EMAIL` (or
 `JIRA_USER_EMAIL`), and `JIRA_API_TOKEN` in `.env`. Environment variables override
