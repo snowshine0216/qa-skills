@@ -25,6 +25,10 @@ describe('rules/wdio-jenkins.json', () => {
     ])
   })
 
+  it('params: hand window 3, carry 14, duplicate window 7 days (SPEC-duplicates-and-login D1)', () => {
+    expect(LOADED.pack.params).toEqual({ handWindowDays: 3, carryForwardMaxDays: 14, duplicateWindowDays: 7 })
+  })
+
   it('R-SEL-INVALID stays a prior; KNOWN is never in the pack', () => {
     const sel = LOADED.pack.rules.find((r) => r.id === 'R-SEL-INVALID')
     expect(sel).toMatchObject({ family: 'prior', then: { prior: 'SCRIPT', terminal: false } })

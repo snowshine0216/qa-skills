@@ -189,6 +189,11 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "automation-review"')
   })
 
+  it('tells the calling agent to name the duplicates of a run to the owner (R-DUP, SPEC-duplicates-and-login D1)', () => {
+    expect(TEXT).toContain('`duplicates: [{ caseId, tcId, of, ofDate, decided, jira? }]`')
+    expect(TEXT).toMatch(/After a run, name each duplicate to the owner: the TC, the earlier run \(`of`, `ofDate`\) and the ticket \(`jira`\)/)
+  })
+
   it('stays tight', () => {
     expect(TEXT.split('\n').length).toBeLessThan(120)
   })

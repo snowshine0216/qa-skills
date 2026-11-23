@@ -1,6 +1,6 @@
 // L2 decide (SPEC-rule-engine "Evaluation order"). Pure.
-//   1 not-assessed (pack) → 2 known → 3 hand → 4 carry-forward (built-ins, injected;
-//   default "no match") → 5 env (pack) → 6 priors (pack, non-terminal).
+//   1 not-assessed (pack) → 2 known → 3 hand → 4 carry-forward → 4b duplicate (R-DUP)
+//   (built-ins, injected; default "no match") → 5 env (pack) → 6 priors (pack, non-terminal).
 // The first terminal match wins. Disagreeing priors → prior null with every id fired.
 // A job-level case may only be NOT ASSESSED or ENV (contract JOB_LEVEL_CLASSES): a terminal
 // rule of any other class still decides it as NOT ASSESSED, its class kept as a note prefix.
@@ -8,9 +8,10 @@ import { isJobLevelTcId, JOB_LEVEL_CLASSES } from '../../../../../lib/qa-review/
 import { caseFacts } from './caseFacts.mjs'
 import { fillNote } from './notes.mjs'
 import { matchesWhen } from './predicates.mjs'
+import { ruleProse } from './ruleProse.mjs'
 
 const NO_MATCH = () => null
-const BUILTIN_ORDER = Object.freeze(['known', 'hand', 'carry'])
+const BUILTIN_ORDER = Object.freeze(['known', 'hand', 'carry', 'duplicate'])
 
 const byCaseId = (a, b) => (a.caseId < b.caseId ? -1 : a.caseId > b.caseId ? 1 : 0)
 
@@ -35,8 +36,6 @@ const decision = ({ cls, knownRef = null, ruleId, decidedBy, sha, decidedAt }) =
   versions: { pack: sha, judge: null, synth: null, model: null }, decidedAt,
 })
 
-const prose = (notes, ruleId) => ({ notes, steps: [], expect: '', actual: '', authoredBy: `rule:${ruleId}` })
-
 // Contract: a job-level case is NOT ASSESSED or ENV; another class survives as a note prefix.
 const forCase = (kase, hit) => {
   if (!isJobLevelTcId(kase.tcId, kase.job) || JOB_LEVEL_CLASSES.includes(hit.cls)) return hit
@@ -45,7 +44,7 @@ const forCase = (kase, hit) => {
 
 const decided = (kase, hit, ctx) => {
   const h = forCase(kase, hit)
-  return { caseId: kase.caseId, decision: decision({ ...h, sha: ctx.sha, decidedAt: ctx.decidedAt }), prose: prose(h.note, h.ruleId) }
+  return { caseId: kase.caseId, decision: decision({ ...h, sha: ctx.sha, decidedAt: ctx.decidedAt }), prose: ruleProse(kase, h.cls, h.note, h.ruleId) }
 }
 
 // First matching pack rule of `family` whose note fills; unfillable notes become errors.
@@ -88,7 +87,7 @@ const decideOne = (kase, ctx) => {
 /**
  * @param cases Cases with signals
  * @param loaded loadPack(...) result: { pack, sha, compiled }
- * @param opts { decidedAt, jobStates?: { [job]: state }, builtins?: { known, hand, carry } }
+ * @param opts { decidedAt, jobStates?: { [job]: state }, builtins?: { known, hand, carry, duplicate } }
  * @returns {{ decided: { caseId, decision, prose }[], pending: { caseId, prior, rulesFired }[], errors: string[] }}
  */
 export const decide = (cases, loaded, opts) => {

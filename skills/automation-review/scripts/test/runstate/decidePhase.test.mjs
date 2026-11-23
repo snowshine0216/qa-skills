@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { slug } from '../../../../../lib/qa-review/index.mjs'
+import { display, slug } from '../../../../../lib/qa-review/index.mjs'
 import { applyDecisions, decidePhase, jobStatesOf, rulesRecord } from '../../lib/runstate/decidePhase.mjs'
 import { loadPack } from '../../lib/rules/pack.mjs'
 import { SIGNALS, pack } from '../rules/fixtures.mjs'
@@ -95,6 +95,69 @@ describe('decidePhase: history before decide (temp run dir, injected buildHistor
     const record = JSON.parse(readFileSync(join(dir, 'rules.json'), 'utf8'))
     expect(record.known).toEqual(out.known)
     expect(record.decided).toContainEqual({ caseId: tc1.caseId, rule: 'R-KNOWN', class: 'KNOWN' })
+  })
+})
+
+describe('decidePhase: R-DUP after R-HAND and R-CARRY (SPEC-duplicates-and-login D1)', () => {
+  const [, tc1, tc2] = syntheticCases()
+  const RUN_A = 'synth:2026-11-13'
+  const checked = {
+    runId: RUN_A, caseId: `${RUN_A}:${tc1.caseKey}`, reviewDate: '2026-11-13', class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'llm:x',
+    signature: tc1.signature, build: 1, commit: null, libraryVersion: null, iServerVersion: null, specChangedSince: [],
+    productVersionSince: { library: { from: null, to: null }, iServer: { from: null, to: null } },
+    settlement: { by: 'hand', verdict: 'FAIL PRODUCT', when: '2026-11-13', ref: RUN_A, knownRef: null }, clearance: null, jira: 'BCIN-10526',
+  }
+  const entries = { [tc1.caseKey]: { calls: [checked], hand: [], owner: [], specChangedSince: [], productVersionSince: null },
+    [tc2.caseKey]: { calls: [], hand: [], owner: [], specChangedSince: null, productVersionSince: null } }
+  let dir
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ar-decide-dup-')) })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it('decides the duplicate by rule:R-DUP (pack default window 7 days) and returns it in duplicates; [] for the rest', async () => {
+    const ctx = {
+      runDir: dir, dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, io: {}, clock: () => new Date('2026-11-18T05:00:00Z'),
+      rules: { ...loadPack(JSON.stringify(pack([])), { signalIds: SIGNALS }), path: 'rules/x.json' },
+      buildHistory: async () => ({ entries, runsRead: [RUN_A], warnings: [] }),
+    }
+    const run = { ...syntheticRun(), state: 'extracted', history: [], errors: [] }
+    const out = await decidePhase(ctx, run, { snapshots: syntheticSnapshots(), cases: [tc1, tc2] })
+    expect(out.cases.find((c) => c.caseId === tc1.caseId).decision).toMatchObject({ class: 'KNOWN', knownRef: 'BCIN-10526', decidedBy: 'rule:R-DUP', handTo: null })
+    expect(out.duplicates).toEqual([{ caseId: tc1.caseId, tcId: tc1.tcId, of: RUN_A, ofDate: '2026-11-13', decided: 'KNOWN', jira: 'BCIN-10526' }])
+    expect(out.run.errors).toEqual([])
+    const late = await decidePhase({ ...ctx, clock: () => new Date('2026-11-21T05:00:00Z') }, { ...run, reviewDate: '2026-11-21' }, { snapshots: syntheticSnapshots(), cases: [tc1, tc2] })
+    expect(late.duplicates).toEqual([])
+  })
+})
+
+describe('decidePhase: a rule POSSIBLE PROD decision is contract-valid (the STR its prose must carry)', () => {
+  const [, tc1] = syntheticCases()
+  const failProduct = { verdict: 'FAIL PRODUCT', when: '2026-11-17', class: 'PRODUCT', jira: null, knownRef: null, caseId: null, runId: null, source: 'outcome' }
+  const RUN_A = 'synth:2026-11-13'
+  const checked = {
+    runId: RUN_A, caseId: `${RUN_A}:${tc1.caseKey}`, reviewDate: '2026-11-13', class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'llm:x',
+    signature: tc1.signature, build: 1, commit: null, libraryVersion: null, iServerVersion: null, specChangedSince: [],
+    productVersionSince: { library: { from: null, to: null }, iServer: { from: null, to: null } },
+    settlement: { by: 'hand', verdict: 'FAIL PRODUCT', when: '2026-11-13', ref: RUN_A, knownRef: null }, clearance: null, jira: null,
+  }
+  let dir
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'ar-decide-str-')) })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+  const decideWith = (entry) => decidePhase({
+    runDir: dir, dataRoot: dir, runId: RUN_ID, profile: syntheticProfile, io: {}, clock: () => new Date('2026-11-18T05:00:00Z'),
+    rules: { ...loadPack(JSON.stringify(pack([])), { signalIds: SIGNALS }), path: 'rules/x.json' },
+    buildHistory: async () => ({ entries: { [tc1.caseKey]: entry }, runsRead: [], warnings: [] }),
+  }, { ...syntheticRun(), state: 'extracted', history: [], errors: [] }, { snapshots: syntheticSnapshots(), cases: [tc1] })
+
+  it.each([
+    ['R-HAND', { calls: [], hand: [failProduct], owner: [], specChangedSince: null, productVersionSince: null }],
+    ['R-DUP', { calls: [checked], hand: [], owner: [], specChangedSince: [], productVersionSince: null }],
+  ])('%s POSSIBLE PROD: Open <open URL> as {{login}} first, then an Expect step; nothing rejected', async (rule, entry) => {
+    const out = await decideWith(entry)
+    expect(out.run.errors).toEqual([])
+    const kase = out.cases[0]
+    expect(kase.decision).toMatchObject({ class: 'POSSIBLE PROD', decidedBy: `rule:${rule}`, handTo: null })
+    expect(kase.prose.steps[0]).toBe(`Open ${display(tc1.openUrl)} as {{login}}`)
+    expect(kase.prose.steps.at(-1)).toMatch(/^\d+\. Expect /)
   })
 })
 

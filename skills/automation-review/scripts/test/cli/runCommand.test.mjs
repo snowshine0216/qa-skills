@@ -206,6 +206,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(de01.productVersionSince.library.from).toBe(de01.productVersionSince.library.to)
     expect(second.history).toEqual({ runsRead: 1, stats: history.stats, warnings: [] })
     expect(second.rules.decidedByRule).toEqual(first.rules.decidedByRule)
+    expect([first.duplicates, second.duplicates]).toEqual([[], []]) // no settled earlier call: no duplicate (always listed)
     expect(readJson(join(RUN_DIR(), 'history.json')).runsRead).toEqual([])
   })
 

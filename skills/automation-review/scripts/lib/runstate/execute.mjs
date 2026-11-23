@@ -95,6 +95,7 @@ export const continueFromExtracted = async (ctx, run, { snapshots, gathered, cas
   const counts = gathered ? runReport({ snapshots, gathered, cases: d.cases, invalid }) : {}
   const report = {
     ...counts, ...(c.report ? { clearance: c.report } : {}), rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known,
+    duplicates: d.duplicates,
     ...(ctx.noJudge ? { noJudge: true } : {}),
   }
   return continueFromDecided(ctx, decided, { snapshots, cases: d.cases, pending: d.pending, expiredKnown: d.known.expired, report })

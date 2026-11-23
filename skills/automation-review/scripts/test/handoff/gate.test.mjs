@@ -24,6 +24,7 @@ describe('gateFor: qa-test (no gate)', () => {
     ['POSSIBLE PROD hand-checked outside the window', decidedCase({ hand: handResult('FAIL PRODUCT', { when: '2026-11-10' }) }), true],
     ['POSSIBLE PROD hand-checked within the window', decidedCase({ hand: handResult('FAIL PRODUCT') }), false],
     ['POSSIBLE PROD hand-checked PASS within the window', decidedCase({ hand: handResult('PASS') }), false],
+    ['POSSIBLE PROD by R-DUP (a duplicate: already checked, handTo null)', decidedCase({ d: { decidedBy: 'rule:R-DUP', rulesFired: ['R-DUP'], handTo: null } }), false],
     ['SCRIPT', decidedCase({ cls: 'SCRIPT' }), false],
     ['IMAGE', decidedCase({ cls: 'IMAGE' }), false],
     ['undecided', decidedCase({ over: { decision: null, prose: null } }), false],
@@ -31,6 +32,11 @@ describe('gateFor: qa-test (no gate)', () => {
     const e = entry(kase, 'qa-test')
     expect(e).toMatchObject({ eligible, ready: eligible, required: [], satisfied: [] })
     expect(e.reason).toEqual(expect.any(String))
+  })
+
+  it('says a duplicate skips the hand repro', () => {
+    const dup = decidedCase({ d: { decidedBy: 'rule:R-DUP', rulesFired: ['R-DUP'], handTo: null } })
+    expect(entry(dup, 'qa-test').reason).toBe('duplicate of an earlier checked failure (R-DUP): hand repro skipped')
   })
 
   it('says why an unresolved POSSIBLE PROD is still written', () => {
