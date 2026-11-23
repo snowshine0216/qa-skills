@@ -209,6 +209,24 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
   `AUTOMATION_REVIEW_TEST_PROFILES_DIR` is a test seam of `schedule due`, `scheduled.mjs` and `scheduled.sh` only (no
   committed profile has `handoff.jira` yet).
 
+### Amended 2026-11-23: a new ticket carries the test login (SPEC-duplicates-and-login L1)
+
+Owner ask of 2026-11-23: a filed defect fills in the test user's password. This overrides "no password" in F4 step 3 for
+the create only:
+
+- On a **create**, `run.sh file` appends one line to the description's Environment section: `Login: <user> / <password>`
+  from the case file's `account.user` and `account.password` (the spec's login, or the console's CI password standing in
+  for it, `derived:account.ciPassword`); `Login: <user> (no password)` when the password is empty,
+  `Login: <user> (password not known)` when unresolved, no line when the user is unresolved. Never `ciPassword` /
+  `webServerPassword` as such, never any other secret field.
+- The script adds it at send time (`lib/file/login.mjs`, a literal ADF paragraph, so the password is sent verbatim),
+  after `ticket.json` and the composed bodies passed the checks above. The agent never sees or writes it: `ticket.json`
+  still refuses any password or secret value (`FILE_FAILED`).
+- Only the Jira create payload carries it: not the JSON line, `<slug>.result.json` (a refused create's Jira error is
+  recorded with the password `[redacted]`), `<slug>.attempt.json`, the `jira-linked` outcome or anything else `file`
+  writes. The report page's Login row and filled `{{login}}` prose show it as before (SPEC-report-render).
+- The **linked** path (one evidence comment on an existing ticket) is unchanged: no login.
+
 ## F5: session D, approved script fix as a draft PR
 
 - **Candidates:** `fix.state = approved` in a profile with `handoff.fix.mode: 'approved-draft'`, oldest approval first, at most
