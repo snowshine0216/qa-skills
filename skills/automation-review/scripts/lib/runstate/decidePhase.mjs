@@ -1,7 +1,8 @@
 // Rules phase: extracted → decided-by-rules. buildHistory first (its I/O, history.json),
 // then pure decide over the extracted Cases with the known/hand/carry/duplicate built-ins (the
 // registry arrives loaded and validated in ctx.registry; none = empty), then the write
-// edge: each Case file with a decision or an attached recent hand result is rewritten, and
+// edge: each Case file with a decision or an attached hand result (the recent one, or a duplicate's earlier one)
+// is rewritten, and
 // rules.json records the pack version, the pending Cases (prior, rulesFired) and the
 // registry's matched and expired entries.
 import { join } from 'node:path'
@@ -9,7 +10,7 @@ import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
 import { decide } from '../rules/decide.mjs'
 import { attachRecentHand, handRule } from '../rules/hand.mjs'
 import { carryRule } from '../rules/carry.mjs'
-import { duplicateRule, duplicatesOf } from '../rules/duplicate.mjs'
+import { attachDuplicateHand, duplicateRule, duplicatesOf } from '../rules/duplicate.mjs'
 import { knownRecord, knownRule } from '../rules/known.mjs'
 import { buildHistory, historyRecord } from './history.mjs'
 import { addErrors, addPhase, transition } from './state.mjs'
@@ -92,8 +93,9 @@ export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const builtins = historyBuiltins(history.entries, run.reviewDate, params, ctx.builtins, registry)
   const out = decide(withHand, ctx.rules, { decidedAt: startedAt, jobStates, builtins })
   const applied = applyDecisions(withHand, out.decided)
-  const known = knownRecord(registry, applied.cases, run.reviewDate)
-  await writeCases(ctx.runDir, applied.cases.filter((c) => c.decision !== null || c.hand !== null))
+  const finalCases = attachDuplicateHand(applied.cases, history.entries, run.reviewDate, params)
+  const known = knownRecord(registry, finalCases, run.reviewDate)
+  await writeCases(ctx.runDir, finalCases.filter((c) => c.decision !== null || c.hand !== null))
   await writeJsonAtomic(join(ctx.runDir, 'rules.json'), rulesRecord(ctx.rules, out, known))
   const errors = [...out.errors.map((e) => `rules: ${e}`), ...applied.errors]
   const endedAt = isoNow(ctx.clock)
@@ -101,6 +103,6 @@ export const decidePhase = async (ctx, run, { snapshots, cases }) => {
   const done = addErrors(addPhase(run, { name: 'rules', startedAt, endedAt }), errors)
   const next = transition(done, 'decided-by-rules', isoNow(ctx.clock))
   if (!next.ok) throw new Error(next.error)
-  const duplicates = duplicatesOf(applied.cases, history.entries, run.reviewDate, params)
-  return { run: next.run, cases: applied.cases, pending: out.pending, history: history.report, known, duplicates }
+  const duplicates = duplicatesOf(finalCases, history.entries, run.reviewDate, params)
+  return { run: next.run, cases: finalCases, pending: out.pending, history: history.report, known, duplicates }
 }

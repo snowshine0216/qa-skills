@@ -1,6 +1,7 @@
 // R-DUP (SPEC-duplicates-and-login D1): a duplicate of a recent failure. Pure unit table.
 import { describe, it, expect } from 'vitest'
-import { duplicateEval, duplicateRule, duplicatesOf } from '../../lib/rules/duplicate.mjs'
+import { attachDuplicateHand, duplicateEval, duplicateRule, duplicatesOf } from '../../lib/rules/duplicate.mjs'
+import { actionsFor } from '../../lib/actions/actionsFor.mjs'
 import { kase } from './fixtures.mjs'
 
 const AS_OF = '2026-11-23'
@@ -195,6 +196,43 @@ describe('duplicateEval: rule-decided calls are never the subject (review R-DUP 
     const viaHand = at('2026-11-21', { class: 'KNOWN', knownRef: 'BCIN-1', decidedBy: 'rule:R-HAND', settlement: null })
     const blocked = { verdict: 'BLOCKED (login)', when: '2026-11-21', caseId: viaHand.caseId, runId: viaHand.runId, source: 'hand-file', jira: null, knownRef: null, class: null }
     expect(evalOf([viaHand, original('2026-11-18')], [blocked]).decision).toBeNull()
+  })
+})
+
+describe('attachDuplicateHand: a duplicate carries the earlier hand result as `hand` (review R-DUP 1)', () => {
+  const params = { duplicateWindowDays: 7 }
+  const dup = (cls = 'POSSIBLE PROD') => ({ ...current, hand: null, decision: { class: cls, knownRef: null, decidedBy: 'rule:R-DUP' } })
+  const attach = (kase, calls, hand = []) => attachDuplicateHand([kase], { [current.caseKey]: entry(calls, hand) }, AS_OF, params)[0]
+  const record = { verdict: 'FAIL PRODUCT', when: '2026-11-19', class: 'PRODUCT', jira: null, knownRef: null, caseId: call().caseId, runId: RUN_A, source: 'hand-file' }
+
+  it('from a hand settlement: the call\'s hand record (the shape recentHand attaches)', () => {
+    expect(attach(dup(), [call()], [record]).hand).toEqual(record)
+  })
+
+  it('from a hand settlement without its record: built from the settlement', () => {
+    expect(attach(dup(), [call()]).hand).toEqual({ verdict: 'FAIL PRODUCT', when: '2026-11-19', class: null, jira: null, knownRef: null, caseId: call().caseId, runId: RUN_A, source: 'hand-file' })
+    const keyed = attach(dup('KNOWN'), [call({ settlement: { ...handProduct, ref: 'outcomes.jsonl', knownRef: 'BCIN-9' } })]).hand
+    expect(keyed).toMatchObject({ verdict: 'FAIL PRODUCT', jira: 'BCIN-9', knownRef: null, runId: null, source: 'outcome' })
+  })
+
+  it('from an owner settlement: the call\'s own conclusive hand record (an outcome\'s `settles` counts), without settles', () => {
+    const owner = { by: 'owner', class: 'POSSIBLE PROD', knownRef: null, answeredAt: '2026-11-20' }
+    const person = { ...record, caseId: null, runId: null, source: 'outcome', settles: call().caseId }
+    const { settles, ...shape } = person
+    expect(attach(dup(), [call({ settlement: owner })], [person]).hand).toEqual(shape)
+    expect(attach(dup(), [call({ settlement: owner })]).hand).toBeNull()
+  })
+
+  it('keeps every other case as it is (not R-DUP, or a hand already attached)', () => {
+    const other = { ...current, hand: null, decision: { class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'rule:R-HAND' } }
+    expect(attach(other, [call()], [record])).toBe(other)
+    const already = { ...dup(), hand: { ...record, when: '2026-11-22' } }
+    expect(attach(already, [call()], [record])).toBe(already)
+  })
+
+  it('actionsFor reads it: a duplicate of a hand FAIL PRODUCT awaits the ticket approval, not a hand check', () => {
+    const kase = attach(dup(), [call()], [record])
+    expect(actionsFor({ kase, hand: kase.hand }).ticket).toEqual({ state: 'awaiting-approval' })
   })
 })
 

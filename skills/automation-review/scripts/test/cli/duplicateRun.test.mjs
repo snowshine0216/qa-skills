@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
+import { approveCommand } from '../../lib/cli/approve.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { fakeGit } from '../../lib/selftest/fixtureIo.mjs'
@@ -48,6 +49,9 @@ const failProduct = (dir) => {
   }))
 }
 
+// The re-run's hand check has nothing to hand (the duplicate is not selected): it re-renders and exits 0.
+const HAND_OK = { exitCode: 0, state: 're-rendered' }
+
 const rerunDeps = () => ({
   ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root),
   now: at('2026-11-23T05:00:00Z'), makeGitIo: gitNoChange, makeJenkinsIo: newerBuild, stampIo,
@@ -80,10 +84,30 @@ describe('a re-run within 7 days of a FAIL PRODUCT hand check, same signature', 
     expect(readJson(join(dir, 'review-summary.json')).handoff.qaTest).not.toContain(`${RERUN}:${KEY}`)
   })
 
+  it('the duplicate carries the earlier hand FAIL PRODUCT: its ticket awaits approval (not pending-hand)', async () => {
+    await runCommand(['--profile', 'reporteditor'], rerunDeps())
+    const dir = join(root, 'output/automation-review/reporteditor/2026-11-23')
+    const kase = readJson(join(dir, 'cases', `${slug(`${RERUN}:${KEY}`)}.json`))
+    expect(kase.hand).toMatchObject({ verdict: 'FAIL PRODUCT', when: '2026-11-19', caseId: PROD, runId: RUN })
+    const entry = readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === `${RERUN}:${KEY}`)
+    expect(entry.actions.ticket.state).toBe('awaiting-approval')
+  })
+
+  it('an approval --for jira on the first run\'s call (approvals match by caseKey) makes the duplicate\'s ticket approved', async () => {
+    const first = runDirOf(root)
+    const approveDeps = { ...pipelineDeps(root), packPath: join(root, 'pack.json'), now: at('2026-11-20T06:00:00Z'), stampIo }
+    expect(await approveCommand(['--run', first, '--case', PROD, '--for', 'jira', '--note', 'file it'], approveDeps)).toMatchObject({ exitCode: 0 })
+    await runCommand(['--profile', 'reporteditor'], rerunDeps())
+    const dir = join(root, 'output/automation-review/reporteditor/2026-11-23')
+    const entry = readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === `${RERUN}:${KEY}`)
+    expect(entry.actions.ticket.state).toBe('approved')
+  })
+
   it('the re-run\'s hand check hands nothing for that TC (no packet, no manifest entry)', async () => {
     await runCommand(['--profile', 'reporteditor'], rerunDeps())
     const dir = join(root, 'output/automation-review/reporteditor/2026-11-23')
     const hand = await handCommand(['--run', dir], { ...rerunDeps(), now: at('2026-11-23T06:00:00Z') })
+    expect(hand).toMatchObject(HAND_OK)
     const manifest = existsSync(join(dir, 'hand', 'manifest.json')) ? readFileSync(join(dir, 'hand', 'manifest.json'), 'utf8') : ''
     expect(manifest).not.toContain('TC85654')
     expect(JSON.stringify(hand)).not.toContain('TC85654')
@@ -95,9 +119,9 @@ describe('a re-run within 7 days of a FAIL PRODUCT hand check, same signature', 
     expect(third).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-24', state: 'handed-off' })
     const dir = join(root, 'output/automation-review/reporteditor/2026-11-24')
     const hand = await handCommand(['--run', dir], { ...rerunDeps(), now: at('2026-11-24T06:00:00Z') })
+    expect(hand).toMatchObject(HAND_OK)
     const manifest = existsSync(join(dir, 'hand', 'manifest.json')) ? readFileSync(join(dir, 'hand', 'manifest.json'), 'utf8') : ''
     expect(manifest).not.toContain('TC85654')
-    expect(JSON.stringify(hand.selected ?? hand.checks ?? [])).not.toContain('TC85654')
     expect(readJson(join(dir, 'run.json')).hand.notes).toContain(`hand: open call ${RERUN}:${KEY} skipped: already checked (R-DUP)`)
   })
 })

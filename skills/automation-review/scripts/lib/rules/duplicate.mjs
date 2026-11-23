@@ -6,9 +6,12 @@
 // duplicateWindowDays before the review date; the same signature (both non-null);
 // specChangedSince is [] (null = unknown blocks); no clearance on that call or a later one.
 // Library / iServer builds are ignored. The subject's result decides (SPEC D1 table); PASS,
-// BLOCKED, INCONCLUSIVE decide nothing. decide runs it after R-HAND and R-CARRY.
+// BLOCKED, INCONCLUSIVE decide nothing. decide runs it after R-HAND and R-CARRY. A duplicate carries the
+// subject's hand result as `hand` (attachDuplicateHand), so the ticket state follows it (FAIL PRODUCT → approval).
 import { isJiraKey, isKnownRef } from '../../../../../lib/qa-review/index.mjs'
+import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
 import { daysBetween } from './dates.mjs'
+import { isConclusive } from './hand.mjs'
 
 export const RULE_ID = 'R-DUP'
 export const DECIDED_BY = `rule:${RULE_ID}`
@@ -115,3 +118,31 @@ export const duplicatesOf = (cases, history, asOf, params) => cases
     const jira = isJiraKey(k.decision.knownRef) ? { jira: k.decision.knownRef } : {}
     return [{ caseId: k.caseId, tcId: k.tcId, of: call.runId, ofDate: call.reviewDate, decided: k.decision.class, ...jira }]
   })
+
+const OUTCOMES = 'outcomes.jsonl'
+
+// The hand settlement as a hand record, when its own record is not in the history.
+const fromSettlement = (call, s) => handRecord(
+  { verdict: s.verdict, jira: isJiraKey(s.knownRef) ? s.knownRef : null, knownRef: isJiraKey(s.knownRef) ? null : s.knownRef },
+  { when: s.when, caseId: call.caseId, runId: s.ref === OUTCOMES ? null : s.ref, source: s.ref === OUTCOMES ? 'outcome' : 'hand-file' },
+)
+
+const asRecord = (h) => handRecord(h, { when: h.when, caseId: h.caseId, runId: h.runId, source: h.source })
+
+/** The subject call's hand result (its settlement's record, else its latest conclusive record), or null. */
+const callHand = (call, entry) => {
+  const own = (entry?.hand ?? []).filter((h) => isConclusive(h.verdict) && settlesCall(call)(h))
+  const s = call.settlement
+  if (s?.by !== 'hand') return own[0] ? asRecord(own[0]) : null
+  const match = own.find((h) => h.verdict === s.verdict && h.when === s.when)
+  return match ? asRecord(match) : fromSettlement(call, s)
+}
+
+/** Cases R-DUP decided, with the subject call's hand result as `hand` (an attached `hand` is kept; others untouched). */
+export const attachDuplicateHand = (cases, history, asOf, params) => cases.map((kase) => {
+  if (kase.hand || kase.decision?.decidedBy !== DECIDED_BY) return kase
+  const entry = history[kase.caseKey]
+  const { call } = duplicateEval(kase, entry, { asOf, windowDays: params.duplicateWindowDays })
+  const hand = call ? callHand(call, entry) : null
+  return hand ? { ...kase, hand } : kase
+})
