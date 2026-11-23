@@ -31,7 +31,7 @@ terminal or a terminal rule a prior. Nothing changes the pack by itself.
 
 ```json
 { "apiVersion": "qa-review-rules/v1", "adapter": "wdio-jenkins",
-  "params": { "handWindowDays": 3, "carryForwardMaxDays": 14 },
+  "params": { "handWindowDays": 3, "carryForwardMaxDays": 14, "duplicateWindowDays": 7 },
   "rules": [
     { "id": "R-NA-JOB", "family": "not-assessed", "when": { "jobState": ["not-built", "disabled"] },
       "then": { "class": "NOT ASSESSED", "terminal": true, "note": "Job {jobState}; no completed build." } },
@@ -75,6 +75,7 @@ terminal or a terminal rule a prior. Nothing changes the pack by itself.
 | 2 | known issue | built-in, registry | yes → `KNOWN (<ref>)` | `rule:R-KNOWN` |
 | 3 | recent hand result | built-in, `history.hand` within `handWindowDays` | `FAIL PRODUCT` with a key or a registry ref → `KNOWN (<ref>)`; `FAIL PRODUCT` without either → `POSSIBLE PROD`, `handTo: null` (already checked); any other verdict → no decision, shown in the Hand check column | `rule:R-HAND` |
 | 4 | carry-forward | built-in, `history` | yes | `rule:R-CARRY` (copies the earlier class) |
+| 4b | duplicate of a recent failure | built-in, `history.calls` within `duplicateWindowDays` | yes, from the earlier call's result (below); `handTo: null`, never a QA-test packet | `rule:R-DUP` |
 | 5 | env | pack | yes | `rule:<id>` |
 | 6 | priors | pack | no → `pending` with `prior` and `rulesFired` | — |
 
@@ -86,6 +87,22 @@ goes to the judge with `prior: null` and both rule ids in `rulesFired`.
 version is unchanged; `specChangedSince` is empty for the spec and its helpers; and the earlier
 call is no older than `carryForwardMaxDays`. Otherwise the case goes to the judge with the history
 attached.
+
+**Duplicate (R-DUP, added 2026-11-23, SPEC-duplicates-and-login D1)** runs after R-HAND and R-CARRY
+(they win when they decide) and before env. Its subject is the latest earlier call of the same
+`caseKey` with a result of its own (a Jira key, an owner settlement or decision, or a hand result);
+later calls without one (an R-HAND, R-CARRY or R-DUP call) are skipped. It matches when all hold: the
+subject was reviewed at most `duplicateWindowDays` (7) days before the review date; the same
+`signature` (both non-null); `specChangedSince` is `[]` (null = unknown blocks); no clearance on the
+subject or a later call. Library and iServer builds are ignored. The subject's result decides: a Jira
+key (its `jira-linked` outcome, the hand result's key, a KNOWN ref) → `KNOWN (<key>)`; settled or
+decided by the owner → the owner's class and ref; hand `FAIL PRODUCT` without a key → `POSSIBLE PROD`
+(already checked); hand `FAIL SCRIPT` → `SCRIPT`; PASS, BLOCKED, INCONCLUSIVE → no decision. Note:
+`Duplicate of <runId> (<reviewDate>, <class>): same signature <sig>, <what decided it>; hand repro skipped.`
+The `run` JSON line lists `duplicates: [{ caseId, tcId, of, ofDate, decided, jira? }]` (`[]` when none).
+
+A rule `POSSIBLE PROD` decision (R-HAND, R-DUP) carries the STR the contract asks for in its prose
+(`rules/ruleProse.mjs`): `Open <open URL> as {{login}}`, the spec actions numbered, `<n>. Expect <expected>`.
 
 ## Known-issue registry
 
@@ -160,7 +177,7 @@ Vitest, test-first, pure functions only, so no mocks.
 ## Boundaries
 
 - Always: pure; every decision names its rule; packs are validated before use.
-- Ask first: a new terminal rule; changing `handWindowDays` or `carryForwardMaxDays`.
+- Ask first: a new terminal rule; changing `handWindowDays`, `carryForwardMaxDays` or `duplicateWindowDays`.
 - Never: change a decision silently; let the LLM decide KNOWN; run a pack regex on unbounded input.
 
 ## Success criteria
