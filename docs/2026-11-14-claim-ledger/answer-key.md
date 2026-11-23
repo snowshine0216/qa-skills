@@ -476,3 +476,47 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rule changes and the moved results above, and they are right.
   - Corrections needed (if any): none
   - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-23
+
+- **2026-11-23 amendment: Automation review metric fixes (SPEC-areview-metric-fixes.md, owner asks
+  of 2026-11-23). Signed by the owner on 2026-11-23.** No number in the pinned answer-key tables above
+  moves (`answerKey.test.mjs` unchanged); one adapted fixture moves: `areview.fallback` over the
+  areview fixture reads 2 / 3, was 2 / 4 (row A4 is an IMAGE call, now left out). Rules that change:
+
+  1. **MultiJob parents are not failed TCs** (asks 1-2): a `<job>#job` row the review left NOT
+     ASSESSED by rule `R-NA-MULTIJOB` is left out of `areview.coverage` and `areview.fallback` with
+     the reason "MultiJob parent: its failures are its children's". A MultiJob row the review called
+     ENV (the trigger failed) still counts.
+  2. **`areview.fallback` leaves out IMAGE calls** (ask 2): a baseline update is the owner's job, not
+     something the pipeline gives up on.
+  3. **IMAGE calls are asked at once** (ask 3): a pending IMAGE call gets a Needs your input card "Was
+     this IMAGE failure only a baseline change?" (one per TC). "Only a baseline change" records
+     `facts.imageVerdict: baseline` (the call was right, a hit); "More than a baseline change" records
+     `not-baseline` (a miss). It is not the product verdict, so no product metric moves.
+     A note still changes no number.
+  4. **`areview.field-completeness`** (ask 4): a possible-prod card is also complete enough when the
+     call's own hand check (not one inherited from a sibling) reproduced it to a conclusive verdict.
+  5. **Re-runs of a day** (ask 4): between two of a call's own hand verdicts of the same day, the
+     later run's verdict settles the row (`<date>-2` beats `<date>`). Before, the file path decided,
+     and `2026-11-21/` sorted after `2026-11-21-2/`.
+  6. **Fix details** (ask 5): no rule changes; each fix shows its PR link, opened and merged dates and
+     why it missed or is pending (settle records `prOpenedAt` and `outcomeWhy`).
+
+  Live check on a scratch copy of the primary data (collect of 2026-11-23 04:04 UTC):
+
+  | Number | Before (live, 2026-11-23 00:57 collect) | After | Why |
+  |---|---|---|---|
+  | `areview.coverage` Failed TCs triaged | 56 / 61 | 56 / 56, 5 left out | rule 1: the 5 MultiJob parents |
+  | `areview.fallback` Failed TCs the pipeline gave up on | 13 / 61 | 6 / 32, 29 left out | rules 1-2 (5 MultiJob, 24 IMAGE); rule 5 (the re-run gave BCIN-9446_02 a PASS and TC97485_18 a FAIL SCRIPT) |
+  | `areview.field-completeness` | 3 / 26 | 16 / 26 | rules 4-5 (TC83617 and BCIN-9446_02 among the new hits) |
+  | `areviewhand.conclusive` Hand checks that reached a verdict | 18 / 26 | 20 / 26 | rule 5 |
+  | `areview.prod-precision` | 6 / 18 | 6 / 20 | rule 5: the two re-run verdicts (PASS, FAIL SCRIPT, both not product) settle those possible-prod calls as false prod calls |
+  | `areview.image-precision` | 2 / 2, 22 pending | 2 / 2, 22 pending | unchanged until answered; 10 new cards (one per TC) |
+  | `fix.success` | 32 / 91, 40 pending | 32 / 91, 40 pending | unchanged; every fix unit now shows its PR, dates and why |
+  | Needs your input | 9 cards | 19 cards | rule 3 |
+
+  0 console errors; screenshots `output/playwright/harness-scorecard/amf-*.png` (desktop and 390 px).
+
+  Sign-off for this amendment:
+  - [x] I checked the rule changes and the moved results above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-23

@@ -1,7 +1,8 @@
 // The Automation fix tab's counts and episode list (SPEC-verify-areview-cost §4.3, D7). Pure. Rows are
 // the fix rows of both origins (metrics/fix.mjs fixRows) already inside the page filter: direct
 // qa-wdio-fix-jobs runs and automation-review fix folders; a retired Grok row is never one.
-import { FIX_ORIGINS, fixRows, isProposalOnly, proposalReason } from '../metrics/fix.mjs'
+import { FIX_ORIGINS, fixOutcomeReason, fixRows, isProposalOnly, proposalReason } from '../metrics/fix.mjs'
+import { prUrlOf } from './tcRows.mjs'
 
 const prsOf = (row) => [...new Set([...(row.facts.prs ?? []), row.facts.pr].filter(Boolean))]
 const isMerged = (row) => row.facts.step === 'merged'
@@ -29,10 +30,13 @@ export const fixCounts = (rows) => {
 // task-end disposition when it recorded one.
 const endingOf = (row) => (row.facts.origin === 'areview' ? row.facts.disposition ?? 'open' : row.facts.disposition ?? null)
 
+// The PR as a link with its days and the outcome in words: the same text as the fix.success unit's Why.
 const episode = (row) => ({
   rowId: row.id, origin: row.facts.origin, tc: row.facts.tc, job: row.job ?? null, date: row.date, ending: endingOf(row),
-  step: row.facts.step ?? null, pr: row.facts.pr ?? null, prSource: row.facts.prSource ?? null, outcome: row.facts.outcome ?? null,
-  mergedAt: row.facts.mergedAt ?? null, proposalReason: isProposalOnly(row) ? proposalReason(row) : null,
+  step: row.facts.step ?? null, pr: row.facts.pr ?? null, prUrl: prUrlOf(row.facts.pr), prSource: row.facts.prSource ?? null,
+  prState: row.facts.prState ?? null, prOpenedAt: row.facts.prOpenedAt ?? null, mergedAt: row.facts.mergedAt ?? null,
+  outcome: row.facts.outcome ?? null, outcomeText: fixOutcomeReason(row)?.text ?? null,
+  proposalReason: isProposalOnly(row) ? proposalReason(row) : null,
 })
 
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || a.rowId.localeCompare(b.rowId)

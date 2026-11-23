@@ -1,14 +1,88 @@
-# Handoff: harness-scorecard, cost per step for RTT verify, Automation review and the new Automation fix tab (2026-11-22)
+# Handoff: harness-scorecard, Automation review metric fixes on a branch (2026-11-23)
 
-Start here in a new session. Read § Current, then run `git status` and `git log --oneline origin/main..HEAD`.
-Spec `SPEC-verify-areview-cost.md` (owner approved every decision D1–D9 on 2026-11-22), plan
-`tasks/plan-verify-areview-cost.md`, checklist `tasks/todo-verify-areview-cost.md`.
+Start here in a new session. Read § State and § Open, then run `git status` and
+`git log --oneline origin/main..HEAD`. Spec `SPEC-areview-metric-fixes.md`, checklist
+`tasks/todo-areview-metric-fixes.md`, amendment at the end of `answer-key.md` (signed 2026-11-23).
 
-**State (2026-11-22):** built, reviewed, fixed and verified on branch `harness-scorecard-verify-areview-cost`
-(worktree `.claude/worktrees/sprightly-jumping-barto`, rebased on `main`). The owner signed the
-answer-key amendment and approved ship (PR + merge) on 2026-11-23. Owner steps below.
+## State (2026-11-23, afternoon)
 
-## Current (2026-11-22): cost per step, automation-review only, Automation fix tab
+- **Branch `harness-scorecard-areview-metric-fixes`** (worktree `sprightly-jumping-barto`, from the
+  handoff commit fefb495d4 on `origin/main` 68edbfe7a). Not pushed. Owner asks of 2026-11-23:
+  1. Failed TCs triaged: MultiJob parents (rule `R-NA-MULTIJOB`) left out, 56 / 61 → 56 / 56.
+  2. Failed TCs the pipeline gave up on: MultiJob parents and IMAGE calls left out, 13 / 61 → 6 / 32.
+  3. IMAGE calls: a note never moves a number; new card "Was this IMAGE failure only a baseline
+     change?" (10 cards, one per TC) records the verdict.
+  4. TC83617 and BCIN-9446_02: field-completeness counts an own conclusive hand verdict (3 / 26 →
+     16 / 26); the hand reader now lets the later run of a day win (it compared file paths, and
+     `2026-11-21/` sorted after `2026-11-21-2/`), conclusive 18 / 26 → 20 / 26. Side effect:
+     prod-precision 6 / 18 → 6 / 20 (the re-run settled two possible-prod calls as not product).
+  5. Fix units and Fix episodes show the PR link, opened / merged dates and why the fix missed.
+- **Gate:** `npx vitest run skills/harness-scorecard skills/automation-review lib/scorecard-ledger
+  lib/qa-review lib/tests/noBridgeSelector.test.mjs` → 6,365 pass, 0 fail (after the review fixes).
+- **Review:** code-reviewer. High H1 fixed: the IMAGE answer first wrote the product `verdict`, so
+  "More than a baseline change" counted as product evidence (prod recall, misclassified); it now writes
+  `facts.imageVerdict`. Lows fixed: an owner-reclassed MultiJob row stays counted, dates on second-PR
+  and closed-PR whys, truthful pending text, quarantined-case text, run shown under the key. Nits left.
+- **Real check:** scratch copy of the primary outputs, collect 2026-11-23 04:04 UTC, served on 8137;
+  numbers in the amendment; screenshots `output/playwright/harness-scorecard/amf-*.png` (desktop and
+  390 px), 0 console errors. The worktree sandbox blocks `playwright-cli eval`, so no scroll-width
+  measurement at 390 px; the dialog tables scroll inside their frame as before.
+
+## Open
+
+1. **Owner:** the 2026-11-23 amendment is signed and push / merge approved; after the merge, pull
+   `main`, restart the server and collect (fix `prOpenedAt` / `outcomeWhy` appear only after a collect re-settles the rows).
+   Then answer the 10 IMAGE cards.
+2. Earlier open items (9 cards, area 1 remainder, optional branch cleanup) are unchanged; see the
+   previous handoff below.
+
+## Previous handoff (2026-11-23, morning): nothing in flight; cost per step is live
+
+Start here in a new session. Read § State and § Open, then run `git status` and
+`git log --oneline origin/main..HEAD`. The last harness-scorecard work is #1250 (cost per step, spec
+`SPEC-verify-areview-cost.md`, plan `tasks/plan-verify-areview-cost.md`, checklist
+`tasks/todo-verify-areview-cost.md`), described in § Previous (2026-11-22) below.
+
+## State (2026-11-23)
+
+- **Nothing in flight for harness-scorecard.** #1250 (`harness-scorecard-verify-areview-cost`) was
+  squash-merged on 2026-11-22 22:33 UTC as `ab7df9603`; the owner had signed the 2026-11-22 answer-key
+  amendment. #1251 (automation-review: owner verdict refreshes the report, duplicates skip the hand
+  repro, new tickets carry the test login) followed on 2026-11-23 02:39 UTC; it changes
+  automation-review only.
+- **Live (server on 8126, read 2026-11-23; last collect 2026-11-23 00:57 UTC, every source `ok`):** the
+  owner pulled `main`, restarted the server and collected (the 2026-11-22 owner step 3 is done; RTT
+  verify no longer reads $0). Spend per function equals the real check in the amendment:
+  - RTT verify $48.52 (3 / 3 sessions), Automation review $57.15 (7 / 7), Automation fix $84.38 (3 / 3),
+    New feature test $459.70 (14 / 14). 0 invariant violations.
+- **Worktree:** `.claude/worktrees/sprightly-jumping-barto` is shared with other sessions (it held the
+  automation-review branch `areview-owner-verdict` for #1251). Check `git status` and the branch before
+  editing; start new work on a fresh branch from `origin/main`.
+
+## Open
+
+1. **Needs your input: 9 cards** (owner).
+   - 8 "risky approval" cards for October direct fixes (qa-wdio-fix-jobs) whose PRs added waits,
+     timeouts, retries or skips, which need per-change approval: BCIN-7306_04 (#25318), TC85267_2
+     (#25420), TC95498 (#25148), TC95516_01 (#25284), TC97485_10 (#25337), TC97485_22 (#25273),
+     TC99428_01 (#25317), TC99428_06 (#25315).
+   - 1 defect verdict: BCVE-11757.
+   - "Why was this fix only a proposal?" cards appear as proposal-only fixes settle (none open today).
+2. **Known, accepted (from #1250):** the 15 verify runs before #1247 read "steps not recorded" (D2); the two
+   2026-11-21 automation-review fixes have no session record; direct-fix sessions read "pending" in the
+   per-run cost columns until their fixes settle (14-day rule); a tool held at a permission prompt still
+   counts as tool time.
+3. **Next work (owner picks):** area 1 (cost and time, § Next 0) is largely delivered by #1250: every
+   session reconciles, resumed and unreported sessions are priced from transcripts, AI time comes from
+   transcript intervals, and each function lists the sessions behind its Spend. Still to confirm or do
+   from that list: turnaround units behind each median and p75; spend of unmatched sessions that no
+   function shows; plan cost for BCVE-11350 and BCIN-152, whose plans had no session stamp. The Grok
+   parts of § Next 0 and § Next 2 no longer apply (#1250 removed the Grok source from Automation review).
+   After area 1: the Stage 4 knowledge center (owner gives the background), then the Stage 5 eval.
+4. **Optional cleanup (owner):** delete merged remote branches, e.g. `harness-scorecard-unfiled-now`,
+   `harness-scorecard-escape-population`, `harness-scorecard-verify-areview-cost`.
+
+## Previous (2026-11-22): cost per step, automation-review only, Automation fix tab (merged as #1250, `ab7df9603`)
 
 - **What changed:**
   - Run-cost rows split each session's usage by run and step (defect-verify, automation-review, its hand /
@@ -43,13 +117,9 @@ answer-key amendment and approved ship (PR + merge) on 2026-11-23. Owner steps b
   2026-11-21 automation-review fixes have no session record (ran inside hand session 7d12b435 with
   implementer subagents); the 3 direct-fix sessions are "pending" in the per-run cost columns until their
   fixes settle (14-day rule).
-- **Owner steps:**
-  1. Read and sign the 2026-11-22 amendment in `answer-key.md`.
-  2. Say whether to push the branch and open the PR.
-  3. After the merge: pull `main` in the primary checkout and **restart the server** (the running one
-     predates the `defect-verify` rename, which is why RTT verify reads $0 today), then run a collect
-     (the transcript cache schema bumped, so the first collect re-reads transcripts once).
-  4. Answer the "Why was this fix only a proposal?" cards as proposal-only fixes appear.
+- **Owner steps (all done by 2026-11-23):** signed the 2026-11-22 amendment; approved ship (merged as
+  #1250); pulled `main`, restarted the server and collected (2026-11-23 00:57 UTC). Answering the
+  "Why was this fix only a proposal?" cards is ongoing (§ Open 1).
 
 ## Previous handoff (2026-11-21)
 
@@ -69,7 +139,7 @@ pending merged as #1235. **Earlier (2026-11-19):** unit details Phase 1 and 2 ar
 features qa-test-plan or qa-test-run worked on (owner 2026-11-19; scratch copy 0 / 90 → 0 / 74).
 Owner steps from then are done (confirmed 2026-11-21).
 
-## Current (2026-11-21): owner follow-ups to #1235, merged to `main` as #1238 (`44dc81c44`)
+## Previous (2026-11-21): owner follow-ups to #1235, merged to `main` as #1238 (`44dc81c44`)
 
 - **Branch:** `harness-scorecard-unfiled-now` (from `main` 8de119a3a), squash-merged 2026-11-20. Gate on
   that base: 4,377 pass, 0 fail; pre-push core suites 2,301 pass. No CI checks run on this repo's PRs.
@@ -344,6 +414,8 @@ Owner steps from then are done (confirmed 2026-11-21).
 ## Next
 
 ### 0. Area 1: verify cost and time (after unit-details Phase 2, before the Stage 4 knowledge center)
+
+**2026-11-23:** largely delivered by #1250; see § Open 3 for what is left.
 
 Partly started by unit-details: T5 lists the sessions behind every function's Spend with the reason
 a cost is missing, and T14 adds per-skill cost per feature. The rest below still applies.

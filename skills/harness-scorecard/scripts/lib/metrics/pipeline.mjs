@@ -6,6 +6,10 @@
 // (areview.mjs) and areviewhand.blocked-by-scope (areviewHand.mjs) have no Grok twin. Pure: (rows, ctx) → Result.
 // Review metrics count failed TCs from the daily summaries only; hand-only rows (a hand verdict
 // with no summary row, facts.inSummary === false) count for the hand metrics.
+// areview.coverage and areview.fallback leave out MultiJob parent rows (rule R-NA-MULTIJOB: their
+// failures are their children's); a MultiJob row classed ENV (R-ENV-TRIGGER) stays counted.
+// areview.fallback also leaves out IMAGE first calls (a baseline update is the owner's job)
+// (SPEC-areview-metric-fixes asks 1-2).
 // facts.triage is the first call; a later hand revision on the review page (facts.finalTriage) proves
 // that first call false: to possible-prod = a missed product issue, away from it = a false prod call.
 import { catalogEntry } from './catalog.mjs'
@@ -17,6 +21,7 @@ import { CLASS_UNITS } from './classPrecision.mjs'
 import { AREVIEW_UNITS } from './areview.mjs'
 import { SCOPE_UNITS, executorView } from './areviewHand.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
+import { OUTSIDE, reasonFrom, splitLeftOut } from './unitReasons.mjs'
 
 const CONCLUSIVE = ['product', 'hand-pass']
 const JUDGED_TRIAGE = ['possible-prod', 'script', 'image', 'env'] // catalog: "first classed script, false alarm or env"
@@ -77,9 +82,23 @@ const defectHit = (row, index) => {
   return verdict === 'real' ? true : verdict === 'not-real' ? false : null
 }
 
+const REASONS = Object.freeze({
+  MULTIJOB_PARENT: () => "MultiJob parent: its failures are its children's, left out",
+  IMAGE_CALL: () => "IMAGE call: a baseline update is the owner's, not the pipeline's, left out",
+})
+const leftOutUnit = (row, code) => unit(row, OUTSIDE, undefined, reasonFrom(REASONS, code))
+// Left NOT ASSESSED by the MultiJob rule; an owner-reclassed row keeps the rule id but is a call now.
+const isMultiJobParent = (row) => row.facts.rule === 'R-NA-MULTIJOB' && row.facts.triage === 'not-assessed'
+
+// Failed TCs with MultiJob parents left out; leaveOut(row) → a further left-out code or null.
+const failedTcUnits = (tcs, hitOf, leaveOut = () => null) => splitLeftOut(inSummary(tcs).map((r) => {
+  const code = isMultiJobParent(r) ? 'MULTIJOB_PARENT' : leaveOut(r)
+  return code ? leftOutUnit(r, code) : unit(r, hitOf(r))
+}))
+
 // name → (tcs, index, ctx) → units, for one origin.
 const REVIEW_UNITS = Object.freeze({
-  coverage: (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.triage !== 'not-assessed')),
+  coverage: (tcs) => failedTcUnits(tcs, (r) => r.facts.triage !== 'not-assessed'),
   'prod-precision': (tcs, index) => prodCalls(tcs).map((r) => precisionUnit(r, index)),
   'unchecked-prod': (tcs, index, ctx) => prodCalls(tcs).map((r) => uncheckedUnit(precisionUnit(r, index), ctx.asOf)),
   'prod-recall-observed': (tcs, index) => productIssues(tcs, index).map((r) => unit(r, r.facts.triage === 'possible-prod')),
@@ -95,11 +114,13 @@ const HAND_UNITS = Object.freeze({
 })
 
 const FALLBACK_UNITS = Object.freeze({
-  fallback: (tcs) => inSummary(tcs).map((r) => unit(r, r.facts.hand === 'fallback' || r.facts.triage === 'not-assessed')),
+  fallback: (tcs) => failedTcUnits(tcs, (r) => r.facts.hand === 'fallback' || r.facts.triage === 'not-assessed',
+    (r) => (r.facts.triage === 'image' ? 'IMAGE_CALL' : null)),
 })
 
 // A units function returns units, or { units, leftOut } when it leaves calls out (image-precision's
-// suspended calls); the result then also counts the suspended ones that pass the filters.
+// suspended calls, coverage's and fallback's MultiJob parents); the result then also counts the
+// suspended ones that pass the filters.
 const counted = (out) => (Array.isArray(out) ? { units: out, leftOut: null } : out)
 const suspendedCount = (leftOut, ctx) =>
   leftOut.filter((u) => u.reason?.code === 'SUSPENDED' && (!ctx.unitFilter || ctx.unitFilter(u.row))).length

@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { PIPELINE_METRICS } from '../../lib/metrics/pipeline.mjs'
 import { traceOf } from '../../lib/metrics/trace.mjs'
+import { imageCallUnits } from '../../lib/metrics/classPrecision.mjs'
 import { allSources, defect, fix, tc } from './fixtures.mjs'
 import { ar, clearanceRow } from './clearanceFixtures.mjs'
 
@@ -168,5 +169,38 @@ describe('areview.image-precision: baseline updated and green (T22b)', () => {
 
   it('a clearance observed before the call does not count', () => {
     expect(numbers(run('areview.image-precision', greened(image('B8'), true, { date: '2026-10-30' })))).toMatchObject({ n: 0, pending: 1 })
+  })
+})
+
+// SPEC-areview-metric-fixes ask 3: pending IMAGE calls say they are asked in Needs your input, and the
+// card's "Only a baseline change" answer (verdict not-real) makes the call a hit.
+describe('areview.image-precision: pending reason and the image-call answer', () => {
+  const image = (id, facts = {}) => ar(id, { triage: 'image', ...facts })
+
+  it('a pending IMAGE unit carries the IMAGE_PENDING reason', () => {
+    const result = run('areview.image-precision', [image('Q1')], { includeUnits: true })
+    expect(result.units).toEqual([expect.objectContaining({
+      rowId: image('Q1').id, hit: null, reason: { code: 'IMAGE_PENDING', text: 'no hand verdict that settles it and no baseline update yet · asked in Needs your input' },
+    })])
+  })
+
+  it('verdict not-real ("Only a baseline change") is a hit; real is a miss', () => {
+    expect(numbers(run('areview.image-precision', [owner(image('Q2'), 'not-real')]))).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 0 })
+    expect(numbers(run('areview.image-precision', [owner(image('Q3'), 'real')]))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
+  })
+
+  const imageAnswer = (row, to) => ({ ...row, facts: { ...row.facts, imageVerdict: to }, corrections: [{ field: 'facts.imageVerdict', to, reason: 'r', at: '2026-11-10T00:00:00Z' }] })
+  it('the card answer (facts.imageVerdict) settles the call: baseline is a hit, not-baseline a miss', () => {
+    expect(numbers(run('areview.image-precision', [imageAnswer(image('Q6'), 'baseline')]))).toEqual({ state: 'ok', k: 1, n: 1, pending: 0, suspended: 0 })
+    expect(numbers(run('areview.image-precision', [imageAnswer(image('Q7'), 'not-baseline')]))).toEqual({ state: 'ok', k: 0, n: 1, pending: 0, suspended: 0 })
+  })
+  it('"More than a baseline change" is not product evidence: prod recall and misclassified do not move', () => {
+    const rows = [imageAnswer(image('Q8', { hand: 'fallback', handVerdict: 'INCONCLUSIVE (x)' }), 'not-baseline')]
+    for (const id of ['areview.prod-recall-observed', 'areview.misclassified']) expect(run(id, rows).unitCount).toBe(0)
+  })
+
+  it('imageCallUnits: the areview-scoped units the metric counts (Grok rows out)', () => {
+    const units = imageCallUnits([image('Q4'), owner(image('Q5'), 'not-real'), tc('G3', { triage: 'image', inSummary: true })])
+    expect(units.map((u) => [u.row.id, u.hit])).toEqual([[image('Q4').id, null], [image('Q5').id, true]])
   })
 })

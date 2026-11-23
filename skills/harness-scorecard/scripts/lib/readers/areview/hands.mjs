@@ -1,6 +1,7 @@
 // Local hand results → the row each one belongs to (SPEC-scorecard-areview §1). Pure.
 // A final HandResult covers its own call and, inherited, every sibling call it names. Per row the
-// call's own verdict wins over an inherited one; then the latest `when`; then the later file ref.
+// call's own verdict wins over an inherited one; then the latest `when`; then the later run of the
+// day (run number: `<date>-2` beats `<date>`); then the later file ref.
 import { parseCaseKey, parseRunId, runIdOfCaseId } from '../../../../../../lib/qa-review/index.mjs'
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
@@ -21,9 +22,13 @@ export const rowIdOfCaseId = (caseId) => {
   return key ? areviewRowIdOf(parsed.profile, parsed.reviewDate, key.job, key.tcId) : null
 }
 
+// A file ref never orders runs: `2026-11-21/` sorts after `2026-11-21-2/`, so the run number does.
+const runNumber = (t) => parseRunId(t.runId)?.n ?? 0
+
 const better = (a, b) => {
   if (a.inherited !== b.inherited) return a.inherited ? b : a
   if (a.record.when !== b.record.when) return a.record.when > b.record.when ? a : b
+  if (runNumber(a) !== runNumber(b)) return runNumber(a) > runNumber(b) ? a : b
   return a.ref >= b.ref ? a : b
 }
 

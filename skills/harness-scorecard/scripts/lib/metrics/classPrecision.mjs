@@ -9,10 +9,14 @@
 // (hit). IMAGE: your answer, hand verdicts, then a test-changed-only clearance SUSPENDS the call (left
 // out of k, n and pending; only a hand verdict or your answer ends it), then a known product issue or
 // later product evidence (miss), then "baseline updated and green" (hit, T22b: the clearance that saw
-// the pass says every Spectre shot's baseline was set at or after the failure), else pending.
-import { inheritedHand, knownIssue, nearbyHandRow, productEvidence, scriptFixHeld, unit, withSettlement } from './joins.mjs'
+// the pass says every Spectre shot's baseline was set at or after the failure), else pending with the
+// IMAGE_PENDING reason: the call is asked at once in Needs your input (queue/imageItems.mjs). That
+// card's answer is facts.imageVerdict ('baseline' = a hit, 'not-baseline' = a miss), read before
+// anything else; it is not the product verdict, so "more than a baseline change" proves no product issue.
+import { byLane, indexRows, inheritedHand, knownIssue, nearbyHandRow, productEvidence, scriptFixHeld, unit, withSettlement } from './joins.mjs'
 import { baselineTrace, baselineUpdatedClearance, clearanceTrace, clearanceVerdict, suspendingClearance, testOnlyClearance } from './clearance.mjs'
 import { OUTSIDE, reasonFrom, splitLeftOut } from './unitReasons.mjs'
+import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 // A hand reading: a row → true (hit) | false (miss) | undefined (this row's verdict decides nothing).
 const NORMALIZED_HIT = Object.freeze({ 'hand-pass': true, product: false })
@@ -22,6 +26,7 @@ const rawImageHand = (row) => (Object.hasOwn(RAW_IMAGE_HIT, row.facts.handVerdic
 const firstCalls = (tcs, triage) => tcs.filter((r) => r.facts.inSummary !== false && r.facts.triage === triage)
 
 const REASONS = Object.freeze({
+  IMAGE_PENDING: () => 'no hand verdict that settles it and no baseline update yet · asked in Needs your input',
   SUSPENDED: (ref) => `Suspended: a test-changed-only clearance (${ref}) cannot tell whether this call was right. Only a hand verdict or your answer settles it.`,
 })
 
@@ -49,17 +54,29 @@ const scriptUnit = (row, index) => {
 const suspendedUnit = (row, c) =>
   withSettlement(unit(row, OUTSIDE, undefined, reasonFrom(REASONS, 'SUSPENDED', c.source.ref)), { ...clearanceTrace(c), suspended: true })
 
+const IMAGE_ANSWER_HIT = Object.freeze({ baseline: true, 'not-baseline': false })
+
 const imageUnit = (row, index) => {
+  const answer = row.facts.imageVerdict
+  if (Object.hasOwn(IMAGE_ANSWER_HIT, answer ?? '')) return unit(row, IMAGE_ANSWER_HIT[answer])
   const decided = answeredOrChecked(row, index, rawImageHand)
   if (decided) return decided
   const suspending = suspendingClearance(row, index)
   if (suspending) return suspendedUnit(row, suspending)
   if (productLater(row, index)) return unit(row, false)
   const accepted = baselineUpdatedClearance(row, index)
-  return accepted ? withSettlement(unit(row, true), baselineTrace(accepted)) : unit(row, null)
+  return accepted ? withSettlement(unit(row, true), baselineTrace(accepted)) : unit(row, null, undefined, reasonFrom(REASONS, 'IMAGE_PENDING'))
 }
 
 export const CLASS_UNITS = Object.freeze({
   'script-precision': (tcs, index) => firstCalls(tcs, 'script').map((r) => scriptUnit(r, index)),
   'image-precision': (tcs, index) => splitLeftOut(firstCalls(tcs, 'image').map((r) => imageUnit(r, index))),
 })
+
+// The counted areview.image-precision units over every automation-review IMAGE first call (the
+// suspended ones left out), scoped like pipeline.mjs does: areview pipeline-tc rows plus every other
+// lane. Shared by the metric's tests and the image-call cards in Needs your input.
+export const imageCallUnits = (rows) => {
+  const own = rows.filter((r) => r.lane !== 'pipeline-tc' || originOf(r) === AREVIEW_ORIGIN)
+  return CLASS_UNITS['image-precision'](byLane(own, 'pipeline-tc'), indexRows(own)).units
+}

@@ -174,6 +174,38 @@ describe('areview.fallback', () => {
   })
 })
 
+describe('MultiJob parents and IMAGE calls are left out (SPEC-areview-metric-fixes asks 1-2)', () => {
+  const MULTIJOB = { code: 'MULTIJOB_PARENT', text: "MultiJob parent: its failures are its children's, left out" }
+  const IMAGE = { code: 'IMAGE_CALL', text: "IMAGE call: a baseline update is the owner's, not the pipeline's, left out" }
+  const units = { ...ctx, includeUnits: true }
+  const parent = (id) => tc(`${id}#job`, { triage: 'not-assessed', rule: 'R-NA-MULTIJOB' })
+  const envParent = (id) => tc(`${id}#job`, { triage: 'env', rule: 'R-ENV-TRIGGER' })
+  // An owner-reclassed MultiJob row keeps R-NA-MULTIJOB as its first fired rule; it is a call now.
+  const reclassed = (id) => tc(`${id}#job`, { triage: 'env', rule: 'R-NA-MULTIJOB' })
+
+  it('areview.coverage: a MultiJob parent is left out with its reason; an ENV MultiJob row stays counted', () => {
+    const rows = [tc('A'), tc('B', { triage: 'not-assessed' }), parent('M1'), envParent('M2'), reclassed('M3')]
+    const r = run('areview.coverage', rows, units)
+    expect(r).toMatchObject({ k: 3, n: 4 })
+    expect(r.leftOut).toEqual([expect.objectContaining({ rowId: parent('M1').id, reason: MULTIJOB })])
+  })
+
+  it('areview.fallback: MultiJob parents and IMAGE first calls are left out, each with its reason', () => {
+    const rows = [tc('A', { hand: 'fallback' }), tc('B'), parent('M1'), envParent('M2'), tc('I', { triage: 'image', hand: 'fallback' })]
+    const r = run('areview.fallback', rows, units)
+    expect(r).toMatchObject({ k: 1, n: 3 })
+    expect(r.leftOut).toEqual([
+      expect.objectContaining({ rowId: parent('M1').id, reason: MULTIJOB }),
+      expect.objectContaining({ rowId: tc('I').id, reason: IMAGE }),
+    ])
+  })
+
+  it('areview.fallback still reads the executor view: a person-settled row counts by its executor hand', () => {
+    const rows = [tc('P', { hand: 'hand-pass', handBy: 'person', executorHand: { hand: 'fallback' } })]
+    expect(run('areview.fallback', rows)).toMatchObject({ k: 1, n: 1 })
+  })
+})
+
 describe('known issues and nearby hand verdicts settle prod calls (owner 2026-11-16)', () => {
   const on = (date, tcId) => ({ date, id: `pipeline-tc:${date}:JOB:${tcId}` })
   const call = (tcId, date, facts = {}, extra = {}) => tc(tcId, { triage: 'possible-prod', ...facts }, { ...on(date, tcId), ...extra })

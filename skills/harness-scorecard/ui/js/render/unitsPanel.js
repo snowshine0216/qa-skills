@@ -24,6 +24,9 @@ const FORMULAS = Object.freeze({
   'run.detection.precision': 'Confirmed findings ÷ findings with a verdict. A finding without a verdict yet is pending.',
   'run.detection.recall-observed': 'Found ÷ (found + missed at run + misclassified). Escapes missed at plan, filing or out of reach, and Won’t Fix, are left out.',
   'escape.recall': 'AI-found real defects ÷ (AI-found + confirmed escapes). Rejected, not-real, archived and Won’t Fix defects are left out.',
+  'areview.coverage': 'Failed TCs the review classed ÷ failed TCs. NOT ASSESSED is a miss; MultiJob parents are left out (their failures are their children’s).',
+  'areview.fallback': 'Failed TCs whose hand check fell back or that were NOT ASSESSED ÷ failed TCs. MultiJob parents and IMAGE calls are left out.',
+  'areview.field-completeness': 'Possible-prod calls with every STR field resolved, or reproduced by their own conclusive hand check ÷ possible-prod calls. A quarantined case file is pending.',
 });
 
 export const metricText = (metricId) => ({ title: LABELS[metricId] ?? metricId, formula: FORMULAS[metricId] ?? '' });
@@ -41,11 +44,19 @@ const tags = (u) => {
 
 const laneOf = (u) => String(u.rowId ?? '').split(':')[0];
 
+// A fix unit's PR under its key (SPEC-areview-metric-fixes ask 5): the link, then its days.
+const prDays = (pr) => [pr.openedAt ? `opened ${pr.openedAt}` : '', pr.mergedAt ? `merged ${pr.mergedAt}` : pr.state === 'CLOSED' ? 'not merged' : '']
+  .filter(Boolean).join(' · ');
+const prLines = (pr) => {
+  if (!pr?.url) return '';
+  const days = prDays(pr);
+  return `<a class="units-pr mono" href="${esc(pr.url)}" target="_blank" rel="noopener noreferrer">${esc(pr.ref)}</a>${days ? `<span class="note units-pr-days">${esc(days)}</span>` : ''}`;
+};
+
 const keyCell = (u) => {
   const lane = laneOf(u);
   if (lane === 'defect') return jiraLink(u.key);
-  if (lane === 'run-finding') return `<span class="mono">${esc(u.key)}</span>${u.run ? `<span class="note units-run">${esc(u.run)}</span>` : ''}`;
-  return `<span class="mono">${esc(u.key ?? u.rowId)}</span>`;
+  return `<span class="mono">${esc(u.key ?? u.rowId)}</span>${u.run ? `<span class="note units-run">${esc(u.run)}</span>` : ''}${prLines(u.pr)}`;
 };
 
 // The server sets evidenceId only where it builds a bundle (SPEC-unit-details §1 N1).

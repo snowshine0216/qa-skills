@@ -26,13 +26,13 @@ describe('areview.fallback: failed TCs the pipeline gave up on', () => {
     ar('A1', { triage: 'not-assessed' }),
     ar('A2', { triage: 'script', hand: 'fallback', handVerdict: 'BLOCKED (unresolved account)' }),
     ar('A3', { triage: 'possible-prod', hand: 'product' }),
-    ar('A4', { triage: 'image' }),
+    ar('A4', { triage: 'image' }), // IMAGE first call: left out (SPEC-areview-metric-fixes ask 2)
     ar('A5', { triage: 'script', hand: 'fallback', inSummary: false }),
     tc('G1', { triage: 'not-assessed' }),
   ]
 
-  it('unit = failed TC of an automation-review run in its summary; hit = NOT ASSESSED or a BLOCKED / INCONCLUSIVE / ENV HOLD hand check', () => {
-    expect(run('areview.fallback', rows)).toMatchObject({ state: 'ok', k: 2, n: 4, pending: 0 })
+  it('unit = failed TC of an automation-review run in its summary, IMAGE calls aside; hit = NOT ASSESSED or a BLOCKED / INCONCLUSIVE / ENV HOLD hand check', () => {
+    expect(run('areview.fallback', rows)).toMatchObject({ state: 'ok', k: 2, n: 3, pending: 0 })
   })
 
   it("reads the call's own hand check: a person's later verdict does not hide the executor's BLOCKED", () => {

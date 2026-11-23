@@ -41,8 +41,27 @@ const prName = (f) => (typeof f.pr === 'number' ? `${f.repo ?? '?'}#${f.pr}` : f
 const authorFields = (row, names) => ({
   key: prName(row.facts) ?? keyAfter(row), title: names.featureSummary.get(row.facts.key) ?? null, feature: row.facts.key ?? null, run: row.facts.runId ?? null,
 })
+// A fix unit is its TC, named by its job and origin (SPEC-areview-metric-fixes ask 5), with its PR as a
+// link: the URL is built only from a recorded owner/repo#n, never from anything else.
+const FIX_ORIGIN_WORDS = Object.freeze({ direct: 'qa-wdio-fix-jobs', areview: 'automation-review' })
+const PR_REF = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/
+export const prUrlOf = (ref) => {
+  const m = typeof ref === 'string' ? PR_REF.exec(ref) : null
+  return m ? `https://github.com/${m[1]}/${m[2]}/pull/${m[3]}` : null
+}
+const fixPr = (f) => {
+  const url = prUrlOf(f.pr)
+  if (!url) return null
+  return { ref: f.pr, url, openedAt: f.prOpenedAt ?? null, mergedAt: f.mergedAt ?? null, state: f.prState ?? null, source: f.prSource ?? null }
+}
+const fixFields = (row) => ({
+  key: row.facts.tc ?? null, title: row.job ?? row.facts.job ?? null, feature: null, run: FIX_ORIGIN_WORDS[row.facts.origin] ?? null, pr: fixPr(row.facts),
+})
+// A pipeline TC unit is named by its TC and job, with its run (SPEC-areview-metric-fixes: room for the Why).
+const pipelineFields = (row) => ({ key: row.facts.tc ?? keyAfter(row), title: row.job ?? null, feature: null, run: row.facts.runId ?? null })
 const LANE_FIELDS = Object.freeze({
   defect: defectFields, 'run-finding': findingFields, 'plan-scenario': scenarioFields, verify: verifyFields, escape: escapeFields, 'author-pr': authorFields,
+  fix: fixFields, 'pipeline-tc': pipelineFields,
 })
 const NAMELESS = Object.freeze({ key: null, title: null, feature: null, run: null })
 const laneFields = (row, names) => (Object.hasOwn(LANE_FIELDS, row.lane) ? LANE_FIELDS[row.lane](row, names) : NAMELESS)

@@ -37,6 +37,8 @@
 .table-scroll .units-table { min-width: 58rem; }
 .units-table .units-key { white-space: nowrap; }
 .units-table .units-run { display: block; font-size: 11px; white-space: nowrap; }
+.units-table .units-pr, .units-table .units-pr-days { display: block; font-size: 11px; white-space: nowrap; }
+.fix-table .fix-pr-days, .fix-table .fix-outcome-why { display: block; font-size: 11px; }
 .units-table .units-why { min-width: 16rem; max-width: 30rem; white-space: normal; overflow-wrap: anywhere; }
 .units-table .units-why .stage-tag, .units-table .units-why .chip { margin-left: var(--s1); }
 .units-table .units-why .note[title], .units-table .units-why .stage-tag[title] { cursor: help; }

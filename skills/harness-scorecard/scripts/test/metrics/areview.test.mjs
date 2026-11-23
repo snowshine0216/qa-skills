@@ -31,8 +31,46 @@ describe('areview.field-completeness: are possible-prod cards complete enough to
     expect(run('areview.field-completeness', rows)).toMatchObject({ state: 'ok', k: 1, n: 1, pending: 1 })
   })
 
+  it('catalog title: possible-prod cards complete enough to reproduce', () => {
+    expect(catalogEntry('areview.field-completeness').title).toBe('Possible-prod cards complete enough to reproduce')
+  })
+
+  it('hit by hand: the call\'s own conclusive hand verdict reproduced it although STR fields were unresolved (TC83617)', () => {
+    const rows = [
+      ar('H1', { triage: 'possible-prod', fieldsComplete: false, unresolvedFields: ['steps', 'account'], hand: 'hand-pass', handVerdict: 'PASS' }),
+      ar('H2', { triage: 'possible-prod', fieldsComplete: null, hand: 'product', handVerdict: 'FAIL PRODUCT' }),
+      ar('H3', { triage: 'possible-prod', fieldsComplete: false, unresolvedFields: ['steps'], hand: 'hand-pass', handVerdict: 'PASS', inherited: true }),
+      ar('H4', { triage: 'possible-prod', fieldsComplete: null, hand: 'fallback', handVerdict: 'INCONCLUSIVE' }),
+    ]
+    const r = PIPELINE_METRICS['areview.field-completeness'](rows, { ...ctx, includeUnits: true })
+    expect(r).toMatchObject({ k: 2, n: 3, pending: 1 })
+    const byKey = Object.fromEntries(r.units.map((u) => [u.row.facts.tc, u]))
+    expect(byKey.H1).toMatchObject({ hit: true, reason: { code: 'REPRODUCED_BY_HAND', text: 'reproduced by the hand check (PASS) although STR fields were unresolved: steps, account' } })
+    expect(byKey.H2).toMatchObject({ hit: true, reason: { code: 'REPRODUCED_BY_HAND' } })
+    expect(byKey.H3).toMatchObject({ hit: false, reason: { code: 'UNRESOLVED', text: 'unresolved: steps' } })
+    expect(byKey.H4).toMatchObject({ hit: null })
+  })
+
+  it('a fully resolved call is a hit with no reason; an inherited conclusive verdict does not rescue a null call', () => {
+    const rows = [
+      ar('A1', { triage: 'possible-prod', fieldsComplete: true, unresolvedFields: [] }),
+      ar('A2', { triage: 'possible-prod', fieldsComplete: null, hand: 'product', inherited: true }),
+    ]
+    const r = PIPELINE_METRICS['areview.field-completeness'](rows, { ...ctx, includeUnits: true })
+    expect(r).toMatchObject({ k: 1, n: 1, pending: 1 })
+    expect(r.units[0]).toMatchObject({ hit: true, reason: null })
+  })
+
   it('unavailable: no POSSIBLE PROD call', () => {
     expect(run('areview.field-completeness', [ar('A1', { triage: 'script', fieldsComplete: true })])).toMatchObject({ state: 'unavailable', reason: 'NOTHING_TO_MEASURE', n: 0 })
+  })
+})
+
+describe('areview.field-completeness: a quarantined case rescued by its hand check', () => {
+  it('says the fields are unknown, not unresolved', () => {
+    const row = ar('Q1', { triage: 'possible-prod', fieldsComplete: null, unresolvedFields: null, hand: 'hand-pass', handVerdict: 'PASS', inherited: false })
+    const result = PIPELINE_METRICS['areview.field-completeness']([row], { ...ctx, includeUnits: true })
+    expect(result.units[0]).toMatchObject({ hit: true, reason: { code: 'REPRODUCED_BY_HAND', text: 'reproduced by the hand check (PASS) although the case file was quarantined (fields unknown)' } })
   })
 })
 

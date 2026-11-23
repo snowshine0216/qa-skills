@@ -6,6 +6,7 @@ import { daysAfter } from '../metrics/joins.mjs'
 import { prodCallUnits } from '../metrics/pipeline.mjs'
 import { CODE_KIND, ESCAPE_ANSWERS, escapeCodeCorrections, escapeItems } from './escapeItems.mjs'
 import { FINDING_ANSWERS, findingItems } from './findingItems.mjs'
+import { IMAGE_ANSWERS, imageItems } from './imageItems.mjs'
 import { MATCH_KIND, matchCorrections, matchItems } from './matchItems.mjs'
 import { RESTEP_ANSWERS, restepItems } from './restepItems.mjs'
 import { PROPOSAL_ANSWERS, proposalItems } from './proposalItems.mjs'
@@ -74,7 +75,7 @@ const planItems = (rows) =>
 
 // jiraWrites: the jira-writes.jsonl records, for the escape-label-retry cards.
 // codebook: the signed escape codebook or null, for the escape-code cards.
-export const reviewQueue = (rows, { asOf = null, jiraWrites = [], codebook = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf), ...matchItems(rows, asOf), ...findingItems(rows, asOf), ...unfiledItems(rows, asOf), ...escapeItems(rows, jiraWrites, codebook), ...restepItems(rows), ...proposalItems(rows)]
+export const reviewQueue = (rows, { asOf = null, jiraWrites = [], codebook = null } = {}) => [...defectItems(rows), ...riskyItems(rows), ...planItems(rows), ...prodCallItems(rows, asOf), ...imageItems(rows), ...matchItems(rows, asOf), ...findingItems(rows, asOf), ...unfiledItems(rows, asOf), ...escapeItems(rows, jiraWrites, codebook), ...restepItems(rows), ...proposalItems(rows)]
   .map((item) => ({ ...item, id: `${item.kind}:${item.rowId}`, row: rows.find((r) => r.id === item.rowId) }))
   .map(({ row, ...item }) => ({ ...item, risky: item.kind === 'risky-approval' ? row.facts.risky : undefined }))
 
@@ -94,6 +95,7 @@ const ANSWERS = {
   ...ESCAPE_ANSWERS,
   ...RESTEP_ANSWERS,
   ...PROPOSAL_ANSWERS,
+  ...IMAGE_ANSWERS,
 }
 
 // → [{ field, to }] or null for an answer the item doesn't offer.

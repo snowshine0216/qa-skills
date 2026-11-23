@@ -8,6 +8,10 @@
 // 14 days is abandoned like a fix with no PR. proposal-only with no PR keeps outcome 'proposal-only'
 // however old: it is left out of fix.success (D7), so it never turns abandoned, and it produced no
 // code, so it never joins a PR by TC. The TC join never takes a PR another fix row holds.
+// Why (SPEC-areview-metric-fixes ask 5): facts.outcomeWhy { code, date } — failed-again (first TC
+// failure), repeat-fix (later fix row), reverted, second-pr (latest merge), closed-unmerged (closed),
+// stopped-without-code, stalled and open (last activity), merged-window (merge + 14 days); null for
+// green or proposal-only (set every time, so a re-settled row drops a stale why). facts.prOpenedAt is the PR's created day, next to mergedAt.
 import { normalizePr } from './fixDirect.mjs'
 import { isProposalOnly } from '../../metrics/fix.mjs'
 
@@ -18,15 +22,30 @@ const day = (iso) => (iso ? String(iso).slice(0, 10) : null)
 const after = (from, to) => (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
 const within = (from, to, max) => { const d = after(from, to); return d > 0 && d <= max }
 
-const failuresAfter = (failuresByTc, tc, merged) => (failuresByTc.get(tc) ?? []).some((date) => within(merged, date, WINDOW_DAYS))
-const repeatFixAfter = (fixesByTc, row, merged) => (fixesByTc.get(row.facts.tc) ?? []).some((f) => f.id !== row.id && within(merged, f.date, WINDOW_DAYS))
-const mergedCount = (row, prs) => (row.facts.prs ?? []).map((p) => prs.get(normalizePr(p))).filter((p) => p?.mergedAt).length
+const firstFailureAfter = (failuresByTc, tc, merged) => (failuresByTc.get(tc) ?? []).filter((date) => within(merged, date, WINDOW_DAYS)).sort()[0] ?? null
+const repeatFixAfter = (fixesByTc, row, merged) => (fixesByTc.get(row.facts.tc) ?? [])
+  .filter((f) => f.id !== row.id && within(merged, f.date, WINDOW_DAYS)).map((f) => f.date).sort()[0] ?? null
+const mergedDays = (row, prs) => (row.facts.prs ?? []).map((p) => day(prs.get(normalizePr(p))?.mergedAt)).filter(Boolean).sort()
+const plusDays = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
+
+// An ending: the outcome and why (facts.outcomeWhy { code, date }, null for green and proposal-only).
+const ending = (outcome, code = null, date = null) => ({ outcome, why: code ? { code, date } : null })
+
+const refailedWhy = (row, pr, ctx, merged) => {
+  if (pr.reverted) return ending('refailed', 'reverted')
+  const mergedOn = mergedDays(row, ctx.prs)
+  if (mergedOn.length > 1) return ending('refailed', 'second-pr', mergedOn.at(-1))
+  const failed = firstFailureAfter(ctx.failuresByTc, row.facts.tc, merged)
+  if (failed) return ending('refailed', 'failed-again', failed)
+  const repeat = repeatFixAfter(ctx.fixesByTc, row, merged)
+  return repeat ? ending('refailed', 'repeat-fix', repeat) : null
+}
 
 const mergedOutcome = (row, pr, ctx) => {
   const merged = day(pr.mergedAt)
-  if (pr.reverted || mergedCount(row, ctx.prs) > 1) return 'refailed'
-  if (failuresAfter(ctx.failuresByTc, row.facts.tc, merged) || repeatFixAfter(ctx.fixesByTc, row, merged)) return 'refailed'
-  return after(merged, ctx.asOf) < WINDOW_DAYS ? 'pending-window' : 'green'
+  const refailed = refailedWhy(row, pr, ctx, merged)
+  if (refailed) return refailed
+  return after(merged, ctx.asOf) < WINDOW_DAYS ? ending('pending-window', 'merged-window', plusDays(merged, WINDOW_DAYS)) : ending('green')
 }
 
 const isAreview = (row) => row.facts.origin === 'areview'
@@ -36,11 +55,16 @@ const isOpenDraft = (row, pr) => isAreview(row) && row.facts.disposition === 'dr
 const lastActivity = (row, pr = null) => [row.date, ...(row.facts.attempts ?? []), day(pr?.createdAt)].filter(Boolean).sort().at(-1)
 const isStalled = (row, pr, asOf) => (pr ? isOpenDraft(row, pr) : true) && after(lastActivity(row, pr), asOf) >= WINDOW_DAYS
 
+const unmergedOutcome = (row, pr, ctx) => {
+  if (pr?.state === 'CLOSED') return ending('abandoned', 'closed-unmerged', day(pr.closedAt))
+  if (!pr && stoppedWithoutCode(row)) return ending('abandoned', 'stopped-without-code')
+  if (isStalled(row, pr, ctx.asOf)) return ending('abandoned', 'stalled', lastActivity(row, pr))
+  return ending('open', 'open', lastActivity(row, pr))
+}
+
 const outcomeOf = (row, pr, ctx) => {
-  if (!pr && isProposalOnly(row)) return 'proposal-only'
-  if (!pr) return stoppedWithoutCode(row) || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
-  if (pr.mergedAt) return mergedOutcome(row, pr, ctx)
-  return pr.state === 'CLOSED' || isStalled(row, pr, ctx.asOf) ? 'abandoned' : 'open'
+  if (!pr && isProposalOnly(row)) return ending('proposal-only')
+  return pr?.mergedAt ? mergedOutcome(row, pr, ctx) : unmergedOutcome(row, pr, ctx)
 }
 
 // PR key → the ids of the fix rows that hold it (pr / prs: recorded, or matched by fixPrs.mjs).
@@ -73,10 +97,11 @@ const settleOne = (row, ctx) => {
   const own = ctx.prs.get(normalizePr(row.facts.pr)) ?? null
   const joined = own ? null : prByTc(row, ctx)
   const pr = own ?? joined
-  const prFacts = pr ? { pr: `${pr.repo}#${pr.number}`, prState: pr.state, mergedAt: day(pr.mergedAt), ...(joined ? { prJoinedBy: 'tc' } : {}) } : {}
+  const prFacts = pr ? { pr: `${pr.repo}#${pr.number}`, prState: pr.state, prOpenedAt: day(pr.createdAt), mergedAt: day(pr.mergedAt), ...(joined ? { prJoinedBy: 'tc' } : {}) } : {}
   const step = pr?.mergedAt ? 'merged' : row.facts.step
   const stalled = isStalled(row, pr, ctx.asOf) && !stoppedWithoutCode(row) && !isProposalOnly(row)
-  return { ...row, facts: { ...row.facts, ...prFacts, step, risky: riskyWithPr(row.facts.risky, pr), outcome: outcomeOf(row, pr, ctx), ...(stalled ? { stalled: true } : {}) } }
+  const { outcome, why } = outcomeOf(row, pr, ctx)
+  return { ...row, facts: { ...row.facts, ...prFacts, step, risky: riskyWithPr(row.facts.risky, pr), outcome, outcomeWhy: why, ...(stalled ? { stalled: true } : {}) } }
 }
 
 const groupDates = (rows) => rows.reduce((m, r) => new Map(m).set(r.facts.tc, [...(m.get(r.facts.tc) ?? []), r.date]), new Map())

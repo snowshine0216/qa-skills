@@ -57,7 +57,7 @@ const STAGE_1 = [
   ar('areview.fallback', 'Pipeline fallback rate', 'rate', 'lower', AREVIEW),
   ar('areview.script-precision', 'SCRIPT calls that were script', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], AREVIEW_EVIDENCE),
   ar('areview.image-precision', 'IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], AREVIEW_EVIDENCE),
-  ar('areview.field-completeness', 'Possible-prod cards with every STR field resolved', 'rate', 'higher', ['areview-summary']),
+  ar('areview.field-completeness', 'Possible-prod cards complete enough to reproduce', 'rate', 'higher', ['areview-summary']),
   ar('areview.rule-share', 'Assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
   entry('areviewhand.conclusive', 'Conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'Product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
