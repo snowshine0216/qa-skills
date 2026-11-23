@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commentBody, descriptionBody, pickExisting, searchJql } from './compose.mjs'
 import { createPayload } from './createPayload.mjs'
-import { loginLine, withoutPassword } from './login.mjs'
+import { loginLine, passwordSecrets, withoutPassword } from './login.mjs'
 import { buildNumberError, customEntries, customFieldValues, libraryVersionOf } from './customFields.mjs'
 import { readEvidence, readTicket } from './evidenceIo.mjs'
 import { linkHosts, textErrors, ticketErrors } from './ticket.mjs'
@@ -93,7 +93,7 @@ const fileNew = async ({ jira, kase, fields, runDir, prepared, tmp, beforeWrite 
   await writeFile(payloadFile, JSON.stringify(payload), { mode: 0o600 })
   const unmarked = await marked(beforeWrite, { action: 'create' })
   if (unmarked) return unmarked
-  const created = await jira.create({ payloadFile, project: fields.project })
+  const created = await jira.create({ payloadFile, project: fields.project, secrets: passwordSecrets(kase.account) })
   if (!created.ok) return jiraFailed(withoutPassword(created.reason, kase.account))
   const attached = await jira.attach({ key: created.key, files: shotFiles(runDir, prepared.evidence) })
   return { status: 'filed', key: created.key, mode: 'filed', commented: false, evidence: prepared.evidence, ...attachReason(attached) }

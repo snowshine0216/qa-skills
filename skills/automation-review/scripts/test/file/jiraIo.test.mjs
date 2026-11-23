@@ -68,6 +68,28 @@ describe('search', () => {
   })
 })
 
+describe('create: extra secrets (the test login password) are redacted before the 300-char cut (review 7)', () => {
+  const PW = 'Pw-Straddle-300-XYZ'
+  const refused = (stdout) => createJiraIo({ env: { JIRA_API_TOKEN: 'tok-1' }, run: async () => ({ code: 1, stdout, stderr: '' }) })
+
+  it('a password quoted across char 300 of the Jira error body: no part of it is left', async () => {
+    const message = `${'x'.repeat(285)} Login: ${PW} is too long`
+    const out = await refused(JSON.stringify({ errorMessages: [message], errors: {} })).create({ payloadFile: 'p.json', project: 'BCIN', secrets: [PW] })
+    expect(out.ok).toBe(false)
+    expect(out.reason).not.toContain('Pw-')
+    expect(out.reason).toBe(`jira issue create failed: ${`${'x'.repeat(285)} Login: [redacted] is too long`.slice(0, 300)}`)
+  })
+
+  it('a password with a quote and a backslash: its raw and its JSON-escaped forms are both redacted', async () => {
+    const pw = 'q"uo\\te-77'
+    const escaped = JSON.stringify(pw).slice(1, -1)
+    const body = JSON.stringify({ errorMessages: [`raw ${pw}`, `echoed {"text":"${escaped}"}`], errors: {} })
+    const out = await refused(body).create({ payloadFile: 'p.json', project: 'BCIN', secrets: [pw] })
+    expect(out.reason).toBe('jira issue create failed: raw [redacted]; echoed {"text":"[redacted]"}')
+    expect(reasonOf({ code: 1, stderr: `Error: {"text":"${escaped}"}`, stdout: '' }, [pw])).toBe('Error: {"text":"[redacted]"}')
+  })
+})
+
 describe('create, comment, attach', () => {
   const payloadFile = () => {
     const file = join(dir, 'create.json')

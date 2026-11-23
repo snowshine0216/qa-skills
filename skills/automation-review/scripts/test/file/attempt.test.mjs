@@ -95,6 +95,16 @@ describe('fileAttempt', () => {
     })
   })
 
+  it('the create call gets the password as an extra secret (redacted before the 300-char cut, review 7)', async () => {
+    const { io, calls } = recordingJira({ ok: true, keys: [] })
+    const account = { user: { value: 'qa_tester', source: 'spec:L4' }, password: { value: 'Pw-Login-77', source: 'spec:L5', secret: true } }
+    await attempt(io, { kase: { ...kase, account }, secrets: ['Pw-Login-77'] })
+    expect(calls.find((c) => c[0] === 'create')[1].secrets).toEqual(['Pw-Login-77'])
+    const { io: plain, calls: none } = recordingJira({ ok: true, keys: [] })
+    await attempt(plain, { kase: { ...kase, account: { user: account.user, password: { value: '', source: 'spec:L5' } } } })
+    expect(none.find((c) => c[0] === 'create')[1].secrets).toEqual([])
+  })
+
   it('a hit: the evidence comment has no login line', async () => {
     const { io, calls } = recordingJira({ ok: true, keys: ['BCIN-3'] })
     let body = null

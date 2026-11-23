@@ -6,7 +6,9 @@
 //   withLoginParagraph  the create payload's ADF description with that line as one literal paragraph at the end of the
 //                       Environment section (right before the composed Evidence heading). A paragraph node, not
 //                       markdown, so the password is sent verbatim (markdownToAdf would read *, _ and ` as marks).
-//   withoutPassword     a text the attempt records (a refused create's Jira error) with that password as [redacted].
+//   passwordSecrets     that password as the create call's extra secret (redacted before the error text is cut).
+//   withoutPassword     a text the attempt records (a refused create's Jira error) with that password as [redacted]
+//                       (a second net behind passwordSecrets).
 // Added at send time only (file/createPayload.mjs), after ticket.json and the composed bodies passed the secret checks;
 // nothing `run.sh file` writes or prints holds it.
 const textOf = (field) => (field != null && Object.hasOwn(field, 'value') && typeof field.value === 'string' ? field.value : null)
@@ -21,6 +23,12 @@ const passwordPart = (field) => {
 export const loginLine = (account) => {
   const user = textOf(account?.user)
   return user ? `Login: ${user}${passwordPart(account.password)}` : null
+}
+
+/** The account's non-empty password as a secrets list ([] when none): jiraIo redacts it before its 300-char cut. */
+export const passwordSecrets = (account) => {
+  const password = textOf(account?.password)
+  return password ? [password] : []
 }
 
 /** The text with every occurrence of the account's non-empty password replaced by [redacted]. */

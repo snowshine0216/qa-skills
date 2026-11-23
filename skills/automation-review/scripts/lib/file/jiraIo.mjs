@@ -7,7 +7,8 @@
 // reassigned. Every call: bash <script> <args> without a shell, a time limit, stdin closed, and { ok, … } back or
 // { ok: false, reason }: for the create, Jira's error body as `id: message` entries when the wrapper printed one
 // (restErrorText); else the tool's own first error line (a line ending in ':', like jira-cli's "Error:", is joined
-// with the detail lines after it). Capped at 300 characters, the token redacted if it ever appears.
+// with the detail lines after it). Capped at 300 characters, the token (and, for the create, the extra secrets the
+// caller passes: the test login password) redacted before the cut, raw and JSON-escaped.
 // searchKeys / createdKey / reasonOf / restErrorText are pure (exported for tests).
 import { execFile } from 'node:child_process'
 import { basename, dirname, join } from 'node:path'
@@ -44,7 +45,9 @@ const leadText = (text) => {
   return first.endsWith(':') && rest.length > 0 ? [first, ...rest].join(' ') : first
 }
 
-const redact = (text, secrets) => secrets.filter((s) => s).reduce((t, s) => t.replaceAll(s, '[redacted]'), text)
+// Each secret's JSON-escaped form too (a body echoing the payload text), escaped first: it may hold the raw form.
+const formsOf = (secret) => [...new Set([JSON.stringify(secret).slice(1, -1), secret])]
+const redact = (text, secrets) => secrets.filter((s) => s).flatMap(formsOf).reduce((t, s) => t.replaceAll(s, '[redacted]'), text)
 
 export const reasonOf = (r, secrets = []) => {
   const text = leadText(r.stderr) || leadText(r.stdout) || `exit ${r.code}`
@@ -96,9 +99,10 @@ export const createJiraIo = ({ env, run = runBash(env) }) => {
       if (r.code === 0) return { ok: true, keys: searchKeys(r.stdout) }
       return NO_RESULT.test(`${r.stderr}\n${r.stdout}`) ? { ok: true, keys: [] } : failed(r, 'jira search failed')
     },
-    create: async ({ payloadFile, project }) => {
+    create: async ({ payloadFile, project, secrets: extra = [] }) => {
       const r = await run('create-jira.sh', [payloadFile])
-      if (r.code !== 0) return failed(r, 'jira issue create failed', restErrorText(r.stdout, secrets) ?? reasonOf(r, secrets))
+      const all = [...secrets, ...extra]
+      if (r.code !== 0) return failed(r, 'jira issue create failed', restErrorText(r.stdout, all) ?? reasonOf(r, all))
       const key = createdKey(r.stdout, project)
       return key ? { ok: true, key } : { ok: false, reason: 'jira issue create printed no issue key' }
     },
