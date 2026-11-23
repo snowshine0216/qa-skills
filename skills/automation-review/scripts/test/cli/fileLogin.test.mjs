@@ -7,10 +7,11 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { approveCommand } from '../../lib/cli/approve.mjs'
+import { reRenderInPlace } from '../../lib/cli/approveWrite.mjs'
 import { fileCommand } from '../../lib/cli/file.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
-import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
+import { loadProfile, PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { fakeCalls, fakeJira } from '../file/fakeJira.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
@@ -44,21 +45,28 @@ const adfText = (node) => (node.text ?? '') + (node.content ?? []).map(adfText).
 const createCall = () => fakeCalls(fake).find((c) => c.argv[0] === 'curl' && c.argv.includes(CREATE_URL))
 const commentCall = () => fakeCalls(fake).find((c) => c.argv.slice(0, 2).join(' ') === 'issue comment')
 
-// Every file under the temp data root but the fake Jira's own call log (the Jira side of the boundary).
+// The report page shows the test login by design (SPEC-report-render "Login row", the {{login}} token): report.html is
+// checked by itself (reportPasswords), and versions/ holds byte copies of the earlier report.html `file` replaced.
+const isPage = (path) => path === join(dir, 'report.html') || path.startsWith(join(dir, 'versions'))
+// Every file under the temp data root but the fake Jira's own call log (the Jira side of the boundary) and the page.
 const filesUnder = (at) => readdirSync(at, { withFileTypes: true }).flatMap((e) => {
   const path = join(at, e.name)
-  if (path === fake) return []
+  if (path === fake || isPage(path)) return []
   return e.isDirectory() ? filesUnder(path) : [path]
 })
-// The report page shows the test login by design: its Login row (SPEC-report-render "Login row") and the judge's
-// {{login}} token filled as "<user> / <password>" (render/login.mjs, the page only). `file` re-renders the page, so
-// those rendered forms are set aside; the password anywhere else in the report would be a leak.
-const RENDERED_LOGIN = [`<b>qa_tester</b> / ${PASSWORD}`, `qa_tester / ${PASSWORD}`]
-const contentOf = (path) => {
-  const text = readFileSync(path, 'utf8')
-  return path.endsWith('report.html') ? RENDERED_LOGIN.reduce((t, form) => t.replaceAll(form, 'qa_tester / [login]'), text) : text
+const holdingPassword = () => filesUnder(root).filter((p) => readFileSync(p, 'utf8').includes(PASSWORD)).map((p) => relative(root, p)).sort()
+// report.html: how often the password shows; it never holds the ticket's "Login: <user> / <password>" line.
+const reportPasswords = () => {
+  const html = readFileSync(join(dir, 'report.html'), 'utf8')
+  expect(html).not.toContain(`Login: qa_tester / ${PASSWORD}`)
+  return html.split(PASSWORD).length - 1
 }
-const holdingPassword = () => filesUnder(root).filter((p) => contentOf(p).includes(PASSWORD)).map((p) => relative(root, p)).sort()
+// The page re-rendered with the account just set, as `file` will re-render it (so before and after compare alike).
+const rerender = async () => {
+  const run = readJson(join(dir, 'run.json'))
+  const { profile } = await loadProfile('reporteditor', profilesDir)
+  expect(await reRenderInPlace({ ...baseDeps(), runDir: dir, run, profile, clock: baseDeps().now, dataRoot: root }, run, false)).not.toHaveProperty('error')
+}
 
 const writeProfile = () => {
   profilesDir = join(root, 'profiles')
@@ -110,8 +118,11 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe('a create: the login under Environment in the Jira payload, nowhere else', () => {
   it('the payload has the line; the JSON line, result, pending marker, outcome and report never hold the password', async () => {
     setAccount({ user: USER, password: { value: PASSWORD, source: 'spec:L5', secret: true } })
+    await rerender()
     const before = holdingPassword()
     expect(before).toEqual([relative(root, caseFile())])
+    const shown = reportPasswords()
+    expect(shown).toBeGreaterThan(0)
     const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
     expect(out).toMatchObject({ exitCode: 0, status: 'filed', jira: 'BCIN-777', mode: 'filed' })
     const description = adfText(JSON.parse(createCall().body).fields.description)
@@ -119,6 +130,7 @@ describe('a create: the login under Environment in the Jira payload, nowhere els
     expect(JSON.stringify(out)).not.toContain(PASSWORD)
     for (const rel of ['result.json', 'attempt.json']) expect(readFileSync(join(dir, 'handoff', 'jira', `${PROD_SLUG}.${rel}`), 'utf8')).not.toContain(PASSWORD)
     expect(holdingPassword()).toEqual(before)
+    expect(reportPasswords()).toBe(shown)
   })
 
   it('an empty password: "(no password)"', async () => {
@@ -145,7 +157,9 @@ describe('a create: the login under Environment in the Jira payload, nowhere els
 describe('linked: the evidence comment has no login', () => {
   it('one comment without the line or the password; no file holds the password', async () => {
     setAccount({ user: USER, password: { value: PASSWORD, source: 'spec:L5', secret: true } })
+    await rerender()
     const before = holdingPassword()
+    const shown = reportPasswords()
     const out = await file({ FAKE_JIRA_SEARCH: 'hit' })
     expect(out).toMatchObject({ exitCode: 0, status: 'linked', jira: 'BCIN-99' })
     expect(commentCall().body).not.toContain('Login:')
@@ -153,5 +167,6 @@ describe('linked: the evidence comment has no login', () => {
     expect(createCall()).toBeUndefined()
     expect(JSON.stringify(out)).not.toContain(PASSWORD)
     expect(holdingPassword()).toEqual(before)
+    expect(reportPasswords()).toBe(shown)
   })
 })
