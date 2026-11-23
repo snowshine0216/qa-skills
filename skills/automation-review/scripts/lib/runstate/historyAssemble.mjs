@@ -3,7 +3,7 @@
 // stays null; an empty list only ever means "looked, found nothing".
 import { isResolved, parseRunId } from '../../../../../lib/qa-review/index.mjs'
 import { handRecord } from '../../../../../lib/qa-review/handResult.mjs'
-import { isConclusive, isHandVerdict } from '../rules/hand.mjs'
+import { handRef, isConclusive, isHandVerdict } from '../rules/hand.mjs'
 import { isDate } from '../rules/dates.mjs'
 
 export const MAX_CALLS = 5
@@ -56,7 +56,7 @@ const settlementOf = (call, calls, hands, owner) => {
   const answer = owner.find((o) => o.caseId === call.caseId)
   if (answer) return { by: 'owner', class: answer.class, knownRef: answer.knownRef ?? null, answeredAt: answer.answeredAt }
   const h = hands.filter((x) => isConclusive(x.verdict) && settledCall(calls, x) === call).toSorted((a, b) => (a.when < b.when ? 1 : -1))[0]
-  return h ? { by: 'hand', verdict: h.verdict, when: h.when, ref: h.runId ?? 'outcomes.jsonl' } : null
+  return h ? { by: 'hand', verdict: h.verdict, when: h.when, ref: h.runId ?? 'outcomes.jsonl', knownRef: handRef(h) } : null
 }
 
 /** The current case's spec and saved helper repo paths, or null when the spec is unresolved. */
@@ -100,7 +100,10 @@ export const callsByKey = (runs) =>
     return list.length >= MAX_CALLS ? m : new Map([...m, [key, [...list, call]]])
   }, new Map())
 
-const clearanceOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)?.clearance ?? null
+const viewOf = (view, call) => view?.calls.find((c) => c.caseId === call.caseId)
+const clearanceOf = (view, call) => viewOf(view, call)?.clearance ?? null
+// The Jira key a jira-linked Outcome put on the call (R-DUP), else null.
+const jiraOf = (view, call) => viewOf(view, call)?.jira ?? null
 
 /**
  * @param input { cases, calls: Map caseKey→calls, hands: Map caseKey→hand records, owner: [], answers: Map queryKey→paths|null,
@@ -118,6 +121,7 @@ export const assembleEntries = ({ cases, calls, hands, owner, answers, views = {
       productVersionSince: productSince(kase, call),
       settlement: settlementOf(call, raw, hand, own),
       clearance: clearanceOf(views[kase.caseKey], call),
+      jira: jiraOf(views[kase.caseKey], call),
     }))
     const latest = full[0]
     return [kase.caseKey, {
