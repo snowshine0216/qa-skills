@@ -18,6 +18,10 @@ export function identityFromContract(contract) {
 export const SQL_VIEW_IDENTITY = identityFromContract(loadContractFixture('tc-shape'))
 export const SYNTHETIC_IDENTITY = identityFromContract(loadContractFixture('synthetic-release'))
 
+// Stored Tester of a passing job: the tc-shape primary automation user.
+export const SQL_VIEW_TESTER = loadContractFixture('tc-shape')
+  .user_roles.find((row) => row.role === 'primary').username
+
 export function matchingJob(identity = SQL_VIEW_IDENTITY, overrides = {}) {
   const { parameters: parameterOverrides, ...rest } = overrides
   return {
@@ -29,7 +33,7 @@ export function matchingJob(identity = SQL_VIEW_IDENTITY, overrides = {}) {
       Branch: identity.storedBranch,
       ConfigFile: identity.configFile,
       tcList: '',
-      Tester: 'app',
+      Tester: SQL_VIEW_TESTER,
       ...parameterOverrides,
     },
     ...rest,

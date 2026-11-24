@@ -49,7 +49,16 @@ export function ciJobHaltMarkdown(structuredHalt, identity = {}) {
     'Copy a **leaf** `LibraryWeb_*` job (Pipeline WorkflowJob), not a MultiJob or folder.',
     `Set stored ConfigFile to \`${configFile}\`, stored Branch to \`${storedBranch}\`, and stored tcList empty.`,
     `The **trigger** Branch is the contract head \`${triggerHead}\` (not the stored Branch).`,
-    'Stored Tester / TestURL / Password are not compared.',
+    'Stored TestURL / Password are not compared.',
+    '',
+    '## Stored Tester',
+    '',
+    'Jenkins logs in as the job\'s stored Tester.',
+    'A tracked shared Jenkinsfile resets the stored Tester to its own default every run.',
+    'When the stored Tester is not the automation user, the spec must pin its users in a',
+    'committed constants module under `tests/wdio/constants/` (its credentials helper reads that module,',
+    'not `browsers.params.credentials`). Otherwise pick or configure a job whose stored Tester is the',
+    'automation user.',
     '',
   ].join('\n')
 }

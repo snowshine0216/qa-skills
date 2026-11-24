@@ -46,6 +46,22 @@ subfolder-relative path), and rejects empty, absolute or `..` values.
 The stored and triggered Jenkins `ConfigFile` must equal `ci.config_file` exactly. Many
 existing jobs already store subfolder values such as `aggrid/AGGrid_Drill.config.xml`.
 
+### Pinned users
+
+Jenkins logs in as the job's stored `Tester`. A tracked shared Jenkinsfile (Declarative
+`parameters {}`) resets that stored Tester to the Jenkinsfile default every run, so a normal
+build (manual Build or scheduled) runs as the default user even though the `ci_run` proving
+POST passes `Tester` explicitly. BCVE-11350: the default `app` lacked the suite's privileges
+and a normal build failed 14 of 15 cases.
+
+When the primary automation user is not the `ci.script_path` Jenkinsfile's default Tester,
+or the planner cannot confirm the default, `declared_changes` includes a pinned-user
+constants module under `tests/wdio/constants/` and the spec's credentials helper reads it,
+not `browsers.params.credentials`. The module is never a binding destination. `ci_job`
+enforces the same rule against the job's stored Tester: a mismatch with a spec that still
+reads the run credentials halts `ci-job-unconfirmed`. Either pin the users, or pick or
+configure a job whose stored Tester is the automation user.
+
 ### Generated binding destination
 
 When `binding_requirements` is non-empty, `declared_changes` must contain exactly one unique `create` or `modify` `.js` path beneath `tests/wdio/specs/` that is not a registered spec or any `.spec.js` file. `delete` entries and files outside that directory do not qualify. This keeps generated binding data in a spec-side module such as `objects.js`; page-object, utility, API, configuration, and shared constants files are never binding destinations. Missing or ambiguous destinations block generation before any file is written. Empty `binding_requirements` writes nothing.

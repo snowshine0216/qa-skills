@@ -32,6 +32,13 @@ describe('references/stage-legend.md', () => {
   })
 })
 
+describe('STAGE_LEGEND_NOTES ci_job', () => {
+  it('names the stored Tester rule so the dashboard explains a Tester halt', () => {
+    expect(STAGE_LEGEND_NOTES.ci_job.note).toMatch(/stored Tester is the automation user/)
+    expect(STAGE_LEGEND_NOTES.ci_job.note).toMatch(/pins its users/)
+  })
+})
+
 describe('STAGE_LEGEND_NOTES', () => {
   it('labels A1–A11 in pipeline order and never repeats a stage id', () => {
     GENERIC_V2_PIPELINE.forEach((entry, index) => {

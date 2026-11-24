@@ -28,7 +28,7 @@ Historical runs without `workflow.profile` keep the legacy-v1 ten-row pipeline
 | `author` | A6 | no | Writes the contract-declared WDIO outputs into a skill-managed worktree as one stage. |
 | `local_run` | A7 | no | Runs WDIO locally. Pass/fail is a gate event on this stage. Local-red fails the stage and leaves later rows not_run. |
 | `pr` | A8 | no | Opens the authored-repository pull request against the configured base. jenkins-config only if Groovy changed. |
-| `ci_job` | A9 | no | Prompted once when putting the suite on CI. Does not create the job. Halts as ci-job-unconfirmed until --ci-job names a matching leaf. |
+| `ci_job` | A9 | no | Prompted once when putting the suite on CI. Does not create the job. Halts as ci-job-unconfirmed until --ci-job names a matching leaf whose stored Tester is the automation user, unless the authored spec pins its users in a tests/wdio/constants/ module. |
 | `ci_run` | A10 | no | Triggers the configured CI job. Pass/fail is a gate event on this stage. CI-red fails the stage and does not finalize. |
 | `finalize` | A11 | no | Writes run_report.json plus the durable twin, stamps finalized_at, and points latest. Required for completeness — not post-completion. |
 

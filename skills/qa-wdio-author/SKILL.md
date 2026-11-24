@@ -128,7 +128,7 @@ author completion. An old receipt cannot replace a fresh source check.
 ### Local, PR, CI, finalize
 
 Done when local-green, the authored-repo PR, CI-green, and finalize each close as in [references/local-green.md](references/local-green.md)
-and [references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed` until `--ci-job` names a matching leaf.
+and [references/ci-green.md](references/ci-green.md). Halt `ci-job-unconfirmed` until `--ci-job` names a matching leaf whose stored Tester is the automation user, unless the authored spec pins its users in a `tests/wdio/constants/` module (a tracked shared Jenkinsfile resets Tester every run).
 Local-red / CI-red are exit **3** (no `HALT_REASON:`). Password env is a name on `task.role_env`.
 
 Author completion, local execution, and PR creation each repeat hook status,
