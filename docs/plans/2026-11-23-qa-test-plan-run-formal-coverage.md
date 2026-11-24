@@ -1,7 +1,7 @@
 # Plan: behavior models and property exploration for qa-test-plan / qa-test-run
 
-Status: accepted 2026-11-23 with the recommended D1–D4. Phase 0 done. **D5 and D6 accepted 2026-11-24: Phase 1B
-(base model) and the D6 measurement runs are active.**
+Status: accepted 2026-11-23 with the recommended D1–D4. Phase 0 done. D5 and D6 accepted 2026-11-24. **Phase 1B done
+(B4 passed 2 of 3); D6 measured (lane stays parked). Waiting on owner decision D7: accept ADR 0058, then Phase 1R.**
 Results: [2026-11-23-formal-coverage-phase0/results.md](2026-11-23-formal-coverage-phase0/results.md).
 Scope: `skills/qa-test-plan`, `skills/qa-test-run`, and a small, tested change to `lib/qa-plans`.
 `SPEC.md` and `tasks/` belong to the in-flight defect-verify work, so this plan lives here.
@@ -223,14 +223,25 @@ gitignored `output/qa-formal-spike/`.
 - [x] **B3 Sanity check (not proof).** *Done: [b3-bcin-152/](2026-11-24-formal-coverage-base-model/b3-bcin-152/). The exact path (Edit → template change, executed → create DE → OK) is reachable in 5 steps, and its arrow has no r1 case. The feature module is 40 lines and adds no template, save, undo or close logic.* Re-model BCIN-152 as a feature module that `EXTENDS` the base.
   *Accept:* the *unsaved template edit → execute → create DE* path is reachable and appears in the base × feature
   arrow list with no r1 case.
-- [ ] **B4 Blind backtest.** First, a fresh subagent with the sealed file audits B1–B2 for contamination (any
+- [x] **B4 Blind backtest.** *Done: **PASS 2 of 3** (plus the bonus alternate); contamination audit clean. Reachability, not detection: no blind rule broke on its own escape path. Candidate 1 failed on a base gap (no template objects or source binding). See [b4-results.md](2026-11-24-formal-coverage-base-model/b4-results.md).* First, a fresh subagent with the sealed file audits B1–B2 for contamination (any
   citation of a sealed key, its feature ticket, or its fix). Then, per sealed escape, a blind subagent gets the base
   model plus only that feature's pre-escape sources and writes the feature module.
   *Pass:* the composed model reaches the escape path for at least two escapes (a majority when three are sealed).
-- [ ] **B5 Decide.** Pass: a new ADR supersedes 0056, and Phase 1 (T1.1–T1.5) is rebuilt around the base
+- [x] **B5 Decide.** *Done as far as the rule allows: [ADR 0058](../adr/0058-report-working-instance-base-model.md) is written and **Proposed**. Because B4 shows reachability rather than detection, and the step changes the skill, acceptance is owner decision **D7**.* Pass: a new ADR supersedes 0056, and Phase 1 (T1.1–T1.5) is rebuilt around the base
   (feature module template, base × feature coverage check, drift check per release). Fail: record why and stop.
 
-### Phase 2: qa-test-run gets an optional property lane: ON HOLD until the D6 measurement
+### Phase 1R: rebuilt Phase 1 on the base (only after D7 accepts ADR 0058)
+
+Each slice is TDD where code is involved and ends verified. T1.x below is superseded by this list.
+
+- [ ] **R1 Base contract fixes** (from B4): a feature veto on base actions (`ext.deny`); template objects, a create-from-template open and a `source` binding separate from `obj`; hooks for prompt answers and Save / Save As options; a build stamp in the module header. *Verify:* B3, c1, c2 and c3 rerun on the new base with no contract deviations, and c1's escape becomes reachable. Base rules unchanged, able-to-fail still caught.
+- [ ] **R2 Move the base** to `skills/qa-test-plan/references/models/` with `run-feature.sh`, the README contract and the probe list. *Verify:* `run-feature.sh` runs B3 from the new path.
+- [ ] **R3 `check-model-coverage.mjs <feature-dir>`** (TDD, was T1.1): read the TLC state graph (`-dump dot`) through the feature view, list the base × feature arrows, and diff them with `model/coverage.md` (arrow → TC or disposition). Pure parse and diff, I/O at the edge. *Verify:* `npx vitest run skills/qa-test-plan/scripts/test/model` and a subprocess smoke test on the B3 folder.
+- [ ] **R4 `references/behavior-model.md`** (was T1.2): the trigger, writing a feature module on the base, how TLC results map to questions and alignment rows, able-to-fail, the drift check (rerun base probes when the build changes), and the scope statement.
+- [ ] **R5 SKILL.md, templates and freeze** (was T1.3–T1.4): one skeleton step, one Coverage row, the briefing embeds the base × feature arrow table, and freeze records model hashes. *Verify:* `check-briefing` accepts a fixture plan with a model; the skillBudget test is green.
+- [ ] **R6 First live use** on the next stateful report feature, with owner review minutes and tokens recorded (feeds Phase 3).
+
+### Phase 2: qa-test-run gets an optional property lane: ON HOLD (D6 measured; lane parked)
 
 D6 measurement (ADR 0057), using the Phase 0 spec and `cdp-login.mjs` unchanged except for the target:
 

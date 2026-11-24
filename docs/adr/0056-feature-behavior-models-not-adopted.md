@@ -6,6 +6,9 @@ Accepted, 2026-11-24 (proposed 2026-11-23). The owner accepted it with an amendm
 work is started now as Phase 1B of the plan, and a new ADR will supersede this one if the blind backtest passes.
 Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
 
+Update 2026-11-24: the revisit work ran (Phase 1B). B4 passed 2 of 3 on sealed escapes. [ADR 0058](0058-report-working-instance-base-model.md)
+(Proposed) would supersede this ADR once the owner accepts it.
+
 ## Context
 
 The 2026-11-23 plan proposed an optional TLA+ model per stateful feature. Its arrows would be a

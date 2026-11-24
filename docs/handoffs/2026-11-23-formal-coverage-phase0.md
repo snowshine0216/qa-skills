@@ -1,5 +1,7 @@
 # Handoff: formal coverage for qa-test-plan / qa-test-run (Phase 0 done)
 
+Superseded by [2026-11-24-formal-coverage-base-model.md](2026-11-24-formal-coverage-base-model.md).
+
 ## Active work
 
 - Goal and accepted scope: find out whether TLA+ behavior models (plan time) and Bombadil property
