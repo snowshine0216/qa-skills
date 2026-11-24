@@ -59,16 +59,19 @@ const tableRows = (plans) => plans.flatMap((p) => {
   ];
 });
 
+// The stripes "unmapped" arrows are filled with (formal.css .fv-unmapped): one definition per page.
+const HATCH = '<svg class="fv-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><pattern id="fv-hatch" patternUnits="userSpaceOnUse" width="1.6" height="10"><rect class="fv-hatch-line" x="0" y="0" width="0.7" height="10"></rect></pattern></defs></svg>';
+
 const LEGEND = [
-  { cls: 'fv-states', label: 'states' }, { cls: 'fv-covered', label: 'covered' }, { cls: 'fv-not-tested', label: 'not tested' }, { cls: 'fv-unmapped', label: 'unmapped' },
-  ...PLACES.map((p) => ({ cls: p.cls, label: p.short === 'none' ? 'went nowhere' : `to ${p.short}` })),
+  { cls: 'fv-states', label: 'states' }, { cls: 'fv-covered', label: 'covered' }, { cls: 'fv-not-tested', label: 'not tested' }, { cls: 'fv-unmapped', label: 'unmapped (striped)' },
+  ...PLACES.map((p) => ({ cls: p.cls, label: p.short === 'none' ? 'went nowhere (outlined)' : `to ${p.short}` })),
 ];
 
 export const formalTlaVisual = (formal) => {
   const plans = formal?.plans ?? [];
   if (!plans.length) return empty('No plan with a behavior model in this span.');
   return figure('fv-tla', 'TLA+ funnel per plan: states, arrows, coverage, results and where they went',
-    `${legend(LEGEND, 'Funnel colours')}${plans.map(planBlock).join('')}`,
+    `${HATCH}${legend(LEGEND, 'Funnel colours')}${plans.map(planBlock).join('')}`,
     tableFallback('TLA+ funnel per plan', ['Stage', 'Value'], tableRows(plans)),
     'Each bar is scaled within its own unit: states, arrows, results.');
 };

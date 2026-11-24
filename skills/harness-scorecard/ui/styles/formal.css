@@ -28,6 +28,18 @@
   --fv-with-model: #f7931a;
   --fv-no-model: #8f97a3;
   --fv-kind-question: #b9bec6;
+  /* TLA+ funnel only: nine series, each distinct in normal vision and simulated protan / deutan / tritan
+     vision within its bar (ΔE >= 9); "unmapped" is hatched and "went nowhere" outlined, so the neutrals differ
+     by pattern, not by a near-identical grey. */
+  --fv-tla-states: #666e7b;
+  --fv-tla-covered: #56b4e9;
+  --fv-tla-not-tested: #d0d4da;
+  --fv-tla-hatch: #9aa3b0;
+  --fv-tla-question: #cc79a7;
+  --fv-tla-alignment: #e69f00;
+  --fv-tla-case: #9f8cff;
+  --fv-tla-backlog: #f0e442;
+  --fv-tla-none: #9aa3b0;
 }
 
 :root[data-theme="light"] {
@@ -43,10 +55,10 @@
   --fv-clicks: #5f6b80;
   --fv-inputs: #7d889b;
   --fv-real: #a8457f;
-  --fv-noise: #6b7280;
+  --fv-noise: #94806a;
   --fv-tool: #2b7bba;
-  --fv-lead: #b36b00;
-  --fv-untriaged: #7a6d00;
+  --fv-lead: #c47400;
+  --fv-untriaged: #5a5000;
   --fv-model-1: #8a4a00;
   --fv-model-2: #b05f00;
   --fv-model-3: #c4700a;
@@ -57,18 +69,34 @@
   --fv-with-model: #a85a00;
   --fv-no-model: #5f6670;
   --fv-kind-question: #6b7280;
+  --fv-tla-states: #80878f;
+  --fv-tla-covered: #2b7bba;
+  --fv-tla-not-tested: #4a505a;
+  --fv-tla-hatch: #6b7280;
+  --fv-tla-question: #a8457f;
+  --fv-tla-alignment: #c47400;
+  --fv-tla-case: #5b3fd1;
+  --fv-tla-backlog: #5a5000;
+  --fv-tla-none: #6b7280;
 }
 
 /* One class colours both an SVG rect (fill) and its HTML legend swatch (background). */
-.fv-states { fill: var(--fv-states); background-color: var(--fv-states); }
-.fv-covered { fill: var(--fv-covered); background-color: var(--fv-covered); }
-.fv-not-tested { fill: var(--fv-not-tested); background-color: var(--fv-not-tested); }
-.fv-unmapped { fill: var(--fv-unmapped); background-color: var(--fv-unmapped); }
-.fv-place-question { fill: var(--fv-question); background-color: var(--fv-question); }
-.fv-place-alignment { fill: var(--fv-alignment); background-color: var(--fv-alignment); }
-.fv-place-case { fill: var(--fv-case); background-color: var(--fv-case); }
-.fv-place-backlog { fill: var(--fv-backlog); background-color: var(--fv-backlog); }
-.fv-place-none { fill: var(--fv-none); background-color: var(--fv-none); }
+.fv-states { fill: var(--fv-tla-states); background-color: var(--fv-tla-states); }
+.fv-covered { fill: var(--fv-tla-covered); background-color: var(--fv-tla-covered); }
+.fv-not-tested { fill: var(--fv-tla-not-tested); background-color: var(--fv-tla-not-tested); }
+/* Unmapped: vertical stripes (they stay upright when the bar stretches); the pattern sits in the figure. */
+.fv-unmapped { fill: url(#fv-hatch); }
+.fv-swatch.fv-unmapped { background: repeating-linear-gradient(90deg, var(--fv-tla-hatch) 0 2px, transparent 2px 4px); border: 1px solid var(--fv-tla-hatch); box-sizing: border-box; }
+.fv-hatch-line { fill: var(--fv-tla-hatch); }
+.fv-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.fv-place-question { fill: var(--fv-tla-question); background-color: var(--fv-tla-question); }
+.fv-place-alignment { fill: var(--fv-tla-alignment); background-color: var(--fv-tla-alignment); }
+.fv-place-case { fill: var(--fv-tla-case); background-color: var(--fv-tla-case); }
+.fv-place-backlog { fill: var(--fv-tla-backlog); background-color: var(--fv-tla-backlog); }
+/* Went nowhere: an outlined neutral, hollow inside. */
+.fv-place-none { fill: transparent; stroke: var(--fv-tla-none); background-color: transparent; border: 2px solid var(--fv-tla-none); }
+.fv-bar rect.fv-place-none:not(.fv-track):not(.fv-tick) { stroke: var(--fv-tla-none); stroke-width: 2px; }
+i.fv-place-none { box-sizing: border-box; }
 .fv-clicks { fill: var(--fv-clicks); background-color: var(--fv-clicks); }
 .fv-inputs { fill: var(--fv-inputs); background-color: var(--fv-inputs); }
 .fv-triage-real { fill: var(--fv-real); background-color: var(--fv-real); }

@@ -35,7 +35,7 @@ const expectAccessible = (host, name) => {
   expect(figure).not.toBeNull()
   const caption = host.querySelector(`#${figure.getAttribute('aria-labelledby')}`)
   expect(caption.textContent).toContain(name)
-  const svgs = [...host.querySelectorAll('svg')]
+  const svgs = [...host.querySelectorAll('svg:not(.fv-defs)')]
   expect(svgs.length).toBeGreaterThan(0)
   svgs.forEach((svg) => {
     expect(svg.getAttribute('role')).toBe('img')
