@@ -13,7 +13,9 @@ build stamp. Evidence: [r1-results.md](../../../../docs/plans/2026-11-24-formal-
 and `/api/status` returns none. Rerun the probes when the Library build changes: [probes.md](probes.md) here is
 the rerun list.
 
-It models the product's requirements as observed, not its code. Only running the product checks the product.
+It models the product's requirements as observed, not its code. Only running the product checks the product. When to
+use a model, how its results become plan rows, the drift check and how the base is kept current:
+[behavior-model.md](../behavior-model.md).
 
 ## Files
 
@@ -26,15 +28,18 @@ It models the product's requirements as observed, not its code. Only running the
 | `ReportWorkingInstanceChart.cfg` | chart config: adds `VIEW ChartView` so the chart fits; never used for checking |
 | `view.ts` | the reader's words for states and steps (statechart view) |
 | `run-feature.sh` | checks a feature module, or the base alone, on the base (tests: `bash tests/qa_test_plan_run_feature.sh`) |
-| `out-dir.sh` | the default output folder for `run-feature.sh` and `dump-graph.sh`: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>/` |
+| `out-dir.sh` | the default output folder for `run-feature.sh` and `dump-graph.sh`: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
 | `probes.md` | the live probes the base rests on, as a rerun list for a new build |
 | `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
 | `report.md`, `chart.mmd` | the last base run |
 
 Run the base: `bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts` (in this folder).
-With no out dir, `run-feature.sh` and `dump-graph.sh` write to the primary checkout's
-`output/qa-test-plan/models/<module>/<UTC stamp>/` (`QA_SKILLS_MAIN_ROOT` overrides), from any worktree or clone,
-and print the folder; nothing needs copying back. Pass an out dir only for a throwaway run.
+With no out dir, `run-feature.sh` and `dump-graph.sh` create
+`output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` in the primary checkout (`QA_SKILLS_MAIN_ROOT` overrides)
+from any linked or managed worktree, and print it; a standalone clone, such as the installed copy, uses its own
+`output/`. Feature runs need no copying back. A base change copies its new `report.md` and `chart.mmd` here on
+purpose ([behavior-model.md](../behavior-model.md), "Keeping the base current"). Pass an out dir only for a throwaway
+run.
 
 ## What the base gives a feature
 
@@ -104,7 +109,9 @@ variables outside the parts above.
 7. Guard each action with the state the sources allow (e.g. `Live`; `screen = "consume"`).
 8. `Next == BaseNext \/ <feature actions>` and `Spec == Init /\ [][Next]_allVars`. Name actions `You...`.
 9. Cite a source for every action and rule in a comment. An uncited element is an Inference and an open question.
-10. Write the feature's rules as INVARIANTs. Base rules stay in the cfg.
+10. Write the feature's rules as INVARIANTs. Base rules stay in the cfg. To show a combination is reachable, add a
+    reach target: a flag in `ext` that the step sets, and `REACH_<NAME> == ~ext.<flag>` as an INVARIANT. Its "break"
+    is the shortest path to the combination (B3's `REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE`).
 11. Write a view that imports the base view (`import { state as baseState, step as baseStep } from "./view.ts"`)
     and adds the feature's labels. Use `target` (`obj`, or `source` when `obj` is `"none"`) to read saved values.
 12. Check it: `bash run-feature.sh Feature.tla Feature.cfg view-feature.ts` (the run lands under the primary checkout's `output/`). For a readable chart,

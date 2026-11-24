@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 # QA test plan
 
-Given a Jira feature key, create or continue `test-plan.md`, and always its companion `briefing.md` beside it, in the feature's canonical folder (below). Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply. Optional, for a stateful Library report feature only: write a feature module on the [report base model](references/models/README.md) and check that each base × feature arrow maps to a case or a disposition with `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir>`.
+Given a Jira feature key, create or continue `test-plan.md`, and always its companion `briefing.md` beside it, in the feature's canonical folder (below). Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply. Optional, for a stateful Library report feature only: follow the [behavior model guide](references/behavior-model.md) to write a feature module on the [report base model](references/models/README.md) and check that each base × feature arrow maps to a case or a disposition with `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir>`.
 
 ## Canonical folder
 

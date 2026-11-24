@@ -86,7 +86,7 @@ echo "4b. No output folder: the dump lands in the main checkout's output/qa-test
 MAIN="$TMP/main"
 ERR=$(QA_SKILLS_MAIN_ROOT="$MAIN" JAVA="$STUB" TLA2TOOLS="$TMP/x.jar" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" 2>&1 >/dev/null); RC=$?
 [ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC: $ERR)"
-RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*-graph/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
+RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*-DerivedElementsOnBase-graph/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
 [ -n "$RUN" ] && [ -s "$RUN/graph.dot" ] && ok "graph under the main root" || nok "graph under the main root"
 [ -n "$RUN" ] && echo "$ERR" | grep -qF "$RUN" && ok "names the output folder" || nok "names the output folder (got: $ERR)"
 

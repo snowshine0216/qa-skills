@@ -55,28 +55,38 @@ ARGS="$(tr '\n' ' ' < "$TMP/stub-args" 2>/dev/null)"
   && ok "statechart gets the copies" || nok "statechart gets the copies (got: $ARGS)"
 
 echo ""
-echo "6. No output folder: the run lands in the main checkout's output/qa-test-plan/models/<spec>/<stamp>"
+echo "5. No output folder: the run lands in the main checkout's output/qa-test-plan/models/<spec>/<stamp>"
 MAIN="$TMP/main"
 ERR=$(QA_SKILLS_MAIN_ROOT="$MAIN" STATECHART="$STUB" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" 2>&1 >/dev/null); RC=$?
 [ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC: $ERR)"
 RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
 [ -n "$RUN" ] && [ -f "$RUN/src/DerivedElementsOnBase.tla" ] && ok "copies land under the main root" || nok "copies land under the main root"
-basename "$RUN" | grep -Eq '^[0-9]{8}T[0-9]{6}Z$' && ok "folder named by UTC stamp" || nok "folder named by UTC stamp (got $(basename "$RUN"))"
+basename "$RUN" | grep -Eq '^[0-9]{8}T[0-9]{6}Z-DerivedElementsOnBase$' && ok "folder named by UTC stamp and cfg" || nok "folder named by UTC stamp and cfg (got $(basename "$RUN"))"
 [ -n "$RUN" ] && echo "$ERR" | grep -qF "$RUN" && ok "names the output folder" || nok "names the output folder (got: $ERR)"
 ARGS="$(tr '\n' ' ' < "$TMP/stub-args" 2>/dev/null)"
 echo "$ARGS" | grep -qF -- "--out $RUN/out" && ok "statechart writes there" || nok "statechart writes there (got: $ARGS)"
 
 echo ""
-echo "7. The base alone: run-feature.sh on the base module itself"
+echo "6. The base alone: run-feature.sh on the base module itself"
 BASE="$ROOT/skills/qa-test-plan/references/models"
 QA_SKILLS_MAIN_ROOT="$MAIN" STATECHART="$STUB" bash "$SCRIPT" "$BASE/ReportWorkingInstance.tla" "$BASE/ReportWorkingInstance.cfg" "$BASE/view.ts" >/dev/null 2>&1; RC=$?
 [ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC)"
 ls -d "$MAIN"/output/qa-test-plan/models/ReportWorkingInstance/*/src/ReportWorkingInstance.cfg >/dev/null 2>&1 \
   && ok "base run under models/ReportWorkingInstance" || nok "base run under models/ReportWorkingInstance"
 
+echo ""
+echo "7. Parallel runs of one module with no output folder: each gets its own folder"
+MAIN7="$TMP/main7"
+for i in 1 2 3; do
+  QA_SKILLS_MAIN_ROOT="$MAIN7" STATECHART="$STUB" bash "$SCRIPT" "$BASE/ReportWorkingInstance.tla" "$BASE/ReportWorkingInstance.cfg" "$BASE/view.ts" >/dev/null 2>"$TMP/err7-$i" &
+done
+wait
+N=$(ls -d "$MAIN7"/output/qa-test-plan/models/ReportWorkingInstance/*/src 2>/dev/null | wc -l | tr -d ' ')
+[ "$N" = 3 ] && ok "three runs, three folders" || nok "three runs, three folders (got $N: $(cat "$TMP"/err7-*))"
+
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""
-  echo "5. Real statechart: B3 from the new path"
+  echo "8. Real statechart: B3 from the new path"
   bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out5" >/dev/null 2>&1
   R="$TMP/out5/out/report.md"
   grep -q "REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE breaks" "$R" && ok "B3 escape path reached" || nok "B3 escape path reached"

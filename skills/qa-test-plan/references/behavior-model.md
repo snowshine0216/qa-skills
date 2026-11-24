@@ -1,0 +1,98 @@
+# Behavior model guide
+
+Optional. For a **stateful Library report feature** only, the plan may add a TLA+ feature module on the
+[report base model](models/README.md) and check that every base × feature arrow maps to a case or a disposition.
+The [models README](models/README.md) is the contract (what the base gives, the hooks, how to write a module). This
+guide says when to use it, how to work with it, how its results become plan rows, and how it stays current.
+
+## What it is, and what it is not
+
+The model describes the product's **requirements as the sources state them** and as the base probes observed them.
+It does not describe the product's code. It finds requirement gaps (combinations no source answers) and lists the state
+combinations the plan must cover. It is **not** a bug detector: in the blind backtest (ADR 0058) the composed models
+reached the escape path for 2 of 3 sealed escapes (plus the alternate), but no blind rule broke on its own escape path.
+Only running the product (the plan's cases) checks the product. When the plan cites the model, add this line to
+Context: "Behavior model: [model/](model/) models the requirements as sourced, not the product; it lists the state
+combinations this plan covers and finds no defects by itself."
+
+## When to use it
+
+Use it when the feature's behavior meets the report working instance: an edit that must survive or be dropped by
+template edits, execute, pause/resume, undo/redo, re-prompt, save, Save As, close, browser Back, or timeout. A
+feature dialog or a per-definition setting usually qualifies; a pure rendering or formatting change usually does not.
+
+Skip it, with a one-line reason in Context, when:
+
+- the feature never changes the definition or the instance state (read-only display, export, styling);
+- the surface is not a Library report (dashboards and documents need their own base; Workstation is not modeled);
+- the owner declines it.
+
+## Steps (skeleton stage, after the sources are read, before the draft)
+
+1. **Folder.** Create `<feature-dir>/model/` with one `.tla` that EXTENDS `ReportWorkingInstance`, its `.cfg` (same
+   name) and one `view-*.ts` (models README, "Writing a feature module").
+2. **Sources.** Cite a source for every action and rule in a comment: an AC, a Figma frame, a linked defect, a
+   comment, or a base row (S<n>, P<n>). An element with no source is an *Inference*: mark it so and add an Open
+   question. Never copy a PR's code into the model: code findings stay in the briefing and become alignment rows.
+   Record the revisions read (Jira updated date, Figma version) in the module header.
+3. **Small constants.** Bound versions and values to the fewest that still show every behavior (two values, two or
+   three versions). Set `WithTemplate = TRUE` only when the feature touches new reports, templates or Save As. Aim for
+   a run under a minute; B3 took about 10 s and c1 about a minute and 4.5 GB.
+4. **Run.** `bash skills/qa-test-plan/references/models/run-feature.sh <tla> <cfg> <view>`. With no out dir the
+   report and chart land in the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/`, from any
+   linked or managed worktree (a standalone clone uses its own `output/`). Read `out/report.md` and turn each result into a plan row (next section).
+5. **Able to fail.** Copy the module, cfg and view to a scratch folder outside `model/` (the coverage check refuses a
+   second module there), break the copy once on purpose (drop a guard, or change what an edit stores) and run
+   `run-feature.sh` on it. A feature rule must break. If no variant breaks any feature rule, the rules are too weak: add or sharpen one before
+   trusting a pass. Record the variant and the rule that caught it in `model/coverage.md`, under the table.
+6. **Coverage.** `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir> --list` starts
+   `model/coverage.md`. Fill "Covered by" with `TC-n` or `Not tested: <reason>`, then run the check without
+   `--list` until it exits 0. A large table (c1: 199 arrows) is real authoring work: group arrows into one case with
+   variants where the steps differ only in the base step, as the variants guide allows.
+
+## From TLC results to the plan
+
+| Result | What it means | Goes to |
+|---|---|---|
+| A feature rule breaks | The sources allow a path that the rule says must not happen, or the rule is wrong | Open question (owner or designer) with the shortest path; an Align with developers row when only a developer can answer. Never weaken the rule or the model to make it pass |
+| A `REACH_*` target "breaks" | The combination is reachable (a reach target is an INVARIANT written as "never reaches X"; models README step 10, B3) | A case, or a variant of one; its shortest path seeds `Pre:` and the steps in the detailed stage |
+| A base rule breaks (`INV_ASK`, `INV_NOLOSS`) | Observed product behavior, already an open base question | Nothing new, unless the feature loses its own data on that path: then a case and a Must-know or risk line |
+| Deadlock | A model error, or a feature dialog with no way out | Fix the model, or an Open question when the sources give no exit |
+| An uncovered arrow | A base × feature combination with no case | A case, or `Not tested: <reason>` in `model/coverage.md` |
+| A base gap (the feature needs behavior the base lacks) | The base contract does not cover the feature | An Open question in the plan and a base change through a pull request (below); never patch base variables from the module |
+| TLC runs out of time or memory | Constants too large | Shrink the constants (step 3) |
+
+A model result is a finding about the requirements, not a defect. A defect needs a product run.
+
+## Drift check
+
+On every resume, before the plan advances:
+
+- **Feature sources.** When Jira, a comment or the design changed after the revisions in the module header, the model
+  is stale: update it, rerun it and the coverage check, then continue.
+- **Library build.** The base carries a build stamp in the models README. When the build under test differs, rerun
+  the probes in [models/probes.md](models/probes.md). No build was recorded on 2026-11-24 (the UI and `/api/status`
+  show none), so until one is: rerun the probes on the first plan after the test environment's Library is upgraded or
+  redeployed, and record the build (About dialog, release notes or the deployment record) and date in the stamp. When
+  a verdict changes, the base changes (below) before any plan uses it. A probe list stale for more than one release
+  is a revisit trigger in ADR 0058.
+
+## Keeping the base current
+
+The base lives in the skill (`references/models/`) and changes only through a reviewed pull request, never from a
+plan folder. A base change:
+
+1. cites the source or probe that motivates it, and updates `probes.md` and the build stamp when a probe moved;
+2. reruns the base configs (`bash run-feature.sh ReportWorkingInstance.tla <cfg> view.ts`), the chart config
+   (`ReportWorkingInstanceChart.cfg`) and the able-to-fail variant, and copies the new `report.md` and `chart.mmd`
+   from those run folders into `references/models/` (the one deliberate copy: the base's record is versioned in the
+   skill);
+3. passes `RUN_TLC=1 bash tests/qa_test_plan_run_feature.sh`, `RUN_TLC=1 bash tests/qa_test_plan_dump_graph.sh` and
+   `npx vitest run skills/qa-test-plan/scripts/test/model skills/qa-test-plan/scripts/test/check-model-coverage.test.mjs`;
+4. bumps the contract version in the models README when a hook, a variable or an action name changes, and says which
+   feature modules must be rerun.
+
+## Tools
+
+`statechart` is an installed skill, used by name, not vendored. It and `dump-graph.sh` get Java and TLC through mise.
+The views need Node 22.18 or later. No credentials are involved: the model is offline.
