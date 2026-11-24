@@ -49,7 +49,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
 - `--password-env` stores an environment **name** on `task.role_env`. Argv
   `--params.credentials.password=` stays empty. Never persist secrets.
 - `--approve-plan` before the plan halt is usage exit **1**.
-- `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`.
+- `--plan-feedback FEEDBACK_FILE` at `plan-unconfirmed` revises the plan; it never approves. Mutually exclusive with `--approve-plan`. Refused (exit 1) once `author` or a later stage has started: start a successor with `--supersede-run <id>` and give the feedback at its plan halt.
 - `--supersede-run <id>` mints a successor and cannot combine with `--resume`.
 - Generic plans and `--qa-run` use `wdio-author-contract/v2`. Verified QPO clarification metadata may enable `wdio-author-contract/v3`; the persisted capability decides. Existing confirmed v1/v2/v3 runs are never upgraded in place. Input-only halted runs can adopt generic intake. `--legacy-plan` remains compatible but is unnecessary for generic plans.
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**

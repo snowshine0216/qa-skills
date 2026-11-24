@@ -175,6 +175,36 @@ describe('plan feedback revision loop', () => {
     expect(result.stderr).toMatch(/plan-unconfirmed halt/)
   })
 
+  it('refuses --plan-feedback after author ran and leaves the run untouched (#1199)', async () => {
+    const { env, runDir, runId } = await haltAtPlan()
+    const taskPath = join(runDir, 'task.json')
+    const task = await readJson(taskPath)
+    const done = { status: 'completed', started_at: 't', completed_at: 't' }
+    const authored = {
+      ...task,
+      stages: {
+        ...task.stages,
+        plan: done,
+        bind: done,
+        author: done,
+        local_run: done,
+        pr: done,
+        ci_job: done,
+        ci_run: { status: 'failed', started_at: 't', completed_at: 't', error: 'Jenkins result FAILURE' },
+      },
+    }
+    writeFileSync(taskPath, `${JSON.stringify(authored, null, 2)}\n`)
+    const path = writeFeedback(mainRoot, 'feedback.md', FEEDBACK_R1)
+    const result = await resumeWithFeedback({ runId, env, path })
+    expect(result.exitCode).toBe(1)
+    expect(result.stderr).toMatch(/author is completed/)
+    expect(result.stderr).toMatch(/--supersede-run/)
+    expect(existsSync(planFeedbackMarkdownPath(runDir, 1))).toBe(false)
+    expect(existsSync(historyContractPath(runDir, 1))).toBe(false)
+    expect(existsSync(contractPath(runDir))).toBe(true)
+    expect(await readJson(taskPath)).toEqual(authored)
+  })
+
   it('rejects an empty feedback file without archiving', async () => {
     const { env, runDir, runId } = await haltAtPlan()
     const path = writeFeedback(mainRoot, 'empty.md', '  \n')

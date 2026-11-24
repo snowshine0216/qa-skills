@@ -58,6 +58,41 @@ describe('assertPlanFeedbackAllowed', () => {
     )).not.toThrow()
   })
 
+  it('refuses the flag once author has started, pointing to --supersede-run (#1199)', () => {
+    for (const status of ['in_progress', 'halted', 'completed', 'failed']) {
+      const error = throwsUsage(
+        { planFeedback: '/tmp/feedback.md' },
+        {
+          stages: { plan: { status: 'completed' }, bind: { status: 'completed' }, author: { status } },
+          plan_digest: DIGEST,
+        },
+      )
+      expect(error.message).toMatch(/author/)
+      expect(error.message).toMatch(/--supersede-run/)
+    }
+  })
+
+  it('refuses the flag when a stage after author has run', () => {
+    const error = throwsUsage(
+      { planFeedback: '/tmp/feedback.md' },
+      {
+        stages: { plan: { status: 'completed' }, author: { status: 'pending' }, ci_run: { status: 'failed' } },
+        plan_digest: DIGEST,
+      },
+    )
+    expect(error.message).toMatch(/ci_run/)
+  })
+
+  it('still allows the flag after bind completed but before author started', () => {
+    expect(() => assertPlanFeedbackAllowed(
+      { planFeedback: '/tmp/feedback.md' },
+      {
+        stages: { plan: { status: 'completed' }, bind: { status: 'completed' }, author: { status: 'pending' } },
+        plan_digest: DIGEST,
+      },
+    )).not.toThrow()
+  })
+
   it('allows the flag when plan_digest is already set after a prior halt', () => {
     expect(() => assertPlanFeedbackAllowed(
       { planFeedback: '/tmp/feedback.md' },

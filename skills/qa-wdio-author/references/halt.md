@@ -30,6 +30,6 @@ flag and must never appear as a value in halt files, traces, `task.json`, `bind_
 `ci_trigger.json`, or `run.json`. `halt_ci_job.md` may say stored Tester / TestURL /
 Password are **not** compared.
 
-`--approve-plan` or `--plan-feedback` before the plan halt is usage exit **1**, not an operator-ask. Feedback revises; it never satisfies `PLAN_DIGEST`.
+`--approve-plan` or `--plan-feedback` before the plan halt is usage exit **1**, not an operator-ask. Feedback revises; it never satisfies `PLAN_DIGEST`. `--plan-feedback` after `author` (or any later stage) has started is also usage exit **1**: the worktree, PR and CI build already follow the approved contract, so revise through `--supersede-run <id>`.
 
 `local_run` and `ci_run` do not halt (exit 3 on red). CI-red does not finalize.
