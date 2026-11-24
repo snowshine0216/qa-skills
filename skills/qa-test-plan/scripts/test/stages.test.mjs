@@ -40,7 +40,7 @@ describe('SKILL.md Stage trace paragraph', () => {
   const paragraph = stageTraceParagraph(readFileSync(SKILL_MD, 'utf8'))
 
   it('gives the stage command', () => {
-    expect(paragraph).toContain('node lib/run-trace/cli/stage.mjs --run-dir <feature-dir> --stage <name>')
+    expect(paragraph).toContain('node skills/qa-test-plan/scripts/stage.mjs --run-dir <feature-dir> --stage <name>')
     expect(paragraph).toContain('--close --minutes <n>')
   })
 

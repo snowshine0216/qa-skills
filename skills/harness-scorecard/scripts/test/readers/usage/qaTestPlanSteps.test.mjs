@@ -1,12 +1,12 @@
 // readRunCost over a qa-test-plan run (SPEC-plan-stage-trace §4, §6): the plan's trace, written by
-// lib/run-trace/cli/stage.mjs, and a synthetic session transcript split into the plan's steps through
+// skills/qa-test-plan/scripts/stage.mjs, and a synthetic session transcript split into the plan's steps through
 // the real run-cost path (runCost → runCostCore → runSteps), on real temp output and transcript roots.
 // The owner's turn is gate wait with no AI time; a reopened step is a second window.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { main as stage } from '../../../../../../lib/run-trace/cli/stage.mjs'
+import { main as stage } from '../../../../../qa-test-plan/scripts/stage.mjs'
 import { QA_TEST_PLAN_GATE_STAGES } from '../../../../../qa-test-plan/scripts/lib/stages.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 import { readRunCost } from '../../../lib/readers/usage/runCost.mjs'
