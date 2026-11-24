@@ -200,7 +200,12 @@ Work folder: `docs/plans/2026-11-24-formal-coverage-base-model/`. The model move
 `skills/qa-test-plan/references/models/` only if B5 adopts it. Sealed and raw material goes to the main checkout's
 gitignored `output/qa-formal-spike/`.
 
-- [ ] **B0 Seal the held-out escapes.** A subagent finds two or three past escaped defects whose path runs through
+- [x] **B0 Seal the held-out escapes.** *Done 2026-11-24: 3 candidates sealed, SHA-256
+  `abf220e03b871daa3131774d40ab1b5a73cb4f4a7321c886a8feeaa89e63557f` (file not opened by the coordinator). The selector
+  reports that only candidate 1 is high confidence: candidates 2 and 3 meet criterion 2 only narrowly, and candidate 3's
+  pre-escape sources are thin. It also recorded a stronger alternate from candidate 1's feature. Rule fixed before any
+  result: the pass threshold stays at 2 of 3; the alternate is checked against candidate 1's feature module as a bonus
+  and does not count toward the threshold.* A subagent finds two or three past escaped defects whose path runs through
   working-instance state (template edit, execute, pause/resume, undo/redo, save, re-prompt, close, mode switch).
   Each must have a feature ticket with sources that predate the escape. BCIN-152 and BCFR-6858 are excluded. It writes
   them to `output/qa-formal-spike/sealed/escapes.json` and reports only the count and a SHA-256.
