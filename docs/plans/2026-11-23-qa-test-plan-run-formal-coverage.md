@@ -1,7 +1,7 @@
 # Plan: behavior models and property exploration for qa-test-plan / qa-test-run
 
-Status: accepted 2026-11-23 with the recommended D1–D4. Phase 0 done. D5 and D6 accepted 2026-11-24. **Phase 1B done
-(B4 passed 2 of 3); D6 measured (lane stays parked). Waiting on owner decision D7: accept ADR 0058, then Phase 1R.**
+Status: accepted 2026-11-23 with the recommended D1–D4. Phase 0 done. D5 and D6 accepted 2026-11-24. Phase 1B done
+(B4 passed 2 of 3); D6 measured (lane stays parked). **D7 accepted 2026-11-24 (ADR 0058). Next: Phase 1R, starting with R1.**
 Results: [2026-11-23-formal-coverage-phase0/results.md](2026-11-23-formal-coverage-phase0/results.md).
 Scope: `skills/qa-test-plan`, `skills/qa-test-run`, and a small, tested change to `lib/qa-plans`.
 `SPEC.md` and `tasks/` belong to the in-flight defect-verify work, so this plan lives here.
@@ -227,10 +227,10 @@ gitignored `output/qa-formal-spike/`.
   citation of a sealed key, its feature ticket, or its fix). Then, per sealed escape, a blind subagent gets the base
   model plus only that feature's pre-escape sources and writes the feature module.
   *Pass:* the composed model reaches the escape path for at least two escapes (a majority when three are sealed).
-- [x] **B5 Decide.** *Done as far as the rule allows: [ADR 0058](../adr/0058-report-working-instance-base-model.md) is written and **Proposed**. Because B4 shows reachability rather than detection, and the step changes the skill, acceptance is owner decision **D7**.* Pass: a new ADR supersedes 0056, and Phase 1 (T1.1–T1.5) is rebuilt around the base
+- [x] **B5 Decide.** *Done: [ADR 0058](../adr/0058-report-working-instance-base-model.md) written; owner accepted it (D7, 2026-11-24). ADR 0056 is superseded.* Pass: a new ADR supersedes 0056, and Phase 1 (T1.1–T1.5) is rebuilt around the base
   (feature module template, base × feature coverage check, drift check per release). Fail: record why and stop.
 
-### Phase 1R: rebuilt Phase 1 on the base (only after D7 accepts ADR 0058)
+### Phase 1R: rebuilt Phase 1 on the base (D7 accepted 2026-11-24; active)
 
 Each slice is TDD where code is involved and ends verified. T1.x below is superseded by this list.
 

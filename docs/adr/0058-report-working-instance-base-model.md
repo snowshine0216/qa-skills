@@ -2,8 +2,7 @@
 
 ## Status
 
-Proposed, 2026-11-24. Supersedes [ADR 0056](0056-feature-behavior-models-not-adopted.md) once accepted (owner
-decision D7). Evidence: [B4 results](../plans/2026-11-24-formal-coverage-base-model/b4-results.md),
+Accepted, 2026-11-24 (owner decision D7). Supersedes [ADR 0056](0056-feature-behavior-models-not-adopted.md). Evidence: [B4 results](../plans/2026-11-24-formal-coverage-base-model/b4-results.md),
 [base model](../plans/2026-11-24-formal-coverage-base-model/model/README.md).
 
 ## Context
