@@ -53,9 +53,23 @@ const prLines = (pr) => {
   return `<a class="units-pr mono" href="${esc(pr.url)}" target="_blank" rel="noopener noreferrer">${esc(pr.ref)}</a>${days ? `<span class="note units-pr-days">${esc(days)}</span>` : ''}`;
 };
 
+// A delivery defect's PRs (T4): repo#number linked to the PR, then its author class and state.
+const PR_CLASS = Object.freeze({ moss: () => 'MOSS', person: (p) => `person (${p.author})` });
+// T5: a closed MOSS PR also shows its close reason (moss.close-reason), or that it is still asked.
+const closeNote = (p) => (p.closeReason ? ` · close reason: ${p.closeReason}` : '');
+const defectPrLine = (p) => `<span class="units-pr-line">${p.url ? `<a class="units-pr mono" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">${esc(p.ref)}</a>` : `<span class="mono">${esc(p.ref)}</span>`} <span class="note">${esc(`${(PR_CLASS[p.authorClass] ?? (() => p.authorClass))(p)} · ${p.state}${closeNote(p)}`)}</span></span>`;
+const defectPrs = (prs) => (prs?.length ? prs.map(defectPrLine).join('') : '<span class="note units-pr-line">no PR found</span>');
+
+// T6: the method of an attributed defect (customer.by-feature), or "not mapped".
+const methodLine = (u) => (Object.hasOwn(u, 'method') ? `<span class="note units-method">${esc(u.method ? `method: ${u.method}` : 'not mapped')}</span>` : '');
+
 const keyCell = (u) => {
   const lane = laneOf(u);
-  if (lane === 'defect') return jiraLink(u.key);
+  if (lane === 'defect' || lane === 'delivery-feature') return jiraLink(u.key);
+  // A delivery defect (T3): its status, resolution and Regression under the key, then its PRs (T4).
+  if (lane === 'delivery-defect') return `${jiraLink(u.key)}${u.run ? `<span class="note units-run">${esc(u.run)}</span>` : ''}${defectPrs(u.prs)}`;
+  // T6: a customer defect (or one only a causation.json names): its state, then its attribution method.
+  if (lane === 'delivery-customer' || lane === 'delivery-causation') return `${jiraLink(u.key)}${u.run ? `<span class="note units-run">${esc(u.run)}</span>` : ''}${methodLine(u)}`;
   return `<span class="mono">${esc(u.key ?? u.rowId)}</span>${u.run ? `<span class="note units-run">${esc(u.run)}</span>` : ''}${prLines(u.pr)}`;
 };
 
@@ -78,8 +92,10 @@ export const noteForm = (rowId, detail = '') => `<div class="units-note-form" da
     <p class="note" role="status" data-note-status></p>
   </div>`;
 
+// Lanes whose key cell holds long lines (a delivery defect's state and PRs) wrap, so the Why stays in view.
+const WRAPPED = new Set(['delivery-defect', 'delivery-pr', 'delivery-customer', 'delivery-causation']);
 const rowHtml = (u) => `<tr>
-    <th scope="row" class="units-key">${keyCell(u)}</th>
+    <th scope="row" class="units-key${WRAPPED.has(laneOf(u)) ? ' units-key-wrap' : ''}">${keyCell(u)}</th>
     <td class="cell-summary" title="${esc(u.title)}">${esc(u.title)}</td>
     <td class="mono">${esc(u.feature)}</td>
     <td class="mono">${esc(u.date)}</td>
@@ -96,10 +112,12 @@ const FILTERS = Object.freeze([['feature', 'Feature']]);
 const newestFirst = (a, b) => String(b.date ?? '').localeCompare(String(a.date ?? ''))
   || String(a.key ?? '').localeCompare(String(b.key ?? ''), 'en', { numeric: true });
 
+// rows.labels (Feature delivery: Measured, Looped back …) renames the groups and hides the empty ones.
+const groupLabel = (rows, g) => rows.labels?.[g.field] ?? (g.field === 'hits' && rows.display?.hitsLabel ? rows.display.hitsLabel : g.label);
 const group = (rows, tables) => (g) => {
   const list = rows[g.field] ?? [];
-  if (g.hideEmpty && !list.length) return '';
-  const label = g.field === 'hits' && rows.display?.hitsLabel ? rows.display.hitsLabel : g.label;
+  if ((g.hideEmpty || rows.labels) && !list.length) return '';
+  const label = groupLabel(rows, g);
   const table = dataTable({
     id: g.id, labelledBy: `${g.id}-h`, tableClass: 'units-table', columns: COLUMNS, filterColumns: FILTERS, rows: list,
     view: tableView(tables, g.id), rowHtml, empty: 'None.', defaultSort: newestFirst,
@@ -133,7 +151,8 @@ const populationBlock = (p) => (p?.jql ? `<div class="units-population"><p class
 const groupsOf = (rows) => (rows.display ? GROUPS.filter((g) => g.field === 'hits') : GROUPS);
 
 // meta: { title, formula }; rows: the /api/rows body; tables: { filters, sorts, pages }.
-export const unitsDialog = (meta, rows, tables) => `${head(meta)}${byFeatureTable(rows, chosenFeature(tables))}${groupsOf(rows).map(group(rows, tables)).join('')}${rows.display ? `${notListedLine(rows.display)}${populationBlock(rows.display.population)}` : ''}`;
+// A Feature delivery panel (rows.labels) has no By feature table: every unit is a feature.
+export const unitsDialog = (meta, rows, tables) => `${head(meta)}${rows.labels ? '' : byFeatureTable(rows, chosenFeature(tables))}${groupsOf(rows).map(group(rows, tables)).join('')}${rows.display ? `${notListedLine(rows.display)}${populationBlock(rows.display.population)}` : ''}`;
 
 // Loading or failure, in the same frame so the dialog keeps its title and Close button.
 export const unitsStatus = (meta, text) => `${head(meta)}<p class="note units-status" role="status">${esc(text)}</p>`;

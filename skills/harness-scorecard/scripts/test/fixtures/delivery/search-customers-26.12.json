@@ -1,0 +1,247 @@
+{
+ "isLast": true,
+ "issues": [
+  {
+   "id": "1406160",
+   "key": "BCIN-6160",
+   "fields": {
+    "summary": "PDF export crashes on empty dossier",
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "resolution": null,
+    "resolutiondate": null,
+    "created": "2026-10-25T03:00:00.000-0400",
+    "labels": [
+     "ai-escaped"
+    ],
+    "parent": {
+     "id": "1",
+     "key": "BCIN-6000",
+     "fields": {
+      "summary": "parent",
+      "issuetype": {
+       "name": "Feature"
+      }
+     }
+    },
+    "issuelinks": [],
+    "customfield_10040": {
+     "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10020",
+     "value": "Yes",
+     "id": "10020"
+    },
+    "customfield_10355": [
+     {
+      "id": "20001",
+      "value": "ACME"
+     }
+    ],
+    "assignee": {
+     "accountId": "5c6689ca27daf22edc5dc5be",
+     "displayName": "Dev One"
+    },
+    "project": {
+     "key": "BCIN",
+     "name": "Business Intelligence"
+    }
+   }
+  },
+  {
+   "id": "1409001",
+   "key": "BCIN-9001",
+   "fields": {
+    "summary": "Grid export drops totals for a customer",
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "resolution": null,
+    "resolutiondate": null,
+    "created": "2026-11-02T03:00:00.000-0500",
+    "labels": [],
+    "parent": {
+     "id": "2",
+     "key": "BI-961",
+     "fields": {
+      "summary": "26.12 release bucket",
+      "issuetype": {
+       "name": "Feature"
+      }
+     }
+    },
+    "issuelinks": [],
+    "customfield_10040": {
+     "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10020",
+     "value": "Yes",
+     "id": "10020"
+    },
+    "customfield_10355": [
+     {
+      "id": "20002",
+      "value": "Globex"
+     }
+    ],
+    "assignee": {
+     "accountId": "5c6689ca27daf22edc5dc5be",
+     "displayName": "Dev One"
+    },
+    "project": {
+     "key": "BCIN",
+     "name": "Business Intelligence"
+    }
+   }
+  },
+  {
+   "id": "1409002",
+   "key": "BCIN-9002",
+   "fields": {
+    "summary": "Escaped: filter panel resets",
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "resolution": null,
+    "resolutiondate": null,
+    "created": "2026-11-03T03:00:00.000-0500",
+    "labels": [
+     "ai-escaped"
+    ],
+    "issuelinks": [
+     {
+      "id": "30000",
+      "type": {
+       "name": "Relates",
+       "inward": "relates to",
+       "outward": "relates to"
+      },
+      "outwardIssue": {
+       "id": "3",
+       "key": "BCIN-6101",
+       "fields": {
+        "summary": "linked",
+        "issuetype": {
+         "name": "Story"
+        }
+       }
+      }
+     }
+    ],
+    "customfield_10040": {
+     "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10021",
+     "value": "No",
+     "id": "10021"
+    },
+    "customfield_10355": null,
+    "assignee": {
+     "accountId": "5c6689ca27daf22edc5dc5be",
+     "displayName": "Dev One"
+    },
+    "project": {
+     "key": "BCIN",
+     "name": "Business Intelligence"
+    }
+   }
+  },
+  {
+   "id": "1409003",
+   "key": "BCIN-9003",
+   "fields": {
+    "summary": "Customer dashboard export fails after upgrade",
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "resolution": null,
+    "resolutiondate": null,
+    "created": "2026-11-04T03:00:00.000-0500",
+    "labels": [],
+    "issuelinks": [],
+    "customfield_10040": {
+     "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10020",
+     "value": "Yes",
+     "id": "10020"
+    },
+    "customfield_10355": [
+     {
+      "id": "20002",
+      "value": "Globex"
+     }
+    ],
+    "assignee": {
+     "accountId": "5c6689ca27daf22edc5dc5be",
+     "displayName": "Dev One"
+    },
+    "project": {
+     "key": "BCIN",
+     "name": "Business Intelligence"
+    }
+   }
+  },
+  {
+   "id": "1409004",
+   "key": "BCIN-9004",
+   "fields": {
+    "summary": "Customer sees wrong prompt default",
+    "status": {
+     "name": "In Progress",
+     "statusCategory": {
+      "key": "indeterminate"
+     }
+    },
+    "resolution": null,
+    "resolutiondate": null,
+    "created": "2026-11-05T03:00:00.000-0500",
+    "labels": [],
+    "issuelinks": [
+     {
+      "id": "30000",
+      "type": {
+       "name": "Relates",
+       "inward": "relates to",
+       "outward": "relates to"
+      },
+      "outwardIssue": {
+       "id": "3",
+       "key": "BCIN-6001",
+       "fields": {
+        "summary": "linked",
+        "issuetype": {
+         "name": "Story"
+        }
+       }
+      }
+     }
+    ],
+    "customfield_10040": {
+     "self": "https://example.atlassian.net/rest/api/3/customFieldOption/10020",
+     "value": "Yes",
+     "id": "10020"
+    },
+    "customfield_10355": [
+     {
+      "id": "20002",
+      "value": "Globex"
+     }
+    ],
+    "assignee": {
+     "accountId": "5c6689ca27daf22edc5dc5be",
+     "displayName": "Dev One"
+    },
+    "project": {
+     "key": "BCIN",
+     "name": "Business Intelligence"
+    }
+   }
+  }
+ ]
+}

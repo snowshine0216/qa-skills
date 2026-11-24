@@ -10,7 +10,7 @@
 // never adds 0. Generic over FUNCTIONS: a run of a skill no function owns is listed, never dropped.
 import { catalogEntry } from './catalog.mjs'
 import { RECEIPTS_SINCE } from './costSkills.mjs'
-import { FUNCTIONS, runSkillsOf } from './functions.mjs'
+import { FUNCTIONS, isReleaseScoped, runSkillsOf } from './functions.mjs'
 import { partialReasons, requiredError } from './result.mjs'
 import { hasSessionUsd, isPricedSession } from './sessionSpend.mjs'
 import { runCostBySession, runRowsOf, splitSession } from './sessionSplit.mjs'
@@ -100,7 +100,8 @@ export const totalMetricFor = (metric, fn, functions = FUNCTIONS) => (rows, ctx)
   }
 }
 
-export const TOTAL_METRICS = Object.freeze(Object.fromEntries(FUNCTIONS.flatMap((fn) =>
+// A function with no skill keys (Feature delivery) has no sessions, so no totals.
+export const TOTAL_METRICS = Object.freeze(Object.fromEntries(FUNCTIONS.filter((fn) => !isReleaseScoped(fn)).flatMap((fn) =>
   Object.keys(MEASURES).map((metric) => [`${metric}:${fn.id}`, totalMetricFor(metric, fn)]))))
 
 export const TOTAL_IDS = Object.freeze(Object.keys(TOTAL_METRICS))

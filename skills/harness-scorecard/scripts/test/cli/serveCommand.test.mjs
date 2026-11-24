@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
-import { serveOptions, serveOutput } from '../../lib/cli/serveCommand.mjs'
+import { deliverySyncArgs, serveOptions, serveOutput } from '../../lib/cli/serveCommand.mjs'
 
 const SKILL_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 
@@ -20,6 +20,12 @@ describe('serveOptions', () => {
   })
   it('a bad port is a usage error that names --public', () => {
     expect(serveOptions(['--port', 'abc'])).toMatchObject({ ok: false, message: 'serve [--port 0-65535] [--root <qa-runs>] [--public]' })
+  })
+})
+
+describe('deliverySyncArgs', () => {
+  it('Sync now collects the delivery source for that one release, frozen or not', () => {
+    expect(deliverySyncArgs('27.1')).toEqual(['--sources', 'delivery', '--release', '27.1', '--refresh'])
   })
 })
 

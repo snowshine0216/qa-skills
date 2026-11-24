@@ -1,0 +1,26 @@
+{
+  "self": "https://example.atlassian.net/rest/api/3/issue/BCIN-6000/changelog?maxResults=2&startAt=2",
+  "maxResults": 2,
+  "startAt": 2,
+  "total": 4,
+  "isLast": true,
+  "values": [
+    {
+      "id": "9000003",
+      "author": { "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40", "displayName": "QA One" },
+      "created": "2026-10-05T09:30:00.000+0800",
+      "items": [
+        { "field": "status", "fieldtype": "jira", "fieldId": "status", "from": "10200", "fromString": "Ready For Validation", "to": "10201", "toString": "Validation In Progress" },
+        { "field": "labels", "fieldtype": "jira", "fieldId": "labels", "from": null, "fromString": "", "to": null, "toString": "qa-started" }
+      ]
+    },
+    {
+      "id": "9000004",
+      "author": { "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40", "displayName": "QA One" },
+      "created": "2026-10-20T18:00:00.000+0800",
+      "items": [
+        { "field": "status", "fieldtype": "jira", "fieldId": "status", "from": "10201", "fromString": "Validation In Progress", "to": "10202", "toString": "VALIDATED" }
+      ]
+    }
+  ]
+}

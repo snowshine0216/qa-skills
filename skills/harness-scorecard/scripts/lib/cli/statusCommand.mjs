@@ -10,6 +10,8 @@ import { validateFilter } from '../metrics/filters.mjs'
 import { isIsoDate } from '../ledger/schema.mjs'
 import { traceOf } from '../metrics/trace.mjs'
 import { readCodebook } from './codebookFile.mjs'
+import { readSampleLines } from '../ledger/deliverySamplesFile.mjs'
+import { sampleRows } from '../delivery/sampleRows.mjs'
 
 const OPTIONS = {
   from: { type: 'string' }, to: { type: 'string' }, project: { type: 'string' }, view: { type: 'string' },
@@ -19,12 +21,15 @@ const OPTIONS = {
 
 const todayInShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
 
+// The ledger's latest rows plus the delivery-sample rows of delivery-samples.jsonl (derived on read,
+// SPEC-feature-delivery §5.3), all with the corrections applied.
 export const loadLedger = (paths) => {
   if (!existsSync(paths.store)) return { rows: [], receipts: [], correctionsInvalid: readCorrections(paths.corrections).invalidLines }
   const store = openStore(paths.store)
   try {
     const { corrections, invalidLines } = readCorrections(paths.corrections)
-    return { rows: applyCorrections(store.latestRows(), corrections), receipts: store.receipts(), correctionsInvalid: invalidLines }
+    const rows = [...store.latestRows(), ...sampleRows(readSampleLines(paths.dir))]
+    return { rows: applyCorrections(rows, corrections), receipts: store.receipts(), correctionsInvalid: invalidLines }
   } finally {
     store.close()
   }

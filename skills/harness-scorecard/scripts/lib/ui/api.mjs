@@ -8,6 +8,7 @@ import { latestReceipts } from '../metrics/sources.mjs'
 import { labelConflicts } from '../metrics/escape.mjs'
 import { stuckUnits } from '../metrics/stuck.mjs'
 import { FUNCTION_ROUTES } from './functionsApi.mjs'
+import { DELIVERY_ROUTES, releaseParamError, rowsOptions } from './deliveryApi.mjs'
 import { tcSummary, unitNames, unitSummary } from './tcRows.mjs'
 import { shapeGroups } from './unitsDisplay.mjs'
 import { ESCAPE_JQL_NOTE, escapeJql, testedFeatures } from './escapeJql.mjs'
@@ -38,7 +39,7 @@ const breakdownRoute = ({ ledger, options, params }) => {
 const rowsRoute = ({ ledger, options, params }) => {
   const metric = params.get('metric')
   if (!knownMetric(metric)) return reply(400, { error: 'UNKNOWN_METRIC', metric })
-  const result = computeOne(metric, ledger.rows, { ...options, includeUnits: true })
+  const result = computeOne(metric, ledger.rows, { ...rowsOptions(metric, options, ledger), includeUnits: true })
   const units = result.units ?? []
   const names = unitNames(ledger.rows)
   const summary = (u) => unitSummary(u, names)
@@ -61,7 +62,7 @@ const tcsRoute = ({ ledger, options }) => {
 // labelConflicts: defects carrying an AI claim label and ai-missed (SPEC-stage-3 §1).
 // stuckUnits: pending New feature test units no card, date or event settles (SPEC-no-silent-pending §3).
 const stuckOf = ({ ledger, options }) => {
-  const queue = reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook })
+  const queue = reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook, tracked: options.trackedReleases })
   return stuckUnits(ledger.rows, { receipts: options.receipts, asOf: options.asOf, codebook: options.codebook, queueRowIds: new Set(queue.map((i) => i.rowId)) })
 }
 const coverageRoute = (input) => {
@@ -71,9 +72,9 @@ const coverageRoute = (input) => {
   return reply(200, { sources, freshness: { asOf: finished }, correctionsInvalidLines: ledger.correctionsInvalid ?? [], labelConflicts: labelConflicts(ledger.rows), stuckUnits: stuckOf(input) })
 }
 
-const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook }) })
+const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook, tracked: options.trackedReleases }) })
 
-const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES }
+const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES, ...DELIVERY_ROUTES }
 
 export const apiResponse = (pathname, params, ledger, asOf) => {
   const route = ROUTES[pathname]
@@ -81,5 +82,10 @@ export const apiResponse = (pathname, params, ledger, asOf) => {
   const filter = filterFrom(params)
   const check = validateFilter(filter)
   if (!check.ok) return reply(400, { error: 'INVALID_FILTER', errors: check.errors })
-  return route({ ledger, params, options: { receipts: ledger.receipts, filter, asOf, codebook: ledger.codebook ?? null } })
+  const badRelease = releaseParamError(params)
+  if (badRelease) return reply(400, badRelease)
+  const release = params.get('release') ?? undefined
+  // L2: the tracked releases (null when the ledger does not say) decide the default release and the delivery cards.
+  const trackedReleases = ledger.deliveryReleases ?? null
+  return route({ ledger, params, options: { receipts: ledger.receipts, filter, asOf, codebook: ledger.codebook ?? null, release, trackedReleases } })
 }

@@ -47,11 +47,14 @@ const appendAll = (statements, rows, writtenAt) =>
     return { ...acc, [status]: acc[status] + 1 }
   }, { written: 0, unchanged: 0, rejected: [] })
 
-// Rows of one source family (source.kind prefix) that a complete read no longer emitted get a
-// `retired` revision; latestRows hides them. A row that comes back gets a normal revision again.
+// Rows of one source family that a complete read no longer emitted get a `retired` revision;
+// latestRows hides them. A row that comes back gets a normal revision again. A family is a
+// source.kind prefix, or { exact: kind } when a prefix would reach further (release 26.12 vs 26.12.1).
+const inFamily = (kind, family) => (typeof family === 'string' ? kind.startsWith(family) : kind === family?.exact)
+
 const retireMissing = (statements, emitted, prefixes, writtenAt) =>
   statements.latestAll.all().map(parseRow)
-    .filter((r) => !r.retired && prefixes.some((p) => r.source.kind.startsWith(p)) && !emitted.has(r.id))
+    .filter((r) => !r.retired && prefixes.some((p) => inFamily(r.source.kind, p)) && !emitted.has(r.id))
     .map(({ revision, ...r }) => appendOne(statements, { ...r, retired: true, source: { ...r.source, readAt: writtenAt } }, writtenAt))
     .filter((status) => status === 'written').length
 

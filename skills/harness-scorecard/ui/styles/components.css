@@ -158,6 +158,9 @@ td.source { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-s
 .queue-reason { display: grid; gap: 4px; font-size: 12px; color: var(--mute); }
 .queue-reason textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; resize: vertical; }
 .queue-answers { display: flex; flex-wrap: wrap; gap: 8px; }
+/* MOSS close card (T5): the defect line and the last reviewer comment wrap; nothing scrolls sideways. */
+.queue-defect { margin: 0; overflow-wrap: anywhere; }
+.queue-comment { margin: 0; padding: 4px 10px; border-left: 3px solid var(--line); font-size: 12px; overflow-wrap: anywhere; }
 .queue + .queue-group, .queue-group + .queue-group { margin-top: 12px; }
 .queue-group { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .queue-group > summary { cursor: pointer; font-weight: 600; padding: 2px 0; }

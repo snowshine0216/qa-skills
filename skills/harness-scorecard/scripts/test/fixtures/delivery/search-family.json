@@ -1,0 +1,9 @@
+{
+  "isLast": true,
+  "issues": [
+    { "id": "1361100", "key": "BCIN-6100", "fields": { "issuetype": { "name": "Story" }, "parent": { "id": "1360001", "key": "BCIN-6000" } } },
+    { "id": "1361101", "key": "BCIN-6101", "fields": { "issuetype": { "name": "Story" }, "parent": { "id": "1360001", "key": "BCIN-6000" } } },
+    { "id": "1361150", "key": "BCIN-6150", "fields": { "issuetype": { "name": "Defect" }, "parent": { "id": "1361100", "key": "BCIN-6100" } } },
+    { "id": "1361151", "key": "BCIN-6151", "fields": { "issuetype": { "name": "Sub-task" }, "parent": { "id": "1361150", "key": "BCIN-6150" } } }
+  ]
+}

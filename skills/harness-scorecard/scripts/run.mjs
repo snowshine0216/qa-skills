@@ -10,6 +10,7 @@ import { collectCommand } from './lib/collector/collect.mjs'
 import { serveCommand } from './lib/cli/serveCommand.mjs'
 import { scheduleCommand } from './lib/cli/scheduleCommand.mjs'
 import { escapeCodesCommand } from './lib/cli/escapeCodesCommand.mjs'
+import { deliveryReleaseCommand } from './lib/cli/deliveryReleaseCommand.mjs'
 
 const API_VERSION = 'harness-scorecard/v1'
 
@@ -30,6 +31,7 @@ const COMMANDS = {
   serve: async (args) => serveCommand(resolveDataPaths(), args),
   schedule: async (args) => scheduleCommand(resolveDataPaths(), args),
   'escape-codes': async (args) => escapeCodesCommand(resolveDataPaths(), args),
+  'delivery-release': async (args) => deliveryReleaseCommand(resolveDataPaths(), args),
 }
 
 export const main = async (argv) => {

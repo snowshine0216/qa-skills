@@ -3,6 +3,7 @@ import { esc, pct } from '../format.js';
 import { costBlock, functionModels } from './fnCost.js';
 import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
+import { deliveryCard, deliveryPanel } from './deliveryTab.js';
 import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
@@ -67,6 +68,7 @@ const ownCost = (fn) => Boolean(fn.formal);
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
 // tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
 export const functionPanel = (fn, extras = {}, tables = {}) => {
+  if (fn.id === 'feature-delivery') return deliveryPanel(fn, extras, tables); // SPEC-feature-delivery §6
   const byId = new Map(fn.metrics.map((r) => [r.metricId, r]))
   return `
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
@@ -101,7 +103,8 @@ const card = (fn) => `<article class="fn-card">
     <p class="fn-models">${functionModels(fn).map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join('') || '<span class="note">no model recorded</span>'}</p>
   </article>`;
 
-export const overviewCards = (functions) => `<div class="fn-grid">${functions.map((fn) => (fn.formal ? formalCard(fn) : card(fn))).join('')}</div>`;
+// Formal verification has its own card; a release-scoped function (Feature delivery) has no totals, so its own card without spend.
+export const overviewCards = (functions) => `<div class="fn-grid">${functions.map((fn) => (fn.formal ? formalCard(fn) : fn.totals ? card(fn) : deliveryCard(fn))).join('')}</div>`;
 
 export const renderTabs = (active) => TABS.map((t) =>
   `<a role="tab" href="#${t.id}" id="tab-${t.id}" aria-selected="${t.id === active}" aria-controls="fn-panel" class="tab">${esc(t.name)}</a>`).join('');

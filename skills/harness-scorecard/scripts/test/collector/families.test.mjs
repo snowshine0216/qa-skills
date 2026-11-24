@@ -50,8 +50,30 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(sourceOfKind('formal-pbt-run')).toBe('formal')
     expect(retireFamilies([r('formal-tlc', 'ok'), r('formal-plans', 'error'), r('formal-pbt', 'partial'), r('formal-base', 'unavailable')])).toEqual(['formal-pbt-', 'formal-tlc-'])
   })
+
+  it('T6: delivery-causation rows belong to their own receipt in the delivery source, never to a release', () => {
+    expect(receiptOfKind('delivery-causation')).toBe('delivery-causation')
+    expect(sourceOfKind('delivery-causation')).toBe('delivery')
+    expect(retireFamilies([r('delivery-causation', 'partial'), r('delivery@26.12', 'error')])).toEqual(['delivery-causation'])
+    expect(retireFamilies([r('delivery-causation', 'error')])).toEqual([])
+  })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
+  })
+})
+
+describe('delivery families are per release (plan D2)', () => {
+  it('a delivery row kind belongs to its release receipt and to the delivery source; never to jira', () => {
+    expect(['delivery-jira@26.12', 'delivery-github@27.1'].map(receiptOfKind)).toEqual(['delivery@26.12', 'delivery@27.1'])
+    expect(sourceOfKind('delivery-jira@26.12')).toBe('delivery')
+    expect(receiptOfKind('delivery-other@26.12')).toBe(null)
+  })
+
+  it('a completed release receipt retires exactly that release\'s Jira and GitHub kinds (T4); error or absent releases retire nothing', () => {
+    const receipts = [r('delivery@26.12', 'partial'), r('delivery@27.1', 'error'), r('jira', 'ok')]
+    expect(retireFamilies(receipts)).toEqual(['jira-', { exact: 'delivery-jira@26.12' }, { exact: 'delivery-github@26.12' }])
+    expect(retireFamilies([r('delivery@27.1', 'ok')])).toEqual([{ exact: 'delivery-jira@27.1' }, { exact: 'delivery-github@27.1' }])
+    expect(retireFamilies([r('delivery', 'error')])).toEqual([])
   })
 })
 

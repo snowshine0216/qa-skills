@@ -18,6 +18,9 @@ const LANE_FEATURES = Object.freeze({
   escape: (f) => [match(KEY_PREFIX, f.feature)],
   defect: (f) => f.featureKeys ?? [],
   verify: (f) => f.featureKeys ?? [],
+  // Feature delivery (SPEC-feature-delivery §4): a feature row is its own feature; a defect row its feature.
+  'delivery-feature': (f) => [f.key],
+  'delivery-defect': (f) => [f.featureKey],
   // Settle records the features of the rows a session paid for (collector/settle/usage.mjs).
   'session-usage': (f) => f.attribution?.features ?? [],
   // Formal records (SPEC-scorecard-formal-tab §1): the plan folder's key, else a PBT run's feature key.
@@ -42,8 +45,13 @@ const AREVIEW_FACT_DIMS = Object.freeze({ layer: 'decidedBy', rule: 'rule' })
 const areviewFact = (row, dim) =>
   (row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN ? row.facts?.[AREVIEW_FACT_DIMS[dim]] ?? '—' : '—')
 
+// Feature delivery dimensions (SPEC-feature-delivery §5): kind and AI tested; '—' on every other row.
+const DELIVERY_DIMS = Object.freeze({ kind: (f) => f.kind ?? '—', 'ai-tested': (f) => (f.aiTested ? 'yes' : 'no') })
+const deliveryDim = (row, dim) => (row.lane === 'delivery-feature' ? DELIVERY_DIMS[dim](row.facts ?? {}) : '—')
+
 export const dimValues = (row, dim) => {
   if (dim === 'week') return [weekStart(row.date)]
+  if (Object.hasOwn(DELIVERY_DIMS, dim)) return [deliveryDim(row, dim)]
   // A fix row's origin (SPEC-verify-areview-cost §4.3): direct or areview; '—' on every other row.
   if (dim === 'origin') return [row.lane === 'fix' ? originOf(row) ?? '—' : '—']
   if (Object.hasOwn(AREVIEW_FACT_DIMS, dim)) return [areviewFact(row, dim)]

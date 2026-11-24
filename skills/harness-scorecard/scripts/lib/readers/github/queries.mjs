@@ -24,6 +24,12 @@ export const listArgs = ({ repo, author, cutoff, since }) =>
 
 export const viewArgs = ({ repo, number }) => ['pr', 'view', String(number), '-R', repo, '--json', PR_FIELDS]
 
+// A PR's comments (Feature delivery: the close comment of a closed MOSS PR). Core API, not search.
+export const commentsArgs = ({ repo, number }) => ['pr', 'view', String(number), '-R', repo, '--json', 'comments']
+
+// A PR's title (Feature delivery T6: the Jira keys of a validated introducing PR). Core API, not search.
+export const titleArgs = ({ repo, number }) => ['pr', 'view', String(number), '-R', repo, '--json', 'title,number,url']
+
 // Any author: the GitHub revert button opens the revert under whoever pressed it.
 export const revertArgs = ({ repo, cutoff }) =>
   ['pr', 'list', '-R', repo, '--state', 'all', '--limit', REVERT_LIMIT,

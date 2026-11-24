@@ -8,6 +8,7 @@ export const TABS = Object.freeze([
   { id: 'rtt-verify', name: 'RTT verify' },
   { id: 'new-feature-test', name: 'New feature test' },
   { id: 'formal-verification', name: 'Formal verification' },
+  { id: 'feature-delivery', name: 'Feature delivery' },
 ]);
 
 export const INTRO = Object.freeze({
@@ -15,6 +16,7 @@ export const INTRO = Object.freeze({
   'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
   'rtt-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
+  'feature-delivery': 'Delivery of every feature in a release (dev, QA and fixes), not only the ones the AI tested: how long it took, stage by stage, and how often it came back from validation.',
   'formal-verification': 'Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.',
 });
 
@@ -86,6 +88,20 @@ export const LABELS = Object.freeze({
   'author.contract-coverage': 'Approved contract TCs automated in the merged PR',
   'escape.rate': 'Customer escapes',
   'escape.recall': 'Defects the AI found before people did',
+  'delivery.lead-time': 'Lead time',
+  'delivery.stage-time.dev': 'Dev',
+  'delivery.stage-time.wait': 'Waiting for QA',
+  'delivery.stage-time.validation': 'Validation',
+  'delivery.loop-backs': 'Loop-backs',
+  'rework.count': 'Rework',
+  'regression.during-test': 'R1: regressions found in test',
+  'rework.time': 'Rework time',
+  'rework.by-fixer': 'Who fixed the rework',
+  'moss.wasted': 'Wasted MOSS PRs',
+  'moss.close-reason': 'Why MOSS PRs were closed',
+  'regression.after-delivery': 'R2: regressions after delivery',
+  'customer.by-feature': 'Customer defects by feature',
+  'attribution.checked': 'Attributions checked',
   'formal.tla.plans': 'Plans with a behavior model',
   'formal.tla.arrow-coverage': 'Model arrows covered by a case',
   'formal.tla.results-placed': 'Model results placed in the plan',

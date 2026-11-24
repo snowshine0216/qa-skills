@@ -43,6 +43,16 @@
 .units-table .units-why .stage-tag, .units-table .units-why .chip { margin-left: var(--s1); }
 .units-table .units-why .note[title], .units-table .units-why .stage-tag[title] { cursor: help; }
 
+/* Feature delivery defects (T4): the key cell's state line and PR lines wrap, and the title gives up
+   width, so the Why wraps inside the dialog instead of clipping at its right edge (1440 px). At 390 px
+   the table keeps its min-width and scrolls inside its frame. */
+.units-table .cell-summary { min-width: 8rem; max-width: 12rem; }
+.units-table .units-key-wrap { white-space: normal; min-width: 10rem; max-width: 14rem; }
+.units-table .units-key-wrap .units-run { white-space: normal; }
+.units-table .units-pr-line { display: block; font-size: 11px; overflow-wrap: anywhere; }
+.units-table .units-pr-line .units-pr { display: inline; white-space: normal; }
+.units-table .units-key-wrap ~ .units-why { min-width: 14rem; max-width: none; }
+
 .ghost-button.small { padding: 2px var(--s2); font-size: 11px; min-height: 0; }
 
 .units-status { margin-top: var(--s4); }

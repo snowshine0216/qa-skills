@@ -29,11 +29,12 @@ const reasonOf = (body) => (typeof body.reason === 'string' ? cleanFreeText(body
 const notOffered = (items, answer) =>
   (items.every((i) => i.kind === MATCH_KIND) && isBadTypedKey(answer) ? 'INVALID_JIRA_KEY' : 'ANSWER_NOT_OFFERED')
 
+// tracked: the tracked Feature delivery releases or null (L2: a removed release's card cannot be answered).
 // → { ok: true, corrections, items } (items: the live queue items answered) | { ok: false, status, error }.
-export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraWrites = [], codebook = null }) => {
+export const answerToCorrections = ({ rows, body, now, newId, asOf = null, jiraWrites = [], codebook = null, tracked = null }) => {
   const ids = requestedIds(body)
   if (!ids) return fail(400, 'ITEMS_REQUIRED')
-  const queue = new Map(reviewQueue(rows, { asOf, jiraWrites, codebook }).map((i) => [i.id, i]))
+  const queue = new Map(reviewQueue(rows, { asOf, jiraWrites, codebook, tracked }).map((i) => [i.id, i]))
   const items = ids.map((id) => queue.get(id))
   if (items.some((i) => !i)) return fail(404, 'QUEUE_ITEM_NOT_FOUND')
   const changes = items.map((item) => correctionsForAnswer(item, body.answer))

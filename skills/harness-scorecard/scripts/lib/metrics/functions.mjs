@@ -56,7 +56,20 @@ export const FUNCTIONS = Object.freeze([
     turnaround: [],
     costStepSkills: ['qa-test-plan'],
   },
+  // SPEC-feature-delivery §6: grades the delivery, not an AI skill, so it has no skill keys and no
+  // cost, time, model or session panels. Its results are per release (the tab's release picker).
+  {
+    id: 'feature-delivery', name: 'Feature delivery', skills: [], releaseScoped: true,
+    metrics: ['delivery.lead-time', 'delivery.stage-time.dev', 'delivery.stage-time.wait', 'delivery.stage-time.validation', 'delivery.loop-backs', 'rework.count', 'rework.time', 'rework.by-fixer', 'moss.wasted', 'moss.close-reason', 'regression.during-test', 'regression.after-delivery', 'customer.by-feature', 'attribution.checked'],
+    workflow: null,
+    turnaround: [],
+  },
 ].map(Object.freeze))
+
+// A release-scoped function (Feature delivery, SPEC-feature-delivery §6) has no cost, time, model or session
+// panels and no function totals; its results are per release. Formal verification has no skill keys either,
+// but it is not release-scoped: it keeps the normal block (SPEC-scorecard-formal-tab §3).
+export const isReleaseScoped = (fn) => fn.releaseScoped === true
 
 // The stamp skill names (facts.runs[].skill) of a function's skill keys.
 export const runSkillsOf = (fn) => new Set(COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => s.runSkill))

@@ -123,7 +123,33 @@ const turnaroundEntries = () => [
   entry('duration.per-run:areview', 'Wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: LANE_DIMS }),
 ]
 
-export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries(), ...FORMAL])
+// Feature delivery (SPEC-feature-delivery §5): one release per result. Its receipt is per release
+// (delivery@<release>), so no fixed source id is required here: metrics/delivery reads that receipt.
+const DELIVERY_DIMS = ['project', 'kind', 'ai-tested']
+const delivery = (id, title, kind, better) => entry(id, title, kind, better, [], [], { dims: DELIVERY_DIMS })
+const deliveryEntries = () => [
+  delivery('delivery.lead-time', 'Feature lead time: first In Progress → first Done or Validated (days)', 'duration', 'lower'),
+  delivery('delivery.stage-time.dev', 'Dev: In Progress → Ready For Validation (days)', 'duration', 'lower'),
+  delivery('delivery.stage-time.wait', 'Waiting for QA: Ready For Validation → Validation In Progress (days)', 'duration', 'lower'),
+  delivery('delivery.stage-time.validation', 'Validation: Validation In Progress → Done or Validated (days)', 'duration', 'lower'),
+  delivery('delivery.loop-backs', 'Moves from validation back to In Progress or To Do', 'count', null),
+  // T3: units are delivery-defect rows of the release's (filtered) features.
+  delivery('rework.count', 'Rework: family defects resolved Done, per feature and in total', 'count', null),
+  delivery('regression.during-test', 'R1: Regression = Yes among family defects created before delivery', 'rate', 'lower'),
+  // T4: the defects' PRs (delivery-pr rows, gh search by key across githubOwners).
+  delivery('rework.time', 'Rework time: defect created → latest merged fix PR (days)', 'duration', 'lower'),
+  delivery('rework.by-fixer', 'Who fixed the rework: MOSS, by hand, both or no PR found', 'count', null),
+  delivery('moss.wasted', 'MOSS PRs whose defect was not resolved Done', 'rate', 'lower'),
+  // T5: closed MOSS PRs by close reason (§5.2); the ones no rule settles are asked in Needs your input.
+  delivery('moss.close-reason', 'Why MOSS PRs were closed: wrong fix, incomplete, replaced, defect not valid, other', 'count', null),
+  // T6: attribution methods causation and jira (§5.3); every attributed unit carries its method.
+  delivery('regression.after-delivery', 'R2: delivered features with an attributed regression created after delivery', 'rate', 'lower'),
+  delivery('customer.by-feature', 'Customer defects mapped to a feature (with the method), plus not mapped with the reason', 'count', null),
+  // T7: the owner checks a sample of the attributions (5 features, all their attributions), per method.
+  delivery('attribution.checked', 'Sampled attributions the owner marked right, per method', 'rate', 'higher'),
+]
+
+export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries(), ...FORMAL, ...deliveryEntries()])
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 

@@ -1,6 +1,9 @@
 // Source families: which receipt owns a row's source kind, and which families a run may retire.
 // Pure. A family retires rows only when its read completed (receipt ok or partial); an error or an
-// unavailable source keeps every row it wrote before.
+// unavailable source keeps every row it wrote before. Delivery families are per release (plan D2):
+// receipt `delivery@<r>` owns exactly the kinds of release <r> (lib/delivery/sourceIds.mjs).
+import { DELIVERY_SOURCE, deliveryReceiptId, releaseOfKind, releaseOfReceipt, retiredKinds } from '../delivery/sourceIds.mjs'
+
 const COMPLETE = ['ok', 'partial']
 const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix']
 
@@ -17,6 +20,8 @@ const FAMILY = {
   'formal-plans': 'formal-plan-',
   'formal-pbt': 'formal-pbt-',
   'formal-base': 'formal-base-',
+  // T6: the causation rows of customer-defect-analysis (one receipt, not per release; never a delivery-<origin>@ kind).
+  'delivery-causation': 'delivery-causation',
 }
 
 const KIND_TO_RECEIPT = [
@@ -36,24 +41,37 @@ const KIND_TO_RECEIPT = [
   [/^formal-plan-/, 'formal-plans'],
   [/^formal-pbt-/, 'formal-pbt'],
   [/^formal-base-/, 'formal-base'],
+  [/^delivery-causation$/, 'delivery-causation'],
 ]
 
-export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null
+export const receiptOfKind = (kind) => {
+  const release = releaseOfKind(kind)
+  if (release) return deliveryReceiptId(release)
+  return KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null
+}
 
 // collect source (`--sources`) → the receipts its reader writes. The retired Grok source has none: its
 // stored rows are never retired, only hidden where the ledger is read (ledger/origin.mjs isGrokRow).
+// `delivery` also has one receipt per release read, not listed here (delivery/plan.mjs names them); its fixed
+// receipt is the causation read's (T6).
 export const RECEIPT_IDS = Object.freeze({
   fixjobs: ['qa-wdio-fix-jobs'],
   skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author'], jira: ['jira'], github: ['github'], usage: ['usage'],
   areview: AREVIEW_RECEIPTS,
   formal: ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base'],
+  delivery: ['delivery-causation'],
 })
 
 // The collect source that writes a row of this source kind, or null.
 export const sourceOfKind = (kind) => {
   const receipt = receiptOfKind(kind)
+  if (releaseOfReceipt(receipt)) return DELIVERY_SOURCE
   return Object.keys(RECEIPT_IDS).find((source) => RECEIPT_IDS[source].includes(receipt)) ?? null
 }
+
+// Exact kinds, never prefixes: `delivery-jira@26.12` is a prefix of `delivery-jira@26.12.1`.
+const deliveryFamilies = (complete) =>
+  [...complete].map(releaseOfReceipt).filter(Boolean).sort().flatMap(retiredKinds).map((exact) => ({ exact }))
 
 const completeIds = (receipts) => new Set(receipts.filter((r) => COMPLETE.includes(r.status)).map((r) => r.sourceId))
 
@@ -61,5 +79,5 @@ export const retireFamilies = (receipts) => {
   const complete = completeIds(receipts)
   const areview = AREVIEW_RECEIPTS.every((id) => complete.has(id)) ? ['areview-'] : []
   const others = Object.entries(FAMILY).filter(([id]) => complete.has(id)).map(([, prefix]) => prefix)
-  return [...areview, ...others].sort()
+  return [...[...areview, ...others].sort(), ...deliveryFamilies(complete)]
 }

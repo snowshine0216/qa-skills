@@ -24,8 +24,8 @@ const functions = get('/api/functions').functions
 const fn = (id) => functions.find((f) => f.id === id)
 
 describe('tabs', () => {
-  it('six tabs, one selected; an unknown hash opens Overview', () => {
-    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(6)
+  it('seven tabs (Formal verification, then Feature delivery last), one selected; an unknown hash opens Overview', () => {
+    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(7)
     expect(renderTabs('rtt-verify')).toContain('id="tab-rtt-verify" aria-selected="true"')
     expect(tabFromHash('#nope')).toBe('overview')
     expect(tabFromHash('#new-feature-test')).toBe('new-feature-test')
@@ -85,9 +85,9 @@ describe('function panels', () => {
     expect(functionPanel({ ...fn('new-feature-test'), costSteps: undefined })).not.toContain('Cost by step')
   })
 
-  it('Overview: one card per function with spend, active time and a turnaround', () => {
+  it('Overview: one card per function with spend, active time and a turnaround (Feature delivery: none, it has no skills)', () => {
     const html = overviewCards(functions)
-    expect(html.match(/class="fn-card"/g)).toHaveLength(5)
+    expect(html.match(/class="fn-card"/g)).toHaveLength(6)
     expect(html).toContain('href="#rtt-verify"')
   })
 })

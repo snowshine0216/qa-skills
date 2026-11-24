@@ -432,6 +432,102 @@ Bombadil traces are never read. A PBT summary's `onsets` is a count (no position
 | `formal.cost.model-share` | What share of a plan run's USD goes to the model steps? | qa-test-plan run split by a stage trace (`run-cost`, `stepsFrom: trace`) | traced plan runs | Σ USD of `model-author`, `model-run`, `coverage` ÷ Σ run USD (a share of sums: shown with both sums, no interval) | a model step or the run total has no USD | usage |
 | `formal.base.backlog-open` | How much does the base still owe? *(count, per surface)* | backlog row | — | status `open`; `bySurface` splits the count | — | formal-base |
 
+### Feature delivery ([SPEC-feature-delivery.md](SPEC-feature-delivery.md) §5, T2 to T6 of 2026-11-24)
+
+**Scope.** Function `feature-delivery` (no skill keys, so no cost, time or model). Every result
+covers **one release**: the `delivery-feature` rows whose `facts.release` is the chosen release
+(the tab's picker; default the newest tracked release by version order; a removed release is never the
+default, and its rows ask no Needs your input card). The page's time span does
+not apply. The state comes from that release's receipt `delivery@<release>`: no receipt and no rows =
+`error` `SOURCE_NOT_COLLECTED:delivery@<release>`; a `partial` receipt = `partial`. Breakdowns and
+filters: `project`, `kind` (`feature` / `er-story`) and `ai-tested` (`yes` / `no`).
+
+**Spans** use the recorded instants of the status history (`transitions`, the first entry to each
+status), in days to one decimal in the reasons, never estimated. Done or Validated is the first entry
+to either. Median and p75 are the linear-interpolated quantiles of the turnarounds, with n; fewer
+than 5 units carries `tooFew: true`. Every unit has a one-line reason, e.g. "In Progress 2026-11-13
+→ Done 2026-11-24: 10.8 days".
+
+| id | Question | Population | Value | State |
+|---|---|---|---|---|
+| `delivery.lead-time` | How long from first In Progress to first Done or Validated? | features of the release | median days (= value), p75 and n (`kind: duration`, unit `d`); a measured feature is a hit with its days | not yet Done or Validated = pending; left out with its reason: no In Progress transition, current status Rejected ("rejected, not delivered"), transitions unreadable (`transitionsReason`), Done before In Progress; `unavailable` `NOTHING_TO_MEASURE` with nothing measured |
+| `delivery.stage-time.dev` | Dev: In Progress → Ready For Validation | same | same, per stage | a stage whose end is not reached while the feature is open = pending; a delivered feature that skipped the stage, or a stage without its start, is left out of **that stage only**; rejected and unreadable as above |
+| `delivery.stage-time.wait` | Waiting for QA: Ready For Validation → Validation In Progress | same | same | same |
+| `delivery.stage-time.validation` | Validation: Validation In Progress → Done or Validated | same | same | same |
+| `delivery.loop-backs` | How often did a feature move back from validation? | features of the release with readable transitions | count = moves from Ready For Validation or Validation In Progress back to In Progress or To Do, in total; k = features with at least one, n = features (`kind: count`); the reason lists each move | transitions unreadable = left out; `unavailable` with no readable feature |
+| `rework.count` | How many family defects had to be fixed? | `delivery-defect` rows of the release's features after the filters: every defect parented by a family member or linked to the feature or a family member, any Regression value (§13 answer 2); a defect on two features counts **once in the release total** (and in the units), as the unit of its first feature by key, and once in each feature's `byFeature` | count = defects resolved Done, in total (k = n = count, distinct defect keys) and per feature (`byFeature`, 0 included); reason e.g. "BCIN-10864 Done 2026-11-18 · linked" (`kind: count`) | no resolution = pending; any other resolution (Will Not Fix, Duplicate, Cannot Reproduce, …) left out "resolved &lt;resolution&gt;: not rework"; features but no defect = 0; `unavailable` with no feature after the filters |
+| `rework.time` | How long did a rework defect take to fix? | the `rework.count` population (each defect key once) | median days (= value), p75 and n (`kind: duration`, unit `d`, lower is better): created → the latest merged PR for the key (`mergedAt`); with no merged PR, created → the Jira `resolutiondate`, and the reason says "no PR found: Jira resolution date"; reason e.g. "BCIN-10864 created 2026-11-17 → react-report-editor#1899 merged 2026-11-18: 0.8 days" | unresolved = pending; other resolutions left out as in `rework.count`; left out: no PR and no resolution date, an end before the defect was created; `unavailable` with nothing measured |
+| `rework.by-fixer` | Who fixed the rework? | the `rework.count` population (each defect key once) | count = defects resolved Done (k = n = count); `byClass` = [{ code, label, count }] in § 5.1 order, 0 included, so the page shows shares: MOSS · by hand, MOSS PR closed · by hand, no MOSS PR · both · no PR found (`kind: count`); the reason names the class and the PRs, oldest first, e.g. "MOSS · MOSS react-report-editor#1899 merged" | unresolved = pending; other resolutions left out; a MOSS PR still open beside a person's merged PR counts as the "MOSS PR closed" case (it was not the fix) |
+| `moss.wasted` | How many MOSS PRs went to defects that were not fixed? | MOSS PRs (`delivery-pr` rows with `authorClass: moss`, any state, the label not required) of the defects of the release's features after the filters | k / n with the Wilson interval (`kind: rate`, lower is better), count = k: k = the defect resolved anything but Done (Will Not Fix, Duplicate, Cannot Reproduce, …), n = MOSS PRs whose defect is resolved; reason e.g. "MOSS react-report-editor#1927 open · BCIN-10935 resolved Will Not Fix" | the defect unresolved = pending; `unavailable` `NOTHING_TO_MEASURE` with no MOSS PR |
+| `moss.close-reason` | Why were MOSS's PRs closed? | closed (unmerged) MOSS PRs (`delivery-pr` rows with `authorClass: moss`, `state: closed`) of the defects of the release's features after the filters | count = PRs with a reason (k = n = count); `byCode` = [{ code, label, count }] in § 5.2 order, 0 included: wrong fix · incomplete · replaced · defect not valid · other (`kind: count`). First match wins: (1) the defect resolved anything but Done → defect not valid; (2) a person's PR for the key merged after the MOSS PR closed → replaced, naming that PR; otherwise another MOSS PR for the same key (a different repo#number) that merged, before or after the close → replaced, "replaced by MOSS's own &lt;repo&gt;#&lt;n&gt; merged &lt;minute&gt;" (owner, 2026-11-24); the person's PR is named when both exist; (3) the owner's answer, `facts.mossCloseReason` in `corrections.jsonl` (one of the five codes, with free text; marked corrected); rules 1 and 2 always come first. Reason e.g. "MOSS workstation-homescreen-admin#939 closed 2026-11-18 01:20 UTC · replaced by kawang_mstr productstrings#17539 merged 2026-11-18 01:35 UTC", "MOSS workstation-homescreen-admin#944 closed 2026-11-21 10:00 UTC · replaced by MOSS's own productstrings#17589 merged 2026-11-21 19:30 UTC" | no rule and no answer = pending "asked in Needs your input" (with the last reviewer comment), also while the defect is unresolved; `unavailable` with no closed MOSS PR |
+| `regression.during-test` (R1) | How many defects found while the feature was in test were regressions? | `delivery-defect` rows created before their feature's first Done or Validated (or the feature not delivered yet) with the Regression field set; each defect key once (its first feature by key) | k / n with the Wilson interval (`kind: rate`, lower is better): k = Regression Yes (any case), n = Regression set | left out: "Regression not set"; "created after delivery: see R2"; the feature's transitions unreadable; the feature's current status Rejected ("rejected, not delivered"); `unavailable` `NOTHING_TO_MEASURE` with n = 0 |
+| `regression.after-delivery` (R2) | Did a delivered feature cause a regression? | features of the release after the filters | k / n with the Wilson interval (`kind: rate`, lower is better): a delivered feature (first Done or Validated set) is a hit with ≥ 1 attributed (§ 5.3) Regression = Yes defect created after its first Done or Validated, else a miss; `regressions` = attributed regressions in total, `byFeature` = per delivered feature (0 included). Defects are the release's `delivery-defect` and `delivery-customer` rows, one per key. Reason lists each defect with its method, e.g. "2 regressions after delivery 2026-10-20: BCIN-6160 (jira: parent in BCIN-6000's family), BCIN-9003 (causation: introducing PR server#12147 carries BCIN-6100, in BCIN-6000's family)"; detail `regressions` [{ key, method }] | not delivered = pending "not delivered yet"; transitions unreadable = left out; current status Rejected = left out "rejected, not delivered" (never pending forever); a defect created before delivery never counts (it is R1's); `unavailable` with no delivered feature |
+| `customer.by-feature` | Which features do customer defects come from? | the release's customer defects, one per key, created on or after 2026-10-01 (§ 5, `CUSTOMER_CUTOFF` in `lib/delivery/customerCutoff.mjs`, UTC midnight): its `delivery-customer` rows, its `delivery-defect` rows with Affected Customers set or `ai-escaped`, and the defects only a `delivery-causation` row names whose introducing PR maps to a feature of the release | count = k = mapped, n = units, `notMapped` = n − k, `byFeature` (0 included), `byMethod` { causation, jira } (`kind: count`). A mapped unit is a hit with detail { featureKey, method }, reason e.g. "BCIN-6160 → BCIN-6000 · jira: parent in BCIN-6000's family"; a not-mapped unit is a miss with its reason, e.g. "BCIN-9001 not mapped: parent BI-961 is outside the 26.12 population (a release bucket does not count); no validated introducing PR and no link to a feature in 26.12" | under a dimension filter only the units mapped to a feature still shown remain (a not-mapped defect belongs to no feature); `unavailable` with no customer defect |
+| `attribution.checked` | Are the attributions right? (§ 5.3 sampling, owner 2026-11-24) | the sampled attributions of every sample of the release: "Check a sample" (POST `/api/delivery/sample`) draws up to 5 features at random from those with ≥ 1 R2 or customer attribution, seeded (a random 32-bit seed, stored) and appended to `delivery-samples.jsonl` with every attribution of the drawn features (a pair both R2 and customer attribute is one, kept as R2); each becomes a `delivery-sample` row, id `delivery-sample:<release>:<sample at>:<defect>:<feature>`, derived on read and never stored | k / n with the Wilson interval (`kind: rate`, higher is better): the owner's answer on the card "Did &lt;feature&gt; cause &lt;defect&gt;?" is `facts.attributionCheck` on that row (`corrections.jsonl`, with free text): right = hit, wrong = miss; `byMethod` { causation: { k, n }, jira: { k, n } }; `latestSample` { at, answered, total } of the newest sample. Reason e.g. "Did BCIN-6000 cause BCIN-6160? jira: parent in BCIN-6000's family · created 2026-10-25, after delivery 2026-10-20 · sample 2026-11-24 · you answered right (“checked the PR”)" | unanswered = pending "asked in Needs your input" (cards only for the latest sample of each release); can't tell = left out "you could not tell"; a new sample is refused (409) while the latest one has an unanswered card; under a dimension filter only the units of a feature still shown remain; `unavailable` `NOTHING_TO_MEASURE` with nothing answered right or wrong |
+
+Stage time is one result per stage (spec § 5 names it `delivery.stage-time`), so each stage shows its
+own median, n and units.
+
+**Defects (T3).** The `delivery-defect` lane holds one row per defect × feature × release; a defect
+joins by `parent` (its parent is a family member) or by `link` (it is linked to the feature or a
+family member), parent first. The kind, AI tested, project and feature filters apply to the defect's
+feature, never to the defect itself. Golden case (frozen 2026-11-24): BCIN-6386 has 14 linked defects,
+6 Done and 8 Will Not Fix, all "Found by new feature testing" and created before its Done of
+2026-11-24, so rework.count = 6 and R1 = 0 / 14.
+
+**PRs (T4).** The `delivery-pr` lane holds one row per (PR, defect key) × release, source kind
+`delivery-github@<release>` under the same receipt. PRs come from read-only `gh search prs` over
+`githubOwners`, up to 5 keys ORed per query with `in:title`, at most 30 searches in any 60 s; a hit
+counts for a key only when its title carries the key as a whole token. A MOSS PR is one whose author
+is `mossLogin`; `mossLabel` is recorded, not required. A merged PR's `mergedAt` is its `closedAt`.
+A defect that is resolved with no open PR, and whose cache entry was searched at or after its
+`resolutiondate`, is settled: its PRs come from the cache (`cache/delivery-prs.json` under the data dir)
+and it is not searched again. A search that hits the 100-result limit (`GITHUB_SEARCH_LIMIT`) may have
+dropped PRs, so its keys are not cached and are searched (and warned about) again next read. A cached
+record with a repo that is not owner/name or a PR number that is not a positive integer drops its entry. A gh failure (403, 429,
+any error) stops the searches and makes the receipt `partial`; keys not searched keep their cached or
+stored PR rows, so a partial read never retires them. Likewise a Jira search that does not complete
+(family, defect, linked or customer) carries the release's stored `delivery-defect` (family or defect
+search) or `delivery-customer` (customer search) rows it did not re-emit, and a feature whose changelog
+fails keeps its stored transitions and first instants (and, after a partial family read, its stored
+family keys). Golden case (frozen 2026-11-24): BCIN-6386's
+6 Done defects split MOSS 5 (10864, 10866, 10875, 10887, 10936) and by hand, MOSS PR closed 1 (10865);
+rework.time median 1.25 d, p75 1.69 d (n 6); moss.wasted 5 / 12 (#1900, #25611, #1898, #1916 closed and
+#1927 open, all on Will Not Fix defects).
+
+**Close reasons (T5).** Each closed (unmerged) MOSS PR row carries `closeComment`: the last comment not
+from a deploy, CI or scan bot (`webbuilder_mstr`, `aws-security-agent`, or any login ending in `[bot]`), trimmed, whitespace collapsed,
+at most 300 characters, with its author and `createdAt`; null when none qualifies or the read failed.
+It comes from one read-only `gh pr view <n> -R <repo> --json comments` per PR (core API, not paced by the
+search pacer, at most 4 at once), cached with the PR so a closed PR is read once. A failed read is a
+`GITHUB_COMMENTS_FAILED` warning (receipt `partial`) and is retried on the next collect. The PRs no rule
+settles become "Why was MOSS's PR closed?" cards in Needs your input (the PR, the defect with its summary
+and resolution, the feature, the close comment; the five codes and a required free-text reason); the
+answer is one correction per row, and the scorecard writes nothing to Jira or GitHub. Golden case
+(frozen 2026-11-24): defect not valid 4 (#1900, #25611, #1898, #1916), replaced 1 (#939), asked 1 (#944);
+answering #944 "other" gives other 1, asked 0.
+
+**Attribution (T6, § 5.3 methods 1 and 2).** A defect goes to the first method that matches, and every
+attribution records its method (never counted without one):
+1. **causation**: a `delivery-causation` row (one per `output/customer-defect-analysis/<KEY>/analysis/causation.json`
+   under the data root, schema 1 or 2) names a validated introducing PR, and a Jira key in that PR's title
+   is a feature or a member of its family. Validated = `changeStatus: proven-regression` and exactly one
+   candidate change with role `introducing` (with `withinFirstBadWindow` true when the field is present)
+   and a GitHub pull URL in one of `githubOwners` (any other owner is `foreign-repo`, never read); related,
+   suspected, unresolved or anything else never attributes and is counted in the collect notes by reason. The title comes from one read-only `gh pr view <n> -R <repo> --json
+   title,number,url`, cached in `cache/delivery-pr-titles.json`; a failed read is `GITHUB_TITLE_FAILED`
+   (receipt `delivery-causation` partial) and the row has no keys until a later read succeeds.
+2. **jira**: the defect joined a family (`delivery-defect` rows: parent or link), or its parent or a
+   linked issue is a feature or a family member (`delivery-customer` rows carry `parent` and `linkKeys`).
+   A parent outside every population family (a release-bucket Feature such as BI-961) never attributes.
+
+R2 also needs the defect created after the feature's first Done or Validated: the first candidate whose
+feature was delivered before the defect was created wins. Attribution always runs against every feature
+of the release, so a filter never moves a defect. The `delivery-customer` lane holds one row per defect ×
+release from one Jira search per release (`issuetype = Defect AND ("Affected Customers" is not EMPTY OR
+labels = ai-escaped) AND created >= <the later of 2026-10-01 and the day of the release's earliest first In Progress> AND project in
+(<the features' projects>)`, kind `delivery-jira@<release>`). Blame (method 3) is T8.
+
 ## 4. How we know the numbers are right (Stage 1)
 
 1. **Definition tests:** each metric function has table-driven unit tests with

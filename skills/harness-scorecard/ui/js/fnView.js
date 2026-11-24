@@ -7,6 +7,7 @@ const $ = (id) => document.getElementById(id);
 
 const showTab = (active) => {
   $('tabs').innerHTML = renderTabs(active);
+  document.body.dataset.tab = active; // the Feature delivery tab hides the time span (styles/delivery.css)
   $('overview-panel').hidden = active !== 'overview';
   $('fn-panel').hidden = active === 'overview';
   $('fn-panel').setAttribute('aria-labelledby', `tab-${active}`);

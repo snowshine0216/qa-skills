@@ -93,6 +93,13 @@ describe('openStore (real sqlite in a temp dir)', () => {
     expect(store.latestRows().map((r) => r.id)).toEqual(['defect:A1'])
   })
 
+  it('an { exact } family retires only that source kind, never a kind it is a prefix of (release 26.12 vs 26.12.1)', () => {
+    const of = (kind, id) => row({ id: `defect:${id}`, source: { kind, ref: 'r', hash: null, readAt: '2026-11-14T00:00:00Z' } })
+    store.appendRows([of('delivery-jira@26.12', 'D1'), of('delivery-jira@26.12.1', 'D2'), of('delivery-jira@27.1', 'D3')], 't1')
+    expect(store.appendRows([], 't2', { retireMissing: [{ exact: 'delivery-jira@26.12' }] }).retired).toBe(1)
+    expect(store.latestRows().map((r) => r.id)).toEqual(['defect:D2', 'defect:D3'])
+  })
+
   it('reopening an existing store keeps its data (migration is idempotent)', () => {
     store.appendRows([row()], 't')
     store.close()
