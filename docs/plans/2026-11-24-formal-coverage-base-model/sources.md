@@ -1,6 +1,8 @@
-# Report working instance: cited behavior catalog (sources draft)
+# Report working instance: cited behavior catalog (B1)
 
-Status: evidence only, collected 2026-11-24. This file does not contain the model. Every row cites a guide or a public doc. Where no source states a behavior, the row is marked **unclear** and the behavior is on the probe list.
+Status: B1 done 2026-11-24. The catalog was collected from the strategy-test guides and public docs (no defect-derived
+sources). The open rows were then checked live: see [probes.md](probes.md) and the outcomes table at the end. The model
+cites rows here as S<n> and probes as P<n>.
 
 ## Sources and abbreviations
 
@@ -143,3 +145,27 @@ Run each probe on a Save-As copy of a fixture, never on a shared source. Record 
 | P19 | S66 | Make an unsaved edit at `/edit`, delete JSESSIONID and iSession, click Resume, log in again. | Whether the restored editor shows the unsaved edit or the saved definition. Whether it is paused. |
 | P20 | S68 | With an unsaved edit: (a) click the Library Home link, (b) browser Back, (c) reload, (d) close the tab. | Whether any dialog appears (ConfirmSave modal or a browser `beforeunload` prompt). Afterwards, whether a reopen shows the saved definition. |
 | P21 | S73 | Open a slow report (large result) in consumption and click the execution-cancel control while it runs. Repeat in the editor right after Resume. | Whether execution stops, what the grid shows, whether the editor returns to paused, and the resulting instance/network state. |
+
+## Probe outcomes (2026-11-24, tec-l-1183620; details in [probes.md](probes.md))
+
+| Probe | Rows | Outcome used by the model |
+|---|---|---|
+| P1 | S8 | A direct `/edit` opens a paused editor (no Server Error). |
+| P2 | S10, S12 | This build has one Edit item. It keeps the live consumption instance with data on, and carries sort and page-by. There is no "Edit with current selections" caret. Only a direct `/edit` opens a new paused instance. |
+| P3 | S18, S67 | Close then Don't Save returns to where you entered: consumption on a new instance (from Edit), or Library (from the URL). Reopening shows the saved definition. |
+| P4 | S22 | Cancel in the save dialog keeps the editor, its edits and Undo. |
+| P5 | S24 | The paused grid shows one placeholder row (XXX / 1234). |
+| P6 | S20, S28 | Pause is offered only with data on. Resume marks the report dirty, and Pause does not clear dirty. Pause clears the grid. A never-resumed editor closes with no prompt. |
+| P7 | S32 | With data on, every template edit runs at once (manipulations). |
+| P9 | S35 | Re-Execute is disabled while paused. With data on it runs and clears Undo. |
+| P10 | S40 | Adds never arm Undo. Chip removals (including of added objects) and pivots do. |
+| P11 | S42 | Save, Re-Execute and Re-Prompt Apply clear Undo. Save As and Re-Prompt Cancel keep it. Save As clears dirty (S53's defect is not present on this build). |
+| P12 | S43 | Undo and Redo replay the change and refresh the grid. The depth limit is 20. |
+| P15 | S48 | In-place Save keeps data on and the instance, and clears dirty and Undo. |
+| P17 | S56 | The editor chrome has no dirty marker. |
+| P18 | S63 | Re-Prompt Apply keeps unsaved template edits (objects placed by an object prompt come back) and clears Undo. |
+| P20 | S68 | The in-app Home link raises the save prompt. Browser Back, reload and closing the tab leave silently and the edit is lost. |
+| D6 M1 run | S60 | Cancel on the first prompt of an open leaves the report (returns to Library). |
+
+Still open (model CONSTANTS): whether carried consumption sort or page-by counts as an unsaved change (`CarriedIsUnsaved`),
+and whether an add clears an armed Undo history (`AddClearsUndo`). Not probed: P8, P13, P14, P16, P19, P21.

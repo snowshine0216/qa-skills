@@ -5,6 +5,7 @@
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 P0="$HERE/../../2026-11-23-formal-coverage-phase0/t02-bombadil"
+SPEC_DIR="${SPEC_DIR:-$P0}"   # where spec.ts is; defaults to the Phase 0 spec
 OUT="$1"; PROFILES="$2"; shift 2
 ENV_FILE="${ENV_FILE:?set ENV_FILE to the main checkout .env}"
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
@@ -18,7 +19,7 @@ for pair in "$@"; do
   ENV_FILE="$ENV_FILE" CHROME="$CHROME" node "$P0/cdp-login.mjs" "$PORT" "$PROFILE" "$URL" > "$DIR/login.json" 2>&1
   cat "$DIR/login.json"
   echo "[$M] explore $(date -u +%FT%TZ)"
-  (cd "$P0" && bombadil browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit=10m \
+  (cd "$SPEC_DIR" && bombadil browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit=10m \
     --instrument-javascript inline --allow-url "$URL*" --output-path "$DIR/run.bin" "$URL" spec.ts) > "$DIR/run.log" 2>&1
   echo "[$M] exit $? $(date -u +%FT%TZ)"
   kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"

@@ -24,26 +24,27 @@ export const state = (v: Vars) => LABEL[v.screen](v);
 
 const STEP: Record<string, string> = {
   YouOpenReport: "you open the report",
-  YouOpenEditorByUrl: "you open the editor URL",
-  YouAnswerPrompts: "you answer the prompts",
-  YouCancelPrompts: "you cancel the prompts",
-  YouChangeTheViewInConsumption: "you filter, sort or page in consumption",
-  YouResetConsumption: "you reset the report",
+  YouOpenTheEditorUrl: "you open the editor URL",
+  YouAnswerThePrompts: "you answer the prompts",
+  YouCancelThePrompts: "you cancel the prompts",
+  YouChangeTheViewInConsumption: "you sort, page or filter in consumption",
+  YouResetTheReport: "you reset the report",
   YouRepromptInConsumption: "you re-prompt",
   YouLeaveConsumption: "you leave the report",
   YouClickEdit: "you click Edit",
-  YouEditWithCurrentSelections: "you choose Edit with current selections",
   YouResumeDataRetrieval: "you resume data retrieval",
   YouPauseDataRetrieval: "you pause data retrieval",
-  YouEditTheTemplate: "you change the template or a filter",
+  YouAddToTheTemplate: "you change the template or a filter",
+  YouRemoveOrMoveATemplateObject: "you change the template or a filter",
   YouEditAFilter: "you change the template or a filter",
   YouUndo: "you undo or redo",
   YouRedo: "you undo or redo",
   YouReExecuteInTheEditor: "you re-execute",
   YouRepromptInTheEditor: "you re-prompt",
-  YouSave: "you save",
-  YouSaveAs: "you save as a copy",
-  YouCloseTheEditor: "you close the editor",
+  YouSave: "you save or save as",
+  YouSaveAs: "you save or save as",
+  YouCloseTheEditor: "you close the editor or click Home",
+  YouLeaveByBrowserBackOrReload: "you press Back, reload or close the tab",
   YouChooseDontSave: "you choose Don't Save",
   YouChooseSave: "you choose Save",
   YouChooseCancel: "you choose Cancel",
@@ -52,7 +53,7 @@ const STEP: Record<string, string> = {
 
 // Hidden in the chart (still checked by TLC): Cancel in the save dialog or the prompt returns to where you were,
 // leaving consumption is a reset every consumption state has, and a session timeout lands in "Editor paused".
-const HIDDEN = new Set(["YouChooseCancel", "YouCancelPrompts", "YouLeaveConsumption", "YourSessionTimesOut"]);
+const HIDDEN = new Set(["YouChooseCancel", "YouCancelThePrompts", "YouLeaveConsumption", "YourSessionTimesOut"]);
 export const step = (action: string) => (HIDDEN.has(action) ? null : STEP[action] ?? action);
 
 export const group = (v: Vars) => (v.screen === "author" || v.screen === "confirm" ? "editor" : v.screen === "closed" ? "closed" : "consume");

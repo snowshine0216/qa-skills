@@ -30,6 +30,13 @@ Hard rules for any future use:
 Unattended runs on two or three more surfaces or builds produce at least one finding that passes the replay
 gate, so the cost of tuning can be compared with what it finds.
 
+## Measurement, 2026-11-24
+
+Three more Library report surfaces were explored ([results](../plans/2026-11-24-formal-coverage-base-model/measure/results.md)).
+The prompted surface was not explorable after one fix round. The other two produced one recurring lead (a react-dnd
+invariant after Browse in the Drill Map Editor), which failed the replay gate 0/3. Under this ADR's rule, the lane
+stays parked.
+
 ## Consequences
 
 No new run artifacts or `validate-run` changes. Reuse the Phase 0 spec and `cdp-login.mjs` for those measurement runs.

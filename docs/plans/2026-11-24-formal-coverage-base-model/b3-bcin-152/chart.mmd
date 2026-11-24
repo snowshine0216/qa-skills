@@ -1,0 +1,129 @@
+---
+title: "BCIN-152 derived elements on the report working-instance base model"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: closed
+    lg1: consume
+    lg2: editor
+    lg3: Breaks INV_ASK or INV_NOLOSS or REACH_DE_AFTER_EXECUTED_TEMPLATE_EDIT or REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE in some cases
+    lg4: Path to the INV_ASK or INV_NOLOSS or REACH_DE_AFTER_EXECUTED_TEMPLATE_EDIT or REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE bug
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 orange
+  class lg3 mayBreak
+  class lg4 bugPath
+  s0: Report closed
+  s1: Consumption, saved report
+  s2: Editor paused, matches saved
+  s3: Editor live, matches saved
+  s4: Editor paused, unsaved change
+  s5: Consumption, view changed
+  s6: DE editor open over matches saved
+  s7: Editor live, unsaved change executed
+  s8: Asked: save your report?
+  s9: DE editor open over unsaved change executed
+  s10: Editor live, matches saved, unsaved DE
+  s11: Editor paused, matches saved, unsaved DE
+  s12: Asked: save your report?, unsaved DE
+  s13: Editor live, unsaved change executed, unsaved DE
+  s14: Editor paused, unsaved change, unsaved DE
+  [*] --> s0
+  s0 --> s1: you open the report
+  s0 --> s2: you open the editor URL
+  s1 --> s3: you click Edit
+  s1 --> s5: you sort, page or filter in consumption
+  s2 --> s0: you close the editor or click Home or you press Back, reload or close the tab
+  s2 --> s4: you change the template or a filter
+  s2 --> s3: you resume data retrieval
+  s3 --> s0: you press Back, reload or close the tab or you close the editor or click Home
+  s3 --> s1: you close the editor or click Home
+  s3 --> s2: you pause data retrieval
+  s3 --> s6: you start creating or editing a derived element
+  s3 --> s7: you change the template or a filter
+  s4 --> s0: you press Back, reload or close the tab
+  s4 --> s2: you save or save as
+  s4 --> s8: you close the editor or click Home
+  s4 --> s7: you resume data retrieval
+  s3 --> s8: you close the editor or click Home
+  s5 --> s1: you reset the report
+  s5 --> s7: you click Edit
+  s2 --> s1: you close the editor or click Home
+  s6 --> s3: you cancel the DE editor
+  s6 --> s10: you click OK in the DE editor or you cancel the DE editor
+  s7 --> s0: you press Back, reload or close the tab
+  s7 --> s1: you close the editor or click Home
+  s7 --> s3: you save or save as
+  s7 --> s4: you pause data retrieval
+  s7 --> s9: you start creating or editing a derived element
+  s7 --> s8: you close the editor or click Home
+  s2 --> s8: you close the editor or click Home
+  s8 --> s0: you choose Don't Save or you choose Save
+  s4 --> s1: you close the editor or click Home
+  s9 --> s7: you cancel the DE editor
+  s9 --> s13: you click OK in the DE editor or you cancel the DE editor
+  s10 --> s0: you press Back, reload or close the tab
+  s10 --> s3: you save or save as or you delete the derived element or you undo or redo
+  s10 --> s11: you pause data retrieval
+  s10 --> s12: you close the editor or click Home
+  s10 --> s6: you start creating or editing a derived element
+  s10 --> s13: you change the template or a filter
+  s8 --> s1: you choose Don't Save or you choose Save
+  s11 --> s0: you press Back, reload or close the tab
+  s11 --> s2: you save or save as or you delete the derived element
+  s11 --> s10: you resume data retrieval
+  s11 --> s12: you close the editor or click Home
+  s11 --> s14: you change the template or a filter
+  s12 --> s1: you choose Don't Save or you choose Save
+  s13 --> s0: you press Back, reload or close the tab
+  s13 --> s3: you save or save as or you undo or redo
+  s13 --> s14: you pause data retrieval
+  s13 --> s12: you close the editor or click Home
+  s13 --> s9: you start creating or editing a derived element
+  s13 --> s7: you undo or redo
+  s12 --> s0: you choose Don't Save or you choose Save
+  s14 --> s0: you press Back, reload or close the tab
+  s14 --> s2: you save or save as
+  s14 --> s13: you resume data retrieval
+  s14 --> s12: you close the editor or click Home
+  s7 --> s13: you undo or redo
+  classDef mayBreak fill:#fff3e6,stroke:#e8730c,stroke-width:2.5px,color:#b85a06
+  class s0 tan
+  class s0 mayBreak
+  class s0 bugPath
+  class s1 blue
+  class s1 mayBreak
+  class s1 bugPath
+  class s2 orange
+  class s2 mayBreak
+  class s2 bugPath
+  class s3 orange
+  class s3 mayBreak
+  class s3 bugPath
+  class s4 orange
+  class s4 mayBreak
+  class s4 bugPath
+  class s5 blue
+  class s5 mayBreak
+  class s5 bugPath
+  class s6 orange
+  class s6 mayBreak
+  class s7 orange
+  class s7 mayBreak
+  class s7 bugPath
+  class s8 orange
+  class s8 mayBreak
+  class s8 bugPath
+  class s9 orange
+  class s9 mayBreak
+  class s9 bugPath
+  class s10 orange
+  class s11 orange
+  class s12 orange
+  class s12 mayBreak
+  class s13 orange
+  class s13 mayBreak
+  class s13 bugPath
+  class s14 orange
+  class s14 mayBreak

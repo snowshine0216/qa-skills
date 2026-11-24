@@ -211,16 +211,16 @@ gitignored `output/qa-formal-spike/`.
   them to `output/qa-formal-spike/sealed/escapes.json` and reports only the count and a SHA-256.
   *Accept:* the file exists, its hash is recorded here, and no key from it appears in this repo or in the
   coordinator's context. *Why:* the base author must not know the test, or the backtest is not fair.
-- [ ] **B1 Base sources.** `sources.md`: each working-instance behavior with a citation (product docs,
+- [x] **B1 Base sources.** *Done: [sources.md](2026-11-24-formal-coverage-base-model/sources.md) (76 rows, no defect-derived sources) and 15 live probes ([probes.md](2026-11-24-formal-coverage-base-model/probes.md)). Two behaviors stay open as CONSTANTS.* `sources.md`: each working-instance behavior with a citation (product docs,
   `strategy-test` topics, or a live observation on `tec-l-1183620` recorded with its build). Behavior nobody wrote
   down is probed live on the spike copy. An uncited behavior is an *Inference* and goes to Open questions.
   *Accept:* every action and invariant in B2 traces to a row here.
-- [ ] **B2 `ReportWorkingInstance.tla`.** Variables: mode, unsaved template change, data stale since last
+- [x] **B2 `ReportWorkingInstance.tla`.** *Done: [model/](2026-11-24-formal-coverage-base-model/model/). 13,218 states (non-prompted) and 20,899 (prompted), no deadlock. INV_LIVE and INV_CONSUME hold. INV_ASK breaks (Resume alone asks to save, P6) and INV_NOLOSS breaks (browser Back or reload drops edits silently, P20); both are observed product behavior and go to Open questions. The chart (VIEW config) has 8 states and 28 arrows. The able-to-fail variant is caught (INV_LIVE). Feature contract: [model/README.md](2026-11-24-formal-coverage-base-model/model/README.md).* Variables: mode, unsaved template change, data stale since last
   execute, saved revision, bounded undo depth, open/closed. Actions: edit template, execute, pause/resume,
   undo/redo, save/save as, re-prompt, switch mode, close. Small constants.
   *Accept:* TLC passes with no deadlock; the statechart view has about 20 arrows or fewer; a broken variant (one
   guard removed) is caught and recorded in `report.md`.
-- [ ] **B3 Sanity check (not proof).** Re-model BCIN-152 as a feature module that `EXTENDS` the base.
+- [x] **B3 Sanity check (not proof).** *Done: [b3-bcin-152/](2026-11-24-formal-coverage-base-model/b3-bcin-152/). The exact path (Edit → template change, executed → create DE → OK) is reachable in 5 steps, and its arrow has no r1 case. The feature module is 40 lines and adds no template, save, undo or close logic.* Re-model BCIN-152 as a feature module that `EXTENDS` the base.
   *Accept:* the *unsaved template edit → execute → create DE* path is reachable and appears in the base × feature
   arrow list with no r1 case.
 - [ ] **B4 Blind backtest.** First, a fresh subagent with the sealed file audits B1–B2 for contamination (any
@@ -234,11 +234,11 @@ gitignored `output/qa-formal-spike/`.
 
 D6 measurement (ADR 0057), using the Phase 0 spec and `cdp-login.mjs` unchanged except for the target:
 
-- [ ] **M1–M3** One 10-minute unattended run per surface, on two or three Tutorial reports other than
+- [x] **M1–M3** *Done: [measure/results.md](2026-11-24-formal-coverage-base-model/measure/results.md). M1 (prompted) was not explorable after one fix round. M2 and M3 produced one recurring lead (Drill Map Editor Browse, react-dnd invariant). Replay gate 0/3.* One 10-minute unattended run per surface, on two or three Tutorial reports other than
   `RPT_ProductSalesReport`, each copied into `QA_LANE_1`'s My Reports. *Accept per run:* the boundary held, the
   inventory diff is clean, a password scan finds 0 hits, and every violation is triaged as real, noise, or tool.
   Any user-visible violation goes through the 2-of-3 human-paced replay gate.
-- [ ] **M4 Decide.** At least one finding passes the gate: plan T2.1–T2.5, seeding properties from the base model's
+- [x] **M4 Decide.** *No finding passed the gate: the lane stays parked under ADR 0057.* At least one finding passes the gate: plan T2.1–T2.5, seeding properties from the base model's
   invariants. Otherwise ADR 0057 keeps the lane parked, with the measurement recorded.
 
 
