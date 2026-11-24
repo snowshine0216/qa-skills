@@ -6,6 +6,7 @@ import { MODEL_STEPS } from '../metrics/formalShare.mjs'
 import { sumOrNull, tokenTotal } from './costStepsSession.mjs'
 
 const GATE = 'owner-review'
+const UNKNOWN = Object.freeze({ usd: null, aiMs: null, tokens: null })
 const folderOf = (runDir) => String(runDir ?? '').split('/')[1] ?? null
 const groupBy = (list, keyFn) => list.reduce((map, item) => new Map(map).set(keyFn(item), [...(map.get(keyFn(item)) ?? []), item]), new Map())
 
@@ -29,7 +30,7 @@ const planRun = (folder, rows, ownerMinutes) => {
   const gate = steps.filter((s) => s.name === GATE)
   return {
     folder, runDir: `qa-test-plan/${folder}`, sessions: rows.length, stepsFrom: stepsFromOf(rows),
-    steps, totals: totalsOf(rows), model: measures(steps.filter((s) => s.model)),
+    steps, totals: totalsOf(rows), model: stepsFromOf(rows) === 'trace' ? measures(steps.filter((s) => s.model)) : UNKNOWN,
     gateWaitMs: gate.length ? sumOrNull(gate.map((s) => s.gateWaitMs)) : null, ownerMinutes: ownerMinutes ?? null,
   }
 }
@@ -42,10 +43,10 @@ export const planRunCosts = (runCostRows, minutesOf = () => null) =>
 // A plan with no run-cost row is paid by a session whose only stamped run is that plan (whole session).
 const singleRunSession = (sessions, runDir) => sessions.find((s) => (s.facts.runs ?? []).length === 1 && s.facts.runs[0].runDir === runDir) ?? null
 
-// folder → { usd, aiMs, costFrom } from its plan run, else a single-run session, else unknown.
+// folder → { usd, aiMs, costFrom } from its plan run's totals, else a single-run session, else unknown.
 export const planCostOf = (planRuns, sessions) => (folder) => {
   const run = planRuns.find((r) => r.folder === folder)
-  if (run) return { usd: run.totals.usd, aiMs: run.totals.aiMs, costFrom: 'run-cost' }
+  if (run && run.totals.usd !== null) return { usd: run.totals.usd, aiMs: run.totals.aiMs, costFrom: 'run-cost' }
   const s = singleRunSession(sessions, `qa-test-plan/${folder}`)
   if (s) return { usd: Number.isFinite(s.facts.costUsd) ? s.facts.costUsd : null, aiMs: Number.isFinite(s.facts.activeMs) ? s.facts.activeMs : null, costFrom: 'session' }
   return { usd: null, aiMs: null, costFrom: null }

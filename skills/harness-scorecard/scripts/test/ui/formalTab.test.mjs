@@ -30,7 +30,7 @@ describe('formalTab', () => {
     root = formalRoot()
     const rows = readFormal({ outputRoot: outputOf(root), registryDir: registryDirOf(root), readAt: READ_AT }).rows
     const costs = [runCost('s1', 'BCIN-6386-formal', 'trace', PILOT_STEPS, { usd: 10, aiMs: 108 * MIN, tokens: { input: 10_000 } }), session('old', 'qa-test-plan/BCIN-6386', 6.4, 52 * MIN)]
-    tab = formalTab([...rows, ...costs], { filter: {} })
+    tab = { ...formalTab([...rows, ...costs], { filter: {} }), rawRows: [...rows, ...costs] }
   })
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -71,6 +71,16 @@ describe('formalTab', () => {
         { folder: 'BCIN-6386-formal', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, usd: 10, aiMs: 108 * MIN, costFrom: 'run-cost', ownerMinutes: 25, gateWallMs: 70 * MIN },
       ],
     }])
+  })
+
+  it('a plan run with no stage trace and no run total: model measures unknown, the single-run session pays the side by side', () => {
+    const rows = [
+      ...tab.rawRows,
+      runCost('old', 'BCIN-6386', 'none', [], { usd: null, aiMs: null, tokens: null }),
+    ]
+    const next = formalTab(rows, { filter: {} })
+    expect(next.planRuns.find((r) => r.folder === 'BCIN-6386')).toMatchObject({ stepsFrom: 'none', model: { usd: null, aiMs: null, tokens: null }, totals: { usd: null } })
+    expect(next.sideBySide[0].plans[0]).toMatchObject({ folder: 'BCIN-6386', usd: 6.4, costFrom: 'session' })
   })
 
   it('base surfaces with their open backlog rows (current state, not narrowed by the span)', () => {

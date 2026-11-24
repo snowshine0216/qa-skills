@@ -32,7 +32,7 @@ const replayText = (run) => {
   return run.violations.some((v) => v.userVisible && v.triage === 'lead') ? 'lead not replayed' : '';
 };
 
-const violationChip = (v) => `<li class="fv-violation"><i class="fv-swatch fv-triage-${esc(v.triage)}" aria-hidden="true"></i>${esc(v.property)} · ${esc(v.triage)} · ${isNum(v.onsets) ? `${whole(v.onsets)} onsets` : 'onsets not recorded'}${v.userVisible ? ' · user-visible' : ''}</li>`;
+const violationChip = (v) => `<li class="fv-violation"><i class="fv-swatch fv-triage-${esc(v.triage)}" aria-hidden="true"></i>${esc(v.property)} · ${esc(v.triage)} · ${isNum(v.onsets) ? `${whole(v.onsets)} ${v.onsets === 1 ? 'onset' : 'onsets'}` : 'onsets not recorded'}${v.userVisible ? ' · user-visible' : ''}</li>`;
 
 const actionsText = (run) => (actionsOf(run) === null ? notRecorded('actions not recorded') : `<b>${whole(run.clicks ?? 0)}</b> clicks · <b>${whole(run.inputs ?? 0)}</b> inputs`);
 

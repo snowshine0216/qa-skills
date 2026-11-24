@@ -101,7 +101,7 @@
 .not-recorded { font-style: italic; }
 
 /* Bars: label | bar | value. Rects keep a hairline gap from their neighbours whatever the stretch. */
-.fv-row { display: grid; grid-template-columns: minmax(6rem, 10rem) minmax(0, 1fr) minmax(9rem, 24rem); gap: var(--s3); align-items: center; font-size: 12px; padding-block: 3px; }
+.fv-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr) 20rem; gap: var(--s3); align-items: center; font-size: 12px; padding-block: 3px; }
 .fv-label { color: var(--mute); overflow-wrap: anywhere; }
 .fv-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fv-value b { color: var(--ink); }
@@ -154,7 +154,7 @@
 .fv-side { display: grid; gap: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s3); }
 .fv-side-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--s3) var(--s6); }
 .fv-side-field { display: grid; gap: 2px; min-width: 0; }
-.fv-side-field .fv-row { grid-template-columns: minmax(6rem, 9.5rem) minmax(0, 1fr) minmax(5rem, 7rem); }
+.fv-side-field .fv-row { grid-template-columns: 9.5rem minmax(0, 1fr) 6rem; }
 
 /* Base health cards */
 .fv-surfaces { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--s3); }
@@ -171,7 +171,13 @@
 .fv-table table { margin-top: var(--s2); }
 
 @media (max-width: 720px) {
-  .fv-row, .fv-side-field .fv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  /* Label on its own line; the bar and its value share the next one. */
+  /* Label on its own line; the bar and its value share the next one. The value column has a fixed width,
+     so every bar of a visual gets the same track and its length stays comparable. */
+  .fv-row { grid-template-columns: minmax(0, 1fr) 9.5rem; gap: 2px var(--s2); }
+  .fv-side-field .fv-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+  .fv-row .fv-label { grid-column: 1 / -1; }
+  .fv-row .fv-value { text-align: right; }
   .fv-surfaces, .fv-side-grid { grid-template-columns: minmax(0, 1fr); }
   .fv-visual { padding: var(--s3); }
 }
