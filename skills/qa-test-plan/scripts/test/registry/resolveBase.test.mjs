@@ -14,6 +14,20 @@ describe('extendsOf', () => {
     expect(extendsOf('  EXTENDS ReportWorkingInstance \\* the base\n')).toEqual(['ReportWorkingInstance']);
     expect(extendsOf('---- MODULE F ----\n====')).toEqual([]);
   });
+
+  it('reads an EXTENDS list that wraps over several lines, up to the next keyword', () => {
+    const tla = '---- MODULE F ----\nEXTENDS Naturals,\n        Sequences,\n        ReportWorkingInstance\nVARIABLES x\n====';
+    expect(extendsOf(tla)).toEqual(['Naturals', 'Sequences', 'ReportWorkingInstance']);
+  });
+
+  it('ignores (* *) and \\* comments, inside the list and around it', () => {
+    const tla = [
+      '---- MODULE F ----', '(* EXTENDS Fake *)', '\\* EXTENDS AlsoFake',
+      'EXTENDS Naturals, (* the base:',
+      '  next line *) ReportWorkingInstance \\* trailing', 'CONSTANT X', 'Init == TRUE', '====',
+    ].join('\n');
+    expect(extendsOf(tla)).toEqual(['Naturals', 'ReportWorkingInstance']);
+  });
 });
 
 describe('moduleOf', () => {
@@ -26,6 +40,10 @@ describe('moduleOf', () => {
 describe('resolveBase', () => {
   it('finds the surface whose module the feature extends', () => {
     expect(resolveBase('EXTENDS Naturals, ReportWorkingInstance\n', registry)).toEqual({ surface: report });
+  });
+
+  it('finds the base on the second line of a wrapped EXTENDS', () => {
+    expect(resolveBase('EXTENDS Naturals,\n  ReportWorkingInstance\n\nInit == TRUE\n', registry)).toEqual({ surface: report });
   });
 
   it('resolves the base module itself to its own surface', () => {

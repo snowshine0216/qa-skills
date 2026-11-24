@@ -11,8 +11,16 @@ export class RegistryError extends Error {}
 
 export const registryPath = (env = process.env) => resolve(env.QA_MODELS_REGISTRY || DEFAULT_REGISTRY);
 
-// The absolute folder of a surface's base files.
-export const surfaceDir = (path, surface) => resolve(dirname(path), surface.dir);
+// One plain folder name beside registry.json (the scorecard's base reader applies the same rule).
+export const SAFE_NAME = /^(?!\.\.?$)[\w.-]+$/;
+
+// The absolute folder of a surface's base files; a dir that is not a plain folder name is refused.
+export const surfaceDir = (path, surface) => {
+  if (typeof surface.dir !== 'string' || !SAFE_NAME.test(surface.dir)) {
+    throw new RegistryError(`surface ${surface.id}: dir ${JSON.stringify(surface.dir)} is not a plain folder name beside ${path}`);
+  }
+  return resolve(dirname(path), surface.dir);
+};
 
 export async function readRegistry(path = registryPath()) {
   const text = await readFile(path, 'utf8').catch(error => {

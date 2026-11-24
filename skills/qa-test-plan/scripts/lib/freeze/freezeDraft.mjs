@@ -59,11 +59,24 @@ async function readJsonIfPresent(path) {
 
 const readFiles = (dir, names) => Promise.all(names.map(async name => ({ name, content: await readFile(join(dir, name)) })));
 
-// The registered base the model's feature module EXTENDS, or null when none (or more than one) does.
+// The registered base the model's feature module EXTENDS, or null with a reason when model/ holds .tla files but
+// none (or more than one) of them EXTENDS a registered base.
 function surfaceOf(feature, registry) {
-  const modules = featureModules(feature.filter(f => f.name.endsWith('.tla')).map(f => ({ name: f.name, text: f.content.toString('utf8') })), registry);
-  return modules.length === 1 ? modules[0].surface : null;
+  const tla = feature.filter(f => f.name.endsWith('.tla'));
+  const modules = featureModules(tla.map(f => ({ name: f.name, text: f.content.toString('utf8') })), registry);
+  if (modules.length === 1) return { surface: modules[0].surface };
+  if (tla.length === 0) return { surface: null };
+  const bases = registry.surfaces.map(s => s.module).join(', ');
+  return {
+    surface: null,
+    surfaceReason: modules.length
+      ? `more than one .tla module in model/ EXTENDS a registered base (${modules.map(m => m.name).join(', ')})`
+      : `no .tla module in model/ EXTENDS a registered base (${bases})`,
+  };
 }
+
+const surfaceWarnings = model => (model?.surfaceReason
+  ? [`model/ has .tla files but no registered surface: ${model.surfaceReason}; the freeze records surface null`] : []);
 
 // The files directly in <feature-dir>/model/ (not run output in subfolders), the surface and contract of the base
 // the module EXTENDS (registry.json) and that base's files; none without model/.
@@ -76,9 +89,9 @@ async function readModelHashes(featureDir) {
   if (!entries) return undefined;
   const names = entries.filter(entry => entry.isFile()).map(entry => entry.name);
   const [feature, registry] = await Promise.all([readFiles(modelDir, names), readRegistry()]);
-  const surface = surfaceOf(feature, registry);
+  const { surface, surfaceReason } = surfaceOf(feature, registry);
   const base = surface ? await readFiles(surfaceDir(registryPath(), surface), baseModelFiles(surface)) : [];
-  return modelHashes({ surface, feature, base });
+  return modelHashes({ surface, surfaceReason, feature, base });
 }
 
 async function currentRevision(featureDir) {
@@ -105,5 +118,5 @@ export async function freezeDraft({ featureDir, source = 'test-plan.md', now = (
   const record = buildFrozenRecord({ text, source: local, revision, frozenAt: at, filePath: path, caseFiles, model });
   await writeFile(resolve(featureDir, FROZEN_DRAFT_MD), text);
   await writeFile(jsonPath, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
-  return { status: 'frozen', record };
+  return { status: 'frozen', record, warnings: surfaceWarnings(model) };
 }

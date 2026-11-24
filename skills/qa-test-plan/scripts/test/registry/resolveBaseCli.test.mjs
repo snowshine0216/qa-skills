@@ -1,6 +1,6 @@
 // Subprocess tests of resolve-base.mjs, the resolver the shared bash tools call (models/resolve-base.sh).
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,12 +43,22 @@ describe('resolve-base.mjs', () => {
 
   it('warns on stderr for a candidate base and still resolves it (QA_MODELS_REGISTRY)', () => {
     const registry = JSON.parse(readFileSync(join(modelsDir, 'registry.json'), 'utf8'));
-    const candidate = { ...registry, surfaces: registry.surfaces.map(s => ({ ...s, dir: join(modelsDir, s.dir), status: 'candidate' })) };
+    const candidate = { ...registry, surfaces: registry.surfaces.map(s => ({ ...s, dir: 'alt', status: 'candidate' })) };
+    cpSync(join(modelsDir, 'report-editor'), join(scratch, 'alt'), { recursive: true });
     writeFileSync(join(scratch, 'registry.json'), JSON.stringify(candidate));
     const result = run([b3], { QA_MODELS_REGISTRY: join(scratch, 'registry.json') });
     expect(result.status).toBe(0);
-    expect(result.stdout.split('\t').slice(0, 2)).toEqual(['report-editor', join(modelsDir, 'report-editor')]);
+    expect(result.stdout.split('\t').slice(0, 2)).toEqual(['report-editor', join(scratch, 'alt')]);
     expect(result.stderr).toContain('base report-editor is a candidate');
+  });
+
+  it.each(['../report-editor', '/etc', '..', 'a/b'])('exits 2 on a registry dir that is not a plain folder name (%s)', (dir) => {
+    const registry = JSON.parse(readFileSync(join(modelsDir, 'registry.json'), 'utf8'));
+    writeFileSync(join(scratch, 'unsafe.json'), JSON.stringify({ ...registry, surfaces: registry.surfaces.map(s => ({ ...s, dir })) }));
+    const result = run([b3], { QA_MODELS_REGISTRY: join(scratch, 'unsafe.json') });
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('is not a plain folder name');
   });
 
   it('exits 2 with usage without a module', () => {

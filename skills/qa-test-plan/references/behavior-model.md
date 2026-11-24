@@ -102,11 +102,14 @@ the table above becomes a row of the Results table in `model/coverage.md` (step 
 On every resume, before the plan advances:
 
 - **Base since the freeze.** `model.surface` in `draft.frozen.json` names the base (`report-editor`) and
-  `model.base` holds the sha256 of its files keyed by file name (`ReportWorkingInstance.tla`, `view.ts` in
-  `references/models/report-editor/`). When one differs, the base changed after the draft: rerun the module and the
-  coverage check (the base README contract version, against `model.contract`, says whether the module itself must
-  change). When `draft.frozen.json` has no `model` key (a rebuilt freeze, or the model came after the freeze), or
-  `model.surface` is null, rerun them once.
+  `model.base` holds the sha256 of its files keyed by file name (`ReportWorkingInstance.tla`, `view.ts` and
+  `ReportWorkingInstance.cfg` in `references/models/report-editor/`; the cfg's INVARIANTs decide which broken rule is a
+  base rule). When one differs, the base changed after the draft: rerun the module and the coverage check (the base
+  README contract version, against `model.contract`, says whether the module itself must change). A freeze from before
+  the cfg was hashed has no `ReportWorkingInstance.cfg` entry; that alone is not drift. When `draft.frozen.json` has no
+  `model` key (a rebuilt freeze, or the model came after the freeze), or `model.surface` is null, rerun them once.
+  `model.surfaceReason` (with a warning from `freeze-draft.mjs`) says why no surface resolved when `model/` held
+  `.tla` files.
 
 - **Feature sources.** When Jira, a comment or the design changed after the revisions in the module header, the model
   is stale: update it, rerun it and the coverage check, then continue.

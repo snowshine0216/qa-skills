@@ -25,7 +25,12 @@ describe('modelHashes', () => {
     expect(modelHashes({ surface: null, feature: [], base: [] })).toEqual({ surface: null, contract: null, feature: {}, base: {} });
   });
 
+  it('records why there is no surface when given a reason', () => {
+    expect(modelHashes({ surface: null, surfaceReason: 'no module EXTENDS a registered base', feature: [], base: [] }))
+      .toEqual({ surface: null, contract: null, surfaceReason: 'no module EXTENDS a registered base', feature: {}, base: {} });
+  });
+
   it('names the base files a feature module depends on, keyed by file name', () => {
-    expect(baseModelFiles(surface)).toEqual(['ReportWorkingInstance.tla', 'view.ts']);
+    expect(baseModelFiles(surface)).toEqual(['ReportWorkingInstance.tla', 'view.ts', 'ReportWorkingInstance.cfg']);
   });
 });

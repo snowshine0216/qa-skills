@@ -27,7 +27,7 @@ describe('freezeDraft', () => {
     const original = await readFile(resolve(dir, 'test-plan.md'), 'utf8');
     expect(await readFile(resolve(dir, 'draft.frozen.md'), 'utf8')).toBe(original);
     const record = await readJson(resolve(dir, 'draft.frozen.json'));
-    expect(result).toEqual({ status: 'frozen', record });
+    expect(result).toEqual({ status: 'frozen', record, warnings: [] });
     expect(record).toMatchObject({
       schema: 'qa-test-plan-frozen-draft/v1', frozenAt: '2026-11-14T01:02:03.000Z',
       revision: null, source: 'test-plan.md',
@@ -78,6 +78,7 @@ describe('freezeDraft', () => {
     expect(record.model.base).toEqual({
       'ReportWorkingInstance.tla': sha(await readFile(resolve(baseDir, 'ReportWorkingInstance.tla'))),
       'view.ts': sha(await readFile(resolve(baseDir, 'view.ts'))),
+      'ReportWorkingInstance.cfg': sha(await readFile(resolve(baseDir, 'ReportWorkingInstance.cfg'))),
     });
     expect((await readJson(resolve(dir, 'draft.frozen.json'))).model).toEqual(record.model);
   });
@@ -89,7 +90,23 @@ describe('freezeDraft', () => {
     const { record } = await freezeDraft({ featureDir: dir });
 
     expect(record.model).toMatchObject({ surface: null, contract: null, base: {} });
+    expect(record.model.surfaceReason).toMatch(/no \.tla module in model\/ EXTENDS a registered base/);
     expect(Object.keys(record.model.feature)).toEqual(['X.tla']);
+  });
+
+  it('returns a warning when model/ holds .tla files but no surface resolves, and none when it does', async () => {
+    await mkdir(resolve(dir, 'model'));
+    await writeFile(resolve(dir, 'model/X.tla'), '---- MODULE X ----\nEXTENDS Naturals\n====\n');
+    const { warnings } = await freezeDraft({ featureDir: dir });
+    expect(warnings).toEqual([expect.stringMatching(/model\/ has \.tla files but no registered surface/)]);
+  });
+
+  it('records no surface reason when model/ has no .tla file', async () => {
+    await mkdir(resolve(dir, 'model'));
+    await writeFile(resolve(dir, 'model/coverage.md'), 'x');
+    const { record, warnings } = await freezeDraft({ featureDir: dir });
+    expect(record.model).not.toHaveProperty('surfaceReason');
+    expect(warnings).toEqual([]);
   });
 
   it('records no model when the feature folder has no model/', async () => {
@@ -140,6 +157,20 @@ describe('freeze-draft CLI', () => {
       const second = cli([dir]);
       expect(second.status).toBe(0);
       expect(second.stdout).toMatch(/already frozen/);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  }, 45000);
+
+  it('prints a warning on stderr when model/ holds .tla files but no surface resolves', async () => {
+    const dir = await mkdtemp(resolve(tmpdir(), 'qa-test-plan-freeze-cli-'));
+    try {
+      await writeFile(resolve(dir, 'test-plan.md'), await readFile(fixture, 'utf8'));
+      await mkdir(resolve(dir, 'model'));
+      await writeFile(resolve(dir, 'model/X.tla'), '---- MODULE X ----\nEXTENDS Naturals\n====\n');
+      const result = cli([dir]);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toMatch(/warning: model\/ has \.tla files but no registered surface/);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
