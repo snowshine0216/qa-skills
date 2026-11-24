@@ -1,0 +1,19 @@
+{
+  "schema": "qa-test-plan-base-registry/v1",
+  "contracts": {
+    "R1": { "hooks": ["Denied(_)", "SaveStep(_, _)", "AnswerStep(_)"] }
+  },
+  "surfaces": [
+    {
+      "id": "report-editor",
+      "module": "ReportWorkingInstance",
+      "dir": "report-editor",
+      "view": "view.ts",
+      "contract": "R1",
+      "status": "active",
+      "build": { "env": "tec-l-1183620", "probedOn": "2026-11-24", "build": null },
+      "probes": "probes.md",
+      "backlog": "backlog.md"
+    }
+  ]
+}

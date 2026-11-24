@@ -1,0 +1,23 @@
+{
+  "schema": "formal-pbt-run/v1",
+  "surface": "report-editor",
+  "target": "RPT_BOMBADIL_M1_20261124",
+  "featureKey": null,
+  "startedAt": "2026-11-24T01:00:00.000Z",
+  "endedAt": "2026-11-24T01:06:00.000Z",
+  "wallMs": 360000,
+  "stop": "driver stalled",
+  "actions": {
+    "clicks": 0,
+    "inputs": 0
+  },
+  "violations": [
+    {
+      "property": "noSpinnerForever",
+      "userVisible": false,
+      "onsets": 7234,
+      "triage": "tool"
+    }
+  ],
+  "replay": null
+}

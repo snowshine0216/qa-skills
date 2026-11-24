@@ -9,11 +9,12 @@ import { featureInputs } from '../readers/jira/features.mjs'
 import { readGitHub } from '../readers/github/index.mjs'
 import { readUsage } from '../readers/usage/index.mjs'
 import { readAreview } from '../readers/areview/index.mjs'
+import { readFormal } from '../readers/formal/index.mjs'
 import { githubInputs, recordedPrTargets } from './githubCache.mjs'
 import { RECEIPT_IDS } from './families.mjs'
 
 // The retired Grok bots are not a source any more (SPEC-verify-areview-cost §4.2, D6).
-export const ALL_SOURCES = Object.freeze(['fixjobs', 'skills', 'jira', 'github', 'usage', 'areview'])
+export const ALL_SOURCES = Object.freeze(['fixjobs', 'skills', 'jira', 'github', 'usage', 'areview', 'formal'])
 const EMPTY = { rows: [], quarantine: [], receipts: [], notes: {} }
 
 const guarded = async (source, fn, readAt) => {
@@ -36,6 +37,10 @@ const usageInputs = (ctx, output) => ({
   cacheDir: join(ctx.paths.dir, 'cache', 'usage'), readAt: ctx.readAt,
 })
 
+export const formalInputs = (ctx, output) => ({
+  outputRoot: output, registryDir: join(ctx.paths.root, 'skills', 'qa-test-plan', 'references', 'models'), readAt: ctx.readAt,
+})
+
 // ctx: { paths, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], storedRows: [row], githubCache, claudeProjectsRoot?, codexSessionsRoot? }
 // Jira runs after the skill readers so it can fetch the features their rows name (spec §4.8);
 // the stored rows cover a collect that does not read `skills`.
@@ -51,12 +56,15 @@ export const runReaders = async (ctx) => {
   const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(ctx, output)), ctx.readAt) : EMPTY
   // automation-review runs live under the primary checkout's output/ (the scorecard's own data root).
   const areview = on('areview') ? await guarded('areview', () => readAreview({ dataRoot: ctx.paths.root, readAt: ctx.readAt }), ctx.readAt) : EMPTY
-  const parts = [fixjobs, skills, jira, github, usage, areview]
+  // Formal records (SPEC-scorecard-formal-tab §1): plan and PBT output, and the base registry and
+  // backlogs of the primary checkout's qa-test-plan skill.
+  const formal = on('formal') ? await guarded('formal', () => readFormal(formalInputs(ctx, output)), ctx.readAt) : EMPTY
+  const parts = [fixjobs, skills, jira, github, usage, areview, formal]
   return {
     rows: parts.flatMap((p) => p.rows ?? []),
     quarantine: parts.flatMap((p) => p.quarantine ?? []),
     receipts: parts.flatMap((p) => p.receipts ?? []),
-    notes: { fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes, areview: areview.notes },
+    notes: { fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes, areview: areview.notes, formal: formal.notes },
     runs: skills.notes?.runs ?? null,
     seenObservations: jira.seenKeys ?? [],
     prs: github.prs ?? [],

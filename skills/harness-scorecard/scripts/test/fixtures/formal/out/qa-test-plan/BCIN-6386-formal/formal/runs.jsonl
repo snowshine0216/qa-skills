@@ -1,0 +1,3 @@
+{"at":"2026-11-24T10:33:12.000Z","purpose":"check","run":"output/qa-test-plan/models/BCIN6386Formal/20261124T103100Z-BCIN6386Formal/run.json","exit":12}
+{"at":"2026-11-24T10:41:05.000Z","purpose":"able-to-fail","run":"output/qa-test-plan/models/BCIN6386Formal/20261124T104000Z-BCIN6386FormalAtf/run.json","exit":12}
+{"at":"2026-11-24T10:54:40.000Z","purpose":"check","run":"output/qa-test-plan/models/BCIN6386Formal/20261124T105300Z-BCIN6386Formal/run.json","exit":12}

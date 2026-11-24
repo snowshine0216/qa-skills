@@ -20,6 +20,8 @@ const LANE_FEATURES = Object.freeze({
   verify: (f) => f.featureKeys ?? [],
   // Settle records the features of the rows a session paid for (collector/settle/usage.mjs).
   'session-usage': (f) => f.attribution?.features ?? [],
+  // Formal records (SPEC-scorecard-formal-tab §1): the plan folder's key, else a PBT run's feature key.
+  formal: (f) => [match(KEY_PREFIX, f.folder) ?? match(KEY_PREFIX, f.featureKey)],
 })
 
 // The row's feature keys, sorted; [NO_FEATURE] when it has none. Legacy TC ids have none.

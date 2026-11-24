@@ -12,6 +12,11 @@ const FAMILY = {
   'qa-test-run': 'qa-test-run',
   'qa-wdio-author': 'author-',
   jira: 'jira-',
+  // The formal source (SPEC-scorecard-formal-tab §1): one receipt per input, each owning its kinds only.
+  'formal-tlc': 'formal-tlc-',
+  'formal-plans': 'formal-plan-',
+  'formal-pbt': 'formal-pbt-',
+  'formal-base': 'formal-base-',
 }
 
 const KIND_TO_RECEIPT = [
@@ -27,6 +32,10 @@ const KIND_TO_RECEIPT = [
   [/^areview-schedule$/, 'areview-outcomes'],
   [/^areview-schedule-settings$/, 'areview-outcomes'],
   [/^areview-fix$/, 'areview-fix'],
+  [/^formal-tlc-/, 'formal-tlc'],
+  [/^formal-plan-/, 'formal-plans'],
+  [/^formal-pbt-/, 'formal-pbt'],
+  [/^formal-base-/, 'formal-base'],
 ]
 
 export const receiptOfKind = (kind) => KIND_TO_RECEIPT.find(([re]) => re.test(kind ?? ''))?.[1] ?? null
@@ -37,6 +46,7 @@ export const RECEIPT_IDS = Object.freeze({
   fixjobs: ['qa-wdio-fix-jobs'],
   skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author'], jira: ['jira'], github: ['github'], usage: ['usage'],
   areview: AREVIEW_RECEIPTS,
+  formal: ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base'],
 })
 
 // The collect source that writes a row of this source kind, or null.

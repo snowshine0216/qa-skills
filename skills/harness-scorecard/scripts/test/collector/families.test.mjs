@@ -44,6 +44,12 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
   it('run.json rows (T21) belong to the areview-summary receipt (the run folders) and retire with the areview family', () => {
     expect(receiptOfKind('areview-run')).toBe('areview-summary')
   })
+  it('formal rows (SPEC-scorecard-formal-tab §1): one receipt per input, each retiring only its own kinds', () => {
+    expect(['formal-tlc-run', 'formal-plan-coverage', 'formal-plan-result', 'formal-plan-folder', 'formal-pbt-run', 'formal-base-surface', 'formal-base-backlog'].map(receiptOfKind))
+      .toEqual(['formal-tlc', 'formal-plans', 'formal-plans', 'formal-plans', 'formal-pbt', 'formal-base', 'formal-base'])
+    expect(sourceOfKind('formal-pbt-run')).toBe('formal')
+    expect(retireFamilies([r('formal-tlc', 'ok'), r('formal-plans', 'error'), r('formal-pbt', 'partial'), r('formal-base', 'unavailable')])).toEqual(['formal-pbt-', 'formal-tlc-'])
+  })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
     expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
   })
