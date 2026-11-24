@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Dump the full TLC state graph of a feature module on the report working-instance base model.
-# Usage: bash dump-graph.sh <Feature.tla> <Feature.cfg> <new-out-dir>
+# Usage: bash dump-graph.sh <Feature.tla> <Feature.cfg> [new-out-dir]
+# Without an out dir the dump goes to the primary checkout's output/qa-test-plan/models/<Feature>/<UTC stamp>-<cfg>-graph/.
 # Copies the base and the feature into <out>/src and runs TLC there with -dump dot,actionlabels <out>/graph.dot.
 # The cfg copy drops INVARIANT, PROPERTY, VIEW, ALIAS, POSTCONDITION and CHECK_DEADLOCK: the graph needs no
 # rules, and a rule that breaks makes TLC print a trace for every breaking state. TLC's output goes to <out>/tlc.out. Exit 0 once TLC has
@@ -8,13 +9,20 @@
 # as the statechart skill does.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-usage() { echo "Usage: bash dump-graph.sh <Feature.tla> <Feature.cfg> <new-out-dir>" >&2; exit 2; }
-[ "$#" -eq 3 ] || usage
-SPEC="$1"; CFG="$2"; OUT="$3"
+usage() { echo "Usage: bash dump-graph.sh <Feature.tla> <Feature.cfg> [new-out-dir]" >&2; exit 2; }
+[ "$#" -eq 2 ] || [ "$#" -eq 3 ] || usage
+SPEC="$1"; CFG="$2"; OUT="${3:-}"
 for f in "$SPEC" "$CFG"; do
   [ -f "$f" ] || { echo "dump-graph: $f not found" >&2; exit 2; }
 done
-[ -e "$OUT" ] && { echo "dump-graph: $OUT exists; pass a new folder" >&2; exit 2; }
+if [ -z "$OUT" ]; then
+  # shellcheck disable=SC1091
+  source "$HERE/out-dir.sh"
+  OUT="$(models_make_out "$SPEC" "$CFG" -graph)" || { echo "dump-graph: cannot create an output folder under the main checkout; pass an out dir" >&2; exit 2; }
+  echo "dump-graph: output in $OUT" >&2
+else
+  [ -e "$OUT" ] && { echo "dump-graph: $OUT exists; pass a new folder" >&2; exit 2; }
+fi
 mkdir -p "$OUT/src" "$OUT/tmp"
 OUT="$(cd "$OUT" && pwd)"
 

@@ -81,6 +81,15 @@ OUT=$(JAVA="$TMP/java-bad" TLA2TOOLS="$TMP/x.jar" bash "$SCRIPT" "$B3/DerivedEle
 [ "$RC" = 1 ] && ok "exit 1" || nok "exit 1 (got $RC)"
 echo "$OUT" | grep -q "something broke" && ok "shows the TLC output" || nok "shows the TLC output"
 
+echo ""
+echo "4b. No output folder: the dump lands in the main checkout's output/qa-test-plan/models/<spec>/<stamp>-graph"
+MAIN="$TMP/main"
+ERR=$(QA_SKILLS_MAIN_ROOT="$MAIN" JAVA="$STUB" TLA2TOOLS="$TMP/x.jar" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" 2>&1 >/dev/null); RC=$?
+[ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC: $ERR)"
+RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*-DerivedElementsOnBase-graph/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
+[ -n "$RUN" ] && [ -s "$RUN/graph.dot" ] && ok "graph under the main root" || nok "graph under the main root"
+[ -n "$RUN" ] && echo "$ERR" | grep -qF "$RUN" && ok "names the output folder" || nok "names the output folder (got: $ERR)"
+
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""
   echo "5. Real TLC: B3 graph"

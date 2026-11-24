@@ -11,8 +11,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   [../plans/2026-11-24-formal-coverage-base-model/](../plans/2026-11-24-formal-coverage-base-model/).
 - ADRs: 0056 Superseded by 0058; 0057 Accepted (measurement recorded); **0058 Accepted** 2026-11-24 (D7): adopt the
   base model for stateful report features in `qa-test-plan`, after base-contract fixes.
-- Branch: `feat/qa-formal-coverage-base-model`, **merged to `main`** on 2026-11-24 (R1–R3 plus the earlier Phase 1B
-  commits). Start R4 on a new branch from `main`.
+- Branch: `feat/qa-formal-coverage-base-model`, **merged to `main`** on 2026-11-24 (PR #1259: R1–R3 plus the earlier
+  Phase 1B commits). R4 is on `feat/qa-formal-coverage-r4` (from `origin/main`, not pushed).
 - **R1 done** (2026-11-24): [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Base contract
   version R1 in [README.md](../../skills/qa-test-plan/references/models/README.md).
 - **R2 done** (2026-11-24): the base lives in
@@ -23,7 +23,13 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   and its cost are in the models README, "Coverage check". Open for R4/R5: a 199-arrow table (c1) is real authoring
   work; the views decide arrow granularity, so view wording matters (B3's DE-editor label hides an existing unsaved
   DE). INV_n-to-case mapping and retired-TC checks (old T1.1) are not in R3; R5 decides whether freeze needs them.
-- Ready: **Phase 1R, R4 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
+- **R4 done** (2026-11-24): [behavior-model.md](../../skills/qa-test-plan/references/behavior-model.md). With it (owner
+  request): `run-feature.sh` and `dump-graph.sh` write to the primary checkout's
+  `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` when no out dir is given, from any worktree; `run-feature.sh`
+  runs the base alone (`bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts`). A
+  fresh-context review found no blocker; its findings (same-second collisions, drift check with no recorded build,
+  backtest wording, copy-back wording, able-to-fail variant location, `REACH_*` in the contract, scope line) are fixed.
+- Ready: **R5 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
 
 ## Evidence and decisions
 
@@ -49,9 +55,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 - From R1: S45 vs RA/template-and-certify.md:104 (does File > Save on a template-created report open Save As or
   overwrite the source?) is still open; R1 follows S45 and probe P14 decides it. Whether a new report is dirty before
   its first edit, and what a timeout does to a never-saved report, are Inferences.
-- R1 ports live in the old worktree's (`.claude/worktrees/glimmering-wondering-thompson`) gitignored `output/qa-formal-spike/2026-11-24/r1/` (this session could not write
-  into the main checkout). Copy them to the main checkout's `output/qa-formal-spike/2026-11-24/` before removing the
-  worktree.
+- R1 ports: copied to the main checkout's `output/qa-formal-spike/2026-11-24/r1/` on 2026-11-24 (`diff -rq` identical).
+  The worktree copy can go with the worktree.
 - Library restarted a third time around 03:43 UTC (`/api/status` at 04:12 UTC reported 28 min 51 s up); cause unknown.
 
 - Base CONSTANTS still open: `CarriedIsUnsaved`, `AddClearsUndo`. Probes not run: P8, P13, P14, P16, P19, P21.
@@ -69,7 +74,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 2. SKILL.md has one optional pointer to the base model and the check (added with the merge); the skeleton step,
    briefing table and freeze hashes are still R5. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
    `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
-3. **Next: R4** (reference doc `references/behavior-model.md`), R5 (SKILL.md, templates, freeze), R6 (first live use).
+3. **Next: R5** (SKILL.md skeleton step pointing at behavior-model.md, Coverage row, briefing arrow table, freeze
+   model hashes), then R6 (first live use).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project
    `B7CA92F04B9FAE8D941C3E9B7E0CD754`, lane `QA_LANE_1`. Lane My Reports holds `RPT_BOMBADIL_M1..M3_20261124`,
    `RPT_BASE_PROBE_20261124`, `RPT_BASE_PROBE_PROMPTED_20261124` and `RPT_BASE_PROBE_SAVEAS_1..3` (kept for reruns).
@@ -78,6 +84,7 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
    via mise (Java: `~/.local/share/mise/installs/java/temurin-25*/`; `tla2tools.jar` under
    `~/.local/share/mise/installs/http-tla2tools/`; `/usr/bin/java` has no runtime).
 5. Commands: base check (in `skills/qa-test-plan/references/models/`)
-   `~/.claude/skills/statechart/scripts/statechart ReportWorkingInstance.tla --config ReportWorkingInstance.cfg --view view.ts --out <new>`;
-   a feature `bash skills/qa-test-plan/references/models/run-feature.sh <Feature.tla> <Feature.cfg> <view.ts> <new>`; D6 runs
+   `bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts`;
+   a feature `bash skills/qa-test-plan/references/models/run-feature.sh <Feature.tla> <Feature.cfg> <view.ts>` (both
+   land in the main checkout's `output/qa-test-plan/models/`); D6 runs
    `ENV_FILE=<main>/.env SPEC_DIR=measure bash measure/run-surfaces.sh <out> <profiles> M2=<reportId>`.
