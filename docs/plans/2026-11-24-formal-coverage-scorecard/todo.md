@@ -10,5 +10,7 @@
 - [x] S8 run-cost config + step view (plan-stage-trace) 6579568a2
 - [x] Specs: r6-pilot, scorecard-formal-tab (approved 2026-11-24)
 - [ ] r6-pilot run (BCIN-6386-formal + one Bombadil run)
-- [ ] scorecard-formal-tab on fixtures, then on pilot data (Playwright desktop + mobile)
-- [ ] Review personas, PR
+- [x] scorecard-formal-tab on fixtures (Playwright desktop + mobile, light + dark: output/playwright/formal-tab/fixtures/)
+- [ ] scorecard-formal-tab verified on pilot data (after r6-pilot)
+- [x] Review personas (code-reviewer, security-auditor, test-engineer): 12 findings fixed, bfa9b5f0e..cea59f813
+- [ ] PR (when the owner asks)
