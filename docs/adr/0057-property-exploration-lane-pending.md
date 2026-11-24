@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-11-23. Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
+Accepted, 2026-11-24 (proposed 2026-11-23). The owner chose to run the measurement now, on two or three
+more Library report surfaces (plan tasks M1–M4). Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
 
 ## Context
 

@@ -2,7 +2,9 @@
 
 ## Status
 
-Proposed, 2026-11-23. Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
+Accepted, 2026-11-24 (proposed 2026-11-23). The owner accepted it with an amendment: the "Revisit when"
+work is started now as Phase 1B of the plan, and a new ADR will supersede this one if the blind backtest passes.
+Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
 
 ## Context
 

@@ -67,7 +67,7 @@ Spec: [t02-bombadil/spec.ts](t02-bombadil/spec.ts).
 | Destructive effects | Inventory diff: nothing created or deleted; the copy was never saved. The first smoke run clicked **Add to Library** and **Add to Favorites** before those were blocked. |
 | Exploration reach (final 10-min run) | ~3,600 non-wait actions in the report editor: objects, page-by, undo/redo, re-prompt, Report Properties tabs, the drill map editor. |
 | Violations (final run) | **1 user-visible event**: "Notification: An unknown error has occurred" with `Invariant Violation: Expected drag drop context` (dialog stayed open, so 2,810 state violations), plus React error #188. JS-level only: 32 console errors, 4 uncaught exceptions, 8 unhandled rejections. |
-| Reproduction gate | `--reproduce` ×3, each in a fresh Chrome with a fresh login: **diverged 3/3**. `shrink` has no external-browser mode. A human-paced replay shows the trigger was a click on Report Limits ⊕ about 50 ms after *Edit Drill Map*, while that modal mounted: a timing race. **Not a defect candidate**; it stays a lead. |
+| Reproduction gate | `--reproduce` ×3, each in a fresh Chrome with a fresh login: **diverged 3/3**. `shrink` has no external-browser mode. A human-paced replay shows the trigger was a click on Report Limits ⊕ about 50 ms after *Edit Drill Map*, while that modal mounted: a timing race. **Not a defect candidate**; it stays a lead. Owner decision 2026-11-24: not sent to developers. |
 
 **Kill criterion.** The boundary held. After one round of fixes, the violations come from one real
 user-visible dialog plus JS-console events, not spec noise, so the criterion is not met. But the run produced
