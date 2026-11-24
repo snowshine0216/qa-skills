@@ -11,8 +11,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   [../plans/2026-11-24-formal-coverage-base-model/](../plans/2026-11-24-formal-coverage-base-model/).
 - ADRs: 0056 Superseded by 0058; 0057 Accepted (measurement recorded); **0058 Accepted** 2026-11-24 (D7): adopt the
   base model for stateful report features in `qa-test-plan`, after base-contract fixes.
-- Branch: `feat/qa-formal-coverage-base-model`, **merged to `main`** on 2026-11-24 (PR #1259: R1–R3 plus the earlier
-  Phase 1B commits). R4 is on `feat/qa-formal-coverage-r4` (from `origin/main`, not pushed).
+- Branches: all merged to `main` on 2026-11-24: PR #1259 (R1–R3 plus the earlier Phase 1B commits), PR #1260 (R4)
+  and PR #1261 (R5). Start R6 on a new branch from `origin/main`.
 - **R1 done** (2026-11-24): [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Base contract
   version R1 in [README.md](../../skills/qa-test-plan/references/models/README.md).
 - **R2 done** (2026-11-24): the base lives in
@@ -22,14 +22,14 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 - **R3 done** (2026-11-24): `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir> [--list]`; how it works
   and its cost are in the models README, "Coverage check". Open for R4/R5: a 199-arrow table (c1) is real authoring
   work; the views decide arrow granularity, so view wording matters (B3's DE-editor label hides an existing unsaved
-  DE). INV_n-to-case mapping and retired-TC checks (old T1.1) are not in R3; R5 decides whether freeze needs them.
+  DE). INV_n-to-case mapping and retired-TC checks (old T1.1) are not in R3; R5 did not add them; they are still open (decide in R6 or Phase 3 whether the freeze or the check needs them).
 - **R4 done** (2026-11-24): [behavior-model.md](../../skills/qa-test-plan/references/behavior-model.md). With it (owner
   request): `run-feature.sh` and `dump-graph.sh` write to the primary checkout's
   `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` when no out dir is given, from any worktree; `run-feature.sh`
   runs the base alone (`bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts`). A
   fresh-context review found no blocker; its findings (same-second collisions, drift check with no recorded build,
   backtest wording, copy-back wording, able-to-fail variant location, `REACH_*` in the contract, scope line) are fixed.
-- **R5 done** (2026-11-24, on `feat/qa-formal-coverage-r4`, not pushed): SKILL.md skeleton step 6 (behavior model,
+- **R5 done** (2026-11-24, merged in PR #1261): SKILL.md skeleton step 6 (behavior model,
   optional), one plan-template Coverage row linking `model/coverage.md`, a briefing "State combinations (behavior
   model)" section that embeds the arrow table (`check-briefing.mjs` compares it with `model/coverage.md` and checks the
   Coverage row), and `draft.frozen.json` `model` hashes (feature files and base files). The skillBudget test was red on
