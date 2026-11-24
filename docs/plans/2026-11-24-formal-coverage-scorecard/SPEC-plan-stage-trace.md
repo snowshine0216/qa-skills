@@ -52,7 +52,8 @@ npx vitest run skills/qa-test-plan   # skillBudget stays green
 ## Project structure
 
 ```text
-lib/run-trace/cli/stage.mjs                     # thin CLI (I/O edge)
+lib/run-trace/cli/stage.mjs                     # thin generic CLI (I/O edge); a skill passes its step list
+skills/qa-test-plan/scripts/stage.mjs           # the plan's entry: the shared CLI limited to QA_TEST_PLAN_STAGES (lib never imports skills)
 lib/run-trace/tests/stageCli.test.mjs           # subprocess smoke test in a temp dir
 skills/qa-test-plan/scripts/lib/stages.mjs      # QA_TEST_PLAN_STAGES, gate list
 skills/qa-test-plan/SKILL.md                    # one paragraph

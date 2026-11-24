@@ -34,7 +34,7 @@ They serve every surface. Each finds the base from the feature module's `EXTENDS
 
 | File | What |
 |---|---|
-| `run-feature.sh` | checks a feature module, or a base alone, with the statechart skill (tests: `bash tests/qa_test_plan_run_feature.sh`) |
+| `run-feature.sh` | checks a feature module, or a base alone, with the statechart skill, and writes the run's record `<out>/run.json` (`formal-tlc-run/v1`: counts from `tlc.out`, rules from `report.md`) whatever statechart's exit, which it keeps. A module in `<feature-dir>/model/` also appends a pointer to `<feature-dir>/formal/runs.jsonl`; `--feature-dir <dir>` and `--purpose check\|able-to-fail\|base` set them for a copy outside `model/` (tests: `bash tests/qa_test_plan_run_feature.sh`) |
 | `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
 | `out-dir.sh` | the default output folder for both: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
 | `resolve-base.sh` | `EXTENDS` → registry entry (`scripts/resolve-base.mjs`). An unknown base exits 2; a `candidate` base warns on stderr |

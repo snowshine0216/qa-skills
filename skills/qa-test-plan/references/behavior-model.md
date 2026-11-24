@@ -42,21 +42,42 @@ Skip it, with a one-line reason in Context, when:
 3. **Small constants.** Bound versions and values to the fewest that still show every behavior (two values, two or
    three versions). Set `WithTemplate = TRUE` only when the feature touches new reports, templates or Save As. Aim for
    a run under a minute; B3 took about 10 s and c1 about a minute and 4.5 GB.
-4. **Run.** `bash skills/qa-test-plan/references/models/run-feature.sh <tla> <cfg> <view>`. With no out dir the
+4. **Run.** `bash skills/qa-test-plan/references/models/run-feature.sh <tla> <cfg> <view>` on the files in
+   `model/`. With no out dir the
    report and chart land in the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/`, from any
    linked or managed worktree (a standalone clone uses its own `output/`). Read `out/report.md` and turn each result into a plan row (next section).
+   The run also writes `run.json` (`formal-tlc-run/v1`) beside `out/` and, because the module sits in
+   `<feature-dir>/model/`, appends a `check` pointer to `<feature-dir>/formal/runs.jsonl`. Rerun after every model
+   change: the coverage check reads the latest `check` run.
 5. **Able to fail.** Copy the module, cfg and view to a scratch folder outside `model/` (the coverage check refuses a
    second module there), break the copy once on purpose (drop a guard, or change what an edit stores) and run
-   `run-feature.sh` on it. A feature rule must break. If no variant breaks any feature rule, the rules are too weak: add or sharpen one before
-   trusting a pass. Record the variant and the rule that caught it in `model/coverage.md`, under the table.
+   `bash skills/qa-test-plan/references/models/run-feature.sh <copy.tla> <copy.cfg> <copy view> --purpose able-to-fail --feature-dir <feature-dir>`.
+   A **feature rule** must break: a broken rule that is not a base rule (an `INVARIANT` of the surface's base cfg,
+   `ReportWorkingInstance.cfg` for `report-editor`), not a `REACH_*` target and not the deadlock check. If no variant
+   breaks any feature rule, the rules are too weak: add or sharpen one before
+   trusting a pass. Record the variant and the rule that caught it in `model/coverage.md`, under the table. The
+   coverage check fails until some `able-to-fail` run in `formal/runs.jsonl` broke a feature rule.
 6. **Coverage.** `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir> --list` starts
-   `model/coverage.md`. Fill "Covered by" with `TC-n` or `Not tested: <reason>`, then run the check without
-   `--list` until it exits 0. A large table (c1: 199 arrows) is real authoring work: group arrows into one case with
+   `model/coverage.md`. Fill "Covered by" with `TC-n` or `Not tested: <reason>`. Below it, after a heading (a table
+   must not follow another without a line between them), add the **Results** table, one row per result of the latest
+   `check` run plus any base gap:
+
+   | Result | Kind | Went to |
+   |---|---|---|
+   | `INV_F2` | rule-break | Q3 |
+   | `REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE` | reach | TC-04 |
+   | `INV_ASK` | base-rule | BG-10 |
+
+   **Kind** is `rule-break` (a feature rule), `reach`, `deadlock`, `base-rule` or `base-gap`. **Went to** is `Qn`,
+   `Align n`, `TC-n`, `BG-n` (a list is fine: `Q3, Align 2`) or `none: <reason>` (next section says which). Then run
+   the check without `--list` until it exits 0. It fails when an arrow has no row, when a rule broken in the latest
+   `check` run has no Results row (or the wrong kind), or when no `able-to-fail` run broke a feature rule; each run
+   writes `<feature-dir>/formal/coverage.json` (`formal-coverage/v1`) for the scorecard. A large table (c1: 199 arrows) is real authoring work: group arrows into one case with
    variants where the steps differ only in the base step, as the variants guide allows.
 7. **Plan row, then back to SKILL.md.** Add the plan's one Coverage row,
    `| Behavior model ([model/coverage.md](model/coverage.md)) | ... |`, naming the cases the table uses, and continue
    with SKILL.md step 7. Its freeze also records the sha256 of every file in `model/` and of the base files the module
-   extends, with the base's surface and contract (`draft.frozen.json`, `model`). At SKILL.md step 9, copy the table unchanged into the briefing's "State
+   extends, with the base's surface and contract (`draft.frozen.json`, `model`). At SKILL.md step 9, copy the arrow table (not the Results table) unchanged into the briefing's "State
    combinations (behavior model)" section, and copy it again whenever it changes: `check-briefing.mjs` fails when
    the copy or the Coverage row is missing or differs, or when a Coverage row links a missing `model/coverage.md`.
 
@@ -73,7 +94,8 @@ Skip it, with a one-line reason in Context, when:
 | An escape the base cannot reach | The base lacks a state or step the escape path needs | An Open question and an `unreachable-escape` backlog row |
 | TLC runs out of time or memory | Constants too large | Shrink the constants (step 3) |
 
-A model result is a finding about the requirements, not a defect. A defect needs a product run.
+A model result is a finding about the requirements, not a defect. A defect needs a product run. Each TLC result in
+the table above becomes a row of the Results table in `model/coverage.md` (step 6), with the target it went to.
 
 ## Drift check
 

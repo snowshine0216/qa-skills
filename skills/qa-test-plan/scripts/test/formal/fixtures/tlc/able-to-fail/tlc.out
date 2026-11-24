@@ -1,0 +1,71 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Warning: Please run the Java VM which executes TLC with a throughput optimized garbage collector by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 0 and seed 5089233026251199411 with 1 worker on 14 cores with 12288MB heap and 64MB offheap memory [pid: 52486] (Mac OS X 26.7.3 aarch64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /work/run/src/DerivedElementsOnBase.tla
+Parsing file /work/run/src/ReportWorkingInstance.tla
+Parsing file /tmp/statechart/tmp-verdict-1/Naturals.tla
+Parsing file /tmp/statechart/tmp-verdict-1/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module ReportWorkingInstance
+Semantic processing of module DerivedElementsOnBase
+Starting... (2026-11-24 16:08:11)
+Computing initial states...
+Finished computing initial states: 1 distinct state generated at 2026-11-24 16:08:11.
+Error: Invariant INV_DE_MODAL_IN_AUTHORING is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ de |-> <<"none", "inherit", "inherit">>,
+  modal |-> FALSE,
+  reached |-> FALSE,
+  reachedEdit |-> FALSE ]
+/\ screen = "closed"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 2: <YouOpenTheDEEditor line 24, col 23 to line 24, col 88 of module DerivedElementsOnBase>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ de |-> <<"none", "inherit", "inherit">>,
+  modal |-> TRUE,
+  reached |-> FALSE,
+  reachedEdit |-> FALSE ]
+/\ screen = "closed"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+4 states generated, 4 distinct states found, 2 states left on queue.
+The depth of the complete state graph search is 2.
+Finished in 00s at (2026-11-24 16:08:11)
+

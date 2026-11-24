@@ -106,16 +106,95 @@ ERR=$(QA_MODELS_REGISTRY="$TMP/reg/registry.json" STATECHART="$STUB" bash "$SCRI
 echo "$ERR" | grep -q "candidate" && ok "warns about the candidate base" || nok "warns about the candidate base (got: $ERR)"
 [ "$(cat "$TMP/out9/src/view.ts" 2>/dev/null)" = "// alt view" ] && ok "base view taken from the registry entry's dir" || nok "base view taken from the registry entry's dir"
 
+# run.json checks: jget <file> <js expression on r> prints the value as JSON.
+jget() { node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.stdout.write(JSON.stringify((0,eval)("(r)=>"+process.argv[2])(r)))' "$1" "$2" 2>/dev/null; }
+# A stub statechart that writes the captured B3 outputs into --out and exits 1, as TLC does when a rule breaks.
+TLC_FIX="$ROOT/skills/qa-test-plan/scripts/test/formal/fixtures/tlc/b3"
+STUB_B3="$TMP/statechart-b3"
+cat > "$STUB_B3" <<EOF
+#!/usr/bin/env bash
+while [ "\$#" -gt 0 ]; do [ "\$1" = --out ] && OUTD="\$2"; shift; done
+mkdir -p "\$OUTD" && cp "$TLC_FIX/tlc.out" "$TLC_FIX/report.md" "\$OUTD/"
+exit 1
+EOF
+chmod +x "$STUB_B3"
+
+echo ""
+echo "10. A broken rule: statechart exits 1, run-feature still writes run.json and exits 1"
+STATECHART="$STUB_B3" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out10" >/dev/null 2>"$TMP/err10"; RC=$?
+[ "$RC" = 1 ] && ok "exit 1 propagated" || nok "exit 1 propagated (got $RC: $(cat "$TMP/err10"))"
+J="$TMP/out10/run.json"
+[ "$(jget "$J" 'r.schema')" = '"formal-tlc-run/v1"' ] && ok "run.json written (formal-tlc-run/v1)" || nok "run.json written (formal-tlc-run/v1)"
+[ "$(jget "$J" '[r.statesGenerated,r.distinctStates,r.depth,r.exit]')" = '[37,24,4,1]' ] && ok "counts from tlc.out, exit 1" || nok "counts from tlc.out, exit 1 (got $(jget "$J" '[r.statesGenerated,r.distinctStates,r.depth,r.exit]'))"
+[ "$(jget "$J" '[r.surface,r.module,r.cfg,r.purpose,r.featureDir]')" = '["report-editor","DerivedElementsOnBase","DerivedElementsOnBase.cfg","check",null]' ] \
+  && ok "surface, module, purpose check, no feature folder" || nok "surface, module, purpose check, no feature folder (got $(jget "$J" '[r.surface,r.module,r.cfg,r.purpose,r.featureDir]'))"
+[ "$(jget "$J" 'r.rulesBroken.map(x=>x.name).concat(r.reach.map(x=>x.name))')" = '["INV_NOLOSS","INV_ASK","REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE","REACH_DE_AFTER_EXECUTED_TEMPLATE_EDIT"]' ] \
+  && ok "broken rules and reach targets from report.md" || nok "broken rules and reach targets from report.md"
+[ "$(jget "$J" 'typeof r.wallMs==="number"&&r.wallMs>=0&&r.startedAt<=r.endedAt')" = true ] && ok "clock recorded" || nok "clock recorded"
+
+echo ""
+echo "11. A module in <feature-dir>/model/: featureDir inferred, a pointer appended to <feature-dir>/formal/runs.jsonl"
+MAIN11="$TMP/main11"; FD="$MAIN11/output/qa-test-plan/DEMO-1"
+mkdir -p "$FD/model" && cp "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$FD/model/"
+QA_SKILLS_MAIN_ROOT="$MAIN11" STATECHART="$STUB_B3" bash "$SCRIPT" "$FD/model/DerivedElementsOnBase.tla" "$FD/model/DerivedElementsOnBase.cfg" "$FD/model/view-de.ts" >/dev/null 2>"$TMP/err11"; RC=$?
+[ "$RC" = 1 ] && ok "exit 1" || nok "exit 1 (got $RC: $(cat "$TMP/err11"))"
+RUN11="$(ls -d "$MAIN11"/output/qa-test-plan/models/DerivedElementsOnBase/*/ 2>/dev/null | head -1)"; RUN11="${RUN11%/}"
+[ "$(jget "$RUN11/run.json" 'r.featureDir')" = '"output/qa-test-plan/DEMO-1"' ] && ok "featureDir relative to the main checkout" || nok "featureDir relative to the main checkout (got $(jget "$RUN11/run.json" 'r.featureDir'))"
+LINES=$(wc -l < "$FD/formal/runs.jsonl" 2>/dev/null | tr -d ' ')
+[ "$LINES" = 1 ] && ok "one runs.jsonl line" || nok "one runs.jsonl line (got $LINES)"
+head -1 "$FD/formal/runs.jsonl" > "$TMP/line11.json" 2>/dev/null
+[ "$(jget "$TMP/line11.json" '[r.schema,r.purpose,r.run]')" = "[\"formal-tlc-run-pointer/v1\",\"check\",\"output/qa-test-plan/models/DerivedElementsOnBase/$(basename "$RUN11")/run.json\"]" ] \
+  && ok "pointer names the run, relative" || nok "pointer names the run, relative (got $(cat "$TMP/line11.json"))"
+
+echo ""
+echo "12. An able-to-fail copy outside model/: --purpose and --feature-dir, flags before or after the positionals"
+mkdir -p "$TMP/scratch12" && cp "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/scratch12/"
+QA_SKILLS_MAIN_ROOT="$MAIN11" STATECHART="$STUB_B3" bash "$SCRIPT" --purpose able-to-fail "$TMP/scratch12/DerivedElementsOnBase.tla" "$TMP/scratch12/DerivedElementsOnBase.cfg" "$TMP/scratch12/view-de.ts" "$TMP/out12" --feature-dir "$FD" >/dev/null 2>"$TMP/err12"; RC=$?
+[ "$RC" = 1 ] && ok "exit 1" || nok "exit 1 (got $RC: $(cat "$TMP/err12"))"
+[ "$(jget "$TMP/out12/run.json" '[r.purpose,r.featureDir]')" = '["able-to-fail","output/qa-test-plan/DEMO-1"]' ] && ok "purpose and feature folder from the flags" || nok "purpose and feature folder from the flags (got $(jget "$TMP/out12/run.json" '[r.purpose,r.featureDir]'))"
+tail -1 "$FD/formal/runs.jsonl" > "$TMP/line12.json" 2>/dev/null
+[ "$(jget "$TMP/line12.json" '[r.purpose,r.run]')" = '["able-to-fail",null]' ] && ok "second pointer: able-to-fail, run outside the main checkout is null" || nok "second pointer (got $(cat "$TMP/line12.json"))"
+
+echo ""
+echo "13. Bad flags: exit 2 before any run"
+OUT=$(STATECHART="$STUB_B3" bash "$SCRIPT" --purpose probe "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out13" 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "purpose" && [ ! -e "$TMP/out13" ] && ok "bad --purpose" || nok "bad --purpose (got $RC: $OUT)"
+OUT=$(STATECHART="$STUB_B3" bash "$SCRIPT" --feature-dir "$TMP/nope" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out13" 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "nope" && [ ! -e "$TMP/out13" ] && ok "missing --feature-dir folder" || nok "missing --feature-dir folder (got $RC: $OUT)"
+OUT=$(STATECHART="$STUB_B3" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out13" --purpose 2>&1); RC=$?
+[ "$RC" = 2 ] && ok "flag with no value" || nok "flag with no value (got $RC: $OUT)"
+
+echo ""
+echo "14. The base alone: purpose base, no feature folder, no runs.jsonl; nothing written into the base folder"
+BEFORE="$(ls "$BASE" | tr '\n' ' ')"
+(cd "$BASE" && STATECHART="$STUB_B3" bash ../run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts "$TMP/out14") >/dev/null 2>&1
+[ "$(jget "$TMP/out14/run.json" '[r.purpose,r.featureDir,r.module]')" = '["base",null,"ReportWorkingInstance"]' ] && ok "purpose base" || nok "purpose base (got $(jget "$TMP/out14/run.json" '[r.purpose,r.featureDir,r.module]'))"
+[ "$(ls "$BASE" | tr '\n' ' ')" = "$BEFORE" ] && ok "base folder unchanged" || nok "base folder unchanged"
+
+echo ""
+echo "15. statechart writes nothing: run.json still written, counts null with a reason, exit kept"
+STATECHART="$STUB" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out15" >/dev/null 2>&1; RC=$?
+[ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC)"
+[ "$(jget "$TMP/out15/run.json" '[r.statesGenerated,r.countsReason,r.rulesBroken,r.exit]')" = '[null,"tlc.out is missing",null,0]' ] \
+  && ok "null counts, never 0" || nok "null counts, never 0 (got $(jget "$TMP/out15/run.json" '[r.statesGenerated,r.countsReason,r.rulesBroken,r.exit]'))"
+
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""
-  echo "10. Real statechart: B3 and the base alone"
-  bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out5" >/dev/null 2>&1
+  echo "16. Real statechart: B3 and the base alone; run.json counts equal tlc.out"
+  bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$TMP/out5" >/dev/null 2>&1; RC=$?
+  [ "$RC" = 1 ] && ok "B3 exits 1 (a base rule breaks)" || nok "B3 exits 1 (got $RC)"
   R="$TMP/out5/out/report.md"
   grep -q "REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE breaks" "$R" && ok "B3 escape path reached" || nok "B3 escape path reached"
   grep -q "TypeOK, INV_LIVE, INV_CONSUME, INV_DE_CONSUME, NoDeadlock" "$R" && ok "B3 rules hold" || nok "B3 rules hold"
-  (cd "$BASE" && bash ../run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts "$TMP/out10") >/dev/null 2>&1
-  R="$TMP/out10/out/report.md"
+  FINAL="$(grep -E '^[0-9,]+ states generated, [0-9,]+ distinct states found' "$TMP/out5/out/tlc.out" | tail -1 | sed -E 's/^([0-9,]+) states generated, ([0-9,]+) distinct.*/\1,\2/' | tr -d ' ')"
+  DEPTH="$(grep -E '^The depth of the complete state graph search is' "$TMP/out5/out/tlc.out" | tail -1 | sed -E 's/.* is ([0-9]+)\./\1/')"
+  [ -n "$FINAL" ] && [ "$(jget "$TMP/out5/run.json" '[r.statesGenerated,r.distinctStates,r.depth].join(",")')" = "\"$FINAL,$DEPTH\"" ] \
+    && ok "run.json counts equal tlc.out ($FINAL, depth $DEPTH)" || nok "run.json counts equal tlc.out (tlc.out $FINAL,$DEPTH; run.json $(jget "$TMP/out5/run.json" '[r.statesGenerated,r.distinctStates,r.depth]'))"
+  [ "$(jget "$TMP/out5/run.json" 'r.exit')" = 1 ] && ok "run.json exit 1" || nok "run.json exit 1"
+  (cd "$BASE" && bash ../run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts "$TMP/out16") >/dev/null 2>&1
+  R="$TMP/out16/out/report.md"
   grep -q "INV_NOLOSS breaks" "$R" && grep -q "TypeOK, INV_LIVE, INV_CONSUME, NoDeadlock" "$R" && ok "base alone from report-editor/" || nok "base alone from report-editor/"
+  [ "$(jget "$TMP/out16/run.json" '[r.purpose,r.rulesBroken.map(x=>x.name).join(",")]')" = '["base","INV_NOLOSS,INV_ASK"]' ] && ok "base run.json" || nok "base run.json"
 fi
 
 echo ""

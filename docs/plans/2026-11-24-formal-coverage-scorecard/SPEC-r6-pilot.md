@@ -53,7 +53,7 @@ Acceptance:
 ```bash
 node skills/qa-test-plan/scripts/feature-dir.mjs BCIN-6386-formal
 node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir <feature-dir> --phase start|end
-node lib/run-trace/cli/stage.mjs --run-dir <feature-dir> --stage <name> --open|--close [--minutes n]
+node skills/qa-test-plan/scripts/stage.mjs --run-dir <feature-dir> --stage <name> --open|--close [--minutes n]
 bash skills/qa-test-plan/references/models/run-feature.sh <tla> <cfg> <view>
 node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir>
 node skills/qa-test-plan/scripts/freeze-draft.mjs <feature-dir> && node skills/qa-test-plan/scripts/check-briefing.mjs <feature-dir>
