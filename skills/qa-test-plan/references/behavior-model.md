@@ -1,9 +1,11 @@
 # Behavior model guide
 
 Optional. For a **stateful Library report feature** only, the plan may add a TLA+ feature module on the
-[report base model](models/README.md) and check that every base × feature arrow maps to a case or a disposition.
-The [models README](models/README.md) is the contract (what the base gives, the hooks, how to write a module). This
-guide says when to use it, how to work with it, how its results become plan rows, and how it stays current.
+[report base model](models/report-editor/README.md) and check that every base × feature arrow maps to a case or a
+disposition. The [report-editor README](models/report-editor/README.md) is the contract (what the base gives, the
+hooks, how to write a module). The bases are entries of a registry keyed by surface ([models README](models/README.md));
+plans use **active** bases only (`report-editor` today). This guide says when to use it, how to work with it, how its
+results become plan rows, and how it and its backlog stay current.
 
 ## What it is, and what it is not
 
@@ -24,13 +26,15 @@ feature dialog or a per-definition setting usually qualifies; a pure rendering o
 Skip it, with a one-line reason in Context, when:
 
 - the feature never changes the definition or the instance state (read-only display, export, styling);
-- the surface is not a Library report (dashboards and documents need their own base; Workstation is not modeled);
+- the surface has no `active` base in the registry (dashboards and documents need their own base, models README,
+  "Adding a surface"; a `candidate` base is for backtests only; Workstation is not modeled);
 - the owner declines it.
 
 ## Steps (skeleton stage, step 6: after the draft's case list, before the freeze)
 
-1. **Folder.** Create `<feature-dir>/model/` with one `.tla` that EXTENDS `ReportWorkingInstance`, its `.cfg` (same
-   name) and one `view-*.ts` (models README, "Writing a feature module").
+1. **Folder.** Create `<feature-dir>/model/` with one `.tla` that EXTENDS the active base's module
+   (`ReportWorkingInstance` for `report-editor`), its `.cfg` (same name) and one `view-*.ts` (report-editor README,
+   "Writing a feature module"). The tools find the base from that `EXTENDS` line through the registry.
 2. **Sources.** Cite a source for every action and rule in a comment: an AC, a Figma frame, a linked defect, a
    comment, or a base row (S<n>, P<n>). An element with no source is an *Inference*: mark it so and add an Open
    question. Never copy a PR's code into the model: code findings stay in the briefing and become alignment rows.
@@ -52,7 +56,7 @@ Skip it, with a one-line reason in Context, when:
 7. **Plan row, then back to SKILL.md.** Add the plan's one Coverage row,
    `| Behavior model ([model/coverage.md](model/coverage.md)) | ... |`, naming the cases the table uses, and continue
    with SKILL.md step 7. Its freeze also records the sha256 of every file in `model/` and of the base files the module
-   extends (`draft.frozen.json`, `model`). At SKILL.md step 9, copy the table unchanged into the briefing's "State
+   extends, with the base's surface and contract (`draft.frozen.json`, `model`). At SKILL.md step 9, copy the table unchanged into the briefing's "State
    combinations (behavior model)" section, and copy it again whenever it changes: `check-briefing.mjs` fails when
    the copy or the Coverage row is missing or differs, or when a Coverage row links a missing `model/coverage.md`.
 
@@ -61,11 +65,12 @@ Skip it, with a one-line reason in Context, when:
 | Result | What it means | Goes to |
 |---|---|---|
 | A feature rule breaks | The sources allow a path that the rule says must not happen, or the rule is wrong | Open question (owner or designer) with the shortest path; an Align with developers row when only a developer can answer. Never weaken the rule or the model to make it pass |
-| A `REACH_*` target "breaks" | The combination is reachable (a reach target is an INVARIANT written as "never reaches X"; models README step 10, B3) | A case, or a variant of one; its shortest path seeds `Pre:` and the steps in the detailed stage |
+| A `REACH_*` target "breaks" | The combination is reachable (a reach target is an INVARIANT written as "never reaches X"; report-editor README step 10, B3) | A case, or a variant of one; its shortest path seeds `Pre:` and the steps in the detailed stage |
 | A base rule breaks (`INV_ASK`, `INV_NOLOSS`) | Observed product behavior, already an open base question | Nothing new, unless the feature loses its own data on that path: then a case and a Must-know or risk line |
 | Deadlock | A model error, or a feature dialog with no way out | Fix the model, or an Open question when the sources give no exit |
 | An uncovered arrow | A base × feature combination with no case | A case, or `Not tested: <reason>` in `model/coverage.md` |
-| A base gap (the feature needs behavior the base lacks) | The base contract does not cover the feature | An Open question in the plan and a base change through a pull request (below); never patch base variables from the module |
+| A base gap (the feature needs behavior the base lacks) | The base contract does not cover the feature | An Open question in the plan, a `base-gap` row in the base backlog (below) and a base change through a pull request; never patch base variables from the module |
+| An escape the base cannot reach | The base lacks a state or step the escape path needs | An Open question and an `unreachable-escape` backlog row |
 | TLC runs out of time or memory | Constants too large | Shrink the constants (step 3) |
 
 A model result is a finding about the requirements, not a defect. A defect needs a product run.
@@ -74,34 +79,56 @@ A model result is a finding about the requirements, not a defect. A defect needs
 
 On every resume, before the plan advances:
 
-- **Base since the freeze.** When the sha256 of `references/models/ReportWorkingInstance.tla` or `view.ts` differs
-  from `model.base` in `draft.frozen.json`, the base changed after the draft: rerun the module and the coverage check
-  (the models README contract version says whether the module itself must change). When `draft.frozen.json` has no
-  `model` key (a rebuilt freeze, or the model came after the freeze), rerun them once.
+- **Base since the freeze.** `model.surface` in `draft.frozen.json` names the base (`report-editor`) and
+  `model.base` holds the sha256 of its files keyed by file name (`ReportWorkingInstance.tla`, `view.ts` in
+  `references/models/report-editor/`). When one differs, the base changed after the draft: rerun the module and the
+  coverage check (the base README contract version, against `model.contract`, says whether the module itself must
+  change). When `draft.frozen.json` has no `model` key (a rebuilt freeze, or the model came after the freeze), or
+  `model.surface` is null, rerun them once.
 
 - **Feature sources.** When Jira, a comment or the design changed after the revisions in the module header, the model
   is stale: update it, rerun it and the coverage check, then continue.
-- **Library build.** The base carries a build stamp in the models README. When the build under test differs, rerun
+- **Library build.** The base carries a build stamp in its README and in its registry entry (`build`). When the build
+  under test differs, rerun
   the probes in [models/report-editor/probes.md](models/report-editor/probes.md). No build was recorded on 2026-11-24 (the UI and `/api/status`
   show none), so until one is: rerun the probes on the first plan after the test environment's Library is upgraded or
-  redeployed, and record the build (About dialog, release notes or the deployment record) and date in the stamp. When
-  a verdict changes, the base changes (below) before any plan uses it. A probe list stale for more than one release
-  is a revisit trigger in ADR 0058.
+  redeployed, and record the build (About dialog, release notes or the deployment record) and date in the stamp and
+  in `registry.json`. When a verdict changes, add a `probe-drift` backlog row; the base changes (below) before any
+  plan uses it. A probe list stale for more than one release is a revisit trigger in ADR 0058.
+
+## The base backlog
+
+Each base keeps a backlog beside it ([report-editor/backlog.md](models/report-editor/backlog.md)): one table,
+`| ID | Opened | Kind | Item | Source | Status |`. IDs are `BG-n`, and a number is never reused. Kind is
+`base-gap`, `unreachable-escape`, `probe-drift`, `open-constant` or `open-question`. Status is `open` or
+`closed: #<PR> <date>`. This is the improvement loop:
+
+1. **A feature run feeds it.** A run that hits a base gap, an escape the base cannot reach, or a probe verdict change
+   adds a backlog row (the next free `BG-n`, today's date, the kind, and a Source that cites the plan folder) as well
+   as the plan's open question. A plan folder adds open rows only: it never edits the base or a closed row.
+2. **A base pull request closes it.** The PR names the `BG-n` rows it closes and marks each
+   `closed: #<PR> <date>` (next section).
+3. **The scorecard counts it.** Rows are counted by surface, kind and status.
+
+`node skills/qa-test-plan/scripts/check-base-registry.mjs` fails on a malformed backlog: a duplicate ID, a bad kind
+or a bad status.
 
 ## Keeping the base current
 
-The base lives in the skill (`references/models/`) and changes only through a reviewed pull request, never from a
-plan folder. A base change:
+The base lives in the skill (`references/models/<surface>/`, `report-editor/` for reports) and changes only through
+a reviewed pull request, never from a plan folder. A base change:
 
 1. cites the source or probe that motivates it, and updates `probes.md` and the build stamp when a probe moved;
-2. reruns the base configs (`bash run-feature.sh ReportWorkingInstance.tla <cfg> view.ts`), the chart config
-   (`ReportWorkingInstanceChart.cfg`) and the able-to-fail variant, and copies the new `report.md` and `chart.mmd`
-   from those run folders into `references/models/` (the one deliberate copy: the base's record is versioned in the
-   skill);
-3. passes `RUN_TLC=1 bash tests/qa_test_plan_run_feature.sh`, `RUN_TLC=1 bash tests/qa_test_plan_dump_graph.sh` and
-   `npx vitest run skills/qa-test-plan/scripts/test/model skills/qa-test-plan/scripts/test/check-model-coverage.test.mjs`;
-4. bumps the contract version in the models README when a hook, a variable or an action name changes, and says which
-   feature modules must be rerun.
+2. reruns the base configs (`bash ../run-feature.sh ReportWorkingInstance.tla <cfg> view.ts` in
+   `references/models/report-editor/`), the chart config (`ReportWorkingInstanceChart.cfg`) and the able-to-fail
+   variant, and copies the new `report.md` and `chart.mmd` from those run folders into the base folder (the one
+   deliberate copy: the base's record is versioned in the skill);
+3. passes `RUN_TLC=1 bash tests/qa_test_plan_run_feature.sh`, `RUN_TLC=1 bash tests/qa_test_plan_dump_graph.sh`,
+   `node skills/qa-test-plan/scripts/check-base-registry.mjs` and
+   `npx vitest run skills/qa-test-plan/scripts/test/registry skills/qa-test-plan/scripts/test/model skills/qa-test-plan/scripts/test/check-model-coverage.test.mjs`;
+4. bumps the contract version in the base README and in `registry.json` when a hook, a variable or an action name
+   changes, and says which feature modules must be rerun;
+5. names the backlog rows it closes and marks them closed.
 
 ## Tools
 

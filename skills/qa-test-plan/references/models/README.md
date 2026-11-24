@@ -1,0 +1,81 @@
+# Behavior-model bases: the registry
+
+A **base** models one product surface's working instance, so a feature module adds only the feature's own actions.
+Each base is one folder here and one entry in [registry.json](registry.json), keyed by surface. When to use a model,
+how its results become plan rows and how a base stays current: [behavior-model.md](../behavior-model.md).
+
+| Surface | Base | Status | Contract |
+|---|---|---|---|
+| `report-editor` | [report-editor/](report-editor/README.md): one Library report working instance | active | R1 |
+
+The contract (what the base gives a feature, its hooks, how to write a feature module, the coverage check) lives in
+each base's own README: [report-editor/README.md](report-editor/README.md).
+
+## Registry entries
+
+| Field | What |
+|---|---|
+| `id` | the surface id (`report-editor`); `draft.frozen.json` records it as `model.surface` |
+| `module` | the base TLA+ module name; a feature module names it on its `EXTENDS` line |
+| `dir` | the base folder, relative to this one |
+| `view` | the base view file in `dir`; a feature view imports it |
+| `contract` | the contract version (`R1`); the base README states the same `Contract version **R1**` |
+| `status` | `active` (plans use it) or `candidate` (backtests only, until recorded backtest evidence) |
+| `build` | `{ env, probedOn, build }`: where and when the probes ran, and the product build (`null` while unknown) |
+| `probes`, `backlog` | file names in `dir`: the probe rerun list and the base backlog |
+
+`contracts` maps each contract version to the hooks its base module must declare as CONSTANTS (for R1:
+`Denied(_)`, `SaveStep(_, _)`, `AnswerStep(_)`).
+
+## Shared tools
+
+They serve every surface. Each finds the base from the feature module's `EXTENDS` line through the registry
+(`resolve-base.sh`); the base module itself resolves to its own surface, so a base runs alone too.
+
+| File | What |
+|---|---|
+| `run-feature.sh` | checks a feature module, or a base alone, with the statechart skill (tests: `bash tests/qa_test_plan_run_feature.sh`) |
+| `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
+| `out-dir.sh` | the default output folder for both: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
+| `resolve-base.sh` | `EXTENDS` → registry entry (`scripts/resolve-base.mjs`). An unknown base exits 2; a `candidate` base warns on stderr |
+
+`QA_MODELS_REGISTRY` points the tools at another registry file (tests and backtests). `check-model-coverage.mjs`
+and `freeze-draft.mjs` resolve the base the same way.
+
+## Checking the registry
+
+`node skills/qa-test-plan/scripts/check-base-registry.mjs [<Feature.tla> ...]` exits 0 only when every entry's files
+exist, its module declares the hooks of its contract, its backlog parses (unique `BG-n` ids, valid kinds and
+statuses) and its README states the registry's contract version. Each feature module named must `EXTEND` one
+registered base (a `candidate` base is a warning). Exit 1 lists the problems; exit 2 is a usage error or an
+unreadable registry. `npm test` runs it through `scripts/test/registry/`.
+
+## Adding a surface
+
+A new surface (a dashboard, a document) is a new folder and a registry row, not a change to the tools. Follow the
+report base's path ([ADR 0058](../../../../docs/adr/0058-report-working-instance-base-model.md)), in this order:
+
+1. **Source catalog.** List what the sources say the surface's working instance does (open, edit, execute, undo,
+   save, close, leave, timeout), one row per behavior with its source (S<n>), as the report base's
+   [sources.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/sources.md) does.
+2. **Live probes.** Run the behaviors no source settles on a live environment, at least twice each, and write them
+   up as `<surface>/probes.md`: a rerun list with the environment, the date and the build. A behavior no probe
+   settles stays a CONSTANT and gets an `open-constant` backlog row.
+3. **Base module with the hook contract.** Write `<surface>/<Module>.tla`, its checking cfgs and `view.ts`. Cite a
+   source or a probe for every action. Declare the contract's hooks as CONSTANTS (a new contract id, such as `D1`,
+   goes into `contracts` with its hooks) and write the contract in `<surface>/README.md`: what the base gives a
+   feature, the hooks, how to write a feature module, and `Contract version **<id>**`. Add `<surface>/backlog.md`
+   with the backlog table header. Register it in `registry.json` with `"status": "candidate"` and the probe `build`
+   record, and run `node skills/qa-test-plan/scripts/check-base-registry.mjs` until it exits 0. The shared tools
+   now find the base from an `EXTENDS` line; run it alone with `bash ../run-feature.sh <Module>.tla <cfg> view.ts`
+   in its folder.
+4. **Able to fail.** Break a copy of the base once on purpose (drop a guard, change what an edit stores) and run
+   it: a base rule must break. Record the variant and the rule that caught it in the README.
+5. **Blind backtest (ADR 0058).** Seal escaped defects before reading them, have fresh modelers write feature
+   modules on the new base from pre-escape sources only, and judge whether the composed models reach the escape
+   paths. Fix the pass rule before any result. Record the result with its evidence.
+6. **Promote it.** Set `"status": "active"` in a reviewed pull request that links the recorded backtest evidence.
+
+A new base enters as `candidate`: the tools run on it with a warning on stderr, which is what steps 4 and 5 need.
+It becomes `active` only with recorded backtest evidence. Plans use active bases only
+([behavior-model.md](../behavior-model.md)).
