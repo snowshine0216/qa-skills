@@ -13,8 +13,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 104 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 8 function totals, 4 turnarounds, 1 run duration', () => {
-    expect(CATALOG).toHaveLength(104)
+  it('has 112 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 8 function totals, 4 turnarounds, 1 run duration, 8 formal verification metrics', () => {
+    expect(CATALOG).toHaveLength(112)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])

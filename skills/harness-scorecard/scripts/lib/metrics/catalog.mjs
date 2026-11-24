@@ -8,6 +8,7 @@ import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 export const SOURCES = Object.freeze([
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
   'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
+  'formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base',
 ])
 
 const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
@@ -83,6 +84,20 @@ const STAGE_1 = [
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
 ]
 
+// Formal verification (SPEC-scorecard-formal-tab §2): the formal records and the plan run-cost split. No
+// targets (ADR 0041); `better` is only the direction a number moves in, never a pass/fail line.
+const fv = (id, title, kind, better, requiredSources) => entry(id, title, kind, better, requiredSources, [], { dims: LANE_DIMS })
+const FORMAL = [
+  fv('formal.tla.plans', 'Plans with a behavior model', 'count', null, ['formal-plans']),
+  fv('formal.tla.arrow-coverage', 'Model arrows covered by a case (latest coverage record per plan)', 'rate', 'higher', ['formal-plans']),
+  fv('formal.tla.results-placed', 'Model results placed in the plan (Qn, alignment row, case or BG row)', 'rate', 'higher', ['formal-plans']),
+  fv('formal.tla.able-to-fail', 'Model plans whose able-to-fail run broke a feature rule', 'rate', 'higher', ['formal-plans', 'formal-tlc']),
+  fv('formal.pbt.runs', 'PBT runs', 'count', null, ['formal-pbt']),
+  fv('formal.pbt.replayed', 'User-visible leads that passed the replay gate (of leads replayed)', 'rate', 'higher', ['formal-pbt']),
+  fv('formal.cost.model-share', 'Model steps share of the plan run USD (traced plan runs)', 'rate', 'lower', ['usage']),
+  fv('formal.base.backlog-open', 'Open base backlog rows', 'count', null, ['formal-base']),
+]
+
 // Each cost metric needs its success metric's sources plus the usage receipts. A skill with no
 // success metric yet (success null) needs only the usage receipts, with the lane dimensions.
 const NO_SUCCESS = Object.freeze({ requiredSources: [], optionalSources: [], dims: LANE_DIMS })
@@ -108,7 +123,7 @@ const turnaroundEntries = () => [
   entry('duration.per-run:areview', 'Wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: LANE_DIMS }),
 ]
 
-export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries()])
+export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), ...totalEntries(), ...turnaroundEntries(), ...FORMAL])
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 

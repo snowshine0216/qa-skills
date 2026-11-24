@@ -40,6 +40,9 @@ describe('metric catalog registry', () => {
       'areviewhand.product-recall-observed',
       // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
       'areview.fallback',
+      // Formal verification (SPEC-scorecard-formal-tab §2).
+      'formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail',
+      'formal.pbt.runs', 'formal.pbt.replayed', 'formal.cost.model-share', 'formal.base.backlog-open',
     ]
     const cost = ['fixareview', 'fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
