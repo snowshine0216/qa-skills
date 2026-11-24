@@ -65,7 +65,8 @@ describe('/api/functions', () => {
     expect(costSteps.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 2 })])
     expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
     expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
-    expect(fns.find((f) => f.id === 'new-feature-test').costSteps).toBeUndefined()
+    // New feature test has its own flat view (SPEC-plan-stage-trace §4); no qa-test-plan run here.
+    expect(fns.find((f) => f.id === 'new-feature-test').costSteps.runs).toEqual([])
   })
   // SPEC-verify-areview-cost §4.4: Automation review carries its cost by stage (analyze · hand check · file).
   it('Automation review carries costSteps grouped into stages, each run with its stage', () => {

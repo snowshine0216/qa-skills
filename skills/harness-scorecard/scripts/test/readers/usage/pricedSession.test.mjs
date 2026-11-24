@@ -130,7 +130,8 @@ describe('readUsage: priced session totals (real temp roots)', () => {
   })
 
   it('caches parsed transcript usage under the usage cache dir', async () => {
-    put('qa-test-plan/BCIN-2/receipts/session-claude-plan.json', stamp('qa-test-plan', 'plan'))
+    // A skill with no run-cost config (qa-test-run): the session is priced with its subagent transcript.
+    put('qa-test-run/BCIN-2/runs/r1/receipts/session-claude-plan.json', stamp('qa-test-run', 'plan'))
     log('plan', [assistant('2026-11-21T01:10:00.000Z')], [assistant('2026-11-21T01:20:00.000Z')])
     await read()
     expect(readdirSync(join(tmp, 'cache', 'transcripts'))).toHaveLength(2)
