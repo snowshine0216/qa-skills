@@ -9,7 +9,7 @@
 // there keeps its own); only summary.json is written, never a trace or a login file. --import-d6 writes the four D6
 // runs (lib/formal/d6Runs.mjs) as surface-level history. --dry-run prints the records and writes nothing.
 // Exit 0 done, 2 usage or bad flags, 3 anything else. I/O only; the logic lives in lib/formal/.
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs';
 import { D6_DIR, D6_RUNS, D6_SURFACE } from './lib/formal/d6Runs.mjs';
+import { writeNoFollow } from './lib/formal/noFollowWrite.mjs';
 import { parsePairs, parseReplay, summaryDir, unknownProperties } from './lib/formal/pbtCli.mjs';
 import { parsePbtLog } from './lib/formal/pbtLog.mjs';
 import { buildPbtRun, validatePbtRun } from './lib/formal/pbtRecord.mjs';
@@ -62,7 +63,7 @@ async function summarize({ runDir, surface, target, featureKey, verdicts, out, d
   const dir = summaryDir({ mainRoot, runDir: real(runDir), out, startedAt: record.startedAt ?? record.endedAt, target: record.target });
   if (!dryRun) {
     await mkdir(dir, { recursive: true });
-    await writeFile(join(dir, 'summary.json'), `${JSON.stringify(record, null, 2)}\n`);
+    writeNoFollow(join(dir, 'summary.json'), `${JSON.stringify(record, null, 2)}\n`);
   }
   process.stdout.write(`${JSON.stringify({ wrote: dryRun ? null : join(dir, 'summary.json'), record })}\n`);
 }

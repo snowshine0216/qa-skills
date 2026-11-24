@@ -1,6 +1,7 @@
 // I/O helpers for the formal reader: read-only, size-capped, never through a symlink (shared/files.mjs).
 // A missing file is not an error; an unreadable or unparseable one becomes a quarantine entry.
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, realpathSync } from 'node:fs'
+import { isAbsolute, relative, resolve } from 'node:path'
 import { readCandidate } from '../shared/files.mjs'
 
 export const subdirs = (dir) => {
@@ -12,6 +13,24 @@ export const subdirs = (dir) => {
 }
 
 export const isDir = (path) => existsSync(path)
+
+export const realOrSelf = (path) => {
+  try {
+    return realpathSync(path)
+  } catch {
+    return resolve(path)
+  }
+}
+
+// A plan subfolder (formal/, model/) resolved through any symlink: { dir } inside rootReal (the real output root),
+// { missing } when absent, or { quarantine } when it resolves outside the output root. Never read through.
+export const subdirInside = (dir, rootReal, ref) => {
+  if (!existsSync(dir)) return { missing: true }
+  const real = realOrSelf(dir)
+  const rel = relative(rootReal, real)
+  if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) return { dir: real }
+  return { quarantine: { ref, reason: 'FORMAL_DIR_OUTSIDE_OUTPUT', detail: null } }
+}
 
 // → { text, hash } | { missing: true } | { quarantine }
 export const readText = (abs, ref) => {

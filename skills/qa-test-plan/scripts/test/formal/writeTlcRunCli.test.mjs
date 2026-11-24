@@ -1,6 +1,6 @@
 // Subprocess tests of lib/formal/write-tlc-run.mjs: the record and pointer it writes, and no secret in either.
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -138,6 +138,20 @@ describe('write-tlc-run.mjs', () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+
+  it.each([
+    ['runs.jsonl', ({ feature }) => join(feature, 'formal/runs.jsonl')],
+    ['run.json', ({ out }) => join(out, 'run.json')],
+  ])('never writes through a symlink planted at %s', (_, at) => {
+    const paths = layout();
+    mkdirSync(join(paths.feature, 'formal'), { recursive: true });
+    const target = join(main, 'target.txt');
+    writeFileSync(target, 'keep');
+    symlinkSync(target, at(paths));
+    const result = run(args({ out: paths.out, spec: join(paths.feature, 'model/Feature.tla') }));
+    expect(result.status).toBe(2);
+    expect(readFileSync(target, 'utf8')).toBe('keep');
   });
 
   it('writes no pointer for a feature folder inside the base folder', () => {

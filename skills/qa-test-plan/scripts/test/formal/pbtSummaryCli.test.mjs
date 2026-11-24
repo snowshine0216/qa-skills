@@ -1,6 +1,6 @@
 // Subprocess tests of pbt-summary.mjs: one run, the D6 import, and no secret in any summary.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,18 @@ describe('pbt-summary.mjs', () => {
     expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
       featureKey: 'BCIN-6386-formal', actions: { clicks: 430, inputs: 1 }, stop: 'driver stalled', verdict: 'untriaged',
     });
+  });
+
+  it('never writes summary.json through a symlink planted in the run folder', () => {
+    const dir = runDir('m2', readFileSync(m2Fixture, 'utf8'));
+    const out = join(main, 'output/qa-formal/pbt/20261124T011813Z-RPT_BOMBADIL_M2_20261124');
+    mkdirSync(out, { recursive: true });
+    const target = join(tmp, 'target.txt');
+    writeFileSync(target, 'keep');
+    symlinkSync(target, join(out, 'summary.json'));
+    const result = run(dir, '--surface', 'report-editor', '--target', 'RPT_BOMBADIL_M2_20261124');
+    expect(result.status).toBe(3);
+    expect(readFileSync(target, 'utf8')).toBe('keep');
   });
 
   it('prints without writing on --dry-run', () => {

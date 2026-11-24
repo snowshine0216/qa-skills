@@ -1,6 +1,7 @@
 // readFormal over a pilot-shaped data root (real temp dirs): the formal lane's rows, one receipt per
 // input, and quarantine (never a crash) for a bad file. SPEC-scorecard-formal-tab §1.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
@@ -94,6 +95,37 @@ describe('readFormal on the pilot fixtures', () => {
     const out = read()
     expect(out.quarantine).toEqual([{ ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'RESULTS_ROW_INVALID', detail: 'coverage.md Results line 4: "elsewhere" is not Qn, Align n, TC-n, BG-n or "none: <reason>"' }])
     expect(kindsOf(out.rows).result).toBe(1)
+  })
+
+  it.each(['formal', 'model'])('a %s/ folder that is a symlink out of the output root is not read; it is quarantined', (name) => {
+    const outside = mkdtempSync(join(tmpdir(), 'hs-formal-outside-'))
+    try {
+      cpSync(join(formalPlan(root), name), outside, { recursive: true })
+      rmSync(join(formalPlan(root), name), { recursive: true })
+      symlinkSync(outside, join(formalPlan(root), name))
+      const out = read()
+      expect(out.quarantine).toContainEqual({ ref: `qa-test-plan/BCIN-6386-formal/${name}`, reason: 'FORMAL_DIR_OUTSIDE_OUTPUT', detail: null })
+      const kinds = kindsOf(out.rows)
+      if (name === 'formal') {
+        expect(kinds.coverage).toBeUndefined()
+        expect(out.rows.find((r) => r.id === 'formal:plan:BCIN-6386-formal').facts.runsIndexed).toBe(0)
+      } else {
+        expect(kinds.result).toBeUndefined()
+      }
+      expect(JSON.stringify(out)).not.toContain(outside)
+    } finally {
+      rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
+  it('a formal/ symlink that stays inside the output root is read', () => {
+    const shared = join(outputOf(root), 'shared-formal')
+    cpSync(join(formalPlan(root), 'formal'), shared, { recursive: true })
+    rmSync(join(formalPlan(root), 'formal'), { recursive: true })
+    symlinkSync(shared, join(formalPlan(root), 'formal'))
+    const out = read()
+    expect(out.quarantine).toEqual([])
+    expect(kindsOf(out.rows).coverage).toBe(1)
   })
 
   it('a broken registry or backlog is quarantined; a missing input is unavailable, not an error', () => {

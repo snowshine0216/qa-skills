@@ -7,21 +7,24 @@ import { coverageFacts, pointerFacts } from './records.mjs'
 import { parseResultsTable } from './resultsTable.mjs'
 import { alignmentRows, caseCount, ownerTime, questionCount } from './planText.mjs'
 import { dayOf, featureKeyOf, formalRow, projectOf } from './rows.mjs'
-import { readJson, readJsonLines, readText, subdirs } from './files.mjs'
+import { readJson, readJsonLines, readText, realOrSelf, subdirInside, subdirs } from './files.mjs'
 
 const NOT_PLANS = new Set(['models'])
 const hasModel = (dir) => existsSync(join(dir, 'model')) || existsSync(join(dir, 'formal', 'coverage.json'))
 
-const readCoverage = (dir, folder, ref) => {
-  const json = readJson(join(dir, 'formal', 'coverage.json'), ref)
+// formalDir / modelDir: the real formal/ and model/ folders (subdirInside), or null when absent or refused.
+const readCoverage = (formalDir, folder, ref) => {
+  if (!formalDir) return { quarantine: [] }
+  const json = readJson(join(formalDir, 'coverage.json'), ref)
   if (!json.value) return { quarantine: json.quarantine ? [json.quarantine] : [] }
   const built = coverageFacts(json.value, folder)
   if (built.problems) return { quarantine: [{ ref, reason: 'FORMAL_RECORD_INVALID', detail: built.problems.join('; ') }] }
   return { facts: built.facts, hash: json.hash, quarantine: [] }
 }
 
-const readResults = (dir, ref) => {
-  const read = readText(join(dir, 'model', 'coverage.md'), ref)
+const readResults = (modelDir, ref) => {
+  if (!modelDir) return { rows: [], quarantine: [] }
+  const read = readText(join(modelDir, 'coverage.md'), ref)
   if (read.text === undefined) return { rows: [], quarantine: read.quarantine ? [read.quarantine] : [] }
   const table = parseResultsTable(read.text)
   if (!table.found) return { rows: [], quarantine: [{ ref, reason: 'RESULTS_TABLE_MISSING', detail: null }] }
@@ -30,8 +33,9 @@ const readResults = (dir, ref) => {
 
 // runs.jsonl (formal-tlc-run-pointer/v1): one line per TLC run of the plan; a line that breaks the shape is
 // quarantined by line number and the rest still count.
-const readRunIndex = (dir, ref) => {
-  const read = readJsonLines(join(dir, 'formal', 'runs.jsonl'), ref)
+const readRunIndex = (formalDir, ref) => {
+  if (!formalDir) return { runs: [], quarantine: [] }
+  const read = readJsonLines(join(formalDir, 'runs.jsonl'), ref)
   if (!read.lines) return { runs: [], quarantine: read.quarantine ? [read.quarantine] : [] }
   const parsed = read.lines.map((l) => ('value' in l ? { line: l.line, ...pointerFacts(l.value) } : { line: l.line, unparseable: true }))
   const quarantine = parsed.filter((p) => !p.facts).map((p) => ({ ref: `${ref}#L${p.line}`, reason: p.unparseable ? 'JSON_UNPARSEABLE' : 'FORMAL_RECORD_INVALID', detail: p.problems?.join('; ') ?? null }))
@@ -53,11 +57,19 @@ const planFacts = (dir, folder, model) => {
   }
 }
 
-const modelParts = (dir, folder, readAt, planDay) => {
+// A symlinked formal/ or model/ is followed only when it stays inside the real output root.
+const subdirsOf = (dir, ref, rootReal) => {
+  const formal = subdirInside(join(dir, 'formal'), rootReal, `${ref}/formal`)
+  const model = subdirInside(join(dir, 'model'), rootReal, `${ref}/model`)
+  return { formalDir: formal.dir ?? null, modelDir: model.dir ?? null, quarantine: [formal.quarantine, model.quarantine].filter(Boolean) }
+}
+
+const modelParts = (dir, folder, readAt, planDay, rootReal) => {
   const ref = `qa-test-plan/${folder}`
-  const coverage = readCoverage(dir, folder, `${ref}/formal/coverage.json`)
-  const results = readResults(dir, `${ref}/model/coverage.md`)
-  const index = readRunIndex(dir, `${ref}/formal/runs.jsonl`)
+  const subs = subdirsOf(dir, ref, rootReal)
+  const coverage = readCoverage(subs.formalDir, folder, `${ref}/formal/coverage.json`)
+  const results = readResults(subs.modelDir, `${ref}/model/coverage.md`)
+  const index = readRunIndex(subs.formalDir, `${ref}/formal/runs.jsonl`)
   const day = dayOf([coverage.facts?.at], planDay)
   const project = projectOf(folder)
   const coverageRow = coverage.facts ? [formalRow({ kind: 'coverage', key: folder, date: day, project, facts: coverage.facts, ref: `${ref}/formal/coverage.json`, hash: coverage.hash, readAt })] : []
@@ -65,23 +77,25 @@ const modelParts = (dir, folder, readAt, planDay) => {
     kind: 'result', key: `${folder}:${r.n}`, date: day, project, ref: `${ref}/model/coverage.md`, hash: results.hash ?? null, readAt,
     facts: { kind: 'result', folder, n: r.n, result: r.result, resultKind: r.kind, wentTo: r.wentTo, placements: r.placements, placed: r.placed },
   }))
-  return { rows: [...coverageRow, ...resultRows], indexedRuns: index.runs, quarantine: [...coverage.quarantine, ...results.quarantine, ...index.quarantine] }
+  return { rows: [...coverageRow, ...resultRows], indexedRuns: index.runs, quarantine: [...subs.quarantine, ...coverage.quarantine, ...results.quarantine, ...index.quarantine] }
 }
 
-const readFolder = (root, folder, model, readAt) => {
+const readFolder = (root, folder, model, readAt, rootReal) => {
   const dir = join(root, folder)
   const plan = planFacts(dir, folder, model)
   const planDay = dayOf(plan.dates, readAt)
-  const parts = model ? modelParts(dir, folder, readAt, planDay) : { rows: [], indexedRuns: [], quarantine: [] }
+  const parts = model ? modelParts(dir, folder, readAt, planDay, rootReal) : { rows: [], indexedRuns: [], quarantine: [] }
   const planRow = formalRow({ kind: 'plan', key: folder, date: planDay, project: projectOf(folder), facts: { ...plan.facts, runsIndexed: parts.indexedRuns.length, indexedRuns: parts.indexedRuns }, ref: `qa-test-plan/${folder}`, readAt })
   return { rows: [...parts.rows, planRow], quarantine: parts.quarantine }
 }
 
-export const readPlanFolders = (root, readAt) => {
+// root: output/qa-test-plan; outputRoot: output/ (a symlinked formal/ or model/ must resolve inside it).
+export const readPlanFolders = (root, readAt, outputRoot = root) => {
+  const rootReal = realOrSelf(outputRoot)
   const folders = subdirs(root).filter((f) => !NOT_PLANS.has(f))
   const models = folders.filter((f) => hasModel(join(root, f)))
   const keys = new Set(models.map(featureKeyOf).filter(Boolean))
   const partners = folders.filter((f) => !models.includes(f) && keys.has(featureKeyOf(f)))
-  const read = [...models, ...partners].sort().map((f) => readFolder(root, f, models.includes(f), readAt))
+  const read = [...models, ...partners].sort().map((f) => readFolder(root, f, models.includes(f), readAt, rootReal))
   return { rows: read.flatMap((r) => r.rows), quarantine: read.flatMap((r) => r.quarantine), itemsRead: read.length }
 }

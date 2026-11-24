@@ -19,7 +19,7 @@ export const readFormal = ({ outputRoot, registryDir, readAt = new Date().toISOS
   const startedAt = new Date().toISOString()
   const roots = { models: join(outputRoot, 'qa-test-plan', 'models'), plans: join(outputRoot, 'qa-test-plan'), pbt: join(outputRoot, 'qa-formal', 'pbt') }
   const tlc = readTlcRuns(roots.models, readAt)
-  const plans = readPlanFolders(roots.plans, readAt)
+  const plans = readPlanFolders(roots.plans, readAt, outputRoot)
   const pbt = readPbtRuns(roots.pbt, readAt)
   const base = readBase(registryDir, readAt)
   const parts = [tlc, plans, pbt, base]

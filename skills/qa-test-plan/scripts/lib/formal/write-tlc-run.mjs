@@ -2,7 +2,7 @@
 // appends a pointer to <feature-dir>/formal/runs.jsonl. Called by references/models/run-feature.sh after statechart,
 // whatever statechart's exit. I/O only; the logic lives beside it in lib/formal/.
 // Paths in a record are relative to the primary checkout (QA_SKILLS_MAIN_ROOT overrides), or null outside it.
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -11,6 +11,7 @@ import { parseArgs } from 'node:util';
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs';
 import { readRegistry, registryPath, surfaceDir } from '../registry/readRegistry.mjs';
 import { cfgInvariants } from './baseRules.mjs';
+import { writeNoFollow } from './noFollowWrite.mjs';
 import { parseReport } from './parseReport.mjs';
 import { parseTlcOut } from './parseTlcOut.mjs';
 import { featureDirOf, insideDir, purposeOf } from './runContext.mjs';
@@ -86,7 +87,7 @@ async function appendPointer({ out, featureDir, record }, values, root) {
   const problems = validateTlcRunPointer(pointer);
   if (problems.length > 0) throw new Error(`runs.jsonl pointer: ${problems.join('; ')}`);
   await mkdir(join(featureDir, 'formal'), { recursive: true });
-  await appendFile(join(featureDir, 'formal/runs.jsonl'), `${JSON.stringify(pointer)}\n`);
+  writeNoFollow(join(featureDir, 'formal/runs.jsonl'), `${JSON.stringify(pointer)}\n`, { append: true });
   return join(featureDir, 'formal/runs.jsonl');
 }
 
@@ -97,7 +98,7 @@ async function main(args) {
   const built = await buildRecord(values, root);
   const problems = validateTlcRun(built.record);
   if (problems.length > 0) throw new Error(`run.json: ${problems.join('; ')}`);
-  await writeFile(join(built.out, 'run.json'), `${JSON.stringify(built.record, null, 2)}\n`);
+  writeNoFollow(join(built.out, 'run.json'), `${JSON.stringify(built.record, null, 2)}\n`);
   const index = await appendPointer(built, values, root);
   process.stderr.write(`run-feature: run record ${join(built.out, 'run.json')}${index ? `, pointer in ${index}` : ''}\n`);
 }
