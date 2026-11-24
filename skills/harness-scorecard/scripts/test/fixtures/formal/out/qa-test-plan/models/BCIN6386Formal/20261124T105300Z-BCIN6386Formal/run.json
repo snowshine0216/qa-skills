@@ -24,6 +24,7 @@
       "steps": 7
     }
   ],
+  "countsReason": null,
   "reach": [
     {
       "name": "REACH_ReportModeX",
@@ -34,5 +35,6 @@
       "steps": 9
     }
   ],
-  "deadlock": false
+  "deadlock": false,
+  "rulesNotChecked": []
 }

@@ -3,7 +3,7 @@
 // and no model gives a plan row too (the side by side, SPEC-scorecard-formal-tab §3).
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { coverageFacts } from './records.mjs'
+import { coverageFacts, pointerFacts } from './records.mjs'
 import { parseResultsTable } from './resultsTable.mjs'
 import { alignmentRows, caseCount, ownerTime, questionCount } from './planText.mjs'
 import { dayOf, featureKeyOf, formalRow, projectOf } from './rows.mjs'
@@ -28,10 +28,14 @@ const readResults = (dir, ref) => {
   return { rows: table.rows, hash: read.hash, quarantine: table.problems.map((detail) => ({ ref, reason: 'RESULTS_ROW_INVALID', detail })) }
 }
 
+// runs.jsonl (formal-tlc-run-pointer/v1): one line per TLC run of the plan; a line that breaks the shape is
+// quarantined by line number and the rest still count.
 const readRunIndex = (dir, ref) => {
   const read = readJsonLines(join(dir, 'formal', 'runs.jsonl'), ref)
-  if (!read.values) return { count: 0, quarantine: read.quarantine ? [read.quarantine] : [] }
-  return { count: read.values.length, quarantine: read.bad.map((line) => ({ ref: `${ref}#L${line}`, reason: 'JSON_UNPARSEABLE', detail: null })) }
+  if (!read.lines) return { runs: [], quarantine: read.quarantine ? [read.quarantine] : [] }
+  const parsed = read.lines.map((l) => ('value' in l ? { line: l.line, ...pointerFacts(l.value) } : { line: l.line, unparseable: true }))
+  const quarantine = parsed.filter((p) => !p.facts).map((p) => ({ ref: `${ref}#L${p.line}`, reason: p.unparseable ? 'JSON_UNPARSEABLE' : 'FORMAL_RECORD_INVALID', detail: p.problems?.join('; ') ?? null }))
+  return { runs: parsed.filter((p) => p.facts).map((p) => p.facts), quarantine }
 }
 
 const textOf = (dir, name) => readText(join(dir, name), name).text ?? null
@@ -61,15 +65,15 @@ const modelParts = (dir, folder, readAt, planDay) => {
     kind: 'result', key: `${folder}:${r.n}`, date: day, project, ref: `${ref}/model/coverage.md`, hash: results.hash ?? null, readAt,
     facts: { kind: 'result', folder, n: r.n, result: r.result, resultKind: r.kind, wentTo: r.wentTo, placements: r.placements, placed: r.placed },
   }))
-  return { rows: [...coverageRow, ...resultRows], runsIndexed: index.count, quarantine: [...coverage.quarantine, ...results.quarantine, ...index.quarantine] }
+  return { rows: [...coverageRow, ...resultRows], indexedRuns: index.runs, quarantine: [...coverage.quarantine, ...results.quarantine, ...index.quarantine] }
 }
 
 const readFolder = (root, folder, model, readAt) => {
   const dir = join(root, folder)
   const plan = planFacts(dir, folder, model)
   const planDay = dayOf(plan.dates, readAt)
-  const parts = model ? modelParts(dir, folder, readAt, planDay) : { rows: [], runsIndexed: 0, quarantine: [] }
-  const planRow = formalRow({ kind: 'plan', key: folder, date: planDay, project: projectOf(folder), facts: { ...plan.facts, runsIndexed: parts.runsIndexed }, ref: `qa-test-plan/${folder}`, readAt })
+  const parts = model ? modelParts(dir, folder, readAt, planDay) : { rows: [], indexedRuns: [], quarantine: [] }
+  const planRow = formalRow({ kind: 'plan', key: folder, date: planDay, project: projectOf(folder), facts: { ...plan.facts, runsIndexed: parts.indexedRuns.length, indexedRuns: parts.indexedRuns }, ref: `qa-test-plan/${folder}`, readAt })
   return { rows: [...parts.rows, planRow], quarantine: parts.quarantine }
 }
 

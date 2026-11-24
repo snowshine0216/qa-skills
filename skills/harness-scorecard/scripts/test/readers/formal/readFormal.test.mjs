@@ -1,6 +1,6 @@
 // readFormal over a pilot-shaped data root (real temp dirs): the formal lane's rows, one receipt per
 // input, and quarantine (never a crash) for a bad file. SPEC-scorecard-formal-tab §1.
-import { rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
@@ -34,7 +34,7 @@ describe('readFormal on the pilot fixtures', () => {
     expect(run.source.hash).toMatch(/^sha256:/)
     expect(out.rows.find((r) => r.id === 'formal:coverage:BCIN-6386-formal').source.kind).toBe('formal-plan-coverage')
     expect(out.rows.find((r) => r.id === 'formal:result:BCIN-6386-formal:1').facts).toMatchObject({ folder: 'BCIN-6386-formal', kind: 'result', resultKind: 'rule-break', placements: ['question'], placed: true })
-    expect(out.rows.find((r) => r.id === 'formal:pbt-run:20261124T011000Z-m2').source.kind).toBe('formal-pbt-run')
+    expect(out.rows.find((r) => r.id === 'formal:pbt-run:20261124T011813Z-RPT_BOMBADIL_M2_20261124').source.kind).toBe('formal-pbt-run')
     expect(out.rows.find((r) => r.id === 'formal:surface:report-editor').source).toMatchObject({ kind: 'formal-base-surface', ref: 'references/models/registry.json' })
     expect(out.rows.find((r) => r.id === 'formal:backlog-item:report-editor:BG-13').source).toMatchObject({ kind: 'formal-base-backlog', ref: 'references/models/report-editor/backlog.md' })
     expect(JSON.stringify(out)).not.toContain(root)
@@ -43,8 +43,13 @@ describe('readFormal on the pilot fixtures', () => {
   it('a plan row for the model plan and its same-key partner without a model', () => {
     const plans = read().rows.filter((r) => r.facts.kind === 'plan').map((r) => [r.id, r.facts])
     expect(plans).toEqual([
-      ['formal:plan:BCIN-6386', { kind: 'plan', folder: 'BCIN-6386', key: 'BCIN-6386', hasModel: false, cases: 30, questions: 3, alignmentRows: 3, gateWallMs: null, ownerMinutes: null, gates: 0, runsIndexed: 0 }],
-      ['formal:plan:BCIN-6386-formal', { kind: 'plan', folder: 'BCIN-6386-formal', key: 'BCIN-6386', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, gateWallMs: 70 * 60_000, ownerMinutes: 25, gates: 1, runsIndexed: 3 }],
+      ['formal:plan:BCIN-6386', { kind: 'plan', folder: 'BCIN-6386', key: 'BCIN-6386', hasModel: false, cases: 30, questions: 3, alignmentRows: 3, gateWallMs: null, ownerMinutes: null, gates: 0, runsIndexed: 0, indexedRuns: [] }],
+      ['formal:plan:BCIN-6386-formal', { kind: 'plan', folder: 'BCIN-6386-formal', key: 'BCIN-6386', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, gateWallMs: 70 * 60_000, ownerMinutes: 25, gates: 1, runsIndexed: 3,
+        indexedRuns: [
+          { purpose: 'check', endedAt: '2026-11-24T10:32:21.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'] },
+          { purpose: 'able-to-fail', endedAt: '2026-11-24T10:40:52.000Z', exit: 12, rulesBroken: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'] },
+          { purpose: 'check', endedAt: '2026-11-24T10:54:47.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'] },
+        ] }],
     ])
   })
 
@@ -61,6 +66,17 @@ describe('readFormal on the pilot fixtures', () => {
     expect(out.receipts.map((r) => [r.sourceId, r.status])).toEqual([['formal-tlc', 'partial'], ['formal-plans', 'partial'], ['formal-pbt', 'partial'], ['formal-base', 'ok']])
     expect(kindsOf(out.rows)).toMatchObject({ 'tlc-run': 4, 'pbt-run': 5, result: 6 })
     expect(kindsOf(out.rows).coverage).toBeUndefined()
+  })
+
+  it('a runs.jsonl line that is not a formal-tlc-run-pointer/v1 is quarantined by line; the good lines still count', () => {
+    const index = join(formalPlan(root), 'formal', 'runs.jsonl')
+    writeFileSync(index, `${readFileSync(index, 'utf8')}{"schema":"formal-tlc-run-pointer/v0","purpose":"check"}\nnot json\n`)
+    const out = read()
+    expect(out.quarantine.map((q) => [q.ref, q.reason])).toEqual([
+      ['qa-test-plan/BCIN-6386-formal/formal/runs.jsonl#L4', 'FORMAL_RECORD_INVALID'],
+      ['qa-test-plan/BCIN-6386-formal/formal/runs.jsonl#L5', 'JSON_UNPARSEABLE'],
+    ])
+    expect(out.rows.find((r) => r.id === 'formal:plan:BCIN-6386-formal').facts.runsIndexed).toBe(3)
   })
 
   it('a model plan whose coverage.md has no Results table is quarantined RESULTS_TABLE_MISSING; a bad results row alone is set aside', () => {

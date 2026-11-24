@@ -48,10 +48,11 @@ describe('formalTab', () => {
 
   it('PBT runs oldest first, the D6 history marked as surface runs', () => {
     expect(tab.runs.map((r) => [r.run, r.featureKey, r.surfaceRun])).toEqual([
-      ['20261124T010000Z-m1', null, true], ['20261124T010800Z-m1b', null, true], ['20261124T011000Z-m2', null, true],
-      ['20261124T012000Z-m3', null, true], ['20261124T130000Z-bcin6386-copy', 'BCIN-6386', false],
+      ['20261124T010941Z-RPT_BOMBADIL_M1_20261124', null, true], ['20261124T011813Z-RPT_BOMBADIL_M2_20261124', null, true],
+      ['20261124T012755Z-RPT_BOMBADIL_M3_20261124', null, true], ['20261124T014958Z-RPT_BOMBADIL_M1_20261124', null, true],
+      ['20261124T130000Z-bcin6386-copy', 'BCIN-6386', false],
     ])
-    expect(tab.runs[2]).toMatchObject({ clicks: 3207, inputs: 15, replay: { attempts: 3, reproduced: 0, passed: false } })
+    expect(tab.runs[1]).toMatchObject({ clicks: 3207, inputs: 15, verdict: 'lead', replay: { attempts: 3, reproduced: 0, passed: false } })
   })
 
   it('plan runs: steps in trace order with the model steps flagged, totals, and the owner gate beside the reported minutes', () => {

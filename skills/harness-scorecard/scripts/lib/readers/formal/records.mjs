@@ -47,6 +47,8 @@ const TLC_CHECKS = [
   ['rulesBroken', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }]'],
   ['reach', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }]'],
   ['deadlock', (v) => v === null || typeof v === 'boolean', 'not true, false or null'],
+  ['countsReason', textOrNull, 'not text or null'],
+  ['rulesNotChecked', (v) => v === null || (Array.isArray(v) && v.every((x) => typeof x === 'string')), 'not a list of names'],
 ]
 
 export const tlcRunFacts = (record) => checked(record, 'formal-tlc-run/v1', TLC_CHECKS, (r) => ({
@@ -54,6 +56,7 @@ export const tlcRunFacts = (record) => checked(record, 'formal-tlc-run/v1', TLC_
   startedAt: nullable(r.startedAt), endedAt: nullable(r.endedAt), wallMs: nullable(r.wallMs), exit: nullable(r.exit),
   statesGenerated: nullable(r.statesGenerated), distinctStates: nullable(r.distinctStates), depth: nullable(r.depth),
   rulesHeld: r.rulesHeld ?? null, rulesBroken: r.rulesBroken ? namedSteps(r.rulesBroken) : null, reach: r.reach ? namedSteps(r.reach) : null, deadlock: nullable(r.deadlock),
+  countsReason: nullable(r.countsReason), rulesNotChecked: r.rulesNotChecked ?? null,
 }))
 
 const COVERAGE_CHECKS = [
@@ -70,9 +73,8 @@ export const coverageFacts = (record, folder) => checked(record, 'formal-coverag
   casesUsed: Array.isArray(r.casesUsed) ? r.casesUsed.length : null, exit: nullable(r.exit),
 }))
 
-// onsets: a count, or the action indices where the property first broke (kept as marker positions).
-const isOnsets = (v) => v === null || isCount(v) || (Array.isArray(v) && v.every(isCount))
-const isViolation = (v) => isObject(v) && typeof v.property === 'string' && v.property !== '' && typeof v.userVisible === 'boolean' && isOnsets(nullable(v.onsets))
+// onsets: how many times the property started failing in the run (a count, or null when unknown).
+const isViolation = (v) => isObject(v) && typeof v.property === 'string' && v.property !== '' && typeof v.userVisible === 'boolean' && countOrNull(nullable(v.onsets))
 const isReplay = (v) => v === null || (isObject(v) && isCount(v.attempts) && isCount(v.reproduced) && v.reproduced <= v.attempts)
 
 const PBT_CHECKS = [
@@ -86,16 +88,25 @@ const PBT_CHECKS = [
   ['violations', (v) => Array.isArray(v) && v.every(isViolation), 'not [{ property, userVisible, onsets, triage }]'],
   ['violations', (v) => !Array.isArray(v) || v.every((x) => TRIAGES.includes(x?.triage)), 'triage not real, noise, tool, lead or untriaged'],
   ['replay', isReplay, 'not { attempts, reproduced } or null'],
+  ['verdict', (v) => v === null || TRIAGES.includes(v), 'not real, noise, tool, lead or untriaged'],
 ]
 
-const violationFacts = (v) => {
-  const at = Array.isArray(v.onsets) ? v.onsets : null
-  return { property: v.property, userVisible: v.userVisible, onsets: at ? at.length : nullable(v.onsets), at, triage: v.triage }
-}
+const violationFacts = (v) => ({ property: v.property, userVisible: v.userVisible, onsets: nullable(v.onsets), triage: v.triage })
 
 export const pbtFacts = (record, run) => checked(record, 'formal-pbt-run/v1', PBT_CHECKS, (r) => ({
   kind: 'pbt-run', run, surface: nullable(r.surface), target: nullable(r.target), featureKey: nullable(r.featureKey),
   startedAt: nullable(r.startedAt), endedAt: nullable(r.endedAt), wallMs: nullable(r.wallMs), stop: nullable(r.stop),
   clicks: nullable(r.actions.clicks), inputs: nullable(r.actions.inputs), violations: r.violations.map(violationFacts),
-  replay: r.replay ? { attempts: r.replay.attempts, reproduced: r.replay.reproduced } : null,
+  replay: r.replay ? { attempts: r.replay.attempts, reproduced: r.replay.reproduced } : null, verdict: nullable(r.verdict),
+}))
+
+// A runs.jsonl line (formal-tlc-run-pointer/v1) → what the plan needs: purpose, end, exit and the broken rules.
+const POINTER_CHECKS = [
+  ['purpose', (v) => PURPOSES.includes(v), 'not check, able-to-fail or base'],
+  ['endedAt', instantOrNull, 'not an instant or null'],
+  ['rulesBroken', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }]'],
+]
+
+export const pointerFacts = (record) => checked(record, 'formal-tlc-run-pointer/v1', POINTER_CHECKS, (r) => ({
+  purpose: r.purpose, endedAt: nullable(r.endedAt), exit: nullable(r.exit), rulesBroken: r.rulesBroken ? r.rulesBroken.map((b) => b.name) : null,
 }))

@@ -23,7 +23,7 @@ describe('/api/functions: Formal verification', () => {
     expect(byId['formal.tla.results-placed']).toMatchObject({ k: 5, n: 6 })
     expect(byId['formal.tla.able-to-fail']).toMatchObject({ k: 1, n: 1 })
     expect(byId['formal.pbt.runs']).toMatchObject({ count: 5 })
-    expect(byId['formal.pbt.replayed']).toMatchObject({ k: 1, n: 2, pending: 1 })
+    expect(byId['formal.pbt.replayed']).toMatchObject({ k: 1, n: 3, pending: 0 })
     expect(byId['formal.cost.model-share']).toMatchObject({ state: 'unavailable' })
     expect(byId['formal.base.backlog-open']).toMatchObject({ count: 15, bySurface: { 'report-editor': 15 } })
   })

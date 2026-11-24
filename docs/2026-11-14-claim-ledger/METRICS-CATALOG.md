@@ -419,14 +419,14 @@ steps (agent work, worktree, validate, scan, candidate, local-run, publish, reco
 the owner's gate wall time and reported minutes from `trace.jsonl`). Receipts: `formal-tlc`, `formal-plans`,
 `formal-pbt`, `formal-base`. A bad file is quarantined with a reason (`JSON_UNPARSEABLE`, `FORMAL_RECORD_INVALID`,
 `RESULTS_TABLE_MISSING`, `RESULTS_ROW_INVALID`, `REGISTRY_INVALID`, `BACKLOG_INVALID`, `BACKLOG_MISSING`). Raw
-Bombadil traces are never read. **No targets** (ADR 0041): the tab shows no pass/fail colour on these numbers.
+Bombadil traces are never read. A PBT summary's `onsets` is a count (no positions), and its run-level `verdict` is shown beside the run. **No targets** (ADR 0041): the tab shows no pass/fail colour on these numbers.
 
 | id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
 |---|---|---|---|---|---|---|
 | `formal.tla.plans` | How many plans used the behavior model? *(count)* | plan folder | — | plan folders with `model/` or `formal/coverage.json` | — | formal-plans |
 | `formal.tla.arrow-coverage` | How much of each model's state graph do the cases cover? | model arrow | the arrows of each plan's latest `coverage.json` (unknown arrows are left out) | covered by a case | — | formal-plans |
 | `formal.tla.results-placed` | Did every model result land somewhere in the plan? | Results row | rows of every model plan's Results table | went to a `Qn`, an `Align n` row, a `TC-n` case or a `BG-n` backlog row (`none: <reason>` misses) | — | formal-plans |
-| `formal.tla.able-to-fail` | Could each model fail? | model plan | plans with a model | an `able-to-fail` run of the plan broke a rule its latest `check` run does not break (any broken rule when it has no check run) | — | formal-plans, formal-tlc |
+| `formal.tla.able-to-fail` | Could each model fail? | model plan | plans with a model | an `able-to-fail` run of the plan broke a rule its latest `check` run does not break (any broken rule when it has no check run); the runs are the plan's `run.json` records, else its `runs.jsonl` pointers (`formal-tlc-run-pointer/v1`) | — | formal-plans, formal-tlc |
 | `formal.pbt.runs` | How many PBT explorations ran? *(count)* | PBT run | — | every `summary.json` | — | formal-pbt |
 | `formal.pbt.replayed` | Do user-visible leads replay? | PBT run with a user-visible `lead` | runs whose lead was replayed | the replay gate passed: reproduced in at least 2 of 3 attempts (`reproduced × 3 ≥ attempts × 2`) | the lead has no replay yet | formal-pbt |
 | `formal.cost.model-share` | What share of a plan run's USD goes to the model steps? | qa-test-plan run split by a stage trace (`run-cost`, `stepsFrom: trace`) | traced plan runs | Σ USD of `model-author`, `model-run`, `coverage` ÷ Σ run USD (a share of sums: shown with both sums, no interval) | a model step or the run total has no USD | usage |

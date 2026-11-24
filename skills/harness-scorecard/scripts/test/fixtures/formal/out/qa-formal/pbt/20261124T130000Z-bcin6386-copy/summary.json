@@ -15,25 +15,19 @@
     {
       "property": "INV_RemoveFromReportGone",
       "userVisible": true,
-      "onsets": [
-        412,
-        1388
-      ],
+      "onsets": 2,
       "triage": "real"
     },
     {
       "property": "noErrorDialog",
       "userVisible": true,
-      "onsets": [
-        960,
-        1502,
-        2011
-      ],
+      "onsets": 3,
       "triage": "lead"
     }
   ],
   "replay": {
     "attempts": 3,
     "reproduced": 2
-  }
+  },
+  "verdict": "real"
 }

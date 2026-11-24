@@ -77,11 +77,15 @@ describe('What PBT did: one row per run', () => {
     const rows = host.querySelectorAll('.fv-pbt-row')
     expect(rows).toHaveLength(5)
     expect(host.querySelectorAll('.fv-pbt-row .fv-surface-run')).toHaveLength(4)
-    expect(host.querySelectorAll('svg [data-triage="real"]')).toHaveLength(2)
-    expect(host.querySelectorAll('svg [data-triage="lead"]').length).toBeGreaterThan(0)
+    // One marker per violated property, coloured by its triage; user-visible ones are filled.
+    expect(host.querySelectorAll('svg.fv-marks [data-triage="real"]')).toHaveLength(1)
+    expect(host.querySelectorAll('svg.fv-marks [data-triage="lead"]')).toHaveLength(3)
+    expect(host.querySelectorAll('svg.fv-marks [data-triage="untriaged"]')).toHaveLength(6)
+    expect(host.querySelectorAll('svg.fv-marks [data-user-visible="true"]')).toHaveLength(4)
     expect(host.textContent).toContain('replay 0/3: did not pass')
     expect(host.textContent).toContain('replay 2/3: passed')
-    expect(host.textContent).toContain('not replayed')
+    // The run-level verdict: M1b broke nothing and is still a tool verdict.
+    expect([...host.querySelectorAll('.fv-verdict')].map((v) => v.textContent)).toEqual(['verdict: tool', 'verdict: lead', 'verdict: lead', 'verdict: tool', 'verdict: real'])
   })
 
   it('a run with unknown actions reads not recorded', () => {

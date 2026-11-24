@@ -27,6 +27,8 @@
       "steps": 7
     }
   ],
+  "countsReason": null,
   "reach": [],
-  "deadlock": false
+  "deadlock": false,
+  "rulesNotChecked": []
 }

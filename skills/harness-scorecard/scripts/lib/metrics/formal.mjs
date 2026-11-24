@@ -38,9 +38,14 @@ const ABLE_REASONS = Object.freeze({
 const brokenNames = (run) => (run?.facts.rulesBroken ?? []).map((b) => b.name)
 const latest = (runs) => [...runs].sort((a, b) => String(b.facts.startedAt ?? '').localeCompare(String(a.facts.startedAt ?? '')))[0] ?? null
 
-// folder: a plan folder; tlcRows: formal tlc-run rows → { hit, code, rules } (the feature rules it broke).
-export const ableToFailOf = (folder, tlcRows) => {
-  const mine = tlcRows.filter((r) => r.facts.folder === folder)
+// A runs.jsonl pointer read as a run: the plan's own index stands in when no run.json of it was read.
+const pointerRun = (p) => ({ facts: { purpose: p.purpose, startedAt: p.endedAt, rulesBroken: (p.rulesBroken ?? []).map((name) => ({ name })) } })
+
+// folder: a plan folder; tlcRows: formal tlc-run rows; indexedRuns: the plan's runs.jsonl pointers →
+// { hit, code, rules } (the feature rules it broke).
+export const ableToFailOf = (folder, tlcRows, indexedRuns = []) => {
+  const read = tlcRows.filter((r) => r.facts.folder === folder)
+  const mine = read.length ? read : indexedRuns.map(pointerRun)
   const atf = mine.filter((r) => r.facts.purpose === 'able-to-fail')
   const held = new Set(brokenNames(latest(mine.filter((r) => r.facts.purpose === 'check'))))
   const rules = [...new Set(atf.flatMap(brokenNames))].filter((name) => !held.has(name))
@@ -49,7 +54,7 @@ export const ableToFailOf = (folder, tlcRows) => {
 }
 
 const ableUnit = (runs) => (planRow) => {
-  const { hit, code, rules } = ableToFailOf(planRow.facts.folder, runs)
+  const { hit, code, rules } = ableToFailOf(planRow.facts.folder, runs, planRow.facts.indexedRuns ?? [])
   return unit(planRow, hit, undefined, reasonFrom(ABLE_REASONS, code, rules))
 }
 const ableUnits = (rows) => formalOf(rows, 'plan').filter((r) => r.facts.hasModel).map(ableUnit(formalOf(rows, 'tlc-run')))

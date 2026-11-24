@@ -30,6 +30,7 @@ describe('tlcRunFacts (formal-tlc-run/v1)', () => {
       rulesHeld: ['INV_RemoveFromReportGone', 'INV_UndoRestores', 'INV_NoXWithoutPrivilege', 'INV_GridMatchesReport'],
       rulesBroken: [{ name: 'INV_XRemovesOnlyFromGrid', steps: 7 }],
       reach: [{ name: 'REACH_ReportModeX', steps: 5 }, { name: 'REACH_SettingChangedMidEdit', steps: 9 }], deadlock: false,
+      countsReason: null, rulesNotChecked: [],
     })
   })
 
@@ -38,9 +39,9 @@ describe('tlcRunFacts (formal-tlc-run/v1)', () => {
     expect(tlcRunFacts(json(BASE)).facts).toMatchObject({ purpose: 'base', folder: null, module: 'ReportWorkingInstance' })
   })
 
-  it('a truncated run (counts null) keeps null, never 0', () => {
-    const facts = tlcRunFacts({ ...json(CHECK), statesGenerated: null, distinctStates: null, depth: null, wallMs: null }).facts
-    expect(facts).toMatchObject({ statesGenerated: null, distinctStates: null, depth: null, wallMs: null })
+  it('a truncated run (counts null) keeps null, never 0, with the reason the producer gave', () => {
+    const facts = tlcRunFacts({ ...json(CHECK), statesGenerated: null, distinctStates: null, depth: null, wallMs: null, countsReason: 'tlc.out has no final state count' }).facts
+    expect(facts).toMatchObject({ statesGenerated: null, distinctStates: null, depth: null, wallMs: null, countsReason: 'tlc.out has no final state count' })
   })
 
   it('a wrong schema, an unknown purpose or a negative count gives problems and no facts', () => {
@@ -67,28 +68,32 @@ describe('coverageFacts (formal-coverage/v1)', () => {
 })
 
 describe('pbtFacts (formal-pbt-run/v1)', () => {
-  it('a D6 lead run with its replay verdict', () => {
-    expect(pbtFacts(json('qa-formal/pbt/20261124T011000Z-m2/summary.json'), '20261124T011000Z-m2').facts).toEqual({
-      kind: 'pbt-run', run: '20261124T011000Z-m2', surface: 'report-editor', target: 'RPT_BOMBADIL_M2_20261124', featureKey: null,
-      startedAt: '2026-11-24T01:10:00.000Z', endedAt: '2026-11-24T01:18:30.000Z', wallMs: 510000, stop: 'driver stalled',
+  it('the real D6 M2 summary: a lead with its replay verdict and the run verdict', () => {
+    expect(pbtFacts(json('qa-formal/pbt/20261124T011813Z-RPT_BOMBADIL_M2_20261124/summary.json'), '20261124T011813Z-RPT_BOMBADIL_M2_20261124').facts).toEqual({
+      kind: 'pbt-run', run: '20261124T011813Z-RPT_BOMBADIL_M2_20261124', surface: 'report-editor', target: 'RPT_BOMBADIL_M2_20261124', featureKey: null,
+      startedAt: '2026-11-24T01:18:13.131Z', endedAt: '2026-11-24T01:26:38.387Z', wallMs: 505256, stop: 'driver stalled',
       clicks: 3207, inputs: 15,
       violations: [
-        { property: 'noErrorDialog', userVisible: true, onsets: 6, at: null, triage: 'lead' },
-        { property: 'noUncaughtExceptions', userVisible: false, onsets: 4, at: null, triage: 'noise' },
+        { property: 'noConsoleErrors', userVisible: false, onsets: 13, triage: 'untriaged' },
+        { property: 'noUnhandledPromiseRejections', userVisible: false, onsets: 9, triage: 'untriaged' },
+        { property: 'INV_ERR_noServerErrorDialog', userVisible: true, onsets: 7, triage: 'lead' },
+        { property: 'noUncaughtExceptions', userVisible: false, onsets: 4, triage: 'untriaged' },
       ],
-      replay: { attempts: 3, reproduced: 0 },
+      replay: { attempts: 3, reproduced: 0 }, verdict: 'lead',
     })
   })
 
-  it('onsets given as action indices are kept as marker positions', () => {
-    const facts = pbtFacts(json('qa-formal/pbt/20261124T130000Z-bcin6386-copy/summary.json'), 'p').facts
-    expect(facts.featureKey).toBe('BCIN-6386')
-    expect(facts.violations[0]).toEqual({ property: 'INV_RemoveFromReportGone', userVisible: true, onsets: 2, at: [412, 1388], triage: 'real' })
+  it('the real M1b summary: no violation, a run-level verdict; a summary with no verdict reads null', () => {
+    expect(pbtFacts(json('qa-formal/pbt/20261124T014958Z-RPT_BOMBADIL_M1_20261124/summary.json'), 'm1b').facts).toMatchObject({ clicks: 6, inputs: 0, violations: [], verdict: 'tool' })
+    const { verdict: _v, ...noVerdict } = json('qa-formal/pbt/20261124T014958Z-RPT_BOMBADIL_M1_20261124/summary.json')
+    expect(pbtFacts(noVerdict, 'x').facts.verdict).toBe(null)
   })
 
   it('a triage outside the five verdicts or a bad replay is a broken record', () => {
-    const m2 = json('qa-formal/pbt/20261124T011000Z-m2/summary.json')
+    const m2 = json('qa-formal/pbt/20261124T011813Z-RPT_BOMBADIL_M2_20261124/summary.json')
     expect(pbtFacts({ ...m2, violations: [{ ...m2.violations[0], triage: 'bug' }] }, 'x').problems).toEqual(['violations: triage not real, noise, tool, lead or untriaged'])
     expect(pbtFacts({ ...m2, replay: { attempts: 3, reproduced: 4 } }, 'x').problems).toEqual(['replay: not { attempts, reproduced } or null'])
+    expect(pbtFacts({ ...m2, verdict: 'bug' }, 'x').problems).toEqual(['verdict: not real, noise, tool, lead or untriaged'])
+    expect(pbtFacts({ ...m2, violations: [{ ...m2.violations[0], onsets: [1, 2] }] }, 'x').problems).toEqual(['violations: not [{ property, userVisible, onsets, triage }]'])
   })
 })

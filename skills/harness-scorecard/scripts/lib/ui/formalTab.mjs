@@ -28,7 +28,7 @@ const planCard = (rows) => (planRow) => {
   return {
     folder, key: planRow.facts.key,
     funnel: funnelOf(check, coverage, byFolder(formalOf(rows, 'result'), folder)),
-    tlc: { runs: runs.length, machineMs: runs.length ? sumOrNull(runs.map((r) => r.facts.wallMs)) : null, coverageMs: coverage?.facts.wallMs ?? null, ableToFail: ableToFailOf(folder, runs) },
+    tlc: { runs: runs.length, machineMs: runs.length ? sumOrNull(runs.map((r) => r.facts.wallMs)) : null, coverageMs: coverage?.facts.wallMs ?? null, ableToFail: ableToFailOf(folder, runs, planRow.facts.indexedRuns ?? []) },
   }
 }
 

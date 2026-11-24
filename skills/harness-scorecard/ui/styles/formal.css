@@ -127,8 +127,18 @@
 .fv-pbt-row { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: var(--s2); min-width: 0; }
 .fv-pbt-head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: baseline; font-size: 12px; }
 .fv-run-name { font-weight: 600; font-family: var(--font-mono); overflow-wrap: anywhere; }
-.fv-pbt-row .fv-bar { height: 18px; }
-.fv-pbt-row .fv-clicks, .fv-pbt-row .fv-inputs { transform: scaleY(0.6); transform-origin: 50% 50%; transform-box: fill-box; }
+/* A fixed marker column keeps every actions bar on the same track; many markers shrink to fit it. */
+.fv-pbt-bars { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; gap: var(--s2); align-items: center; }
+.fv-marks { display: block; max-width: 100%; height: auto; }
+/* Not user-visible: outlined in its triage colour (stroke 2px keeps the 3:1 edge), hollow inside. */
+.fv-mark-hidden { fill: var(--surface) !important; background-color: transparent !important; stroke-width: 2px; }
+rect.fv-mark-hidden.fv-triage-real, i.fv-mark-hidden.fv-triage-real { stroke: var(--fv-real); border: 2px solid var(--fv-real); }
+rect.fv-mark-hidden.fv-triage-noise, i.fv-mark-hidden.fv-triage-noise { stroke: var(--fv-noise); border: 2px solid var(--fv-noise); }
+rect.fv-mark-hidden.fv-triage-tool, i.fv-mark-hidden.fv-triage-tool { stroke: var(--fv-tool); border: 2px solid var(--fv-tool); }
+rect.fv-mark-hidden.fv-triage-lead, i.fv-mark-hidden.fv-triage-lead { stroke: var(--fv-lead); border: 2px solid var(--fv-lead); }
+rect.fv-mark-hidden.fv-triage-untriaged, i.fv-mark-hidden.fv-triage-untriaged { stroke: var(--fv-untriaged); border: 2px solid var(--fv-untriaged); }
+i.fv-mark-hidden { box-sizing: border-box; }
+.fv-verdict { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); background: var(--surface-alt); }
 .fv-pbt-row .fv-value { margin: 0; font-size: 12px; }
 .fv-violations { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s3); font-size: 11px; color: var(--mute); }
 .fv-violation { display: inline-flex; align-items: center; gap: 6px; }

@@ -26,11 +26,13 @@
       "steps": 5
     }
   ],
+  "countsReason": null,
   "reach": [
     {
       "name": "REACH_TEMPLATE",
       "steps": 4
     }
   ],
-  "deadlock": false
+  "deadlock": false,
+  "rulesNotChecked": []
 }

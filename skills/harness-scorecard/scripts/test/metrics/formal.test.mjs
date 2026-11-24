@@ -62,6 +62,15 @@ describe('formal.tla.*', () => {
     ])
   })
 
+  it('able-to-fail falls back to the plan runs.jsonl pointers when no run.json of the plan was read', () => {
+    const indexed = (runs) => formal('plan', 'E', { folder: 'E', key: 'E-1', hasModel: true, indexedRuns: runs })
+    const runs = [{ purpose: 'check', endedAt: '2026-11-24T08:08:11.030Z', exit: 1, rulesBroken: ['INV_NOLOSS', 'INV_ASK'] },
+      { purpose: 'able-to-fail', endedAt: '2026-11-24T08:08:16.962Z', exit: 1, rulesBroken: ['INV_DE_MODAL_IN_AUTHORING', 'INV_NOLOSS', 'INV_ASK'] }]
+    const r = run({ includeUnits: true })('formal.tla.able-to-fail', [indexed(runs)])
+    expect(r).toMatchObject({ k: 1, n: 1 })
+    expect(r.units[0].reason.text).toBe('the able-to-fail run broke INV_DE_MODAL_IN_AUTHORING')
+  })
+
   it('able-to-fail with no check run: any broken rule counts', () => {
     expect(compute('formal.tla.able-to-fail', [plan('A', true), tlc('A/2', 'A', 'able-to-fail', ['INV_Gone'])])).toMatchObject({ k: 1, n: 1 })
   })
