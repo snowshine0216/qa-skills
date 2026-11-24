@@ -145,6 +145,9 @@ LINES=$(wc -l < "$FD/formal/runs.jsonl" 2>/dev/null | tr -d ' ')
 head -1 "$FD/formal/runs.jsonl" > "$TMP/line11.json" 2>/dev/null
 [ "$(jget "$TMP/line11.json" '[r.schema,r.purpose,r.run]')" = "[\"formal-tlc-run-pointer/v1\",\"check\",\"output/qa-test-plan/models/DerivedElementsOnBase/$(basename "$RUN11")/run.json\"]" ] \
   && ok "pointer names the run, relative" || nok "pointer names the run, relative (got $(cat "$TMP/line11.json"))"
+# B3 breaks only base rules (INVARIANTs of ReportWorkingInstance.cfg): no feature rule, in run.json and the pointer.
+[ "$(jget "$RUN11/run.json" 'r.featureRulesBroken')" = '[]' ] && [ "$(jget "$TMP/line11.json" 'r.featureRulesBroken')" = '[]' ] \
+  && ok "featureRulesBroken [] in run.json and pointer (only base rules broke)" || nok "featureRulesBroken (got $(jget "$RUN11/run.json" 'r.featureRulesBroken') / $(jget "$TMP/line11.json" 'r.featureRulesBroken'))"
 
 echo ""
 echo "12. An able-to-fail copy outside model/: --purpose and --feature-dir, flags before or after the positionals"
@@ -178,6 +181,17 @@ STATECHART="$STUB" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedEl
 [ "$(jget "$TMP/out15/run.json" '[r.statesGenerated,r.countsReason,r.rulesBroken,r.exit]')" = '[null,"tlc.out is missing",null,0]' ] \
   && ok "null counts, never 0" || nok "null counts, never 0 (got $(jget "$TMP/out15/run.json" '[r.statesGenerated,r.countsReason,r.rulesBroken,r.exit]'))"
 
+# counts_match <label> <run-dir>: run.json's states generated, distinct states and depth equal the final lines of
+# its own tlc.out (commas dropped).
+counts_match() {
+  local label="$1" dir="$2" final depth
+  final="$(grep -E '^[0-9,]+ states generated, [0-9,]+ distinct states found' "$dir/out/tlc.out" 2>/dev/null | tail -1 | sed -E 's/^([0-9,]+) states generated, ([0-9,]+) distinct.*/\1|\2/' | tr -d ', ' | tr '|' ',')"
+  depth="$(grep -E '^The depth of the complete state graph search is' "$dir/out/tlc.out" 2>/dev/null | tail -1 | sed -E 's/.* is ([0-9,]+)\./\1/' | tr -d ',')"
+  [ -n "$final" ] && [ "$(jget "$dir/run.json" '[r.statesGenerated,r.distinctStates,r.depth].join(",")')" = "\"$final,$depth\"" ] \
+    && ok "$label: run.json counts equal tlc.out ($final, depth $depth)" \
+    || nok "$label: run.json counts equal tlc.out (tlc.out $final,$depth; run.json $(jget "$dir/run.json" '[r.statesGenerated,r.distinctStates,r.depth]'))"
+}
+
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""
   echo "16. Real statechart: B3 and the base alone; run.json counts equal tlc.out"
@@ -186,15 +200,29 @@ if [ "${RUN_TLC:-0}" = 1 ]; then
   R="$TMP/out5/out/report.md"
   grep -q "REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE breaks" "$R" && ok "B3 escape path reached" || nok "B3 escape path reached"
   grep -q "TypeOK, INV_LIVE, INV_CONSUME, INV_DE_CONSUME, NoDeadlock" "$R" && ok "B3 rules hold" || nok "B3 rules hold"
-  FINAL="$(grep -E '^[0-9,]+ states generated, [0-9,]+ distinct states found' "$TMP/out5/out/tlc.out" | tail -1 | sed -E 's/^([0-9,]+) states generated, ([0-9,]+) distinct.*/\1,\2/' | tr -d ' ')"
-  DEPTH="$(grep -E '^The depth of the complete state graph search is' "$TMP/out5/out/tlc.out" | tail -1 | sed -E 's/.* is ([0-9]+)\./\1/')"
-  [ -n "$FINAL" ] && [ "$(jget "$TMP/out5/run.json" '[r.statesGenerated,r.distinctStates,r.depth].join(",")')" = "\"$FINAL,$DEPTH\"" ] \
-    && ok "run.json counts equal tlc.out ($FINAL, depth $DEPTH)" || nok "run.json counts equal tlc.out (tlc.out $FINAL,$DEPTH; run.json $(jget "$TMP/out5/run.json" '[r.statesGenerated,r.distinctStates,r.depth]'))"
+  counts_match "B3" "$TMP/out5"
   [ "$(jget "$TMP/out5/run.json" 'r.exit')" = 1 ] && ok "run.json exit 1" || nok "run.json exit 1"
   (cd "$BASE" && bash ../run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts "$TMP/out16") >/dev/null 2>&1
   R="$TMP/out16/out/report.md"
   grep -q "INV_NOLOSS breaks" "$R" && grep -q "TypeOK, INV_LIVE, INV_CONSUME, NoDeadlock" "$R" && ok "base alone from report-editor/" || nok "base alone from report-editor/"
   [ "$(jget "$TMP/out16/run.json" '[r.purpose,r.rulesBroken.map(x=>x.name).join(",")]')" = '["base","INV_NOLOSS,INV_ASK"]' ] && ok "base run.json" || nok "base run.json"
+  counts_match "base" "$TMP/out16"
+  [ "$(jget "$TMP/out16/run.json" 'r.featureRulesBroken')" = '[]' ] && ok "base run: featureRulesBroken []" || nok "base run: featureRulesBroken (got $(jget "$TMP/out16/run.json" 'r.featureRulesBroken'))"
+
+  echo ""
+  echo "17. Real statechart on a module in <feature-dir>/model/: featureDir inferred, pointer appended, counts equal tlc.out"
+  MAIN17="$TMP/main17"; FD17="$MAIN17/output/qa-test-plan/DEMO-2"
+  mkdir -p "$FD17/model" && cp "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" "$FD17/model/"
+  QA_SKILLS_MAIN_ROOT="$MAIN17" bash "$SCRIPT" "$FD17/model/DerivedElementsOnBase.tla" "$FD17/model/DerivedElementsOnBase.cfg" "$FD17/model/view-de.ts" >/dev/null 2>"$TMP/err17"; RC=$?
+  [ "$RC" = 1 ] && ok "exit 1 (a base rule breaks)" || nok "exit 1 (got $RC: $(cat "$TMP/err17"))"
+  RUN17="$(ls -d "$MAIN17"/output/qa-test-plan/models/DerivedElementsOnBase/*/ 2>/dev/null | head -1)"; RUN17="${RUN17%/}"
+  [ "$(jget "$RUN17/run.json" '[r.purpose,r.featureDir]')" = '["check","output/qa-test-plan/DEMO-2"]' ] \
+    && ok "featureDir inferred from model/" || nok "featureDir inferred from model/ (got $(jget "$RUN17/run.json" '[r.purpose,r.featureDir]'))"
+  counts_match "feature-dir B3" "$RUN17"
+  LINES17=$(wc -l < "$FD17/formal/runs.jsonl" 2>/dev/null | tr -d ' ')
+  head -1 "$FD17/formal/runs.jsonl" > "$TMP/line17.json" 2>/dev/null
+  [ "$LINES17" = 1 ] && [ "$(jget "$TMP/line17.json" '[r.purpose,r.run,r.featureRulesBroken]')" = "[\"check\",\"output/qa-test-plan/models/DerivedElementsOnBase/$(basename "$RUN17")/run.json\",[]]" ] \
+    && ok "one pointer: check, names the run, no feature rule" || nok "pointer (got $LINES17 lines: $(cat "$TMP/line17.json"))"
 fi
 
 echo ""
