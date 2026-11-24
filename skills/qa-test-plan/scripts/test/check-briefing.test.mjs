@@ -127,9 +127,27 @@ describe('check-briefing CLI', () => {
       await writeFile(coverage, (await readFile(coverage, 'utf8')).replace('| DE editor open over matches saved | TC-01 |', '| DE editor open over matches saved | TC-02 |'));
       const result = runCheck([dir]);
       expect(JSON.parse(result.stdout)).toEqual({ ok: false, problems: [
-        'briefing.md arrow table says "TC-01" for "Editor live, matches saved" --[you open the DE editor]--> "DE editor open over matches saved"; model/coverage.md says "TC-02"',
+        'briefing.md arrow table says "TC-01" for "Editor live, matches saved" --[you start creating or editing a derived element]--> "DE editor open over matches saved"; model/coverage.md says "TC-02"',
       ] });
       expect(result.status).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  // model/coverage.md's Results table (| Result | Kind | Went to |) is check-model-coverage's business; the briefing
+  // copies the arrow table only.
+  it('compares the arrow table only: a changed Results table in model/coverage.md does not affect it', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'qa-test-plan-briefing-results-'));
+    try {
+      await cp(join(fixtures, 'with-model'), dir, { recursive: true });
+      const coverage = join(dir, 'model/coverage.md');
+      const text = await readFile(coverage, 'utf8');
+      expect(text).toContain('| Result | Kind | Went to |');
+      await writeFile(coverage, text.replace('| INV_ASK | base-rule | BG-10 |\n', '').replace('| INV_NOLOSS | base-rule | BG-11 |', '| INV_NOLOSS | base-rule | Q1 |'));
+      const result = runCheck([dir]);
+      expect(JSON.parse(result.stdout)).toEqual({ ok: true, problems: [] });
+      expect(result.status).toBe(0);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

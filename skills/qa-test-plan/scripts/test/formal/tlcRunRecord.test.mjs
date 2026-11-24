@@ -47,6 +47,14 @@ describe('buildTlcRun', () => {
     expect(record.rulesNotChecked).not.toContain('NoDeadlock');
   });
 
+  it('builds the able-to-fail record: the feature rule breaks in 1 step', () => {
+    const record = buildTlcRun({ ...base, ...parsed('able-to-fail'), purpose: 'able-to-fail' });
+    expect(record).toMatchObject({ statesGenerated: 4, distinctStates: 4, depth: 2, deadlock: false });
+    expect(record.rulesBroken).toEqual([
+      { name: 'INV_DE_MODAL_IN_AUTHORING', steps: 1 }, { name: 'INV_NOLOSS', steps: 3 }, { name: 'INV_ASK', steps: 3 },
+    ]);
+  });
+
   it('states a broken deadlock check as true and keeps it out of the broken rules', () => {
     const report = { breaks: [{ name: 'NoDeadlock', steps: 2 }], held: ['TypeOK'], notChecked: [] };
     const record = buildTlcRun({ ...base, ...parsed('b3'), report });
