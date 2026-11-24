@@ -9,6 +9,10 @@ import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_L
 import { featureSection } from './fnFeatures.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
+import { formalBaseVisual } from './formalBase.js';
+import { formalCostVisual } from './formalCost.js';
+import { formalPbtVisual } from './formalPbt.js';
+import { formalTlaVisual } from './formalTla.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
 
@@ -37,10 +41,15 @@ const sectionList = (fn, list, extras, tables) => {
   return extras.aiDefects ? aiDefectList(list, extras.aiDefects, tables) : '';
 };
 
+// Formal verification: one visual per section (SPEC-scorecard-formal-tab §3, §4).
+const VISUALS = { tla: formalTlaVisual, pbt: formalPbtVisual, cost: formalCostVisual, base: formalBaseVisual };
+const visualOf = (fn, s) => (s.visual && fn.formal ? VISUALS[s.visual](fn.formal) : '');
+
 const section = (fn, byId, extras, tables) => (s, i) => `
   <section class="section" aria-labelledby="h-${fn.id}-${i}">
     <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
     <div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile).join('')}</div>
+    ${visualOf(fn, s)}
     ${(s.lists ?? []).map((list) => sectionList(fn, list, extras, tables)).join('')}
   </section>`;
 
