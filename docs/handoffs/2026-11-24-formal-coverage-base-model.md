@@ -29,7 +29,13 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   runs the base alone (`bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts`). A
   fresh-context review found no blocker; its findings (same-second collisions, drift check with no recorded build,
   backtest wording, copy-back wording, able-to-fail variant location, `REACH_*` in the contract, scope line) are fixed.
-- Ready: **R5 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
+- **R5 done** (2026-11-24, on `feat/qa-formal-coverage-r4`, not pushed): SKILL.md skeleton step 6 (behavior model,
+  optional), one plan-template Coverage row linking `model/coverage.md`, a briefing "State combinations (behavior
+  model)" section that embeds the arrow table (`check-briefing.mjs` compares it with `model/coverage.md` and checks the
+  Coverage row), and `draft.frozen.json` `model` hashes (feature files and base files). The skillBudget test was red on
+  `main` after PR #1259; fixed here. A fresh-context review found no blocker; its findings are fixed.
+- Ready: **R6** (first live use on the next stateful report feature, with owner review minutes and tokens recorded).
+  Nothing is blocked. No subagents or runs are active.
 
 ## Evidence and decisions
 
@@ -71,11 +77,14 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
    [models/README.md](../../skills/qa-test-plan/references/models/README.md) (the feature contract) and the
    "Base-contract gaps" table in [b4-results.md](../plans/2026-11-24-formal-coverage-base-model/b4-results.md). Run
    `git status` and `git log --oneline -6`.
-2. SKILL.md has one optional pointer to the base model and the check (added with the merge); the skeleton step,
-   briefing table and freeze hashes are still R5. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
+2. SKILL.md routes a stateful report feature through skeleton step 6 to
+   [behavior-model.md](../../skills/qa-test-plan/references/behavior-model.md); the briefing table and freeze hashes
+   are in (R5). R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
    `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
-3. **Next: R5** (SKILL.md skeleton step pointing at behavior-model.md, Coverage row, briefing arrow table, freeze
-   model hashes), then R6 (first live use).
+3. **Next: R6** (first live use): pick the next stateful Library report feature, run `qa-test-plan` through the
+   skeleton with the model step, and record owner review minutes and tokens per stage (feeds Phase 3). Open from the
+   R5 review (low): the briefing table compares case order strictly, and invalid "Covered by" values compare equal
+   (`check-model-coverage` still rejects them in `model/coverage.md`).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project
    `B7CA92F04B9FAE8D941C3E9B7E0CD754`, lane `QA_LANE_1`. Lane My Reports holds `RPT_BOMBADIL_M1..M3_20261124`,
    `RPT_BASE_PROBE_20261124`, `RPT_BASE_PROBE_PROMPTED_20261124` and `RPT_BASE_PROBE_SAVEAS_1..3` (kept for reruns).

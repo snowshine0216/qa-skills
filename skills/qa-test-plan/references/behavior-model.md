@@ -27,7 +27,7 @@ Skip it, with a one-line reason in Context, when:
 - the surface is not a Library report (dashboards and documents need their own base; Workstation is not modeled);
 - the owner declines it.
 
-## Steps (skeleton stage, after the sources are read, before the draft)
+## Steps (skeleton stage, step 6: after the draft's case list, before the freeze)
 
 1. **Folder.** Create `<feature-dir>/model/` with one `.tla` that EXTENDS `ReportWorkingInstance`, its `.cfg` (same
    name) and one `view-*.ts` (models README, "Writing a feature module").
@@ -49,6 +49,12 @@ Skip it, with a one-line reason in Context, when:
    `model/coverage.md`. Fill "Covered by" with `TC-n` or `Not tested: <reason>`, then run the check without
    `--list` until it exits 0. A large table (c1: 199 arrows) is real authoring work: group arrows into one case with
    variants where the steps differ only in the base step, as the variants guide allows.
+7. **Plan row, then back to SKILL.md.** Add the plan's one Coverage row,
+   `| Behavior model ([model/coverage.md](model/coverage.md)) | ... |`, naming the cases the table uses, and continue
+   with SKILL.md step 7. Its freeze also records the sha256 of every file in `model/` and of the base files the module
+   extends (`draft.frozen.json`, `model`). At SKILL.md step 9, copy the table unchanged into the briefing's "State
+   combinations (behavior model)" section, and copy it again whenever it changes: `check-briefing.mjs` fails when
+   the copy or the Coverage row is missing or differs, or when a Coverage row links a missing `model/coverage.md`.
 
 ## From TLC results to the plan
 
@@ -67,6 +73,11 @@ A model result is a finding about the requirements, not a defect. A defect needs
 ## Drift check
 
 On every resume, before the plan advances:
+
+- **Base since the freeze.** When the sha256 of `references/models/ReportWorkingInstance.tla` or `view.ts` differs
+  from `model.base` in `draft.frozen.json`, the base changed after the draft: rerun the module and the coverage check
+  (the models README contract version says whether the module itself must change). When `draft.frozen.json` has no
+  `model` key (a rebuilt freeze, or the model came after the freeze), rerun them once.
 
 - **Feature sources.** When Jira, a comment or the design changed after the revisions in the module header, the model
   is stale: update it, rerun it and the coverage check, then continue.

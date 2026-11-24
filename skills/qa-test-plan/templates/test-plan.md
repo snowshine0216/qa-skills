@@ -30,6 +30,7 @@ Status: skeleton
 | Source | Requirement / risk | Cases |
 |---|---|---|
 | <AC, linked defect, or risk> | <short statement> | TC-01 |
+| Behavior model ([model/coverage.md](model/coverage.md)); delete this row when the plan has no model | Every base × feature arrow maps to a case or Not tested | <cases named in model/coverage.md> |
 
 ## Cases
 ### E2E

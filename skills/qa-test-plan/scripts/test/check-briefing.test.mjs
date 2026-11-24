@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -107,6 +107,28 @@ describe('check-briefing CLI', () => {
       expect(problems[0]).toBe('draft.frozen.json is not valid JSON');
       expect(problems[1]).toMatch(/^TC-05 is reused: .*give the new case TC-09$/);
       expect(problems).toHaveLength(2);
+      expect(result.status).toBe(1);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('accepts a fixture plan with a behavior model whose briefing embeds its arrow table', () => {
+    const result = runCheck([join(fixtures, 'with-model')]);
+    expect(JSON.parse(result.stdout)).toEqual({ ok: true, problems: [] });
+    expect(result.status).toBe(0);
+  });
+
+  it('fails when the briefing arrow table drifts from model/coverage.md', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'qa-test-plan-briefing-model-'));
+    try {
+      await cp(join(fixtures, 'with-model'), dir, { recursive: true });
+      const coverage = join(dir, 'model/coverage.md');
+      await writeFile(coverage, (await readFile(coverage, 'utf8')).replace('| DE editor open over matches saved | TC-01 |', '| DE editor open over matches saved | TC-02 |'));
+      const result = runCheck([dir]);
+      expect(JSON.parse(result.stdout)).toEqual({ ok: false, problems: [
+        'briefing.md arrow table says "TC-01" for "Editor live, matches saved" --[you open the DE editor]--> "DE editor open over matches saved"; model/coverage.md says "TC-02"',
+      ] });
       expect(result.status).toBe(1);
     } finally {
       await rm(dir, { recursive: true, force: true });

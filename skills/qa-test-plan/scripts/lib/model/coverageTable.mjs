@@ -6,6 +6,7 @@ const HEADER = ['from', 'step', 'to', 'covered by'];
 const CASE = /^TC-\d+$/;
 const DISPOSITION = /^Not tested:\s*(.*)$/i;
 const show = ({ from, step, to }) => `"${from}" --[${step}]--> "${to}"`;
+export const NO_TABLE = 'coverage.md has no | From | Step | To | Covered by | table';
 
 const isHeader = line => line.trim().startsWith('|') && tableCells(line).map(c => c.toLowerCase()) .join('|') === HEADER.join('|');
 const isSeparator = line => /^\s*\|?(\s*:?-{3,}:?\s*\|?)+\s*$/.test(line);
@@ -32,7 +33,7 @@ function tableLines(lines) {
 
 export function parseCoverage(markdown) {
   const lines = tableLines(markdown.split('\n'));
-  if (!lines) return { rows: [], problems: ['coverage.md has no | From | Step | To | Covered by | table'] };
+  if (!lines) return { rows: [], problems: [NO_TABLE] };
   const read = lines.map(({ text, line }) => {
     // From, Step and To stay exactly as --list wrote them; only "Covered by" may carry markdown.
     const [from = '', step = '', to = '', cover = ''] = tableCells(text);

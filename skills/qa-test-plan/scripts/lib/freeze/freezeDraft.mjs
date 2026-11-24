@@ -1,11 +1,15 @@
 // I/O boundary: freeze the raw AI draft once, beside the plan, before owner review.
-import { appendFile, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { planCaseLinks } from '../../../../../lib/qa-plans/links.mjs';
 import {
   FROZEN_DRAFT_JSON, FROZEN_DRAFT_MD, FROZEN_DRAFT_NOTES,
   alreadyFrozenNote, buildFrozenRecord, draftSha256,
 } from './frozenDraft.mjs';
+import { BASE_MODEL_FILES, modelHashes } from './modelHashes.mjs';
+
+const BASE_DIR = fileURLToPath(new URL('../../../references/models/', import.meta.url));
 
 function draftPath(featureDir, source) {
   const path = resolve(featureDir, source);
@@ -54,6 +58,21 @@ async function readJsonIfPresent(path) {
   }
 }
 
+const readFiles = (dir, names) => Promise.all(names.map(async name => ({ name, content: await readFile(join(dir, name)) })));
+
+// The files directly in <feature-dir>/model/ (not run output in subfolders) and the base files; none without model/.
+async function readModelHashes(featureDir) {
+  const modelDir = resolve(featureDir, 'model');
+  const entries = await readdir(modelDir, { withFileTypes: true }).catch(error => {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw error;
+  });
+  if (!entries) return undefined;
+  const names = entries.filter(entry => entry.isFile()).map(entry => entry.name);
+  const [feature, base] = await Promise.all([readFiles(modelDir, names), readFiles(BASE_DIR, BASE_MODEL_FILES)]);
+  return modelHashes({ feature, base });
+}
+
 async function currentRevision(featureDir) {
   const record = await readJsonIfPresent(resolve(featureDir, 'CURRENT-REVISION.json'));
   return record?.revision ?? null;
@@ -74,8 +93,8 @@ export async function freezeDraft({ featureDir, source = 'test-plan.md', now = (
   const frozen = await readJsonIfPresent(jsonPath);
   if (frozen) return recordSkip({ featureDir, frozen, text, source: local, revision, at });
 
-  const caseFiles = await linkedCaseFiles(text, path);
-  const record = buildFrozenRecord({ text, source: local, revision, frozenAt: at, filePath: path, caseFiles });
+  const [caseFiles, model] = await Promise.all([linkedCaseFiles(text, path), readModelHashes(featureDir)]);
+  const record = buildFrozenRecord({ text, source: local, revision, frozenAt: at, filePath: path, caseFiles, model });
   await writeFile(resolve(featureDir, FROZEN_DRAFT_MD), text);
   await writeFile(jsonPath, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
   return { status: 'frozen', record };
