@@ -1,0 +1,82 @@
+// Writes <out>/run.json (formal-tlc-run/v1) after a run-feature.sh run and, when the run belongs to a feature folder,
+// appends a pointer to <feature-dir>/formal/runs.jsonl. Called by references/models/run-feature.sh after statechart,
+// whatever statechart's exit. I/O only; the logic lives beside it in lib/formal/.
+// Paths in a record are relative to the primary checkout (QA_SKILLS_MAIN_ROOT overrides), or null outside it.
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs';
+import { parseReport } from './parseReport.mjs';
+import { parseTlcOut } from './parseTlcOut.mjs';
+import { featureDirOf, insideDir, purposeOf } from './runContext.mjs';
+import { recordPath } from './scrub.mjs';
+import { buildTlcRun, tlcRunPointer, validateTlcRun, validateTlcRunPointer } from './tlcRunRecord.mjs';
+
+const OPTIONS = {
+  out: { type: 'string' }, spec: { type: 'string' }, cfg: { type: 'string' }, surface: { type: 'string' },
+  'base-module': { type: 'string' }, 'base-dir': { type: 'string' }, exit: { type: 'string' },
+  'started-at': { type: 'string' }, 'ended-at': { type: 'string' }, purpose: { type: 'string' },
+  'feature-dir': { type: 'string' },
+};
+
+const real = path => { try { return realpathSync(path); } catch { return resolve(path); } };
+const readOptional = path => readFile(path, 'utf8').catch(() => null);
+const clock = text => (text && /^\d+$/.test(text) ? Number(text) : null);
+
+function mainRoot() {
+  try {
+    return real(resolveMainRepoRoot({ cwd: dirname(fileURLToPath(import.meta.url)) }));
+  } catch {
+    return null;
+  }
+}
+
+async function buildRecord(values, root) {
+  const out = real(values.out);
+  const module = basename(values.spec, '.tla');
+  const featureDir = featureDirOf({ spec: real(values.spec), flag: values['feature-dir'] && real(values['feature-dir']) });
+  const [tlcText, reportText] = await Promise.all([readOptional(join(out, 'out/tlc.out')), readOptional(join(out, 'out/report.md'))]);
+  const record = buildTlcRun({
+    surface: values.surface, module, cfg: basename(values.cfg), featureDir: recordPath(featureDir, root),
+    purpose: purposeOf({ module, baseModule: values['base-module'], flag: values.purpose }),
+    startedAtMs: clock(values['started-at']), endedAtMs: clock(values['ended-at']),
+    exit: /^-?\d+$/.test(values.exit ?? '') ? Number(values.exit) : null,
+    tlcOut: parseTlcOut(tlcText), report: parseReport(reportText),
+  });
+  return { out, featureDir, record };
+}
+
+async function appendPointer({ out, featureDir, record }, values, root) {
+  if (!featureDir) return null;
+  if (values['base-dir'] && insideDir(featureDir, real(values['base-dir']))) {
+    process.stderr.write('run-feature: the feature folder is the base folder; no runs.jsonl pointer written\n');
+    return null;
+  }
+  const pointer = tlcRunPointer(record, recordPath(join(out, 'run.json'), root));
+  const problems = validateTlcRunPointer(pointer);
+  if (problems.length > 0) throw new Error(`runs.jsonl pointer: ${problems.join('; ')}`);
+  await mkdir(join(featureDir, 'formal'), { recursive: true });
+  await appendFile(join(featureDir, 'formal/runs.jsonl'), `${JSON.stringify(pointer)}\n`);
+  return join(featureDir, 'formal/runs.jsonl');
+}
+
+async function main(args) {
+  const { values } = parseArgs({ args, options: OPTIONS, strict: true });
+  if (!values.out || !values.spec || !values.cfg || !values.surface) throw new Error('write-tlc-run: --out, --spec, --cfg and --surface are required');
+  const root = mainRoot();
+  const built = await buildRecord(values, root);
+  const problems = validateTlcRun(built.record);
+  if (problems.length > 0) throw new Error(`run.json: ${problems.join('; ')}`);
+  await writeFile(join(built.out, 'run.json'), `${JSON.stringify(built.record, null, 2)}\n`);
+  const index = await appendPointer(built, values, root);
+  process.stderr.write(`run-feature: run record ${join(built.out, 'run.json')}${index ? `, pointer in ${index}` : ''}\n`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2)).catch(error => {
+    process.stderr.write(`write-tlc-run: ${error.message}\n`);
+    process.exitCode = 2;
+  });
+}

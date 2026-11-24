@@ -1,0 +1,171 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Warning: Please run the Java VM which executes TLC with a throughput optimized garbage collector by passing the "-XX:+UseParallelGC" property.
+(Use the -nowarning option to disable this warning.)
+Running breadth-first search Model-Checking with fp 0 and seed -1860169685060164094 with 1 worker on 14 cores with 12288MB heap and 64MB offheap memory [pid: 90654] (Mac OS X 26.7.3 aarch64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /work/run/c1-Feature/src/Feature.tla
+Parsing file /work/run/c1-Feature/src/ReportWorkingInstance.tla
+Parsing file /tmp/statechart/tmp-verdict-1/Naturals.tla
+Parsing file /tmp/statechart/tmp-verdict-1/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module ReportWorkingInstance
+Semantic processing of module Feature
+Starting... (2026-11-24 15:40:58)
+Computing initial states...
+Computed 2 initial states...
+Finished computing initial states: 4 distinct states generated at 2026-11-24 15:40:58.
+Error: Invariant INV_ASK is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ vis |-> <<"shown", "inherit", "inherit">>,
+  size |-> <<"original", "inherit", "inherit">>,
+  modal |-> FALSE,
+  dlg |-> "none",
+  saDialogs |-> 0,
+  loading |-> FALSE,
+  confirmed |-> FALSE,
+  reload |-> FALSE,
+  saves |-> 0,
+  rtype |-> "normal",
+  canSaveAs |-> FALSE,
+  vExec |-> FALSE,
+  vExecAll |-> FALSE,
+  vPaused |-> FALSE,
+  vDirty |-> FALSE,
+  vOverwrite |-> FALSE ]
+/\ screen = "closed"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 2: <YouOpenTheEditorUrl line 185, col 3 to line 190, col 33 of module ReportWorkingInstance>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "url"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ vis |-> <<"shown", "inherit", "inherit">>,
+  size |-> <<"original", "inherit", "inherit">>,
+  modal |-> FALSE,
+  dlg |-> "none",
+  saDialogs |-> 0,
+  loading |-> FALSE,
+  confirmed |-> FALSE,
+  reload |-> FALSE,
+  saves |-> 0,
+  rtype |-> "normal",
+  canSaveAs |-> FALSE,
+  vExec |-> FALSE,
+  vExecAll |-> FALSE,
+  vPaused |-> FALSE,
+  vDirty |-> FALSE,
+  vOverwrite |-> FALSE ]
+/\ screen = "author"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 3: <YouResumeDataRetrieval line 273, col 3 to line 279, col 36 of module ReportWorkingInstance>
+/\ vManip = FALSE
+/\ dirty = TRUE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "url"
+/\ xVer = 1
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ vis |-> <<"shown", "inherit", "inherit">>,
+  size |-> <<"original", "inherit", "inherit">>,
+  modal |-> FALSE,
+  dlg |-> "none",
+  saDialogs |-> 0,
+  loading |-> FALSE,
+  confirmed |-> FALSE,
+  reload |-> FALSE,
+  saves |-> 0,
+  rtype |-> "normal",
+  canSaveAs |-> FALSE,
+  vExec |-> FALSE,
+  vExecAll |-> FALSE,
+  vPaused |-> FALSE,
+  vDirty |-> FALSE,
+  vOverwrite |-> FALSE ]
+/\ screen = "author"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 4: <YouCloseTheEditor line 381, col 3 to line 387, col 31 of module ReportWorkingInstance>
+/\ vManip = FALSE
+/\ dirty = TRUE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "url"
+/\ xVer = 1
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ vis |-> <<"shown", "inherit", "inherit">>,
+  size |-> <<"original", "inherit", "inherit">>,
+  modal |-> FALSE,
+  dlg |-> "none",
+  saDialogs |-> 0,
+  loading |-> FALSE,
+  confirmed |-> FALSE,
+  reload |-> FALSE,
+  saves |-> 0,
+  rtype |-> "normal",
+  canSaveAs |-> FALSE,
+  vExec |-> FALSE,
+  vExecAll |-> FALSE,
+  vPaused |-> FALSE,
+  vDirty |-> FALSE,
+  vOverwrite |-> FALSE ]
+/\ screen = "confirm"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+87 states generated, 64 distinct states found, 48 states left on queue.
+The depth of the complete state graph search is 4.
+The average outdegree of the complete state graph is 4 (minimum is 1, the maximum 8 and the 95th percentile is 8).
+Finished in 00s at (2026-11-24 15:40:58)
+
