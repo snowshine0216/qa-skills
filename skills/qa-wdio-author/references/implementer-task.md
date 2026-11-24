@@ -29,6 +29,14 @@ Role and username only. Do not create objects or users. Never write passwords, c
 
 {{USER_ROLES}}
 
+When the contract declares a pinned-user constants module under `tests/wdio/constants/`, write the
+`user_roles` usernames there and make the spec's credentials helper read that module, never
+`browsers.params.credentials`: the CI job's stored Tester is reset to the shared Jenkinsfile default
+every run. Never copy the primary password from the run, task, environment, or operator into the
+module or any run artifact. Password fields are blank, or the committed test-account password the
+repo convention already uses for that account; do not invent a new secret. This module is the only
+exception to the no-password rule below.
+
 ## Bind map
 
 Mechanical helper writes the declared binding `.js` from `{{BIND_MAP_PATH}}`. Import it. Never paste GUIDs. Empty `binding_requirements` means there is no map.

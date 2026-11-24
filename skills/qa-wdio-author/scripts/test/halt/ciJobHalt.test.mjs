@@ -43,6 +43,14 @@ describe('formatCiJobHalt', () => {
     expect(markdown).toMatch(/TestURL/)
     expect(markdown).toMatch(/Password are not compared|Password is not compared|not compared/)
   })
+
+  it('explains the stored Tester rule and both fixes', () => {
+    const markdown = ciJobHaltMarkdown(halt, IDENTITY)
+    expect(markdown).not.toMatch(/Stored Tester \/ TestURL \/ Password are not compared/)
+    expect(markdown).toMatch(/Stored TestURL \/ Password are not compared/)
+    expect(markdown).toMatch(/resets .*Tester.* every run/)
+    expect(markdown).toMatch(/tests\/wdio\/constants\//)
+  })
 })
 
 describe('references/halt.md ci-job-unconfirmed', () => {

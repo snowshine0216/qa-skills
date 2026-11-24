@@ -23,6 +23,16 @@ Trigger (`jenkins.mjs --ci` with the configured CI label / `defaults.ci_label`):
 Do not pass `ConfigFile` or `tcList`. Stored job defaults plus the `ci_job`
 must-match carry those.
 
+## Stored Tester
+
+The proving run passes `Tester` explicitly, so CI-green shows the suite passes as
+the automation user. A normal build (manual Build or scheduled) uses the job's
+stored Tester instead, and a tracked shared Jenkinsfile resets that default every
+run. That is why `ci_job` checks the stored Tester: when it is not the automation
+user and an authored spec still reads `browsers.params.credentials`, `ci_job`
+halts `ci-job-unconfirmed`. Pin the users in a `tests/wdio/constants/` module, or
+pick or configure a job whose stored Tester is the automation user.
+
 ## ExtraArgs Binding
 
 The Jenkinsfile reads bare `ExtraArgs`, not `params.ExtraArgs`.

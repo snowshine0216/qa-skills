@@ -1,4 +1,6 @@
-// PURE: ci_job stored-config checklist. Tester / TestURL / Password are not compared.
+// PURE: ci_job stored-config checklist. TestURL / Password are not compared.
+// Stored Tester is checked separately (storedTester.mjs) against the automation
+// user when the authored spec depends on the run credentials.
 import { isEmptyTcList } from './ciConstants.mjs'
 
 const param = (job, name) => job?.parameters?.[name]

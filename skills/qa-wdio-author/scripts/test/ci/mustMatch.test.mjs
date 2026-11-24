@@ -60,7 +60,7 @@ describe('evaluateMustMatch', () => {
     expect(branch.issues.join(' ')).toContain(IDENTITY.storedBranch)
   })
 
-  it('does not compare stored Tester / TestURL / Password', () => {
+  it('does not compare stored Tester / TestURL / Password (Tester is evaluateStoredTester)', () => {
     const verdict = evaluateMustMatch(matchingJob(IDENTITY, {
       parameters: { Tester: 'other', TestURL: 'https://example/', Password: 'secret' },
     }), IDENTITY)

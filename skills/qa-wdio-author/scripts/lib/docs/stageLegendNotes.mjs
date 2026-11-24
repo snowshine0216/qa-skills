@@ -45,7 +45,7 @@ export const STAGE_LEGEND_NOTES = frozen({
   },
   ci_job: {
     label: 'A9',
-    note: 'Prompted once when putting the suite on CI. Does not create the job. Halts as ci-job-unconfirmed until --ci-job names a matching leaf.',
+    note: 'Prompted once when putting the suite on CI. Does not create the job. Halts as ci-job-unconfirmed until --ci-job names a matching leaf whose stored Tester is the automation user, unless the authored spec pins its users in a tests/wdio/constants/ module.',
   },
   ci_run: {
     label: 'A10',
