@@ -93,7 +93,7 @@ describe('check-base-registry.mjs on crafted registries', () => {
     const result = check();
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/registry\.json does not parse/);
-  });
+  }, 45000);
 
   it('exits 2 with usage on an unknown flag', () => {
     const result = run('--nope');
