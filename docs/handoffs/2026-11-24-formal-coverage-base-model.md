@@ -19,7 +19,11 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   [skills/qa-test-plan/references/models/](../../skills/qa-test-plan/references/models/README.md) with its probe
   rerun list; `docs/plans/2026-11-24-formal-coverage-base-model/model/` is a stub. Tests:
   `bash tests/qa_test_plan_run_feature.sh` (add `RUN_TLC=1` to also run B3).
-- Ready: **Phase 1R, R3 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
+- **R3 done** (2026-11-24): `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir> [--list]`; how it works
+  and its cost are in the models README, "Coverage check". Open for R4/R5: a 199-arrow table (c1) is real authoring
+  work; the views decide arrow granularity, so view wording matters (B3's DE-editor label hides an existing unsaved
+  DE). INV_n-to-case mapping and retired-TC checks (old T1.1) are not in R3; R5 decides whether freeze needs them.
+- Ready: **Phase 1R, R4 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
 
 ## Evidence and decisions
 
@@ -64,8 +68,7 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
    `git status` and `git log --oneline -6`.
 2. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
    `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
-3. **Next: R3** (`check-model-coverage.mjs`, TDD, reads
-   the TLC state graph), R4 (reference doc), R5 (SKILL.md, templates, freeze), R6 (first live use).
+3. **Next: R4** (reference doc `references/behavior-model.md`), R5 (SKILL.md, templates, freeze), R6 (first live use).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project
    `B7CA92F04B9FAE8D941C3E9B7E0CD754`, lane `QA_LANE_1`. Lane My Reports holds `RPT_BOMBADIL_M1..M3_20261124`,
    `RPT_BASE_PROBE_20261124`, `RPT_BASE_PROBE_PROMPTED_20261124` and `RPT_BASE_PROBE_SAVEAS_1..3` (kept for reruns).

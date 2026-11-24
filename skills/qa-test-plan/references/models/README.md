@@ -27,6 +27,7 @@ It models the product's requirements as observed, not its code. Only running the
 | `view.ts` | the reader's words for states and steps (statechart view) |
 | `run-feature.sh` | checks a feature module on the base (tests: `bash tests/qa_test_plan_run_feature.sh`) |
 | `probes.md` | the live probes the base rests on, as a rerun list for a new build |
+| `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
 | `report.md`, `chart.mmd` | the last base run |
 
 Run the base: `~/.claude/skills/statechart/scripts/statechart ReportWorkingInstance.tla --config ReportWorkingInstance.cfg --view view.ts --out <new dir>`.
@@ -105,6 +106,25 @@ variables outside the parts above.
 12. Check it: `bash run-feature.sh Feature.tla Feature.cfg view-feature.ts <new dir>`. For a readable chart,
     add a chart cfg with a VIEW, as [b3-bcin-152/](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/) does. Use `WithTemplate = TRUE` when the
     feature touches new reports, templates or Save As: it adds base paths the feature must answer for.
+
+13. List the base × feature arrows and cover each in `model/coverage.md` (below).
+
+## Coverage check
+
+`node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir | model-dir> [--list]` dumps the full TLC
+state graph (`dump-graph.sh`), reads every state through the feature view and the base view, and lists the
+**base × feature arrows**: reader-level steps taken by a feature action, or touching a state the feature view labels
+differently from the base view. Hidden steps and steps that stay in one state are left out, as in the chart.
+
+- `--list` prints the arrows as a `| From | Step | To | Covered by |` table to start `model/coverage.md`.
+- Without it, the check compares the arrows with `model/coverage.md` and prints `{ok, arrows, problems}`: an arrow
+  the table misses, a row the model no longer has, an empty or unreadable "Covered by", and (when the feature folder
+  has `test-plan.md`) a TC id the plan does not have; `casesChecked` says whether that last check ran. "Covered by"
+  is `TC-n[, TC-m]` or `Not tested: <reason>`; From, Step and To must match the `--list` text exactly.
+- Exit 0 ok, 1 problems, 2 usage or folder layout, 3 a failure (TLC, a view).
+- A folder named `model` belongs to the feature folder above it. It holds one `.tla` that EXTENDS the base, its `.cfg` (same name) and one `view-*.ts`. The views need
+  Node 22.18 or later. Cost: B3 (44,002 states) about 10 s; c1 (about 1.1 million states) about 1 minute and 4.5 GB
+  peak memory. Example: [b3-bcin-152/coverage.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/coverage.md).
 
 Example: [DerivedElementsOnBase.tla](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/DerivedElementsOnBase.tla). Hook examples: the R1 ports in
 [r1-results.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/r1-results.md).
