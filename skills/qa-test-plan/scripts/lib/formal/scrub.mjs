@@ -10,9 +10,11 @@ export function recordPath(path, root) {
   return rel.split(sep).join('/');
 }
 
-const CREDENTIAL = /\b(password|passwd|pwd|token|secret|api[_-]?key|authorization|session(?:id)?)\s*([=:])\s*[^\s;&,]+/gi;
+const CREDENTIAL = /\b(password|passwd|pwd|token|secret|api[_-]?key|authorization|session(?:id)?|cookie)\s*([=:])\s*(?!<redacted>)[^\s;&,]+/gi;
 const COOKIE = /\b(cookie|set-cookie)\s*:\s*[^\n]*?(?=\s+\w+\s*[=:]|$)/gi;
 const QUERY = /(\bhttps?:\/\/[^\s?#'"]+)[?#][^\s'"]*/gi;
+// A query string on anything else (a path, a bare host): "?key=value..." up to the next space.
+const BARE_QUERY = /\?[\w.-]+=[^\s'"]*/g;
 
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -20,7 +22,7 @@ const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function scrubText(text, { home } = {}) {
   if (text === null || text === undefined) return null;
   const noHome = home ? String(text).replace(new RegExp(escapeRegExp(home), 'g'), '~') : String(text);
-  return noHome.replace(QUERY, '$1')
+  return noHome.replace(QUERY, '$1').replace(BARE_QUERY, '')
     .replace(COOKIE, (_, name) => `${name}: <redacted>`)
     .replace(CREDENTIAL, (_, name, mark) => `${name}${mark}<redacted>`);
 }
