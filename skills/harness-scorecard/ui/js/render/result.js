@@ -106,6 +106,9 @@ const msDurationCell = (r) => {
 };
 const dayDurationCell = (r) => `<b>${esc(days(r.median))}</b> <span class="note">median · p75 ${esc(days(r.p75))} · n ${r.n}${tooFew(r)}</span> ${partialBadge(r)}`;
 
+// A share of sums (formal.cost.model-share): the share and both USD sums, no k / n and no interval.
+const shareCell = (r) => `<b>${pct(r.value)}</b> <span class="note">${esc(usd(r.share.part))} of ${esc(usd(r.share.whole))} · ${plural(r.n, 'run')}${r.pending ? ` · ${r.pending} pending` : ''}</span> ${partialBadge(r)}`;
+
 // Compact form for tables: value, k/n, CI strip and badges.
 export const resultCell = (r) => {
   if (!r) return '<span class="note">—</span>';
@@ -116,6 +119,7 @@ export const resultCell = (r) => {
   if (r.kind === 'ratio') return `<b>${esc(valueText(r))}</b> <span class="note">${esc(ratioFacts(r))}</span> ${partialBadge(r)}`;
   if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'session')} reported</span> ${partialBadge(r)}`;
   if (r.kind === 'duration') return isMs(r) ? msDurationCell(r) : dayDurationCell(r);
+  if (r.share && r.value !== null) return shareCell(r);
   return rateCell(r);
 };
 

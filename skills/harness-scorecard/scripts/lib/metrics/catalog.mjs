@@ -108,7 +108,7 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 })
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
-const FUNCTION_IDS = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test']
+const FUNCTION_IDS = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification']
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
   entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
   entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),

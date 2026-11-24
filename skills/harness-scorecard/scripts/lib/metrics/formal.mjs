@@ -38,13 +38,19 @@ const ABLE_REASONS = Object.freeze({
 const brokenNames = (run) => (run?.facts.rulesBroken ?? []).map((b) => b.name)
 const latest = (runs) => [...runs].sort((a, b) => String(b.facts.startedAt ?? '').localeCompare(String(a.facts.startedAt ?? '')))[0] ?? null
 
-const ableUnit = (runs) => (planRow) => {
-  const mine = runs.filter((r) => r.facts.folder === planRow.facts.folder)
+// folder: a plan folder; tlcRows: formal tlc-run rows → { hit, code, rules } (the feature rules it broke).
+export const ableToFailOf = (folder, tlcRows) => {
+  const mine = tlcRows.filter((r) => r.facts.folder === folder)
   const atf = mine.filter((r) => r.facts.purpose === 'able-to-fail')
   const held = new Set(brokenNames(latest(mine.filter((r) => r.facts.purpose === 'check'))))
-  const fresh = [...new Set(atf.flatMap(brokenNames))].filter((name) => !held.has(name))
-  const code = !atf.length ? 'no-able-to-fail-run' : fresh.length ? 'broke-feature-rule' : atf.some((r) => brokenNames(r).length) ? 'broke-only-check-rules' : 'broke-nothing'
-  return unit(planRow, code === 'broke-feature-rule', undefined, reasonFrom(ABLE_REASONS, code, fresh))
+  const rules = [...new Set(atf.flatMap(brokenNames))].filter((name) => !held.has(name))
+  const code = !atf.length ? 'no-able-to-fail-run' : rules.length ? 'broke-feature-rule' : atf.some((r) => brokenNames(r).length) ? 'broke-only-check-rules' : 'broke-nothing'
+  return { hit: code === 'broke-feature-rule', code, rules }
+}
+
+const ableUnit = (runs) => (planRow) => {
+  const { hit, code, rules } = ableToFailOf(planRow.facts.folder, runs)
+  return unit(planRow, hit, undefined, reasonFrom(ABLE_REASONS, code, rules))
 }
 const ableUnits = (rows) => formalOf(rows, 'plan').filter((r) => r.facts.hasModel).map(ableUnit(formalOf(rows, 'tlc-run')))
 
@@ -55,7 +61,8 @@ const REPLAY_REASONS = Object.freeze({
   'not-replayed': () => 'user-visible lead not replayed yet',
 })
 const hasLead = (r) => (r.facts.violations ?? []).some((v) => v.userVisible && v.triage === 'lead')
-const passes = (replay) => replay.reproduced * 3 >= replay.attempts * 2 && replay.attempts > 0
+export const passesReplayGate = (replay) => replay.reproduced * 3 >= replay.attempts * 2 && replay.attempts > 0
+const passes = passesReplayGate
 const replayUnit = (r) => {
   const replay = r.facts.replay
   if (!replay) return unit(r, null, undefined, reasonFrom(REPLAY_REASONS, 'not-replayed'))

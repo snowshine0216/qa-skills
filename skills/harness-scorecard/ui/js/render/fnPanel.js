@@ -8,6 +8,7 @@ import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { fixSection } from './fnFixes.js';
+import { formalCard } from './formalCard.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
 
@@ -15,11 +16,15 @@ const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
 const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
   'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope']);
 
+// formal.base.backlog-open: the open count per surface (SPEC-scorecard-formal-tab §2).
+const surfaceSplit = (bySurface) => Object.entries(bySurface).map(([surface, n]) => `${surface} ${n}`).join(' · ');
+
 const tile = (r) => `<article class="tile">
     <div class="tile-head"><span>${esc(r.metricId)}</span><span>${LOWER_IS_BETTER.has(r.metricId) ? '↓ lower is better' : ''}</span></div>
     <h3>${esc(labelOf(r))}</h3>
     ${SUBTITLES[r.metricId] ? `<p class="tile-sub">${esc(SUBTITLES[r.metricId])}</p>` : ''}
     <div class="tile-value">${resultCell(r)}</div>
+    ${r.bySurface ? `<p class="note">${esc(surfaceSplit(r.bySurface))}</p>` : ''}
     ${NOTES[r.metricId] ? `<p class="note">${esc(NOTES[r.metricId])}</p>` : ''}
     ${r.kind === 'rate' && ['ok', 'partial'].includes(r.state) ? unitsLink(r) : ''}
   </article>`;
@@ -44,7 +49,11 @@ const BREAKDOWN = {
   'automation-fix': () => '',
   'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
+  'formal-verification': () => '',
 };
+
+// Formal verification shows its own cost (the "Where the extra goes" section), not the per-skill block.
+const ownCost = (fn) => Boolean(fn.formal);
 
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
 // tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
@@ -55,8 +64,8 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     ${countStrip(fn)}</section>
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
-  ${costBlock(fn)}
-  ${fn.costSteps ? costStepsSection(fn, tables) : ''}
+  ${ownCost(fn) ? '' : costBlock(fn)}
+  ${fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''}
   ${BREAKDOWN[fn.id](extras, tables)}`;
 };
 
@@ -83,7 +92,7 @@ const card = (fn) => `<article class="fn-card">
     <p class="fn-models">${functionModels(fn).map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join('') || '<span class="note">no model recorded</span>'}</p>
   </article>`;
 
-export const overviewCards = (functions) => `<div class="fn-grid">${functions.map(card).join('')}</div>`;
+export const overviewCards = (functions) => `<div class="fn-grid">${functions.map((fn) => (fn.formal ? formalCard(fn) : card(fn))).join('')}</div>`;
 
 export const renderTabs = (active) => TABS.map((t) =>
   `<a role="tab" href="#${t.id}" id="tab-${t.id}" aria-selected="${t.id === active}" aria-controls="fn-panel" class="tab">${esc(t.name)}</a>`).join('');

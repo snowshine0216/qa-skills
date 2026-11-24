@@ -5,7 +5,7 @@ import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
 import { pipelineOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
-import { FUNCTIONS, runSkillsOf } from '../metrics/functions.mjs'
+import { FUNCTIONS, costStepSkillsOf } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
@@ -15,6 +15,7 @@ import { COST_STEP_VIEWS } from './costStepViews.mjs'
 import { allFeaturesRow, featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
 import { fixEpisodes } from './fixEpisodes.mjs'
+import { formalTab } from './formalTab.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
@@ -44,10 +45,12 @@ const functionBlock = (fn, rows, options) => ({
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
   sessions: costSessions(fn, rows, options),
   // Cost by step (SPEC-verify-areview-cost §4.1) or by stage (§4.4): costStepViews.mjs.
-  ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: runSkillsOf(fn), filter: options.filter }) } : {}),
+  ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: costStepSkillsOf(fn), filter: options.filter }) } : {}),
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options) } : {}),
   // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
   ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),
+  // Formal verification (SPEC-scorecard-formal-tab §3): funnels, PBT runs, plan-run costs, side by side, surfaces.
+  ...(fn.id === 'formal-verification' ? { formal: formalTab(rows, options) } : {}),
 })
 
 // A violated invariant turns the affected results into errors here too (never a silent number).
