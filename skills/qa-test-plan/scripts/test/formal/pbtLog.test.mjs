@@ -38,6 +38,17 @@ describe('parsePbtLog', () => {
     expect(parsePbtLog('00:01.000 Waiting\n').stop).toBeNull();
   });
 
+  it('keeps only the error class or the stopped phrase: cut at the first "{", "(", URL or ":" and capped at 80', () => {
+    const stop = text => parsePbtLog(`00:01.000 Waiting\n${text}\n`).stop;
+    expect(stop('Error: Navigation timeout of 30000 ms exceeded (waiting for {"sel":"#x"})')).toBe('Navigation timeout of 30000 ms exceeded');
+    expect(stop('Error: TypeError: Cannot read properties of undefined')).toBe('TypeError');
+    expect(stop('Error: request to https://u:p@host.example/x?token=abc failed')).toBe('request to');
+    expect(stop('[2026-11-24T01:26:38.387Z ERROR bombadil::runner] driver stalled: no event for 60s, stopping')).toBe('driver stalled');
+    expect(stop('[2026-11-24T01:26:38.387Z ERROR bombadil::runner] fetch https://host/x?cookie=1 failed')).toBe('fetch');
+    expect(stop(`Error: ${'a'.repeat(200)}`)).toHaveLength(80);
+    expect(stop('Error: {"password":"x"}')).toBeNull();
+  });
+
   it('falls back to the file time for the end when the log has no wall clock', () => {
     const parsed = parsePbtLog('00:00.000 Clicking <div>\n00:00.179 Clicking <button>\n', { fileEndedAtMs: 1764000000000 });
     expect(parsed).toMatchObject({ endedAtMs: 1764000000000, startedAtMs: 1764000000000 - 179, lastEventMs: 179 });

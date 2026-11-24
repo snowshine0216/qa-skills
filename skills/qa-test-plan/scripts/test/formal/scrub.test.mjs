@@ -37,6 +37,47 @@ describe('scrubText', () => {
   it('keeps null as null', () => {
     expect(scrubText(null, { home })).toBeNull();
   });
+
+  it('redacts a JSON-quoted key and its quoted value, keeping the other keys', () => {
+    expect(scrubText('body {"password":"x1y2","user":"bob"}')).toBe('body {"password":"<redacted>","user":"bob"}');
+    expect(scrubText("{'token': 'abc def'}")).toBe("{'token':'<redacted>'}");
+  });
+
+  it('redacts a quoted value with a space in it', () => {
+    const out = scrubText('login passwd = "hunter 2" then retry');
+    expect(out).not.toContain('hunter');
+    expect(out).toBe('login passwd="<redacted>" then retry');
+  });
+
+  it('redacts an Authorization header with a scheme', () => {
+    expect(scrubText('sent Authorization: Bearer eyJhbGciOi.abc.def to host')).toBe('sent Authorization: <redacted> to host');
+    expect(scrubText('authorization=Basic dXNlcjpwYXNz;')).toBe('authorization=<redacted>;');
+  });
+
+  it('drops URL userinfo', () => {
+    expect(scrubText('GET https://u:p4ss@host.example/app failed')).toBe('GET https://host.example/app failed');
+    expect(scrubText('ws://token@h:8080/x')).toBe('ws://h:8080/x');
+  });
+
+  it.each([
+    ['authtoken=abc123', 'authtoken=<redacted>'],
+    ['identityToken: abc123', 'identityToken:<redacted>'],
+    ['JSESSIONID=abc123', 'JSESSIONID=<redacted>'],
+    ['X-MSTR-AuthToken: abc123', 'X-MSTR-AuthToken:<redacted>'],
+    ['mstrSessionId=abc123', 'mstrSessionId=<redacted>'],
+  ])('redacts a credential name with no word boundary: %s', (input, expected) => {
+    expect(scrubText(input)).toBe(expected);
+  });
+
+  it('replaces any local home folder, not only the given one', () => {
+    expect(scrubText('at /Users/other/x and /home/ci/y')).toBe('at ~/x and ~/y');
+    expect(scrubText('see https://host.example/home/page')).toBe('see https://host.example/home/page');
+  });
+
+  it('is stable when run twice', () => {
+    const once = scrubText('{"password":"x"} Authorization: Bearer t passwd = "a b" https://u:p@h/x?y=1');
+    expect(scrubText(once)).toBe(once);
+  });
 });
 
 describe('slug', () => {

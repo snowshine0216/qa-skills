@@ -7,6 +7,7 @@
 // page, so it is user-visible unless an override says otherwise (D6 M1: spinner checks that matched a static icon).
 import { PBT_RUN, TRIAGE, countOrNull, isCount, isRuleName, isoOrNull, problemsOf } from './schemas.mjs';
 import { scrubText } from './scrub.mjs';
+import { stopText } from './pbtLog.mjs';
 
 export const JS_LEVEL = Object.freeze(['noConsoleErrors', 'noUncaughtExceptions', 'noUnhandledPromiseRejections', 'noHttpErrorCodes']);
 
@@ -24,7 +25,7 @@ export function buildPbtRun({ surface, target, featureKey, log, triage = {}, use
     schema: PBT_RUN,
     surface: scrubText(surface, { home }), target: scrubText(target, { home }), featureKey: scrubText(featureKey ?? null, { home }),
     startedAt: iso(log.startedAtMs), endedAt: iso(log.endedAtMs), wallMs: known ? log.endedAtMs - log.startedAtMs : null,
-    stop: scrubText(log.stop, { home }),
+    stop: scrubText(stopText(log.stop), { home }),
     actions: { ...log.actions },
     violations: log.violations.map(v => violationOf(v, { triage, userVisible })),
     replay: replay ? { ...replay } : null,

@@ -4,6 +4,7 @@
 // Paths in a record are relative to the primary checkout (QA_SKILLS_MAIN_ROOT overrides), or null outside it.
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +14,7 @@ import { cfgInvariants } from './baseRules.mjs';
 import { parseReport } from './parseReport.mjs';
 import { parseTlcOut } from './parseTlcOut.mjs';
 import { featureDirOf, insideDir, purposeOf } from './runContext.mjs';
-import { recordPath } from './scrub.mjs';
+import { recordPath, scrubText } from './scrub.mjs';
 import { buildTlcRun, tlcRunPointer, validateTlcRun, validateTlcRunPointer } from './tlcRunRecord.mjs';
 
 const OPTIONS = {
@@ -62,12 +63,15 @@ async function buildRecord(values, root) {
   const [tlcText, reportText, baseRules] = await Promise.all([
     readOptional(join(out, 'out/tlc.out')), readOptional(join(out, 'out/report.md')), baseRulesOf(values),
   ]);
+  // Every free-text value copied into the record is scrubbed (home folder, credentials, query strings).
+  const text = value => scrubText(value, { home: homedir() });
   const record = buildTlcRun({
-    surface: values.surface, module, cfg: basename(values.cfg), featureDir: recordPath(featureDir, root),
+    surface: text(values.surface), module: text(module), cfg: text(basename(values.cfg)), featureDir: recordPath(featureDir, root),
     purpose: purposeOf({ module, baseModule: values['base-module'], flag: values.purpose }),
     startedAtMs: clock(values['started-at']), endedAtMs: clock(values['ended-at']),
     exit: /^-?\d+$/.test(values.exit ?? '') ? Number(values.exit) : null,
-    tlcOut: parseTlcOut(tlcText), report: parseReport(reportText), baseRules,
+    tlcOut: (({ reason, ...counts }) => ({ ...counts, reason: text(reason) }))(parseTlcOut(tlcText)),
+    report: parseReport(reportText), baseRules,
   });
   return { out, featureDir, record };
 }

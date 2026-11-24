@@ -1,6 +1,8 @@
 // The formal records the tools write (SPEC-formal-records §1, §3, §5) → row facts. Pure. Unknown stays
 // null, never 0; a record that breaks its schema returns { problems } and no facts, so the reader
 // quarantines it instead of guessing.
+import { scrubText } from '../../../../../qa-test-plan/scripts/lib/formal/scrub.mjs'
+
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isCount = (v) => Number.isSafeInteger(v) && v >= 0
 const countOrNull = (v) => v === null || isCount(v)
@@ -97,9 +99,10 @@ const PBT_CHECKS = [
 
 const violationFacts = (v) => ({ property: v.property, userVisible: v.userVisible, onsets: nullable(v.onsets), triage: v.triage })
 
+// stop and target are free text: scrubbed again with the producer's own scrubText (second line of defence).
 export const pbtFacts = (record, run) => checked(record, 'formal-pbt-run/v1', PBT_CHECKS, (r) => ({
-  kind: 'pbt-run', run, surface: nullable(r.surface), target: nullable(r.target), featureKey: nullable(r.featureKey),
-  startedAt: nullable(r.startedAt), endedAt: nullable(r.endedAt), wallMs: nullable(r.wallMs), stop: nullable(r.stop),
+  kind: 'pbt-run', run, surface: nullable(r.surface), target: scrubText(nullable(r.target)), featureKey: nullable(r.featureKey),
+  startedAt: nullable(r.startedAt), endedAt: nullable(r.endedAt), wallMs: nullable(r.wallMs), stop: scrubText(nullable(r.stop)),
   clicks: nullable(r.actions.clicks), inputs: nullable(r.actions.inputs), violations: r.violations.map(violationFacts),
   replay: r.replay ? { attempts: r.replay.attempts, reproduced: r.replay.reproduced } : null, verdict: nullable(r.verdict),
 }))

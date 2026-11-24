@@ -10,10 +10,20 @@ const ACTION = /^(\d\d):(\d\d)\.(\d{3}) (Clicking|Typing|Scrolling|Pressing|Navi
 const RELATIVE = /^(\d\d):(\d\d)\.(\d{3}) /;
 const VIOLATION = /^(\w+) was violated:/;
 const WALL = /^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z) /;
-const RUNNER_ERROR = /^\[[^\]]*ERROR [^\]]*\] ([^:,]+)/;
+const RUNNER_ERROR = /^\[[^\]]*ERROR [^\]]*\] (.+)$/;
 const ERROR = /^Error: (.+)$/;
 const STOPPED = /^Test (?:stopped|finished) after (.+?), finding/;
 const ONSET_GAP = 3;
+const STOP_MAX = 80;
+// The stop keeps only the error class or the stopped phrase: everything from the first URL, "{", "(", ":" or ", "
+// on is detail (payloads, addresses, messages) and is cut, then the rest is capped.
+const STOP_CUT = /[a-z][\w+.-]*:\/\/|[{(:]|, /i;
+
+export function stopText(raw) {
+  if (raw === null || raw === undefined) return null;
+  const cut = String(raw).split(STOP_CUT)[0].trim().slice(0, STOP_MAX).trim();
+  return cut || null;
+}
 
 const relMs = m => (Number(m[1]) * 60 + Number(m[2])) * 1000 + Number(m[3]);
 
@@ -47,7 +57,7 @@ function byProperty(violations) {
 
 function stopOf(lines) {
   const pick = pattern => lines.map(line => pattern.exec(line)?.[1]).filter(Boolean).at(-1) ?? null;
-  return (pick(RUNNER_ERROR) ?? pick(ERROR) ?? pick(STOPPED))?.trim() ?? null;
+  return stopText(pick(RUNNER_ERROR) ?? pick(ERROR) ?? pick(STOPPED));
 }
 
 function clocks({ anchor, lastWall, lastRel }, fileEndedAtMs) {

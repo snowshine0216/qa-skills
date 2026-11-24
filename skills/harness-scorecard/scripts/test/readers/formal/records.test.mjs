@@ -78,6 +78,19 @@ describe('coverageFacts (formal-coverage/v1)', () => {
   })
 })
 
+describe('pbtFacts re-scrubs stop and target (second line of defence, qa-test-plan scrubText)', () => {
+  it('a secret that reached a summary does not reach a row', () => {
+    const record = { ...json('qa-formal/pbt/20261124T011813Z-RPT_BOMBADIL_M2_20261124/summary.json'),
+      stop: 'login failed {"password":"hunter2"} at https://u:p@host.example/x?token=abc123 in /Users/bob/run',
+      target: 'RPT X-MSTR-AuthToken: tok999' }
+    const facts = pbtFacts(record, 'r').facts
+    for (const secret of ['hunter2', 'u:p@', 'abc123', '/Users/bob', 'tok999']) {
+      expect(facts.stop + facts.target).not.toContain(secret)
+    }
+    expect(facts.stop).toContain('login failed')
+  })
+})
+
 describe('pbtFacts (formal-pbt-run/v1)', () => {
   it('the real D6 M2 summary: a lead with its replay verdict and the run verdict', () => {
     expect(pbtFacts(json('qa-formal/pbt/20261124T011813Z-RPT_BOMBADIL_M2_20261124/summary.json'), '20261124T011813Z-RPT_BOMBADIL_M2_20261124').facts).toEqual({

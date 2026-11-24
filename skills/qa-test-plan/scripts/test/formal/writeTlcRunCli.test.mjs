@@ -98,6 +98,48 @@ describe('write-tlc-run.mjs', () => {
     expect(JSON.parse(readFileSync(join(out, 'run.json'), 'utf8')).featureRulesBroken).toBeNull();
   });
 
+  // Secret-bearing values placed where they do reach the record: the feature folder path and the free text.
+  it('records featureDir null for a secret-bearing --feature-dir outside the main checkout', () => {
+    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'secret-home-')));
+    try {
+      const { out } = layout();
+      const feature = join(outside, 'token=abc123token', 'DEMO-9');
+      mkdirSync(join(feature, 'model'), { recursive: true });
+      const spec = join(outside, 'Copy.tla');
+      writeFileSync(spec, '---- MODULE Copy ----\n====\n');
+      const result = run([...args({ out, spec }), '--purpose', 'able-to-fail', '--feature-dir', feature]);
+      expect(result.status, result.stderr).toBe(0);
+      const record = readFileSync(join(out, 'run.json'), 'utf8');
+      const pointer = readFileSync(join(feature, 'formal/runs.jsonl'), 'utf8');
+      expect(JSON.parse(record).featureDir).toBeNull();
+      for (const text of [record, pointer]) {
+        expect(text).not.toContain('abc123token');
+        expect(text).not.toContain(outside);
+      }
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the home folder and credentials out of the free text it copies (spec under HOME)', () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'secret-home-')));
+    try {
+      const { out } = layout();
+      mkdirSync(join(home, 'work'));
+      const spec = join(home, 'work/Feature.tla');
+      writeFileSync(spec, '---- MODULE Feature ----\n====\n');
+      const flags = args({ out, spec }).map(a => (a === 'report-editor' ? `report-editor password=hunter2 ${home}/x` : a))
+        .map(a => (a.endsWith('Feature.cfg') ? `${a}?token=abc123token` : a));
+      const result = run(flags, { HOME: home });
+      expect(result.status, result.stderr).toBe(0);
+      const text = readFileSync(join(out, 'run.json'), 'utf8');
+      for (const secret of ['hunter2', 'abc123token', home]) expect(text).not.toContain(secret);
+      expect(JSON.parse(text)).toMatchObject({ surface: 'report-editor password=<redacted> ~/x', cfg: 'Feature.cfg', featureDir: null });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('writes no pointer for a feature folder inside the base folder', () => {
     const { feature, out } = layout();
     const result = run([...args({ out, spec: join(feature, 'model/Feature.tla') }), '--base-dir', feature]);

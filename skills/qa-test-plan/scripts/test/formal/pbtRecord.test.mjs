@@ -40,6 +40,11 @@ describe('buildPbtRun', () => {
     const text = JSON.stringify(record);
     for (const secret of ['abc123', 'hunter2', '/Users/someone', 'cookie=1']) expect(text).not.toContain(secret);
   });
+
+  it('keeps the stop to its allow-list even when the log was not parsed by parsePbtLog', () => {
+    const record = buildPbtRun({ ...base, log: { ...log, stop: 'driver stalled (auth {"JSESSIONID":"abc"}) at https://u:p@h/x' } });
+    expect(record.stop).toBe('driver stalled');
+  });
 });
 
 describe('validatePbtRun', () => {
