@@ -78,7 +78,7 @@ describe('pbt-summary.mjs', () => {
     expect(run(dir, '--surface', 'report-editor').status).toBe(2);
     expect(run(join(tmp, 'missing'), ...flags).status).toBe(2);
     expect(existsSync(join(main, 'output'))).toBe(false);
-  });
+  }, 110000); // five node spawns at NODE_TIMEOUT_MS each
 
   it('imports four D6 runs with featureKey null and the cited verdicts, and leaves login.json behind', () => {
     const d6 = join(tmp, 'm-runs');
@@ -107,7 +107,7 @@ describe('pbt-summary.mjs', () => {
     expect(summaries.map(s => s.verdict).sort()).toEqual(['lead', 'lead', 'tool', 'tool']);
     expect(allFiles(pbt).filter(name => name.endsWith('.json')).every(name => name.endsWith('summary.json'))).toBe(true);
     expect(allFiles(pbt).join('\n')).not.toContain('login');
-  });
+  }, 50000); // two node spawns at NODE_TIMEOUT_MS each
 });
 
 // The real D6 runs live in the primary checkout's gitignored output; skipped where they are absent.
