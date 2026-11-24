@@ -1,7 +1,7 @@
 // Console excerpts for Cases: line slicing, redaction and a byte cap. Pure.
 // Redaction removes secrets only: key=value passwords/tokens (camel-case keys
-// such as `webServerPassword=` included, which lib/redaction.mjs misses; quoted
-// values and values with `&` taken whole), bearer and authorization headers, and
+// such as `webServerPassword=` included; quoted values and values with `&`
+// taken whole, unlike lib/redaction.mjs), bearer and authorization headers, and
 // URL-embedded credentials (`scheme://user:pw@`). redactSecrets also removes known
 // secret VALUES wherever they were echoed (the job's passwords, consoleRedaction.mjs).
 // Hosts and lab IPs are kept: the Spectre link in a failure message is evidence,
