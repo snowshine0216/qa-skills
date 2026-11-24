@@ -139,3 +139,14 @@ const set=[...document.querySelectorAll('.confirmation-dialog__button--primary')
 ```
 
 Evidence: After Save All as a Filter with replace-shortcut on RPT_TemplateSource_001, File > Set as Template opened .confirmation-dialog overlay: 'To set this report as a template, all current changes will be saved. Continue?' Primary .confirmation-dialog__button--primary 'Set and Save'. Confirming posted POST /api/model/reports/221CF1C4344271DA73FAD5AC228BFB43/instances/save => 500. MessageBox then report-error-popup: Intelligence Server Gateway Error: Cannot save, move or copy this Report Definition object because it has been changed in the Metadata. Overlay class confirmation-dialog__overlay intercepts File at (80,20). Fresh /edit still had three Attribute Qualification cards; File menu then read Unset as Template (flag applied despite save 500).
+
+## Save As copy of a fixture returns 400: a shared-template link or a Freeform SQL source needs extra rights
+
+Save As of a report linked to a shared template keeps "Keep shortcut to template" ticked, which needs Write on that template; without it the save returns 400. Untick it (the copy gets its own template) or use an account with Write. Copying a Freeform SQL report needs the "Use Freeform SQL Editor" privilege. Check both before blaming the Save As dialog.
+
+```bash
+playwright-cli network --filter 'saveAs'   # 400 on commit => check the template ACL / privilege first
+playwright-cli snapshot | grep -n -i 'Keep shortcut to template'   # [checked] by default for template-linked reports
+```
+
+Evidence: BCVE-11350 fixture copies, web 11.6.1200.00554J, tec-l-1183620 (2026-11-18).

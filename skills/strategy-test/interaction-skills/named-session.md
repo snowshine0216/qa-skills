@@ -8,6 +8,9 @@
 # WRONG — swallows 'Unknown command' (exit 1) and looks exactly like an absent control
 playwright-cli rightclick '.ag-header-cell[col-id="central1cost210"]' >/dev/null 2>&1
 
+# ALSO WRONG — the button is a positional argument; `--button right` prints usage and does nothing
+playwright-cli click '.ag-header-cell[col-id="central1cost210"]' --button right
+
 # RIGHT — real verb, and never hide stderr on a gesture you are about to assert on
 playwright-cli click '.ag-header-cell[col-id="central1cost210"]' right 2>&1 | tail -3
 
@@ -16,7 +19,7 @@ playwright-cli click '.ag-header-cell[col-id="central1cost210"]' right 2>&1 | ta
 playwright-cli --raw eval '() => ({ menuOpen: !!document.querySelector(".mstrmojo-xtab-menu") })'
 ```
 
-Evidence: an earlier run scenario-13. `playwright-cli rightclick <sel>` is not a real verb; run bare it prints 'Unknown command: rightclick' to stderr and exits 1. Invoked as `playwright-cli rightclick <sel> >/dev/null 2>&1` it is indistinguishable from a successful gesture, and the follow-up probe returned {menuOpen:false, advSortPresent:false} — i.e. the exact DOM signature of an absent control. Re-running as `playwright-cli click <sel> right` opened .mstrmojo-xtab-menu with 21 items including 'Advanced Sort ...'.
+Evidence: an earlier run scenario-13. `playwright-cli rightclick <sel>` is not a real verb; run bare it prints 'Unknown command: rightclick' to stderr and exits 1. Invoked as `playwright-cli rightclick <sel> >/dev/null 2>&1` it is indistinguishable from a successful gesture, and the follow-up probe returned {menuOpen:false, advSortPresent:false} — i.e. the exact DOM signature of an absent control. Re-running as `playwright-cli click <sel> right` opened .mstrmojo-xtab-menu with 21 items including 'Advanced Sort ...'. playwright-cli 0.1.8 (2026-11-19): `click <ref> --button right` printed the usage block and clicked nothing.
 ## Two bootstrap traps. (1) `playwright-cli open --no-headless` is NOT a valid flag (the verb is `--headed`); the invalid flag prints the usage block and opens NOTHING, and the very next call fails with 'The browser <name> is not open'. (2) labs.microstrategy.com hosts serve a self-signed cert, so the first goto dies with net::ERR_CERT_AUTHORITY_INVALID - there is no CLI flag for this. Fix it at open time with a --config JSON setting browser.contextOptions.ignoreHTTPSErrors. In that config, do NOT set browserName:'chromium' (not installed -> 'Browser "chromium" is not installed'); pin the Chrome channel via launchOptions.channel='chrome' instead. Config applies at open only, so the session must be re-opened, not re-configured.
 
 ```text

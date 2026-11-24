@@ -1,7 +1,7 @@
 ---
 name: build-inclusion
 disable-model-invocation: true
-description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE and admin-rest pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
+description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE and admin-rest pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, CONFIRM_IN_UI, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
 version: 0.1.0
 command: bash skills/build-inclusion/scripts/run.sh
 ---
@@ -64,6 +64,7 @@ by repository, finds the deployed commit or fingerprint, and compares.
 | `mstr-kiai/binsource` | `iserver` image (`*.PDS`, no component commit), devops tag `<container>_installation_start` | `sha` (snapshot) |
 | `mstr-kiai/admin-rest` | web-dossier commit, `artifacts_info.json` `dependencies.admin-rest` Nexus pin, time of the pin bump | `pin` |
 | `mstr-kiai/workstation-settings` | none: ships in the Workstation app | `unknown` with that reason |
+| `mstr-kiai/productstrings` | none: plugins pull the `<APP>/Strings.fdb` bundle at build time, and no deployed build records which bundle it holds. Lists the PR's changed files in `evidence.changedFiles`. Merges into `next`, so `next` raises no branch warning | `ui`: `unknown` with action `CONFIRM_IN_UI` |
 | anything else | none | `unknown` |
 
 - **`sha`**: GitHub `compare/<merge>...<deployed>`. `ahead` or `identical`
@@ -135,10 +136,11 @@ newest iOS build fetched by `mobile-app` (`output/mobile-builds/ios/<branch>/lat
 | a mobile PR is missing from the installed app but present in the latest fetched build | `INSTALL_APP` (hint: `mobile-app ios-install`) |
 | the env lacks it and the latest container has it | `AWAIT_ENV_UPGRADE`: wait for the env's scheduled upgrade (the default). The hint prints only the plan command (`upgrade` without `--allow-upgrade`); an on-demand upgrade requires owner approval |
 | no build has it yet | `WAITING_FOR_BUILD`: re-check later; do **not** mark the ticket blocked |
+| a merged PR has no build evidence by design (`ui` route: productstrings) | `CONFIRM_IN_UI`: confirm each changed string in the served UI (new text shown, old text gone). That UI check is the inclusion proof; do **not** mark the ticket blocked |
 | evidence is missing, or a PR is not merged | `UNKNOWN`: `missing[]` says which evidence (an unmerged PR reads `PR not merged`) |
 
 When PRs disagree, the key's action follows this precedence:
-`WAITING_FOR_BUILD` > `UNKNOWN` > `AWAIT_ENV_UPGRADE` > `INSTALL_APP` > `VERIFY`.
+`WAITING_FOR_BUILD` > `UNKNOWN` > `AWAIT_ENV_UPGRADE` > `INSTALL_APP` > `CONFIRM_IN_UI` > `VERIFY`.
 The printed hint still lists every distinct per-PR action (after the winner,
 as `| also <ACTION>: ...`), so an env upgrade and an app install both show.
 

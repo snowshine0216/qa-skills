@@ -55,7 +55,7 @@ async function attachLatest(item, currentTarget, latestTarget, deps) {
 
 function toRecord({ pr, route, merge, current, latest, requires }, branch) {
   const mobile = Boolean(route.mobile)
-  const warning = baseRefWarning(merge.baseRef, branch)
+  const warning = baseRefWarning(merge.baseRef, branch, route.expectedBase)
   return {
     url: pr.url,
     repo: pr.repoFull,
@@ -72,7 +72,7 @@ function toRecord({ pr, route, merge, current, latest, requires }, branch) {
     ...(warning ? { warning } : {}),
     ...(requires ? { requires } : {}),
     ...(latest ? { latest } : {}),
-    action: prAction({ current: current.verdict, latest: latest?.verdict, mobile }),
+    action: prAction({ current: current.verdict, latest: latest?.verdict, mobile, ui: Boolean(current.confirmInUi) }),
   }
 }
 

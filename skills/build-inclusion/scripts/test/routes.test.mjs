@@ -44,6 +44,14 @@ describe('routeFor', () => {
       reason: 'mstr-kiai/workstation-settings ships in the Workstation app, not in a server image or container; check the Workstation build',
     })
   })
+  it('productstrings is confirmed in the served UI and merges into next', () => {
+    expect(routeFor('mstr-kiai/productstrings')).toEqual({
+      method: 'ui',
+      kind: 'strings',
+      expectedBase: 'next',
+      reason: 'mstr-kiai/productstrings ships string bundles that each consuming plugin pulls at build time, and no deployed build records which bundle it holds; confirm the changed strings in the served UI (new text shown, old text gone)',
+    })
+  })
   it('unknown for any other repository', () => {
     expect(routeFor('someone/else')).toEqual({ method: 'unknown', kind: 'none' })
   })

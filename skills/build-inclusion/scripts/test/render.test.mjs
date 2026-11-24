@@ -31,6 +31,16 @@ describe('renderCheckText', () => {
     expect(text).toContain('    latest: included  t480')
     expect(text).toContain('mstr-kiai/mojojs#10752  fingerprint  unknown  error: curl failed')
   })
+  it('lists the changed files a UI confirmation must cover', () => {
+    const text3 = renderCheckText({
+      ...RESULT,
+      prs: [{
+        repo: 'mstr-kiai/productstrings', number: 17589, method: 'ui', verdict: 'unknown', action: 'CONFIRM_IN_UI',
+        reason: 'confirm in the UI', evidence: { changedFiles: ['A/Strings.fdb', 'B/Strings.fdb'] },
+      }],
+    })
+    expect(text3).toContain('mstr-kiai/productstrings#17589  ui  unknown  confirm in the UI\n    confirm in UI: A/Strings.fdb, B/Strings.fdb')
+  })
   it('describes snapshot and pin evidence', () => {
     const text2 = renderCheckText({
       ...RESULT,

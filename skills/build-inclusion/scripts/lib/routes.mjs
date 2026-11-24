@@ -21,6 +21,15 @@ const ROUTES = Object.freeze({
     kind: 'client',
     reason: 'mstr-kiai/workstation-settings ships in the Workstation app, not in a server image or container; check the Workstation build',
   },
+  // <APP>/Strings.fdb: consuming plugins pull the bundle at build time, so the
+  // plugin-side PR is usually closed unmerged. Merges into next, which is not a
+  // release branch, so next vs the target's branch is expected.
+  'mstr-kiai/productstrings': {
+    method: 'ui',
+    kind: 'strings',
+    expectedBase: 'next',
+    reason: 'mstr-kiai/productstrings ships string bundles that each consuming plugin pulls at build time, and no deployed build records which bundle it holds; confirm the changed strings in the served UI (new text shown, old text gone)',
+  },
 })
 
 const isSafeSegment = (segment) => !/^\.+$/.test(segment)

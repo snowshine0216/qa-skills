@@ -35,6 +35,9 @@ describe('prAction', () => {
   it('WAITING_FOR_BUILD when no build has it', () => {
     expect(prAction({ current: 'not-included', latest: 'not-included' })).toBe('WAITING_FOR_BUILD')
   })
+  it('CONFIRM_IN_UI when the route has no build evidence and asks for a UI check', () => {
+    expect(prAction({ current: 'unknown', ui: true })).toBe('CONFIRM_IN_UI')
+  })
   it('UNKNOWN when the latest evidence is missing', () => {
     expect(prAction({ current: 'not-included', latest: 'unknown' })).toBe('UNKNOWN')
     expect(prAction({ current: 'not-included' })).toBe('UNKNOWN')
@@ -69,6 +72,11 @@ describe('keyNextAction', () => {
   })
   it('INSTALL_APP beats VERIFY', () => {
     expect(keyNextAction(['VERIFY', 'INSTALL_APP'])).toBe('INSTALL_APP')
+  })
+  it('CONFIRM_IN_UI beats VERIFY and loses to every other action', () => {
+    expect(keyNextAction(['VERIFY', 'CONFIRM_IN_UI'])).toBe('CONFIRM_IN_UI')
+    expect(keyNextAction(['CONFIRM_IN_UI', 'INSTALL_APP'])).toBe('INSTALL_APP')
+    expect(keyNextAction(['CONFIRM_IN_UI', 'UNKNOWN'])).toBe('UNKNOWN')
   })
   it('UNKNOWN for no PRs', () => {
     expect(keyNextAction([])).toBe('UNKNOWN')

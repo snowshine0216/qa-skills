@@ -31,9 +31,16 @@ function waitingHint({ opts, prs }) {
   return `${base}; refresh the iOS build first: ${MOBILE} ios-fetch --branch ${opts.branch}`
 }
 
+function confirmHint({ prs }) {
+  const named = (prs ?? []).filter((pr) => pr.action === 'CONFIRM_IN_UI').map((pr) => `${pr.repo}#${pr.number}`)
+  return `no build records ${named.join(', ')}; confirm each changed string in the served UI (new text shown, old text gone), `
+    + 'then verify; not BLOCKED'
+}
+
 const HINTS = Object.freeze({
   VERIFY: () => 'every PR is in the target; proceed to verification',
   INSTALL_APP: installHint,
+  CONFIRM_IN_UI: confirmHint,
   AWAIT_ENV_UPGRADE: upgradeHint,
   WAITING_FOR_BUILD: waitingHint,
   UNKNOWN: ({ missing }) => `missing evidence: ${missing.join('; ')}`,

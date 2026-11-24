@@ -76,6 +76,7 @@ Shell state may not survive between tool calls: pass the literal `RUN_DIR` print
    | `VERIFY` | go to step 3 |
    | `INSTALL_APP` | install with `mobile-app`, re-check |
    | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved |
+   | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
    | `UNKNOWN` | propose `blocked` and name the missing evidence |
 
 3. **Confirm the fix** with the `strategy-test` skill, following its [issue-confirmation workflow](../strategy-test/workflows/issue-confirmation.md) with this `RUN_DIR` as its run folder: list the cases (`case-list`, saved to `cases.json`), get the human's approval of the list (`approve-cases`), then run the approved cases in the browser (`browser-confirm`, screenshots in `<RUN_DIR>/screenshots/`). Use only accounts that pass `bin/strategy-test-account-gate`. Missing credentials stop the run and become a `blocked` proposal.
@@ -83,7 +84,7 @@ Shell state may not survive between tool calls: pass the literal `RUN_DIR` print
 
    | Verdict | Use when | Label | Ticket |
    |---|---|---|---|
-   | `pass` | inclusion is `VERIFY` and every approved case passed | `ai-verify-pass` | closed |
+   | `pass` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every approved case passed | `ai-verify-pass` | closed |
    | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
    | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
 

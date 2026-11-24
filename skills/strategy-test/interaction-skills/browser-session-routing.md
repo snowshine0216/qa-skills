@@ -88,6 +88,23 @@ remain authoritative.
 For `qa-browser-test`, the orchestrator's session name and lane recovery are
 authoritative. Do not substitute a personal Chrome session for a test lane.
 
+## Shared pool accounts and fixtures
+
+The lane slots `QA_LANE_N` are the same users as `QA_LIBRARY_AI_ADMIN_N` (ai-admin-1..5). When a qa-test-run is live on the env, a verify run on those accounts shares their per-user state: it saw the other run's language preference (ai-admin-4 loaded German, the preference is per user, see [../domain-skills/library/preferences.md](../domain-skills/library/preferences.md)), and its own named browser closed twice in 15 minutes. Before starting:
+
+1. List sessions; lane sessions (`*-l<N>-*`, `*-w<N>`) mean those accounts are busy. Pick another account or wait.
+2. Record `html lang` right after login; a non-English value on a pool account was set outside your run.
+3. Re-check `alive` before every step, not only at bootstrap.
+4. Shared lab fixtures can be edited by other sessions. Before trusting a baseline report, check its `dateModified` and `primaryLocale` from the report `GET /api/model/reports/<id>` response the editor load already makes (`playwright-cli network`), not with a fetch of your own.
+
+```bash
+playwright-cli list 2>&1 | grep -E '^- '                         # other runs' lane sessions => accounts in use
+alive(){ playwright-cli --raw eval '() => 1' 2>/dev/null | grep -q '^1$'; }
+playwright-cli --raw eval '() => document.documentElement.lang'  # after login; record it in the run evidence
+```
+
+Evidence: verify session rtt1119 beside the BCVE-11350 qa-test-run lanes, tec-l-1183620 (2026-11-19/21).
+
 ## Credential boundary
 
 Credentials come from `QA_<ROLE>_<SLOT>_{URL,USER,PASS}` variables described

@@ -29,8 +29,9 @@ const WARNINGS = Object.freeze({
   default: (base, branch) => `PR merged into ${base}, but the check used ${branch} (default); pass --branch ${base} if the target runs ${base}`,
 })
 
-// A PR merged into another branch than the one checked (null when they agree).
-export function baseRefWarning(baseRef, { branch, source }) {
-  if (!baseRef || baseRef === branch) return null
+// A PR merged into another branch than the one checked (null when they agree,
+// or when it merged into the one base its repository always uses).
+export function baseRefWarning(baseRef, { branch, source }, expectedBase = null) {
+  if (!baseRef || baseRef === branch || baseRef === expectedBase) return null
   return WARNINGS[source](baseRef, branch)
 }

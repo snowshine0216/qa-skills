@@ -24,6 +24,7 @@ Verify the fix against every case implied by the ticket and its linked PR, then 
    | `INSTALL_APP` | `bash skills/mobile-app/scripts/run.sh ios-fetch` / `ios-install` (or the `android-*` pair), then re-check |
    | `AWAIT_ENV_UPGRADE` | default: wait for the env's scheduled upgrade and re-check; on-demand only when the owner approves: `build-inclusion upgrade --env <SLOT> --version <ver> --allow-upgrade` (a shared env is down ~10 min) |
    | `WAITING_FOR_BUILD` | no build has the fix yet — report "waiting for build" with the re-check time, not BLOCKED |
+   | `CONFIRM_IN_UI` | string-only fix (productstrings): continue to step 2, and add a first case that checks each string in `evidence.changedFiles` in the served UI (new text shown, old text gone). If the old text still shows, the env lacks the bundle: report it as not deployed, not as a failed fix |
    | `UNKNOWN` | report which evidence is missing; that is a real block |
 
    Credentials come from `QA_LIBRARY_<SLOT>_*` (ask the owner to add missing ticket users) and pass `bin/strategy-test-account-gate`; use `--allow-bypass … --reason` for ticket-named bypass accounts (see SKILL.md *Account gate*).

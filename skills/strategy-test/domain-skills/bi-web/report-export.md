@@ -29,6 +29,17 @@ playwright-cli --raw eval '() => { var r=[...document.querySelectorAll("input[na
 
 Evidence: run 20261105-0952 exported 35+ grid twins this way (45k rows each, ~3MB, seconds). The Library twin (`../library/consumption-view.md` Share panel → "Export to CSV" → blue Export button, comma delimiter) yields the same table but QUOTED fields + UTF-8 BOM — normalize (strip BOM/CR/quotes) before diffing; after normalization Library-export vs Web-export of identically-defined reports were byte-identical on 18/18 pairs.
 
+## Report PDF export opens inline in a viewer tab (no download event): re-request the same URL through an injected `download` anchor
+
+BI Web's PDF export renders in the browser's PDF viewer, so `waitForEvent('download')` never fires. Take the export URL from the viewer tab (`tab-list`), return to the BI Web tab (same session), and click an injected anchor carrying a `download` attribute.
+
+```bash
+playwright-cli tab-list                      # copy the viewer tab's export URL, then tab-select the BI Web tab
+playwright-cli run-code "async page => { const p = page.waitForEvent('download', { timeout: 180000 }); await page.evaluate(u => { const a = document.createElement('a'); a.href = u; a.download = 'export.pdf'; document.body.appendChild(a); a.click(); a.remove(); }, '<export-url>'); const dl = await p; await dl.saveAs('/abs/out/export.pdf'); return dl.suggestedFilename(); }"
+```
+
+Evidence: BCVE-11350 TC-29 / TC-55, tec-l-1183620 (2026-11-19).
+
 ## Same-tab reuse: every Export click opens one more tab — close it after saving or tabs accumulate across a sweep.
 
 ```bash

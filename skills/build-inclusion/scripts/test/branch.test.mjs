@@ -36,6 +36,10 @@ describe('baseRefWarning', () => {
     expect(baseRefWarning('m2612', { branch: 'm2021', source: 'default' }))
       .toBe('PR merged into m2612, but the check used m2021 (default); pass --branch m2612 if the target runs m2612')
   })
+  it('null when the PR merged into the base its repository always uses', () => {
+    expect(baseRefWarning('next', { branch: 'm2021', source: 'target' }, 'next')).toBeNull()
+    expect(baseRefWarning('m2612', { branch: 'm2021', source: 'target' }, 'next')).toMatch(/PR merged into m2612/)
+  })
   it('null when they agree or the base is unknown', () => {
     expect(baseRefWarning('m2612', { branch: 'm2612', source: 'target' })).toBeNull()
     expect(baseRefWarning(null, { branch: 'm2612', source: 'target' })).toBeNull()

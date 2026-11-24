@@ -33,6 +33,15 @@ async function evaluateIos({ pr, merge, target, deps }) {
   return compared({ github: deps.github, repoFull: pr.repoFull, mergeSha: merge.mergeSha, head: info.commit, evidence })
 }
 
+// No build records which string bundle it holds: name the changed files and
+// ask the caller to confirm them in the served UI.
+async function evaluateStrings({ pr, route, deps }) {
+  const changedFiles = deps.github.prFiles(pr.repoFull, pr.number)
+    .filter((file) => file.status !== 'removed')
+    .map((file) => file.filename)
+  return { method: route.method, verdict: 'unknown', confirmInUi: true, evidence: { changedFiles }, reason: route.reason }
+}
+
 // A repository that never ships in a server image: say where it does ship.
 const evaluateClient = async ({ route }) => unknown('unknown', route.reason)
 
@@ -44,6 +53,7 @@ const HANDLERS = Object.freeze({
   snapshot: evaluateSnapshot,
   pin: evaluatePin,
   client: evaluateClient,
+  strings: evaluateStrings,
 })
 
 export async function evaluatePr(input) {

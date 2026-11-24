@@ -5,6 +5,7 @@ const SERVER_PR = 'https://github.com/mstr-kiai/server/pull/15127'
 const IOS_PR = 'https://github.com/mstr-kiai/dossier-mobile/pull/3248'
 const MOJO_PR = 'https://github.com/mstr-kiai/mojojs/pull/10752'
 const BINSOURCE_PR = 'https://github.com/mstr-kiai/binsource/pull/1402'
+const STRINGS_PR = 'https://github.com/mstr-kiai/productstrings/pull/17589'
 const PDS_PATCH = '-<P INCREMENTAL_UPDATE="11.06.10.0000">\n+<P INCREMENTAL_UPDATE="11.06.12.0000">\n+<PROPERTYDEF NAME="ApplyAll"/>'
 
 const iserver = (tag, commit) => ({ name: 'iserver', tag, components: { BIN: { git_repo: 'mstr-kiai/server', commit_hash: commit } } })
@@ -212,6 +213,22 @@ describe('runCheck', () => {
     const { result, exitCode } = await runCheck(opts(), makeDeps({ slotError: 'k3s image read failed (exit 255): denied' }))
     expect(exitCode).toBe(3)
     expect(result.prs[0]).toMatchObject({ verdict: 'unknown', error: 'k3s image read failed (exit 255): denied', action: 'UNKNOWN' })
+  })
+
+  it('CONFIRM_IN_UI for a productstrings PR merged into next, with no branch warning', async () => {
+    const files = [{ filename: 'WORKSTATION_HOMESCREEN_ADMIN/Strings.fdb', status: 'modified' }]
+    const deps = makeDeps({ images: { iserver: 'm2021-.-11.6.1200.0093' }, baseRef: 'next', files })
+    const { result, exitCode } = await runCheck(opts({ prs: [STRINGS_PR] }), deps)
+    expect(exitCode).toBe(0)
+    expect(result).toMatchObject({ branch: 'm2021', verdict: 'unknown', nextAction: 'CONFIRM_IN_UI', missing: [] })
+    expect(result.prs[0]).toMatchObject({ method: 'ui', verdict: 'unknown', action: 'CONFIRM_IN_UI', baseRef: 'next' })
+    expect(result.prs[0].warning).toBeUndefined()
+    expect(result.hint).toMatch(/^no build records mstr-kiai\/productstrings#17589; confirm each changed string/)
+  })
+
+  it('UNKNOWN, not CONFIRM_IN_UI, for an unmerged productstrings PR', async () => {
+    const { result } = await runCheck(opts({ prs: [STRINGS_PR] }), makeDeps({ merged: false, baseRef: 'next' }))
+    expect(result).toMatchObject({ nextAction: 'UNKNOWN', missing: ['mstr-kiai/productstrings#17589: PR not merged'] })
   })
 
   it('exits 1 for an invalid slot', async () => {

@@ -80,6 +80,30 @@ describe('evaluatePr client-only route', () => {
   })
 })
 
+describe('evaluatePr productstrings route', () => {
+  it('asks for a UI confirmation and lists the changed string files, without reading the target', async () => {
+    const t = { label: 'env TEC', entryFor: async () => { throw new Error('must not read') } }
+    const files = [
+      { filename: 'WORKSTATION_HOMESCREEN_ADMIN/Strings.fdb', status: 'modified' },
+      { filename: 'OLD_APP/Strings.fdb', status: 'removed' },
+    ]
+    const gh = { ...github(), prFiles: () => files }
+    const result = await evalFor('https://github.com/mstr-kiai/productstrings/pull/17589', t, { github: gh })
+    expect(result).toEqual({
+      method: 'ui',
+      verdict: 'unknown',
+      confirmInUi: true,
+      evidence: { changedFiles: ['WORKSTATION_HOMESCREEN_ADMIN/Strings.fdb'] },
+      reason: 'mstr-kiai/productstrings ships string bundles that each consuming plugin pulls at build time, and no deployed build records which bundle it holds; confirm the changed strings in the served UI (new text shown, old text gone)',
+    })
+  })
+  it('unknown with error, and no UI confirmation, when the PR files cannot be read', async () => {
+    const gh = { ...github(), prFiles: () => { throw new Error('HTTP 502') } }
+    const result = await evalFor('https://github.com/mstr-kiai/productstrings/pull/17589', target({}), { github: gh })
+    expect(result).toEqual({ method: 'ui', verdict: 'unknown', evidence: {}, error: 'HTTP 502' })
+  })
+})
+
 describe('evaluatePr compare-ref validation', () => {
   it('unknown, without calling GitHub, when the deployed ref is not a SHA or v-tag', async () => {
     const gh = github()

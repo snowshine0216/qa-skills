@@ -10,6 +10,7 @@ export const ACTION_PRECEDENCE = Object.freeze([
   'UNKNOWN',
   'AWAIT_ENV_UPGRADE',
   'INSTALL_APP',
+  'CONFIRM_IN_UI',
   'VERIFY',
 ])
 
@@ -21,8 +22,10 @@ export function verdictFromCompareStatus(status) {
   return 'unknown'
 }
 
-export function prAction({ current, latest, mobile = false }) {
+// `ui`: the route has no build evidence by design and the served UI is the check.
+export function prAction({ current, latest, mobile = false, ui = false }) {
   if (current === 'included') return 'VERIFY'
+  if (current === 'unknown' && ui) return 'CONFIRM_IN_UI'
   if (current !== 'not-included') return 'UNKNOWN'
   if (latest === 'included') return mobile ? 'INSTALL_APP' : 'AWAIT_ENV_UPGRADE'
   if (latest === 'not-included') return 'WAITING_FOR_BUILD'

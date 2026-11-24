@@ -164,3 +164,16 @@ playwright-cli --raw eval '() => [...document.querySelectorAll(".editor-menu-pop
 ```
 
 Evidence: BCIN-6386 run `output/qa-test-run/BCIN-6386/runs/20261117-1439` (tec-l-1183620, Library 11.6.1200.00452): `test-results.md` § Notes for next time; `audit/cases/TC-28.md` (privilege variants without the required grant left Remove All in the menu, disabled and inert; variants without 219 rendered no REPORT OBJECTS list).
+
+## REPORT OBJECTS and every EDITOR drop zone share one listbox aria-label: scope to the listbox outside `[role=tabpanel]`
+
+The REPORT OBJECTS list and the PageBy / Rows / Columns / Metrics zones are all `[role=listbox][aria-label="Press Enter to browse and Escape to exit."]`. A first-match query works only while REPORT OBJECTS has items; once it empties, the same query silently reads the PageBy zone. The drop zones live inside the EDITOR `[role=tabpanel]`; REPORT OBJECTS does not. The Metric Names chip has no `.editor-panel-card`: drag it by the `.content` of its exact-text `.object-card-item-unit`.
+
+```js
+const reportObjects = [...document.querySelectorAll('[role=listbox][aria-label^="Press Enter to browse"]')]
+  .find(l => !l.closest('[role=tabpanel]'));
+// Metric Names drag source (run-code):
+// page.locator('.object-card-item-unit').filter({ hasText: /^Metric Names$/ }).locator('.content')
+```
+
+Evidence: BCIN-10864 / BCIN-10866 / BCIN-10887 verify, tec-l-1183620 (2026-11-19).

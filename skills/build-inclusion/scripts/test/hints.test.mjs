@@ -63,6 +63,13 @@ describe('nextActionHint', () => {
     const requires = [{ pr: 'o/r#1', unknown: 'GitHub sent no patch for A.PDS' }]
     expect(nextActionHint({ ...base, requires, nextAction: 'VERIFY' })).toMatch(/ \| requires: metadata update unknown \(o\/r#1\): GitHub sent no patch for A\.PDS$/)
   })
+  it('CONFIRM_IN_UI names the PRs whose strings must be checked in the served UI', () => {
+    const prs = [{ repo: 'mstr-kiai/productstrings', number: 17589, action: 'CONFIRM_IN_UI' }, { repo: 'o/r', number: 2, action: 'VERIFY' }]
+    expect(nextActionHint({ ...base, prs, nextAction: 'CONFIRM_IN_UI' })).toBe(
+      'no build records mstr-kiai/productstrings#17589; confirm each changed string in the served UI (new text shown, old text gone), '
+      + 'then verify; not BLOCKED',
+    )
+  })
   it('UNKNOWN lists the missing evidence', () => {
     expect(nextActionHint({ ...base, missing: ['a', 'b'], nextAction: 'UNKNOWN' })).toBe('missing evidence: a; b')
   })

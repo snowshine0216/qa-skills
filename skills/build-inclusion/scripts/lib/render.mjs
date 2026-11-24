@@ -35,6 +35,7 @@ function prLines(pr) {
     ...(pr.requires?.metadataUpdate ? [`    requires: metadata update to ${pr.requires.metadataUpdate} (${pr.requires.files.join(', ')})`] : []),
     ...(pr.requires?.unknown ? [`    requires: metadata update unknown: ${pr.requires.unknown}`] : []),
     ...(pr.requires?.error ? [`    requires: unknown (error: ${pr.requires.error})`] : []),
+    ...(pr.evidence?.changedFiles?.length ? [`    confirm in UI: ${pr.evidence.changedFiles.join(', ')}`] : []),
     ...(pr.warning ? [`    warning: ${pr.warning}`] : []),
   ]
 }
