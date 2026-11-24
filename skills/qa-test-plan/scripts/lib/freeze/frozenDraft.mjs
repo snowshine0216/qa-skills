@@ -26,8 +26,9 @@ export function extractCaseIds(text, filePath, caseFiles = {}) {
   }
 }
 
-// filePath anchors linked case files and parse errors; source is the recorded relative path.
-export function buildFrozenRecord({ text, source, revision, frozenAt, filePath = source, caseFiles = {} }) {
+// filePath anchors linked case files and parse errors; source is the recorded relative path. model is the
+// optional behavior-model hashes (modelHashes.mjs).
+export function buildFrozenRecord({ text, source, revision, frozenAt, filePath = source, caseFiles = {}, model }) {
   const { caseIds, caseIdSource, parseError } = extractCaseIds(text, filePath, caseFiles);
   return {
     schema: FROZEN_DRAFT_SCHEMA,
@@ -38,6 +39,7 @@ export function buildFrozenRecord({ text, source, revision, frozenAt, filePath =
     caseIdSource,
     ...(parseError ? { parseError } : {}),
     source,
+    ...(model ? { model } : {}),
   };
 }
 

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { freezeDraft } from '../../lib/freeze/freezeDraft.mjs';
 import { readPlan } from '../../../../../lib/qa-plans/readPlan.mjs';
+import { createHash } from 'node:crypto';
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs';
 
 const skillRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -57,6 +58,32 @@ describe('freezeDraft', () => {
     expect(record.caseIdSource).toBe('plan-reader');
     expect(record.caseIds).toEqual((await readPlan(dir)).cases.map(({ id }) => id));
     expect(record.caseIds).toContain('TC-02');
+  });
+
+  it('records the hashes of the feature model files and the base files when model/ exists', async () => {
+    await mkdir(resolve(dir, 'model/out'), { recursive: true });
+    await writeFile(resolve(dir, 'model/DE.tla'), '---- MODULE DE ----\nEXTENDS ReportWorkingInstance\n====\n');
+    await writeFile(resolve(dir, 'model/coverage.md'), '| From | Step | To | Covered by |\n');
+    await writeFile(resolve(dir, 'model/out/report.md'), 'run output, not a model file');
+    const sha = text => createHash('sha256').update(text).digest('hex');
+    const baseDir = resolve(skillRoot, 'references/models');
+
+    const { record } = await freezeDraft({ featureDir: dir });
+
+    expect(record.model.feature).toEqual({
+      'DE.tla': sha('---- MODULE DE ----\nEXTENDS ReportWorkingInstance\n====\n'),
+      'coverage.md': sha('| From | Step | To | Covered by |\n'),
+    });
+    expect(record.model.base).toEqual({
+      'ReportWorkingInstance.tla': sha(await readFile(resolve(baseDir, 'ReportWorkingInstance.tla'))),
+      'view.ts': sha(await readFile(resolve(baseDir, 'view.ts'))),
+    });
+    expect((await readJson(resolve(dir, 'draft.frozen.json'))).model).toEqual(record.model);
+  });
+
+  it('records no model when the feature folder has no model/', async () => {
+    const { record } = await freezeDraft({ featureDir: dir });
+    expect(record).not.toHaveProperty('model');
   });
 
   it('never overwrites an existing freeze and appends a note instead', async () => {

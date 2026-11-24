@@ -38,6 +38,18 @@ Filled once the environment is known, normally in the detailed stage. Until then
 |---|---|---|---|
 | O1 | `<stable name>` | <capability the cases need, or a candidate from the inventory to verify> | TC-01 |
 
+## State combinations (behavior model)
+
+Include only when the plan has a behavior model; delete this section otherwise. Copy the table from [model/coverage.md](model/coverage.md) unchanged, and copy it again whenever that table changes. Each row is a feature step taken from a report state, with the case that covers it or why it is not tested. Read the `Not tested` rows closely: nobody will try those combinations. The model describes the requirements as sourced, not the product, and finds no defects by itself.
+
+<details><summary><N> arrows: <n> covered by cases, <m> not tested</summary>
+
+| From | Step | To | Covered by |
+|---|---|---|---|
+| <report state> | <feature step> | <report state> | TC-01 |
+
+</details>
+
 ## Code findings from the PRs
 
 Optional. Include only when linked PRs were read. Label it current implementation, not the final contract, and turn every mismatch with the design into a row under Align with developers.

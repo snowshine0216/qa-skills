@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readPlan } from '../../../lib/qa-plans/readPlan.mjs';
 import { briefingProblems } from './lib/briefing/briefingProblems.mjs';
+import { modelTableProblems } from './lib/briefing/modelTable.mjs';
 import { readFrozenCases } from './lib/caseIds/readFrozenCases.mjs';
 import { reusedIdProblems } from './lib/caseIds/reusedIds.mjs';
 
@@ -21,7 +22,11 @@ async function briefingCheck(featureDir, plan) {
   const briefingText = await readOptional(join(featureDir, 'briefing.md'));
   if (briefingText === null) return ['briefing.md is missing'];
   const planText = await readFile(join(featureDir, 'test-plan.md'), 'utf8');
-  return briefingProblems({ planText, briefingText, caseIds: plan.cases.map(({ id }) => id) });
+  const coverageText = await readOptional(join(featureDir, 'model', 'coverage.md'));
+  return [
+    ...briefingProblems({ planText, briefingText, caseIds: plan.cases.map(({ id }) => id) }),
+    ...modelTableProblems({ planText, briefingText, coverageText }),
+  ];
 }
 
 async function checkFeature(featureDir) {

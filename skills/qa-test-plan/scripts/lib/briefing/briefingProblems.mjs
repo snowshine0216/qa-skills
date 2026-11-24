@@ -1,4 +1,5 @@
 // Pure checks that keep briefing.md honest against its test-plan.md.
+import { sectionLines } from './markdownSection.mjs';
 
 export const REQUIRED_BRIEFING_HEADINGS = Object.freeze([
   '## The feature in 2 minutes',
@@ -10,14 +11,7 @@ export const REQUIRED_BRIEFING_HEADINGS = Object.freeze([
 
 const RISK_HEADING = '## ⚠ Risks to watch';
 
-function section(text, heading) {
-  const lines = text.split('\n');
-  const start = lines.findIndex(line => line.trim() === heading || line.startsWith(`${heading} `));
-  if (start < 0) return [];
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex(line => /^## /.test(line));
-  return end < 0 ? rest : rest.slice(0, end);
-}
+const section = (text, heading) => sectionLines(text, heading) ?? [];
 
 function uniqueMatches(text, pattern) {
   return [...new Set([...text.matchAll(pattern)].map(([match]) => match))];

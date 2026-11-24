@@ -47,6 +47,13 @@ describe('buildFrozenRecord', () => {
     expect(FROZEN_DRAFT_SCHEMA).toBe('qa-test-plan-frozen-draft/v1');
   });
 
+  it('adds the model hashes only when a model is given', () => {
+    const model = { feature: { 'DE.tla': 'aa' }, base: { 'view.ts': 'bb' } };
+    const args = { text: 'x', source: 'test-plan.md', revision: null, frozenAt: 't' };
+    expect(buildFrozenRecord({ ...args, model }).model).toEqual(model);
+    expect(buildFrozenRecord(args)).not.toHaveProperty('model');
+  });
+
   it('keeps revision null and case ids empty when there is nothing to read', () => {
     const record = buildFrozenRecord({ text: 'x', source: 'test-plan.md', revision: null, frozenAt: 't' });
     expect(record.revision).toBeNull();
