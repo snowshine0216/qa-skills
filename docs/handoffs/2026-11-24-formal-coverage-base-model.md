@@ -11,8 +11,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   [../plans/2026-11-24-formal-coverage-base-model/](../plans/2026-11-24-formal-coverage-base-model/).
 - ADRs: 0056 Superseded by 0058; 0057 Accepted (measurement recorded); **0058 Accepted** 2026-11-24 (D7): adopt the
   base model for stateful report features in `qa-test-plan`, after base-contract fixes.
-- Branch: `feat/qa-formal-coverage-base-model` (local commits; not pushed, no PR). Worktree:
-  `.claude/worktrees/glimmering-wondering-thompson`. A new session can continue on this branch or branch from it.
+- Branch: `feat/qa-formal-coverage-base-model`, **merged to `main`** on 2026-11-24 (R1–R3 plus the earlier Phase 1B
+  commits). Start R4 on a new branch from `main`.
 - **R1 done** (2026-11-24): [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Base contract
   version R1 in [README.md](../../skills/qa-test-plan/references/models/README.md).
 - **R2 done** (2026-11-24): the base lives in
@@ -49,7 +49,7 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 - From R1: S45 vs RA/template-and-certify.md:104 (does File > Save on a template-created report open Save As or
   overwrite the source?) is still open; R1 follows S45 and probe P14 decides it. Whether a new report is dirty before
   its first edit, and what a timeout does to a never-saved report, are Inferences.
-- R1 ports live in the **worktree's** gitignored `output/qa-formal-spike/2026-11-24/r1/` (this session could not write
+- R1 ports live in the old worktree's (`.claude/worktrees/glimmering-wondering-thompson`) gitignored `output/qa-formal-spike/2026-11-24/r1/` (this session could not write
   into the main checkout). Copy them to the main checkout's `output/qa-formal-spike/2026-11-24/` before removing the
   worktree.
 - Library restarted a third time around 03:43 UTC (`/api/status` at 04:12 UTC reported 28 min 51 s up); cause unknown.
@@ -66,7 +66,8 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
    [models/README.md](../../skills/qa-test-plan/references/models/README.md) (the feature contract) and the
    "Base-contract gaps" table in [b4-results.md](../plans/2026-11-24-formal-coverage-base-model/b4-results.md). Run
    `git status` and `git log --oneline -6`.
-2. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
+2. SKILL.md has one optional pointer to the base model and the check (added with the merge); the skeleton step,
+   briefing table and freeze hashes are still R5. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
    `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
 3. **Next: R4** (reference doc `references/behavior-model.md`), R5 (SKILL.md, templates, freeze), R6 (first live use).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project

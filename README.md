@@ -25,12 +25,14 @@ Install only the tools needed for the skills you use:
 - Mobile QA: Xcode with an iOS Simulator runtime, and for Android
   `brew install openjdk@21 && brew install --cask android-commandlinetools`
   (see [Mobile app testing](#mobile-app-testing-ios-simulator-and-android-emulator))
-- Formal-coverage experiments (optional; no skill needs these yet, see
-  [ADR 0056](docs/adr/0056-feature-behavior-models-not-adopted.md) and
-  [ADR 0057](docs/adr/0057-property-exploration-lane-pending.md)):
+- Formal coverage (optional): `qa-test-plan` can model a stateful Library report feature on the
+  [report base model](skills/qa-test-plan/references/models/README.md) and check its base × feature
+  arrows with `check-model-coverage.mjs` ([ADR 0058](docs/adr/0058-report-working-instance-base-model.md)).
+  The property lane stays parked ([ADR 0057](docs/adr/0057-property-exploration-lane-pending.md)).
   - TLA+ via pstack `statechart`: `brew install mise`, then
     `npx skills add backnotprop/pstack -s statechart -a claude-code -g -y`. The first
-    `statechart` run installs TLC and a JDK through mise (needs the network).
+    `statechart` run installs TLC and a JDK through mise (needs the network); the coverage check
+    finds the same TLC through mise. The views need Node 22.18 or later.
   - Bombadil property-based UI testing: download the `bombadil-aarch64-darwin` binary
     from the [releases](https://github.com/antithesishq/bombadil/releases) (Phase 0 used
     v0.8.0) and keep Google Chrome installed. On Library, attach with `browser test-external`
