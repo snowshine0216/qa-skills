@@ -10,15 +10,19 @@ const TRIAGES = ['real', 'noise', 'tool', 'lead', 'untriaged'];
 const actionsOf = (run) => (isNum(run.clicks) || isNum(run.inputs) ? (run.clicks ?? 0) + (run.inputs ?? 0) : null);
 const onsetsText = (v) => (isNum(v.onsets) ? `${whole(v.onsets)} ${v.onsets === 1 ? 'onset' : 'onsets'}` : 'onsets not recorded');
 
+// "430 clicks", or "clicks not recorded" when the count is unknown (never 0).
+const countText = (n, unit) => (isNum(n) ? `${whole(n)} ${unit}` : `${unit} not recorded`);
+const actionParts = (run) => `${countText(run.clicks, 'clicks')}, ${countText(run.inputs, 'inputs')}`;
+
 const actionsSvg = (run, max) => {
   const total = actionsOf(run);
   const width = total && max ? (total / max) * 100 : 0;
   const clicks = total ? ((run.clicks ?? 0) / total) * width : 0;
-  const label = `${run.target ?? run.run}: ${total === null ? 'actions not recorded' : `${whole(run.clicks ?? 0)} clicks, ${whole(run.inputs ?? 0)} inputs`}`;
+  const label = `${run.target ?? run.run}: ${total === null ? 'actions not recorded' : actionParts(run)}`;
   return `<svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(label)}" focusable="false">
     <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
-    <rect class="fv-clicks" x="0" y="0" width="${clicks.toFixed(3)}" height="10"><title>${esc(`${whole(run.clicks ?? 0)} clicks`)}</title></rect>
-    <rect class="fv-inputs" x="${clicks.toFixed(3)}" y="0" width="${(width - clicks).toFixed(3)}" height="10"><title>${esc(`${whole(run.inputs ?? 0)} inputs`)}</title></rect>
+    <rect class="fv-clicks" x="0" y="0" width="${clicks.toFixed(3)}" height="10"><title>${esc(countText(run.clicks, 'clicks'))}</title></rect>
+    <rect class="fv-inputs" x="${clicks.toFixed(3)}" y="0" width="${(width - clicks).toFixed(3)}" height="10"><title>${esc(countText(run.inputs, 'inputs'))}</title></rect>
   </svg>`;
 };
 
@@ -37,7 +41,8 @@ const verdictChip = (run) => (run.verdict ? `<span class="chip fv-verdict"><i cl
 
 const violationItem = (v) => `<li class="fv-violation"><i class="fv-swatch fv-triage-${esc(v.triage)}${v.userVisible ? '' : ' fv-mark-hidden'}" aria-hidden="true"></i>${esc(v.property)} · ${esc(v.triage)} · ${onsetsText(v)}${v.userVisible ? ' · user-visible' : ''}</li>`;
 
-const actionsText = (run) => (actionsOf(run) === null ? notRecorded('actions not recorded') : `<b>${whole(run.clicks ?? 0)}</b> clicks · <b>${whole(run.inputs ?? 0)}</b> inputs`);
+const countHtml = (n, unit) => (isNum(n) ? `<b>${whole(n)}</b> ${unit}` : notRecorded(`${unit} not recorded`));
+const actionsText = (run) => (actionsOf(run) === null ? notRecorded('actions not recorded') : `${countHtml(run.clicks, 'clicks')} · ${countHtml(run.inputs, 'inputs')}`);
 
 const runRow = (max) => (run) => `<div class="fv-pbt-row">
     <div class="fv-pbt-head"><span class="fv-run-name">${esc(run.target ?? run.run)}</span>

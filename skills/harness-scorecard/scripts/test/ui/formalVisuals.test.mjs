@@ -92,6 +92,17 @@ describe('What PBT did: one row per run', () => {
     const run = { ...fn.formal.runs[0], clicks: null, inputs: null }
     expect(dom(formalPbtVisual({ runs: [run] })).textContent).toContain('actions not recorded')
   })
+
+  it.each([
+    [{ clicks: null, inputs: 15 }, 'clicks not recorded', '15 inputs', /\b0 clicks/],
+    [{ clicks: 430, inputs: null }, 'inputs not recorded', '430 clicks', /\b0 inputs/],
+  ])('partial-null actions %j: the unknown half reads not recorded, never 0', (actions, unknown, known, zero) => {
+    const host = dom(formalPbtVisual({ runs: [{ ...fn.formal.runs[0], ...actions }] }))
+    const text = [host.textContent, ...[...host.querySelectorAll('[aria-label]')].map((e) => e.getAttribute('aria-label'))].join(' | ')
+    expect(text).toContain(unknown)
+    expect(text).toContain(known)
+    expect(text).not.toMatch(zero)
+  })
 })
 
 describe('Where the extra goes: stacked steps, owner time, side by side', () => {
