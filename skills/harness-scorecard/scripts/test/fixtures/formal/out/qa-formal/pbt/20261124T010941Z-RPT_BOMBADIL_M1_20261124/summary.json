@@ -1,0 +1,30 @@
+{
+  "schema": "formal-pbt-run/v1",
+  "surface": "report-editor",
+  "target": "RPT_BOMBADIL_M1_20261124",
+  "featureKey": null,
+  "startedAt": "2026-11-24T01:09:41.666Z",
+  "endedAt": "2026-11-24T01:16:41.018Z",
+  "wallMs": 419352,
+  "stop": "driver stalled",
+  "actions": {
+    "clicks": 0,
+    "inputs": 0
+  },
+  "violations": [
+    {
+      "property": "INV_LOAD_spinnerClears",
+      "userVisible": false,
+      "onsets": 1,
+      "triage": "tool"
+    },
+    {
+      "property": "INV_BUSY_clears",
+      "userVisible": false,
+      "onsets": 1,
+      "triage": "tool"
+    }
+  ],
+  "replay": null,
+  "verdict": "tool"
+}

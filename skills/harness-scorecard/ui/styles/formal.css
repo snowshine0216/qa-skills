@@ -1,0 +1,221 @@
+/* Formal verification visuals (SPEC-scorecard-formal-tab §4). Every fill below is at least 3:1 against the
+   panel surface and the bar track in both themes (WCAG 1.4.11, checked 2026-11-24). Categories use the
+   Okabe-Ito hues; no green or red, so no colour reads as pass or fail. Model steps are the orange family. */
+:root {
+  --fv-states: #7f8fab;
+  --fv-covered: #56b4e9;
+  --fv-not-tested: #9aa3b0;
+  --fv-unmapped: #6b7480;
+  --fv-question: #cc79a7;
+  --fv-alignment: #e69f00;
+  --fv-case: #56b4e9;
+  --fv-backlog: #f0e442;
+  --fv-none: #7d848e;
+  --fv-clicks: #7f8fab;
+  --fv-inputs: #a9b4c7;
+  --fv-real: #cc79a7;
+  --fv-noise: #8b929c;
+  --fv-tool: #56b4e9;
+  --fv-lead: #e69f00;
+  --fv-untriaged: #f0e442;
+  --fv-model-1: #f7931a;
+  --fv-model-2: #ffb85c;
+  --fv-model-3: #ffd699;
+  --fv-step-a: #6b7480;
+  --fv-step-b: #8f97a3;
+  --fv-gate: #8b9cf7;
+  --fv-minutes: #c3cbff;
+  --fv-with-model: #f7931a;
+  --fv-no-model: #8f97a3;
+  --fv-kind-question: #b9bec6;
+  /* TLA+ funnel only: nine series, each distinct in normal vision and simulated protan / deutan / tritan
+     vision within its bar (ΔE >= 9); "unmapped" is hatched and "went nowhere" outlined, so the neutrals differ
+     by pattern, not by a near-identical grey. */
+  --fv-tla-states: #666e7b;
+  --fv-tla-covered: #56b4e9;
+  --fv-tla-not-tested: #d0d4da;
+  --fv-tla-hatch: #9aa3b0;
+  --fv-tla-question: #cc79a7;
+  --fv-tla-alignment: #e69f00;
+  --fv-tla-case: #9f8cff;
+  --fv-tla-backlog: #f0e442;
+  --fv-tla-none: #9aa3b0;
+}
+
+:root[data-theme="light"] {
+  --fv-states: #5f6b80;
+  --fv-covered: #2b7bba;
+  --fv-not-tested: #7c838d;
+  --fv-unmapped: #4f5560;
+  --fv-question: #a8457f;
+  --fv-alignment: #b36b00;
+  --fv-case: #2b7bba;
+  --fv-backlog: #7a6d00;
+  --fv-none: #6b7280;
+  --fv-clicks: #5f6b80;
+  --fv-inputs: #7d889b;
+  --fv-real: #a8457f;
+  --fv-noise: #94806a;
+  --fv-tool: #2b7bba;
+  --fv-lead: #c47400;
+  --fv-untriaged: #5a5000;
+  --fv-model-1: #8a4a00;
+  --fv-model-2: #b05f00;
+  --fv-model-3: #c4700a;
+  --fv-step-a: #5f6670;
+  --fv-step-b: #858c96;
+  --fv-gate: #5a5fd6;
+  --fv-minutes: #3a3ea8;
+  --fv-with-model: #a85a00;
+  --fv-no-model: #5f6670;
+  --fv-kind-question: #6b7280;
+  --fv-tla-states: #80878f;
+  --fv-tla-covered: #2b7bba;
+  --fv-tla-not-tested: #4a505a;
+  --fv-tla-hatch: #6b7280;
+  --fv-tla-question: #a8457f;
+  --fv-tla-alignment: #c47400;
+  --fv-tla-case: #5b3fd1;
+  --fv-tla-backlog: #5a5000;
+  --fv-tla-none: #6b7280;
+}
+
+/* One class colours both an SVG rect (fill) and its HTML legend swatch (background). */
+.fv-states { fill: var(--fv-tla-states); background-color: var(--fv-tla-states); }
+.fv-covered { fill: var(--fv-tla-covered); background-color: var(--fv-tla-covered); }
+.fv-not-tested { fill: var(--fv-tla-not-tested); background-color: var(--fv-tla-not-tested); }
+/* Unmapped: vertical stripes (they stay upright when the bar stretches); the pattern sits in the figure. */
+.fv-unmapped { fill: url(#fv-hatch); }
+.fv-swatch.fv-unmapped { background: repeating-linear-gradient(90deg, var(--fv-tla-hatch) 0 2px, transparent 2px 4px); border: 1px solid var(--fv-tla-hatch); box-sizing: border-box; }
+.fv-hatch-line { fill: var(--fv-tla-hatch); }
+.fv-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.fv-place-question { fill: var(--fv-tla-question); background-color: var(--fv-tla-question); }
+.fv-place-alignment { fill: var(--fv-tla-alignment); background-color: var(--fv-tla-alignment); }
+.fv-place-case { fill: var(--fv-tla-case); background-color: var(--fv-tla-case); }
+.fv-place-backlog { fill: var(--fv-tla-backlog); background-color: var(--fv-tla-backlog); }
+/* Went nowhere: an outlined neutral, hollow inside. */
+.fv-place-none { fill: transparent; stroke: var(--fv-tla-none); background-color: transparent; border: 2px solid var(--fv-tla-none); }
+.fv-bar rect.fv-place-none:not(.fv-track):not(.fv-tick) { stroke: var(--fv-tla-none); stroke-width: 2px; }
+i.fv-place-none { box-sizing: border-box; }
+.fv-clicks { fill: var(--fv-clicks); background-color: var(--fv-clicks); }
+.fv-inputs { fill: var(--fv-inputs); background-color: var(--fv-inputs); }
+.fv-triage-real { fill: var(--fv-real); background-color: var(--fv-real); }
+.fv-triage-noise { fill: var(--fv-noise); background-color: var(--fv-noise); }
+.fv-triage-tool { fill: var(--fv-tool); background-color: var(--fv-tool); }
+.fv-triage-lead { fill: var(--fv-lead); background-color: var(--fv-lead); }
+.fv-triage-untriaged { fill: var(--fv-untriaged); background-color: var(--fv-untriaged); }
+.fv-model-1 { fill: var(--fv-model-1); background-color: var(--fv-model-1); }
+.fv-model-2 { fill: var(--fv-model-2); background-color: var(--fv-model-2); }
+.fv-model-3 { fill: var(--fv-model-3); background-color: var(--fv-model-3); }
+.fv-step-a { fill: var(--fv-step-a); background-color: var(--fv-step-a); }
+.fv-step-b { fill: var(--fv-step-b); background-color: var(--fv-step-b); }
+.fv-gate { fill: var(--fv-gate); background-color: var(--fv-gate); }
+.fv-minutes { fill: var(--fv-minutes); background-color: var(--fv-minutes); }
+.fv-with-model { fill: var(--fv-with-model); background-color: var(--fv-with-model); }
+.fv-no-model { fill: var(--fv-no-model); background-color: var(--fv-no-model); }
+.fv-kind-gap { fill: var(--fv-alignment); background-color: var(--fv-alignment); }
+.fv-kind-escape { fill: var(--fv-question); background-color: var(--fv-question); }
+.fv-kind-drift { fill: var(--fv-case); background-color: var(--fv-case); }
+.fv-kind-constant { fill: var(--fv-backlog); background-color: var(--fv-backlog); }
+.fv-kind-question { fill: var(--fv-kind-question); background-color: var(--fv-kind-question); }
+
+/* Figure frame */
+.fv-visual { margin: var(--s4) 0 0; padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: var(--s3); min-width: 0; }
+.fv-caption { font-weight: 650; font-size: 14px; }
+.fv-sub { margin: var(--s2) 0 0; font-size: 13px; }
+.fv-visual h4 { margin: 0; font-size: 12px; font-weight: 600; }
+.fv-visual h4 small { color: var(--mute); font-weight: 400; }
+.fv-empty { margin: var(--s3) 0 0; }
+.not-recorded { font-style: italic; }
+
+/* Bars: label | bar | value. Rects keep a hairline gap from their neighbours whatever the stretch. */
+.fv-row { display: grid; grid-template-columns: 10rem minmax(0, 1fr) 20rem; gap: var(--s3); align-items: center; font-size: 12px; padding-block: 3px; }
+.fv-label { color: var(--mute); overflow-wrap: anywhere; }
+.fv-value { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fv-value b { color: var(--ink); }
+.fv-value small { color: var(--mute); }
+.fv-bar { display: block; width: 100%; height: 14px; overflow: visible; }
+.fv-bar rect:not(.fv-track):not(.fv-tick) { stroke: var(--surface); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.fv-track { fill: var(--surface-alt); }
+
+/* Legend */
+.fv-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); font-size: 11px; color: var(--mute); }
+.fv-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.fv-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
+
+/* TLA+ funnel */
+.fv-plan { display: grid; gap: var(--s2); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.fv-plan-title { margin: 0; font-size: 13px; font-family: var(--font-mono); }
+.fv-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--s2) var(--s4); }
+.fv-facts dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+.fv-facts dd { margin: 2px 0 0; font-size: 12px; overflow-wrap: anywhere; }
+
+/* PBT runs: the actions bar sits in the middle band; onset ticks span the full height. */
+.fv-pbt { display: grid; gap: var(--s3); }
+.fv-pbt-row { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: var(--s2); min-width: 0; }
+.fv-pbt-head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: baseline; font-size: 12px; }
+.fv-run-name { font-weight: 600; font-family: var(--font-mono); overflow-wrap: anywhere; }
+/* A fixed marker column keeps every actions bar on the same track; many markers shrink to fit it. */
+.fv-pbt-bars { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; gap: var(--s2); align-items: center; }
+.fv-marks { display: block; max-width: 100%; height: auto; }
+/* Not user-visible: outlined in its triage colour (stroke 2px keeps the 3:1 edge), hollow inside. */
+.fv-mark-hidden { fill: var(--surface) !important; background-color: transparent !important; stroke-width: 2px; }
+rect.fv-mark-hidden.fv-triage-real, i.fv-mark-hidden.fv-triage-real { stroke: var(--fv-real); border: 2px solid var(--fv-real); }
+rect.fv-mark-hidden.fv-triage-noise, i.fv-mark-hidden.fv-triage-noise { stroke: var(--fv-noise); border: 2px solid var(--fv-noise); }
+rect.fv-mark-hidden.fv-triage-tool, i.fv-mark-hidden.fv-triage-tool { stroke: var(--fv-tool); border: 2px solid var(--fv-tool); }
+rect.fv-mark-hidden.fv-triage-lead, i.fv-mark-hidden.fv-triage-lead { stroke: var(--fv-lead); border: 2px solid var(--fv-lead); }
+rect.fv-mark-hidden.fv-triage-untriaged, i.fv-mark-hidden.fv-triage-untriaged { stroke: var(--fv-untriaged); border: 2px solid var(--fv-untriaged); }
+i.fv-mark-hidden { box-sizing: border-box; }
+.fv-verdict { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); background: var(--surface-alt); }
+.fv-pbt-row .fv-value { margin: 0; font-size: 12px; }
+.fv-violations { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s3); font-size: 11px; color: var(--mute); }
+.fv-violation { display: inline-flex; align-items: center; gap: 6px; }
+.fv-surface-run { color: var(--mute); background: var(--surface-alt); }
+
+/* Cost toggle: USD shows by default; the chosen measure replaces it where :has() is supported. */
+.fv-toggle { border: 0; padding: 0; margin: 0; display: inline-flex; flex-wrap: wrap; gap: var(--s1); align-items: center; font-size: 12px; }
+.fv-toggle legend { float: left; margin-right: var(--s2); color: var(--mute); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; }
+.fv-toggle label { border: 1px solid var(--line); border-radius: 999px; padding: 2px var(--s3); cursor: pointer; }
+.fv-toggle label:has(input:checked) { background: var(--accent-soft); border-color: var(--accent-ink); color: var(--ink); }
+.fv-toggle input { accent-color: var(--accent); margin: 0 4px 0 0; }
+.fv-toggle input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fv-measure { display: none; }
+.fv-measure-usd { display: block; }
+.fv-visual:has(.fv-toggle input[value="tokens"]:checked) .fv-measure-usd,
+.fv-visual:has(.fv-toggle input[value="ai"]:checked) .fv-measure-usd { display: none; }
+.fv-visual:has(.fv-toggle input[value="tokens"]:checked) .fv-measure-tokens,
+.fv-visual:has(.fv-toggle input[value="ai"]:checked) .fv-measure-ai { display: block; }
+.fv-owner { display: grid; gap: var(--s2); }
+.fv-owner-run { display: grid; gap: 2px; }
+
+/* Side by side */
+.fv-side { display: grid; gap: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.fv-side-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: var(--s3) var(--s6); }
+.fv-side-field { display: grid; gap: 2px; min-width: 0; }
+.fv-side-field .fv-row { grid-template-columns: 9.5rem minmax(0, 1fr) 6rem; }
+
+/* Base health cards */
+.fv-surfaces { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--s3); }
+.fv-surface { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); min-width: 0; background: var(--surface); }
+.fv-surface header { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
+.fv-surface h3 { margin: 0; font-size: 14px; font-family: var(--font-mono); }
+.fv-open summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+.fv-open-items { margin: var(--s2) 0 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 12px; max-height: 22rem; overflow: auto; }
+.fv-open-items li { display: block; overflow-wrap: anywhere; }
+.fv-open-items .fv-swatch { margin-right: 6px; vertical-align: baseline; }
+
+/* Table fallbacks */
+.fv-table summary { cursor: pointer; font-size: 12px; color: var(--accent-ink); }
+.fv-table table { margin-top: var(--s2); }
+
+@media (max-width: 720px) {
+  /* Label on its own line; the bar and its value share the next one. */
+  /* Label on its own line; the bar and its value share the next one. The value column has a fixed width,
+     so every bar of a visual gets the same track and its length stays comparable. */
+  .fv-row { grid-template-columns: minmax(0, 1fr) 9.5rem; gap: 2px var(--s2); }
+  .fv-side-field .fv-row { grid-template-columns: minmax(0, 1fr) 5.5rem; }
+  .fv-row .fv-label { grid-column: 1 / -1; }
+  .fv-row .fv-value { text-align: right; }
+  .fv-surfaces, .fv-side-grid { grid-template-columns: minmax(0, 1fr); }
+  .fv-visual { padding: var(--s3); }
+}

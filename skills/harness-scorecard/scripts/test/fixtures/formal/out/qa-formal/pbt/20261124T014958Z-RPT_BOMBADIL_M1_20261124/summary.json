@@ -1,0 +1,17 @@
+{
+  "schema": "formal-pbt-run/v1",
+  "surface": "report-editor",
+  "target": "RPT_BOMBADIL_M1_20261124",
+  "featureKey": null,
+  "startedAt": "2026-11-24T01:49:58.370Z",
+  "endedAt": "2026-11-24T01:49:58.549Z",
+  "wallMs": 179,
+  "stop": "no actions available",
+  "actions": {
+    "clicks": 6,
+    "inputs": 0
+  },
+  "violations": [],
+  "replay": null,
+  "verdict": "tool"
+}

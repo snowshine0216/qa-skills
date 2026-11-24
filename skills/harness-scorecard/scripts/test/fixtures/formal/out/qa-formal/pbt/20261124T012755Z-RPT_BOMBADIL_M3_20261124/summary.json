@@ -1,0 +1,45 @@
+{
+  "schema": "formal-pbt-run/v1",
+  "surface": "report-editor",
+  "target": "RPT_BOMBADIL_M3_20261124",
+  "featureKey": null,
+  "startedAt": "2026-11-24T01:27:55.707Z",
+  "endedAt": "2026-11-24T01:35:17.924Z",
+  "wallMs": 442217,
+  "stop": "driver stalled",
+  "actions": {
+    "clicks": 3062,
+    "inputs": 15
+  },
+  "violations": [
+    {
+      "property": "noConsoleErrors",
+      "userVisible": false,
+      "onsets": 14,
+      "triage": "untriaged"
+    },
+    {
+      "property": "noUnhandledPromiseRejections",
+      "userVisible": false,
+      "onsets": 3,
+      "triage": "untriaged"
+    },
+    {
+      "property": "INV_ERR_noServerErrorDialog",
+      "userVisible": true,
+      "onsets": 12,
+      "triage": "lead"
+    },
+    {
+      "property": "noUncaughtExceptions",
+      "userVisible": false,
+      "onsets": 3,
+      "triage": "untriaged"
+    }
+  ],
+  "replay": {
+    "attempts": 3,
+    "reproduced": 0
+  },
+  "verdict": "lead"
+}

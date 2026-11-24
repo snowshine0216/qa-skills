@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs'
 import { withExampleRun } from './readers/areview/fixtureRoot.mjs'
+import { formalRoot } from './readers/formal/fixtureRoot.mjs'
 
 const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const RUN_SH = join(SKILL_ROOT, 'scripts', 'run.sh')
@@ -61,7 +62,7 @@ describe('harness-scorecard CLI', () => {
 
   it('status on an empty store: every metric is an error (source not collected), never a number', () => {
     const body = JSON.parse(run(['status'], { QA_SKILLS_MAIN_ROOT: root }).stdout)
-    expect(body.results).toHaveLength(104) // 34 Stage 1 (14 automation-review; on-schedule removed, D4; Grok removed, D6) + 3 Stage 3 escapes + 54 cost/time (9 skills × 6) + 8 function totals + 4 turnarounds + 1 run duration
+    expect(body.results).toHaveLength(114) // 34 Stage 1 (14 automation-review; on-schedule removed, D4; Grok removed, D6) + 3 Stage 3 escapes + 54 cost/time (9 skills × 6) + 10 function totals + 4 turnarounds + 1 run duration + 8 formal
     body.results.filter((r) => r.state !== 'later-stage').forEach((r) => {
       expect(r.state).toBe('error')
       expect(r.reason).toMatch(/^SOURCE_NOT_COLLECTED:/)
@@ -143,6 +144,21 @@ describe('harness-scorecard CLI', () => {
     expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'areview', rows: {}, triage: {} })
     expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['areview-summary', 'unavailable'], ['areview-hand', 'unavailable'], ['areview-outcomes', 'unavailable'], ['areview-fix', 'unavailable']])
     expect(existsSync(join(realpathSync(root), 'output'))).toBe(false)
+  }, 2 * BASH_TIMEOUT_MS)
+
+  it('read formal --dry-run summarises the formal records by kind and writes nothing', () => {
+    const fixture = formalRoot()
+    try {
+      const result = run(['read', 'formal', '--dry-run'], { QA_SKILLS_MAIN_ROOT: fixture })
+      expect(result.status).toBe(0)
+      const body = JSON.parse(result.stdout)
+      expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'formal', rows: { formal: 35 }, quarantine: { total: 0 } })
+      expect(body.kinds).toEqual({ 'tlc-run': 4, coverage: 1, result: 6, 'pbt-run': 5, surface: 1, 'backlog-item': 16, plan: 2 })
+      expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['formal-tlc', 'ok'], ['formal-plans', 'ok'], ['formal-pbt', 'ok'], ['formal-base', 'ok']])
+      expect(existsSync(join(fixture, 'output', 'harness-scorecard'))).toBe(false)
+    } finally {
+      rmSync(fixture, { recursive: true, force: true })
+    }
   }, 2 * BASH_TIMEOUT_MS)
 
   it('read with an unknown source is a usage error listing the sources', () => {

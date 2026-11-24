@@ -1,4 +1,4 @@
-// `collect [--sources fixjobs,skills,jira,github,usage,areview]` — read every source, settle the rows in
+// `collect [--sources fixjobs,skills,jira,github,usage,areview,formal]` — read every source, settle the rows in
 // memory, then write them to the ledger in one transaction. `--root` (the retired Grok bots' qa-runs
 // folder) is still accepted so old invocations keep working; nothing reads it.
 // Single-flight: a second concurrent collect is refused with COLLECT_RUNNING (never waits).

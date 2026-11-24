@@ -1,0 +1,12 @@
+{
+  "schema": "formal-coverage/v1",
+  "at": "2026-11-24T11:02:41.000Z",
+  "wallMs": 18400,
+  "graphStates": 214772,
+  "arrows": 46,
+  "covered": 38,
+  "notTested": 6,
+  "unmapped": 2,
+  "casesUsed": ["TC-01", "TC-02", "TC-03", "TC-04", "TC-05", "TC-07", "TC-08", "TC-09", "TC-11", "TC-12", "TC-14", "TC-15", "TC-17", "TC-18", "TC-20", "TC-21", "TC-23", "TC-24", "TC-26", "TC-28", "TC-30", "TC-33"],
+  "exit": 0
+}

@@ -24,8 +24,8 @@ const functions = get('/api/functions').functions
 const fn = (id) => functions.find((f) => f.id === id)
 
 describe('tabs', () => {
-  it('five tabs, one selected; an unknown hash opens Overview', () => {
-    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(5)
+  it('six tabs, one selected; an unknown hash opens Overview', () => {
+    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(6)
     expect(renderTabs('rtt-verify')).toContain('id="tab-rtt-verify" aria-selected="true"')
     expect(tabFromHash('#nope')).toBe('overview')
     expect(tabFromHash('#new-feature-test')).toBe('new-feature-test')
@@ -87,7 +87,7 @@ describe('function panels', () => {
 
   it('Overview: one card per function with spend, active time and a turnaround', () => {
     const html = overviewCards(functions)
-    expect(html.match(/class="fn-card"/g)).toHaveLength(4)
+    expect(html.match(/class="fn-card"/g)).toHaveLength(5)
     expect(html).toContain('href="#rtt-verify"')
   })
 })
@@ -101,7 +101,7 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
     ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done',
       'Defects verified: pass', 'Defects verified: failed', 'Defects verified: blocked', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
       .forEach((label) => expect(html).toContain(label))
-    expect(html.match(/class="fn-counts"/g)).toHaveLength(4)
+    expect(html.match(/class="fn-counts"/g)).toHaveLength(5)
     // owner 2026-11-17: a failed verify is not fixed, an environment not up to date, or a PR not merged
     expect(html).toContain('ai-verify-failed · not fixed, environment behind or PR not merged')
   })

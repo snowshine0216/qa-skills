@@ -43,9 +43,25 @@ export const FUNCTIONS = Object.freeze([
     workflow: 'qa-test-run',
     turnaround: ['turnaround.author-merge'],
   },
+  // SPEC-scorecard-formal-tab §3: what TLA+ and PBT did, what it cost, and the base's health. No skill of its
+  // own (qa-test-plan stays New feature test's, so no Spend moves); its cost by step reads the qa-test-plan
+  // runs (costStepSkills).
+  {
+    id: 'formal-verification', name: 'Formal verification', skills: [],
+    metrics: [
+      'formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail',
+      'formal.pbt.runs', 'formal.pbt.replayed', 'formal.cost.model-share', 'formal.base.backlog-open',
+    ],
+    workflow: null,
+    turnaround: [],
+    costStepSkills: ['qa-test-plan'],
+  },
 ].map(Object.freeze))
 
 // The stamp skill names (facts.runs[].skill) of a function's skill keys.
 export const runSkillsOf = (fn) => new Set(COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => s.runSkill))
+
+// The stamp skills whose run-cost rows a function's Cost by step reads: its own, or costStepSkills.
+export const costStepSkillsOf = (fn) => (fn.costStepSkills ? new Set(fn.costStepSkills) : runSkillsOf(fn))
 
 export const functionById = (id) => FUNCTIONS.find((f) => f.id === id) ?? null
