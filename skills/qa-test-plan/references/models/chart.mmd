@@ -1,0 +1,67 @@
+---
+title: "Library report working instance (base model)"
+---
+stateDiagram-v2
+  state "Legend" as legend {
+    lg0: closed
+    lg1: consume
+    lg2: editor
+    lg3: Breaks INV_ASK in some cases
+    lg4: Path to the INV_ASK bug
+  }
+  class lg0 tan
+  class lg1 blue
+  class lg2 orange
+  class lg3 mayBreak
+  class lg4 bugPath
+  s0: Report closed
+  s1: Consumption, saved report
+  s2: Editor paused, matches saved
+  s3: Editor live, matches saved
+  s4: Editor paused, unsaved change
+  s5: Consumption, view changed
+  s6: Editor live, unsaved change executed
+  s7: Asked: save your report?
+  [*] --> s0
+  s0 --> s1: you open the report
+  s0 --> s2: you open the editor URL
+  s1 --> s3: you click Edit
+  s1 --> s5: you sort, page or filter in consumption
+  s2 --> s0: you close the editor or click Home or you press Back, reload or close the tab
+  s2 --> s4: you change the template or a filter
+  s2 --> s3: you resume data retrieval
+  s3 --> s0: you press Back, reload or close the tab or you close the editor or click Home
+  s3 --> s1: you close the editor or click Home
+  s3 --> s2: you pause data retrieval
+  s3 --> s6: you change the template or a filter
+  s4 --> s0: you press Back, reload or close the tab
+  s4 --> s2: you save or save as
+  s4 --> s7: you close the editor or click Home
+  s4 --> s6: you resume data retrieval
+  s3 --> s7: you close the editor or click Home
+  s5 --> s1: you reset the report
+  s5 --> s6: you click Edit
+  s2 --> s1: you close the editor or click Home
+  s6 --> s0: you press Back, reload or close the tab
+  s6 --> s1: you close the editor or click Home
+  s6 --> s3: you save or save as
+  s6 --> s4: you pause data retrieval
+  s6 --> s7: you close the editor or click Home
+  s2 --> s7: you close the editor or click Home
+  s7 --> s0: you choose Don't Save or you choose Save
+  s4 --> s1: you close the editor or click Home
+  s7 --> s1: you choose Don't Save or you choose Save
+  classDef mayBreak fill:#fff3e6,stroke:#e8730c,stroke-width:2.5px,color:#b85a06
+  class s0 tan
+  class s0 bugPath
+  class s1 blue
+  class s2 orange
+  class s2 bugPath
+  class s3 orange
+  class s3 bugPath
+  class s4 orange
+  class s5 blue
+  class s6 orange
+  class s7 orange
+  class s7 mayBreak
+  class s7 bugPath

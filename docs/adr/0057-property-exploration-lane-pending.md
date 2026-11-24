@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed, 2026-11-23. Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
+Accepted, 2026-11-24 (proposed 2026-11-23). The owner chose to run the measurement now, on two or three
+more Library report surfaces (plan tasks M1–M4). Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
 
 ## Context
 
@@ -28,6 +29,13 @@ Hard rules for any future use:
 
 Unattended runs on two or three more surfaces or builds produce at least one finding that passes the replay
 gate, so the cost of tuning can be compared with what it finds.
+
+## Measurement, 2026-11-24
+
+Three more Library report surfaces were explored ([results](../plans/2026-11-24-formal-coverage-base-model/measure/results.md)).
+The prompted surface was not explorable after one fix round. The other two produced one recurring lead (a react-dnd
+invariant after Browse in the Drill Map Editor), which failed the replay gate 0/3. Under this ADR's rule, the lane
+stays parked.
 
 ## Consequences
 

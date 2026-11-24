@@ -2,7 +2,12 @@
 
 ## Status
 
-Proposed, 2026-11-23. Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
+Accepted, 2026-11-24 (proposed 2026-11-23). The owner accepted it with an amendment: the "Revisit when"
+work is started now as Phase 1B of the plan, and a new ADR will supersede this one if the blind backtest passes.
+Evidence: [Phase 0 results](../plans/2026-11-23-formal-coverage-phase0/results.md).
+
+**Superseded by [ADR 0058](0058-report-working-instance-base-model.md), 2026-11-24.** The revisit work ran (Phase 1B), and B4
+passed 2 of 3 on sealed escapes.
 
 ## Context
 

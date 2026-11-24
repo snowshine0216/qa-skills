@@ -1,6 +1,7 @@
 # Plan: behavior models and property exploration for qa-test-plan / qa-test-run
 
-Status: accepted 2026-11-23 with the recommended D1–D4. **Phase 0 done; stopped at a gate for owner decisions D5–D6.**
+Status: accepted 2026-11-23 with the recommended D1–D4. Phase 0 done. D5 and D6 accepted 2026-11-24. Phase 1B done
+(B4 passed 2 of 3); D6 measured (lane stays parked). **D7 accepted 2026-11-24 (ADR 0058). Next: Phase 1R, starting with R1.**
 Results: [2026-11-23-formal-coverage-phase0/results.md](2026-11-23-formal-coverage-phase0/results.md).
 Scope: `skills/qa-test-plan`, `skills/qa-test-run`, and a small, tested change to `lib/qa-plans`.
 `SPEC.md` and `tasks/` belong to the in-flight defect-verify work, so this plan lives here.
@@ -138,12 +139,23 @@ output/qa-test-run/<KEY>/runs/<RUN_ID>/audit/explore/
 
 ## Decisions after Phase 0
 
-- **D5 Behavior models.** T0.1 met its kill criterion. *Recommend: accept ADR 0056 (not adopted). Any later attempt
+- **D5 Behavior models.** *(Accepted 2026-11-24, see below.)* T0.1 met its kill criterion. *Recommend: accept ADR 0056 (not adopted). Any later attempt
   starts with a shared base model of the report working instance and a blind backtest on a different escape.*
-- **D6 Property lane.** T0.2 passed its written criteria, but with no reproducible finding, and Phase 2's design
+- **D6 Property lane.** *(Accepted 2026-11-24, see below.)* T0.2 passed its written criteria, but with no reproducible finding, and Phase 2's design
   depended on the model invariants that D5 stops. *Recommend: accept ADR 0057 (pending); run the Phase 0 spec
   unattended on two or three more surfaces or builds before building T2.x.* The unreproduced drag-drop lead can
   be shared with developers as a lead, not a defect, if you want.
+
+### Owner decisions, 2026-11-24
+
+- **D5 accepted, amended.** ADR 0056 is Accepted: no step in `qa-test-plan` that models from feature sources alone.
+  Its "Revisit when" is now planned work: Phase 1B builds the shared base model and runs the blind backtest.
+  Adoption is decided at B5, by a new ADR that would supersede 0056.
+- **D6 accepted, with measurement.** ADR 0057 is Accepted. Run the Phase 0 spec on two or three more Library
+  *report* surfaces (M1–M3), so the runs exercise the same working instance the base model describes.
+- **Drag-drop lead stays a lead.** It is not sent to developers. It is recorded in the results only.
+- **Owner goal:** set up the base model and then use it efficiently. Feature models extend it and add only
+  their own actions; the coverage check lists only the base × feature arrows.
 
 ## Tasks (thin slices; each ends verified)
 
@@ -163,7 +175,7 @@ output/qa-test-run/<KEY>/runs/<RUN_ID>/audit/explore/
 - [x] **T0.3 ADR draft** *(ADR 0056, 0057, both Proposed)* (0056 behavior model, 0057 property lane), written from T0.1–T0.2 results, with
   Lean recorded as rejected along with its revisit trigger.
 
-### Phase 1: qa-test-plan gets an optional behavior model (only if T0.1 passes): STOPPED by T0.1
+### Phase 1: qa-test-plan gets an optional behavior model: STOPPED by T0.1; rebuilt on the base model only if B5 passes
 
 - [ ] **T1.1 `check-model-coverage.mjs <feature-dir>`** (TDD). Pure: parse `chart.mmd` arrows plus
   `coverage.md` tables, then return problems: an arrow with no case, an unknown TC, an `INV_n` with no
@@ -182,7 +194,64 @@ output/qa-test-run/<KEY>/runs/<RUN_ID>/audit/explore/
 - [ ] **T1.5 Detailed stage**: model-derived cases take their `Pre:` and steps from statechart's
   shortest paths. Doc-only change; checked by running it on the T0.1 feature.
 
-### Phase 2: qa-test-run gets an optional property lane (only if T0.2 passes): ON HOLD (D6)
+### Phase 1B: shared base model of the report working instance (D5, active)
+
+Work folder: `docs/plans/2026-11-24-formal-coverage-base-model/`. The model moves to
+`skills/qa-test-plan/references/models/` only if B5 adopts it. Sealed and raw material goes to the main checkout's
+gitignored `output/qa-formal-spike/`.
+
+- [x] **B0 Seal the held-out escapes.** *Done 2026-11-24: 3 candidates sealed, SHA-256
+  `abf220e03b871daa3131774d40ab1b5a73cb4f4a7321c886a8feeaa89e63557f` (file not opened by the coordinator). The selector
+  reports that only candidate 1 is high confidence: candidates 2 and 3 meet criterion 2 only narrowly, and candidate 3's
+  pre-escape sources are thin. It also recorded a stronger alternate from candidate 1's feature. Rule fixed before any
+  result: the pass threshold stays at 2 of 3; the alternate is checked against candidate 1's feature module as a bonus
+  and does not count toward the threshold.* A subagent finds two or three past escaped defects whose path runs through
+  working-instance state (template edit, execute, pause/resume, undo/redo, save, re-prompt, close, mode switch).
+  Each must have a feature ticket with sources that predate the escape. BCIN-152 and BCFR-6858 are excluded. It writes
+  them to `output/qa-formal-spike/sealed/escapes.json` and reports only the count and a SHA-256.
+  *Accept:* the file exists, its hash is recorded here, and no key from it appears in this repo or in the
+  coordinator's context. *Why:* the base author must not know the test, or the backtest is not fair.
+- [x] **B1 Base sources.** *Done: [sources.md](2026-11-24-formal-coverage-base-model/sources.md) (76 rows, no defect-derived sources) and 15 live probes ([probes.md](2026-11-24-formal-coverage-base-model/probes.md)). Two behaviors stay open as CONSTANTS.* `sources.md`: each working-instance behavior with a citation (product docs,
+  `strategy-test` topics, or a live observation on `tec-l-1183620` recorded with its build). Behavior nobody wrote
+  down is probed live on the spike copy. An uncited behavior is an *Inference* and goes to Open questions.
+  *Accept:* every action and invariant in B2 traces to a row here.
+- [x] **B2 `ReportWorkingInstance.tla`.** *Done: [model/](2026-11-24-formal-coverage-base-model/model/). 13,218 states (non-prompted) and 20,899 (prompted), no deadlock. INV_LIVE and INV_CONSUME hold. INV_ASK breaks (Resume alone asks to save, P6) and INV_NOLOSS breaks (browser Back or reload drops edits silently, P20); both are observed product behavior and go to Open questions. The chart (VIEW config) has 8 states and 28 arrows. The able-to-fail variant is caught (INV_LIVE). Feature contract: [model/README.md](2026-11-24-formal-coverage-base-model/model/README.md).* Variables: mode, unsaved template change, data stale since last
+  execute, saved revision, bounded undo depth, open/closed. Actions: edit template, execute, pause/resume,
+  undo/redo, save/save as, re-prompt, switch mode, close. Small constants.
+  *Accept:* TLC passes with no deadlock; the statechart view has about 20 arrows or fewer; a broken variant (one
+  guard removed) is caught and recorded in `report.md`.
+- [x] **B3 Sanity check (not proof).** *Done: [b3-bcin-152/](2026-11-24-formal-coverage-base-model/b3-bcin-152/). The exact path (Edit → template change, executed → create DE → OK) is reachable in 5 steps, and its arrow has no r1 case. The feature module is 40 lines and adds no template, save, undo or close logic.* Re-model BCIN-152 as a feature module that `EXTENDS` the base.
+  *Accept:* the *unsaved template edit → execute → create DE* path is reachable and appears in the base × feature
+  arrow list with no r1 case.
+- [x] **B4 Blind backtest.** *Done: **PASS 2 of 3** (plus the bonus alternate); contamination audit clean. Reachability, not detection: no blind rule broke on its own escape path. Candidate 1 failed on a base gap (no template objects or source binding). See [b4-results.md](2026-11-24-formal-coverage-base-model/b4-results.md).* First, a fresh subagent with the sealed file audits B1–B2 for contamination (any
+  citation of a sealed key, its feature ticket, or its fix). Then, per sealed escape, a blind subagent gets the base
+  model plus only that feature's pre-escape sources and writes the feature module.
+  *Pass:* the composed model reaches the escape path for at least two escapes (a majority when three are sealed).
+- [x] **B5 Decide.** *Done: [ADR 0058](../adr/0058-report-working-instance-base-model.md) written; owner accepted it (D7, 2026-11-24). ADR 0056 is superseded.* Pass: a new ADR supersedes 0056, and Phase 1 (T1.1–T1.5) is rebuilt around the base
+  (feature module template, base × feature coverage check, drift check per release). Fail: record why and stop.
+
+### Phase 1R: rebuilt Phase 1 on the base (D7 accepted 2026-11-24; active)
+
+Each slice is TDD where code is involved and ends verified. T1.x below is superseded by this list.
+
+- [x] **R1 Base contract fixes** *Done 2026-11-24: [r1-results.md](2026-11-24-formal-coverage-base-model/r1-results.md). Base behavior unchanged (pre-R1 projection reaches exactly 13,218 / 20,899 states), able-to-fail caught, B3 unchanged; c1–c3 ported with no contract deviations; BCFR-6266 reached in 5 steps. A fresh-context review found four base contract defects; all fixed and rerun.* (from B4): a feature veto on base actions (`ext.deny`); template objects, a create-from-template open and a `source` binding separate from `obj`; hooks for prompt answers and Save / Save As options; a build stamp in the module header. *Verify:* B3, c1, c2 and c3 rerun on the new base with no contract deviations, and c1's escape becomes reachable. Base rules unchanged, able-to-fail still caught.
+- [x] **R2 Move the base** *Done 2026-11-24: [skills/qa-test-plan/references/models/](../../skills/qa-test-plan/references/models/README.md) with `probes.md` (rerun list) and a stub at the old `model/` path. `RUN_TLC=1 bash tests/qa_test_plan_run_feature.sh` 16/16 (B3 from the new path); base rerun unchanged.* to `skills/qa-test-plan/references/models/` with `run-feature.sh`, the README contract and the probe list. *Verify:* `run-feature.sh` runs B3 from the new path.
+- [x] **R3 `check-model-coverage.mjs <feature-dir>`** *Done 2026-11-24: `scripts/check-model-coverage.mjs` + `lib/model/` (pure) + `references/models/dump-graph.sh`. Reads the full TLC graph (cfg copy without rules), projects states as statechart does (0 differences on all 44,002 B3 states), lists arrows (`--list`) and diffs `model/coverage.md`. B3: 51 arrows, fixture `b3-bcin-152/coverage.md` passes; c1 port (about 1.1M states): 199 arrows in about 1 minute, 4.5 GB peak. Tests: `npx vitest run skills/qa-test-plan/scripts/test/model skills/qa-test-plan/scripts/test/check-model-coverage.test.mjs` (30), `bash tests/qa_test_plan_dump_graph.sh` (26 with RUN_TLC=1). A fresh-context review found 4 issues; fixed test-first.* (TDD, was T1.1): read the TLC state graph (`-dump dot`) through the feature view, list the base × feature arrows, and diff them with `model/coverage.md` (arrow → TC or disposition). Pure parse and diff, I/O at the edge. *Verify:* `npx vitest run skills/qa-test-plan/scripts/test/model` and a subprocess smoke test on the B3 folder.
+- [ ] **R4 `references/behavior-model.md`** (was T1.2): the trigger, writing a feature module on the base, how TLC results map to questions and alignment rows, able-to-fail, the drift check (rerun base probes when the build changes), and the scope statement.
+- [ ] **R5 SKILL.md, templates and freeze** (was T1.3–T1.4): one skeleton step, one Coverage row, the briefing embeds the base × feature arrow table, and freeze records model hashes. *Verify:* `check-briefing` accepts a fixture plan with a model; the skillBudget test is green.
+- [ ] **R6 First live use** on the next stateful report feature, with owner review minutes and tokens recorded (feeds Phase 3).
+
+### Phase 2: qa-test-run gets an optional property lane: ON HOLD (D6 measured; lane parked)
+
+D6 measurement (ADR 0057), using the Phase 0 spec and `cdp-login.mjs` unchanged except for the target:
+
+- [x] **M1–M3** *Done: [measure/results.md](2026-11-24-formal-coverage-base-model/measure/results.md). M1 (prompted) was not explorable after one fix round. M2 and M3 produced one recurring lead (Drill Map Editor Browse, react-dnd invariant). Replay gate 0/3.* One 10-minute unattended run per surface, on two or three Tutorial reports other than
+  `RPT_ProductSalesReport`, each copied into `QA_LANE_1`'s My Reports. *Accept per run:* the boundary held, the
+  inventory diff is clean, a password scan finds 0 hits, and every violation is triaged as real, noise, or tool.
+  Any user-visible violation goes through the 2-of-3 human-paced replay gate.
+- [x] **M4 Decide.** *No finding passed the gate: the lane stays parked under ADR 0057.* At least one finding passes the gate: plan T2.1–T2.5, seeding properties from the base model's
+  invariants. Otherwise ADR 0057 keeps the lane parked, with the measurement recorded.
+
 
 - [ ] **T2.1 `scripts/lib/explore/`** (TDD). Pure argv builder (refuses token-bearing args), pure
   `bombadil trace --json` → violation-summary parser, and a thin runner at the edge.
