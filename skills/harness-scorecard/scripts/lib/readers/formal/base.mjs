@@ -3,6 +3,7 @@
 // Pure.
 import { parseRegistry } from '../../../../../qa-test-plan/scripts/lib/registry/parseRegistry.mjs'
 import { BACKLOG_KINDS, parseBacklog } from '../../../../../qa-test-plan/scripts/lib/registry/parseBacklog.mjs'
+import { cfgInvariants } from '../../../../../qa-test-plan/scripts/lib/formal/baseRules.mjs'
 
 const DAY_MS = 86_400_000
 const CLOSED = /^closed: (#\d+) (\d{4}-\d{2}-\d{2})$/
@@ -40,11 +41,14 @@ const ageDays = (day, asOf) => {
   return Number.isFinite(ms) ? Math.round(ms / DAY_MS) : null
 }
 
-// items: the surface's backlog items, or null when its backlog could not be read; asOf: YYYY-MM-DD.
-export const surfaceFacts = (surface, items, asOf) => ({
+// items: the surface's backlog items, or null when its backlog could not be read; asOf: YYYY-MM-DD;
+// cfg: the base cfg text, or null. Its INVARIANTs are the base rules (qa-test-plan baseRules.mjs), which the
+// able-to-fail metric needs for a TLC record written before featureRulesBroken existed.
+export const surfaceFacts = (surface, items, asOf, cfg = null) => ({
   kind: 'surface', id: surface.id, module: surface.module, contract: surface.contract, status: surface.status,
   env: surface.build?.env ?? null, probedOn: surface.build?.probedOn ?? null,
   probeAgeDays: surface.build?.probedOn ? ageDays(surface.build.probedOn, asOf) : null,
   buildRecorded: typeof surface.build?.build === 'string',
   backlog: items ? backlogSplit(items) : null,
+  baseRules: typeof cfg === 'string' ? cfgInvariants(cfg) : null,
 })

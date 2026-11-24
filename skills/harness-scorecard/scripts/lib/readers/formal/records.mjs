@@ -49,6 +49,8 @@ const TLC_CHECKS = [
   ['deadlock', (v) => v === null || typeof v === 'boolean', 'not true, false or null'],
   ['countsReason', textOrNull, 'not text or null'],
   ['rulesNotChecked', (v) => v === null || (Array.isArray(v) && v.every((x) => typeof x === 'string')), 'not a list of names'],
+  // Additive (formal-tlc-run/v1): the broken rules that are not base cfg INVARIANTs; absent in older records.
+  ['featureRulesBroken', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }] or null'],
 ]
 
 export const tlcRunFacts = (record) => checked(record, 'formal-tlc-run/v1', TLC_CHECKS, (r) => ({
@@ -57,6 +59,7 @@ export const tlcRunFacts = (record) => checked(record, 'formal-tlc-run/v1', TLC_
   statesGenerated: nullable(r.statesGenerated), distinctStates: nullable(r.distinctStates), depth: nullable(r.depth),
   rulesHeld: r.rulesHeld ?? null, rulesBroken: r.rulesBroken ? namedSteps(r.rulesBroken) : null, reach: r.reach ? namedSteps(r.reach) : null, deadlock: nullable(r.deadlock),
   countsReason: nullable(r.countsReason), rulesNotChecked: r.rulesNotChecked ?? null,
+  featureRulesBroken: r.featureRulesBroken ? namedSteps(r.featureRulesBroken) : null,
 }))
 
 const COVERAGE_CHECKS = [
@@ -100,13 +103,19 @@ export const pbtFacts = (record, run) => checked(record, 'formal-pbt-run/v1', PB
   replay: r.replay ? { attempts: r.replay.attempts, reproduced: r.replay.reproduced } : null, verdict: nullable(r.verdict),
 }))
 
-// A runs.jsonl line (formal-tlc-run-pointer/v1) → what the plan needs: purpose, end, exit and the broken rules.
+// A runs.jsonl line (formal-tlc-run-pointer/v1) → what the plan needs: which run (to merge with run.json rows),
+// purpose, end, exit, the broken rules and the feature rules among them (null in a line older than that field).
 const POINTER_CHECKS = [
+  ['run', textOrNull, 'not text or null'],
   ['purpose', (v) => PURPOSES.includes(v), 'not check, able-to-fail or base'],
   ['endedAt', instantOrNull, 'not an instant or null'],
   ['rulesBroken', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }]'],
+  ['featureRulesBroken', (v) => v === null || isNamedSteps(v), 'not [{ name, steps }] or null'],
 ]
 
+const namesOrNull = (list) => (list ? list.map((b) => b.name) : null)
+
 export const pointerFacts = (record) => checked(record, 'formal-tlc-run-pointer/v1', POINTER_CHECKS, (r) => ({
-  purpose: r.purpose, endedAt: nullable(r.endedAt), exit: nullable(r.exit), rulesBroken: r.rulesBroken ? r.rulesBroken.map((b) => b.name) : null,
+  run: nullable(r.run), module: typeof r.module === 'string' ? r.module : null, purpose: r.purpose, endedAt: nullable(r.endedAt), exit: nullable(r.exit),
+  rulesBroken: namesOrNull(r.rulesBroken), featureRulesBroken: namesOrNull(r.featureRulesBroken),
 }))

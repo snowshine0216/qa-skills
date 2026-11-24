@@ -30,5 +30,15 @@
   "countsReason": null,
   "reach": [],
   "deadlock": false,
-  "rulesNotChecked": []
+  "rulesNotChecked": [],
+  "featureRulesBroken": [
+    {
+      "name": "INV_RemoveFromReportGone",
+      "steps": 4
+    },
+    {
+      "name": "INV_XRemovesOnlyFromGrid",
+      "steps": 7
+    }
+  ]
 }

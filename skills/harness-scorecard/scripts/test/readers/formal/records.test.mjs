@@ -30,8 +30,16 @@ describe('tlcRunFacts (formal-tlc-run/v1)', () => {
       rulesHeld: ['INV_RemoveFromReportGone', 'INV_UndoRestores', 'INV_NoXWithoutPrivilege', 'INV_GridMatchesReport'],
       rulesBroken: [{ name: 'INV_XRemovesOnlyFromGrid', steps: 7 }],
       reach: [{ name: 'REACH_ReportModeX', steps: 5 }, { name: 'REACH_SettingChangedMidEdit', steps: 9 }], deadlock: false,
-      countsReason: null, rulesNotChecked: [],
+      countsReason: null, rulesNotChecked: [], featureRulesBroken: [{ name: 'INV_XRemovesOnlyFromGrid', steps: 7 }],
     })
+  })
+
+  it('featureRulesBroken: read as written; an older record without it gives null; a bad one is a problem', () => {
+    expect(tlcRunFacts(json(BASE)).facts.featureRulesBroken).toEqual([])
+    const { featureRulesBroken, ...older } = json(CHECK)
+    expect(featureRulesBroken).toBeDefined()
+    expect(tlcRunFacts(older).facts.featureRulesBroken).toBeNull()
+    expect(tlcRunFacts({ ...json(CHECK), featureRulesBroken: ['INV_X'] }).problems).toEqual(['featureRulesBroken: not [{ name, steps }] or null'])
   })
 
   it('an able-to-fail run and a base run (no plan folder)', () => {

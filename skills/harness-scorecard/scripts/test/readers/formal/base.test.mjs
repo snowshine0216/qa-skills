@@ -47,7 +47,13 @@ describe('surfaceFacts', () => {
           'probe-drift': { open: 1, closed: 0 }, 'unreachable-escape': { open: 0, closed: 0 },
         },
       },
+      baseRules: null,
     })
+  })
+
+  it('the base rules: the INVARIANT names of the base cfg, read with qa-test-plan cfgInvariants', () => {
+    const cfg = readFileSync(join(MODELS, 'report-editor', 'ReportWorkingInstance.cfg'), 'utf8')
+    expect(surfaceFacts(surface, items, '2026-11-30', cfg).baseRules).toEqual(['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME'])
   })
 
   it('a recorded build and an unreadable backlog (null counts, never 0)', () => {

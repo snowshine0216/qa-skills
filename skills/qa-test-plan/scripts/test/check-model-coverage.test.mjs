@@ -68,7 +68,7 @@ describe('check-model-coverage.mjs', () => {
     expect(report.problems).toHaveLength(3);
     expect(report.problems[0]).toMatch(/^arrow not covered: .*you click OK in the DE editor/);
     expect(report.problems.slice(1)).toEqual([
-      'formal/runs.jsonl has no check run: run run-feature.sh on model/ (behavior-model.md step 4)',
+      'formal/runs.jsonl has no check run of DerivedElementsOnBase: run run-feature.sh on model/ (behavior-model.md step 4)',
       'no able-to-fail run broke a feature rule: break a copy of the module and run run-feature.sh --purpose able-to-fail --feature-dir <feature-dir> on it (behavior-model.md step 5)',
     ]);
   }, 125000);

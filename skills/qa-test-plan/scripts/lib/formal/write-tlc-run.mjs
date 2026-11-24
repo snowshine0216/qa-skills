@@ -8,6 +8,8 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs';
+import { readRegistry, registryPath, surfaceDir } from '../registry/readRegistry.mjs';
+import { cfgInvariants } from './baseRules.mjs';
 import { parseReport } from './parseReport.mjs';
 import { parseTlcOut } from './parseTlcOut.mjs';
 import { featureDirOf, insideDir, purposeOf } from './runContext.mjs';
@@ -33,17 +35,39 @@ function mainRoot() {
   }
 }
 
+// The base folder and module: --base-dir and --base-module (run-feature.sh resolved them through the registry), else
+// the registry entry of --surface. Null when neither names a base.
+async function baseOf(values) {
+  if (values['base-dir'] && values['base-module']) return { dir: values['base-dir'], module: values['base-module'] };
+  try {
+    const path = registryPath();
+    const surface = (await readRegistry(path)).surfaces.find(s => s.id === values.surface);
+    return surface ? { dir: surfaceDir(path, surface), module: surface.module } : null;
+  } catch {
+    return null;
+  }
+}
+
+// The base cfg's INVARIANT names (baseRules.mjs), or null when the base cfg cannot be read.
+async function baseRulesOf(values) {
+  const base = await baseOf(values);
+  const cfg = base ? await readOptional(join(base.dir, `${base.module}.cfg`)) : null;
+  return cfg === null ? null : cfgInvariants(cfg);
+}
+
 async function buildRecord(values, root) {
   const out = real(values.out);
   const module = basename(values.spec, '.tla');
   const featureDir = featureDirOf({ spec: real(values.spec), flag: values['feature-dir'] && real(values['feature-dir']) });
-  const [tlcText, reportText] = await Promise.all([readOptional(join(out, 'out/tlc.out')), readOptional(join(out, 'out/report.md'))]);
+  const [tlcText, reportText, baseRules] = await Promise.all([
+    readOptional(join(out, 'out/tlc.out')), readOptional(join(out, 'out/report.md')), baseRulesOf(values),
+  ]);
   const record = buildTlcRun({
     surface: values.surface, module, cfg: basename(values.cfg), featureDir: recordPath(featureDir, root),
     purpose: purposeOf({ module, baseModule: values['base-module'], flag: values.purpose }),
     startedAtMs: clock(values['started-at']), endedAtMs: clock(values['ended-at']),
     exit: /^-?\d+$/.test(values.exit ?? '') ? Number(values.exit) : null,
-    tlcOut: parseTlcOut(tlcText), report: parseReport(reportText),
+    tlcOut: parseTlcOut(tlcText), report: parseReport(reportText), baseRules,
   });
   return { out, featureDir, record };
 }

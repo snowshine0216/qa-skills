@@ -3,7 +3,7 @@
 // runs' run-cost rows; nothing is computed in the browser. Unknown stays null ("not recorded").
 // Surfaces are the base's current state, so the span does not narrow them.
 import { rowPredicate } from '../metrics/filters.mjs'
-import { ableToFailOf, passesReplayGate } from '../metrics/formal.mjs'
+import { ableToFailOf, baseRulesBySurface, passesReplayGate } from '../metrics/formal.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
 import { planCostOf, planRunCosts } from './formalCosts.mjs'
 
@@ -20,15 +20,16 @@ const funnelOf = (check, coverage, results) => ({
   went: Object.fromEntries(PLACES.map((p) => [p, results.filter((r) => (r.facts.placements ?? []).includes(p)).length])),
 })
 
-const planCard = (rows) => (planRow) => {
+const planCard = (rows, bases) => (planRow) => {
   const { folder } = planRow.facts
   const runs = byFolder(formalOf(rows, 'tlc-run'), folder)
   const coverage = newest(byFolder(formalOf(rows, 'coverage'), folder), 'at')
   const check = newest(runs.filter((r) => r.facts.purpose === 'check'), 'startedAt')
+  const ableToFail = ableToFailOf({ folder, tlcRows: runs, indexedRuns: planRow.facts.indexedRuns ?? [], bases })
   return {
     folder, key: planRow.facts.key,
     funnel: funnelOf(check, coverage, byFolder(formalOf(rows, 'result'), folder)),
-    tlc: { runs: runs.length, machineMs: runs.length ? sumOrNull(runs.map((r) => r.facts.wallMs)) : null, coverageMs: coverage?.facts.wallMs ?? null, ableToFail: ableToFailOf(folder, runs, planRow.facts.indexedRuns ?? []) },
+    tlc: { runs: runs.length, machineMs: runs.length ? sumOrNull(runs.map((r) => r.facts.wallMs)) : null, coverageMs: coverage?.facts.wallMs ?? null, ableToFail },
   }
 }
 
@@ -63,7 +64,7 @@ export const formalTab = (rows, { filter = {} } = {}) => {
   const planRuns = planRunCosts(inSpan.filter((r) => r.lane === 'run-cost' && r.facts?.skill === 'qa-test-plan'), (f) => minutes.get(f) ?? null)
   const sessions = inSpan.filter((r) => r.lane === 'session-usage')
   return {
-    plans: plans.filter((p) => p.facts.hasModel).map(planCard(inSpan)),
+    plans: plans.filter((p) => p.facts.hasModel).map(planCard(inSpan, baseRulesBySurface(formalOf(rows, 'surface')))),
     runs: formalOf(inSpan, 'pbt-run').sort((a, b) => String(a.facts.startedAt ?? '').localeCompare(String(b.facts.startedAt ?? ''))).map(pbtRun),
     planRuns,
     sideBySide: sideBySide(plans, planCostOf(planRuns, sessions)),

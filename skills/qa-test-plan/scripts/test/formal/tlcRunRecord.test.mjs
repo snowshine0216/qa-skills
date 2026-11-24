@@ -27,6 +27,7 @@ describe('buildTlcRun', () => {
       reach: [{ name: 'REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE', steps: 5 }, { name: 'REACH_DE_AFTER_EXECUTED_TEMPLATE_EDIT', steps: 5 }],
       deadlock: false,
       rulesNotChecked: [],
+      featureRulesBroken: null,
     });
     expect(Object.isFrozen(record)).toBe(true);
     expect(validateTlcRun(record)).toEqual([]);
@@ -76,6 +77,37 @@ describe('buildTlcRun', () => {
   });
 });
 
+describe('featureRulesBroken: the broken rules that are not base cfg INVARIANTs', () => {
+  const baseRules = ['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME'];
+
+  it('drops the base rules from the broken rules of c1, keeping steps', () => {
+    const record = buildTlcRun({ ...base, ...parsed('c1'), baseRules });
+    expect(record.featureRulesBroken.map(r => r.name)).toEqual(['INV_F9', 'INV_F2', 'INV_F4']);
+    expect(record.featureRulesBroken.every(r => record.rulesBroken.some(b => b.name === r.name && b.steps === r.steps))).toBe(true);
+    expect(validateTlcRun(record)).toEqual([]);
+  });
+
+  it('is the feature rule of the able-to-fail copy, and empty when only base rules broke (B3 check)', () => {
+    expect(buildTlcRun({ ...base, ...parsed('able-to-fail'), purpose: 'able-to-fail', baseRules }).featureRulesBroken)
+      .toEqual([{ name: 'INV_DE_MODAL_IN_AUTHORING', steps: 1 }]);
+    expect(buildTlcRun({ ...base, ...parsed('b3'), baseRules }).featureRulesBroken).toEqual([]);
+  });
+
+  it('is null, never a guess, when the base rules are unknown or the report is missing', () => {
+    expect(buildTlcRun({ ...base, ...parsed('c1') }).featureRulesBroken).toBeNull();
+    expect(buildTlcRun({ ...base, ...parsed('c1'), baseRules: null }).featureRulesBroken).toBeNull();
+    expect(buildTlcRun({ ...base, tlcOut: parseTlcOut(null), report: parseReport(null), baseRules }).featureRulesBroken).toBeNull();
+  });
+
+  it('is required in a new record and must list rules with steps', () => {
+    const good = buildTlcRun({ ...base, ...parsed('c1'), baseRules });
+    const { featureRulesBroken, ...older } = good;
+    expect(featureRulesBroken).toBeDefined();
+    expect(validateTlcRun(older)).toEqual(['featureRulesBroken must list rules with steps, or be null']);
+    expect(validateTlcRun({ ...good, featureRulesBroken: ['INV_F9'] })).toEqual(['featureRulesBroken must list rules with steps, or be null']);
+  });
+});
+
 describe('validateTlcRun', () => {
   const good = buildTlcRun({ ...base, ...parsed('b3') });
   it('rejects a bad purpose, a missing schema and a zero standing in for an unknown', () => {
@@ -99,9 +131,19 @@ describe('tlcRunPointer', () => {
       run: 'output/qa-test-plan/models/DerivedElementsOnBase/20261124T154048Z-DerivedElementsOnBase/run.json',
       purpose: 'check', module: 'DerivedElementsOnBase', cfg: 'DerivedElementsOnBase.cfg',
       endedAt: '2026-11-24T15:40:58.400Z', exit: 1,
-      rulesBroken: record.rulesBroken, reach: record.reach, deadlock: false,
+      rulesBroken: record.rulesBroken, featureRulesBroken: null, reach: record.reach, deadlock: false,
     });
     expect(validateTlcRunPointer(pointer)).toEqual([]);
     expect(validateTlcRunPointer({ ...pointer, run: '/Users/x/run.json' })).toEqual(['run must be relative or null']);
+  });
+
+  it('carries featureRulesBroken; an older line without it still validates, a bad one does not', () => {
+    const record = buildTlcRun({ ...base, ...parsed('able-to-fail'), purpose: 'able-to-fail', baseRules: ['INV_NOLOSS', 'INV_ASK'] });
+    const pointer = tlcRunPointer(record, null);
+    expect(pointer.featureRulesBroken).toEqual([{ name: 'INV_DE_MODAL_IN_AUTHORING', steps: 1 }]);
+    const { featureRulesBroken, ...older } = pointer;
+    expect(featureRulesBroken).toBeDefined();
+    expect(validateTlcRunPointer(older)).toEqual([]);
+    expect(validateTlcRunPointer({ ...pointer, featureRulesBroken: 'INV_X' })).toEqual(['featureRulesBroken must list rules with steps, or be null']);
   });
 });

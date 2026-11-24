@@ -49,30 +49,74 @@ describe('formal.tla.*', () => {
     expect(r).toMatchObject({ state: 'ok', k: 2, n: 3 })
   })
 
-  it('able-to-fail: a plan counts when its able-to-fail run broke a rule its latest check run holds', () => {
+  // One definition of "able to fail", shared with qa-test-plan's coverage gate (lib/formal/resultsTable.mjs): an
+  // able-to-fail run broke a feature rule, i.e. its featureRulesBroken (written by write-tlc-run.mjs) is not empty.
+  const BASE = ['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME']
+  const surface = (baseRules = BASE) => formal('surface', 'report-editor', { id: 'report-editor', baseRules })
+  const tlcF = (key, folder, purpose, broken, feature, extra = {}) =>
+    formal('tlc-run', key, { folder, purpose, surface: 'report-editor', startedAt: '2026-11-24T10:00:00.000Z', rulesBroken: broken.map((name) => ({ name, steps: 3 })), featureRulesBroken: feature ? feature.map((name) => ({ name, steps: 3 })) : null, wallMs: 1000, ...extra })
+  const units = (rows) => run({ includeUnits: true })('formal.tla.able-to-fail', rows)
+  const outcome = (r) => r.units.map((u) => [u.row.facts.folder, u.hit, u.reason.code])
+
+  it('able-to-fail: a plan counts when an able-to-fail run broke a feature rule (featureRulesBroken)', () => {
     const rows = [
       plan('A', true), plan('B', true), plan('C', true), plan('D', false),
-      tlc('A/1', 'A', 'check', ['INV_X']), tlc('A/2', 'A', 'able-to-fail', ['INV_X', 'INV_Gone']),
-      tlc('B/1', 'B', 'check', ['INV_X']), tlc('B/2', 'B', 'able-to-fail', ['INV_X']),
+      tlcF('A/1', 'A', 'check', ['INV_X'], ['INV_X']), tlcF('A/2', 'A', 'able-to-fail', ['INV_X', 'INV_Gone'], ['INV_X', 'INV_Gone']),
+      tlcF('B/1', 'B', 'check', ['INV_NOLOSS'], []), tlcF('B/2', 'B', 'able-to-fail', ['INV_NOLOSS'], []),
     ]
-    const r = run({ includeUnits: true })('formal.tla.able-to-fail', rows)
+    const r = units(rows)
     expect(r).toMatchObject({ state: 'ok', k: 1, n: 3 })
-    expect(r.units.map((u) => [u.row.facts.folder, u.hit, u.reason.code])).toEqual([
-      ['A', true, 'broke-feature-rule'], ['B', false, 'broke-only-check-rules'], ['C', false, 'no-able-to-fail-run'],
-    ])
+    expect(outcome(r)).toEqual([['A', true, 'broke-feature-rule'], ['B', false, 'broke-only-base-rules'], ['C', false, 'no-able-to-fail-run']])
+    expect(r.units[0].reason.text).toBe('the able-to-fail run broke INV_X, INV_Gone')
   })
 
-  it('able-to-fail falls back to the plan runs.jsonl pointers when no run.json of the plan was read', () => {
+  it('(A) the copy broke only base rules: not able to fail, recorded or from an older record', () => {
+    const recorded = [plan('A', true), tlcF('A/1', 'A', 'check', ['INV_NOLOSS'], []), tlcF('A/2', 'A', 'able-to-fail', ['INV_NOLOSS', 'INV_ASK'], [])]
+    const older = [plan('A', true), surface(), tlcF('A/1', 'A', 'check', ['INV_NOLOSS']), tlcF('A/2', 'A', 'able-to-fail', ['INV_NOLOSS', 'INV_ASK'])]
+    expect(outcome(units(recorded))).toEqual([['A', false, 'broke-only-base-rules']])
+    expect(outcome(units(older))).toEqual([['A', false, 'broke-only-base-rules']])
+  })
+
+  it('(B) the check run and the copy both break the feature rule INV_F2: able to fail', () => {
+    const recorded = [plan('A', true), tlcF('A/1', 'A', 'check', ['INV_F2'], ['INV_F2']), tlcF('A/2', 'A', 'able-to-fail', ['INV_F2'], ['INV_F2'])]
+    const older = [plan('A', true), surface(), tlcF('A/1', 'A', 'check', ['INV_F2']), tlcF('A/2', 'A', 'able-to-fail', ['INV_F2'])]
+    expect(outcome(units(recorded))).toEqual([['A', true, 'broke-feature-rule']])
+    expect(outcome(units(older))).toEqual([['A', true, 'broke-feature-rule']])
+  })
+
+  it('an older record with no base rules to read is pending, never a guess', () => {
+    const r = units([plan('A', true), tlcF('A/2', 'A', 'able-to-fail', ['INV_Gone'])])
+    expect(outcome(r)).toEqual([['A', null, 'base-rules-unknown']])
+    expect(r).toMatchObject({ pending: 1 })
+  })
+
+  it('able-to-fail reads the plan runs.jsonl pointers when no run.json of the plan was read', () => {
     const indexed = (runs) => formal('plan', 'E', { folder: 'E', key: 'E-1', hasModel: true, indexedRuns: runs })
-    const runs = [{ purpose: 'check', endedAt: '2026-11-24T08:08:11.030Z', exit: 1, rulesBroken: ['INV_NOLOSS', 'INV_ASK'] },
-      { purpose: 'able-to-fail', endedAt: '2026-11-24T08:08:16.962Z', exit: 1, rulesBroken: ['INV_DE_MODAL_IN_AUTHORING', 'INV_NOLOSS', 'INV_ASK'] }]
-    const r = run({ includeUnits: true })('formal.tla.able-to-fail', [indexed(runs)])
+    const runs = [{ run: null, module: 'F', purpose: 'check', endedAt: '2026-11-24T08:08:11.030Z', exit: 1, rulesBroken: ['INV_NOLOSS', 'INV_ASK'], featureRulesBroken: null },
+      { run: null, module: 'F', purpose: 'able-to-fail', endedAt: '2026-11-24T08:08:16.962Z', exit: 1, rulesBroken: ['INV_DE_MODAL_IN_AUTHORING', 'INV_NOLOSS', 'INV_ASK'], featureRulesBroken: null }]
+    const r = units([indexed(runs), surface()])
     expect(r).toMatchObject({ k: 1, n: 1 })
     expect(r.units[0].reason.text).toBe('the able-to-fail run broke INV_DE_MODAL_IN_AUTHORING')
   })
 
-  it('able-to-fail with no check run: any broken rule counts', () => {
-    expect(compute('formal.tla.able-to-fail', [plan('A', true), tlc('A/2', 'A', 'able-to-fail', ['INV_Gone'])])).toMatchObject({ k: 1, n: 1 })
+  it('merges run.json rows with runs.jsonl pointers: an able-to-fail run in a custom out dir still counts', () => {
+    const checkPath = 'output/qa-test-plan/models/F/20261124T100000Z-F/run.json'
+    const indexed = formal('plan', 'A', { folder: 'A', key: 'A-1', hasModel: true, indexedRuns: [
+      { run: checkPath, module: 'F', purpose: 'check', endedAt: '2026-11-24T10:01:00.000Z', exit: 1, rulesBroken: ['INV_F2'], featureRulesBroken: ['INV_F2'] },
+      { run: null, module: 'F', purpose: 'able-to-fail', endedAt: '2026-11-24T10:05:00.000Z', exit: 1, rulesBroken: ['INV_F7'], featureRulesBroken: ['INV_F7'] },
+    ] })
+    const r = units([indexed, tlcF('F/1', 'A', 'check', ['INV_F2'], ['INV_F2'], { run: checkPath })])
+    expect(outcome(r)).toEqual([['A', true, 'broke-feature-rule']])
+    expect(r.units[0].reason.text).toBe('the able-to-fail run broke INV_F7')
+  })
+
+  it('run.json wins over its own runs.jsonl pointer', () => {
+    const path = 'output/qa-test-plan/models/F/20261124T100500Z-F/run.json'
+    const indexed = formal('plan', 'A', { folder: 'A', key: 'A-1', hasModel: true, indexedRuns: [
+      { run: path, module: 'F', purpose: 'able-to-fail', endedAt: '2026-11-24T10:05:00.000Z', exit: 1, rulesBroken: ['INV_F7'], featureRulesBroken: ['INV_F7'] },
+    ] })
+    const r = units([indexed, tlcF('F/2', 'A', 'able-to-fail', ['INV_NOLOSS'], [], { run: path })])
+    expect(outcome(r)).toEqual([['A', false, 'broke-only-base-rules']])
   })
 })
 

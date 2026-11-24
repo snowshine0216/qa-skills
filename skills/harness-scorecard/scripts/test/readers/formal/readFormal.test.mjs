@@ -46,11 +46,18 @@ describe('readFormal on the pilot fixtures', () => {
       ['formal:plan:BCIN-6386', { kind: 'plan', folder: 'BCIN-6386', key: 'BCIN-6386', hasModel: false, cases: 30, questions: 3, alignmentRows: 3, gateWallMs: null, ownerMinutes: null, gates: 0, runsIndexed: 0, indexedRuns: [] }],
       ['formal:plan:BCIN-6386-formal', { kind: 'plan', folder: 'BCIN-6386-formal', key: 'BCIN-6386', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, gateWallMs: 70 * 60_000, ownerMinutes: 25, gates: 1, runsIndexed: 3,
         indexedRuns: [
-          { purpose: 'check', endedAt: '2026-11-24T10:32:21.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'] },
-          { purpose: 'able-to-fail', endedAt: '2026-11-24T10:40:52.000Z', exit: 12, rulesBroken: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'] },
-          { purpose: 'check', endedAt: '2026-11-24T10:54:47.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'] },
+          { run: 'output/qa-test-plan/models/BCIN6386Formal/20261124T103100Z-BCIN6386Formal/run.json', module: 'BCIN6386Formal', purpose: 'check', endedAt: '2026-11-24T10:32:21.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'], featureRulesBroken: ['INV_XRemovesOnlyFromGrid'] },
+          { run: 'output/qa-test-plan/models/BCIN6386Formal/20261124T104000Z-BCIN6386FormalAtf/run.json', module: 'BCIN6386Formal', purpose: 'able-to-fail', endedAt: '2026-11-24T10:40:52.000Z', exit: 12, rulesBroken: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'], featureRulesBroken: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'] },
+          { run: 'output/qa-test-plan/models/BCIN6386Formal/20261124T105300Z-BCIN6386Formal/run.json', module: 'BCIN6386Formal', purpose: 'check', endedAt: '2026-11-24T10:54:47.000Z', exit: 12, rulesBroken: ['INV_XRemovesOnlyFromGrid'], featureRulesBroken: ['INV_XRemovesOnlyFromGrid'] },
         ] }],
     ])
+  })
+
+  it('a TLC run row names its run.json relative to the main checkout (to merge with runs.jsonl); the surface carries its base rules', () => {
+    const out = read()
+    const run = out.rows.find((r) => r.id === 'formal:tlc-run:BCIN6386Formal/20261124T104000Z-BCIN6386FormalAtf')
+    expect(run.facts.run).toBe('output/qa-test-plan/models/BCIN6386Formal/20261124T104000Z-BCIN6386FormalAtf/run.json')
+    expect(out.rows.find((r) => r.facts.kind === 'surface').facts.baseRules).toEqual(['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME'])
   })
 
   it('a bad run.json, summary.json or coverage.json is quarantined with a reason; the rest is still read', () => {

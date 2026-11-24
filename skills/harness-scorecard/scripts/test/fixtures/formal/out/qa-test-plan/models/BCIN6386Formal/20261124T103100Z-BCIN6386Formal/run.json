@@ -36,5 +36,11 @@
     }
   ],
   "deadlock": false,
-  "rulesNotChecked": []
+  "rulesNotChecked": [],
+  "featureRulesBroken": [
+    {
+      "name": "INV_XRemovesOnlyFromGrid",
+      "steps": 7
+    }
+  ]
 }

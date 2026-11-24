@@ -43,7 +43,8 @@ describe('formalTab', () => {
   })
 
   it('beside each funnel: TLC machine time over its runs and the able-to-fail outcome', () => {
-    expect(tab.plans[0].tlc).toEqual({ runs: 3, machineMs: 81000 + 52000 + 107000, coverageMs: 18400, ableToFail: { hit: true, code: 'broke-feature-rule', rules: ['INV_RemoveFromReportGone'] } })
+    // featureRulesBroken: both rules the copy broke are feature rules (neither is a base cfg INVARIANT).
+    expect(tab.plans[0].tlc).toEqual({ runs: 3, machineMs: 81000 + 52000 + 107000, coverageMs: 18400, ableToFail: { hit: true, code: 'broke-feature-rule', rules: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'] } })
   })
 
   it('PBT runs oldest first, the D6 history marked as surface runs', () => {

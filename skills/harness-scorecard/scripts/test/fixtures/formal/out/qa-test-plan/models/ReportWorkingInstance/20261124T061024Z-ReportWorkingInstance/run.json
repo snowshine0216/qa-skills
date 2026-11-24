@@ -34,5 +34,6 @@
     }
   ],
   "deadlock": false,
-  "rulesNotChecked": []
+  "rulesNotChecked": [],
+  "featureRulesBroken": []
 }

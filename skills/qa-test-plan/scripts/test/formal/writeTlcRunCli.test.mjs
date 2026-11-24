@@ -59,6 +59,45 @@ describe('write-tlc-run.mjs', () => {
       rulesBroken: [{ name: 'INV_F1', steps: 2 }], rulesHeld: ['TypeOK'], deadlock: false, wallMs: 1500 });
   });
 
+  const breakReport = out => writeFileSync(join(out, 'out/report.md'), [
+    '# Feature', '', '## INV_F1 breaks', 'The shortest path has 2 steps:', '', '## INV_NOLOSS breaks', 'The shortest path has 3 steps:', '',
+    '## Rules that hold', 'TypeOK, NoDeadlock',
+  ].join('\n'));
+
+  it('records featureRulesBroken (broken minus the base cfg INVARIANTs) in run.json and runs.jsonl, base from the registry', () => {
+    const { feature, out } = layout();
+    breakReport(out);
+    const result = run(args({ out, spec: join(feature, 'model/Feature.tla') }), { QA_MODELS_REGISTRY: '' });
+    expect(result.status, result.stderr).toBe(0);
+    const record = JSON.parse(readFileSync(join(out, 'run.json'), 'utf8'));
+    const pointer = JSON.parse(readFileSync(join(feature, 'formal/runs.jsonl'), 'utf8'));
+    expect(record.rulesBroken.map(r => r.name)).toEqual(['INV_F1', 'INV_NOLOSS']);
+    expect(record.featureRulesBroken).toEqual([{ name: 'INV_F1', steps: 2 }]);
+    expect(pointer.featureRulesBroken).toEqual([{ name: 'INV_F1', steps: 2 }]);
+  });
+
+  it('reads the base cfg from --base-dir and --base-module when given', () => {
+    const { feature, out } = layout();
+    breakReport(out);
+    const baseDir = join(main, 'base');
+    mkdirSync(baseDir);
+    writeFileSync(join(baseDir, 'Base.cfg'), 'SPECIFICATION Spec\nINVARIANT INV_F1\n');
+    const flags = args({ out, spec: join(feature, 'model/Feature.tla') }).map(a => (a === 'ReportWorkingInstance' ? 'Base' : a));
+    const result = run([...flags, '--base-dir', baseDir]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(join(out, 'run.json'), 'utf8')).featureRulesBroken).toEqual([{ name: 'INV_NOLOSS', steps: 3 }]);
+  });
+
+  it('records featureRulesBroken null, never a guess, when the base cfg cannot be found', () => {
+    const { feature, out } = layout();
+    breakReport(out);
+    const flags = args({ out, spec: join(feature, 'model/Feature.tla') }).map(a => (a === 'report-editor' ? 'no-such-surface' : a))
+      .filter((a, i, all) => a !== '--base-module' && all[i - 1] !== '--base-module');
+    const result = run(flags, { QA_MODELS_REGISTRY: '' });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(readFileSync(join(out, 'run.json'), 'utf8')).featureRulesBroken).toBeNull();
+  });
+
   it('writes no pointer for a feature folder inside the base folder', () => {
     const { feature, out } = layout();
     const result = run([...args({ out, spec: join(feature, 'model/Feature.tla') }), '--base-dir', feature]);

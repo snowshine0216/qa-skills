@@ -19,12 +19,18 @@ Acceptance:
    - `surface`, `module`, `cfg`, `purpose` (`check` | `able-to-fail` | `base`), `featureDir` (or null);
    - `startedAt`, `endedAt`, `wallMs`, `exit`;
    - `statesGenerated`, `distinctStates`, `depth`;
-   - `rulesHeld[]`, `rulesBroken[{ name, steps }]`, `reach[{ name, steps }]`, `deadlock`.
+   - `rulesHeld[]`, `rulesBroken[{ name, steps }]`, `reach[{ name, steps }]`, `deadlock`;
+   - `featureRulesBroken[{ name, steps }]` (additive, 2026-11-24 review): the broken rules that are not `INVARIANT`s
+     of the surface's base cfg (resolved through the registry), or null when the base cfg cannot be read. It is the one
+     definition of "able to fail": the coverage gate and the scorecard both read it. Records written before the field
+     fall back to the broken rules minus the base cfg INVARIANTs.
 
    The counts come from `tlc.out` and `report.md` through a pure parser tested on real outputs (base, B3, c1).
    `featureDir` is inferred when the module sits in `<feature-dir>/model/`; `--feature-dir` and `--purpose` set it
    for the able-to-fail copy.
-2. **Run index.** When `featureDir` is known, the run also appends a pointer to `<feature-dir>/formal/runs.jsonl`.
+2. **Run index.** When `featureDir` is known, the run also appends a pointer to `<feature-dir>/formal/runs.jsonl`
+   (`formal-tlc-run-pointer/v1`: `run`, `purpose`, `module`, `cfg`, `endedAt`, `exit`, `rulesBroken`,
+   `featureRulesBroken`, `reach`, `deadlock`; `featureRulesBroken` is additive and absent in older lines).
 3. **Coverage record.** `check-model-coverage.mjs` writes `<feature-dir>/formal/coverage.json`
    (`formal-coverage/v1`): `at`, `wallMs`, `graphStates`, `arrows`, `covered`, `notTested`, `unmapped`,
    `casesUsed[]`, `exit`.

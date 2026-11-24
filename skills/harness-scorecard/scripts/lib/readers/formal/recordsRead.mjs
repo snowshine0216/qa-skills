@@ -32,9 +32,10 @@ export const readTlcRuns = (modelsRoot, readAt) => {
     const ref = `qa-test-plan/models/${rel}`
     return { ref, key: runKey(rel), ...readRecord(join(modelsRoot, rel), ref, null, tlcRunFacts) }
   })
+  // run: the record's path relative to the main checkout, as a runs.jsonl pointer names it (the merge key).
   return collect(reads, (r) => formalRow({
     kind: 'tlc-run', key: r.key, date: dayOf([r.facts.startedAt, r.facts.endedAt], readAt), project: projectOf(r.facts.folder),
-    facts: r.facts, ref: r.ref, hash: r.hash, readAt,
+    facts: { ...r.facts, run: `output/${r.ref}` }, ref: r.ref, hash: r.hash, readAt,
   }))
 }
 

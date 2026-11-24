@@ -48,6 +48,16 @@ describe('parseReport', () => {
     expect(parseReport(text).breaks).toEqual([{ name: 'LIVE_P', steps: 1 }, { name: 'INV_X', steps: null }]);
   });
 
+  it('reads a rule list that wraps over several lines, and stops at the first line that is not names', () => {
+    const text = [
+      '# M', '', '## Rules that hold', 'TypeOK, INV_LIVE,', 'INV_CONSUME,', '  INV_F1, NoDeadlock', '',
+      '## Rules not checked', 'INV_F2, INV_F3,', 'INV_F4', 'After the first break, each TLC run stops at 100,000 distinct states.',
+    ].join('\n');
+    expect(parseReport(text)).toEqual({
+      breaks: [], held: ['TypeOK', 'INV_LIVE', 'INV_CONSUME', 'INV_F1', 'NoDeadlock'], notChecked: ['INV_F2', 'INV_F3', 'INV_F4'],
+    });
+  });
+
   it('gives null when report.md is missing', () => {
     expect(parseReport(null)).toEqual({ breaks: null, held: null, notChecked: null });
   });

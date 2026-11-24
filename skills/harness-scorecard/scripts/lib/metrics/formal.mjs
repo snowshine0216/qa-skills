@@ -5,6 +5,7 @@ import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
 import { reasonFrom } from './unitReasons.mjs'
 import { modelShareMetric } from './formalShare.mjs'
+import { ableToFailOf, baseRulesBySurface } from './formalAble.mjs'
 
 const formalOf = (rows, kind) => byLane(rows, 'formal').filter((r) => r.facts?.kind === kind)
 const metric = (id, toUnits) => (rows, ctx) => buildResult(catalogEntry(id), toUnits(rows, ctx), ctx)
@@ -28,36 +29,22 @@ const PLACED_REASONS = Object.freeze({
 })
 const resultUnits = (rows) => formalOf(rows, 'result').map((r) => unit(r, r.facts.placed === true, undefined, reasonFrom(PLACED_REASONS, r.facts.placed ? 'placed' : 'none', r.facts)))
 
-// Able to fail: the able-to-fail copy broke a rule the plan's latest check run does not break.
+// Able to fail: an able-to-fail run broke a feature rule (formalAble.mjs, the gate's own definition).
+export { ableToFailOf, baseRulesBySurface } from './formalAble.mjs'
 const ABLE_REASONS = Object.freeze({
   'broke-feature-rule': (names) => `the able-to-fail run broke ${names.join(', ')}`,
-  'broke-only-check-rules': () => 'the able-to-fail run broke only rules the check run also breaks',
+  'broke-only-base-rules': () => 'the able-to-fail run broke only base rules (base cfg INVARIANTs)',
   'broke-nothing': () => 'the able-to-fail run broke no rule',
+  'base-rules-unknown': () => 'the able-to-fail record predates featureRulesBroken and the base cfg was not read',
   'no-able-to-fail-run': () => 'no able-to-fail run recorded for this plan',
 })
-const brokenNames = (run) => (run?.facts.rulesBroken ?? []).map((b) => b.name)
-const latest = (runs) => [...runs].sort((a, b) => String(b.facts.startedAt ?? '').localeCompare(String(a.facts.startedAt ?? '')))[0] ?? null
 
-// A runs.jsonl pointer read as a run: the plan's own index stands in when no run.json of it was read.
-const pointerRun = (p) => ({ facts: { purpose: p.purpose, startedAt: p.endedAt, rulesBroken: (p.rulesBroken ?? []).map((name) => ({ name })) } })
-
-// folder: a plan folder; tlcRows: formal tlc-run rows; indexedRuns: the plan's runs.jsonl pointers →
-// { hit, code, rules } (the feature rules it broke).
-export const ableToFailOf = (folder, tlcRows, indexedRuns = []) => {
-  const read = tlcRows.filter((r) => r.facts.folder === folder)
-  const mine = read.length ? read : indexedRuns.map(pointerRun)
-  const atf = mine.filter((r) => r.facts.purpose === 'able-to-fail')
-  const held = new Set(brokenNames(latest(mine.filter((r) => r.facts.purpose === 'check'))))
-  const rules = [...new Set(atf.flatMap(brokenNames))].filter((name) => !held.has(name))
-  const code = !atf.length ? 'no-able-to-fail-run' : rules.length ? 'broke-feature-rule' : atf.some((r) => brokenNames(r).length) ? 'broke-only-check-rules' : 'broke-nothing'
-  return { hit: code === 'broke-feature-rule', code, rules }
-}
-
-const ableUnit = (runs) => (planRow) => {
-  const { hit, code, rules } = ableToFailOf(planRow.facts.folder, runs, planRow.facts.indexedRuns ?? [])
+const ableUnit = (tlcRows, bases) => (planRow) => {
+  const { hit, code, rules } = ableToFailOf({ folder: planRow.facts.folder, tlcRows, indexedRuns: planRow.facts.indexedRuns ?? [], bases })
   return unit(planRow, hit, undefined, reasonFrom(ABLE_REASONS, code, rules))
 }
-const ableUnits = (rows) => formalOf(rows, 'plan').filter((r) => r.facts.hasModel).map(ableUnit(formalOf(rows, 'tlc-run')))
+const ableUnits = (rows) => formalOf(rows, 'plan').filter((r) => r.facts.hasModel)
+  .map(ableUnit(formalOf(rows, 'tlc-run'), baseRulesBySurface(formalOf(rows, 'surface'))))
 
 // Replay gate (D6): a user-visible lead passes when at least 2 of 3 replays reproduce it.
 const REPLAY_REASONS = Object.freeze({

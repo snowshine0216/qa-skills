@@ -31,18 +31,32 @@ function rulesOf(report) {
   };
 }
 
-// tlcOut: parseTlcOut's result; report: parseReport's result; clocks in epoch ms (null when unknown).
-export function buildTlcRun({ surface, module, cfg, purpose, featureDir, startedAtMs, endedAtMs, exit, tlcOut, report }) {
+// The one definition of a feature rule: a broken rule that is not one of the surface's base cfg INVARIANTs
+// (baseRules.mjs). Null when either side is unknown, never a guess. The coverage gate (resultsTable.mjs) and the
+// scorecard (harness-scorecard metrics/formal.mjs) both read it from the record.
+export function featureRulesOf(rulesBroken, baseRules) {
+  if (!Array.isArray(rulesBroken) || !Array.isArray(baseRules)) return null;
+  const base = new Set(baseRules);
+  return rulesBroken.filter(rule => !base.has(rule.name));
+}
+
+// tlcOut: parseTlcOut's result; report: parseReport's result; clocks in epoch ms (null when unknown);
+// baseRules: the base cfg's INVARIANT names, or null when the base cfg could not be read.
+export function buildTlcRun({ surface, module, cfg, purpose, featureDir, startedAtMs, endedAtMs, exit, tlcOut, report, baseRules = null }) {
   const known = Number.isFinite(startedAtMs) && Number.isFinite(endedAtMs);
+  const rules = rulesOf(report);
   return Object.freeze({
     schema: TLC_RUN,
     surface, module, cfg, purpose, featureDir: featureDir ?? null,
     startedAt: iso(startedAtMs), endedAt: iso(endedAtMs), wallMs: known ? endedAtMs - startedAtMs : null, exit,
     statesGenerated: tlcOut.statesGenerated, distinctStates: tlcOut.distinctStates, depth: tlcOut.depth,
     countsReason: tlcOut.reason,
-    ...rulesOf(report),
+    ...rules,
+    featureRulesBroken: featureRulesOf(rules.rulesBroken, baseRules),
   });
 }
+
+const FEATURE_RULES = 'featureRulesBroken must list rules with steps, or be null';
 
 const text = value => typeof value === 'string' && value.trim() !== '';
 
@@ -62,13 +76,16 @@ export function validateTlcRun(record) {
     [ruleSteps(record.rulesBroken), 'rulesBroken has a bad entry'],
     [ruleSteps(record.reach), 'reach has a bad entry'],
     [[true, false, null].includes(record.deadlock), 'deadlock must be true, false or null'],
+    [record.featureRulesBroken !== undefined && ruleSteps(record.featureRulesBroken), FEATURE_RULES],
   ]);
 }
 
 // The runs.jsonl line: where the run is (relative to the main checkout, or null) and what the coverage check needs.
 export function tlcRunPointer(record, run) {
-  const { purpose, module, cfg, endedAt, exit, rulesBroken, reach, deadlock } = record;
-  return Object.freeze({ schema: TLC_RUN_POINTER, run: run ?? null, purpose, module, cfg, endedAt, exit, rulesBroken, reach, deadlock });
+  const { purpose, module, cfg, endedAt, exit, rulesBroken, featureRulesBroken, reach, deadlock } = record;
+  return Object.freeze({
+    schema: TLC_RUN_POINTER, run: run ?? null, purpose, module, cfg, endedAt, exit, rulesBroken, featureRulesBroken, reach, deadlock,
+  });
 }
 
 export function validateTlcRunPointer(pointer) {
@@ -79,5 +96,7 @@ export function validateTlcRunPointer(pointer) {
     [isoOrNull(pointer.endedAt) && isExit(pointer.exit), 'endedAt and exit must be an ISO time and an integer, or null'],
     [ruleSteps(pointer.rulesBroken) && ruleSteps(pointer.reach), 'rulesBroken and reach must list rules with steps'],
     [[true, false, null].includes(pointer.deadlock), 'deadlock must be true, false or null'],
+    // Additive: a line written before the field existed has none.
+    [pointer.featureRulesBroken === undefined || ruleSteps(pointer.featureRulesBroken), FEATURE_RULES],
   ]);
 }

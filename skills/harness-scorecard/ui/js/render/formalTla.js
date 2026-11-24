@@ -15,8 +15,9 @@ const PLACES = [
 
 const ABLE_TEXT = {
   'broke-feature-rule': (rules) => `Able to fail: the able-to-fail run broke ${rules.join(', ')}`,
-  'broke-only-check-rules': () => 'Able to fail: no. The able-to-fail run broke only rules the check run also breaks',
+  'broke-only-base-rules': () => 'Able to fail: no. The able-to-fail run broke only base rules',
   'broke-nothing': () => 'Able to fail: no. The able-to-fail run broke no rule',
+  'base-rules-unknown': () => 'Able to fail: not recorded (the record predates featureRulesBroken and the base cfg was not read)',
   'no-able-to-fail-run': () => 'Able to fail: not recorded (no able-to-fail run)',
 };
 

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parseTlcOut } from '../../../../../qa-test-plan/scripts/lib/formal/parseTlcOut.mjs'
 import { parseReport } from '../../../../../qa-test-plan/scripts/lib/formal/parseReport.mjs'
-import { buildTlcRun, validateTlcRun, validateTlcRunPointer } from '../../../../../qa-test-plan/scripts/lib/formal/tlcRunRecord.mjs'
+import { buildTlcRun, tlcRunPointer, validateTlcRun, validateTlcRunPointer } from '../../../../../qa-test-plan/scripts/lib/formal/tlcRunRecord.mjs'
 import { validatePbtRun } from '../../../../../qa-test-plan/scripts/lib/formal/pbtRecord.mjs'
 import { validateCoverage } from '../../../../../qa-test-plan/scripts/lib/formal/coverageRecord.mjs'
 import { coverageFacts, pbtFacts, pointerFacts, tlcRunFacts } from '../../../lib/readers/formal/records.mjs'
@@ -33,10 +33,20 @@ describe('records built by the producers read with no problem', () => {
 
   it('the real with-model runs.jsonl pointers', () => {
     const lines = readFileSync(join(QTP, 'contract', 'fixtures', 'with-model', 'formal', 'runs.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+    // Captured before featureRulesBroken existed: read as null, so the scorecard falls back to the base cfg.
     expect(lines.map((l) => pointerFacts(l).facts)).toEqual([
-      { purpose: 'check', endedAt: '2026-11-24T08:08:11.030Z', exit: 1, rulesBroken: ['INV_NOLOSS', 'INV_ASK'] },
-      { purpose: 'able-to-fail', endedAt: '2026-11-24T08:08:16.962Z', exit: 1, rulesBroken: ['INV_DE_MODAL_IN_AUTHORING', 'INV_NOLOSS', 'INV_ASK'] },
+      { run: 'output/qa-test-plan/models/DerivedElementsOnBase/20261124T080805Z-DerivedElementsOnBase/run.json', module: 'DerivedElementsOnBase', purpose: 'check', endedAt: '2026-11-24T08:08:11.030Z', exit: 1, rulesBroken: ['INV_NOLOSS', 'INV_ASK'], featureRulesBroken: null },
+      { run: 'output/qa-test-plan/models/DerivedElementsOnBase/20261124T080811Z-DerivedElementsOnBase/run.json', module: 'DerivedElementsOnBase', purpose: 'able-to-fail', endedAt: '2026-11-24T08:08:16.962Z', exit: 1, rulesBroken: ['INV_DE_MODAL_IN_AUTHORING', 'INV_NOLOSS', 'INV_ASK'], featureRulesBroken: null },
     ])
+  })
+
+  it('featureRulesBroken from the producer reaches the scorecard in run.json and in the pointer', () => {
+    const record = built('able-to-fail', { purpose: 'able-to-fail', baseRules: ['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME'] })
+    expect(validateTlcRun(record)).toEqual([])
+    expect(tlcRunFacts(JSON.parse(JSON.stringify(record))).facts.featureRulesBroken).toEqual([{ name: 'INV_DE_MODAL_IN_AUTHORING', steps: 1 }])
+    const pointer = tlcRunPointer(record, null)
+    expect(validateTlcRunPointer(pointer)).toEqual([])
+    expect(pointerFacts(JSON.parse(JSON.stringify(pointer))).facts.featureRulesBroken).toEqual(['INV_DE_MODAL_IN_AUTHORING'])
   })
 })
 

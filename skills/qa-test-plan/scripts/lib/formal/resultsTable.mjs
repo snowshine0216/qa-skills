@@ -1,7 +1,8 @@
 // The Results table of model/coverage.md, `| Result | Kind | Went to |`: where each TLC result went in the plan.
 // Pure. It is checked against the feature folder's runs.jsonl: every result of the latest check run needs a row of
-// the right kind, and some able-to-fail run must have broken a feature rule (a broken rule that is not a base rule,
-// baseRules.mjs). base-gap rows have no TLC counterpart; the agent writes them.
+// the right kind, and some able-to-fail run must have broken a feature rule (its featureRulesBroken, written by
+// write-tlc-run.mjs: a broken rule that is not a base cfg INVARIANT). base-gap rows have no TLC counterpart; the
+// agent writes them.
 import { plainCell, tableCells } from '../../../../../lib/qa-plans/tableCells.mjs';
 
 const HEADER = 'result|kind|went to';
@@ -50,11 +51,18 @@ export function parseResults(markdown) {
   return { rows: read.map(({ row }) => row), problems: [...read.flatMap(r => r.problems), ...repeats] };
 }
 
-const kindOf = (name, baseRules) => (baseRules.has(name) ? 'base-rule' : 'rule-break');
+// The feature rules a run broke: its recorded featureRulesBroken (tlcRunRecord.mjs featureRulesOf, the one
+// definition), or for a line written before that field, its broken rules minus the base cfg INVARIANTs read now.
+export function featureRuleNames(run, baseRules) {
+  if (Array.isArray(run.featureRulesBroken)) return new Set(run.featureRulesBroken.map(r => r.name));
+  return new Set((run.rulesBroken ?? []).map(r => r.name).filter(name => !baseRules.has(name)));
+}
 
 function checkProblems(rows, check, baseRules) {
   if (check.rulesBroken === null) return ['the latest check run has no rule results (its report.md was missing): rerun it'];
-  const expected = [...check.rulesBroken.map(r => ({ name: r.name, kind: kindOf(r.name, baseRules) })),
+  const feature = featureRuleNames(check, baseRules);
+  const kindOf = name => (feature.has(name) ? 'rule-break' : 'base-rule');
+  const expected = [...check.rulesBroken.map(r => ({ name: r.name, kind: kindOf(r.name) })),
     ...check.reach.map(r => ({ name: r.name, kind: 'reach' }))];
   const missing = expected.flatMap(({ name, kind }) => {
     const row = rows.find(r => r.result === name);
@@ -66,14 +74,17 @@ function checkProblems(rows, check, baseRules) {
   return [...missing, ...deadlock];
 }
 
-const brokeFeatureRule = (run, baseRules) => (run.rulesBroken ?? []).some(r => !baseRules.has(r.name));
+const brokeFeatureRule = (run, baseRules) => featureRuleNames(run, baseRules).size > 0;
 
-// runs: parsed runs.jsonl pointers in file order; baseRules: Set of base rule names; caseIds: optional plan cases.
-export function resultsProblems({ rows, runs, baseRules, caseIds }) {
-  const check = runs.filter(run => run.purpose === 'check').at(-1);
+const noCheck = module => `formal/runs.jsonl has no check run${module ? ` of ${module}` : ''}: run run-feature.sh on model/ (behavior-model.md step 4)`;
+
+// runs: parsed runs.jsonl pointers in file order; baseRules: Set of base rule names; caseIds: optional plan cases;
+// module: the module now in model/ (only its check runs count; a renamed or replaced module's runs do not).
+export function resultsProblems({ rows, runs, baseRules, caseIds, module }) {
+  const check = runs.filter(run => run.purpose === 'check' && (!module || run.module === module)).at(-1);
   const known = caseIds ? new Set(caseIds) : null;
   return [
-    ...(check ? checkProblems(rows, check, baseRules) : ['formal/runs.jsonl has no check run: run run-feature.sh on model/ (behavior-model.md step 4)']),
+    ...(check ? checkProblems(rows, check, baseRules) : [noCheck(module)]),
     ...(runs.some(run => run.purpose === 'able-to-fail' && brokeFeatureRule(run, baseRules)) ? []
       : ['no able-to-fail run broke a feature rule: break a copy of the module and run run-feature.sh --purpose able-to-fail --feature-dir <feature-dir> on it (behavior-model.md step 5)']),
     ...(known ? rows.flatMap(row => row.wentTo.filter(id => id.startsWith('TC-') && !known.has(id))

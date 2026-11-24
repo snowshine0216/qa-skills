@@ -96,10 +96,60 @@ describe('resultsProblems', () => {
     ]);
   });
 
+  it('uses the latest check run of the module now in model/, not a later run of another module', () => {
+    const other = { ...runs[0], module: 'OldName', endedAt: '2026-11-25T00:00:00.000Z', rulesBroken: [{ name: 'INV_F9', steps: 2 }], reach: [] };
+    expect(resultsProblems({ rows, runs: [...runs, other], baseRules, module: 'DerivedElementsOnBase' })).toEqual([]);
+    expect(resultsProblems({ rows, runs: [other], baseRules, module: 'DerivedElementsOnBase' })[0])
+      .toBe('formal/runs.jsonl has no check run of DerivedElementsOnBase: run run-feature.sh on model/ (behavior-model.md step 4)');
+  });
+
   it('names a TC-n in Went to that is not a plan case', () => {
     expect(resultsProblems({ rows, runs, baseRules, caseIds: ['TC-01'] })).toEqual([
       'coverage.md Results line 70 names TC-02, which is not a plan case',
       'coverage.md Results line 71 names TC-02, which is not a plan case',
+    ]);
+  });
+});
+
+// One definition of "able to fail" (shared with the scorecard, metrics/formal.mjs): an able-to-fail run broke a
+// feature rule, i.e. featureRulesBroken (written by write-tlc-run.mjs) is not empty. Older pointers without the field
+// fall back to the broken rules minus the base cfg INVARIANTs.
+describe('able to fail: featureRulesBroken', () => {
+  const pointer = (purpose, broken, feature) => ({
+    schema: 'formal-tlc-run-pointer/v1', run: null, purpose, module: 'F', cfg: 'F.cfg', endedAt: '2026-11-24T08:00:00.000Z', exit: 1,
+    rulesBroken: broken.map(name => ({ name, steps: 2 })), reach: [], deadlock: false,
+    ...(feature ? { featureRulesBroken: feature.map(name => ({ name, steps: 2 })) } : {}),
+  });
+  const ABLE = 'no able-to-fail run broke a feature rule: break a copy of the module and run run-feature.sh --purpose able-to-fail --feature-dir <feature-dir> on it (behavior-model.md step 5)';
+  const resultRows = table(['| INV_NOLOSS | base-rule | BG-1 |', '| INV_F2 | rule-break | Q1 |']);
+
+  it('(A) the copy broke only base rules: not able to fail, with or without the recorded field', () => {
+    const recorded = [pointer('check', ['INV_NOLOSS'], []), pointer('able-to-fail', ['INV_NOLOSS', 'INV_ASK'], [])];
+    const older = [pointer('check', ['INV_NOLOSS']), pointer('able-to-fail', ['INV_NOLOSS', 'INV_ASK'])];
+    const { rows } = parseResults(resultRows);
+    expect(resultsProblems({ rows, runs: recorded, baseRules })).toEqual([ABLE]);
+    expect(resultsProblems({ rows, runs: older, baseRules })).toEqual([ABLE]);
+  });
+
+  it('(B) the check run and the copy both break the feature rule INV_F2: able to fail', () => {
+    const recorded = [pointer('check', ['INV_F2'], ['INV_F2']), pointer('able-to-fail', ['INV_F2'], ['INV_F2'])];
+    const older = [pointer('check', ['INV_F2']), pointer('able-to-fail', ['INV_F2'])];
+    const { rows } = parseResults(resultRows);
+    expect(resultsProblems({ rows, runs: recorded, baseRules })).toEqual([]);
+    expect(resultsProblems({ rows, runs: older, baseRules })).toEqual([]);
+  });
+
+  it('the recorded field wins over the base cfg read now (the base may have changed since)', () => {
+    const runsNow = [pointer('check', ['INV_F2'], ['INV_F2']), pointer('able-to-fail', ['INV_NOLOSS'], [])];
+    const { rows } = parseResults(resultRows);
+    expect(resultsProblems({ rows, runs: runsNow, baseRules: new Set() })).toEqual([ABLE]);
+  });
+
+  it('the check run featureRulesBroken decides rule-break vs base-rule', () => {
+    const runsNow = [pointer('check', ['INV_NOLOSS', 'INV_F2'], ['INV_NOLOSS', 'INV_F2']), pointer('able-to-fail', ['INV_F2'], ['INV_F2'])];
+    const { rows } = parseResults(resultRows);
+    expect(resultsProblems({ rows, runs: runsNow, baseRules })).toEqual([
+      'coverage.md Results line 11 says INV_NOLOSS is base-rule; it is a rule-break (latest check run)',
     ]);
   });
 });

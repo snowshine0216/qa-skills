@@ -47,8 +47,9 @@ Skip it, with a one-line reason in Context, when:
    report and chart land in the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/`, from any
    linked or managed worktree (a standalone clone uses its own `output/`). Read `out/report.md` and turn each result into a plan row (next section).
    The run also writes `run.json` (`formal-tlc-run/v1`) beside `out/` and, because the module sits in
-   `<feature-dir>/model/`, appends a `check` pointer to `<feature-dir>/formal/runs.jsonl`. Rerun after every model
-   change: the coverage check reads the latest `check` run.
+   `<feature-dir>/model/`, appends a `check` pointer to `<feature-dir>/formal/runs.jsonl`. Both carry
+   `featureRulesBroken`: the broken rules that are not base rules (step 5), read from the base cfg the registry names.
+   Rerun after every model change: the coverage check reads the latest `check` run of the module now in `model/`.
 5. **Able to fail.** Copy the module, cfg and view to a scratch folder outside `model/` (the coverage check refuses a
    second module there), break the copy once on purpose (drop a guard, or change what an edit stores) and run
    `bash skills/qa-test-plan/references/models/run-feature.sh <copy.tla> <copy.cfg> <copy view> --purpose able-to-fail --feature-dir <feature-dir>`.
@@ -56,7 +57,9 @@ Skip it, with a one-line reason in Context, when:
    `ReportWorkingInstance.cfg` for `report-editor`), not a `REACH_*` target and not the deadlock check. If no variant
    breaks any feature rule, the rules are too weak: add or sharpen one before
    trusting a pass. Record the variant and the rule that caught it in `model/coverage.md`, under the table. The
-   coverage check fails until some `able-to-fail` run in `formal/runs.jsonl` broke a feature rule.
+   coverage check fails until some `able-to-fail` run in `formal/runs.jsonl` broke a feature rule (its
+   `featureRulesBroken` is not empty). The scorecard's `formal.tla.able-to-fail` uses the same field, so a rule the
+   check run also breaks still counts when it is a feature rule.
 6. **Coverage.** `node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir> --list` starts
    `model/coverage.md`. Fill "Covered by" with `TC-n` or `Not tested: <reason>`. Below it, after a heading (a table
    must not follow another without a line between them), add the **Results** table, one row per result of the latest
