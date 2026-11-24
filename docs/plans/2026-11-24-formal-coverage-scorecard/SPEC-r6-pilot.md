@@ -13,9 +13,25 @@ scorecard counts the run. The result is the first data point for the Formal veri
 
 Acceptance:
 
-1. **Blind to the old plan.** The pilot never reads `output/qa-test-plan/BCIN-6386/` (plan, briefing, cases, freeze)
-   before its own skeleton freeze. Jira, comments, linked issues, Figma and PRs are fair sources. The author records
-   in Context that the old plan was not read. After the freeze, the comparison step reads it.
+1. **Blind to the old plan.** Before its own skeleton freeze, the pilot reads nothing from the old plan or produced
+   by it:
+   - `output/qa-test-plan/BCIN-6386/` (plan, briefing, cases, freeze, run output);
+   - any issue or PR created after the design comment
+     ([1090191](https://strategyagile.atlassian.net/browse/BCIN-6386?focusedCommentId=1090191), 2026-11-15 21:53
+     EST). That covers the linked defects BCIN-10864 to BCIN-10936, which the old plan's test runs filed and which
+     cite its case IDs, questions and fixtures, and the web-dossier automation PRs #25667 and #25675;
+   - any BCIN-6386 automation PR, whatever its date.
+
+   Fair sources:
+   - the Jira description and fields, and the comments up to and including 1090191;
+   - the PRs that comment lists (react-report-editor #1871 and #1879, web-dossier #25547, admin-rest #11746,
+     workstation-homescreen-admin #935 and #936, productstrings #17472) and the developer spec in #1871;
+   - Figma, if any exists.
+
+   Do not follow the issue's Linked Issues list or the later comments; take PR links from comment 1090191 only. The
+   author records in Context which sources were read and that the excluded ones were not. After the freeze, the
+   comparison step reads all of them. (The first session, 2026-11-24, read the linked defects and the openings of
+   #25667 and #25675 before this rule was written. It stopped before drafting, and `r6-results.md` records it.)
 2. **Full skill path.** It runs the canonical SKILL.md path:
    - `feature-dir.mjs BCIN-6386-formal`, the stamp, and the stage trace at every step;
    - skeleton steps 1–9, including step 6 on the `report-editor` base (or a one-line skip reason if the guide says
@@ -67,7 +83,7 @@ bash skills/harness-scorecard/scripts/run.sh collect && bash skills/harness-scor
   - the lane account by variable name only;
   - copies, never source reports;
   - D6's safety checks;
-  - the old plan unread until after the freeze.
+  - the old plan, and the sources item 1 excludes, unread until after the freeze.
 - **Ask first:**
   - opening the detailed stage;
   - sending any PBT lead to developers (per the owner's D6 rule, leads stay leads);
