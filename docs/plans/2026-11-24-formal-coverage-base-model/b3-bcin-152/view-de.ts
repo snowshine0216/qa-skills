@@ -3,7 +3,7 @@ import { state as baseState, step as baseStep, group as baseGroup, colors as bas
 type Vars = Record<string, any>;
 
 const de = (v: Vars, ver: number): string => (v.ext.de[ver] !== "inherit" ? v.ext.de[ver] : de(v, v.parent[ver]));
-const unsavedDE = (v: Vars) => de(v, v.wVer) !== de(v, v.savedOf[v.obj]);
+const unsavedDE = (v: Vars) => de(v, v.wVer) !== de(v, v.savedOf[v.obj === "none" ? v.source : v.obj]);
 
 export const state = (v: Vars) => {
   if (v.ext.modal) return baseState(v).replace(/^Editor live, /, "DE editor open over ");

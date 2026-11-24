@@ -4,7 +4,9 @@ type Vars = Record<string, any>;
 
 const CONTENT = ["saved", "template", "filter", "carried"];
 const tval = (v: Vars, ver: number): number => (CONTENT.includes(v.kind[ver]) ? ver : tval(v, v.parent[ver]));
-const unsaved = (v: Vars) => tval(v, v.wVer) !== tval(v, v.savedOf[v.obj]);
+// The object the instance compares with: the save target, or the source template before a first save (R1).
+const target = (v: Vars) => (v.obj === "none" ? v.source : v.obj);
+const unsaved = (v: Vars) => tval(v, v.wVer) !== tval(v, v.savedOf[target(v)]);
 
 const editor = (v: Vars) => {
   if (v.retrieval === "paused") return unsaved(v) ? "Editor paused, unsaved change" : "Editor paused, matches saved";
@@ -25,6 +27,7 @@ export const state = (v: Vars) => LABEL[v.screen](v);
 const STEP: Record<string, string> = {
   YouOpenReport: "you open the report",
   YouOpenTheEditorUrl: "you open the editor URL",
+  YouCreateAReportFromATemplate: "you create a report from a template",
   YouAnswerThePrompts: "you answer the prompts",
   YouCancelThePrompts: "you cancel the prompts",
   YouChangeTheViewInConsumption: "you sort, page or filter in consumption",

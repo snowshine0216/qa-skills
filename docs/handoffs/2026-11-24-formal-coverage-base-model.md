@@ -13,7 +13,9 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   base model for stateful report features in `qa-test-plan`, after base-contract fixes.
 - Branch: `feat/qa-formal-coverage-base-model` (local commits; not pushed, no PR). Worktree:
   `.claude/worktrees/glimmering-wondering-thompson`. A new session can continue on this branch or branch from it.
-- Ready: **Phase 1R, R1 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
+- **R1 done** (2026-11-24): [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Base contract
+  version R1 in [model/README.md](../plans/2026-11-24-formal-coverage-base-model/model/README.md).
+- Ready: **Phase 1R, R2 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
 
 ## Evidence and decisions
 
@@ -31,9 +33,18 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
   parked. Per the owner, the drag-drop lead stays a lead.
 - Checks: no file on this branch contains the lane password (masked-context check on two raw traces: numeric
   coincidences). `npx vitest run lib/tests/noBridgeSelector.test.mjs` (see the commit message for the result).
-- Not done: review personas were not run (docs and models only, no skill change yet).
+- Not done: review personas were not run (docs and models only, no skill change yet). R1's base diff had one
+  fresh-context reviewer pass (findings fixed, see r1-results.md); the ports were not reviewed.
 
 ## Open questions
+
+- From R1: S45 vs RA/template-and-certify.md:104 (does File > Save on a template-created report open Save As or
+  overwrite the source?) is still open; R1 follows S45 and probe P14 decides it. Whether a new report is dirty before
+  its first edit, and what a timeout does to a never-saved report, are Inferences.
+- R1 ports live in the **worktree's** gitignored `output/qa-formal-spike/2026-11-24/r1/` (this session could not write
+  into the main checkout). Copy them to the main checkout's `output/qa-formal-spike/2026-11-24/` before removing the
+  worktree.
+- Library restarted a third time around 03:43 UTC (`/api/status` at 04:12 UTC reported 28 min 51 s up); cause unknown.
 
 - Base CONSTANTS still open: `CarriedIsUnsaved`, `AddClearsUndo`. Probes not run: P8, P13, P14, P16, P19, P21.
 - Library restarted twice during the runs (01:35–01:44 and 02:19–02:32 UTC). Cause unknown; another session was
@@ -47,24 +58,17 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
    [model/README.md](../plans/2026-11-24-formal-coverage-base-model/model/README.md) (the feature contract) and the
    "Base-contract gaps" table in [b4-results.md](../plans/2026-11-24-formal-coverage-base-model/b4-results.md). Run
    `git status` and `git log --oneline -6`.
-2. **R1, base contract fixes** (first slice):
-   - a feature veto on base actions (for example `ext.deny`, checked in `Frame` per action), so privilege-guarded
-     features stop re-listing base actions;
-   - template objects, a create-from-template open, and a `source` binding separate from the save target `obj`;
-   - hooks so a feature can shape what prompt answers, Save and Save As persist (Static / Keep / Discard);
-   - a build stamp in the module header.
-   Verify: rerun B3 (`b3-bcin-152/`) and the three blind models (main checkout
-   `output/qa-formal-spike/2026-11-24/b4/c1..c3/model/`, judge probes in `b4/judge/`) on the new base. Expect no
-   contract deviations, c1's escape (BCFR-6266) reachable, base rules unchanged, and the able-to-fail variant still caught.
-   Commit.
-3. Then R2 (move the base to `skills/qa-test-plan/references/models/`), R3 (`check-model-coverage.mjs`, TDD, reads
+2. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
+   `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
+3. **Next: R2** (move the base to `skills/qa-test-plan/references/models/`), R3 (`check-model-coverage.mjs`, TDD, reads
    the TLC state graph), R4 (reference doc), R5 (SKILL.md, templates, freeze), R6 (first live use).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project
    `B7CA92F04B9FAE8D941C3E9B7E0CD754`, lane `QA_LANE_1`. Lane My Reports holds `RPT_BOMBADIL_M1..M3_20261124`,
    `RPT_BASE_PROBE_20261124`, `RPT_BASE_PROBE_PROMPTED_20261124` and `RPT_BASE_PROBE_SAVEAS_1..3` (kept for reruns).
    Node REST calls to this host need `node --use-system-ca`.
 4. Tools: Bombadil v0.8.0 at `~/.local/share/bombadil/v0.8.0/`, linked to `~/.local/bin/bombadil`; statechart and TLC
-   via mise.
+   via mise (Java: `~/.local/share/mise/installs/java/temurin-25*/`; `tla2tools.jar` under
+   `~/.local/share/mise/installs/http-tla2tools/`; `/usr/bin/java` has no runtime).
 5. Commands: base check
    `~/.claude/skills/statechart/scripts/statechart model/ReportWorkingInstance.tla --config model/ReportWorkingInstance.cfg --view model/view.ts --out <new>`;
    a feature `bash model/run-feature.sh <Feature.tla> <Feature.cfg> <view.ts> <new>`; D6 runs

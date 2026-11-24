@@ -44,6 +44,8 @@ Raw material (Jira excerpts, the blind models, the judge's runs) stays in the ma
 
 ## Base-contract gaps the blind modelers hit
 
+Fixed in R1 (except the coverage check, which is R3): see [r1-results.md](r1-results.md).
+
 | Gap | Hit by | Fix |
 |---|---|---|
 | A feature cannot veto a base action (privileges on Edit, Save, Save As) | c1, c3 | A base guard hook, for example `ext.deny` (the set of base actions the feature forbids in the current state) |

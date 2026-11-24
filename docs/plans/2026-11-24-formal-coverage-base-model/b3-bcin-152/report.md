@@ -1,6 +1,6 @@
 # DerivedElementsOnBase
 
-TLC reached 36,131 states, more than the chart budget of 500, so the chart draws only the bug paths: 10 states and 12 arrows.
+TLC reached 44,002 states, more than the chart budget of 500, so the chart draws only the bug paths: 10 states and 12 arrows.
 
 ## INV_NOLOSS breaks
 The shortest path has 3 steps:
