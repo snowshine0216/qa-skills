@@ -82,7 +82,7 @@ describe('function panels', () => {
     const html = functionPanel(fn('rtt-verify'))
     expect(html).toContain('id="h-rtt-verify-cost-steps">Cost by step')
     expect(html.indexOf('Cost by step')).toBeGreaterThan(html.indexOf('Cost · time · model'))
-    expect(functionPanel(fn('new-feature-test'))).not.toContain('Cost by step')
+    expect(functionPanel({ ...fn('new-feature-test'), costSteps: undefined })).not.toContain('Cost by step')
   })
 
   it('Overview: one card per function with spend, active time and a turnaround', () => {

@@ -4,9 +4,10 @@ import { describe, expect, it } from 'vitest'
 import { COST_STEP_VIEWS } from '../../lib/ui/costStepViews.mjs'
 
 describe('COST_STEP_VIEWS', () => {
-  it('RTT verify is a flat step view; New feature test has none', () => {
+  it('RTT verify, New feature test and Formal verification are flat step views', () => {
     expect(COST_STEP_VIEWS['rtt-verify']).toEqual({})
-    expect(Object.hasOwn(COST_STEP_VIEWS, 'new-feature-test')).toBe(false)
+    expect(COST_STEP_VIEWS['new-feature-test']).toEqual({})
+    expect(COST_STEP_VIEWS['formal-verification']).toEqual({})
   })
 
   it('Automation review: analyze · hand check · file, by the run skill', () => {
