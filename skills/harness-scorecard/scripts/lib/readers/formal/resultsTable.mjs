@@ -1,11 +1,10 @@
 // The "Results" table of a plan's model/coverage.md (SPEC-formal-records §4): | Result | Kind | Went to |.
-// Pure. Kind is rule-break, reach, deadlock, base-rule or base-gap; Went to is Qn, Align n, TC-n, BG-n
-// or "none: <reason>" (several targets may share a cell, comma-separated). A row that breaks the rules
-// is a problem and is left out; it is never guessed into a placement.
-import { tableRows } from './markdownTable.mjs'
+// Pure. Parsed with qa-test-plan's own parseResults (the coverage gate's parser), as base.mjs reuses the registry
+// and backlog parsers, so the two never drift; this module only maps the gate's rows to placements. A row the gate
+// rejects (bad kind or target) is left out, never guessed into a placement; the gate's problems are reported as is.
+import { KINDS, NO_RESULTS_TABLE, parseResults } from '../../../../../qa-test-plan/scripts/lib/formal/resultsTable.mjs'
 
-const HEADER = ['Result', 'Kind', 'Went to']
-export const RESULT_KINDS = Object.freeze(['rule-break', 'reach', 'deadlock', 'base-rule', 'base-gap'])
+export const RESULT_KINDS = KINDS
 
 // Where a result went: a question, an alignment row, a case or a base backlog row.
 const TARGETS = [
@@ -17,26 +16,22 @@ const TARGETS = [
 
 const placementOf = (target) => TARGETS.find(([re]) => re.test(target))?.[1] ?? null
 
-// "none: <reason>" is one target whatever it says; anything else splits on commas.
-const placementsOf = (wentTo) => {
-  if (/^none:\s*\S/.test(wentTo)) return ['none']
-  const parts = wentTo.split(',').map((s) => s.trim()).filter(Boolean)
-  const kinds = parts.map(placementOf)
-  return parts.length && kinds.every(Boolean) ? [...new Set(kinds)] : null
-}
+const accepted = (row) => KINDS.includes(row.kind) && (row.none !== null || (row.wentTo.length > 0 && row.wentTo.every(placementOf)))
 
-const rowOf = (cells, n) => {
-  const [result, kind, wentTo] = cells
-  if (cells.length !== HEADER.length) return { problem: `result ${n}: ${cells.length} cells, not ${HEADER.length}` }
-  if (!RESULT_KINDS.includes(kind)) return { problem: `result ${n}: kind "${kind}" is not ${RESULT_KINDS.slice(0, -1).join(', ')} or ${RESULT_KINDS.at(-1)}` }
-  const placements = placementsOf(wentTo)
-  if (!placements) return { problem: `result ${n}: went to "${wentTo}" is not Qn, Align n, TC-n, BG-n or none: <reason>` }
-  return { row: { n, result, kind, wentTo, placements, placed: !placements.includes('none') } }
+// n: the row's place in the table (1-based), so a rejected row does not renumber the rest.
+const rowOf = (row, n) => {
+  const none = row.none !== null
+  return {
+    n, result: row.result, kind: row.kind,
+    wentTo: none ? `none: ${row.none}` : row.wentTo.join(', '),
+    placements: none ? ['none'] : [...new Set(row.wentTo.map(placementOf))],
+    placed: !none,
+  }
 }
 
 export const parseResultsTable = (markdown) => {
-  const body = tableRows(markdown, HEADER)
-  if (!body) return { found: false, rows: [], problems: [] }
-  const read = body.map((cells, i) => rowOf(cells, i + 1))
-  return { found: true, rows: read.map((r) => r.row).filter(Boolean), problems: read.map((r) => r.problem).filter(Boolean) }
+  const { rows, problems } = parseResults(String(markdown ?? ''))
+  if (problems.includes(NO_RESULTS_TABLE)) return { found: false, rows: [], problems: [] }
+  const mapped = rows.map((row, i) => (accepted(row) ? rowOf(row, i + 1) : null))
+  return { found: true, rows: mapped.filter(Boolean), problems }
 }

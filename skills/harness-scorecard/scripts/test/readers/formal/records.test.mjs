@@ -12,10 +12,13 @@ const ATF = 'qa-test-plan/models/BCIN6386Formal/20261124T104000Z-BCIN6386FormalA
 const BASE = 'qa-test-plan/models/ReportWorkingInstance/20261124T061024Z-ReportWorkingInstance/run.json'
 
 describe('folderOfFeatureDir', () => {
-  it('takes the folder after qa-test-plan, else the last segment; null stays null', () => {
+  it('takes the folder after output/qa-test-plan/, else the last segment; null stays null', () => {
     expect(folderOfFeatureDir('output/qa-test-plan/BCIN-6386-formal')).toBe('BCIN-6386-formal')
-    expect(folderOfFeatureDir('qa-test-plan/BCIN-6386-formal/')).toBe('BCIN-6386-formal')
+    expect(folderOfFeatureDir('output/qa-test-plan/BCIN-6386-formal/')).toBe('BCIN-6386-formal')
     expect(folderOfFeatureDir('BCIN-6386-formal')).toBe('BCIN-6386-formal')
+    // A qa-test-plan segment that does not follow output/ is not the plan root (the skill's own fixtures).
+    expect(folderOfFeatureDir('skills/qa-test-plan/scripts/test/contract/fixtures/with-model')).toBe('with-model')
+    expect(folderOfFeatureDir('output/qa-test-plan/X/sub/qa-test-plan/Y')).toBe('X')
     expect(folderOfFeatureDir(null)).toBe(null)
     expect(folderOfFeatureDir('')).toBe(null)
   })

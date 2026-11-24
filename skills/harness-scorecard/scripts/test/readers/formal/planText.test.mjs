@@ -23,14 +23,14 @@ describe('parseResultsTable', () => {
       [5, 'base-gap', 'BG-16', ['backlog'], true],
       [6, 'deadlock', 'none: TLC found no deadlock', ['none'], false],
     ])
-    expect(rows[0].result).toBe('`INV_XRemovesOnlyFromGrid` broken when the setting changes mid-edit (7 steps)')
+    expect(rows[0].result).toBe('INV_XRemovesOnlyFromGrid broken when the setting changes mid-edit (7 steps)')
   })
 
   it('several targets in one cell; a bad kind or target is a problem and the row is left out', () => {
     const md = '| Result | Kind | Went to |\n|---|---|---|\n| a | reach | Q1, TC-02 |\n| b | guess | Q2 |\n| c | reach | somewhere |\n'
     const { rows, problems } = parseResultsTable(md)
     expect(rows.map((r) => [r.result, r.placements])).toEqual([['a', ['question', 'case']]])
-    expect(problems).toEqual(['result 2: kind "guess" is not rule-break, reach, deadlock, base-rule or base-gap', 'result 3: went to "somewhere" is not Qn, Align n, TC-n, BG-n or none: <reason>'])
+    expect(problems).toEqual(['coverage.md Results line 4: kind "guess" is not rule-break, reach, deadlock, base-rule or base-gap', 'coverage.md Results line 5: "somewhere" is not Qn, Align n, TC-n, BG-n or "none: <reason>"'])
   })
 
   it('no Results table: found false', () => {

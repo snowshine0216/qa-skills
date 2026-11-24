@@ -11,12 +11,13 @@ const nullable = (v) => (v === undefined ? null : v)
 const PURPOSES = ['check', 'able-to-fail', 'base']
 export const TRIAGES = Object.freeze(['real', 'noise', 'tool', 'lead', 'untriaged'])
 
-// <feature-dir> → the plan folder: the segment after qa-test-plan, else the last one. Never a path.
+// <feature-dir> → the plan folder: the segment after output/qa-test-plan/ (the plan root), else the last one.
+// Never a path.
 export const folderOfFeatureDir = (featureDir) => {
   if (typeof featureDir !== 'string' || !featureDir.trim()) return null
   const parts = featureDir.split(/[\\/]/).filter(Boolean)
-  const at = parts.lastIndexOf('qa-test-plan')
-  return (at >= 0 ? parts[at + 1] : parts.at(-1)) ?? null
+  const at = parts.findIndex((part, i) => part === 'output' && parts[i + 1] === 'qa-test-plan')
+  return (at >= 0 ? parts[at + 2] : parts.at(-1)) ?? null
 }
 
 const isNamedSteps = (list) => Array.isArray(list) && list.every((x) => isObject(x) && typeof x.name === 'string' && x.name && countOrNull(nullable(x.steps)))

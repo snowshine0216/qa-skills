@@ -92,7 +92,7 @@ describe('readFormal on the pilot fixtures', () => {
     expect(read().quarantine.map((q) => [q.ref, q.reason])).toEqual([['qa-test-plan/BCIN-6386-formal/model/coverage.md', 'RESULTS_TABLE_MISSING']])
     writeFileSync(md, '| Result | Kind | Went to |\n|---|---|---|\n| a | reach | TC-01 |\n| b | reach | elsewhere |\n')
     const out = read()
-    expect(out.quarantine).toEqual([{ ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'RESULTS_ROW_INVALID', detail: 'result 2: went to "elsewhere" is not Qn, Align n, TC-n, BG-n or none: <reason>' }])
+    expect(out.quarantine).toEqual([{ ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'RESULTS_ROW_INVALID', detail: 'coverage.md Results line 4: "elsewhere" is not Qn, Align n, TC-n, BG-n or "none: <reason>"' }])
     expect(kindsOf(out.rows).result).toBe(1)
   })
 
