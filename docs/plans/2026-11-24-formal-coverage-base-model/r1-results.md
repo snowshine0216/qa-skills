@@ -1,7 +1,7 @@
 # R1 base contract fixes: results, 2026-11-24
 
-Plan: [Phase 1R, R1](../2026-11-23-qa-test-plan-run-formal-coverage.md). Base: [model/](model/README.md) (contract
-version R1). Gaps fixed: the "Base-contract gaps" table in [b4-results.md](b4-results.md).
+Plan: [Phase 1R, R1](../2026-11-23-qa-test-plan-run-formal-coverage.md). Base: [skills/qa-test-plan/references/models/](../../../skills/qa-test-plan/references/models/README.md)
+(contract version R1; it lived in `model/` here until R2). Gaps fixed: the "Base-contract gaps" table in [b4-results.md](b4-results.md).
 
 ## What changed in the base
 

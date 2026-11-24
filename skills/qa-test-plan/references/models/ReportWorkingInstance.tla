@@ -1,8 +1,9 @@
 ----------------------- MODULE ReportWorkingInstance -----------------------
 (***************************************************************************)
 (* Base model: one Library report working instance (Phase 1B, B2).        *)
-(* Sources: ../sources.md rows S<n> and live probes P<n> (../probes.md,    *)
-(* tec-l-1183620, 2026-11-24). Behaviors no probe settled stay CONSTANTS.  *)
+(* Sources: rows S<n> of docs/plans/2026-11-24-formal-coverage-base-model/ *)
+(* sources.md and live probes P<n> (probes.md there, tec-l-1183620,        *)
+(* 2026-11-24). Behaviors no probe settled stay CONSTANTS.                 *)
 (*                                                                         *)
 (* Definitions are versions. Every edit allocates a new version whose      *)
 (* parent is the current one, so undo, save, close and execute work on     *)
@@ -18,7 +19,7 @@
 (*                                                                         *)
 (* Build stamp: probes P1-P20 ran 2026-11-24 on tec-l-1183620. The build   *)
 (* was not recorded: the UI shows no version and /api/status returns none. *)
-(* Rerun the probes (../probes.md) when the Library build changes.         *)
+(* Rerun the probes (probes.md beside this file) when the build changes.  *)
 (* Contract version: R1 (2026-11-24).                                      *)
 (***************************************************************************)
 EXTENDS Naturals, Sequences

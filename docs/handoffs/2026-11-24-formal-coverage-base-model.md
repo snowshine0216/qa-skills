@@ -14,8 +14,12 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 - Branch: `feat/qa-formal-coverage-base-model` (local commits; not pushed, no PR). Worktree:
   `.claude/worktrees/glimmering-wondering-thompson`. A new session can continue on this branch or branch from it.
 - **R1 done** (2026-11-24): [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Base contract
-  version R1 in [model/README.md](../plans/2026-11-24-formal-coverage-base-model/model/README.md).
-- Ready: **Phase 1R, R2 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
+  version R1 in [README.md](../../skills/qa-test-plan/references/models/README.md).
+- **R2 done** (2026-11-24): the base lives in
+  [skills/qa-test-plan/references/models/](../../skills/qa-test-plan/references/models/README.md) with its probe
+  rerun list; `docs/plans/2026-11-24-formal-coverage-base-model/model/` is a stub. Tests:
+  `bash tests/qa_test_plan_run_feature.sh` (add `RUN_TLC=1` to also run B3).
+- Ready: **Phase 1R, R3 → R6** (plan section "Phase 1R"). Nothing is blocked. No subagents or runs are active.
 
 ## Evidence and decisions
 
@@ -55,12 +59,12 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 ## Resume
 
 1. Read the plan's Phase 1R section, [ADR 0058](../adr/0058-report-working-instance-base-model.md),
-   [model/README.md](../plans/2026-11-24-formal-coverage-base-model/model/README.md) (the feature contract) and the
+   [models/README.md](../../skills/qa-test-plan/references/models/README.md) (the feature contract) and the
    "Base-contract gaps" table in [b4-results.md](../plans/2026-11-24-formal-coverage-base-model/b4-results.md). Run
    `git status` and `git log --oneline -6`.
 2. R1 is done; see [r1-results.md](../plans/2026-11-24-formal-coverage-base-model/r1-results.md). Every cfg now binds
    `WithTemplate`, `Denied`, `SaveStep` and `AnswerStep` (README, "Hooks").
-3. **Next: R2** (move the base to `skills/qa-test-plan/references/models/`), R3 (`check-model-coverage.mjs`, TDD, reads
+3. **Next: R3** (`check-model-coverage.mjs`, TDD, reads
    the TLC state graph), R4 (reference doc), R5 (SKILL.md, templates, freeze), R6 (first live use).
 3. Environment and accounts (names only): `QA_ENV_TEC_L_1183620_LIBRARY_URL`, project
    `B7CA92F04B9FAE8D941C3E9B7E0CD754`, lane `QA_LANE_1`. Lane My Reports holds `RPT_BOMBADIL_M1..M3_20261124`,
@@ -69,7 +73,7 @@ Supersedes [2026-11-23-formal-coverage-phase0.md](2026-11-23-formal-coverage-pha
 4. Tools: Bombadil v0.8.0 at `~/.local/share/bombadil/v0.8.0/`, linked to `~/.local/bin/bombadil`; statechart and TLC
    via mise (Java: `~/.local/share/mise/installs/java/temurin-25*/`; `tla2tools.jar` under
    `~/.local/share/mise/installs/http-tla2tools/`; `/usr/bin/java` has no runtime).
-5. Commands: base check
-   `~/.claude/skills/statechart/scripts/statechart model/ReportWorkingInstance.tla --config model/ReportWorkingInstance.cfg --view model/view.ts --out <new>`;
-   a feature `bash model/run-feature.sh <Feature.tla> <Feature.cfg> <view.ts> <new>`; D6 runs
+5. Commands: base check (in `skills/qa-test-plan/references/models/`)
+   `~/.claude/skills/statechart/scripts/statechart ReportWorkingInstance.tla --config ReportWorkingInstance.cfg --view view.ts --out <new>`;
+   a feature `bash skills/qa-test-plan/references/models/run-feature.sh <Feature.tla> <Feature.cfg> <view.ts> <new>`; D6 runs
    `ENV_FILE=<main>/.env SPEC_DIR=measure bash measure/run-surfaces.sh <out> <profiles> M2=<reportId>`.
