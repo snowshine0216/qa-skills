@@ -45,4 +45,11 @@ export const RUN_COST_CONFIG = Object.freeze({
   'automation-review-fix': FIX,
   // Direct runs under qa-wdio-fix-jobs/<run>; in an automation-review fix folder its stamps are that fix.
   'qa-wdio-fix-jobs': Object.freeze({ ...FIX, runSkillUnder: Object.freeze({ 'automation-review/': 'automation-review-fix' }) }),
+  // The plan's stage trace (skills/qa-test-plan/scripts/stage.mjs) in its canonical folder; the owner's turn is gate wait.
+  'qa-test-plan': Object.freeze({
+    traceFile: 'trace.jsonl',
+    gateSteps: Object.freeze(['owner-review']),
+    stepsInWindow: true,
+    agentTypeSteps: Object.freeze({}),
+  }),
 })

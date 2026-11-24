@@ -19,6 +19,8 @@ Every plan lives in exactly one place: `<main-root>/output/qa-test-plan/<KEY>/`,
 
 Then run `node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir <feature-dir> --phase start`. When you stop for the owner, run it again with `--phase end`. Stamps are best effort: ignore a failed stamp; it never blocks the plan.
 
+**Stage trace:** when a step starts, run `node skills/qa-test-plan/scripts/stage.mjs --run-dir <feature-dir> --stage <name> --open`; when it ends, run it again with `--close` (or `--fail`, or `--skip` for a step you skip). The steps: `sources` (skeleton steps 1–4), `draft` (5), `model-author`, `model-run` and `coverage` (6; reopen them as often as you return), `freeze` (7), `questions` (8), `briefing` (9), `owner-review` (open it at every stop for the owner, close it when the owner answers), and `detailed` (the detailed stage). At each stop, ask the owner how many minutes the review actually took; record the answer in Context and close the gate with `--close --minutes <n>`. Like stamps, a failed stage call never blocks the plan.
+
 ## Helper loading
 
 Load helper instructions at the branch below; keep their findings in this plan. Resolve installed `mattpocock-skills:grilling`, `mattpocock-skills:research`, and `mattpocock-skills:domain-modeling` through the session skill catalog and read the returned `SKILL.md` paths. Repository helpers have the paths below. If a helper is unavailable, record the gap and continue only with supported facts. Reuse guidance without starting a helper's separate reproduction, publishing, or artifact workflow; honor its invocation restrictions.

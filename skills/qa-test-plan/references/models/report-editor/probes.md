@@ -1,8 +1,8 @@
 # Base-model probes: rerun list
 
 The live probes the base model rests on, as a checklist to rerun when the Library build changes (the drift check).
-Full evidence, network detail and screenshots: [probes.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/probes.md) (tec-l-1183620, 2026-11-24). Source
-rows S<n>: [sources.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/sources.md).
+Full evidence, network detail and screenshots: [probes.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/probes.md) (tec-l-1183620, 2026-11-24). Source
+rows S<n>: [sources.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/sources.md).
 
 ## How to rerun
 

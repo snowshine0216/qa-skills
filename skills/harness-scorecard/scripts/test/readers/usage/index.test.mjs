@@ -42,8 +42,9 @@ describe('readUsage (real temp roots)', () => {
     put('qa-test-run/BCIN-3/runs/r2/receipts/session-unknown-unknown.json', stamp('qa-test-run', 'unknown', null))
     log('s1', ['{"type":"user","message":"hello"}', costLine(2.5)])
     const out = await read()
-    // A qa-wdio-fix-jobs session also gets its run-cost row (SPEC-verify-areview-cost §4.8).
-    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:s1', 'session-usage:codex:c1', 'run-cost:claude:s1:qa-wdio-fix-jobs/A'])
+    // A qa-wdio-fix-jobs session also gets its run-cost row (SPEC-verify-areview-cost §4.8), and so
+    // does a qa-test-plan session (SPEC-plan-stage-trace §4).
+    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:s1', 'session-usage:codex:c1', 'run-cost:claude:s1:qa-wdio-fix-jobs/A', 'run-cost:codex:c1:qa-test-plan/BCIN-2'])
     out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
     const [claude, codex] = out.rows
     expect(claude).toMatchObject({ model: 'claude-opus-5-5', facts: { status: 'reported', costUsd: 2.5, runs: [{ skill: 'qa-wdio-author', runDir: 'qa-wdio-author/BCIN-1/runs/r1' }, { skill: 'qa-wdio-fix-jobs', runDir: 'qa-wdio-fix-jobs/A' }] } })

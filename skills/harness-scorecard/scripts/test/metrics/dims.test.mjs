@@ -10,6 +10,9 @@ describe('featuresOf (the Jira key, per lane)', () => {
   it.each([
     ['pipeline-tc', { tc: 'BCIN-9416_12' }, ['BCIN-9416']],
     ['pipeline-tc', { tc: 'TC85100_3' }, [NO_FEATURE]],
+    ['formal', { kind: 'plan', folder: 'BCIN-6386-formal' }, ['BCIN-6386']],
+    ['formal', { kind: 'pbt-run', featureKey: 'BCIN-6386', folder: null }, ['BCIN-6386']],
+    ['formal', { kind: 'surface' }, [NO_FEATURE]],
     ['fix', { tc: 'BCDA-12_01' }, ['BCDA-12']],
     ['plan-scenario', { key: 'BCIN-1140' }, ['BCIN-1140']],
     ['author-pr', { key: 'BCIN-9' }, ['BCIN-9']],

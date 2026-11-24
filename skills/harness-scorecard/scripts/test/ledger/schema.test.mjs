@@ -21,8 +21,14 @@ describe('validateRow', () => {
     expect(validateRow(validRow())).toEqual({ ok: true, errors: [] })
   })
 
-  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance (T20), schedule and run (T21) lanes', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule', 'areview-run', 'areview-schedule-settings', 'run-cost'])
+  it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance (T20), schedule and run (T21) lanes, the run-cost lane and the formal lane', () => {
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule', 'areview-run', 'areview-schedule-settings', 'run-cost', 'formal'])
+  })
+
+  it('accepts a formal row (SPEC-scorecard-formal-tab §1) and checks its id prefix', () => {
+    const source = { kind: 'formal-pbt-run', ref: 'qa-formal/pbt/20261124T011000Z-m2/summary.json', hash: null, readAt: '2026-11-25T00:00:00Z' }
+    expect(validateRow(validRow({ id: 'formal:pbt-run:20261124T011000Z-m2', lane: 'formal', facts: { kind: 'pbt-run' }, source }))).toEqual({ ok: true, errors: [] })
+    expect(validateRow(validRow({ id: 'pbt-run:x', lane: 'formal', facts: { kind: 'pbt-run' }, source })).errors).toEqual([{ field: 'id', code: 'LANE_PREFIX_MISMATCH' }])
   })
 
   it('accepts a clearance row (SPEC-scorecard-areview §2) and checks its id prefix', () => {

@@ -1,0 +1,46 @@
+{
+  "schema": "formal-tlc-run/v1",
+  "surface": "report-editor",
+  "module": "BCIN6386Formal",
+  "cfg": "BCIN6386Formal.cfg",
+  "purpose": "check",
+  "featureDir": "output/qa-test-plan/BCIN-6386-formal",
+  "startedAt": "2026-11-24T10:53:00.000Z",
+  "endedAt": "2026-11-24T10:54:47.000Z",
+  "wallMs": 107000,
+  "exit": 12,
+  "statesGenerated": 1284310,
+  "distinctStates": 214772,
+  "depth": 31,
+  "rulesHeld": [
+    "INV_RemoveFromReportGone",
+    "INV_UndoRestores",
+    "INV_NoXWithoutPrivilege",
+    "INV_GridMatchesReport"
+  ],
+  "rulesBroken": [
+    {
+      "name": "INV_XRemovesOnlyFromGrid",
+      "steps": 7
+    }
+  ],
+  "countsReason": null,
+  "reach": [
+    {
+      "name": "REACH_ReportModeX",
+      "steps": 5
+    },
+    {
+      "name": "REACH_SettingChangedMidEdit",
+      "steps": 9
+    }
+  ],
+  "deadlock": false,
+  "rulesNotChecked": [],
+  "featureRulesBroken": [
+    {
+      "name": "INV_XRemovesOnlyFromGrid",
+      "steps": 7
+    }
+  ]
+}

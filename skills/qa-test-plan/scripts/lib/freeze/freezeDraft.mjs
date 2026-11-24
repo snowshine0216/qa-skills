@@ -1,15 +1,14 @@
 // I/O boundary: freeze the raw AI draft once, beside the plan, before owner review.
 import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { planCaseLinks } from '../../../../../lib/qa-plans/links.mjs';
 import {
   FROZEN_DRAFT_JSON, FROZEN_DRAFT_MD, FROZEN_DRAFT_NOTES,
   alreadyFrozenNote, buildFrozenRecord, draftSha256,
 } from './frozenDraft.mjs';
-import { BASE_MODEL_FILES, modelHashes } from './modelHashes.mjs';
-
-const BASE_DIR = fileURLToPath(new URL('../../../references/models/', import.meta.url));
+import { featureModules } from '../model/modelFiles.mjs';
+import { readRegistry, registryPath, surfaceDir } from '../registry/readRegistry.mjs';
+import { baseModelFiles, modelHashes } from './modelHashes.mjs';
 
 function draftPath(featureDir, source) {
   const path = resolve(featureDir, source);
@@ -60,7 +59,27 @@ async function readJsonIfPresent(path) {
 
 const readFiles = (dir, names) => Promise.all(names.map(async name => ({ name, content: await readFile(join(dir, name)) })));
 
-// The files directly in <feature-dir>/model/ (not run output in subfolders) and the base files; none without model/.
+// The registered base the model's feature module EXTENDS, or null with a reason when model/ holds .tla files but
+// none (or more than one) of them EXTENDS a registered base.
+function surfaceOf(feature, registry) {
+  const tla = feature.filter(f => f.name.endsWith('.tla'));
+  const modules = featureModules(tla.map(f => ({ name: f.name, text: f.content.toString('utf8') })), registry);
+  if (modules.length === 1) return { surface: modules[0].surface };
+  if (tla.length === 0) return { surface: null };
+  const bases = registry.surfaces.map(s => s.module).join(', ');
+  return {
+    surface: null,
+    surfaceReason: modules.length
+      ? `more than one .tla module in model/ EXTENDS a registered base (${modules.map(m => m.name).join(', ')})`
+      : `no .tla module in model/ EXTENDS a registered base (${bases})`,
+  };
+}
+
+const surfaceWarnings = model => (model?.surfaceReason
+  ? [`model/ has .tla files but no registered surface: ${model.surfaceReason}; the freeze records surface null`] : []);
+
+// The files directly in <feature-dir>/model/ (not run output in subfolders), the surface and contract of the base
+// the module EXTENDS (registry.json) and that base's files; none without model/.
 async function readModelHashes(featureDir) {
   const modelDir = resolve(featureDir, 'model');
   const entries = await readdir(modelDir, { withFileTypes: true }).catch(error => {
@@ -69,8 +88,10 @@ async function readModelHashes(featureDir) {
   });
   if (!entries) return undefined;
   const names = entries.filter(entry => entry.isFile()).map(entry => entry.name);
-  const [feature, base] = await Promise.all([readFiles(modelDir, names), readFiles(BASE_DIR, BASE_MODEL_FILES)]);
-  return modelHashes({ feature, base });
+  const [feature, registry] = await Promise.all([readFiles(modelDir, names), readRegistry()]);
+  const { surface, surfaceReason } = surfaceOf(feature, registry);
+  const base = surface ? await readFiles(surfaceDir(registryPath(), surface), baseModelFiles(surface)) : [];
+  return modelHashes({ surface, surfaceReason, feature, base });
 }
 
 async function currentRevision(featureDir) {
@@ -97,5 +118,5 @@ export async function freezeDraft({ featureDir, source = 'test-plan.md', now = (
   const record = buildFrozenRecord({ text, source: local, revision, frozenAt: at, filePath: path, caseFiles, model });
   await writeFile(resolve(featureDir, FROZEN_DRAFT_MD), text);
   await writeFile(jsonPath, `${JSON.stringify(record, null, 2)}\n`, { flag: 'wx' });
-  return { status: 'frozen', record };
+  return { status: 'frozen', record, warnings: surfaceWarnings(model) };
 }

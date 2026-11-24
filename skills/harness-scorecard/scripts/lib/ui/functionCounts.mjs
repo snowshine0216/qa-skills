@@ -60,6 +60,14 @@ const newFeatureTest = (rows) => [
   leaked(rows),
 ]
 
-const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'automation-fix': fixCounts, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest })
+// Formal verification (SPEC-scorecard-formal-tab §5): plans with a model, PBT runs, open base backlog rows.
+const formalKind = (rows, kind) => lane(rows, 'formal').filter((r) => r.facts.kind === kind)
+const formalVerification = (rows) => [
+  { id: 'formal-plans', value: formalKind(rows, 'plan').filter((r) => r.facts.hasModel).length },
+  { id: 'pbt-runs', value: formalKind(rows, 'pbt-run').length },
+  { id: 'backlog-open', value: formalKind(rows, 'backlog-item').filter((r) => r.facts.status === 'open').length },
+]
+
+const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'automation-fix': fixCounts, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest, 'formal-verification': formalVerification })
 
 export const functionCounts = (fnId, rows, { filter }) => BY_FUNCTION[fnId]?.(rows.filter(rowPredicate(filter))) ?? []

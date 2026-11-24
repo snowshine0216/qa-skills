@@ -3,7 +3,7 @@
 ## Status
 
 Accepted, 2026-11-24 (owner decision D7). Supersedes [ADR 0056](0056-feature-behavior-models-not-adopted.md). Evidence: [B4 results](../plans/2026-11-24-formal-coverage-base-model/b4-results.md),
-[base model](../../skills/qa-test-plan/references/models/README.md).
+[base model](../../skills/qa-test-plan/references/models/report-editor/README.md).
 
 ## Context
 
@@ -38,6 +38,7 @@ Lean stays rejected, as in ADR 0056.
 
 ## Consequences
 
-The base lives in `skills/qa-test-plan/references/models/` and is versioned with a build stamp. Feature modules
-and their coverage tables live in the plan folder. One new script (the base × feature coverage check, TDD) and one
+The base lives in `skills/qa-test-plan/references/models/report-editor/` (since 2026-11-24 the `report-editor`
+entry of the base registry, `models/registry.json`) and is versioned with a build stamp. Feature modules and their
+coverage tables live in the plan folder. One new script (the base × feature coverage check, TDD) and one
 reference doc are added; the trigger stays "stateful features only" (D4). Dashboards need their own base.

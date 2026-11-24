@@ -1,0 +1,33 @@
+{
+  "schema": "formal-pbt-run/v1",
+  "surface": "report-editor",
+  "target": "RPT_BCIN6386_X_COPY",
+  "featureKey": "BCIN-6386",
+  "startedAt": "2026-11-24T13:00:00.000Z",
+  "endedAt": "2026-11-24T13:10:00.000Z",
+  "wallMs": 600000,
+  "stop": "time limit",
+  "actions": {
+    "clicks": 2140,
+    "inputs": 22
+  },
+  "violations": [
+    {
+      "property": "INV_RemoveFromReportGone",
+      "userVisible": true,
+      "onsets": 2,
+      "triage": "real"
+    },
+    {
+      "property": "noErrorDialog",
+      "userVisible": true,
+      "onsets": 3,
+      "triage": "lead"
+    }
+  ],
+  "replay": {
+    "attempts": 3,
+    "reproduced": 2
+  },
+  "verdict": "real"
+}

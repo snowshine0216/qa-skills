@@ -408,6 +408,30 @@ review: stages analyze (gather … handoff with the judge and synth subagents), 
 step only the review has counts as analyze whatever stamp window it fell in. Automation fix: flat
 steps (agent work, worktree, validate, scan, candidate, local-run, publish, record-pr).
 
+### Formal verification ([SPEC-scorecard-formal-tab.md](../plans/2026-11-24-formal-coverage-scorecard/SPEC-scorecard-formal-tab.md), owner-approved 2026-11-24)
+
+**Source.** The `formal` collector source writes the `formal` lane: one row per record, `facts.kind` one of
+`tlc-run` (`output/qa-test-plan/models/**/run.json`, `formal-tlc-run/v1`), `coverage`
+(`<plan>/formal/coverage.json`, `formal-coverage/v1`), `result` (one per row of `<plan>/model/coverage.md`'s
+`| Result | Kind | Went to |` table), `pbt-run` (`output/qa-formal/pbt/**/summary.json`, `formal-pbt-run/v1`),
+`surface` (each `references/models/registry.json` entry), `backlog-item` (each surface's `backlog.md` row) and
+`plan` (a model plan and every same-key plan without one: frozen-draft cases, distinct `Qn` ids, alignment rows,
+the owner's gate wall time and reported minutes from `trace.jsonl`). Receipts: `formal-tlc`, `formal-plans`,
+`formal-pbt`, `formal-base`. A bad file is quarantined with a reason (`JSON_UNPARSEABLE`, `FORMAL_RECORD_INVALID`,
+`RESULTS_TABLE_MISSING`, `RESULTS_ROW_INVALID`, `REGISTRY_INVALID`, `BACKLOG_INVALID`, `BACKLOG_MISSING`). Raw
+Bombadil traces are never read. A PBT summary's `onsets` is a count (no positions), and its run-level `verdict` is shown beside the run. **No targets** (ADR 0041): the tab shows no pass/fail colour on these numbers.
+
+| id | Question | Unit | Population (n) | Hit (k) | Pending while | Sources |
+|---|---|---|---|---|---|---|
+| `formal.tla.plans` | How many plans used the behavior model? *(count)* | plan folder | — | plan folders with `model/` or `formal/coverage.json` | — | formal-plans |
+| `formal.tla.arrow-coverage` | How much of each model's state graph do the cases cover? | model arrow | the arrows of each plan's latest `coverage.json` (unknown arrows are left out) | covered by a case | — | formal-plans |
+| `formal.tla.results-placed` | Did every model result land somewhere in the plan? | Results row | rows of every model plan's Results table | went to a `Qn`, an `Align n` row, a `TC-n` case or a `BG-n` backlog row (`none: <reason>` misses) | — | formal-plans |
+| `formal.tla.able-to-fail` | Could each model fail? | model plan | plans with a model | an `able-to-fail` run of the plan broke a feature rule: its `featureRulesBroken` (the broken rules that are not `INVARIANT`s of the surface's base cfg) is not empty, the same definition qa-test-plan's coverage gate uses. A record older than that field falls back to its broken rules minus the base cfg INVARIANTs (the `surface` row's `baseRules`); with no base cfg to read the plan is pending. The runs are the plan's `run.json` records merged with its `runs.jsonl` pointers (`formal-tlc-run-pointer/v1`; `run.json` wins on the same run), so a run in a custom out dir still counts | — | formal-plans, formal-tlc |
+| `formal.pbt.runs` | How many PBT explorations ran? *(count)* | PBT run | — | every `summary.json` | — | formal-pbt |
+| `formal.pbt.replayed` | Do user-visible leads replay? | PBT run with a user-visible `lead` | runs whose lead was replayed | the replay gate passed: reproduced in at least 2 of 3 attempts (`reproduced × 3 ≥ attempts × 2`) | the lead has no replay yet | formal-pbt |
+| `formal.cost.model-share` | What share of a plan run's USD goes to the model steps? | qa-test-plan run split by a stage trace (`run-cost`, `stepsFrom: trace`) | traced plan runs | Σ USD of `model-author`, `model-run`, `coverage` ÷ Σ run USD (a share of sums: shown with both sums, no interval) | a model step or the run total has no USD | usage |
+| `formal.base.backlog-open` | How much does the base still owe? *(count, per surface)* | backlog row | — | status `open`; `bySurface` splits the count | — | formal-base |
+
 ## 4. How we know the numbers are right (Stage 1)
 
 1. **Definition tests:** each metric function has table-driven unit tests with

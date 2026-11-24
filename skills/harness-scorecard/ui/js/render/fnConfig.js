@@ -7,6 +7,7 @@ export const TABS = Object.freeze([
   { id: 'automation-fix', name: 'Automation fix' },
   { id: 'rtt-verify', name: 'RTT verify' },
   { id: 'new-feature-test', name: 'New feature test' },
+  { id: 'formal-verification', name: 'Formal verification' },
 ]);
 
 export const INTRO = Object.freeze({
@@ -14,6 +15,7 @@ export const INTRO = Object.freeze({
   'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
   'rtt-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
+  'formal-verification': 'Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.',
 });
 
 export const SECTIONS = Object.freeze({
@@ -34,6 +36,13 @@ export const SECTIONS = Object.freeze({
     { title: 'Automation', who: 'qa-wdio-author', ids: ['author.merged', 'author.first-ci-green', 'author.contract-coverage'] },
     { title: 'Escapes', who: 'Defects on features qa-test-run tested that people found before the AI · owner-confirmed', ids: ['escape.recall', 'escape.rate'], lists: ['escapes'] },
   ],
+  // SPEC-scorecard-formal-tab §3: four sections, each a set of tiles plus one visual and its table fallback.
+  'formal-verification': [
+    { title: 'What TLA+ did', who: 'TLC run records, coverage records and each plan model/coverage.md Results table', ids: ['formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail'], visual: 'tla' },
+    { title: 'What PBT did', who: 'Bombadil run summaries (summary.json); triage and replay are the owner\'s verdicts', ids: ['formal.pbt.runs', 'formal.pbt.replayed'], visual: 'pbt' },
+    { title: 'Where the extra goes', who: 'qa-test-plan runs split by their stage trace · owner time from the review gate', ids: ['formal.cost.model-share'], visual: 'cost' },
+    { title: 'Base health', who: 'references/models/registry.json and each surface backlog.md · current state, not narrowed by the time span', ids: ['formal.base.backlog-open'], visual: 'base' },
+  ],
 });
 
 export const HEADLINE = Object.freeze({
@@ -41,6 +50,7 @@ export const HEADLINE = Object.freeze({
   'automation-fix': ['fix.success', 'fix.precision', 'fix.unauthorized'],
   'rtt-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
+  'formal-verification': ['formal.tla.plans', 'formal.pbt.runs', 'formal.cost.model-share', 'formal.base.backlog-open'],
 });
 
 export const LABELS = Object.freeze({
@@ -76,6 +86,22 @@ export const LABELS = Object.freeze({
   'author.contract-coverage': 'Approved contract TCs automated in the merged PR',
   'escape.rate': 'Customer escapes',
   'escape.recall': 'Defects the AI found before people did',
+  'formal.tla.plans': 'Plans with a behavior model',
+  'formal.tla.arrow-coverage': 'Model arrows covered by a case',
+  'formal.tla.results-placed': 'Model results placed in the plan',
+  'formal.tla.able-to-fail': 'Models that were able to fail',
+  'formal.pbt.runs': 'PBT runs',
+  'formal.pbt.replayed': 'User-visible leads that replayed',
+  'formal.cost.model-share': 'Model steps share of plan USD',
+  'formal.base.backlog-open': 'Open base backlog rows',
+});
+
+// The Overview card's names for the Formal verification headline (SPEC-scorecard-formal-tab §5).
+export const CARD_LABELS = Object.freeze({
+  'formal.tla.plans': 'Plans with a model',
+  'formal.pbt.runs': 'PBT runs',
+  'formal.cost.model-share': 'Model share of plan cost',
+  'formal.base.backlog-open': 'Open base backlog',
 });
 
 // Defect filing reads per function: only the defects that function's workflow filed.
@@ -95,6 +121,11 @@ export const NOTES = Object.freeze({
   'areview.prod-recall-observed': 'Upper bound: only misses that surfaced later.',
   'escape.recall': 'Observed: a defect nobody found is not counted. Candidates and unsettled AI defects are pending.',
   'fix.success': 'Both origins. A failed automation-review fix is a miss; one that ended as a proposal only is left out and counted apart.',
+  'formal.tla.arrow-coverage': 'Latest coverage record per plan; arrows the check could not map stay misses.',
+  'formal.tla.results-placed': 'Placed = went to a Qn, an alignment row, a case or a BG backlog row.',
+  'formal.tla.able-to-fail': 'The able-to-fail copy broke a rule the latest check run holds.',
+  'formal.pbt.replayed': 'Gate: reproduced in at least 2 of 3 human-paced replays. A lead not replayed yet is pending.',
+  'formal.cost.model-share': 'model-author + model-run + coverage USD ÷ the plan run USD, over plan runs with a stage trace.',
 });
 
 export const TURNAROUND_LABELS = Object.freeze({

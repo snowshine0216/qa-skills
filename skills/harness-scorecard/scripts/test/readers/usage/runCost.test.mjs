@@ -134,7 +134,7 @@ describe('readRunCost (real temp roots)', () => {
   })
 
   it('reads only sessions stamped by a configured skill; a missing transcript is not split', () => {
-    stampRun('qa-test-plan/BCIN-9', 0, 60, { skill: 'qa-test-plan', sid: 'other' })
+    stampRun('qa-test-run/BCIN-9/runs/r1', 0, 60, { skill: 'qa-test-run', sid: 'other' })
     stampRun('defect-verify/BCIN-1/r1', 0, 60, { sid: 'gone' })
     trace('defect-verify/BCIN-1/r1', [stage('verdict', 'open', 0), stage('verdict', 'close', 60)])
     const out = read()

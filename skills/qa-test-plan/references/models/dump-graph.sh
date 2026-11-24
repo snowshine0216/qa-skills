@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Dump the full TLC state graph of a feature module on the report working-instance base model.
+# Dump the full TLC state graph of a feature module on a registered base model (registry.json).
 # Usage: bash dump-graph.sh <Feature.tla> <Feature.cfg> [new-out-dir]
+# The base is found from the module's EXTENDS line (resolve-base.sh): an unknown base exits 2, a candidate base
+# warns on stderr.
 # Without an out dir the dump goes to the primary checkout's output/qa-test-plan/models/<Feature>/<UTC stamp>-<cfg>-graph/.
 # Copies the base and the feature into <out>/src and runs TLC there with -dump dot,actionlabels <out>/graph.dot.
 # The cfg copy drops INVARIANT, PROPERTY, VIEW, ALIAS, POSTCONDITION and CHECK_DEADLOCK: the graph needs no
@@ -15,6 +17,9 @@ SPEC="$1"; CFG="$2"; OUT="${3:-}"
 for f in "$SPEC" "$CFG"; do
   [ -f "$f" ] || { echo "dump-graph: $f not found" >&2; exit 2; }
 done
+# shellcheck disable=SC1091
+source "$HERE/resolve-base.sh"
+models_resolve_base "$SPEC" || exit 2
 if [ -z "$OUT" ]; then
   # shellcheck disable=SC1091
   source "$HERE/out-dir.sh"
@@ -39,7 +44,7 @@ if [ -z "$JAVA_BIN" ]; then
     || { echo "dump-graph: cannot find java; set JAVA to a java binary (Java 11 or later)" >&2; exit 2; }
 fi
 
-cp "$HERE/ReportWorkingInstance.tla" "$SPEC" "$OUT/src/"
+cp "$BASE_DIR/$BASE_MODULE.tla" "$SPEC" "$OUT/src/"
 awk '
   /^[ \t]*(SPECIFICATION|INIT|NEXT|CONSTANTS?|INVARIANTS?|PROPERTY|PROPERTIES|VIEW|SYMMETRY|CHECK_DEADLOCK|CONSTRAINTS?|ACTION_CONSTRAINTS?|ALIAS|POSTCONDITION)([ \t]|$)/ {
     skip = ($1 ~ /^(INVARIANTS?|PROPERTY|PROPERTIES|VIEW|ALIAS|POSTCONDITION|CHECK_DEADLOCK)$/)

@@ -41,6 +41,7 @@ async function main(args) {
   if (args.length < 1 || args.length > 2) throw new Error(USAGE);
   const [featureDir, source] = args;
   const result = await freezeDraft({ featureDir, ...(source ? { source } : {}) });
+  (result.warnings ?? []).forEach(warning => process.stderr.write(`freeze-draft: warning: ${warning}\n`));
   process.stdout.write(describe(featureDir, result));
 }
 

@@ -26,8 +26,8 @@ Install only the tools needed for the skills you use:
   `brew install openjdk@21 && brew install --cask android-commandlinetools`
   (see [Mobile app testing](#mobile-app-testing-ios-simulator-and-android-emulator))
 - Formal coverage (optional): `qa-test-plan` can model a stateful Library report feature on the
-  [report base model](skills/qa-test-plan/references/models/README.md) and check its base × feature
-  arrows with `check-model-coverage.mjs` ([ADR 0058](docs/adr/0058-report-working-instance-base-model.md)).
+  [report base model](skills/qa-test-plan/references/models/report-editor/README.md) (one surface of the
+  [base registry](skills/qa-test-plan/references/models/README.md)) and check its base × feature arrows with `check-model-coverage.mjs` ([ADR 0058](docs/adr/0058-report-working-instance-base-model.md)).
   The property lane stays parked ([ADR 0057](docs/adr/0057-property-exploration-lane-pending.md)).
   - TLA+ via pstack `statechart`: `brew install mise`, then
     `npx skills add backnotprop/pstack -s statechart -a claude-code -g -y`. The first
