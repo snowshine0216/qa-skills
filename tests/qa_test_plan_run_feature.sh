@@ -22,7 +22,9 @@ printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/stub-args"\n' "$TMP" > "
 chmod +x "$STUB"
 
 echo ""
-echo "1. No arguments: usage, exit 2"
+echo "1. No arguments or too many: usage, exit 2"
+OUT=$(bash "$SCRIPT" a b c d e 2>&1); RC=$?
+[ "$RC" = 2 ] && ok "five arguments: exit 2" || nok "five arguments: exit 2 (got $RC)"
 OUT=$(bash "$SCRIPT" 2>&1); RC=$?
 [ "$RC" = 2 ] && ok "exit 2" || nok "exit 2 (got $RC)"
 echo "$OUT" | grep -q "Usage" && ok "prints usage" || nok "prints usage"
@@ -51,6 +53,26 @@ done
 ARGS="$(tr '\n' ' ' < "$TMP/stub-args" 2>/dev/null)"
 [ "$ARGS" = "$TMP/out4/src/DerivedElementsOnBase.tla --config $TMP/out4/src/DerivedElementsOnBase.cfg --view $TMP/out4/src/view-de.ts --out $TMP/out4/out " ] \
   && ok "statechart gets the copies" || nok "statechart gets the copies (got: $ARGS)"
+
+echo ""
+echo "6. No output folder: the run lands in the main checkout's output/qa-test-plan/models/<spec>/<stamp>"
+MAIN="$TMP/main"
+ERR=$(QA_SKILLS_MAIN_ROOT="$MAIN" STATECHART="$STUB" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$B3/view-de.ts" 2>&1 >/dev/null); RC=$?
+[ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC: $ERR)"
+RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
+[ -n "$RUN" ] && [ -f "$RUN/src/DerivedElementsOnBase.tla" ] && ok "copies land under the main root" || nok "copies land under the main root"
+basename "$RUN" | grep -Eq '^[0-9]{8}T[0-9]{6}Z$' && ok "folder named by UTC stamp" || nok "folder named by UTC stamp (got $(basename "$RUN"))"
+[ -n "$RUN" ] && echo "$ERR" | grep -qF "$RUN" && ok "names the output folder" || nok "names the output folder (got: $ERR)"
+ARGS="$(tr '\n' ' ' < "$TMP/stub-args" 2>/dev/null)"
+echo "$ARGS" | grep -qF -- "--out $RUN/out" && ok "statechart writes there" || nok "statechart writes there (got: $ARGS)"
+
+echo ""
+echo "7. The base alone: run-feature.sh on the base module itself"
+BASE="$ROOT/skills/qa-test-plan/references/models"
+QA_SKILLS_MAIN_ROOT="$MAIN" STATECHART="$STUB" bash "$SCRIPT" "$BASE/ReportWorkingInstance.tla" "$BASE/ReportWorkingInstance.cfg" "$BASE/view.ts" >/dev/null 2>&1; RC=$?
+[ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC)"
+ls -d "$MAIN"/output/qa-test-plan/models/ReportWorkingInstance/*/src/ReportWorkingInstance.cfg >/dev/null 2>&1 \
+  && ok "base run under models/ReportWorkingInstance" || nok "base run under models/ReportWorkingInstance"
 
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""
