@@ -34,7 +34,7 @@ describe('check-model-coverage.mjs', () => {
     mkdirSync(empty);
     const result = runFast(empty);
     expect(result.status).toBe(2);
-    expect(result.stderr).toContain('no .tla module that EXTENDS ReportWorkingInstance');
+    expect(result.stderr).toContain('no .tla module that EXTENDS a registered base (ReportWorkingInstance)');
   });
 
   it.skipIf(!hasTlc)('lists the B3 arrows as a coverage table skeleton', () => {

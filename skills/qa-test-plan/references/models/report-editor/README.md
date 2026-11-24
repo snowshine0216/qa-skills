@@ -2,12 +2,12 @@
 
 `ReportWorkingInstance.tla` models one Library report working instance: open, prompts, consumption view changes,
 Edit, pause/resume, template and filter edits, undo/redo, re-execute, re-prompt, save, save as, close, browser
-leave, and session timeout. Every action cites a catalog row (S<n>, [sources.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/sources.md)) or a live
-probe (P<n>, [probes.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/probes.md), tec-l-1183620, 2026-11-24). Two behaviors no probe settled are
+leave, and session timeout. Every action cites a catalog row (S<n>, [sources.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/sources.md)) or a live
+probe (P<n>, [probes.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/probes.md), tec-l-1183620, 2026-11-24). Two behaviors no probe settled are
 CONSTANTS: `CarriedIsUnsaved` and `AddClearsUndo`.
 
 Contract version **R1** (2026-11-24): feature veto, template fixture with a source binding, save and answer hooks,
-build stamp. Evidence: [r1-results.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/r1-results.md).
+build stamp. Evidence: [r1-results.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/r1-results.md).
 
 **Build stamp.** The probes ran 2026-11-24 on tec-l-1183620. The build was not recorded: the UI shows no version
 and `/api/status` returns none. Rerun the probes when the Library build changes: [probes.md](probes.md) here is
@@ -15,7 +15,7 @@ the rerun list.
 
 It models the product's requirements as observed, not its code. Only running the product checks the product. When to
 use a model, how its results become plan rows, the drift check and how the base is kept current:
-[behavior-model.md](../behavior-model.md).
+[behavior-model.md](../../behavior-model.md).
 
 ## Files
 
@@ -27,18 +27,19 @@ use a model, how its results become plan rows, the drift check and how the base 
 | `ReportWorkingInstanceTemplate.cfg` | checking config with a report template object (`WithTemplate = TRUE`) |
 | `ReportWorkingInstanceChart.cfg` | chart config: adds `VIEW ChartView` so the chart fits; never used for checking |
 | `view.ts` | the reader's words for states and steps (statechart view) |
-| `run-feature.sh` | checks a feature module, or the base alone, on the base (tests: `bash tests/qa_test_plan_run_feature.sh`) |
-| `out-dir.sh` | the default output folder for `run-feature.sh` and `dump-graph.sh`: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
 | `probes.md` | the live probes the base rests on, as a rerun list for a new build |
-| `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
+| `backlog.md` | the base's open gaps, unreachable escapes, probe drift and open constants ([the loop](../../behavior-model.md#the-base-backlog)) |
 | `report.md`, `chart.mmd` | the last base run |
 
-Run the base: `bash run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts` (in this folder).
+This base is the `report-editor` entry of the [base registry](../README.md). The shared tools one level up
+(`run-feature.sh`, `dump-graph.sh`, `out-dir.sh`, `resolve-base.sh`) find it from a feature module's `EXTENDS` line.
+
+Run the base: `bash ../run-feature.sh ReportWorkingInstance.tla ReportWorkingInstance.cfg view.ts` (in this folder).
 With no out dir, `run-feature.sh` and `dump-graph.sh` create
 `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` in the primary checkout (`QA_SKILLS_MAIN_ROOT` overrides)
 from any linked or managed worktree, and print it; a standalone clone, such as the installed copy, uses its own
 `output/`. Feature runs need no copying back. A base change copies its new `report.md` and `chart.mmd` here on
-purpose ([behavior-model.md](../behavior-model.md), "Keeping the base current"). Pass an out dir only for a throwaway
+purpose ([behavior-model.md](../../behavior-model.md), "Keeping the base current"). Pass an out dir only for a throwaway
 run.
 
 ## What the base gives a feature
@@ -114,8 +115,8 @@ variables outside the parts above.
     is the shortest path to the combination (B3's `REACH_DE_AFTER_EXECUTED_UNSAVED_TEMPLATE`).
 11. Write a view that imports the base view (`import { state as baseState, step as baseStep } from "./view.ts"`)
     and adds the feature's labels. Use `target` (`obj`, or `source` when `obj` is `"none"`) to read saved values.
-12. Check it: `bash run-feature.sh Feature.tla Feature.cfg view-feature.ts` (the run lands under the primary checkout's `output/`). For a readable chart,
-    add a chart cfg with a VIEW, as [b3-bcin-152/](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/) does. Use `WithTemplate = TRUE` when the
+12. Check it: `bash skills/qa-test-plan/references/models/run-feature.sh Feature.tla Feature.cfg view-feature.ts` (the tool finds this base from the `EXTENDS` line; the run lands under the primary checkout's `output/`). For a readable chart,
+    add a chart cfg with a VIEW, as [b3-bcin-152/](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/) does. Use `WithTemplate = TRUE` when the
     feature touches new reports, templates or Save As: it adds base paths the feature must answer for.
 
 13. List the base × feature arrows and cover each in `model/coverage.md` (below).
@@ -135,7 +136,7 @@ differently from the base view. Hidden steps and steps that stay in one state ar
 - Exit 0 ok, 1 problems, 2 usage or folder layout, 3 a failure (TLC, a view).
 - A folder named `model` belongs to the feature folder above it. It holds one `.tla` that EXTENDS the base, its `.cfg` (same name) and one `view-*.ts`. The views need
   Node 22.18 or later. Cost: B3 (44,002 states) about 10 s; c1 (about 1.1 million states) about 1 minute and 4.5 GB
-  peak memory. Example: [b3-bcin-152/coverage.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/coverage.md).
+  peak memory. Example: [b3-bcin-152/coverage.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/coverage.md).
 
-Example: [DerivedElementsOnBase.tla](../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/DerivedElementsOnBase.tla). Hook examples: the R1 ports in
-[r1-results.md](../../../../docs/plans/2026-11-24-formal-coverage-base-model/r1-results.md).
+Example: [DerivedElementsOnBase.tla](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/b3-bcin-152/DerivedElementsOnBase.tla). Hook examples: the R1 ports in
+[r1-results.md](../../../../../docs/plans/2026-11-24-formal-coverage-base-model/r1-results.md).

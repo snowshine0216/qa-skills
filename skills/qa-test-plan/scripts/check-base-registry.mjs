@@ -3,19 +3,18 @@
 // version. Feature modules passed as arguments must each EXTEND one registered base.
 // I/O only; the logic lives in lib/registry/.
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkFeatures, checkRegistry, surfaceFiles } from './lib/registry/checkRegistry.mjs';
-import { parseRegistry } from './lib/registry/parseRegistry.mjs';
+import { RegistryError, readRegistry, registryPath as defaultRegistryPath } from './lib/registry/readRegistry.mjs';
 
 const USAGE = 'Usage: node skills/qa-test-plan/scripts/check-base-registry.mjs [--registry <registry.json>] [<Feature.tla> ...]';
-export const DEFAULT_REGISTRY = fileURLToPath(new URL('../references/models/registry.json', import.meta.url));
 
 class UsageError extends Error {}
 
 function parseArgs(args) {
   const at = args.indexOf('--registry');
-  const registryPath = at < 0 ? DEFAULT_REGISTRY : args[at + 1];
+  const registryPath = at < 0 ? defaultRegistryPath() : args[at + 1];
   const rest = at < 0 ? args : args.filter((_, k) => k !== at && k !== at + 1);
   if (!registryPath || rest.some(arg => arg.startsWith('--'))) throw new UsageError(USAGE);
   return { registryPath: resolve(registryPath), features: rest.map(path => resolve(path)) };
@@ -23,18 +22,9 @@ function parseArgs(args) {
 
 const readIfPresent = path => readFile(path, 'utf8').catch(() => undefined);
 
-async function readRegistry(registryPath) {
-  const text = await readFile(registryPath, 'utf8').catch(error => {
-    throw new UsageError(`cannot read ${registryPath} (${error.code ?? error.message})`);
-  });
-  const { registry, problems } = parseRegistry(text);
-  if (problems.length > 0) throw new UsageError(problems.join('\n'));
-  return registry;
-}
-
 async function readSurfaceFiles(registry, root) {
   const paths = registry.surfaces.flatMap(surface => Object.values(surfaceFiles(surface)));
-  const entries = await Promise.all(paths.map(async path => [path, await readIfPresent(join(root, path))]));
+  const entries = await Promise.all(paths.map(async path => [path, await readIfPresent(resolve(root, path))]));
   return Object.fromEntries(entries.filter(([, text]) => text !== undefined));
 }
 
@@ -59,6 +49,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     .then(code => { process.exitCode = code; })
     .catch(error => {
       process.stderr.write(`${error.message}\n`);
-      process.exitCode = error instanceof UsageError ? 2 : 3;
+      process.exitCode = error instanceof UsageError || error instanceof RegistryError ? 2 : 3;
     });
 }

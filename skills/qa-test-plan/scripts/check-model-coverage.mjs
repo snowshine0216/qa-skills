@@ -1,4 +1,4 @@
-// Checks a feature module on the report working-instance base model against its coverage table:
+// Checks a feature module on a registered base model (registry.json) against its coverage table:
 // every base x feature arrow in the full TLC state graph must map to a plan case or a disposition.
 // I/O only; the logic lives in lib/model/.
 import { spawnSync } from 'node:child_process';
@@ -13,9 +13,10 @@ import { arrowTable, coverageProblems, parseCoverage } from './lib/model/coverag
 import { parseStateLabel, readDotLine } from './lib/model/dotGraph.mjs';
 import { modelFiles } from './lib/model/modelFiles.mjs';
 import { baseActionNames, modelArrows } from './lib/model/modelArrows.mjs';
+import { readRegistry, registryPath, surfaceDir } from './lib/registry/readRegistry.mjs';
 
 const USAGE = 'Usage: node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir | model-dir> [--list]';
-const BASE_DIR = fileURLToPath(new URL('../references/models/', import.meta.url));
+const TOOLS_DIR = fileURLToPath(new URL('../references/models/', import.meta.url));
 
 class LayoutError extends Error {}
 
@@ -33,8 +34,10 @@ async function locate(dir) {
   const names = await readdir(modelDir).catch(() => { throw new LayoutError(`cannot read ${modelDir}`); });
   const files = await Promise.all(names.map(async name =>
     (name.endsWith('.tla') ? { name, text: await readFile(join(modelDir, name), 'utf8') } : { name })));
+  const registry = await readRegistry().catch(error => { throw new LayoutError(error.message); });
   try {
-    return { featureDir: featureDirOf(dir, modelDir), modelDir, ...modelFiles(files) };
+    const found = modelFiles(files, registry);
+    return { featureDir: featureDirOf(dir, modelDir), modelDir, ...found, baseDir: surfaceDir(registryPath(), found.surface) };
   } catch (error) {
     throw new LayoutError(`${modelDir}: ${error.message}`);
   }
@@ -42,7 +45,7 @@ async function locate(dir) {
 
 function dumpGraph(model, work) {
   const out = join(work, 'graph');
-  const result = spawnSync('bash', [join(BASE_DIR, 'dump-graph.sh'), join(model.modelDir, model.spec),
+  const result = spawnSync('bash', [join(TOOLS_DIR, 'dump-graph.sh'), join(model.modelDir, model.spec),
     join(model.modelDir, model.cfg), out], { encoding: 'utf8' });
   if (result.error) throw new Error(`cannot run dump-graph.sh: ${result.error.message}`);
   if (result.status !== 0) throw new Error((result.stderr ?? '').trim() || `dump-graph.sh exited ${result.status ?? result.signal}`);
@@ -61,21 +64,22 @@ async function readGraph(dotFile) {
   return { vars, edges };
 }
 
-// The views are TypeScript; Node strips the types (22.18+). The feature view imports ./view.ts, so both
-// are copied side by side.
+// The views are TypeScript; Node strips the types (22.18+). The feature view imports the base view (./view.ts
+// on report-editor), so both are copied side by side.
 async function loadViews(model, work) {
-  await copyFile(join(BASE_DIR, 'view.ts'), join(work, 'view.ts'));
+  const baseView = model.surface.view;
+  await copyFile(join(model.baseDir, baseView), join(work, baseView));
   await copyFile(join(model.modelDir, model.view), join(work, model.view));
   const load = name => import(pathToFileURL(join(work, name)).href).catch(error => {
     throw new Error(`cannot load ${name} (${error.message}); the views need Node 22.18 or later`);
   });
-  const [base, feature] = await Promise.all([load('view.ts'), load(model.view)]);
+  const [base, feature] = await Promise.all([load(baseView), load(model.view)]);
   return { base, feature };
 }
 
 async function arrowsOf(model, work) {
   const [graph, views, baseTla] = await Promise.all([
-    readGraph(dumpGraph(model, work)), loadViews(model, work), readFile(join(BASE_DIR, 'ReportWorkingInstance.tla'), 'utf8'),
+    readGraph(dumpGraph(model, work)), loadViews(model, work), readFile(join(model.baseDir, `${model.surface.module}.tla`), 'utf8'),
   ]);
   const baseActions = new Set(baseActionNames(baseTla));
   return modelArrows({

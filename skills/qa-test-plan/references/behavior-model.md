@@ -82,7 +82,7 @@ On every resume, before the plan advances:
 - **Feature sources.** When Jira, a comment or the design changed after the revisions in the module header, the model
   is stale: update it, rerun it and the coverage check, then continue.
 - **Library build.** The base carries a build stamp in the models README. When the build under test differs, rerun
-  the probes in [models/probes.md](models/probes.md). No build was recorded on 2026-11-24 (the UI and `/api/status`
+  the probes in [models/report-editor/probes.md](models/report-editor/probes.md). No build was recorded on 2026-11-24 (the UI and `/api/status`
   show none), so until one is: rerun the probes on the first plan after the test environment's Library is upgraded or
   redeployed, and record the build (About dialog, release notes or the deployment record) and date in the stamp. When
   a verdict changes, the base changes (below) before any plan uses it. A probe list stale for more than one release

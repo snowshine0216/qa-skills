@@ -51,6 +51,8 @@ JAVA="$STUB" TLA2TOOLS="$TMP/tla2tools.jar" bash "$SCRIPT" "$B3/DerivedElementsO
 for f in ReportWorkingInstance.tla DerivedElementsOnBase.tla DerivedElementsOnBase.cfg; do
   [ -f "$TMP/o4/src/$f" ] && ok "copied $f" || nok "copied $f"
 done
+cmp -s "$TMP/o4/src/ReportWorkingInstance.tla" "$ROOT/skills/qa-test-plan/references/models/report-editor/ReportWorkingInstance.tla" \
+  && ok "base copied from report-editor/ (found by EXTENDS)" || nok "base copied from report-editor/ (found by EXTENDS)"
 LOG="$(cat "$STUB_LOG" 2>/dev/null)"
 [ "$(head -1 "$STUB_LOG" 2>/dev/null)" = "$TMP/o4/src" ] && ok "runs in out/src" || nok "runs in out/src"
 for want in "-cp" "$TMP/tla2tools.jar" "tlc2.TLC" "-deadlock" "dot,actionlabels" "$TMP/o4/graph.dot" "DerivedElementsOnBase.cfg" "DerivedElementsOnBase.tla"; do
@@ -89,6 +91,25 @@ ERR=$(QA_SKILLS_MAIN_ROOT="$MAIN" JAVA="$STUB" TLA2TOOLS="$TMP/x.jar" bash "$SCR
 RUN="$(ls -d "$MAIN"/output/qa-test-plan/models/DerivedElementsOnBase/*-DerivedElementsOnBase-graph/ 2>/dev/null | head -1)"; RUN="${RUN%/}"
 [ -n "$RUN" ] && [ -s "$RUN/graph.dot" ] && ok "graph under the main root" || nok "graph under the main root"
 [ -n "$RUN" ] && echo "$ERR" | grep -qF "$RUN" && ok "names the output folder" || nok "names the output folder (got: $ERR)"
+
+echo ""
+echo "4c. A module whose EXTENDS names no registered base: exit 2, no output folder"
+printf -- '---- MODULE Nope ----\nEXTENDS Naturals, Elsewhere\n====\n' > "$TMP/Nope.tla"
+OUT=$(JAVA="$STUB" TLA2TOOLS="$TMP/x.jar" bash "$SCRIPT" "$TMP/Nope.tla" "$B3/DerivedElementsOnBase.cfg" "$TMP/o7" 2>&1); RC=$?
+[ "$RC" = 2 ] && ok "exit 2" || nok "exit 2 (got $RC: $OUT)"
+echo "$OUT" | grep -q "no registered base" && ok "says no registered base" || nok "says no registered base (got: $OUT)"
+[ ! -e "$TMP/o7" ] && ok "creates no output folder" || nok "creates no output folder"
+
+echo ""
+echo "4d. A candidate base (QA_MODELS_REGISTRY): warns on stderr, dumps from the entry's dir"
+mkdir -p "$TMP/reg/alt"
+printf -- '---- MODULE ReportWorkingInstance ----\n\\* alt copy\n====\n' > "$TMP/reg/alt/ReportWorkingInstance.tla"
+node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));r.surfaces=r.surfaces.map(s=>({...s,dir:"alt",status:"candidate"}));process.stdout.write(JSON.stringify(r))' \
+  "$ROOT/skills/qa-test-plan/references/models/registry.json" > "$TMP/reg/registry.json"
+ERR=$(QA_MODELS_REGISTRY="$TMP/reg/registry.json" JAVA="$STUB" TLA2TOOLS="$TMP/x.jar" bash "$SCRIPT" "$B3/DerivedElementsOnBase.tla" "$B3/DerivedElementsOnBase.cfg" "$TMP/o8" 2>&1 >/dev/null); RC=$?
+[ "$RC" = 0 ] && ok "exit 0" || nok "exit 0 (got $RC: $ERR)"
+echo "$ERR" | grep -q "candidate" && ok "warns about the candidate base" || nok "warns about the candidate base (got: $ERR)"
+grep -q "alt copy" "$TMP/o8/src/ReportWorkingInstance.tla" 2>/dev/null && ok "base taken from the registry entry's dir" || nok "base taken from the registry entry's dir"
 
 if [ "${RUN_TLC:-0}" = 1 ]; then
   echo ""

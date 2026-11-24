@@ -66,10 +66,11 @@ describe('freezeDraft', () => {
     await writeFile(resolve(dir, 'model/coverage.md'), '| From | Step | To | Covered by |\n');
     await writeFile(resolve(dir, 'model/out/report.md'), 'run output, not a model file');
     const sha = text => createHash('sha256').update(text).digest('hex');
-    const baseDir = resolve(skillRoot, 'references/models');
+    const baseDir = resolve(skillRoot, 'references/models/report-editor');
 
     const { record } = await freezeDraft({ featureDir: dir });
 
+    expect(record.model).toMatchObject({ surface: 'report-editor', contract: 'R1' });
     expect(record.model.feature).toEqual({
       'DE.tla': sha('---- MODULE DE ----\nEXTENDS ReportWorkingInstance\n====\n'),
       'coverage.md': sha('| From | Step | To | Covered by |\n'),
@@ -79,6 +80,16 @@ describe('freezeDraft', () => {
       'view.ts': sha(await readFile(resolve(baseDir, 'view.ts'))),
     });
     expect((await readJson(resolve(dir, 'draft.frozen.json'))).model).toEqual(record.model);
+  });
+
+  it('records no surface and no base hashes when no model module extends a registered base', async () => {
+    await mkdir(resolve(dir, 'model'));
+    await writeFile(resolve(dir, 'model/X.tla'), '---- MODULE X ----\nEXTENDS Naturals\n====\n');
+
+    const { record } = await freezeDraft({ featureDir: dir });
+
+    expect(record.model).toMatchObject({ surface: null, contract: null, base: {} });
+    expect(Object.keys(record.model.feature)).toEqual(['X.tla']);
   });
 
   it('records no model when the feature folder has no model/', async () => {
