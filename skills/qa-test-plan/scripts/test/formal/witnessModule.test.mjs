@@ -27,6 +27,26 @@ describe('featureActionNames', () => {
   it('throws when the feature module has no Next', () => {
     expect(() => featureActionNames('Spec == Init', BASE)).toThrow(/no Next/);
   });
+
+  it('accepts comments inside Next and a leading disjunction', () => {
+    const feature = ['Next ==', '  \\/ BaseNext \\* the base', '  (* feature *) \\/ YouClickClearAll', 'Spec == Init'].join('\n');
+    expect(featureActionNames(feature, BASE).slice(-1)).toEqual(['YouClickClearAll']);
+  });
+
+  it.each([
+    ['a parenthesized disjunct', 'Next == BaseNext \\/ (YouClickXOnAChip /\\ ok)'],
+    ['an existential disjunct', 'Next == BaseNext \\/ \\E u \\in Units : YouClickX(u)'],
+    ['a parameterized action', 'Next == BaseNext \\/ YouClickX(1)'],
+    ['a conjunction', 'Next == BaseNext \\/ YouClickClearAll /\\ ok'],
+    ['an empty disjunct', 'Next == BaseNext \\/ \\/ YouClickClearAll'],
+  ])('refuses %s of Next instead of dropping it', (_, next) => {
+    expect(() => featureActionNames(`${next}\nSpec == Init`, BASE)).toThrow(/Next disjunct .* is not a single action name/);
+  });
+
+  it('refuses a BaseNext disjunct that is not a single action name', () => {
+    const base = 'BaseNext ==\n  \\/ YouOpenReport\n  \\/ \\E v \\in V : YouSave(v)\nBaseSpec == Init';
+    expect(() => featureActionNames(FEATURE, base)).toThrow(/BaseNext disjunct .* is not a single action name/);
+  });
 });
 
 describe('witnessModule', () => {

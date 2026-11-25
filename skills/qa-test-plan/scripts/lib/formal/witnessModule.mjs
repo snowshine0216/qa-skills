@@ -2,18 +2,49 @@
 // Why: the pinned TLC (tla2tools 1.7.4, "TLC2 Version 2.19") has no ALIAS keyword in its cfg parser, so a
 // counterexample cannot print ObsOf directly. With obs in the state, each error-trace state shows it.
 // Each action is wrapped in its own operator W_<action>, so TLC labels every step with the action's name
-// (a single "Next /\ obs' = ObsOf'" would label every step with that one operator). Zero-arity actions only.
-import { baseActionNames } from '../model/modelArrows.mjs';
+// (a single "Next /\ obs' = ObsOf'" would label every step with that one operator). Zero-arity actions only:
+// featureActionNames refuses any other disjunct of Next or BaseNext rather than dropping it.
 import { checkModuleName, moduleHeader } from './traceModule.mjs';
 
 const ACTION = /^[A-Za-z][A-Za-z0-9_]*$/;
+const stripComments = text => text.replace(/\(\*[\s\S]*?\*\)/g, ' ').replace(/\\\*.*$/gm, ' ');
+const endsBlock = line => /^(\w+\s*(\([^)]*\))?\s*==|-{4,}|={4,})/.test(line);
+
+// The right-hand side of the top-level definition "name ==", to the next top-level definition or separator.
+function definitionBody(tlaText, name) {
+  const head = new RegExp(`^${name}\\s*==`);
+  const lines = tlaText.split('\n');
+  const start = lines.findIndex(line => head.test(line));
+  if (start < 0) return null;
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex(endsBlock);
+  return [lines[start].replace(head, ''), ...(end < 0 ? rest : rest.slice(0, end))].join('\n');
+}
+
+// The action names of a definition that must be a disjunction of zero-arity action names, comments removed.
+// Strict on purpose: a disjunct the witness module cannot wrap (parenthesized, \E, parameterized) would be left
+// out of WitnessNext, and a search that misses behaviours could wrongly report that a rule holds.
+function strictDisjuncts(body, name) {
+  const parts = stripComments(body).split('\\/').map(part => part.trim());
+  const names = parts[0] === '' ? parts.slice(1) : parts;
+  const bad = names.find(part => !ACTION.test(part));
+  if (bad !== undefined) {
+    throw new Error(`${name} disjunct "${bad.replace(/\s+/g, ' ')}" is not a single action name; the witness `
+      + 'module wraps zero-arity actions only, so write it as a named action and list that name');
+  }
+  return names;
+}
 
 // The actions the feature's Next lists, with BaseNext expanded into the base actions.
-// Reuses baseActionNames on the feature text with its Next renamed (the feature module defines no BaseNext).
 export function featureActionNames(featureText, baseText) {
-  if (!/^Next\s*==/m.test(featureText)) throw new Error('the feature module has no Next definition');
-  const listed = baseActionNames(featureText.replace(/^Next\s*==/m, 'BaseNext =='));
-  return listed.flatMap(name => (name === 'BaseNext' ? baseActionNames(baseText) : [name]));
+  const next = definitionBody(featureText, 'Next');
+  if (next === null) throw new Error('the feature module has no Next definition');
+  const base = () => {
+    const body = definitionBody(baseText, 'BaseNext');
+    if (body === null) throw new Error('the base module has no BaseNext definition');
+    return strictDisjuncts(body, 'BaseNext');
+  };
+  return strictDisjuncts(next, 'Next').flatMap(name => (name === 'BaseNext' ? base() : [name]));
 }
 
 export function witnessModule({ feature, actions }) {

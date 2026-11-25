@@ -28,10 +28,10 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
   beforeEach(() => { tmp = realpathSync(mkdtempSync(join(tmpdir(), 'check-trace-'))); });
   afterEach(() => rmSync(tmp, { recursive: true, force: true }));
 
-  function layout({ obs = true } = {}) {
+  function layout({ obs = true, next = 'BaseNext \\/ YouDoX' } = {}) {
     const feature = join(tmp, 'DEMO-1');
     mkdirSync(join(feature, 'model'), { recursive: true });
-    writeFileSync(join(feature, 'model/Feat.tla'), '---- MODULE Feat ----\nEXTENDS ReportWorkingInstance\nNext == BaseNext \\/ YouDoX\n====\n');
+    writeFileSync(join(feature, 'model/Feat.tla'), `---- MODULE Feat ----\nEXTENDS ReportWorkingInstance\nNext == ${next}\n====\n`);
     writeFileSync(join(feature, 'model/Feat.cfg'), 'SPECIFICATION Spec\nCONSTANT MaxVer = 3\n');
     if (obs) writeFileSync(join(feature, 'model/FeatObs.tla'), '---- MODULE FeatObs ----\nEXTENDS Feat\n====\n');
     const stub = join(tmp, 'java-stub');
@@ -137,5 +137,14 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     const result = run(witnessEntry, [feature, 'REACH_X', join(tmp, 'w.jsonl')], { JAVA: stub, STUB_TEXT_FILE: text, STUB_EXIT: '0' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('REACH_X holds');
+  }, 65000);
+
+  it('exits 2 without running TLC when a Next disjunct is not a single action name', () => {
+    const { feature, stub } = layout({ next: 'BaseNext \\/ \\E u \\in Units : YouDoX(u)' });
+    const args = join(tmp, 'args.txt');
+    const result = run(witnessEntry, [feature, 'REACH_X', join(tmp, 'w.jsonl')], { JAVA: stub, STUB_ARGS: args });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/Next disjunct .* is not a single action name/);
+    expect(existsSync(args)).toBe(false);
   }, 65000);
 });
