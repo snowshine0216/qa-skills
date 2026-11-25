@@ -56,6 +56,25 @@ with its set-up, the variables where its start state differs from the other star
 covered, 1 when some stay uncovered (listed in both files), 2 on a usage or layout error (it needs a feature folder,
 and `model/coverage.md` unless `--all`). Tests: `npx vitest run skills/qa-test-plan/scripts/test/model-walks.test.mjs`.
 
+## Backtest fixture catalog
+
+`node skills/qa-test-plan/scripts/check-fixture-catalog.mjs [catalog.json] [--no-resolve]` checks the Bombadil
+known-bug backtest fixtures (`formal-fixture-catalog/v1`, default
+`docs/plans/2026-11-25-formal-integration/fixtures/catalog.json`, readable form `catalog.md` beside it). It requires:
+- ids F1..F8, each once;
+- `BCIN-<n>` target keys, each with its trigger, and every `requiredDefects` key targeted;
+- unique copy names `RPT_FORMAL_<Fn>_<slug>`;
+- on every fixture: a source, build steps, a grid definition whose objects are in Report Objects, and Bombadil
+  actions and properties from the T3.2/T3.3 vocabulary;
+- an inventory record that the inventory's own `mergeObjects` accepts, with `object_id` null until the copy is built;
+- for F8, exactly one attribute and one metric, mapped to the model units A and M.
+
+It then resolves every inventory source on (folder_path, name) and object_id through the `strategy-object-inventory`
+query verb (read-only). It prints one JSON line. Exit codes: 0 when the catalog is valid and every source resolves,
+1 on problems or an unresolved source, 2 on a usage error or an unreadable file. The logic lives in
+`scripts/lib/formal/fixture{Catalog,Parts,Sources}.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/fixture*`
+and `checkFixtureCatalogCli.test.mjs`.
+
 ## Checking the registry
 
 `node skills/qa-test-plan/scripts/check-base-registry.mjs [<Feature.tla> ...]` exits 0 only when every entry's files
