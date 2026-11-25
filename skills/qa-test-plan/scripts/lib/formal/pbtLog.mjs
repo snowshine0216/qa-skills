@@ -3,7 +3,8 @@
 // with no earlier violation of it, or one that comes more than 3 actions after the last one.
 //
 // Clocks: the log stamps events relative to the start (mm:ss.mmm) and runner warnings with a wall clock. The start
-// is the first wall-clock line minus the relative stamp just before it; the end is the last wall-clock line. A log
+// is the first wall-clock line minus the relative stamp just before it; the end is the later of the last wall-clock
+// line and the start plus the last relative stamp (runner warnings can all come early in a run). A log
 // with no wall clock takes its end from the file time (fileEndedAtMs) when given, and its start from that end minus
 // the last relative stamp; otherwise both are null.
 const ACTION = /^(\d\d):(\d\d)\.(\d{3}) (Clicking|Typing|Scrolling|Pressing|Navigating|Going|Reloading)\b/;
@@ -61,7 +62,7 @@ function stopOf(lines) {
 }
 
 function clocks({ anchor, lastWall, lastRel }, fileEndedAtMs) {
-  if (anchor !== null) return { startedAtMs: anchor, endedAtMs: lastWall };
+  if (anchor !== null) return { startedAtMs: anchor, endedAtMs: Math.max(lastWall, lastRel === null ? lastWall : anchor + lastRel) };
   if (Number.isFinite(fileEndedAtMs) && lastRel !== null) return { startedAtMs: fileEndedAtMs - lastRel, endedAtMs: fileEndedAtMs };
   return { startedAtMs: null, endedAtMs: null };
 }

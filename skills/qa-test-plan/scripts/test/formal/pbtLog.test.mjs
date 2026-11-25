@@ -21,6 +21,18 @@ describe('parsePbtLog', () => {
     });
   });
 
+  it('ends at start plus the last relative stamp when the only wall-clock lines come early (R6 run, 2026-11-25)', () => {
+    const log = [
+      '00:00.000 Waiting',
+      '00:03.700 Clicking <div> (x: 1, y: 1)',
+      '[2026-11-25T03:16:37.908Z WARN  bombadil_browser::browser::instrumentation] failed continuing request',
+      '09:59.950 Clicking <div> (x: 2, y: 2)',
+      '10:00.001 Waiting',
+    ].join('\n');
+    const startedAtMs = Date.parse('2026-11-25T03:16:37.908Z') - 3700;
+    expect(parsePbtLog(log)).toMatchObject({ startedAtMs, endedAtMs: startedAtMs + 600001, lastEventMs: 600001 });
+  });
+
   it('counts a new onset when a property breaks again more than 3 actions after its last violation', () => {
     const log = [
       '00:00.000 Clicking <div> (x: 1, y: 1)', 'P was violated:', '', 'as of 00:00.000, it should..., however at 00:00.000, v = "x"',

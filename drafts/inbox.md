@@ -1,5 +1,13 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-11-25 — R6 pilot Bombadil run on tec-l-1183620: tool and environment facts
+
+- Bombadil v0.8.0 `test-external` attaches to the page as it is and does not navigate to the origin URL; log the browser in straight onto the start page.
+- Bombadil's default `clicks` only target anchors, form controls and ARIA-role elements. The report editor's dropzone chip "x" (`span.clear-icon`) and the EDITOR ⋮ menu (`span.editor-menu-menu-icon`) have no role, so they need a custom action. Even then the clicks rarely land: a CDP press/release without a preceding mouseMoved hit an `mstrmojo-Editor-curtain` overlay. A property that reads an extractor's `.current` must be null-safe; a throw ends the run as "no actions available".
+- Library 11.7.0100: a full load of `/app/config/<app>/<project>/<report>/K53--K46/edit` under a report-mode application applies Remove Objects = Remove from the report. Consumption → Edit under a REST-created application (cloned from the default app) dropped `/config/<app>` from the editor URL (3 of 3).
+- tec-l-1183620 is shared: every custom application was deleted at about 02:41 UTC and again about 03:28 UTC on 2026-11-25. The lane account ai-admin-1 (QA_LANE_1 = QA_LIBRARY_AI_ADMIN_1) holds hundreds of connections and hits "Maximum number of interactive session per user for project exceeded" in MicroStrategy Tutorial; browser helpers must log out, and Tutorial sessions stay open for hours.
+- Source: this run, recorded in `docs/plans/2026-11-24-formal-coverage-scorecard/r6-results.md` §5. Draft capture only; no skill rule changed.
+
 ## 2026-11-25 — BCIN-6386-formal skeleton review: settings surface and accessibility scope
 
 - Owner (xuyin) at the BCIN-6386-formal skeleton gate: test Library application settings (Report Settings > Remove Objects, workstation-homescreen-admin) in **WebStation**, not native Workstation, so the run stays in the browser and needs no Windows manipulation. Parity basis: the same workstation-homescreen-admin component renders in both (PR #935 branches on `isWebStation` only for the button group); parity for other capabilities is not established by this.

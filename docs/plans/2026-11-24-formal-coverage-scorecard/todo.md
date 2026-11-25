@@ -9,8 +9,10 @@
 - [x] S7 stage CLI + step list + SKILL.md (plan-stage-trace) b4c87e7f1; layering fix (skill entry scripts/stage.mjs)
 - [x] S8 run-cost config + step view (plan-stage-trace) 6579568a2
 - [x] Specs: r6-pilot, scorecard-formal-tab (approved 2026-11-24)
-- [ ] r6-pilot run (BCIN-6386-formal + one Bombadil run)
+- [x] r6-pilot run (BCIN-6386-formal + one Bombadil run): counted run 2026-11-25T03:16Z, verdict lead, replay 0/3 valid (gate not completed); INV_GONE_STAYS_GONE not effectively checked (r6-results.md §5). Open: 10-minute rerun with r6-pbt/spec.ts once Bombadil can reach the chip "x"
 - [x] scorecard-formal-tab on fixtures (Playwright desktop + mobile, light + dark: output/playwright/formal-tab/fixtures/)
-- [ ] scorecard-formal-tab verified on pilot data (after r6-pilot)
+- [x] scorecard-formal-tab verified on pilot data (Playwright desktop + mobile, light + dark: output/playwright/formal-tab/pilot/)
 - [x] Review personas (code-reviewer, security-auditor, test-engineer): 12 findings fixed, bfa9b5f0e..cea59f813
+- [x] r6-results.md written (owner judgement line blank)
+- [ ] Owner: run TC-25 by hand (Workstation desktop client); fill the r6-results judgement line
 - [ ] PR (when the owner asks)
