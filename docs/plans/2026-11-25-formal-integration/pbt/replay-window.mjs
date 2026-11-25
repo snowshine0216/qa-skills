@@ -1,7 +1,7 @@
 // T3.5 automated replay of an action window (the 2-of-3 replay gate). Plans the window from a `bombadil trace
 // --json` file and one violated property (skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs), then replays it
 // in fresh Playwright sessions (Chrome, 1024x768, the lane account, ~3 s per step) and checks the oracle.
-// Usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--onset i] [--window n]
+// Usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n]
 //          [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]
 // --profile-root (default <tmpdir>/formal-replay-profiles): one fresh Chrome profile per session; after a batch
 //   `pkill -f -- "--user-data-dir=<profile-root>"` stops a left-over Chrome without touching other browsers.
@@ -15,9 +15,9 @@ import { join } from 'node:path';
 import { parseTraceText, replayPlan } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 
-const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]';
-const FLAGS = { '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot' };
-const NUMERIC = new Set(['onset', 'window', 'runs', 'paceMs']);
+const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]';
+const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot' };
+const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs']);
 
 function parseArgs(argv) {
   const opts = { window: 8, runs: 3, paceMs: 3000, dryRun: false, positional: [] };
@@ -59,7 +59,7 @@ async function main() {
   if (!tracePath || !property || !opts.start || !opts.out) fail(USAGE);
   let plan;
   try {
-    plan = replayPlan(parseTraceText(readFileSync(tracePath, 'utf8')), property, { window: opts.window, onset: opts.onset });
+    plan = replayPlan(parseTraceText(readFileSync(tracePath, 'utf8')), property, { window: opts.window, onset: opts.onset, at: opts.at });
   } catch (e) { fail(e.message); }
   mkdirSync(opts.out, { recursive: true });
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(opts.start);

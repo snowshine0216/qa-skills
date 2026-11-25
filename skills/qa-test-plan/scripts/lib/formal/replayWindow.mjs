@@ -107,8 +107,12 @@ const foldPauses = steps => steps.reduce((acc, step) => {
   return [...acc, step];
 }, []);
 
-export function replayPlan(states, property, { window = 8, onset: given } = {}) {
-  const onset = findOnset(states, property);
+const violatedAt = (state, property) => (state?.metadata?.violations ?? []).some(v => v?.name === property);
+
+// at: a later violating state (another class of the same property); default the first. onset: the window end.
+export function replayPlan(states, property, { window = 8, onset: given, at } = {}) {
+  if (Number.isInteger(at) && !violatedAt(states[at], property)) throw new Error(`${property} is not violated at state ${at}`);
+  const onset = Number.isInteger(at) ? at : findOnset(states, property);
   if (onset === null) throw new Error(`${property} is never violated in this trace`);
   const anchor = Number.isInteger(given) ? given : anchorIndex(states, property, onset);
   const { from, to } = windowRange(states, anchor, window);

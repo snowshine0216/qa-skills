@@ -128,7 +128,7 @@ More switches (T3.4, T3.6):
 ```bash
 ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS \
   node docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs <trace.json> <property> \
-  --start <url or /app/... path> --out <dir> [--onset i] [--window 8] [--runs 3] [--pace-ms 3000] \
+  --start <url or /app/... path> --out <dir> [--at i] [--onset i] [--window 8] [--runs 3] [--pace-ms 3000] \
   [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]
 # after every batch
 NODE_TLS_REJECT_UNAUTHORIZED=0 node --no-warnings docs/plans/2026-11-25-formal-integration/infra/close-lane-sessions.mjs
@@ -137,7 +137,7 @@ pkill -f -- "--user-data-dir=<profile-root>"
 
 - **Plan** (pure, `skills/qa-test-plan/scripts/lib/formal/replay{Window,Oracle,Verdict}.mjs`): the onset is the
   first state that lists the property. A "stayed" INV_GONE_STAYS_GONE reading is a 10 s timer, so the window ends at
-  the state where the tracker started watching that object (the "x"); `--onset` sets the window end by hand. The
+  the state where the tracker started watching that object (the "x"); `--onset` sets the window end by hand, and `--at` picks a later violating state (another class of the same property: its onset and its reading). The
   window is the last `--window` non-Wait actions up to it. A click on a ready chip "x" (the previous state's
   `featureTargets`) becomes "x on <chip>"; a hover click whose press hit an overlay becomes a hover only; the
   spec's `t32SyntheticClicks` becomes a real hover-then-click on the named chip or button; Waits fold into pauses

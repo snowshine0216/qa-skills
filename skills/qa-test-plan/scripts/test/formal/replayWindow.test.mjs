@@ -132,6 +132,18 @@ describe('replayPlan', () => {
     expect(plan.steps.map(s => s.type)).toEqual(['chipX', 'pause']);
   });
 
+  it('takes a later violation with `at` (another class of the same property): its onset and its reading', () => {
+    const later = [
+      ...states,
+      st(4, click(10, 20), { snapshots: [tracker([], ['Year 0s ro'])] }),
+      st(5, 'Wait', { snapshots: [tracker(['Year back (x)'], ['Year 1s ro'])], violations: [violation('INV_GONE_STAYS_GONE')] }),
+    ];
+    const plan = replayPlan(later, 'INV_GONE_STAYS_GONE', { window: 1, at: 5 });
+    expect(plan.onset).toBe(5);
+    expect(plan.oracle.objects).toEqual([{ name: 'Year', how: 'back', via: 'x' }]);
+    expect(() => replayPlan(later, 'INV_GONE_STAYS_GONE', { at: 4 })).toThrow(/not violated at state 4/);
+  });
+
   it('refuses a property that never broke in the run', () => {
     expect(() => replayPlan(states, 'INV_RFR_RESETS_UNDO', {})).toThrow(/never violated/);
   });
