@@ -35,7 +35,14 @@ judgement line are still open there).
 
 ## Evidence
 
-- Tests (merged branch): `npx vitest run skills/qa-test-plan skills/harness-scorecard lib/tests`: 4,488 tests, one
+- **Final (after the review fixes):** `npx vitest run skills/qa-test-plan skills/harness-scorecard lib/tests`: 446
+  files, 4,499 tests pass; bash `run_trace` 29, `dump_graph` 34, `run_feature` 51 pass.
+- **Review** (read-only reviewer over the branch diff): no merge blocker, no wrong-ACCEPT path, all new scorecard values
+  escaped. Five trace-tooling defects fixed test-first: TLC closing lines swallowed into the last state; non-identifier
+  `Next` disjuncts dropped silently (now refused); "violated by the initial state" form (fixture from real TLC 2.19);
+  indented multi-line CONSTANTS in `run-trace.sh`; partial viewport grid in the Bombadil fallback (grid now omitted).
+  R6 300-state prefix now: grid on 0 lines, accepted in 25 s (6.6 M states); the consume-at-150 copy still rejected at 150.
+- Tests (merged branch, before the fixes): `npx vitest run skills/qa-test-plan skills/harness-scorecard lib/tests`: 4,488 tests, one
   failure (spawn budgets of the new CLI tests), fixed in `test(qa-test-plan): give ... budgets`; rerun green.
   Bash: `tests/qa_test_plan_run_trace.sh` 28, `..._dump_graph.sh` 34, `..._run_feature.sh` 51, all pass.
   Scorecard UI tests 998 pass after the rule-board wording fix (test-first).
@@ -56,8 +63,8 @@ judgement line are still open there).
 - **observe-dom.js:** grid zones, REPORT OBJECTS and the /edit screen are justified; undo, retrieval, save-question
   and consumption selectors are **UNVERIFIED** (need a short live session, owner OK). The Bombadil `modelObs`
   snippet (`docs/plans/2026-11-25-formal-integration/pbt/observe-extract.ts`) is not wired into any run.
-- **Housekeeping:** ~60 trace run folders under `output/qa-test-plan/models/XButtonRemoveOnBase/`; three agent
-  worktrees under `.claude/worktrees/` (merged; safe to remove with `git worktree remove`).
+- **Housekeeping:** ~60 trace run folders under `output/qa-test-plan/models/XButtonRemoveOnBase/` (gitignored). The
+  three agent worktrees were removed after the merge; their branches remain.
 - The 30-walk list on the tab is long (each walk collapsed, the list not).
 
 ## Resume
