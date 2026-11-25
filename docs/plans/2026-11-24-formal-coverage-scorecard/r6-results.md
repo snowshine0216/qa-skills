@@ -28,7 +28,7 @@ Able to fail: with removal arming Undo, INV_RFR_RESETS_UNDO breaks in 2 steps; t
 
 Read after the freeze: the old plan `output/qa-test-plan/BCIN-6386/` (r2), its runs `20261117-1439` and
 `20261118-0952`, the 14 linked defects BCIN-10864..10936 and the automation PRs web-dossier #25667 and #25675.
-The old plan's arrow mapping is a judgement made against each old case's step text. A step whose start state the
+Full detail: [r6-comparison.md](r6-comparison.md). The old plan's arrow mapping is a judgement made against each old case's step text. A step whose start state the
 text does not fix was not counted.
 
 | | Old plan (no model) | Pilot (model) |
