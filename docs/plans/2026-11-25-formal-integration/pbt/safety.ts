@@ -3,9 +3,9 @@
 // explicit allowlist of controls and never offer a blocked one.
 import { clicks } from "@antithesishq/bombadil/browser/defaults/actions";
 import { isAction } from "@antithesishq/bombadil/actions";
-import { extract, type ActionTemplate, type Fingerprint } from "@antithesishq/bombadil/browser";
-import { ABLE_TO_FAIL, CLOSE_DONT_SAVE } from "./config.ts";
-import { safely, shownEls, spinning, SPINNING } from "./page.ts";
+import { extract, getFingerprint, type ActionTemplate, type Fingerprint } from "@antithesishq/bombadil/browser";
+import { ABLE_TO_FAIL, CLOSE_DONT_SAVE, STUCK_SECONDS } from "./config.ts";
+import { centreOf, safely, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
 
 export const onLoginPage = extract((s) => s.window.location.pathname.includes("/auth/"));
 
@@ -27,14 +27,33 @@ export const promptOpen = extract((s) => safely(false, () => shownEls(s.document
 export const saveDialog = extract((s) => safely(false, () =>
   shownEls(s.document, "[role=dialog], [role=alertdialog], .ant-modal").some((n) => /do you want to save/i.test(n.innerText || ""))));
 
-// Busy (D6 + R6): a spinner, the execution overlay ("Cancel" / "Run in Background"), or a progress toast.
-export const busy = extract((s) => safely(false, () => {
-  const d = s.document;
+// Busy (D6 + R6): a spinner, the execution overlay ("Cancel" / "Run in Background"), or a progress toast. The first
+// live run (2026-11-25 08:25Z, grid, F4) had it true in 1,442 of 2,161 states, and every stretch was a real load:
+// "Loading Data..." after the removals (11 s), and Edit Drill Map > Browse stuck on "Loading..." (35 s, until the
+// error dialog). So the selectors stay; the stuck case gets an escape (stuck below) and the trap is blocked.
+const busyNow = (d: Document): boolean => {
   const executing = shownEls(d, "[data-feature-id=content-execution-cancel], button, [role=button]")
     .some((n) => n.matches("[data-feature-id=content-execution-cancel]") || /^run in background$/i.test((n.innerText || "").trim()));
   const toast = shownEls(d, ".ant-message, .ant-notification, [role=status], [role=alert], [class*=toast i]")
     .some((n) => /(loading|canceling|cancelling|processing|executing|please wait)/i.test(n.innerText || ""));
   return executing || toast || shownEls(d, SPINNING).length > 0;
+};
+export const busy = extract((s) => safely(false, () => busyNow(s.document)));
+
+// Stuck: busy without a break for `seconds`; past STUCK_SECONDS, the shown "Cancel" buttons (a dialog's, or the
+// "Loading Data..." notification's; JUSTIFIED by the 08:25Z screenshots) are offered as a way out (spec.ts
+// escapeStuck). Never while a prompt is open: a prompt's Cancel leaves the boundary (D6).
+export type Stuck = { seconds: number; cancels: { fingerprint: Fingerprint; point: Pt }[] };
+const cancelButtons = (d: Document, w: Window) => shownEls(d, "button, [role=button]")
+  .filter((e) => /^cancel$/i.test((e.innerText || "").trim()))
+  .flatMap((e) => { const p = centreOf(w, e); return p ? [{ fingerprint: getFingerprint(e), point: p }] : []; });
+export const stuck = extract((s) => safely<Stuck>({ seconds: 0, cancels: [] }, () => {
+  const w = s.window as unknown as { __t32BusySince?: number | null };
+  const now = Date.now();
+  const since = busyNow(s.document) ? (w.__t32BusySince ?? now) : null;
+  w.__t32BusySince = since;
+  const seconds = since === null ? 0 : Math.round((now - since) / 1000);
+  return { seconds, cancels: seconds >= STUCK_SECONDS ? cancelButtons(s.document, s.window) : [] };
 }));
 
 // R6: until the editor or the consumption view renders there is nothing safe to do. JUSTIFIED (R6 markers).
@@ -47,8 +66,13 @@ const BLOCK = /(delete|remove|share|save|duplicate|add to library|log ?out|sign 
 const ALLOW = /^\s*(remove all|remove|clear|clear all)\s*$/i;
 const DONT_SAVE = /^\s*don['’]?t save\s*$/i;
 const PROMPT_EXIT = /(cancel|close)/i;
-// ABLE_TO_FAIL only: default clicks that reset the removal tracker (an enabled Undo/Redo, an "Add").
-const RESETS_TRACKER = /^\s*(undo|redo|add)\s*$/i;
+// A known trap, blocked in every mode: Edit Drill Map > Browse sticks on "Loading..." and ends in "An unknown error
+// has occurred" ("Expected drag drop context"). D6 lead, 5 of R6's 9 INV_ERR onsets, and both onsets of the 08:25Z
+// run (i 903-904, 1981-1988); it costs 35 s or more of a run and adds nothing about this feature.
+const KNOWN_TRAP = /^\s*edit drill map\s*$/i;
+// ABLE_TO_FAIL only: default clicks that reset the removal tracker (an enabled Undo/Redo, any "Add"), and noise that
+// only reloads data (Re-Execute, Re-Prompt, Pause/Resume Data Retrieval) and eats the 90 s.
+const RESETS_TRACKER = /^\s*(undo|redo|add\b.*|re-execute|re-prompt|pause data retrieval|resume data retrieval)\s*$/i;
 
 const label = (f: Fingerprint) => [f.textContent, f.accessibleName, f.id, f.testId, f.nameAttr].filter(Boolean).join(" ");
 const texts = (f: Fingerprint) => [f.textContent || "", f.accessibleName || ""];
@@ -59,7 +83,8 @@ export const dontSaveAllowed = (f: Fingerprint) => CLOSE_DONT_SAVE && saveDialog
 // with Reload instead (spec.ts recoverFromError). The INV_ERR violation still counts.
 const errorOk = (f: Fingerprint) => errorDialog.current !== null && /^ok$/i.test((f.textContent || f.accessibleName || "").trim());
 const blocked = (f: Fingerprint) =>
-  (BLOCK.test(label(f)) && !allowed(f) && !dontSaveAllowed(f)) || (promptOpen.current && PROMPT_EXIT.test(label(f))) || errorOk(f);
+  (BLOCK.test(label(f)) && !allowed(f) && !dontSaveAllowed(f)) || (promptOpen.current && PROMPT_EXIT.test(label(f))) || errorOk(f)
+  || texts(f).some((t) => KNOWN_TRAP.test(t));
 
 type Click = { fingerprint: Fingerprint; point: { x: unknown; y: unknown } };
 const nearTop = (c: Click) => typeof c.point.y === "number" && c.point.y < 45;
@@ -70,15 +95,18 @@ const titleClose = (c: Click) => !CLOSE_DONT_SAVE && named(c, /^close$/i) && nea
 // Consumption's Edit dropped the /app/config/<app> prefix (R6, 3 of 3): outside the boundary. JUSTIFIED (R6).
 const consumptionEdit = (c: Click) => named(c, /^edit$/i) && nearTop(c);
 
-// R6: REPORT OBJECTS' search box and type control stay out of reach (typed text or a type filter hides objects).
-const roFilterBoxes = extract((s) => safely<{ l: number; t: number; r: number; b: number }[]>([], () =>
-  Array.from(s.document.querySelectorAll(".reportObjectsContainer input, .reportObjectsContainer .search-type"))
+// Areas default clicks never land in. R6: REPORT OBJECTS' search box and type control (typed text or a type filter
+// hides objects). ABLE_TO_FAIL also: the whole ALL OBJECTS panel. In run t32-grid-F4-r4 every one of its 27 tracker
+// resets followed a click there (rows show a hover "Add"; a press there adds the object, which resets the tracker).
+const NO_CLICK = ".reportObjectsContainer input, .reportObjectsContainer .search-type" + (ABLE_TO_FAIL ? ", .objectBrowserContainer" : "");
+const noClickBoxes = extract((s) => safely<{ l: number; t: number; r: number; b: number }[]>([], () =>
+  Array.from(s.document.querySelectorAll(NO_CLICK))
     .map((e) => e.getBoundingClientRect()).map((r) => ({ l: r.left - 2, t: r.top - 2, r: r.right + 2, b: r.bottom + 2 }))));
-const inRoFilter = (c: Click) => {
+const inNoClickBox = (c: Click) => {
   const { x, y } = c.point;
-  return typeof x === "number" && typeof y === "number" && roFilterBoxes.current.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
+  return typeof x === "number" && typeof y === "number" && noClickBoxes.current.some((b) => x >= b.l && x <= b.r && y >= b.t && y <= b.b);
 };
 const resetsTracker = (c: Click) => ABLE_TO_FAIL && texts(c.fingerprint).some((t) => RESETS_TRACKER.test(t));
 
-const unsafe = (c: Click) => blocked(c.fingerprint) || titleClose(c) || consumptionEdit(c) || inRoFilter(c) || resetsTracker(c);
+const unsafe = (c: Click) => blocked(c.fingerprint) || titleClose(c) || consumptionEdit(c) || inNoClickBox(c) || resetsTracker(c);
 export const safeClicks = clicks.filter((a: ActionTemplate) => !(isAction(a, "Click") && unsafe(a.Click)));

@@ -34,6 +34,9 @@ case "$MODE" in
   *) die "MODE must be report or grid" ;;
 esac
 case "${CLOSE_DONT_SAVE:-0}" in 0) CDS=false ;; 1) CDS=true ;; *) die "CLOSE_DONT_SAVE must be 0 or 1" ;; esac
+[[ "$PORT" =~ ^[0-9]+$ ]] || die "PORT must be a number"
+# An orphan Chrome from an earlier run held 9343 through runs r1-r6 (2026-11-25): login and Bombadil then drive it.
+if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then die "port $PORT is in use (an orphan Chrome?): stop it first"; fi
 
 LIB="$(grep -E "^${LIB_VAR}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"')"; LIB="${LIB%/}"
 [[ "$LIB" =~ ^https?:// ]] || die "$LIB_VAR is not an http(s) URL"
@@ -53,6 +56,10 @@ echo "[t32] login $(date -u +%FT%TZ)"
 ENV_FILE="$ENV_FILE" USER_VAR="$USER_VAR" PASS_VAR="$PASS_VAR" CHROME="$CHROME" \
   node "$HERE/cdp-login.mjs" "$PORT" "$PROFILE" "$START" > "$OUT/login.json" 2>&1
 cat "$OUT/login.json"
+if ! grep -q '"editor":true' "$OUT/login.json"; then
+  echo "[t32] the editor did not load after login: no exploration"
+  kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"; exit 1
+fi
 echo "[t32] explore $(date -u +%FT%TZ)"
 (cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
   --instrument-javascript inline --allow-url "$URL*" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1

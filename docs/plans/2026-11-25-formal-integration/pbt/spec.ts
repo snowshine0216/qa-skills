@@ -21,7 +21,7 @@ import type { ActionGenerator } from "@antithesishq/bombadil/actions";
 import { actions, weighted, type ActionTemplate } from "@antithesishq/bombadil/browser";
 import { inputs, reload, scroll, waitOnce } from "@antithesishq/bombadil/browser/defaults/actions";
 import * as C from "./config.ts";
-import { busy, errorDialog, loading, notRendered, onLoginPage, safeClicks, saveDialog } from "./safety.ts";
+import { busy, errorDialog, loading, notRendered, onLoginPage, promptOpen, safeClicks, saveDialog, stuck } from "./safety.ts";
 import { tracker } from "./tracker.ts";
 import { burst, featureTargets, type Kind, type Target } from "./targets.ts";
 import { syntheticBursts, syntheticHover, syntheticX } from "./synthetic.ts";
@@ -108,3 +108,10 @@ export const burstRepeat = actions(() => {
 // R6: a server-error dialog's OK leaves the boundary, so recover with Reload; wait while busy or not rendered.
 export const recoverFromError = actions(() => (errorDialog.current !== null ? ["Reload"] : []));
 export const waitWhileBusy = actions(() => (busy.current || notRendered.current !== false ? ["Wait"] : []));
+// Busy for STUCK_SECONDS without a break: Escape (code 27) or a shown Cancel, never while a prompt is open (D6).
+// Without it the 08:25Z run waited 35 s in a stuck dialog until an error dialog and a Reload ended the session.
+export const escapeStuck = actions(() => {
+  const s = stuck.current;
+  if (s.seconds < C.STUCK_SECONDS || promptOpen.current) return [];
+  return [{ PressKey: { code: 27 } }, ...s.cancels.map((c) => ({ Click: c }))];
+});

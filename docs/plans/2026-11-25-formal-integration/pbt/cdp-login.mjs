@@ -35,16 +35,31 @@ ws.addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.id &
 const send = (method, params = {}) => new Promise((done) => { const id = ++lastId; pending.set(id, done); ws.send(JSON.stringify({ id, method, params })); });
 const evalJs = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })).result?.result?.value;
 
+const onAuth = async () => String(await evalJs('location.pathname')).includes('/auth/');
+// The values go into the page as JSON string literals, never into a log. Up to 3 attempts: a fill sent before the
+// form is wired did nothing in run t32-grid-F4-r3 (still on the login page after 99 s).
+const fillAndSubmit = () => evalJs(`(() => { const f = document.querySelector('#loginForm'); const set = (s, v) => { const el = f.querySelector(s); el.focus(); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }; set('input[name=username]', ${JSON.stringify(user)}); set('input[name=password]', ${JSON.stringify(pass)}); document.querySelector('#loginButton').click(); return true; })()`);
 await send('Page.navigate', { url: target });
 for (let i = 0; i < 120 && !(await evalJs('!!document.querySelector("#loginForm")')); i++) await sleep(500);
-// The values go into the page as JSON string literals, never into a log.
-await evalJs(`(() => { const f = document.querySelector('#loginForm'); const set = (s, v) => { const el = f.querySelector(s); el.focus(); el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }; set('input[name=username]', ${JSON.stringify(user)}); set('input[name=password]', ${JSON.stringify(pass)}); document.querySelector('#loginButton').click(); return true; })()`);
+for (let attempt = 0; attempt < 3 && await onAuth(); attempt++) {
+  for (let i = 0; i < 120 && !(await evalJs('!!document.querySelector("#loginForm #loginButton")')); i++) await sleep(500);
+  await sleep(1500);
+  await fillAndSubmit();
+  for (let i = 0; i < 40 && await onAuth(); i++) await sleep(500);
+}
 const started = Date.now();
+// Library session trap (infra/README.md): an editor URL opened right after login showed "Session Timed Out" (6 of 7
+// fixtures; run t32-grid-F4-r1 lost its session at 1.85 s). Settle 8 s, then open the editor URL fresh.
+await sleep(8000);
+await send('Page.navigate', { url: target });
 let url = '';
-for (let i = 0; i < 240; i++) {
+for (let i = 0; i < 180; i++) {
   url = await evalJs('location.href');
-  if (url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit, table, [class*=grid i]")')) break;
+  if (url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit")')) break;
   await sleep(500);
 }
-console.log(JSON.stringify({ loggedIn: url.startsWith(target), url, seconds: Math.round((Date.now() - started) / 1000) }));
+const editor = url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit")');
+// On a failed login, the page's visible text says why (input values are not part of innerText, so no secret).
+const authText = url.includes('/auth/') ? String(await evalJs('document.body ? document.body.innerText : ""')).replace(/\s+/g, ' ').slice(0, 300) : undefined;
+console.log(JSON.stringify({ loggedIn: !url.includes('/auth/'), editor, url, seconds: Math.round((Date.now() - started) / 1000), authText }));
 ws.close();
