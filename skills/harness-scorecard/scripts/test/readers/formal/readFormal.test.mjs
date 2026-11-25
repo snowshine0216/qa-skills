@@ -19,7 +19,7 @@ describe('readFormal on the pilot fixtures', () => {
 
   it('reads every input into valid formal rows with four ok receipts', () => {
     const out = read()
-    expect(kindsOf(out.rows)).toEqual({ 'tlc-run': 4, coverage: 1, result: 6, 'pbt-run': 5, surface: 1, 'backlog-item': 16, plan: 2 })
+    expect(kindsOf(out.rows)).toEqual({ 'tlc-run': 4, coverage: 1, result: 6, 'pbt-run': 5, surface: 1, 'backlog-item': 16, plan: 2, arrow: 3, compare: 1, walks: 1, model: 1 })
     out.rows.forEach((row) => expect(validateRow(row)).toEqual({ ok: true, errors: [] }))
     expect(out.rows.every((r) => r.lane === 'formal' && r.id.startsWith('formal:'))).toBe(true)
     expect(out.receipts.map((r) => [r.sourceId, r.status, r.itemsRead])).toEqual([
@@ -93,7 +93,10 @@ describe('readFormal on the pilot fixtures', () => {
     expect(read().quarantine.map((q) => [q.ref, q.reason])).toEqual([['qa-test-plan/BCIN-6386-formal/model/coverage.md', 'RESULTS_TABLE_MISSING']])
     writeFileSync(md, '| Result | Kind | Went to |\n|---|---|---|\n| a | reach | TC-01 |\n| b | reach | elsewhere |\n')
     const out = read()
-    expect(out.quarantine).toEqual([{ ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'RESULTS_ROW_INVALID', detail: 'coverage.md Results line 4: "elsewhere" is not Qn, Align n, TC-n, BG-n or "none: <reason>"' }])
+    expect(out.quarantine).toEqual([
+      { ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'RESULTS_ROW_INVALID', detail: 'coverage.md Results line 4: "elsewhere" is not Qn, Align n, TC-n, BG-n or "none: <reason>"' },
+      { ref: 'qa-test-plan/BCIN-6386-formal/model/coverage.md', reason: 'ARROW_TABLE_MISSING', detail: null },
+    ])
     expect(kindsOf(out.rows).result).toBe(1)
   })
 

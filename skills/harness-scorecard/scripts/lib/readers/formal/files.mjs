@@ -12,6 +12,15 @@ export const subdirs = (dir) => {
   }
 }
 
+// The regular files of a folder with the given extension, sorted; never a symlink, [] when unreadable.
+export const filesIn = (dir, ext) => {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile() && e.name.endsWith(ext)).map((e) => e.name).sort()
+  } catch {
+    return []
+  }
+}
+
 export const isDir = (path) => existsSync(path)
 
 export const realOrSelf = (path) => {

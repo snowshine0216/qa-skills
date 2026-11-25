@@ -4,7 +4,8 @@ import { basename, dirname, join } from 'node:path'
 import { walkFiles } from '../shared/files.mjs'
 import { pbtFacts, tlcRunFacts } from './records.mjs'
 import { dayOf, formalRow, projectOf } from './rows.mjs'
-import { isDir, readJson } from './files.mjs'
+import { isDir, readJson, readText } from './files.mjs'
+import { parseBreakPaths } from './breakPaths.mjs'
 
 const filesNamed = (root, name) => (isDir(root) ? walkFiles(root).filter((rel) => basename(rel) === name).sort() : [])
 
@@ -20,17 +21,26 @@ const readRecord = (abs, ref, key, toFacts) => {
 
 const collect = (reads, toRow) => ({
   rows: reads.filter((r) => r.facts).map(toRow),
-  quarantine: reads.map((r) => r.quarantine).filter(Boolean),
+  quarantine: reads.flatMap((r) => [r.quarantine, r.extra]).filter(Boolean),
   itemsRead: reads.filter((r) => r.facts).length,
 })
 
 // <Module>/<stamp>[/out]/run.json → key <Module>/<stamp>.
 const runKey = (rel) => dirname(rel).replace(/\/out$/, '')
 
+// The run's break paths from <Module>/<stamp>/out/report.md: null when there is no report (a run that stopped
+// before the statechart); an unreadable one is quarantined and the run still counts.
+const withPaths = (modelsRoot, rel, read) => {
+  if (!read.facts) return read
+  const ref = `qa-test-plan/models/${runKey(rel)}/out/report.md`
+  const report = readText(join(modelsRoot, runKey(rel), 'out', 'report.md'), ref)
+  return { ...read, facts: { ...read.facts, paths: parseBreakPaths(report.text ?? null) }, extra: report.quarantine ?? null }
+}
+
 export const readTlcRuns = (modelsRoot, readAt) => {
   const reads = filesNamed(modelsRoot, 'run.json').map((rel) => {
     const ref = `qa-test-plan/models/${rel}`
-    return { ref, key: runKey(rel), ...readRecord(join(modelsRoot, rel), ref, null, tlcRunFacts) }
+    return { ref, key: runKey(rel), ...withPaths(modelsRoot, rel, readRecord(join(modelsRoot, rel), ref, null, tlcRunFacts)) }
   })
   // run: the record's path relative to the main checkout, as a runs.jsonl pointer names it (the merge key).
   return collect(reads, (r) => formalRow({

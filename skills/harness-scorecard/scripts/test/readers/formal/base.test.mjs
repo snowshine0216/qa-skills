@@ -47,13 +47,21 @@ describe('surfaceFacts', () => {
           'probe-drift': { open: 1, closed: 0 }, 'unreachable-escape': { open: 0, closed: 0 },
         },
       },
-      baseRules: null,
+      baseRules: null, ruleNotes: null,
     })
   })
 
   it('the base rules: the INVARIANT names of the base cfg, read with qa-test-plan cfgInvariants', () => {
     const cfg = readFileSync(join(MODELS, 'report-editor', 'ReportWorkingInstance.cfg'), 'utf8')
     expect(surfaceFacts(surface, items, '2026-11-30', cfg).baseRules).toEqual(['TypeOK', 'INV_LIVE', 'INV_NOLOSS', 'INV_ASK', 'INV_CONSUME'])
+  })
+
+  it('the base rules\' plain words: the comment above each base cfg INVARIANT in the base module', () => {
+    const cfg = readFileSync(join(MODELS, 'report-editor', 'ReportWorkingInstance.cfg'), 'utf8')
+    const tla = readFileSync(join(MODELS, 'report-editor', 'ReportWorkingInstance.tla'), 'utf8')
+    expect(surfaceFacts(surface, items, '2026-11-30', cfg, tla).ruleNotes).toMatchObject({ INV_LIVE: 'in a live editor the grid shows the current definition.' })
+    expect(surfaceFacts(surface, items, '2026-11-30', cfg, tla).ruleNotes).not.toHaveProperty('TypeOK')
+    expect(surfaceFacts(surface, items, '2026-11-30', null, tla).ruleNotes).toBe(null)
   })
 
   it('a recorded build and an unreadable backlog (null counts, never 0)', () => {
