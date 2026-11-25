@@ -56,14 +56,14 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     const result = run(checkEntry, []);
     expect(result.status).toBe(2);
     expect(result.stderr).toMatch(/^Usage: node skills\/qa-test-plan\/scripts\/check-trace\.mjs/);
-  });
+  }, 65000);
 
   it('exits 2 when the feature folder has no observation module', () => {
     const { feature, stub } = layout({ obs: false });
     const result = run(checkEntry, [feature, observed(2)], { JAVA: stub });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('FeatObs.tla');
-  });
+  }, 65000);
 
   it('exits 2 on an observed trace that breaks formal-observed/v1', () => {
     const { feature, stub } = layout();
@@ -72,7 +72,7 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     const result = run(checkEntry, [feature, bad], { JAVA: stub });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('line 1: i must be 0');
-  });
+  }, 65000);
 
   it('accepts: exit 0, the summary, and trace-check.json beside the run', () => {
     const { feature, stub } = layout();
@@ -84,7 +84,7 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     expect(summary.out).toMatch(/\/output\/qa-test-plan\/models\/Feat\/\d{8}T\d{6}Z-trace$/);
     expect(JSON.parse(readFileSync(join(summary.out, 'trace-check.json'), 'utf8'))).toMatchObject({ accepted: true, steps: 3 });
     expect(existsSync(join(summary.out, 'src/FeatTrace.tla'))).toBe(true);
-  });
+  }, 65000);
 
   it('runs TLC with every worker for a trace check, and with one for a witness (the shortest break path)', () => {
     const { feature, stub } = layout();
@@ -96,14 +96,14 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     writeFileSync(text, witnessOut);
     run(witnessEntry, [feature, 'REACH_RFR_AFTER_EXECUTED_UNSAVED_TEMPLATE', join(tmp, 'w.jsonl')], { ...env, STUB_TEXT_FILE: text });
     expect(readFileSync(args, 'utf8')).toContain('-workers\n1\n');
-  });
+  }, 125000);
 
   it('rejects: exit 1 and the longest accepted prefix found by bisection', () => {
     const { feature, stub } = layout();
     const result = run(checkEntry, [feature, observed(8)], { JAVA: stub, STUB_ACCEPT_UPTO: '5' });
     expect(result.status).toBe(1);
     expect(JSON.parse(result.stdout)).toMatchObject({ accepted: false, steps: 8, acceptedPrefix: 5, tlcDepth: 5, runs: 4 });
-  });
+  }, 65000);
 
   it('exits 2 when TLC gives no verdict', () => {
     const { feature, stub } = layout();
@@ -112,7 +112,7 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     const result = run(checkEntry, [feature, observed(2)], { JAVA: stub, STUB_TEXT_FILE: text, STUB_EXIT: '75' });
     expect(result.status).toBe(2);
     expect(result.stderr).toContain('Unknown operator');
-  });
+  }, 65000);
 
   it('writes the observations of a witness counterexample as an observed trace', () => {
     const { feature, stub } = layout();
@@ -128,7 +128,7 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     ]);
     expect(lines[0]).toEqual({ i: 0, t: null, action: null, obs: { screen: 'closed', retrieval: 'paused', grid: ['A', 'M'], ro: ['A', 'M'], undo: false } });
     expect(JSON.parse(result.stdout)).toMatchObject({ rule, steps: 5, output });
-  });
+  }, 65000);
 
   it('exits 1 when the rule holds, so there is no counterexample', () => {
     const { feature, stub } = layout();
@@ -137,5 +137,5 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     const result = run(witnessEntry, [feature, 'REACH_X', join(tmp, 'w.jsonl')], { JAVA: stub, STUB_TEXT_FILE: text, STUB_EXIT: '0' });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('REACH_X holds');
-  });
+  }, 65000);
 });

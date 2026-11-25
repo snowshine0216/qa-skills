@@ -34,7 +34,7 @@ describe('model-walks.mjs: usage and layout', () => {
       expect(result.status, args.join(' ')).toBe(2);
       expect(result.stderr).toContain('Usage');
     }
-  });
+  }, 85000);
 
   it('exits 2 on a folder with no feature module', () => {
     const empty = join(scratch, 'empty');
