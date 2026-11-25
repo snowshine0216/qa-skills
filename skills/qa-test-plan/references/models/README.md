@@ -37,6 +37,7 @@ They serve every surface. Each finds the base from the feature module's `EXTENDS
 | `run-feature.sh` | checks a feature module, or a base alone, with the statechart skill, and writes the run's record `<out>/run.json` (`formal-tlc-run/v1`: counts from `tlc.out`, rules from `report.md`, and `featureRulesBroken`, the broken rules that are not `INVARIANT`s of the surface's base cfg) whatever statechart's exit, which it keeps. A module in `<feature-dir>/model/` also appends a pointer to `<feature-dir>/formal/runs.jsonl`; `--feature-dir <dir>` and `--purpose check\|able-to-fail\|base` set them for a copy outside `model/` (tests: `bash tests/qa_test_plan_run_feature.sh`) |
 | `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
 | `run-trace.sh` | spike (S2): runs TLC on a generated trace or witness module that `EXTENDS <Feature>Obs.tla` (beside the feature module), with the feature cfg's constants only; `scripts/check-trace.mjs` and `scripts/trace-from-counterexample.mjs` call it. Findings: `docs/plans/2026-11-25-formal-integration/trace-validation-spike.md` (tests: `bash tests/qa_test_plan_run_trace.sh`) |
+| `run-tlc.sh` | runs TLC once on a feature module with a cfg as written (one worker, no `-continue`); `scripts/assumption-sweep.mjs` calls it per run of an assumption sweep ([report-editor README](report-editor/README.md#assumption-switches)) (tests: `bash tests/qa_test_plan_run_tlc.sh`) |
 | `report-editor/observe-dom.js` | spike (S2): reads what the report editor shows (grid, Report Objects; undo, retrieval, ask and consume UNVERIFIED) for an observed trace, in a Bombadil extract or Playwright `page.evaluate` |
 | `out-dir.sh` | the default output folder for the runners: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
 | `resolve-base.sh` | `EXTENDS` → registry entry (`scripts/resolve-base.mjs`). An unknown base exits 2; a `candidate` base warns on stderr |
@@ -55,6 +56,13 @@ with its set-up, the variables where its start state differs from the other star
 (`formal-walks/v1`, read by the scorecard), and prints a one-line JSON summary. Exit 0 when every target arrow is
 covered, 1 when some stay uncovered (listed in both files), 2 on a usage or layout error (it needs a feature folder,
 and `model/coverage.md` unless `--all`). Tests: `npx vitest run skills/qa-test-plan/scripts/test/model-walks.test.mjs`.
+
+## Assumption sweep
+
+`node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs TLC on
+every combination of a feature module's assumption switches (`\* SWITCH Q<n>: ...` + `CONSTANT <Name>`) and writes
+the decision table `model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`). The convention and
+the run details: [report-editor README](report-editor/README.md#assumption-switches).
 
 ## Checking the registry
 
