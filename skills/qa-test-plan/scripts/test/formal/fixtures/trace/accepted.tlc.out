@@ -1,0 +1,110 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 72 and seed -3079294129870204424 with 1 worker on 14 cores with 10923MB heap and 64MB offheap memory [pid: 47671] (Mac OS X 26.7.3 aarch64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /work/src/XButtonRemoveOnBaseTrace.tla
+Parsing file /work/src/XButtonRemoveOnBaseObs.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/Sequences.tla
+Parsing file /work/src/XButtonRemoveOnBase.tla
+Parsing file /work/src/ReportWorkingInstance.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module ReportWorkingInstance
+Semantic processing of module XButtonRemoveOnBase
+Semantic processing of module XButtonRemoveOnBaseObs
+Semantic processing of module XButtonRemoveOnBaseTrace
+Starting... (2026-11-25 14:19:19)
+Computing initial states...
+Finished computing initial states: 2 distinct states generated at 2026-11-25 14:19:20.
+Error: Invariant TraceNotDone is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ i = 1
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "closed"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 2: <TraceNext line 18, col 3 to line 21, col 30 of module XButtonRemoveOnBaseTrace>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "url"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ i = 2
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "author"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+State 3: <TraceNext line 18, col 3 to line 21, col 30 of module XButtonRemoveOnBaseTrace>
+/\ vManip = FALSE
+/\ dirty = TRUE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "url"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ i = 3
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 2
+/\ parent = <<0, 1, 0>>
+/\ kind = <<"saved", "feature", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {"M"}, ro |-> {"M"}, own |-> TRUE, rfr |-> TRUE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {"A"} ]
+/\ screen = "author"
+/\ wVer = 2
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ promptFrom = "none"
+
+5 states generated, 5 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 3.
+The average outdegree of the complete state graph is 1 (minimum is 1, the maximum 1 and the 95th percentile is 1).
+Finished in 00s at (2026-11-25 14:19:20)

@@ -1,0 +1,188 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 128 and seed 5044403807084421013 with 1 worker on 14 cores with 10923MB heap and 64MB offheap memory [pid: 47148] (Mac OS X 26.7.3 aarch64, Eclipse Adoptium 25.0.5.1 x86_64, MSBDiskFPSet, DiskStateQueue).
+Parsing file /work/src/XButtonRemoveOnBaseWitness.tla
+Parsing file /work/src/XButtonRemoveOnBaseObs.tla
+Parsing file /work/src/XButtonRemoveOnBase.tla
+Parsing file /work/src/ReportWorkingInstance.tla
+Parsing file /tmp/Naturals.tla
+Parsing file /tmp/Sequences.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module ReportWorkingInstance
+Semantic processing of module XButtonRemoveOnBase
+Semantic processing of module XButtonRemoveOnBaseObs
+Semantic processing of module XButtonRemoveOnBaseWitness
+Starting... (2026-11-25 14:19:09)
+Computing initial states...
+Finished computing initial states: 2 distinct states generated at 2026-11-25 14:19:09.
+Error: Invariant REACH_RFR_AFTER_EXECUTED_UNSAVED_TEMPLATE is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 0
+/\ undoS = <<>>
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "closed"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "paused"
+/\ obj = "orig"
+/\ obs = [ screen |-> "closed",
+  retrieval |-> "paused",
+  grid |-> {"A", "M"},
+  ro |-> {"A", "M"},
+  undo |-> FALSE ]
+/\ promptFrom = "none"
+
+State 2: <W_YouOpenReport line 7, col 20 to line 7, col 49 of module XButtonRemoveOnBaseWitness>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "none"
+/\ xVer = 1
+/\ undoS = <<>>
+/\ startVer = 0
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "consume"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ obs = [ screen |-> "consume",
+  retrieval |-> "live",
+  grid |-> {"A", "M"},
+  ro |-> {"A", "M"},
+  undo |-> FALSE ]
+/\ promptFrom = "none"
+
+State 3: <W_YouClickEdit line 16, col 19 to line 16, col 47 of module XButtonRemoveOnBaseWitness>
+/\ vManip = FALSE
+/\ dirty = FALSE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "edit"
+/\ xVer = 1
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 1
+/\ parent = <<0, 0, 0>>
+/\ kind = <<"saved", "none", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "author"
+/\ wVer = 1
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ obs = [ screen |-> "author",
+  retrieval |-> "live",
+  grid |-> {"A", "M"},
+  ro |-> {"A", "M"},
+  undo |-> FALSE ]
+/\ promptFrom = "none"
+
+State 4: <W_YouAddToTheTemplate line 19, col 26 to line 19, col 61 of module XButtonRemoveOnBaseWitness>
+/\ vManip = FALSE
+/\ dirty = TRUE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "edit"
+/\ xVer = 2
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 2
+/\ parent = <<0, 1, 0>>
+/\ kind = <<"saved", "template", "none">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {} ]
+/\ screen = "author"
+/\ wVer = 2
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ obs = [ screen |-> "author",
+  retrieval |-> "live",
+  grid |-> {"A", "M"},
+  ro |-> {"A", "M"},
+  undo |-> FALSE ]
+/\ promptFrom = "none"
+
+State 5: <W_YouChooseRemoveFromReportInTheMenu line 37, col 41 to line 37, col 91 of module XButtonRemoveOnBaseWitness>
+/\ vManip = FALSE
+/\ dirty = TRUE
+/\ tmplOf = [orig |-> FALSE, copy |-> FALSE, tmpl |-> FALSE]
+/\ silentLoss = FALSE
+/\ entry = "edit"
+/\ xVer = 3
+/\ undoS = <<>>
+/\ startVer = 1
+/\ redoS = <<>>
+/\ nextVer = 3
+/\ parent = <<0, 1, 2>>
+/\ kind = <<"saved", "template", "feature">>
+/\ ext = [ val |->
+      << [grid |-> {"A", "M"}, ro |-> {"A", "M"}, own |-> TRUE, rfr |-> FALSE],
+         [grid |-> {}, ro |-> {}, own |-> FALSE, rfr |-> FALSE],
+         [grid |-> {"M"}, ro |-> {"M"}, own |-> TRUE, rfr |-> TRUE] >>,
+  modal |-> FALSE,
+  setting |-> "grid",
+  gone |-> {"A"} ]
+/\ screen = "author"
+/\ wVer = 3
+/\ savedOf = [orig |-> 1, copy |-> 0, tmpl |-> 0]
+/\ source = "orig"
+/\ retrieval = "on"
+/\ obj = "orig"
+/\ obs = [ screen |-> "author",
+  retrieval |-> "live",
+  grid |-> {"M"},
+  ro |-> {"M"},
+  undo |-> FALSE ]
+/\ promptFrom = "none"
+
+436 states generated, 317 distinct states found, 283 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 10 (minimum is 1, the maximum 14 and the 95th percentile is 13).
+Finished in 00s at (2026-11-25 14:19:09)
