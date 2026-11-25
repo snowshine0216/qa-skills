@@ -11,30 +11,32 @@ function bestStart(graph, starts, remaining) {
   }, null);
 }
 
-// `remaining` is this build's own target table: taking a step clears its arrow.
+// The target table after taking a path: a copy with each arrow the path takes cleared.
 function take(graph, path, remaining) {
-  for (const e of path) if (graph.edgeKey[e] >= 0) remaining[graph.edgeKey[e]] = 0;
+  const next = Uint8Array.from(remaining);
+  for (const e of path) if (graph.edgeKey[e] >= 0) next[graph.edgeKey[e]] = 0;
+  return next;
 }
 
 // A walk's first leg is always taken, even past maxSteps (overLong), so every walk covers a target.
+// Returns the walk and the target table left after it.
 function walkFrom(graph, { start, path: first }, remaining, maxSteps) {
   const edges = [...first];
-  take(graph, first, remaining);
+  let left = take(graph, first, remaining);
   for (;;) {
-    const path = nearestTarget(graph, graph.edgeTo[edges[edges.length - 1]], remaining);
+    const path = nearestTarget(graph, graph.edgeTo[edges[edges.length - 1]], left);
     if (!path || edges.length + path.length > maxSteps) break;
     edges.push(...path);
-    take(graph, path, remaining);
+    left = take(graph, path, left);
   }
-  return { start, edges, overLong: first.length > maxSteps };
+  return { walk: { start, edges, overLong: first.length > maxSteps }, remaining: left };
 }
 
 function greedyWalks(graph, starts, remaining, maxSteps) {
-  const walks = [];
-  for (let first = bestStart(graph, starts, remaining); first; first = bestStart(graph, starts, remaining)) {
-    walks.push(walkFrom(graph, first, remaining, maxSteps));
-  }
-  return walks;
+  const first = bestStart(graph, starts, remaining);
+  if (!first) return [];
+  const { walk, remaining: left } = walkFrom(graph, first, remaining, maxSteps);
+  return [walk, ...greedyWalks(graph, starts, left, maxSteps)];
 }
 
 // Reader labels for each step; newArrow marks the first step of any walk that takes an arrow.
