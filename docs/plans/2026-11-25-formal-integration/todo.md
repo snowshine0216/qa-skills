@@ -20,9 +20,9 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 | T3.5 Infrastructure | coordinator | dedicated lane account (creds only in `.env`), `APP_FORMAL_BACKTEST_ReportMode`, F1–F8 copies in its My Reports, inventory records, logout per run | REST read-back, account gate, inventory diff, password scan |
 | T3.3/T3.4/T3.6 | coordinator | properties with able-to-fail; trace check of one live run; 10–30 min per fixture backtest, 2-of-3 replay gate | run logs, replay-gate output, results note |
 
-- [ ] T1.1 assumption switches
-- [ ] T1.2 AC → rule lint
-- [ ] T3.1 fixture catalog
-- [ ] T3.2 reachable feature controls
-- [ ] T3.5 infrastructure (owner approved 2026-11-25)
+- [x] T1.1 assumption switches (sweep + discriminating rules + `--briefing`; pilot: each of Q4–Q7 changes a rule result)
+- [x] T1.2 AC → rule lint (pilot: 12 ACs, 6 "not modelled"; AC4c/AC7 mode rule is a model gap)
+- [x] T3.1 fixture catalog (design + validator); built 2026-11-25 with deviations in `fixtures/built.json`
+- [ ] T3.2 reachable feature controls: offline done; first live grid able-to-fail (08:25Z) did NOT break (busy detector true most of the run, tracker resets); fix in progress
+- [x] T3.5 infrastructure: lane `formal-backtest-1`, `APP_FORMAL_BACKTEST_ReportMode`, F1–F6 + F8 in its My Reports, inventory records (`infra/README.md`)
 - [ ] T3.3 / T3.4 / T3.6 known-bug backtest
