@@ -23,6 +23,11 @@ describe('oracleFor', () => {
     expect(o).toMatchObject({ kind: 'undoArmed', objects: ['Year', 'Region'] });
   });
 
+  it('keeps the error dialog text past its title line, up to "Show Details"', () => {
+    const o = oracleFor([st([snap('errorDialog', 'Notification\nAn unknown error has occurred.\nShow Details\nOK')])], 'INV_ERR_noServerErrorDialog', 0);
+    expect(o.text).toBe('Notification An unknown error has occurred.');
+  });
+
   it('reads the error dialog and console texts', () => {
     expect(oracleFor([st([snap('errorDialog', 'An unknown error has occurred')])], 'INV_ERR_noServerErrorDialog', 0))
       .toMatchObject({ kind: 'errorDialog', text: 'An unknown error has occurred' });

@@ -9,6 +9,8 @@ const RUN_GUARDS = new Set(['INV_SESSION_kept', 'INV_BUSY_clears']);
 const snapshot = (state, name) => (state?.metadata?.snapshots ?? []).find(item => item?.name === name)?.value;
 const firstLine = text => String(text ?? '').split('\n')[0].trim();
 const unique = list => [...new Set(list)];
+// A dialog's first line is often only its title ("Notification", "Application Error"): keep the message too.
+const dialogText = text => String(text ?? '').split(/\n\s*Show Details/)[0].replace(/\s+/g, ' ').trim();
 
 function goneOracle(state) {
   const objects = (snapshot(state, 'tracker')?.gone ?? []).map(entry => /^(.*) (stayed|back) \((.*)\)$/.exec(entry))
@@ -33,7 +35,7 @@ const consoleCell = cell => state => ({ kind: 'consoleError', text: firstLine((s
 const BUILDERS = {
   INV_GONE_STAYS_GONE: goneOracle,
   INV_RFR_RESETS_UNDO: undoOracle,
-  INV_ERR_noServerErrorDialog: state => ({ kind: 'errorDialog', text: firstLine(snapshot(state, 'errorDialog')), holdMs: 5000 }),
+  INV_ERR_noServerErrorDialog: state => ({ kind: 'errorDialog', text: dialogText(snapshot(state, 'errorDialog')), holdMs: 5000 }),
   noConsoleErrors: consoleCell('consoleErrors'),
   noUncaughtExceptions: consoleCell('uncaughtExceptions'),
   noUnhandledPromiseRejections: consoleCell('uncaughtExceptions'),
