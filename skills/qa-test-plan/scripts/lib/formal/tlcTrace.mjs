@@ -24,17 +24,24 @@ export function traceVerdict(text, invariant = 'TraceNotDone') {
 const STATE = /^State (\d+): <(.+)>$/;
 const actionOf = label => (label.startsWith('W_') ? label.slice(2).split(' ')[0] : null);
 
-// The lines of each counterexample state, from its "State n: <label>" header to the next blank line.
+// TLC's closing lines after a counterexample ("N states generated", "The depth of ...", "Finished in ...").
+const SUMMARY = /^(\d[\d,]* states generated|The depth of |The average outdegree |Finished in )/;
+const endsState = line => line.trim() === '' || SUMMARY.test(line);
+
+// One output line folded into the blocks: a header opens a block, a blank or summary line closes it.
+function addLine({ blocks, open }, line) {
+  const header = STATE.exec(line);
+  if (header) return { blocks: [...blocks, { n: Number(header[1]), label: header[2], body: [] }], open: true };
+  if (!open || endsState(line)) return { blocks, open: false };
+  const last = blocks[blocks.length - 1];
+  return { blocks: [...blocks.slice(0, -1), { ...last, body: [...last.body, line] }], open };
+}
+
+// The lines of each counterexample state, from its "State n: <label>" header to the next blank or summary line.
 function stateBlocks(lines) {
   const start = lines.findIndex(line => line.startsWith('Error: The behavior up to this point is:'));
   if (start < 0) throw new Error('the TLC output has no counterexample');
-  return lines.slice(start + 1).reduce((blocks, line) => {
-    const header = STATE.exec(line);
-    if (header) return [...blocks, { n: Number(header[1]), label: header[2], body: [] }];
-    if (blocks.length === 0 || line.trim() === '') return blocks;
-    const last = blocks[blocks.length - 1];
-    return [...blocks.slice(0, -1), { ...last, body: [...last.body, line] }];
-  }, []);
+  return lines.slice(start + 1).reduce(addLine, { blocks: [], open: false }).blocks;
 }
 
 // The value of variable name in a state body: its "/\ name = " line and the continuation lines after it.

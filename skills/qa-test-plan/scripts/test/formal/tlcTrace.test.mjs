@@ -1,5 +1,6 @@
 // tlcTrace: the verdict of a trace-validation TLC run and the observations of a witness counterexample,
 // on real TLC 2.19 output captured from the BCIN-6386 pilot model (paths replaced by /work and /tmp).
+// witness-obs-last is witness-reach with each state's obs moved after promptFrom (obs printed last).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { errorTraceObservations, traceVerdict } from '../../lib/formal/tlcTrace.mjs';
@@ -47,6 +48,21 @@ describe('errorTraceObservations', () => {
     expect(states[4].obs.screen).toBe('author');
     expect(states[4].obs.retrieval).toBe('live');
     expect(states[4].obs.undo).toBe(false);
+  });
+
+  it('ends the last state at the blank line, so TLC closing lines do not join obs when it prints last', () => {
+    const states = errorTraceObservations(fixture('witness-obs-last'));
+    expect(states).toHaveLength(5);
+    expect(states[4].obs).toEqual({ screen: 'author', retrieval: 'live', grid: ['M'], ro: ['M'], undo: false });
+  });
+
+  it('ends a state at a TLC summary line even with no blank line before it', () => {
+    const text = [
+      'Error: The behavior up to this point is:', 'State 1: <Initial predicate>', '/\\ x = 1', '/\\ obs = [ undo |-> FALSE ]',
+      '436 states generated, 317 distinct states found, 283 states left on queue.',
+      'The depth of the complete state graph search is 1.', 'Finished in 00s at (2026-11-25 14:19:09)', '',
+    ].join('\n');
+    expect(errorTraceObservations(text)).toEqual([{ action: null, obs: { undo: false } }]);
   });
 
   it('throws when the output has no counterexample', () => {
