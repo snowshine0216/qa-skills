@@ -43,6 +43,7 @@ describe('heatmapOf with a comparison', () => {
     expect(map.modes).toEqual(['frozen', 'final'])
     expect(map.rows[0].totals).toEqual({ frozen: { both: 0, model: 1, old: 0, neither: 1 }, final: { both: 0, model: 1, old: 1, neither: 0 } })
     expect(map.columns[1].totals.final).toEqual({ both: 0, model: 1, old: 2, neither: 0 })
+    expect(map.totals).toEqual({ frozen: { both: 1, model: 2, old: 1, neither: 2 }, final: { both: 1, model: 2, old: 2, neither: 1 } })
     expect(map.tiles).toEqual({
       frozen: { arrows: 6, model: 3, old: 2, both: 1, neither: 2 },
       final: { arrows: 6, model: 3, old: 3, both: 1, neither: 1 },

@@ -119,6 +119,17 @@ i.fv-place-none { box-sizing: border-box; }
 .fv-kind-constant { fill: var(--fv-backlog); background-color: var(--fv-backlog); }
 .fv-kind-question { fill: var(--fv-kind-question); background-color: var(--fv-kind-question); }
 
+/* Integration visuals (SPEC formal-integration S3), on the validated tokens above. Heatmap: both plans (blue),
+   model plan only (orange, the model family), old plan only (magenta), neither (the funnel's not-tested neutral).
+   Rule kinds: feature (violet), base (grey), reach target (amber). No green or red. */
+.fv-hm-both { fill: var(--fv-tla-covered); background-color: var(--fv-tla-covered); }
+.fv-hm-model { fill: var(--fv-with-model); background-color: var(--fv-with-model); }
+.fv-hm-old { fill: var(--fv-tla-question); background-color: var(--fv-tla-question); }
+.fv-hm-neither { fill: var(--fv-tla-not-tested); background-color: var(--fv-tla-not-tested); }
+.fv-rk-feature { fill: var(--fv-tla-case); background-color: var(--fv-tla-case); }
+.fv-rk-base { fill: var(--fv-step-b); background-color: var(--fv-step-b); }
+.fv-rk-reach { fill: var(--fv-alignment); background-color: var(--fv-alignment); }
+
 /* Figure frame */
 .fv-visual { margin: var(--s4) 0 0; padding: var(--s4); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: var(--s3); min-width: 0; }
 .fv-caption { font-weight: 650; font-size: 14px; }

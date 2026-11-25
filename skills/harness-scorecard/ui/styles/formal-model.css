@@ -1,0 +1,69 @@
+/* Layout of the Formal verification integration visuals (SPEC formal-integration S3): the coverage heatmap, the
+   walks summary, the rule board and the counterexample storyboard. Colours live in formal.css. */
+.fv-hm-plan, .fv-rules-plan, .fv-stories, .fv-walks { display: grid; gap: var(--s3); border-top: 1px solid var(--line); padding-top: var(--s3); min-width: 0; }
+
+/* Summary tiles */
+.fv-hm-tiles { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: var(--s2); }
+.fv-hm-tiles div { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s2) var(--s3); background: var(--surface-alt); min-width: 0; }
+.fv-hm-tiles dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); overflow-wrap: anywhere; }
+.fv-hm-tiles dd { margin: 2px 0 0; font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.fv-hm-tiles dd small { font-size: 11px; font-weight: 400; color: var(--mute); }
+
+/* Heatmap: the old-plan switch shows one mode at a time (at freeze by default). */
+.fv-hm-controls { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); align-items: center; }
+.fv-hm-mode { display: grid; gap: var(--s3); min-width: 0; }
+.fv-hm-mode-final { display: none; }
+.fv-hm-plan:has(.fv-toggle input[value="final"]:checked) .fv-hm-mode-frozen { display: none; }
+.fv-hm-plan:has(.fv-toggle input[value="final"]:checked) .fv-hm-mode-final { display: grid; }
+
+/* The grid scrolls inside its own box on a narrow screen; the start-state column stays put. */
+.fv-hm-scroll { overflow-x: auto; max-width: 100%; }
+.fv-hm-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fv-hm-grid { --fv-hm-from-width: minmax(12rem, 19rem); display: grid; min-width: 100%; font-size: 11px; }
+.fv-hm-corner, .fv-hm-from { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.fv-hm-corner { align-self: stretch; display: flex; align-items: flex-end; padding: 4px 8px 4px 0; color: var(--mute); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid var(--line); }
+.fv-hm-col { display: flex; align-items: flex-end; justify-content: center; padding: 4px 2px; border-bottom: 1px solid var(--line); }
+.fv-hm-col span { writing-mode: vertical-rl; transform: rotate(180deg); max-height: 10rem; line-height: 1.25; color: var(--mute); }
+.fv-hm-from { display: flex; align-items: center; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
+.fv-hm-foot { font-weight: 650; }
+.fv-hm-cell { display: flex; align-items: center; justify-content: center; min-height: 28px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); }
+.fv-hm-squares { display: block; overflow: visible; }
+.fv-hm-total { display: grid; gap: 3px; align-content: center; padding: 3px 6px; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.fv-hm-total .fv-bar { height: 6px; }
+
+/* Rule board: name | plain words | result | where it went. */
+.fv-rules { display: grid; }
+.fv-rule { display: grid; grid-template-columns: minmax(13rem, 1.1fr) minmax(0, 2fr) minmax(9rem, 0.8fr) minmax(8rem, 0.7fr); gap: var(--s1) var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--line); font-size: 12px; align-items: baseline; }
+.fv-rule p { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+.fv-rule-name { display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: baseline; min-width: 0; }
+.fv-rule-name code, .fv-story h4 code { font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.fv-kind { display: inline-flex; align-items: center; gap: 6px; }
+.fv-rule-holds .fv-rule-result b, .fv-rule-not-checked .fv-rule-result b, .fv-rule-unknown .fv-rule-result b { font-weight: 500; color: var(--mute); }
+
+/* Storyboard: numbered step cards that wrap; the breaking state has a heavier outline. */
+.fv-story { display: grid; gap: var(--s2); }
+.fv-story h4 small { overflow-wrap: anywhere; }
+.fv-story-plain { margin: 0; font-size: 12px; color: var(--mute); }
+.fv-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.fv-card { position: relative; flex: 0 1 13rem; min-width: 10rem; display: grid; align-content: start; gap: 4px; padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-alt); font-size: 12px; }
+.fv-card:not(:last-child)::after { content: "\203A"; position: absolute; right: calc(-1 * var(--s4) + 3px); top: 50%; transform: translateY(-50%); color: var(--mute); font-size: 16px; }
+.fv-card-k { font-family: var(--font-mono); font-size: 10px; color: var(--mute); }
+.fv-card-step { color: var(--mute); overflow-wrap: anywhere; }
+.fv-card-state { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.fv-card-note { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mute); }
+.fv-card-break { border: 2px solid var(--ink); background: var(--surface); }
+.fv-card-break .fv-card-note { color: var(--ink); }
+
+/* Walks */
+.fv-walk-list { display: grid; gap: 2px; }
+.fv-walk summary { cursor: pointer; font-size: 12px; padding: 3px 0; overflow-wrap: anywhere; }
+.fv-walk-steps { margin: var(--s1) 0 var(--s2); padding-left: 1.75rem; display: grid; gap: 3px; font-size: 12px; }
+.fv-walk-steps li { overflow-wrap: anywhere; }
+.fv-new-arrow { color: var(--ink); background: var(--surface-alt); }
+
+@media (max-width: 720px) {
+  .fv-hm-grid { --fv-hm-from-width: minmax(8.5rem, 10rem); }
+  .fv-rule { grid-template-columns: minmax(0, 1fr); }
+  .fv-card { flex: 1 1 100%; }
+  .fv-card:not(:last-child)::after { content: none; }
+}

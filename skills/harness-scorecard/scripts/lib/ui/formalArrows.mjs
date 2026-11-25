@@ -50,7 +50,7 @@ export const heatmapOf = (arrowFacts, compare) => {
   const models = new Set(arrows.map(keyOf))
   return {
     compare: compared ? { against: compare.against, at: compare.at, unmatched: compare.arrows.filter((o) => !models.has(keyOf(o))).length } : null,
-    modes, arrows, ...gridOf(arrows, modes, keys),
+    modes, arrows, ...gridOf(arrows, modes, keys), totals: totalsOf(arrows, modes, keys),
     tiles: Object.fromEntries(modes.map((m) => [m, tileOf(countsOf(arrows, m, keys), arrows.length, compared)])),
   }
 }

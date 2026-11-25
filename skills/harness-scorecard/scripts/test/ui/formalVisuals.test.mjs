@@ -152,10 +152,16 @@ describe('Base health: a card per surface', () => {
 })
 
 describe('the tab places each visual in its section', () => {
-  it('four figures, after the tiles of their section', () => {
+  it('eight figures, after the tiles of their section: the integration visuals sit after What TLA+ did', () => {
     const host = dom(functionPanel(fn))
-    expect(host.querySelectorAll('figure.fv-visual')).toHaveLength(4)
+    expect([...host.querySelectorAll('figure.fv-visual')].map((f) => f.id)).toEqual(['fv-tla', 'fv-heatmap', 'fv-walks', 'fv-rules', 'fv-story', 'fv-pbt', 'fv-cost', 'fv-base'])
     const sections = [...host.querySelectorAll('section.section')].filter((s) => s.querySelector('figure.fv-visual'))
-    expect(sections.map((s) => s.querySelector('h2').textContent)).toEqual(['What TLA+ did', 'What PBT did', 'Where the extra goes', 'Base health'])
+    expect(sections.map((s) => s.querySelector('h2').textContent)).toEqual(['What TLA+ did', 'Which arrows each plan tests', 'What the rules say', 'What PBT did', 'Where the extra goes', 'Base health'])
+  })
+
+  it('a section with no metric tiles has no empty tile grid', () => {
+    const host = dom(functionPanel(fn))
+    const heat = [...host.querySelectorAll('section.section')].find((s) => s.querySelector('#fv-heatmap'))
+    expect(heat.querySelector('.tile-grid')).toBeNull()
   })
 })
