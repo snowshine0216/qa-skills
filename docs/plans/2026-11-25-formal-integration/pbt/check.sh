@@ -22,7 +22,7 @@ cat > "$TYPES_DIR/tsconfig.t32.json" <<JSON
 {
   "compilerOptions": {
     "strict": true, "noEmit": true, "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"], "allowImportingTsExtensions": true, "skipLibCheck": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"], "allowImportingTsExtensions": true, "skipLibCheck": true, "allowJs": true,
     "baseUrl": "$TYPES_DIR",
     "paths": {
       "@antithesishq/bombadil": ["$PKG/dist/index.d.ts"],
@@ -35,9 +35,9 @@ JSON
 if "$TYPES_DIR/node_modules/.bin/tsc" -p "$TYPES_DIR/tsconfig.t32.json"; then echo "[check] tsc: ok"; else echo "[check] tsc: FAILED"; fail=1; fi
 
 load_check() {
-  local name="$1" atf="$2" cds="$3" dir out
+  local name="$1" atf="$2" cds="$3" mobs="${4:-false}" focus="${5:-}" dir out
   dir="$(mktemp -d)"
-  make_run_copy "$HERE" "$dir/spec" "$atf" "$cds" || { echo "[check] load $name: copy FAILED"; fail=1; return; }
+  make_run_copy "$HERE" "$dir/spec" "$atf" "$cds" "$mobs" "$focus" || { echo "[check] load $name: copy FAILED"; fail=1; return; }
   out="$(cd "$dir/spec" && "$BOMBADIL" browser test-external --remote-debugger http://127.0.0.1:9 --time-limit 3s \
     --output-path "$dir/run.bin" http://127.0.0.1:9/ spec.ts 2>&1)"
   if grep -q "failed to get web_socket_remote_debugger URL" <<<"$out"; then echo "[check] load $name: ok"
@@ -47,4 +47,5 @@ load_check() {
 load_check default false false
 load_check able-to-fail true false
 load_check close-dont-save false true
+load_check model-obs-focus false false true chipX,removeAll,undoRedo
 exit "$fail"
