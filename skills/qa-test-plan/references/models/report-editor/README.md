@@ -146,8 +146,11 @@ CONSTANT RemovalIsWorkingEdit
 combination of the switches (`--only`: just those; the others stay at their cfg value) and writes the decision table
 `model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`), one row per combination: the answers in
 plain words, the feature rules, base rules and deadlock broken with their shortest path, the reach targets that
-became unreachable, and what changed from the default answers. Put each Qn's rows in the briefing next to the
-question. For each combination it runs TLC (`../run-tlc.sh`, one worker, breadth first) until a run finishes with
+became unreachable, and what changed from the default answers (newly broken, no longer broken, newly unreachable,
+a shortest path of another length). A switch whose answer alone changes no rule result is named under the table:
+the model has no rule that answer can break. `--briefing` runs no TLC: it reads `formal/decisions.json` and prints,
+per Qn, the two rows to paste under that question in `briefing.md` (the inference, and that answer alone flipped);
+it edits no file. For each combination it runs TLC (`../run-tlc.sh`, one worker, breadth first) until a run finishes with
 no error: each run stops at the first break, the sweep records it, drops that rule (or turns the deadlock check off)
 and runs again, so every rule is checked over the whole state space. It does not use TLC's `-continue`: TLC 1.7.4
 prints a trace for every breaking state with it (387 MB on the BCIN-6386 pilot) and then crashes. Runs go one at a

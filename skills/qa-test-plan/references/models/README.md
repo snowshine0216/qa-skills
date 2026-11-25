@@ -101,7 +101,8 @@ and `checkFixtureCatalogCli.test.mjs`.
 
 `node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs TLC on
 every combination of a feature module's assumption switches (`\* SWITCH Q<n>: ...` + `CONSTANT <Name>`) and writes
-the decision table `model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`). The convention and
+the decision table `model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`); `<feature-dir>
+--briefing` prints, per question, the rows to paste into `briefing.md` from that record. The convention and
 the run details: [report-editor README](report-editor/README.md#assumption-switches).
 
 ## Checking the registry
