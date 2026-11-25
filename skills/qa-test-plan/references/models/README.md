@@ -103,6 +103,17 @@ query verb (read-only). It prints one JSON line. Exit codes: 0 when the catalog 
 `scripts/lib/formal/fixture{Catalog,Parts,Sources}.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/fixture*`
 and `checkFixtureCatalogCli.test.mjs`.
 
+## Replay gate (Bombadil violations)
+
+`skills/qa-test-plan/scripts/lib/formal/replay{Window,Oracle,Verdict}.mjs` (pure) plan the 2-of-3 replay of a
+Bombadil violation: from a `bombadil trace --json` file and a property they take the action window (the last 8
+non-Wait actions before the onset; a "stayed" tracker reading is moved back to the "x" that started its 10 s timer),
+turn it into human-paced steps (chip "x" by name, hover-only for a hover click that hit an overlay, the spec's
+custom action as a real hover-then-click, Wait as a pause), and read the oracle from the violated property's cell
+(tracker, errorDialog, consoleErrors, ...). The live runner is
+`docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs` (Playwright; usage and controls in that folder's
+README). Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/replay*`.
+
 ## Assumption sweep
 
 `node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs TLC on

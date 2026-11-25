@@ -1,0 +1,120 @@
+// One replay session: a fresh Chrome (Playwright, channel chrome, 1024x768 like the run), the lane login (values go
+// into the page as evaluate arguments, never argv or logs), the 8 s settle (the Library session trap), the editor,
+// the plan's steps at ~paceMs each, then the oracle's hold window and the oracle check. Logs out before closing.
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { chromium } from 'playwright';
+import { loadDotenv, requireConfig } from '../../../../lib/env.mjs';
+import { evaluateOracle } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayOracle.mjs';
+import { invalidReason } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
+import { installRecorder, readPage } from './replay-page.mjs';
+import { runStep } from './replay-steps.mjs';
+
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const EDITOR = '.object-card-item-unit, .reportObjectsContainer, [data-feature-id=report-authoring-toolbar-undo]';
+
+function account() {
+  const envFile = requireConfig(process.env, 'ENV_FILE');
+  if (!existsSync(envFile)) throw new Error(`ENV_FILE not found: ${envFile}`);
+  const env = loadDotenv(envFile);
+  return { env, user: requireConfig(env, requireConfig(process.env, 'USER_VAR')), pass: requireConfig(env, requireConfig(process.env, 'PASS_VAR')) };
+}
+
+export function libraryUrl() {
+  const { env } = account();
+  return requireConfig(env, process.env.LIB_VAR || 'QA_ENV_TEC_L_1183620_LIBRARY_URL').replace(/\/$/, '');
+}
+
+const bodyText = page => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
+const onAuth = page => page.url().includes('/auth/');
+
+async function login(page, start) {
+  const { user, pass } = account();
+  await page.goto(start, { timeout: 90000 });
+  for (let attempt = 0; attempt < 3 && onAuth(page); attempt += 1) {
+    await page.waitForSelector('#loginForm #loginButton', { timeout: 60000 }).catch(() => null);
+    await sleep(1500);
+    await page.evaluate(({ u, p }) => {
+      const f = document.querySelector('#loginForm');
+      const set = (s, v) => { const el = f.querySelector(s); el.focus(); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      set('input[name=username]', u); set('input[name=password]', p); document.querySelector('#loginButton').click();
+    }, { u: user, p: pass }).catch(() => null);
+    for (let i = 0; i < 40 && onAuth(page); i += 1) await sleep(500);
+  }
+}
+
+async function openEditor(page, start) {
+  await login(page, start);
+  if (onAuth(page)) return { onAuth: true, editor: false, text: await bodyText(page) };
+  await sleep(8000);
+  await page.goto(start, { timeout: 90000 });
+  const editor = await page.waitForSelector(EDITOR, { timeout: 90000 }).then(() => true, () => false);
+  if (editor) await sleep(4000);
+  const text = (await bodyText(page)).slice(0, 2000);
+  return { onAuth: onAuth(page), editor: editor && !/resource not found|session timed out/i.test(text), text };
+}
+
+const heldAll = (samples, key) => samples.reduce((acc, s, k) => (k === 0 ? s[key] : acc.filter(v => s[key].includes(v))), []);
+const longestTrue = (samples, key, dtMs) => samples.reduce(([best, run], s) => (s[key] ? [Math.max(best, run + dtMs), run + dtMs] : [best, 0]), [0, 0])[0] / 1000;
+
+// Samples once a second for the oracle's hold window; held readings must be there in every sample.
+async function hold(page, holdMs, consoleErrors, roSamples) {
+  const samples = [];
+  for (let t = 0; t <= holdMs; t += 1000) {
+    samples.push(await page.evaluate(readPage));
+    await sleep(1000);
+  }
+  const last = samples[samples.length - 1];
+  return {
+    xClicked: last.xClicked, removeAllClicked: last.removeAllClicked, roSamples, roAtEnd: last.ro, undoEnabled: last.undoEnabled,
+    dialogs: [...new Set(samples.flatMap(s => s.dialogs))], consoleErrors: [...consoleErrors],
+    gridNotInReport: heldAll(samples, 'gridNotInReport'), staleGrid: heldAll(samples, 'staleGrid'),
+    panelsGone: samples.every(s => s.panelsGone), spinnerSeconds: longestTrue(samples, 'spinning', 1000),
+  };
+}
+
+async function replaySteps(page, plan, allowUrl, paceMs) {
+  const steps = [];
+  const roSamples = [];
+  for (const step of plan.steps) {
+    const result = await runStep(page, step);
+    await sleep(paceMs);
+    const now = await page.evaluate(readPage).catch(() => null);
+    steps.push({ index: step.index, type: step.type, result });
+    if (now) roSamples.push({ xSoFar: now.xClicked, removeAllSoFar: now.removeAllClicked, ro: now.ro });
+    if (!page.url().startsWith(allowUrl)) return { steps, roSamples, left: page.url().split('?')[0] };
+  }
+  return { steps, roSamples, left: null };
+}
+
+// A fresh profile per session under profileRoot, so a left-over Chrome can be found (and stopped) by its
+// --user-data-dir without touching anyone else's browser.
+export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, profileRoot }) {
+  mkdirSync(profileRoot, { recursive: true });
+  const profile = mkdtempSync(join(profileRoot, 'session-'));
+  const browser = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, viewport: { width: 1024, height: 768 } });
+  const at = new Date().toISOString();
+  const page = browser.pages()[0] ?? await browser.newPage();
+  try {
+    await page.addInitScript(installRecorder);
+    const opened = await openEditor(page, start);
+    const invalid = invalidReason(opened);
+    if (invalid) {
+      await page.screenshot({ path: shot }).catch(() => null);
+      return { at, valid: false, invalidReason: invalid, reproduced: false, note: opened.text.replace(/\s+/g, ' ').slice(0, 160) };
+    }
+    const consoleErrors = [];
+    page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
+    page.on('pageerror', e => consoleErrors.push(String(e.message || e).slice(0, 300)));
+    const replayed = await replaySteps(page, plan, allowUrl, paceMs);
+    const observation = replayed.left ? null : await hold(page, plan.oracle.holdMs, consoleErrors, replayed.roSamples);
+    await page.screenshot({ path: shot }).catch(() => null);
+    if (!observation) return { at, valid: true, reproduced: false, note: `left the boundary: ${replayed.left}`, steps: replayed.steps };
+    const verdict = evaluateOracle(plan.oracle, observation);
+    return { at, valid: true, ...verdict, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length } };
+  } finally {
+    await page.evaluate(l => fetch(`${l}/api/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => null), lib).catch(() => null);
+    await browser.close();
+    rmSync(profile, { recursive: true, force: true });
+  }
+}
