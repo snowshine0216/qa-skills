@@ -49,3 +49,10 @@ export const figure = (id, name, body, table, note = '') => `<figure class="fv-v
   </figure>`;
 
 export const empty = (text) => `<p class="note fv-empty">${esc(text)}</p>`;
+
+// Summary tiles: [[label text, value html]]; a null value reads "not recorded".
+export const tileList = (items) => `<dl class="fv-hm-tiles">${items.map(([label, value]) =>
+  `<div><dt>${esc(label)}</dt> <dd>${value ?? notRecorded()}</dd></div>`).join('')}</dl>`;
+
+// A plan's heading inside a figure that shows several plans.
+export const planTitle = (folder) => `<h3 class="fv-plan-title">${esc(folder)}</h3>`;

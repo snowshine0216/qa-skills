@@ -2,13 +2,7 @@
 // null, never 0; a record that breaks its schema returns { problems } and no facts, so the reader
 // quarantines it instead of guessing.
 import { scrubText } from '../../../../../qa-test-plan/scripts/lib/formal/scrub.mjs'
-
-const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
-const isCount = (v) => Number.isSafeInteger(v) && v >= 0
-const countOrNull = (v) => v === null || isCount(v)
-const textOrNull = (v) => v === null || (typeof v === 'string' && v.trim() !== '')
-const instantOrNull = (v) => v === null || (typeof v === 'string' && !Number.isNaN(Date.parse(v)))
-const nullable = (v) => (v === undefined ? null : v)
+import { checked, countOrNull, counts, instantOrNull, instants, isCount, isObject, nullable, textOrNull } from './recordChecks.mjs'
 
 const PURPOSES = ['check', 'able-to-fail', 'base']
 export const TRIAGES = Object.freeze(['real', 'noise', 'tool', 'lead', 'untriaged'])
@@ -24,18 +18,6 @@ export const folderOfFeatureDir = (featureDir) => {
 
 const isNamedSteps = (list) => Array.isArray(list) && list.every((x) => isObject(x) && typeof x.name === 'string' && x.name && countOrNull(nullable(x.steps)))
 const namedSteps = (list) => list.map((x) => ({ name: x.name, steps: nullable(x.steps) }))
-
-// [field, test, message]: one check per field; a failed check is one problem line.
-const problemsOf = (record, checks) => checks.filter(([field, ok]) => !ok(nullable(record[field]), record)).map(([field, , message]) => `${field}: ${message}`)
-const counts = (fields) => fields.map((f) => [f, countOrNull, 'not a count or null'])
-const instants = (fields) => fields.map((f) => [f, instantOrNull, 'not an instant or null'])
-
-const checked = (record, schema, checks, build) => {
-  if (!isObject(record)) return { problems: ['record: not an object'] }
-  if (record.schema !== schema) return { problems: [`schema: expected ${schema}`] }
-  const problems = problemsOf(record, checks)
-  return problems.length ? { problems } : { facts: build(record) }
-}
 
 const TLC_CHECKS = [
   ['module', (v) => typeof v === 'string' && v !== '', 'required'],

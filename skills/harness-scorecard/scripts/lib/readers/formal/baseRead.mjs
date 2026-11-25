@@ -19,16 +19,16 @@ const readBacklog = (registryDir, surface) => {
   return { ref, items, hash: read.hash, quarantine: [] }
 }
 
-// The base cfg text (its INVARIANTs are the base rules), or null when it cannot be read; never quarantined, since
-// only records older than featureRulesBroken need it.
-const readBaseCfg = (registryDir, surface) => {
-  if (!SAFE_NAME.test(surface.dir) || !SAFE_NAME.test(`${surface.module}.cfg`)) return null
-  return readText(join(registryDir, surface.dir, `${surface.module}.cfg`), null).text ?? null
+// The base cfg (its INVARIANTs are the base rules) or module (their plain words) text, or null when it cannot be
+// read; never quarantined, since only records older than featureRulesBroken and the rule board's words need them.
+const readBaseFile = (registryDir, surface, ext) => {
+  if (!SAFE_NAME.test(surface.dir) || !SAFE_NAME.test(`${surface.module}${ext}`)) return null
+  return readText(join(registryDir, surface.dir, `${surface.module}${ext}`), null).text ?? null
 }
 
 const surfaceRows = (registryDir, surface, registryHash, readAt) => {
   const backlog = readBacklog(registryDir, surface)
-  const facts = surfaceFacts(surface, backlog.items, readAt.slice(0, 10), readBaseCfg(registryDir, surface))
+  const facts = surfaceFacts(surface, backlog.items, readAt.slice(0, 10), readBaseFile(registryDir, surface, '.cfg'), readBaseFile(registryDir, surface, '.tla'))
   const surfaceRow = formalRow({ kind: 'surface', key: surface.id, date: dayOf([facts.probedOn], readAt), facts, ref: REGISTRY_REF, hash: registryHash, readAt })
   const itemRows = (backlog.items ?? []).map((item) => formalRow({
     kind: 'backlog-item', key: `${surface.id}:${item.id}`, date: dayOf([item.opened], readAt), facts: { kind: 'backlog-item', ...item }, ref: backlog.ref, hash: backlog.hash, readAt,

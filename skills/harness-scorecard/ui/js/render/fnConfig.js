@@ -41,6 +41,9 @@ export const SECTIONS = Object.freeze({
   // SPEC-scorecard-formal-tab §3: four sections, each a set of tiles plus one visual and its table fallback.
   'formal-verification': [
     { title: 'What TLA+ did', who: 'TLC run records, coverage records and each plan model/coverage.md Results table', ids: ['formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail'], visual: 'tla' },
+    // SPEC formal-integration S3: the heatmap and walks, then the rule board and storyboard; no metric tiles.
+    { title: 'Which arrows each plan tests', who: 'each plan model/coverage.md arrows · formal/compare.json (the old plan, a hand-made judgement) · formal/walks.json', ids: [], visuals: ['heatmap', 'walks'] },
+    { title: 'What the rules say', who: 'the latest check run and its report.md · the newest check run of each cfg · rule comments in the feature and base .tla · the coverage.md Results table', ids: [], visuals: ['rules', 'story'] },
     { title: 'What PBT did', who: 'Bombadil run summaries (summary.json); triage and replay are the owner\'s verdicts', ids: ['formal.pbt.runs', 'formal.pbt.replayed'], visual: 'pbt' },
     { title: 'Where the extra goes', who: 'qa-test-plan runs split by their stage trace · owner time from the review gate', ids: ['formal.cost.model-share'], visual: 'cost' },
     { title: 'Base health', who: 'references/models/registry.json and each surface backlog.md · current state, not narrowed by the time span', ids: ['formal.base.backlog-open'], visual: 'base' },

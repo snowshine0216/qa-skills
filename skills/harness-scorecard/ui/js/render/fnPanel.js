@@ -14,6 +14,10 @@ import { formalBaseVisual } from './formalBase.js';
 import { formalCostVisual } from './formalCost.js';
 import { formalPbtVisual } from './formalPbt.js';
 import { formalTlaVisual } from './formalTla.js';
+import { formalHeatmapVisual } from './formalHeatmap.js';
+import { formalRuleBoardVisual } from './formalRuleBoard.js';
+import { formalStoryVisual } from './formalStory.js';
+import { formalWalkListVisual } from './formalWalkList.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
 
@@ -42,14 +46,19 @@ const sectionList = (fn, list, extras, tables) => {
   return extras.aiDefects ? aiDefectList(list, extras.aiDefects, tables) : '';
 };
 
-// Formal verification: one visual per section (SPEC-scorecard-formal-tab §3, §4).
-const VISUALS = { tla: formalTlaVisual, pbt: formalPbtVisual, cost: formalCostVisual, base: formalBaseVisual };
-const visualOf = (fn, s) => (s.visual && fn.formal ? VISUALS[s.visual](fn.formal) : '');
+// Formal verification: one visual per section (SPEC-scorecard-formal-tab §3, §4), or several (`visuals`, SPEC
+// formal-integration S3).
+const VISUALS = {
+  tla: formalTlaVisual, pbt: formalPbtVisual, cost: formalCostVisual, base: formalBaseVisual,
+  heatmap: formalHeatmapVisual, walks: formalWalkListVisual, rules: formalRuleBoardVisual, story: formalStoryVisual,
+};
+const visualOf = (fn, s) => (fn.formal ? (s.visuals ?? (s.visual ? [s.visual] : [])).map((v) => VISUALS[v](fn.formal)).join('') : '');
+const tileGrid = (s, byId) => (s.ids.length ? `<div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile).join('')}</div>` : '');
 
 const section = (fn, byId, extras, tables) => (s, i) => `
   <section class="section" aria-labelledby="h-${fn.id}-${i}">
     <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
-    <div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile).join('')}</div>
+    ${tileGrid(s, byId)}
     ${visualOf(fn, s)}
     ${(s.lists ?? []).map((list) => sectionList(fn, list, extras, tables)).join('')}
   </section>`;

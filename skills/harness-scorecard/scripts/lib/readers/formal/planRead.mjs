@@ -1,5 +1,6 @@
 // I/O: the plan folders under output/qa-test-plan/. A folder with a model (model/ or formal/coverage.json)
-// gives its coverage record, its Results table rows and a plan row; a folder with the same feature key
+// gives its coverage record, its Results table rows, its arrows, compare, walks and model rows (planModel.mjs)
+// and a plan row; a folder with the same feature key
 // and no model gives a plan row too (the side by side, SPEC-scorecard-formal-tab §3).
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -8,6 +9,7 @@ import { parseResultsTable } from './resultsTable.mjs'
 import { alignmentRows, caseCount, ownerTime, questionCount } from './planText.mjs'
 import { dayOf, featureKeyOf, formalRow, projectOf } from './rows.mjs'
 import { readJson, readJsonLines, readText, realOrSelf, subdirInside, subdirs } from './files.mjs'
+import { modelExtras } from './planModel.mjs'
 
 const NOT_PLANS = new Set(['models'])
 const hasModel = (dir) => existsSync(join(dir, 'model')) || existsSync(join(dir, 'formal', 'coverage.json'))
@@ -22,9 +24,8 @@ const readCoverage = (formalDir, folder, ref) => {
   return { facts: built.facts, hash: json.hash, quarantine: [] }
 }
 
-const readResults = (modelDir, ref) => {
-  if (!modelDir) return { rows: [], quarantine: [] }
-  const read = readText(join(modelDir, 'coverage.md'), ref)
+// read: the one read of model/coverage.md (its arrow table is read from the same text, planModel.mjs).
+const readResults = (read, ref) => {
   if (read.text === undefined) return { rows: [], quarantine: read.quarantine ? [read.quarantine] : [] }
   const table = parseResultsTable(read.text)
   if (!table.found) return { rows: [], quarantine: [{ ref, reason: 'RESULTS_TABLE_MISSING', detail: null }] }
@@ -68,16 +69,19 @@ const modelParts = (dir, folder, readAt, planDay, rootReal) => {
   const ref = `qa-test-plan/${folder}`
   const subs = subdirsOf(dir, ref, rootReal)
   const coverage = readCoverage(subs.formalDir, folder, `${ref}/formal/coverage.json`)
-  const results = readResults(subs.modelDir, `${ref}/model/coverage.md`)
+  const coverageMd = subs.modelDir ? readText(join(subs.modelDir, 'coverage.md'), `${ref}/model/coverage.md`) : { missing: true }
+  const results = readResults(coverageMd, `${ref}/model/coverage.md`)
   const index = readRunIndex(subs.formalDir, `${ref}/formal/runs.jsonl`)
   const day = dayOf([coverage.facts?.at], planDay)
   const project = projectOf(folder)
+  const row = (kind, key, facts, rowRef, hash) => formalRow({ kind, key, date: day, project, facts, ref: rowRef, hash, readAt })
+  const extras = modelExtras({ dirs: subs, coverageMd, folder, ref, indexedRuns: index.runs, row })
   const coverageRow = coverage.facts ? [formalRow({ kind: 'coverage', key: folder, date: day, project, facts: coverage.facts, ref: `${ref}/formal/coverage.json`, hash: coverage.hash, readAt })] : []
   const resultRows = results.rows.map((r) => formalRow({
     kind: 'result', key: `${folder}:${r.n}`, date: day, project, ref: `${ref}/model/coverage.md`, hash: results.hash ?? null, readAt,
     facts: { kind: 'result', folder, n: r.n, result: r.result, resultKind: r.kind, wentTo: r.wentTo, placements: r.placements, placed: r.placed },
   }))
-  return { rows: [...coverageRow, ...resultRows], indexedRuns: index.runs, quarantine: [...subs.quarantine, ...coverage.quarantine, ...results.quarantine, ...index.quarantine] }
+  return { rows: [...coverageRow, ...resultRows, ...extras.rows], indexedRuns: index.runs, quarantine: [...subs.quarantine, ...coverage.quarantine, ...results.quarantine, ...index.quarantine, ...extras.quarantine] }
 }
 
 const readFolder = (root, folder, model, readAt, rootReal) => {

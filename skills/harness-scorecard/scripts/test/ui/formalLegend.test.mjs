@@ -11,6 +11,8 @@ import { formalTlaVisual } from '../../../ui/js/render/formalTla.js'
 import { formalPbtVisual } from '../../../ui/js/render/formalPbt.js'
 import { formalCostVisual } from '../../../ui/js/render/formalCost.js'
 import { formalBaseVisual } from '../../../ui/js/render/formalBase.js'
+import { formalHeatmapVisual } from '../../../ui/js/render/formalHeatmap.js'
+import { formalRuleBoardVisual } from '../../../ui/js/render/formalRuleBoard.js'
 import { formalLedger } from './formalLedger.mjs'
 import { FIXTURES } from '../readers/formal/fixtureRoot.mjs'
 
@@ -49,7 +51,7 @@ const deltaE = (a, b) => Math.hypot(...hex2lab(a).map((v, i) => v - hex2lab(b)[i
 
 const body = apiResponse('/api/functions', new URLSearchParams(), formalLedger(), '2026-11-30').body
 const formal = body.functions.find((f) => f.id === 'formal-verification').formal
-const FIGURES = { tla: formalTlaVisual, pbt: formalPbtVisual, cost: formalCostVisual, base: formalBaseVisual }
+const FIGURES = { tla: formalTlaVisual, pbt: formalPbtVisual, cost: formalCostVisual, base: formalBaseVisual, heatmap: formalHeatmapVisual, rules: formalRuleBoardVisual }
 
 const legendSeries = (html) => {
   const host = document.createElement('div')
