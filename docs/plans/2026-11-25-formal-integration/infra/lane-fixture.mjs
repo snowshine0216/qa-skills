@@ -49,7 +49,7 @@ const commands = {
 
 const main = async () => {
   const [cmd, ...args] = process.argv.slice(2);
-  if (!commands[cmd]) throw new Error('usage: list <pattern> | inventory | folder | copy <id> <name> <folderId>');
+  if (!commands[cmd]) throw new Error('usage: list <pattern> | inventory | folder | delete <id> | copy <id> <name> <folderId>');
   const env = readEnv();
   const prefix = process.env.LANE_PREFIX || 'QA_FORMAL_BACKTEST';
   const baseUrl = env.QA_ENV_TEC_L_1183620_LIBRARY_URL;

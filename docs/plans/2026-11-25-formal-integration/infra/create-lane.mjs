@@ -38,6 +38,7 @@ try {
   const body = { username: USERNAME, fullName: FULL_NAME, description: DESC, password, enabled: true,
     requireNewPassword: false, passwordModifiable: false, standardAuth: true, memberships: ids };
   const c = await s.call('POST', 'api/users', body);
+  if (c.status >= 300) console.error('create failed: remove the QA_FORMAL_BACKTEST_* block appended to ' + ENV_FILE + ' before a rerun');
   const id = c.json?.id;
   const back = id ? await s.call('GET', 'api/users/' + id) : null;
   console.log(JSON.stringify({ status: c.status, error: c.status >= 300 ? (c.json?.message || c.text) : undefined, id,

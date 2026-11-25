@@ -3,7 +3,10 @@
 Owner approval 2026-11-25 ("approve with the backtest"; scope in
 [the handoff](../../../handoffs/2026-11-25-formal-integration.md#owner-approval-bombadil-backtest-2026-11-25-in-chat-approve-with-the-backtest)).
 All scripts read credentials from `ENV_FILE` (default `./.env`, main checkout) and print none. The lab host's TLS
-chain is self-signed: run them with `NODE_TLS_REJECT_UNAUTHORIZED=0` (as `skills/library-language-users` does).
+chain is signed by a CA in the macOS system store: run them with `node --use-system-ca` (Node 23.8+; checked 2026-11-25,
+HTTP 200). Do not turn TLS checks off for the process (`NODE_TLS_REJECT_UNAUTHORIZED=0`), which the first runs did.
+The Playwright scripts still pass `ignoreHTTPSErrors: true`; Chrome trusts the same store, so it can go after one
+live check.
 
 ## What exists (created 2026-11-25)
 
@@ -23,9 +26,9 @@ Not done: assigning the existing `ViewEditDashboardReportDocument` role to the u
 | `inspect-lane.mjs <PREFIX>` | read-only: groups, roles and Tutorial privileges of `<PREFIX>_USER` |
 | `create-lane.mjs` | creates the user (idempotent); writes the generated password to `.env` before the REST call |
 | `create-app.mjs` | creates or reuses the report-mode application and reads the setting back |
-| `lane-fixture.mjs list\|inventory\|folder\|copy` | the lane's own REST session: search reports, list its My Reports, copy a report into it |
+| `lane-fixture.mjs list\|inventory\|folder\|copy\|delete` | the lane's own REST session: search reports, list its My Reports, copy a report into it, delete a backtest copy (only an `RPT_FORMAL_` report in its own My Reports) |
 | `precheck-lane.mjs <app> <report> <out>` | Playwright, no save: the chip "x" removes from Report Objects under the app |
-| `close-lane-sessions.mjs` | the per-run logout: closes every connection of the lane user only (admin monitors API) |
+| `close-lane-sessions.mjs` | the per-run logout: closes every connection of the lane user only, on every cluster node (admin monitors API) |
 | `inspect-fixtures.mjs <out> <Fn=id>...` | reads each fixture copy's editor layout (default application, no save; one fresh login per fixture, 8 s settle) |
 | `report-def.mjs <id>...` | read-only: a report's definition through the modeling service (`RAW=<n>` prints the raw JSON) |
 | `build-f8.mjs <app> <id> <out>` | reduces the F8 copy to Category + Revenue with the report-mode "x" and saves it in place |
