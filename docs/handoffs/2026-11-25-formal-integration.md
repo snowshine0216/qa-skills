@@ -28,6 +28,42 @@ Covers integration-plan **T3.5 and T3.6** (with the T3.1–T3.4 work they need),
 Not covered (ask first): any other environment; changing shared settings or other people's objects; deleting anything
 not created by the backtest; sending leads to developers (leads stay leads under the D6 rule).
 
+## Phase 2 status (2026-11-25, resumed session)
+
+Plan: [todo.md](../plans/2026-11-25-formal-integration/todo.md) "Phase 2". Done and merged into `feat/formal-integration`:
+- **T1.1 assumption switches:** `assumption-sweep.mjs <feature-dir> [--only] [--max-runs] [--briefing]` (no TLC
+  `-continue`: TLC 1.7.4 printed 387 MB and crashed; the sweep drops each broken rule and reruns). Pilot: Q4–Q7 are
+  switches; new rules INV_RFR_NOT_LOST_SILENTLY, INV_GRID_REMOVAL_ARMS_UNDO, REACH_GRID_ONLY_IN_REPORT_MODE, a
+  "removed while paused" REACH_RFR_WHILE_PAUSED; 16 combinations, 15 differ from the default; each Qn changes a result
+  (Q4 breaks INV_RFR_NOT_LOST_SILENTLY in 2 steps, Q5 makes the paused reach unreachable, Q6 the grid-only reach, Q7
+  breaks INV_GRID_REMOVAL_ARMS_UNDO). Pilot backups: `*.orig-20261125`, `*.switches-20261125`.
+- **T1.2 AC → rule lint:** `check-ac-map.mjs` + `model/ac-map.md`; `check-model-coverage` adds its problems when the file
+  exists. Pilot: 12 ACs, 6 "not modelled" (AC4 privileges, AC4c/AC7 the mode rule is folded into the fixture: a model
+  gap, AC8–10 settings plumbing); AC9/AC10 text not local.
+- **T3.1 fixture catalog:** `fixtures/catalog.{json,md}` + `check-fixture-catalog.mjs`.
+- **T3.5 infrastructure (owner-approved):** user `formal-backtest-1` (Everyone + Group1, account gate PASS, creds only in
+  `.env` as `QA_FORMAL_BACKTEST_*`), `APP_FORMAL_BACKTEST_ReportMode` (`6B59ABCDB05047AB8692F7C756A46ADA`), fixtures
+  F1–F6 + F8 copied into its My Reports (F7 = never-saved blank-report URL), recorded in the inventory; ids, layouts and
+  deviations in `fixtures/built.json`; scripts and evidence in `infra/README.md`. Role assignment over REST is refused
+  and not needed (precheck: the report-mode "x" works with the lane's web privileges).
+- **T3.2 reachable controls:** `pbt/` spec (no hover in Bombadil 0.8.0: hover-click then "ready" weighting, synthetic
+  fallback), `run.sh MODE=grid|report`. Live: the first grid run (coordinator, 08:25Z) did not break (real loads, tracker
+  reset on unreadable REPORT OBJECTS and on ALL OBJECTS "Add" clicks); after the fixes, run r6 broke
+  INV_RFR_RESETS_UNDO at 1 s and INV_GONE_STAYS_GONE at 10 s with 0 resets (acceptance met; r2/r4 also). Edit Drill
+  Map is now blocked in every mode.
+- **Checks (merged):** vitest 460 files / 4,595 tests; bash run_trace 29, dump_graph 34, run_feature 51, run_tlc 21,
+  formal_integration_pbt_run 17; `pbt/check.sh` ok. Password scan over `output/formal-backtest` and the scripts: 0 hits.
+
+Leads (not findings; need the 2-of-3 replay gate): Edit Drill Map → Browse hangs on "Loading..." ~35 s, then "An
+unknown error has occurred" + console "Invariant Violation: Expected drag drop context" (seen twice in the 08:25Z
+run; the D6/R6 lead); one noUnhandledPromiseRejections in r6.
+
+Traps: navigate to an editor URL only ~8 s after login (else "Session Timed Out"); run.sh's profile root must exist
+(a missing one left an orphan Chrome on port 9343); `close-lane-sessions.mjs` after every run.
+
+Next: T3.3 (properties' able-to-fail in report mode), T3.4 (check one live F8 run with `check-trace.mjs`), the replay
+tool (Playwright replay of an action window), then T3.6 (10–30 min report-mode runs per fixture, 2-of-3 gate).
+
 ## Active work
 
 - **Branch:** `feat/formal-integration` (local, not pushed), on top of `feat/r6-pilot-bcin-6386-formal`.
