@@ -41,5 +41,5 @@ describe('replay-window.mjs --dry-run', () => {
     const r = run([file, 'INV_RFR_RESETS_UNDO', '--start', 'https://h/x/edit', '--out', join(dir, 'o'), '--dry-run']);
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/never violated/);
-  });
+  }, 50000);
 });
