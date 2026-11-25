@@ -39,9 +39,10 @@ done
 [ "${#POS[@]}" -eq 3 ] || usage
 SPEC="${POS[0]}"; CFG="${POS[1]}"; TOP="${POS[2]}"
 OBS="${SPEC%.tla}Obs.tla"
-for name in "$INIT" "$NEXT" "$INV" "$LABEL"; do
+for name in "$INIT" "$NEXT" "$INV"; do
   [[ "$name" =~ $IDENT ]] || { echo "run-trace: \"$name\" is not a TLA+ name" >&2; exit 2; }
 done
+[[ "$LABEL" =~ ^[A-Za-z][A-Za-z0-9_-]*$ ]] || { echo "run-trace: --name wants letters, digits, _ or -, got \"$LABEL\"" >&2; exit 2; }
 NAMES=""
 for c in ${CONSTS[@]+"${CONSTS[@]}"}; do
   [[ "$c" =~ ^[A-Za-z][A-Za-z0-9_]*=[A-Za-z0-9_]+$ ]] || { echo "run-trace: --const wants NAME=VALUE (a number, TRUE, FALSE or a name), got \"$c\"" >&2; exit 2; }

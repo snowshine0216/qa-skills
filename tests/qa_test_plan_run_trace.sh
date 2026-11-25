@@ -93,5 +93,15 @@ case "$STDOUT" in
 esac
 
 echo ""
+echo "7. --name labels the default out folder (a hyphen is fine), a bad label exits 2"
+STDOUT=$(QA_SKILLS_MAIN_ROOT="$MAIN" bash "$SCRIPT" "$M/Feat.tla" "$M/Feat.cfg" "$TMP/FeatTrace.tla" --name trace-p4 2>/dev/null); RC=$?
+case "$STDOUT" in
+  "$MAIN"/output/qa-test-plan/models/Feat/*-trace-p4) ok "labelled out folder" ;;
+  *) nok "labelled out folder (rc $RC, got $STDOUT)" ;;
+esac
+OUT=$(bash "$SCRIPT" "$M/Feat.tla" "$M/Feat.cfg" "$TMP/FeatTrace.tla" --name '../x' --out "$TMP/o7" 2>&1); RC=$?
+[ "$RC" = 2 ] && ok "bad label refused" || nok "bad label refused (rc $RC)"
+
+echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

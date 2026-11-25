@@ -15,6 +15,11 @@ describe('traceVerdict', () => {
     expect(traceVerdict(fixture('rejected'))).toEqual({ verdict: 'rejected', depth: 3, reason: null });
   });
 
+  it('reads the depth line even when the output has no final count line', () => {
+    const text = 'Model checking completed. No error has been found.\nThe depth of the complete state graph search is 12.\n';
+    expect(traceVerdict(text)).toEqual({ verdict: 'rejected', depth: 12, reason: null });
+  });
+
   it('reads a violation by the initial state (a one-line trace) as accepted', () => {
     const text = 'Error: Invariant TraceNotDone is violated by the initial state:\n/\\ i = 1\n';
     expect(traceVerdict(text).verdict).toBe('accepted');

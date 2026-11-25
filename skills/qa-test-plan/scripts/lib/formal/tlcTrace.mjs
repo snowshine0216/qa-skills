@@ -3,15 +3,16 @@
 // (accepted); a finished run with no violation means none did (rejected); anything else is an error.
 // The search depth of a rejected run is the longest prefix TLC matched (i counts states from 1, one per level).
 // errorTraceObservations: the action and the "obs" variable of each state of a witness counterexample.
-import { parseTlcOut } from './parseTlcOut.mjs';
 import { parseTlaValue } from './tlaValue.mjs';
 
 const COMPLETED = /^Model checking completed\. No error has been found\.$/m;
+const DEPTH = /^The depth of the complete state graph search is ([\d,]+)\.$/m;
+const depthOf = text => { const match = DEPTH.exec(text); return match ? Number(match[1].replace(/,/g, '')) : null; };
 const escapeRe = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function traceVerdict(text, invariant = 'TraceNotDone') {
   const body = String(text ?? '');
-  const { depth } = parseTlcOut(body);
+  const depth = depthOf(body);
   if (new RegExp(`^Error: Invariant ${escapeRe(invariant)} is violated`, 'm').test(body)) {
     return { verdict: 'accepted', depth, reason: null };
   }
