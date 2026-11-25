@@ -70,8 +70,8 @@ describe('readFormal: the model plan extras', () => {
   it('a TLC run with an out/report.md carries its break paths; one without reads null', () => {
     const runs = rowsOf(read(), 'tlc-run')
     const latest = runs.find((r) => r.id === 'formal:tlc-run:BCIN6386Formal/20261124T105300Z-BCIN6386Formal')
-    expect(latest.facts.paths.map((p) => [p.name, p.steps, p.path.length])).toEqual([['REACH_ReportModeX', 2, 2], ['INV_XRemovesOnlyFromGrid', 3, 3], ['REACH_SettingChangedMidEdit', 2, 2]])
-    expect(latest.facts.paths[1].path[2]).toEqual({ step: 'you click "x" on a grid object', state: 'Object gone from the report' })
+    expect(latest.facts.paths.map((p) => [p.name, p.steps, p.path.length])).toEqual([['REACH_ReportModeX', 5, 5], ['INV_XRemovesOnlyFromGrid', 7, 7], ['REACH_SettingChangedMidEdit', 9, 9]])
+    expect(latest.facts.paths[1].path[6]).toEqual({ step: 'you click "x" on a grid object', state: 'Object gone from the report' })
     expect(runs.find((r) => r.id === 'formal:tlc-run:BCIN6386Formal/20261124T103100Z-BCIN6386Formal').facts.paths).toBe(null)
   })
 
