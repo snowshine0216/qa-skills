@@ -1,9 +1,11 @@
 // model/decisions.md: an assumption sweep's decision table in plain words, from a formal-decisions/v1 record. Pure.
 // One row per combination of answers: the rules broken (with the shortest path), the reach targets that became
 // unreachable, and what changed from the default answers. An answer that differs from the cfg default is bold.
-const cell = text => String(text).replace(/\|/g, '\\|');
-const plural = n => `${n} step${n === 1 ? '' : 's'}`;
-const listOr = (items, none = 'none') => (items.length ? items.join(', ') : none);
+import { flatSwitches } from './decisions.mjs';
+
+export const cell = text => String(text).replace(/\|/g, '\\|');
+export const plural = n => `${n} step${n === 1 ? '' : 's'}`;
+export const listOr = (items, none = 'none') => (items.length ? items.join(', ') : none);
 
 function answerText(record, combination) {
   return record.switches.map(s => {
@@ -13,9 +15,9 @@ function answerText(record, combination) {
   }).join('<br>');
 }
 
-const withSteps = rules => rules.map(r => `${r.name} (${plural(r.steps)})`);
+export const withSteps = rules => rules.map(r => `${r.name} (${plural(r.steps)})`);
 
-function changeText({ newlyBroken, noLongerBroken, newlyUnreachable, pathChanged }) {
+export function changeText({ newlyBroken, noLongerBroken, newlyUnreachable, pathChanged }) {
   const paths = pathChanged.map(p => `${p.name} ${p.from} → ${plural(p.to)}`);
   const parts = [['newly broken', newlyBroken], ['no longer broken', noLongerBroken], ['newly unreachable', newlyUnreachable],
     ['path', paths]].filter(([, names]) => names.length > 0).map(([label, names]) => `${label}: ${names.join(', ')}`);
@@ -47,6 +49,13 @@ function intro(record) {
   ];
 }
 
+function flatNote(record) {
+  const flat = flatSwitches(record);
+  if (!flat.length) return [];
+  return ['', `**No rule tells the answers apart:** ${flat.join(', ')}. Flipping it alone (the others at the inference) changes no rule result`,
+    'or path length: the model has no rule this answer can break, so the sweep cannot inform the question.'];
+}
+
 export function decisionsMarkdown(record) {
   return [
     `# Assumption decisions: ${record.module}`, '', ...intro(record), '', '## Switches', '',
@@ -54,6 +63,6 @@ export function decisionsMarkdown(record) {
     ...record.switches.map(switchRow), '', '## Decision table', '',
     '| # | Answers | Feature rules broken | Base rules broken | Reach targets unreachable | Change from the default |',
     '|---|---|---|---|---|---|',
-    ...record.combinations.map((c, k) => decisionRow(record, c, k)), '',
+    ...record.combinations.map((c, k) => decisionRow(record, c, k)), ...flatNote(record), '',
   ].join('\n');
 }
