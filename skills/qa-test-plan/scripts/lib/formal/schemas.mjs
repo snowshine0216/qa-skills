@@ -3,6 +3,7 @@ export const TLC_RUN = 'formal-tlc-run/v1';
 export const TLC_RUN_POINTER = 'formal-tlc-run-pointer/v1';
 export const COVERAGE = 'formal-coverage/v1';
 export const PBT_RUN = 'formal-pbt-run/v1';
+export const FIXTURE_CATALOG = 'formal-fixture-catalog/v1';
 
 export const PURPOSES = Object.freeze(['check', 'able-to-fail', 'base']);
 export const TRIAGE = Object.freeze(['real', 'noise', 'tool', 'lead', 'untriaged']);
