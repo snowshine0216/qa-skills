@@ -57,6 +57,8 @@ const runFolderDeps = (env) => ({
   readTrace,
   loadSession: (runDir) => loadSessionUsage({ runDir, env }),
   writeFile: (path, text) => writeFileSync(path, text),
+  readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
+  random: Math.random,
 })
 
 if (isMainModule(import.meta.url)) {
