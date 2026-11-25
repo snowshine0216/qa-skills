@@ -1,5 +1,11 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-11-25 — BCIN-6386-formal skeleton review: settings surface and accessibility scope
+
+- Owner (xuyin) at the BCIN-6386-formal skeleton gate: test Library application settings (Report Settings > Remove Objects, workstation-homescreen-admin) in **WebStation**, not native Workstation, so the run stays in the browser and needs no Windows manipulation. Parity basis: the same workstation-homescreen-admin component renders in both (PR #935 branches on `isWebStation` only for the button group); parity for other capabilities is not established by this.
+- Owner: the Library report editor does not support accessibility yet, so Accessibility is not applicable for report-editor feature plans for now.
+- Source: owner chat answers, 2026-11-25, recorded in `output/qa-test-plan/BCIN-6386-formal/test-plan.md` (Context, Assumptions). Draft capture only; no skill rule changed.
+
 ## 2026-10-27 — AI Validation Metrics selected-span population decisions
 
 - For RTT (#1153), the owner answered: “Count each issue once, using its latest verification (Recommended)”. For each selected span, deduplicate proven immutable Jira issue identity and select its latest authoritative verification within that range. Earlier attempts remain evidence; missing or ambiguous identity/time stays qualified. The same selected winners feed span totals and Shanghai daily buckets. Label this “latest verification per issue in the selected range”: expanding a range can move the counted day, so the chart is not all verification activity per day. This does not authorize changing legacy record identity or moving a correction between distinct events.
