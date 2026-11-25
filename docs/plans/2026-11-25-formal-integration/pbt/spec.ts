@@ -21,7 +21,7 @@ import type { ActionGenerator } from "@antithesishq/bombadil/actions";
 import { actions, weighted, type ActionTemplate } from "@antithesishq/bombadil/browser";
 import { inputs, reload, scroll, waitOnce } from "@antithesishq/bombadil/browser/defaults/actions";
 import * as C from "./config.ts";
-import { busy, errorDialog, loading, notRendered, onLoginPage, promptOpen, safeClicks, saveDialog, stuck } from "./safety.ts";
+import { busy, errorDialog, loading, notRendered, onLoginPage, promptOpen, safeClicks, safeTarget, saveDialog, stuck } from "./safety.ts";
 import { tracker } from "./tracker.ts";
 import { burst, featureTargets, type Kind, type Target } from "./targets.ts";
 import { syntheticBursts, syntheticHover, syntheticX } from "./synthetic.ts";
@@ -55,8 +55,9 @@ export const INV_SESSION_kept = always(() => !onLoginPage.current);
 export const INV_BUSY_clears = settles(() => !busy.current, C.BUSY_SECONDS);
 
 // Feature actions, built in the verifier from the featureTargets snapshot.
+// Every feature target passes the D6 rules on the element on top at its point (safety.ts safeTarget).
 const of = (kind: Kind, ready: boolean | null = true) =>
-  featureTargets.current.filter((t) => t.kind === kind && (ready === null || t.ready === ready));
+  featureTargets.current.filter((t) => t.kind === kind && (ready === null || t.ready === ready) && safeTarget(t));
 const click = (t: Target): ActionTemplate => ({ Click: { fingerprint: t.fingerprint, point: t.point } });
 const clicksOn = (kind: Kind, ready: boolean | null = true) => actions(() => of(kind, ready).map(click));
 const buttonsNamed = (names: string[]) => actions(() => of("button", null).filter((t) => names.includes(t.name)).map(click));
@@ -103,7 +104,8 @@ export const burstRepeat = actions(() => {
   const b = burst.current;
   const quiet = !onLoginPage.current && errorDialog.current === null && !saveDialog.current;
   const kindOk = !C.ABLE_TO_FAIL || b.kind === "x";
-  return quiet && kindOk && b.click !== null && b.n < C.BURST_MAX ? [{ Click: b.click }] : [];
+  const safe = b.click !== null && b.top !== null && safeTarget({ top: b.top, point: b.click.point });
+  return quiet && kindOk && safe && b.click !== null && b.n < C.BURST_MAX ? [{ Click: b.click }] : [];
 });
 // R6: a server-error dialog's OK leaves the boundary, so recover with Reload; wait while busy or not rendered.
 export const recoverFromError = actions(() => (errorDialog.current !== null ? ["Reload"] : []));

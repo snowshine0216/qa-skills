@@ -3,7 +3,16 @@
 import type { Formula } from "@antithesishq/bombadil";
 import type { ActionGenerator } from "@antithesishq/bombadil/actions";
 import type { ActionTemplate } from "@antithesishq/bombadil/browser";
+import type { Fingerprint } from "@antithesishq/bombadil/browser";
 import * as spec from "./spec.ts";
+import { safeTarget } from "./safety.ts";
+import type { Burst, Target } from "./targets.ts";
+
+// Every feature click is checked against the element on top at its point (review 2026-11-25: a hover click used
+// the top element's fingerprint without the D6 rules, so a menu item such as "Save" over a chip "x" was clickable).
+const topOfTarget: Target["top"] = {} as Fingerprint;
+const topOfBurst: Burst["top"] = null;
+const safetyRule: (t: { top: Fingerprint; point: { x: number; y: number } }) => boolean = safeTarget;
 
 const modelRules: Formula[] = [spec.INV_GONE_STAYS_GONE, spec.INV_RFR_RESETS_UNDO, spec.INV_GRID_IN_REPORT];
 const productOracles: Formula[] = [
@@ -21,4 +30,4 @@ const generators: ActionGenerator<ActionTemplate>[] = [
   spec.escapeStuck,
 ];
 
-export const checked = modelRules.length + productOracles.length + runGuards.length + generators.length;
+export const checked = [topOfTarget, topOfBurst, safetyRule].length + modelRules.length + productOracles.length + runGuards.length + generators.length;

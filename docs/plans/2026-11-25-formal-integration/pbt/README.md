@@ -32,6 +32,18 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `check.sh`, `exports.check.ts` | The offline checks |
 | `observe-extract.ts` | The S2 `modelObs` spike. It is not wired in yet (T3.3) |
 
+## Safety of the feature actions (review fix, 2026-11-25)
+
+The default `clicks` always went through the D6 rules (`safety.ts`), but the feature generators did not: a hover
+click (`xHover`, `menuHover`, `removeAllHover`, and the `close` / `dontSave` targets) clicks whatever element is on
+top at the control's point, with that element's fingerprint. A menu item such as "Save" lying over a chip "x" would
+have been clicked and could have overwritten a fixture copy. Now every feature target records `top`, the fingerprint
+of the element on top at its point in that state (`targets.ts`), and `spec.ts` offers a target only when
+`safeTarget` (`safety.ts`: the same BLOCK list, title-bar Close, consumption Edit, no-click boxes and tracker rules
+as the default clicks) passes on it. `burstRepeat` reads the element on top at the burst point in the current state
+(`Burst.top`) and repeats only when it passes too. `exports.check.ts` makes the rule a type-level requirement.
+No report-mode run happened before the fix.
+
 ## What Bombadil 0.8.0 offers
 
 These facts come from the published types (`@antithesishq/bombadil@0.8.0`) and the v0.8.0 source (`actions.rs`,
