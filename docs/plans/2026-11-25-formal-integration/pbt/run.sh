@@ -34,6 +34,9 @@ case "$MODE" in
   *) die "MODE must be report or grid" ;;
 esac
 case "${CLOSE_DONT_SAVE:-0}" in 0) CDS=false ;; 1) CDS=true ;; *) die "CLOSE_DONT_SAVE must be 0 or 1" ;; esac
+[[ "$PORT" =~ ^[0-9]+$ ]] || die "PORT must be a number"
+# An orphan Chrome from an earlier run held 9343 through runs r1-r6 (2026-11-25): login and Bombadil then drive it.
+if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then die "port $PORT is in use (an orphan Chrome?): stop it first"; fi
 
 LIB="$(grep -E "^${LIB_VAR}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"')"; LIB="${LIB%/}"
 [[ "$LIB" =~ ^https?:// ]] || die "$LIB_VAR is not an http(s) URL"

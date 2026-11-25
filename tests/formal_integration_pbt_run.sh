@@ -62,7 +62,17 @@ OUT=$(run APP="$APP" USER_VAR=T32_MISSING bash "$SCRIPT" "$TMP/out7" "$TMP/prof"
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "T32_MISSING" && ok "account variable not in ENV_FILE (named, not printed)" || nok "missing account variable (got $RC: $OUT)"
 
 echo ""
-echo "6. No credential value in any output"
+echo "6. A debugging port already in use (an orphan Chrome held 9343 through runs r1-r6): exit 2"
+python3 -u -m http.server 0 --bind 127.0.0.1 > "$TMP/http.log" 2>&1 &
+HTTP_PID=$!
+for _ in $(seq 1 50); do grep -q "port" "$TMP/http.log" && break; sleep 0.1; done
+BUSY_PORT=$(grep -oE 'port [0-9]+' "$TMP/http.log" | head -1 | cut -d' ' -f2)
+OUT=$(run APP="$APP" PORT="$BUSY_PORT" bash "$SCRIPT" "$TMP/out9" "$TMP/prof" "$RPT" 2>&1); RC=$?
+kill "$HTTP_PID" 2>/dev/null
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "in use" && ok "port in use refused" || nok "port in use (port $BUSY_PORT, got $RC: $OUT)"
+
+echo ""
+echo "7. No credential value in any output"
 ALL=$(for d in "$TMP"/out*; do cat "$d"/* 2>/dev/null; done; run APP="$APP" bash "$SCRIPT" "$TMP/out8" "$TMP/prof" "$RPT" 2>&1)
 echo "$ALL" | grep -q -e "pw-value-never-printed" -e "lane-user-value" && nok "a credential value was printed" || ok "no credential value printed"
 
