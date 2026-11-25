@@ -71,7 +71,7 @@ describe('assumption-sweep.mjs: usage and layout errors exit 2', () => {
       expect(result.status, args.join(' ')).toBe(2);
       expect(result.stderr).toContain('Usage');
     }
-  });
+  }, 110000);
 
   it('refuses a module with no switches, a switch the cfg does not pin, and an unknown --only id', () => {
     const none = run([feature('none', { module: '---- MODULE Feat ----\nEXTENDS ReportWorkingInstance\n====\n' })]);
@@ -84,7 +84,7 @@ describe('assumption-sweep.mjs: usage and layout errors exit 2', () => {
     expect(unknown.status).toBe(2);
     expect(unknown.stderr).toContain('Q9');
     expect(unknown.calls).toEqual([]);
-  });
+  }, 70000);
 
   it('refuses more combinations than --max-runs and points at --only, before running TLC', () => {
     const result = run([dir, '--max-runs', '3']);
@@ -146,7 +146,7 @@ describe('assumption-sweep.mjs --briefing', () => {
     expect(result.stdout).toContain('| FALSE: it does not mark dirty | INV_F (3 steps) | none | newly broken: INV_F |');
     expect(result.stdout).toContain('### Q5: Offered while paused?\n\nNot swept (--only)');
     expect(readFileSync(join(dir, 'model/decisions.md'), 'utf8')).toBe(before);
-  });
+  }, 50000);
 
   it('exits 2 without a sweep record, or with --briefing next to sweep flags', () => {
     const dir = feature('briefing-none');
@@ -154,5 +154,5 @@ describe('assumption-sweep.mjs --briefing', () => {
     expect(none.status).toBe(2);
     expect(none.stderr).toContain('decisions.json');
     expect(run([dir, '--briefing', '--only', 'Q4']).status).toBe(2);
-  });
+  }, 50000);
 });

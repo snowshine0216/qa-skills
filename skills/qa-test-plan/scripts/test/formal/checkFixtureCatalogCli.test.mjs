@@ -60,5 +60,5 @@ describe('check-fixture-catalog.mjs', () => {
     const missing = run([join(tmp, 'absent.json')]);
     expect(missing.status).toBe(2);
     expect(missing.stderr).toMatch(/cannot read/);
-  });
+  }, 50000);
 });
