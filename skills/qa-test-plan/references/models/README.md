@@ -45,6 +45,12 @@ They serve every surface. Each finds the base from the feature module's `EXTENDS
 `QA_MODELS_REGISTRY` points the tools at another registry file (tests and backtests). `check-model-coverage.mjs`
 and `freeze-draft.mjs` resolve the base the same way.
 
+Browser exploration of the report editor (Bombadil, not a model tool): the T3.2 spec in
+`docs/plans/2026-11-25-formal-integration/pbt/` reaches the BCIN-6386 controls and carries the model rules
+INV_GONE_STAYS_GONE, INV_RFR_RESETS_UNDO and INV_GRID_IN_REPORT as properties. `run.sh` runs it (`MODE=grid` is the
+able-to-fail); `check.sh` type-checks and load-checks it offline (tests: `bash tests/formal_integration_pbt_run.sh`).
+See its `README.md`.
+
 ## Model walks
 
 `node skills/qa-test-plan/scripts/model-walks.mjs <feature-dir> [--all] [--max-steps n]` dumps the feature module's

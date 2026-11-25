@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# T3.2 Bombadil run (adapted from r6-pbt/run.sh): log a headless Chrome in to the report editor's direct /edit URL,
+# then let Bombadil explore a run copy of the spec in <out-dir>/spec (config.ts switches set per MODE).
+#   MODE=report (default): the report-mode application APP; the counted run.
+#   MODE=grid: the default application (no /app/config/<app>), ABLE_TO_FAIL on: INV_GONE_STAYS_GONE and
+#              INV_RFR_RESETS_UNDO must break (T3.2 acceptance: within 90 s).
+# Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit, default 10m]
+# Env: ENV_FILE (required; the only source of credentials), USER_VAR and PASS_VAR (required: the NAMES of the
+#      account variables in ENV_FILE), APP (32-hex app id, report mode), LIB_VAR (name of the Library URL variable,
+#      default QA_ENV_TEC_L_1183620_LIBRARY_URL), PROJECT (default MicroStrategy Tutorial), CLOSE_DONT_SAVE (0|1),
+#      CHROME, PORT (default 9343), BOMBADIL, DRY_RUN=1 (check inputs, print the URLs, make the run copy; no login,
+#      no browser). Nothing secret goes on argv or into the output.
+set -uo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$HERE/variant.sh"
+die() { echo "[t32] $1" >&2; exit 2; }
+[ $# -ge 3 ] || die "Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit]"
+OUT="$1"; PROFILES="$2"; ID="$3"; LIMIT="${4:-10m}"
+MODE="${MODE:-report}"; PROJECT="${PROJECT:-B7CA92F04B9FAE8D941C3E9B7E0CD754}"; PORT="${PORT:-9343}"
+LIB_VAR="${LIB_VAR:-QA_ENV_TEC_L_1183620_LIBRARY_URL}"
+ENV_FILE="${ENV_FILE:-}"; USER_VAR="${USER_VAR:-}"; PASS_VAR="${PASS_VAR:-}"; APP="${APP:-}"
+hex32() { [[ "$1" =~ ^[0-9A-Fa-f]{32}$ ]]; }
+varname() { [[ "$1" =~ ^[A-Z0-9_]+$ ]]; }
+inenv() { grep -qE "^$1=." "$ENV_FILE"; }
+
+[ -f "$ENV_FILE" ] || die "set ENV_FILE to the main checkout .env"
+for v in USER_VAR PASS_VAR LIB_VAR; do varname "${!v}" || die "$v must name a variable in ENV_FILE (A-Z, 0-9, _)"; done
+for v in "$USER_VAR" "$PASS_VAR" "$LIB_VAR"; do inenv "$v" || die "ENV_FILE has no value for $v"; done
+hex32 "$ID" || die "reportId must be a 32-hex object id"
+hex32 "$PROJECT" || die "PROJECT must be a 32-hex project id"
+case "$MODE" in
+  report) hex32 "$APP" || die "MODE=report needs APP, the report-mode application's 32-hex id" ; ATF=false ;;
+  grid) ATF=true ;;
+  *) die "MODE must be report or grid" ;;
+esac
+case "${CLOSE_DONT_SAVE:-0}" in 0) CDS=false ;; 1) CDS=true ;; *) die "CLOSE_DONT_SAVE must be 0 or 1" ;; esac
+
+LIB="$(grep -E "^${LIB_VAR}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"')"; LIB="${LIB%/}"
+[[ "$LIB" =~ ^https?:// ]] || die "$LIB_VAR is not an http(s) URL"
+if [ "$MODE" = report ]; then URL="$LIB/app/config/$APP/$PROJECT/$ID"; else URL="$LIB/app/$PROJECT/$ID"; fi
+START="$URL/K53--K46/edit"
+echo "mode: $MODE  able-to-fail: $ATF  close-dont-save: $CDS  limit: $LIMIT"
+echo "start: $START"
+echo "allow-url: $URL*"
+mkdir -p "$OUT" || die "cannot create $OUT"
+make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" || die "could not make the run copy"
+[ "${DRY_RUN:-0}" = 1 ] && exit 0
+
+CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
+BOMBADIL="${BOMBADIL:-bombadil}"
+PROFILE="$PROFILES/bombadil-t32"; rm -rf "$PROFILE"
+echo "[t32] login $(date -u +%FT%TZ)"
+ENV_FILE="$ENV_FILE" USER_VAR="$USER_VAR" PASS_VAR="$PASS_VAR" CHROME="$CHROME" \
+  node "$HERE/cdp-login.mjs" "$PORT" "$PROFILE" "$START" > "$OUT/login.json" 2>&1
+cat "$OUT/login.json"
+echo "[t32] explore $(date -u +%FT%TZ)"
+(cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
+  --instrument-javascript inline --allow-url "$URL*" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
+echo "[t32] exit $? $(date -u +%FT%TZ)"
+kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"

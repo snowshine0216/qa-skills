@@ -1,0 +1,34 @@
+// Run switches for the T3.2 spec. A Bombadil spec cannot read the process environment, so run.sh (through
+// variant.sh) rewrites the two marked lines in its run copy. The committed values are the report-mode defaults.
+
+// ABLE_TO_FAIL: true for the grid-mode able-to-fail run (the default application, where "x" removes from the grid
+// only: the object stays in Report Objects and Undo is armed, so INV_GONE_STAYS_GONE and INV_RFR_RESETS_UNDO must
+// break). It drops every action that resets the removal tracker (Undo/Redo, add, Remove All, drag-out, reload,
+// Close) and makes the chip "x" the most common action.
+export const ABLE_TO_FAIL = false;
+
+// CLOSE_DONT_SAVE: true lets the explorer click the editor's title-bar Close and then "Don't Save" in the "Do you
+// want to save your report?" dialog (Save and Save As stay blocked). Off by default: after a direct /edit start,
+// Close and Don't Save land on the Library home (base probe P3), outside --allow-url, which ends the run. Turn it on
+// only when the run enters through consumption -> Edit inside the boundary, where Don't Save returns to
+// consumption (P3).
+export const CLOSE_DONT_SAVE = false;
+
+// How long a product oracle's bad reading may last before it counts (seconds).
+export const STALE_GRID_SECONDS = 15;
+export const GRID_IN_REPORT_SECONDS = 10;
+export const PANELS_SECONDS = 15;
+export const SPINNER_SECONDS = 60;
+export const BUSY_SECONDS = 90;
+
+// Removal tracker: an "x"-removed object still in Report Objects this long after the click counts as "stayed"
+// (R6: 10 s); the Undo reading waits this long after the grid shows the removal; a removal the grid has not shown
+// after UNDO_GIVE_UP_MS is dropped from the Undo check; a removed name stays "recent" (stale grid) this long.
+export const GONE_STAYED_MS = 10000;
+export const UNDO_SETTLE_MS = 1500;
+export const UNDO_GIVE_UP_MS = 15000;
+export const RECENT_REMOVAL_MS = 120000;
+
+// A burst repeats the same control, at most this many clicks in a row (defect BCIN-10935: clicks during a pending
+// template update were dropped).
+export const BURST_MAX = 5;
