@@ -123,6 +123,38 @@ variables outside the parts above.
 14. Map every acceptance criterion to a rule, reach target or action, or `not modelled: <reason>`, in
     `model/ac-map.md`, and run `check-ac-map.mjs <feature-dir>` ([models README](../README.md#ac-map)). An AC with
     no row, or a rule it names that the cfg does not check, fails the check and `check-model-coverage.mjs`.
+15. Turn each open Inference (Qn) into an assumption switch (below) and sweep them.
+
+## Assumption switches
+
+An Inference the sources do not settle becomes a BOOLEAN CONSTANT of the feature module, declared on the line after
+a comment that names the question and both answers:
+
+```
+\* SWITCH Q4: Is a removal from the report a working-instance edit?; TRUE = it marks the report dirty and only Save commits it, FALSE = it does not mark the report dirty
+CONSTANT RemovalIsWorkingEdit
+```
+
+- TRUE is the module's inference, FALSE the alternative the sources make plausible (say why in a comment). The
+  actions branch on the constant (`FeatureEditAs("clear", RemovalIsWorkingEdit)`, `OfferedWhilePaused \/ retrieval = "on"`).
+- The feature cfg pins every switch, to the inference by default: `CONSTANT RemovalIsWorkingEdit = TRUE`. Feature
+  constants sit next to the base's; the default combination must give the same results as the module before the
+  switches.
+- One switch per question; the comment stays on one line (`Q<n>` is the briefing's question number).
+
+`node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs every
+combination of the switches (`--only`: just those; the others stay at their cfg value) and writes the decision table
+`model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`), one row per combination: the answers in
+plain words, the feature rules, base rules and deadlock broken with their shortest path, the reach targets that
+became unreachable, and what changed from the default answers. Put each Qn's rows in the briefing next to the
+question. For each combination it runs TLC (`../run-tlc.sh`, one worker, breadth first) until a run finishes with
+no error: each run stops at the first break, the sweep records it, drops that rule (or turns the deadlock check off)
+and runs again, so every rule is checked over the whole state space. It does not use TLC's `-continue`: TLC 1.7.4
+prints a trace for every breaking state with it (387 MB on the BCIN-6386 pilot) and then crashes. Runs go one at a
+time (a pilot run peaks at about 4.4 GB) under the primary checkout's `output/qa-test-plan/models/<module>/<UTC
+stamp>-sweep/`. It refuses more combinations than `--max-runs` before running anything. Exit 0 when the sweep ran,
+2 on a usage or layout error, 3 when TLC crashed. `SWEEP_TLC` names another runner (`<spec> <cfg> <out>`, writes
+`<out>/tlc.out`) for tests. Tests: `npx vitest run skills/qa-test-plan/scripts/test/assumption-sweep.test.mjs`.
 
 ## Coverage check
 
