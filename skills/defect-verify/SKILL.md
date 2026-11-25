@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Lists the current user's defects, proves the fix is in the test env (build-inclusion), confirms it with strategy-test, records every step's time, tokens and cost, then, after human approval, posts the comment and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked.
-version: 3.0.0
+description: Human-invoked verify queue for Ready For Validation defects. Pilot mode samples RTT defects (filter 30581) and records, read-only, whether each one is testable and why not. Lists the current user's defects, proves the fix is in the test env (build-inclusion), confirms it with strategy-test, records every step's time, tokens and cost, then, after human approval, posts the comment and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked.
+version: 3.1.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -34,7 +34,7 @@ JQL (reporter or assignee is you, oldest update first):
 type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC
 ```
 
-Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode).
+Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode). For a sample of the RTT queue, use [pilot mode](#pilot-sampling-mode).
 
 ## Run folder and trace (every defect)
 
@@ -126,6 +126,48 @@ When the human asks to verify several (or all) defects:
 3. Dispatch **one browser subagent per defect, in parallel**. Each subagent's prompt names its own `RUN_DIR` (that is how the cost report attributes its tokens) and tells it to record its steps there with `run.sh step`.
 4. Approve each verdict **separately**: one human gate per defect before its comment and `apply`, as above.
 5. `end` every run folder.
+
+## Pilot (sampling) mode
+
+Use when the human asks for a pilot, a sample, or "how many RTT defects could the AI verify". It is **read-only**: it runs no browser cases and makes no Jira writes (no comment, no label, no transition), so no `apply`. It answers whether each sampled defect is testable now and, if not, why.
+
+1. **Sample.** Queries the RTT Ready For Validation queue ([filter 30581](https://strategyagile.atlassian.net/issues?filter=30581); the JQL is embedded in `scripts/lib/pilot/sample.mjs`) and draws a seeded random sample:
+
+   ```bash
+   bash skills/defect-verify/scripts/run.sh pilot sample [--count 5] [--seed <n>]   # prints PILOT_DIR=<MAIN>/output/defect-verify/_pilot/<ts>-<runtime>
+   ```
+
+   `sample.json` records the JQL, the seed, the population keys and the sample. The same `--seed` against the same queue replays the same sample. Tell the human the seed.
+2. **Assess each sampled defect** (read-only; for 5 defects, one subagent per defect in parallel is fine, each given `PILOT_DIR` and its key):
+   - read the ticket with `jira-cli`: description, comments, linked issues and PRs;
+   - run `build-inclusion check … --json` for its env slot (never `--allow-upgrade`, never `INSTALL_APP`);
+   - decide whether the repro steps, env, data and accounts are enough to write the case list. Run `bin/strategy-test-account-gate` for the slot's account when credentials exist.
+
+   Mark it `testable: true` only when every check below passes. Otherwise use the first category that applies:
+
+   | category | when |
+   |---|---|
+   | `fix-not-in-env` | inclusion `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` or `INSTALL_APP` |
+   | `inclusion-unknown` | inclusion `UNKNOWN`, or no linked PR to check |
+   | `missing-repro` | no steps, expected result or object/dashboard to open |
+   | `missing-env-or-data` | no env named or the named env/project/object is not reachable |
+   | `missing-credentials` | no `QA_LIBRARY_<SLOT>_*` account, or the account gate refuses it |
+   | `unsupported-surface` | a surface strategy-test can't drive (native mobile, Workstation desktop, a third-party tool) |
+   | `other` | anything else, named in `reason` |
+
+3. **Record** all assessments in `<PILOT_DIR>/assessments.json`, one entry per sampled key:
+
+   ```json
+   [{ "key": "BCFR-7079", "testable": false, "category": "missing-repro", "reason": "one line: why it can't be verified", "evidence": ["what you read or ran, e.g. build-inclusion nextAction=UNKNOWN"] }]
+   ```
+
+   Then validate and tally (exit 1 lists every missing key, unknown category, or empty reason/evidence):
+
+   ```bash
+   bash skills/defect-verify/scripts/run.sh pilot check "<PILOT_DIR>"   # writes summary.json, prints "<n>/<m> testable" and the categories
+   ```
+
+4. **Report.** Write `<PILOT_DIR>/pilot-report.md` yourself: the tally, a table of key / summary / testable / category / reason, and what would unblock each category. Show it to the human. Offer to run the normal [verify flow](#verify-one-defect) on the testable ones; it's a separate run, with its own gates.
 
 ## Environment Variables
 
