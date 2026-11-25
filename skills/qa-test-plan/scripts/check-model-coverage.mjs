@@ -2,8 +2,8 @@
 // every base x feature arrow in the full TLC state graph must map to a plan case or a disposition. In a feature
 // folder (<feature-dir>/model/) it also checks the Results table against <feature-dir>/formal/runs.jsonl (the
 // latest check run's results each have a row; some able-to-fail run broke a feature rule) and writes
-// <feature-dir>/formal/coverage.json (formal-coverage/v1). I/O only; the logic lives in lib/model/ and lib/formal/,
-// the graph and view loading in lib/model/graphIo.mjs.
+// <feature-dir>/formal/coverage.json (formal-coverage/v1). When model/ac-map.md exists, its problems join the list.
+// I/O only; the logic lives in lib/model/ and lib/formal/, the graph and view loading in lib/model/graphIo.mjs.
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +14,7 @@ import { buildCoverage } from './lib/formal/coverageRecord.mjs';
 import { formalProblems, writeCoverageRecord } from './lib/formal/featureFormal.mjs';
 import { parseResults } from './lib/formal/resultsTable.mjs';
 import { arrowTable, coverageProblems, parseCoverage } from './lib/model/coverageTable.mjs';
+import { readAcMap } from './lib/model/acMapIo.mjs';
 import { arrowsOf, exists, LayoutError, locate } from './lib/model/graphIo.mjs';
 
 const USAGE = 'Usage: node skills/qa-test-plan/scripts/check-model-coverage.mjs <feature-dir | model-dir> [--list]';
@@ -24,15 +25,18 @@ async function planCaseIds(featureDir) {
 }
 
 // Without a feature folder (a bare model folder, such as the B3 fixture) there is no runs.jsonl to check against.
+// model/ac-map.md is optional; when it exists its problems (check-ac-map.mjs) join the list.
 async function coverageReport(model, arrows) {
   const caseIds = await planCaseIds(model.featureDir);
-  const checked = { casesChecked: Boolean(caseIds), runsChecked: Boolean(model.featureDir) };
+  const acMap = await readAcMap(model, caseIds);
+  const acs = acMap?.problems ?? [];
+  const checked = { casesChecked: Boolean(caseIds), runsChecked: Boolean(model.featureDir), acMapChecked: Boolean(acMap) };
   const text = await readFile(join(model.modelDir, 'coverage.md'), 'utf8').catch(() => null);
-  if (text === null) return { ...checked, rows: [], problems: ['model/coverage.md is missing; write it from --list'] };
+  if (text === null) return { ...checked, rows: [], problems: ['model/coverage.md is missing; write it from --list', ...acs] };
   const { rows, problems } = parseCoverage(text);
   const results = parseResults(text);
   const runs = model.featureDir ? await formalProblems({ ...model, rows: results.rows, caseIds }) : [];
-  return { ...checked, rows, problems: [...problems, ...coverageProblems({ arrows, rows, caseIds }), ...results.problems, ...runs] };
+  return { ...checked, rows, problems: [...problems, ...coverageProblems({ arrows, rows, caseIds }), ...results.problems, ...runs, ...acs] };
 }
 
 async function recordCoverage(model, { arrows, graphStates }, { rows, exit, startedAt }) {
@@ -59,10 +63,10 @@ async function main(args) {
       process.stdout.write(arrowTable(graph.arrows));
       return 0;
     }
-    const { casesChecked, runsChecked, rows, problems } = await coverageReport(model, graph.arrows);
+    const { casesChecked, runsChecked, acMapChecked, rows, problems } = await coverageReport(model, graph.arrows);
     const exit = problems.length === 0 ? 0 : 1;
     await recordCoverage(model, graph, { rows, exit, startedAt });
-    process.stdout.write(`${JSON.stringify({ ok: exit === 0, arrows: graph.arrows.length, casesChecked, runsChecked, problems })}\n`);
+    process.stdout.write(`${JSON.stringify({ ok: exit === 0, arrows: graph.arrows.length, casesChecked, runsChecked, acMapChecked, problems })}\n`);
     return exit;
   } finally {
     await rm(work, { recursive: true, force: true });
