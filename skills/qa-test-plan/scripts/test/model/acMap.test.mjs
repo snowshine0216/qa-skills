@@ -16,6 +16,11 @@ describe('acIdsIn', () => {
     expect(acIdsIn('AC4b and AC2, then AC4b again; AC10.')).toEqual(['AC4b', 'AC2', 'AC10']);
   });
 
+  it('reads a spaced dash before a bare number as prose, not a range', () => {
+    expect(acIdsIn('AC4 - 10 rows are shown')).toEqual(['AC4']);
+    expect(acIdsIn('AC4 – AC6 and AC8 .. AC9')).toEqual(['AC4', 'AC5', 'AC6', 'AC8', 'AC9']);
+  });
+
   it('expands numeric ranges written with a dash, an en dash or ..', () => {
     expect(acIdsIn('AC1–3 and AC8-9, AC5..AC6')).toEqual(['AC1', 'AC2', 'AC3', 'AC8', 'AC9', 'AC5', 'AC6']);
   });
@@ -110,5 +115,10 @@ describe('cfgInvariants', () => {
   it('lists INVARIANT and INVARIANTS names', () => {
     expect([...cfgInvariants('SPECIFICATION Spec\nINVARIANT TypeOK\nINVARIANTS INV_A INV_B\n\\* INVARIANT INV_C\nCONSTANT X = 1\n')])
       .toEqual(['TypeOK', 'INV_A', 'INV_B']);
+  });
+
+  it('reads a multi-line INVARIANTS block and skips a block comment', () => {
+    expect([...cfgInvariants('INVARIANTS\n  INV_A\n  REACH_B\n(*\nINVARIANT INV_OLD\n*)\nCONSTANT X = 1\n')])
+      .toEqual(['INV_A', 'REACH_B']);
   });
 });

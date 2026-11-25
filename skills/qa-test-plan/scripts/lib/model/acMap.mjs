@@ -1,11 +1,14 @@
 // model/ac-map.md: one row per acceptance criterion, mapped to a feature rule (INV_*), a reach target (REACH_*),
 // a feature action, or "not modelled: <reason>"; a plan case id (TC-n) is only a secondary reference. Pure.
 import { plainCell, tableCells } from '../../../../../lib/qa-plans/tableCells.mjs';
+import { cfgInvariants as cfgInvariantList } from '../formal/baseRules.mjs';
 
 export const NO_AC_TABLE = 'ac-map.md has no | AC | Text (short) | Maps to | Note | table';
 const AC_ID = /^AC\d+[a-z]?$/;
-const AC_MENTION = /\bAC(\d+)([a-z]?)(?:\s*(?:\.\.|[-–])\s*(?:AC)?(\d+))?(?![A-Za-z0-9_])/g;
-const RANGE = /AC(\d+)\s*(?:\.\.|[-–])\s*(?:AC)?(\d+)/g;
+// A range is "AC1-3" / "AC5..AC6" (no spaces), or "AC4 – AC6" (spaced, with AC on both ends): "AC4 - 10 rows" is prose.
+const TO = '(?:(?:\\.\\.|[-–])(?:AC)?(\\d+)|\\s*(?:\\.\\.|[-–])\\s*AC(\\d+))';
+const AC_MENTION = new RegExp(`\\bAC(\\d+)([a-z]?)(?:${TO})?(?![A-Za-z0-9_])`, 'g');
+const RANGE = new RegExp(`AC(\\d+)${TO}`, 'g');
 const NOT_MODELLED = /^not modell?ed:\s*(.*)$/i;
 const OPERATOR = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const CASE = /^TC-\d+$/;
@@ -16,8 +19,10 @@ const unique = items => [...new Set(items)];
 
 // AC ids in free text, in order of first sight; "AC1–3", "AC8-9" and "AC5..AC6" expand to every number.
 export function acIdsIn(text) {
-  const found = [...text.matchAll(AC_MENTION)].flatMap(([, from, letter, to]) =>
-    (to && !letter ? numbers(Number(from), Number(to)).map(n => `AC${n}`) : [`AC${from}${letter}`]));
+  const found = [...text.matchAll(AC_MENTION)].flatMap(([, from, letter, bare, spaced]) => {
+    const to = bare || spaced;
+    return to && !letter ? numbers(Number(from), Number(to)).map(n => `AC${n}`) : [`AC${from}${letter}`];
+  });
   return unique(found);
 }
 
@@ -25,9 +30,8 @@ export function acIdsIn(text) {
 export const definedOperators = tla =>
   new Set([...tla.matchAll(/^([A-Za-z_][A-Za-z0-9_]*)\s*(?:\([^)]*\))?\s*==/gm)].map(([, name]) => name));
 
-// Names after INVARIANT / INVARIANTS in a TLC cfg, as a Set.
-export const cfgInvariants = cfg =>
-  new Set([...cfg.matchAll(/^\s*INVARIANTS?\b([^\n]*)$/gm)].flatMap(([, rest]) => rest.trim().split(/\s+/).filter(Boolean)));
+// Names after INVARIANT / INVARIANTS in a TLC cfg (multi-line blocks, comments skipped: the shared parser), as a Set.
+export const cfgInvariants = cfg => new Set(cfgInvariantList(cfg));
 
 const isSeparator = line => /^\s*\|?(\s*:?-{3,}:?\s*\|?)+\s*$/.test(line);
 const headerOf = line => tableCells(line).map(cell => plainCell(cell).toLowerCase());
@@ -36,7 +40,7 @@ const isHeader = line => line.trim().startsWith('|') && headerOf(line)[0] === 'a
 function readRanges(lines) {
   return lines.flatMap((text, k) => {
     const source = /^\s*\**Source:?\**(.*)$/i.exec(text);
-    return source ? [...source[1].matchAll(RANGE)].map(([, from, to]) => ({ from: Number(from), to: Number(to), line: k + 1 })) : [];
+    return source ? [...source[1].matchAll(RANGE)].map(([, from, bare, spaced]) => ({ from: Number(from), to: Number(bare || spaced), line: k + 1 })) : [];
   });
 }
 
