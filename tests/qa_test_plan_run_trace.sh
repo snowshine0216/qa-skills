@@ -104,5 +104,16 @@ OUT=$(bash "$SCRIPT" "$M/Feat.tla" "$M/Feat.cfg" "$TMP/FeatTrace.tla" --name '..
 [ "$RC" = 2 ] && ok "bad label refused" || nok "bad label refused (rc $RC)"
 
 echo ""
+echo "8. A multi-line CONSTANTS block: --const drops the indented line it overrides"
+M8="$TMP/feat8/model"
+mkdir -p "$M8"
+cp "$M/Feat.tla" "$M/FeatObs.tla" "$M8/"
+printf 'SPECIFICATION Spec\nCONSTANTS\n  Prompted = FALSE\n  MaxVer = 3\n\tExtInit <- XExtInit\nINVARIANT TypeOK\n' > "$M8/Feat.cfg"
+bash "$SCRIPT" "$M8/Feat.tla" "$M8/Feat.cfg" "$TMP/FeatTrace.tla" --const MaxVer=6 --const ExtInit=Y --out "$TMP/o8" >/dev/null 2>&1
+WANT_CFG8="$(printf 'CONSTANTS\n  Prompted = FALSE\nCONSTANT MaxVer = 6\nCONSTANT ExtInit = Y\nINIT TraceInit\nNEXT TraceNext\nINVARIANT TraceNotDone')"
+[ "$(cat "$TMP/o8/src/FeatTrace.cfg")" = "$WANT_CFG8" ] && ok "indented overridden constants removed, others kept" \
+  || nok "indented overridden constants (got: $(tr '\n' ';' < "$TMP/o8/src/FeatTrace.cfg"))"
+
+echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" = 0 ]

@@ -82,13 +82,14 @@ fi
 TOP_NAME="$(basename "$TOP" .tla)"
 cp "$BASE_DIR/$BASE_MODULE.tla" "$SPEC" "$OBS" "$TOP" "$OUT/src/"
 # Keep only the CONSTANT sections, minus the overridden names, then add the overrides and the trace operators.
+# Leading blanks go before the split: an indented line of a multi-line CONSTANTS block would give an empty first word.
 awk -v names="$NAMES" '
   BEGIN { n = split(names, list, " "); for (k = 1; k <= n; k++) drop[list[k]] = 1 }
   /^[ \t]*(SPECIFICATION|INIT|NEXT|CONSTANTS?|INVARIANTS?|PROPERTY|PROPERTIES|VIEW|SYMMETRY|CHECK_DEADLOCK|CONSTRAINTS?|ACTION_CONSTRAINTS?|ALIAS|POSTCONDITION)([ \t]|$)/ {
     keep = ($1 ~ /^CONSTANTS?$/)
   }
   keep {
-    line = $0; sub(/^[ \t]*CONSTANTS?[ \t]*/, "", line); split(line, words, /[ \t=<]+/)
+    line = $0; sub(/^[ \t]*CONSTANTS?[ \t]*/, "", line); sub(/^[ \t]+/, "", line); split(line, words, /[ \t=<]+/)
     if (!(words[1] in drop)) print
   }
 ' "$CFG" > "$OUT/src/$TOP_NAME.cfg"
