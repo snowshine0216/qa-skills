@@ -9,10 +9,16 @@ import { CHIP, centreOf, nameOf, onTop, removedNames, safely, shownEls, textOf, 
 import { RECENT_REMOVAL_MS } from "./config.ts";
 
 export type Kind = "x" | "chip" | "menu" | "removeAll" | "button" | "add" | "addWanted" | "folder" | "drag" | "close" | "dontSave";
-export type Target = { kind: Kind; name: string; point: Pt; to: Pt | null; ready: boolean; fingerprint: Fingerprint };
+// top: the fingerprint of the element on top at `point` in this state (what a real press there hits), for the
+// safety rules (safety.ts safeTarget). For a ready control it is the control or a child of it.
+export type Target = { kind: Kind; name: string; point: Pt; to: Pt | null; ready: boolean; fingerprint: Fingerprint; top: Fingerprint };
 
-const target = (kind: Kind, name: string, point: Pt, fingerprint: Fingerprint, ready = true, to: Pt | null = null): Target =>
-  ({ kind, name, point, to, ready, fingerprint });
+const topFingerprint = (d: Document, p: Pt, fallback: Fingerprint): Fingerprint => {
+  const top = topAt(d, p);
+  return top ? getFingerprint(top) : fallback;
+};
+const target = (d: Document, kind: Kind, name: string, point: Pt, fingerprint: Fingerprint, ready = true, to: Pt | null = null): Target =>
+  ({ kind, name, point, to, ready, fingerprint, top: topFingerprint(d, point, fingerprint) });
 
 // A hover-gated control: "ready" when it is on top at its centre; otherwise the click lands on whatever is on top
 // (the curtain), and the fingerprint says so.
@@ -21,7 +27,7 @@ const gated = (d: Document, w: Window, kind: Kind, name: string, e: Element): Ta
   const top = p && topAt(d, p);
   if (!p || !top) return [];
   const ready = onTop(d, e, p);
-  return [target(kind, name, p, getFingerprint(ready ? e : top), ready)];
+  return [target(d, kind, name, p, getFingerprint(ready ? e : top), ready)];
 };
 
 // Chip "x": span.clear-icon in a chip. JUSTIFIED (R6 featureTargets: 22,759 "x" entries over 14,378 states, about
@@ -36,7 +42,7 @@ const xTargets = (d: Document, w: Window) => Array.from(d.querySelectorAll(CHIP)
   const x = chip.querySelector(".clear-icon");
   const xs = x ? gated(d, w, "x", textOf(chip), x) : [];
   const p = xs.length ? null : labelPoint(w, chip);
-  return p ? [target("chip", textOf(chip), p, getFingerprint(chip), false)] : xs;
+  return p ? [target(d, "chip", textOf(chip), p, getFingerprint(chip), false)] : xs;
 });
 // EDITOR ⋮ menu: span.editor-menu-menu-icon. JUSTIFIED as present (R6: 2,886 states); that a click opens its
 // popover is UNVERIFIED (R6 never saw Remove All).
@@ -62,7 +68,7 @@ const rowTargets = (d: Document, w: Window) => {
     const label = e.getAttribute("aria-label") || "";
     const kind: Kind | null = /^folder/i.test(label) ? "folder" : ROW_TYPE.test(label) ? (wanted.includes(rowName(label)) ? "addWanted" : "add") : null;
     const p = centreOf(w, e);
-    return kind && p ? [target(kind, rowName(label), p, getFingerprint(e))] : [];
+    return kind && p ? [target(d, kind, rowName(label), p, getFingerprint(e))] : [];
   });
 };
 
@@ -77,7 +83,7 @@ const dragTargets = (d: Document, w: Window) => {
     const from = labelPoint(w, chip);
     const top = from && topAt(d, from);
     const onLabel = !!top && chip.contains(top) && !top.closest(".clear-icon");
-    return from && onLabel ? [target("drag", textOf(chip), from, getFingerprint(chip), true, to)] : [];
+    return from && onLabel ? [target(d, "drag", textOf(chip), from, getFingerprint(chip), true, to)] : [];
   });
 };
 
@@ -104,9 +110,11 @@ export const featureTargets = extract((s) => safely<Target[]>([], () => {
 
 // Burst bookkeeping for spec.ts burstRepeat: the click Bombadil just made, if it was a ready "x" or a JUSTIFIED
 // button of the previous state, and how many times in a row it has been made.
-export type Burst = { click: { fingerprint: Fingerprint; point: Pt } | null; kind: Kind | null; n: number };
+// top: the element on top at the burst point now (the repeat must pass safety.ts safeTarget on it, not on the
+// fingerprint the first click recorded).
+export type Burst = { click: { fingerprint: Fingerprint; point: Pt } | null; kind: Kind | null; n: number; top: Fingerprint | null };
 const BURSTABLE: Kind[] = ["x", "button", "removeAll"];
-const NO_BURST: Burst = { click: null, kind: null, n: 0 };
+const NO_BURST: Burst = { click: null, kind: null, n: 0, top: null };
 const samePoint = (a: { x: unknown; y: unknown }, b: Pt) => a.x === b.x && a.y === b.y;
 export const burst = extract((s) => safely<Burst>(NO_BURST, () => {
   const w = s.window as unknown as { __t32Targets?: { prev: Target[] }; __t32Burst?: Burst };
@@ -115,9 +123,11 @@ export const burst = extract((s) => safely<Burst>(NO_BURST, () => {
   const point = last && typeof last === "object" && "Click" in last ? last.Click.point : null;
   const prev = w.__t32Targets ? w.__t32Targets.prev : [];
   const hit = point && prev.find((t) => BURSTABLE.includes(t.kind) && t.ready && samePoint(point, t.point));
-  const next: Burst = !point ? NO_BURST
+  const counted: Burst = !point ? NO_BURST
     : was.click && samePoint(point, was.click.point) ? { ...was, n: was.n + 1 }
-    : hit ? { click: { fingerprint: hit.fingerprint, point: hit.point }, kind: hit.kind, n: 1 } : NO_BURST;
+    : hit ? { click: { fingerprint: hit.fingerprint, point: hit.point }, kind: hit.kind, n: 1, top: null } : NO_BURST;
+  const top = counted.click ? topAt(s.document, counted.click.point) : null;
+  const next: Burst = { ...counted, top: top ? getFingerprint(top) : null };
   w.__t32Burst = next;
   return next;
 }));

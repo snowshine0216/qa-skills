@@ -51,6 +51,29 @@ OUT=$(run APP="$APP" CLOSE_DONT_SAVE=1 bash "$SCRIPT" "$TMP/out3" "$TMP/prof" "$
 [ "$RC" = 0 ] && grep -q '^export const CLOSE_DONT_SAVE = true;' "$TMP/out3/spec/config.ts" && ok "switch on" || nok "switch on (got $RC: $OUT)"
 
 echo ""
+echo "4b. MODEL_OBS=1 wires the modelObs extractor (T3.4) and copies observe-dom.js into the run copy"
+OUT=$(run APP="$APP" MODEL_OBS=1 bash "$SCRIPT" "$TMP/out10" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && grep -q '^export const MODEL_OBS = true;' "$TMP/out10/spec/config.ts" && ok "MODEL_OBS on" || nok "MODEL_OBS on (got $RC: $OUT)"
+[ -f "$TMP/out10/spec/observe-dom.js" ] && grep -q 'from "./observe-dom.js"' "$TMP/out10/spec/modelObs.ts" \
+  && ok "run copy: observe-dom.js next to modelObs.ts" || nok "run copy: observe-dom.js import"
+grep -q '^export const MODEL_OBS = false;' "$TMP/out1/spec/config.ts" && ok "MODEL_OBS off by default" || nok "MODEL_OBS off by default"
+
+echo ""
+echo "4c. FOCUS=<catalog actions> sets the action focus; an unknown name is refused"
+OUT=$(run APP="$APP" FOCUS=chipX,undoRedo,removeAll bash "$SCRIPT" "$TMP/out11" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && grep -q '^export const FOCUS: string\[\] = \["chipX", "undoRedo", "removeAll"\];' "$TMP/out11/spec/config.ts" \
+  && ok "FOCUS in the run copy" || nok "FOCUS in the run copy (got $RC: $OUT; $(grep FOCUS "$TMP/out11/spec/config.ts"))"
+grep -q '^export const FOCUS: string\[\] = \[\];' "$TMP/out1/spec/config.ts" && ok "FOCUS empty by default" || nok "FOCUS empty by default"
+OUT=$(run APP="$APP" FOCUS=chipX,saveAs bash "$SCRIPT" "$TMP/out12" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "saveAs" && ok "unknown focus action refused" || nok "unknown focus action (got $RC: $OUT)"
+
+echo ""
+echo "4d. NEW=1 (F7): the never-saved blank report start, boundary on the template's path"
+OUT=$(run APP="$APP" NEW=1 bash "$SCRIPT" "$TMP/out13" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && echo "$OUT" | grep -qx "start: $LIB/app/config/$APP/$PRJ/$RPT/edit?isNew=true" && ok "blank-report start" || nok "blank-report start (got $RC: $OUT)"
+echo "$OUT" | grep -qx "allow-url: $LIB/app/config/$APP/$PRJ/$RPT\*" && ok "blank-report boundary" || nok "blank-report boundary: $OUT"
+
+echo ""
 echo "5. Refused inputs: exit 2"
 OUT=$(run bash "$SCRIPT" "$TMP/out4" "$TMP/prof" "$RPT" 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "APP" && ok "report mode without APP" || nok "report mode without APP (got $RC: $OUT)"

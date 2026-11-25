@@ -52,13 +52,18 @@ const started = Date.now();
 // fixtures; run t32-grid-F4-r1 lost its session at 1.85 s). Settle 8 s, then open the editor URL fresh.
 await sleep(8000);
 await send('Page.navigate', { url: target });
+// A chip, Report Objects or the editor toolbar: a new Blank Report (F7, NEW=1) has no chip yet. Its URL gains a
+// /K53--K46 page key (live F7 run, 2026-11-25), so the URL is compared with the boundary (the path up to the id).
+const EDITOR = '.object-card-item-unit, .reportObjectsContainer, [data-feature-id=report-authoring-toolbar-undo]';
+const base = target.replace(/(\/K53--K46)?\/edit([?#].*)?$/, '');
+const inEditor = async () => (await evalJs('location.href')).startsWith(base) && await evalJs(`!!document.querySelector(${JSON.stringify(EDITOR)})`);
 let url = '';
 for (let i = 0; i < 180; i++) {
   url = await evalJs('location.href');
-  if (url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit")')) break;
+  if (await inEditor()) break;
   await sleep(500);
 }
-const editor = url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit")');
+const editor = await inEditor();
 // On a failed login, the page's visible text says why (input values are not part of innerText, so no secret).
 const authText = url.includes('/auth/') ? String(await evalJs('document.body ? document.body.innerText : ""')).replace(/\s+/g, ' ').slice(0, 300) : undefined;
 console.log(JSON.stringify({ loggedIn: !url.includes('/auth/'), editor, url, seconds: Math.round((Date.now() - started) / 1000), authText }));

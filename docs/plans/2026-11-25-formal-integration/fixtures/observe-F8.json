@@ -1,0 +1,17 @@
+{
+  "schema": "formal-observe/v1",
+  "fixture": "F8 RPT_FORMAL_F8_minimal_one_attribute_one_metric (3138ECCF864675AA207F839572173C7C), lane formal-backtest-1, report-mode app APP_FORMAL_BACKTEST_ReportMode",
+  "units": {
+    "Category": "A",
+    "Revenue": "M",
+    "Metric Names": "M"
+  },
+  "startClosed": true,
+  "notes": [
+    "T3.4 (2026-11-25): the model-exact fixture. Rows Category, Metric Names on columns, metric Revenue; Report Objects exactly Category and Revenue (built.json).",
+    "Category stands for the model attribute A; Revenue and Metric Names for the metric unit M (x on the last metric is x on Metric Names, C2).",
+    "Objects added from ALL OBJECTS during the run are not mapped and are ignored.",
+    "startClosed: the Bombadil run starts by opening the editor URL, so the model start (closed) comes first.",
+    "Use with the BCIN-6386 feature folder: bombadil-observed.mjs <trace> fixtures/observe-F8.json <out.jsonl>; the feature folder's model/observe.json (the R6 map) is unchanged."
+  ]
+}

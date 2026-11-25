@@ -110,3 +110,7 @@ const resetsTracker = (c: Click) => ABLE_TO_FAIL && texts(c.fingerprint).some((t
 
 const unsafe = (c: Click) => blocked(c.fingerprint) || titleClose(c) || consumptionEdit(c) || inNoClickBox(c) || resetsTracker(c);
 export const safeClicks = clicks.filter((a: ActionTemplate) => !(isAction(a, "Click") && unsafe(a.Click)));
+// Feature actions (spec.ts) pass the same rules, judged on the element actually on top at the click point: a hover
+// click lands on whatever covers the control, so a menu item such as "Save" over a chip "x" must stay unclickable
+// (review 2026-11-25). targets.ts records that element as `top`.
+export const safeTarget = (t: { top: Fingerprint; point: Pt }) => !unsafe({ fingerprint: t.top, point: t.point });

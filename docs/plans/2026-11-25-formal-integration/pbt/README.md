@@ -30,7 +30,21 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `page.ts` | The in-page DOM readers that the modules share |
 | `run.sh`, `cdp-login.mjs`, `variant.sh` | The runner, the login helper and the run-copy maker |
 | `check.sh`, `exports.check.ts` | The offline checks |
-| `observe-extract.ts` | The S2 `modelObs` spike. It is not wired in yet (T3.3) |
+| `observe-extract.ts` | The S2 `modelObs` spike, kept as it was; the wired form is `modelObs.ts` |
+| `modelObs.ts` | The `modelObs` snapshot per state behind `MODEL_OBS` (T3.4) |
+| `replay-window.mjs`, `replay-session.mjs`, `replay-steps.mjs`, `replay-page.mjs` | The replay gate (T3.5): plan, Playwright session, step executors, in-page readers |
+
+## Safety of the feature actions (review fix, 2026-11-25)
+
+The default `clicks` always went through the D6 rules (`safety.ts`), but the feature generators did not: a hover
+click (`xHover`, `menuHover`, `removeAllHover`, and the `close` / `dontSave` targets) clicks whatever element is on
+top at the control's point, with that element's fingerprint. A menu item such as "Save" lying over a chip "x" would
+have been clicked and could have overwritten a fixture copy. Now every feature target records `top`, the fingerprint
+of the element on top at its point in that state (`targets.ts`), and `spec.ts` offers a target only when
+`safeTarget` (`safety.ts`: the same BLOCK list, title-bar Close, consumption Edit, no-click boxes and tracker rules
+as the default clicks) passes on it. `burstRepeat` reads the element on top at the burst point in the current state
+(`Burst.top`) and repeats only when it passes too. `exports.check.ts` makes the rule a type-level requirement.
+No report-mode run happened before the fix.
 
 ## What Bombadil 0.8.0 offers
 
@@ -96,6 +110,51 @@ bombadil trace --json <out-dir>/run.bin | jq -c '.snapshots[]? | select(.name=="
 
 Add `DRY_RUN=1` to check the inputs and print the start URL and boundary with no login. The as-run spec stays in
 `<out-dir>/spec/`.
+
+More switches (T3.4, T3.6):
+- `MODEL_OBS=1` records a `modelObs` snapshot per state (`modelObs.ts`, which wraps
+  `skills/qa-test-plan/references/models/report-editor/observe-dom.js`; `variant.sh` copies that file into the run
+  copy). Convert with `bombadil-observed.mjs <trace.json> <observe.json> <out.jsonl>` and check with
+  `check-trace.mjs <feature-dir> <out.jsonl>`. For F8 the unit map is `../fixtures/observe-F8.json`.
+- `FOCUS=chipX,removeAll,...` keeps only the named catalog action groups among the feature generators (spec.ts
+  `FOCUS_GROUPS`: chipX, undoRedo, addBack, removeAll, closeDontSave, dragOut, rapidBurst, pauseResume); the generic
+  D6 actions stay. run.sh refuses a name with no generator: `failTemplateUpdate`, `slowTemplateUpdate` (network
+  seams) and `createBlankReport` are not built.
+- `NEW=1` (F7): `<reportId>` is the Blank Report template (`05B202B9999F4C1AB960DA6208CADF3D`); the start is
+  `<app URL>/<template>/edit?isNew=true` and the boundary the template's path.
+
+## Replay gate: `replay-window.mjs` (T3.5)
+
+```bash
+ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS \
+  node docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs <trace.json> <property> \
+  --start <url or /app/... path> --out <dir> [--at i] [--onset i] [--window 8] [--runs 3] [--pace-ms 3000] \
+  [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--dry-run]
+# after every batch
+NODE_TLS_REJECT_UNAUTHORIZED=0 node --no-warnings docs/plans/2026-11-25-formal-integration/infra/close-lane-sessions.mjs
+pkill -f -- "--user-data-dir=<profile-root>"
+```
+
+- **Plan** (pure, `skills/qa-test-plan/scripts/lib/formal/replay{Window,Oracle,Verdict}.mjs`): the onset is the
+  first state that lists the property. A "stayed" INV_GONE_STAYS_GONE reading is a 10 s timer, so the window ends at
+  the state where the tracker started watching that object (the "x"); `--onset` sets the window end by hand, and `--at` picks a later violating state (another class of the same property: its onset and its reading). The
+  window is the last `--window` non-Wait actions up to it. A click on a ready chip "x" (the previous state's
+  `featureTargets`) becomes "x on <chip>"; a hover click whose press hit an overlay becomes a hover only; the
+  spec's `t32SyntheticClicks` becomes a real hover-then-click on the named chip or button; Waits fold into pauses
+  (at most 10 s). The oracle comes from the violated property's cell at the onset.
+- **Session** (`replay-session.mjs`, `replay-steps.mjs`, `replay-page.mjs`): a fresh Chrome profile under
+  `--profile-root`, 1024x768, lane login (values passed to the page as evaluate arguments), 8 s settle, the start
+  URL, then one step per `--pace-ms`. Every press first reads the element on top at its point: a blocked label
+  (Save, Save As, Delete, Share, ...) is never pressed, a chip "x" is pressed only when that chip's "x" is on top
+  (re-hovering up to 10 times: the editor curtain covers it for a while after a load), and a fingerprint mismatch
+  is noted. The oracle is sampled once a second for its hold window. The session logs out at the end.
+- **Verdict:** CONFIRMED when 2 of the first `--runs` valid sessions reproduce; NOT_CONFIRMED when 2 can no longer
+  be reached; INCONCLUSIVE otherwise. Login failure, a missing app or object, the session cap, "Session Timed Out"
+  or an editor that did not load make a session invalid; up to 3 extra sessions replace invalid ones.
+- **Oracle needs the action:** "Year still in REPORT OBJECTS after x" counts only when the replay pressed the "x" of
+  Year (the page records every "x" press); Undo enabled counts only after a replayed removal of a named object.
+- **`--then-ok`** (BCIN-10869): after a reproduced error dialog the session presses its OK and holds 15 s;
+  `afterOk.panelsGone` per session and `afterOkVerdict` (same 2-of-N rule) say whether the editor panels vanished.
 
 ## Offline checks
 

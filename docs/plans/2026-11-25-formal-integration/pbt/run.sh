@@ -9,7 +9,8 @@
 #      account variables in ENV_FILE), APP (32-hex app id, report mode), LIB_VAR (name of the Library URL variable,
 #      default QA_ENV_TEC_L_1183620_LIBRARY_URL), PROJECT (default MicroStrategy Tutorial), CLOSE_DONT_SAVE (0|1),
 #      CHROME, PORT (default 9343), BOMBADIL, DRY_RUN=1 (check inputs, print the URLs, make the run copy; no login,
-#      no browser). Nothing secret goes on argv or into the output.
+#      no browser), MODEL_OBS (0|1, the modelObs snapshot for T3.4), FOCUS (comma list of catalog actions), NEW (0|1:
+#      <reportId> is the Blank Report template, start on a new report: F7). Nothing secret goes on argv or output.
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/variant.sh"
@@ -34,6 +35,17 @@ case "$MODE" in
   *) die "MODE must be report or grid" ;;
 esac
 case "${CLOSE_DONT_SAVE:-0}" in 0) CDS=false ;; 1) CDS=true ;; *) die "CLOSE_DONT_SAVE must be 0 or 1" ;; esac
+case "${MODEL_OBS:-0}" in 0) MOBS=false ;; 1) MOBS=true ;; *) die "MODEL_OBS must be 0 or 1" ;; esac
+case "${NEW:-0}" in 0 | 1) ;; *) die "NEW must be 0 or 1" ;; esac
+# FOCUS: catalog action names with a generator (spec.ts FOCUS_GROUPS).
+FOCUS="${FOCUS:-}"
+FOCUS_NAMES=" chipX undoRedo addBack removeAll closeDontSave dragOut rapidBurst pauseResume "
+if [ -n "$FOCUS" ]; then
+  IFS=',' read -r -a FOCUS_LIST <<<"$FOCUS"
+  for f in "${FOCUS_LIST[@]}"; do
+    [[ "$FOCUS_NAMES" == *" $f "* ]] || die "FOCUS: '$f' has no generator (known:$FOCUS_NAMES)"
+  done
+fi
 [[ "$PORT" =~ ^[0-9]+$ ]] || die "PORT must be a number"
 # An orphan Chrome from an earlier run held 9343 through runs r1-r6 (2026-11-25): login and Bombadil then drive it.
 if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then die "port $PORT is in use (an orphan Chrome?): stop it first"; fi
@@ -41,12 +53,13 @@ if (exec 3<>"/dev/tcp/127.0.0.1/$PORT") 2>/dev/null; then die "port $PORT is in 
 LIB="$(grep -E "^${LIB_VAR}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '"')"; LIB="${LIB%/}"
 [[ "$LIB" =~ ^https?:// ]] || die "$LIB_VAR is not an http(s) URL"
 if [ "$MODE" = report ]; then URL="$LIB/app/config/$APP/$PROJECT/$ID"; else URL="$LIB/app/$PROJECT/$ID"; fi
-START="$URL/K53--K46/edit"
-echo "mode: $MODE  able-to-fail: $ATF  close-dont-save: $CDS  limit: $LIMIT"
+# NEW=1 (fixture F7): <reportId> is the Blank Report template; the run starts on a never-saved new report.
+if [ "${NEW:-0}" = 1 ]; then START="$URL/edit?isNew=true"; else START="$URL/K53--K46/edit"; fi
+echo "mode: $MODE  able-to-fail: $ATF  close-dont-save: $CDS  model-obs: $MOBS  focus: ${FOCUS:-all}  limit: $LIMIT"
 echo "start: $START"
 echo "allow-url: $URL*"
 mkdir -p "$OUT" || die "cannot create $OUT"
-make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" || die "could not make the run copy"
+make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
 [ "${DRY_RUN:-0}" = 1 ] && exit 0
 
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
