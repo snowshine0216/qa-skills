@@ -52,10 +52,10 @@ const started = Date.now();
 // fixtures; run t32-grid-F4-r1 lost its session at 1.85 s). Settle 8 s, then open the editor URL fresh.
 await sleep(8000);
 await send('Page.navigate', { url: target });
-// A chip, Report Objects or the editor toolbar: a new Blank Report (F7, NEW=1) has no chip yet. Its URL may lose the
-// ?isNew=true query, so the path is compared.
+// A chip, Report Objects or the editor toolbar: a new Blank Report (F7, NEW=1) has no chip yet. Its URL gains a
+// /K53--K46 page key (live F7 run, 2026-11-25), so the URL is compared with the boundary (the path up to the id).
 const EDITOR = '.object-card-item-unit, .reportObjectsContainer, [data-feature-id=report-authoring-toolbar-undo]';
-const base = target.split('?')[0];
+const base = target.replace(/(\/K53--K46)?\/edit([?#].*)?$/, '');
 const inEditor = async () => (await evalJs('location.href')).startsWith(base) && await evalJs(`!!document.querySelector(${JSON.stringify(EDITOR)})`);
 let url = '';
 for (let i = 0; i < 180; i++) {
