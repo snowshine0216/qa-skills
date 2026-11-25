@@ -14,6 +14,20 @@ judgement line are still open there).
   [integration-plan.md](../plans/2026-11-25-formal-integration/integration-plan.md). The owner asked for all three
   tools to be built ("do all of them").
 
+## Owner approval: Bombadil backtest (2026-11-25, in chat: "approve with the backtest")
+
+Covers integration-plan **T3.5 and T3.6** (with the T3.1–T3.4 work they need), on **tec-l-1183620 only**:
+- create **one dedicated, non-shared lane account** for Bombadil; its credentials go only into the gitignored `.env`
+  (names in `.env.example`), never into files, argv or logs;
+- create **one persistent report-mode application** for the backtest (kept between runs, named `APP_FORMAL_BACKTEST_*`);
+- build the **fixture reports** (F1–F8) as copies inside the dedicated account's My Reports, recorded in
+  `strategy-object-inventory`; never edit source reports;
+- run the known-bug backtest (10–30 min per fixture) under D6 safety rules (`--allow-url`, inventory diff, password
+  scan, 2-of-3 replay gate) and log the account out after each run.
+
+Not covered (ask first): any other environment; changing shared settings or other people's objects; deleting anything
+not created by the backtest; sending leads to developers (leads stay leads under the D6 rule).
+
 ## Active work
 
 - **Branch:** `feat/formal-integration` (local, not pushed), on top of `feat/r6-pilot-bcin-6386-formal`.
@@ -73,6 +87,7 @@ judgement line are still open there).
 2. Next slices (no shared-environment change): **T1.1** assumption switches + decision table, **T1.2** AC → rule
    lint, **T3.1** fixture catalog (design + inventory records), **T3.2** reachable feature controls in the Bombadil
    spec (mouse move before the chip "x").
-3. **Owner approval needed** before T3.5: a dedicated non-shared lane account, a persistent report-mode application,
-   fixture reports on tec-l-1183620; then T3.3/T3.4/T3.6 (the known-bug backtest).
+3. **T3.5 is approved** (see "Owner approval" above): create the dedicated account, the application and the fixtures,
+   then T3.3/T3.4/T3.6 (the known-bug backtest). The gate: at least one replay-confirmed finding among the 8 Will Not
+   Fix defects (ADR 0057 revisit).
 4. PR only when the owner asks.
