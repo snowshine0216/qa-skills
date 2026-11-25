@@ -26,6 +26,10 @@ Not done: assigning the existing `ViewEditDashboardReportDocument` role to the u
 | `lane-fixture.mjs list\|inventory\|folder\|copy` | the lane's own REST session: search reports, list its My Reports, copy a report into it |
 | `precheck-lane.mjs <app> <report> <out>` | Playwright, no save: the chip "x" removes from Report Objects under the app |
 | `close-lane-sessions.mjs` | the per-run logout: closes every connection of the lane user only (admin monitors API) |
+| `inspect-fixtures.mjs <out> <Fn=id>...` | reads each fixture copy's editor layout (default application, no save; one fresh login per fixture, 8 s settle) |
+| `report-def.mjs <id>...` | read-only: a report's definition through the modeling service (`RAW=<n>` prints the raw JSON) |
+| `build-f8.mjs <app> <id> <out>` | reduces the F8 copy to Category + Revenue with the report-mode "x" and saves it in place |
+| `probe-open.mjs <path> <png>` | debug: log in, open one URL, report units and API errors |
 
 ## Evidence
 
@@ -33,3 +37,10 @@ Not done: assigning the existing `ViewEditDashboardReportDocument` role to the u
   9 "x" icons; "x" on Subcategory removed it from the grid and from Report Objects (8 → 7); Undo stayed disabled.
   Output: `output/formal-backtest/precheck-*/precheck.json` + screenshots (main checkout, gitignored).
 - `close-lane-sessions.mjs` after it: 2 connections closed, 0 left.
+- Fixtures 2026-11-25 07:40–08:23Z: F1–F6 and F8 copied into the lane's My Reports (`lane-fixture.mjs copy`; sources only
+  read), layouts read back, F3 and F8 replaced (F3 from the 10886 repro report with thresholds on Cost; F8's first
+  source had a Text prompt), F8 reduced and saved (201) and verified over REST. Ids, layouts and deviations from the
+  catalog: [../fixtures/built.json](../fixtures/built.json); inventory records written with `strategy-object-inventory
+  record` (7 rows, `created_by_run: formal-integration-T3.5`). F7 is the never-saved blank-report URL.
+- Library session trap: navigating to an editor URL right after login gave "Session Timed Out" on 6 of 7 fixtures;
+  waiting ~8 s on Library home first fixed it (all 6 loaded).

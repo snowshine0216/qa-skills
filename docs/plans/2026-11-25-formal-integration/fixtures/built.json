@@ -1,0 +1,61 @@
+{
+  "schema": "formal-fixture-built/v1",
+  "env": "tec-l-1183620",
+  "builtAt": "2026-11-25",
+  "lane": "formal-backtest-1",
+  "app": {
+    "name": "APP_FORMAL_BACKTEST_ReportMode",
+    "id": "6B59ABCDB05047AB8692F7C756A46ADA"
+  },
+  "folderId": "3962DB3763451B2E87D1F6B0CEC5B3E5",
+  "fixtures": {
+    "F1": {
+      "id": "812121F27A46F504CE3BBA8A1720BCC7",
+      "source": "16DD31EC8F4B6E5AB27CBD9F79C3DA42 RPT_BCIN6386_Standard",
+      "layout": "page-by Year; rows Region, Category; Metric Names on columns; metrics Revenue, DM_RevShare, DM_Margin (embedded derived), Cost; view filter Category in {Books, Electronics}; sort Revenue desc",
+      "deviation": "view filter and page-by kept (the catalog said clear them): the view filter is on Category, not a dependent of Cost, so DM_Margin stays the only dependent of Cost"
+    },
+    "F2": {
+      "id": "235954DAC94005A3708FFA8ACF57EE3E",
+      "source": "16DD31EC8F4B6E5AB27CBD9F79C3DA42 RPT_BCIN6386_Standard",
+      "layout": "as F1 (same source); the view filter on the grid attribute Category is the target",
+      "deviation": "page-by Year kept"
+    },
+    "F3": {
+      "id": "DADC502DD54AB6A4A913E8930CBC9EDB",
+      "source": "D597EC333C460F112AD194A2BFD1EA9E BUG_BCIN-6386_r2_ThresholdDep (ai-admin-3's My Reports, read only)",
+      "layout": "page-by Year; rows Region, Category; metrics Revenue (5 thresholds, all on percentiles of Cost), Cost, Profit",
+      "deviation": "source changed from RPT_BCIN6386_NoDeps + a hand-added threshold to the existing 10886 repro report"
+    },
+    "F4": {
+      "id": "2077EB09EB4C62C849138E958B2DCC89",
+      "source": "DFA6E008E642F33F8DFDBF87B15E0243 RPT_BCIN6386_NoDeps",
+      "layout": "page-by Year; rows Region, Category; metrics Revenue, Cost, Profit",
+      "deviation": "none"
+    },
+    "F5": {
+      "id": "EBD7DD03784B4CFDD7B76B95CCDD6AEF",
+      "source": "6EC6D9DE9E46E7454C467EABD7BC72C2 RPT_BCIN8337_MetricsOnColumns",
+      "layout": "rows Year, Call Center, Region; Metric Names on columns; metrics Cost, Revenue, Profit, DMCost111, DMCost2",
+      "deviation": "kept as copied (the catalog guessed Category + 3 metrics); several metrics incl. two derived ones serve the Metric Names class"
+    },
+    "F6": {
+      "id": "BCB63E961B4B8B86D59FEBAB0B1CA967",
+      "source": "4D9CCA0963426EBA7C4D26B421CBB543 RPT_BCIN6386_Special",
+      "layout": "page-by Year; rows Region, Category, New Consolidation, Time (hierarchy); metrics Revenue, DM_Margin, Cost",
+      "deviation": "custom group not added (open item); consolidation + hierarchy present"
+    },
+    "F7": {
+      "id": null,
+      "start": "/app/config/<app>/<project>/05B202B9999F4C1AB960DA6208CADF3D/edit?isNew=true",
+      "layout": "a never-saved Blank Report (File > New Report target)",
+      "deviation": "no saved object: 10911 is about a new blank report, and Save stays blocked, so the run starts at the blank-report URL"
+    },
+    "F8": {
+      "id": "3138ECCF864675AA207F839572173C7C",
+      "source": "DFA6E008E642F33F8DFDBF87B15E0243 RPT_BCIN6386_NoDeps, reduced",
+      "layout": "rows Category; Metric Names on columns; metric Revenue; Report Objects exactly Category, Revenue; no filter, no page-by (sort Revenue desc)",
+      "deviation": "source changed: BCDA12015_CategoryRevenue has a Text prompt (the model has Prompted = FALSE); built by \"x\" on Year, Region, Cost, Profit in report mode + File > Save (201), verified over REST"
+    }
+  }
+}

@@ -4438,6 +4438,184 @@
         "last_seen_at": "2026-11-18T02:19:09.496Z",
         "notes": "Owner-built 2026-11-18. Page-by Year; Rows Region, Category; Columns Metric Names; Metrics Revenue, Cost, Profit; no filter, sort or derived metric. Profit added by the round-2 coordinator on owner instruction (G1, 2026-11-18 10:16 +08:00); verified on reopen; context-menu removal of all six objects accepted on scratch copies."
       }
+    },
+    {
+      "position": 374,
+      "object": {
+        "name": "RPT_FORMAL_F1_derived_metric_dependent",
+        "object_type": "report",
+        "object_id": "812121F27A46F504CE3BBA8A1720BCC7",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "derived-metric",
+          "derived-metric-dependents"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F1: page-by Year; rows Region, Category; Metric Names on columns; metrics Revenue, DM_RevShare, DM_Margin (embedded derived), Cost; view filter Category in {Books, Electronics}; sort Revenue desc. Source 16DD31EC8F4B6E5AB27CBD9F79C3DA42 RPT_BCIN6386_Standard. Deviation: view filter and page-by kept (the catalog said clear them): the view filter is on Category, not a dependent of Cost, so DM_Margin stays the only dependent of Cost.",
+        "last_seen_at": "2026-11-25T08:23:39.039Z"
+      }
+    },
+    {
+      "position": 375,
+      "object": {
+        "name": "RPT_FORMAL_F2_view_filter_grid_attribute",
+        "object_type": "report",
+        "object_id": "235954DAC94005A3708FFA8ACF57EE3E",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "view-filter-category",
+          "derived-metric"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F2: as F1 (same source); the view filter on the grid attribute Category is the target. Source 16DD31EC8F4B6E5AB27CBD9F79C3DA42 RPT_BCIN6386_Standard. Deviation: page-by Year kept.",
+        "last_seen_at": "2026-11-25T08:23:39.318Z"
+      }
+    },
+    {
+      "position": 376,
+      "object": {
+        "name": "RPT_FORMAL_F3_threshold_metric_dependent",
+        "object_type": "report",
+        "object_id": "DADC502DD54AB6A4A913E8930CBC9EDB",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "threshold",
+          "page-by"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F3: page-by Year; rows Region, Category; metrics Revenue (5 thresholds, all on percentiles of Cost), Cost, Profit. Source D597EC333C460F112AD194A2BFD1EA9E BUG_BCIN-6386_r2_ThresholdDep (ai-admin-3's My Reports, read only). Deviation: source changed from RPT_BCIN6386_NoDeps + a hand-added threshold to the existing 10886 repro report.",
+        "last_seen_at": "2026-11-25T08:23:39.557Z"
+      }
+    },
+    {
+      "position": 377,
+      "object": {
+        "name": "RPT_FORMAL_F4_page_by",
+        "object_type": "report",
+        "object_id": "2077EB09EB4C62C849138E958B2DCC89",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "page-by",
+          "no-dependents"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F4: page-by Year; rows Region, Category; metrics Revenue, Cost, Profit. Source DFA6E008E642F33F8DFDBF87B15E0243 RPT_BCIN6386_NoDeps.",
+        "last_seen_at": "2026-11-25T08:23:39.809Z"
+      }
+    },
+    {
+      "position": 378,
+      "object": {
+        "name": "RPT_FORMAL_F5_metric_names_several_metrics",
+        "object_type": "report",
+        "object_id": "EBD7DD03784B4CFDD7B76B95CCDD6AEF",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "metrics-on-columns",
+          "metric-names"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F5: rows Year, Call Center, Region; Metric Names on columns; metrics Cost, Revenue, Profit, DMCost111, DMCost2. Source 6EC6D9DE9E46E7454C467EABD7BC72C2 RPT_BCIN8337_MetricsOnColumns. Deviation: kept as copied (the catalog guessed Category + 3 metrics); several metrics incl. two derived ones serve the Metric Names class.",
+        "last_seen_at": "2026-11-25T08:23:40.066Z"
+      }
+    },
+    {
+      "position": 379,
+      "object": {
+        "name": "RPT_FORMAL_F6_consolidation_custom_group",
+        "object_type": "report",
+        "object_id": "BCB63E961B4B8B86D59FEBAB0B1CA967",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "consolidation",
+          "custom-group",
+          "hierarchy",
+          "derived-metric",
+          "page-by"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F6: page-by Year; rows Region, Category, New Consolidation, Time (hierarchy); metrics Revenue, DM_Margin, Cost. Source 4D9CCA0963426EBA7C4D26B421CBB543 RPT_BCIN6386_Special. Deviation: custom group not added (open item); consolidation + hierarchy present.",
+        "last_seen_at": "2026-11-25T08:23:40.300Z"
+      }
+    },
+    {
+      "position": 380,
+      "object": {
+        "name": "RPT_FORMAL_F8_minimal_one_attribute_one_metric",
+        "object_type": "report",
+        "object_id": "3138ECCF864675AA207F839572173C7C",
+        "folder_path": "Profiles/Formal backtest lane 1 (qa-skills Bombadil) (formal-backtest-1)/My Reports",
+        "owner": "formal-backtest-1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "formal-fixture",
+          "one-attribute-one-metric",
+          "model-units-exact"
+        ],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": [
+          "BCIN-6386",
+          "formal-backtest"
+        ],
+        "notes": "F8: rows Category; Metric Names on columns; metric Revenue; Report Objects exactly Category, Revenue; no filter, no page-by (sort Revenue desc). Source DFA6E008E642F33F8DFDBF87B15E0243 RPT_BCIN6386_NoDeps, reduced. Deviation: source changed: BCDA12015_CategoryRevenue has a Text prompt (the model has Prompted = FALSE); built by \"x\" on Year, Region, Cost, Profit in report mode + File > Save (201), verified over REST.",
+        "last_seen_at": "2026-11-25T08:23:40.534Z"
+      }
     }
   ]
 }
