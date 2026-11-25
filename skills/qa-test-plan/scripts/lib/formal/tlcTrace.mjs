@@ -2,7 +2,8 @@
 // traceVerdict: a violation of the trace module's TraceNotDone means a behavior matched the whole observed trace
 // (accepted); a finished run with no violation means none did (rejected); anything else is an error.
 // The search depth of a rejected run is the longest prefix TLC matched (i counts states from 1, one per level).
-// errorTraceObservations: the action and the "obs" variable of each state of a witness counterexample.
+// errorTraceObservations: the action and the "obs" variable of each state of a witness counterexample
+// (one state when the invariant is violated by the initial state).
 import { parseTlaValue } from '../model/tlaValue.mjs';
 
 const COMPLETED = /^Model checking completed\. No error has been found\.$/m;
@@ -38,10 +39,18 @@ function addLine({ blocks, open }, line) {
 }
 
 // The lines of each counterexample state, from its "State n: <label>" header to the next blank or summary line.
+// A violation by the initial state prints that one state with no header: it opens as state 1.
+const INITIAL = /^Error: Invariant .+ is violated by the initial state:$/;
+const BEHAVIOR = 'Error: The behavior up to this point is:';
+
 function stateBlocks(lines) {
-  const start = lines.findIndex(line => line.startsWith('Error: The behavior up to this point is:'));
-  if (start < 0) throw new Error('the TLC output has no counterexample');
-  return lines.slice(start + 1).reduce(addLine, { blocks: [], open: false }).blocks;
+  const start = lines.findIndex(line => line.startsWith(BEHAVIOR));
+  const initial = start < 0 ? lines.findIndex(line => INITIAL.test(line)) : -1;
+  if (start < 0 && initial < 0) throw new Error('the TLC output has no counterexample');
+  const seed = start < 0
+    ? { blocks: [{ n: 1, label: 'Initial predicate', body: [] }], open: true }
+    : { blocks: [], open: false };
+  return lines.slice(Math.max(start, initial) + 1).reduce(addLine, seed).blocks;
 }
 
 // The value of variable name in a state body: its "/\ name = " line and the continuation lines after it.

@@ -1,5 +1,6 @@
 // tlcTrace: the verdict of a trace-validation TLC run and the observations of a witness counterexample,
 // on real TLC 2.19 output captured from the BCIN-6386 pilot model (paths replaced by /work and /tmp).
+// witness-initial is real TLC 2.19 output for a tiny module whose invariant fails in Init (no "State 1" header).
 // witness-obs-last is witness-reach with each state's obs moved after promptFrom (obs printed last).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -63,6 +64,14 @@ describe('errorTraceObservations', () => {
       'The depth of the complete state graph search is 1.', 'Finished in 00s at (2026-11-25 14:19:09)', '',
     ].join('\n');
     expect(errorTraceObservations(text)).toEqual([{ action: null, obs: { undo: false } }]);
+  });
+
+  it('reads a violation by the initial state as a one-state counterexample (real TLC 2.19 output)', () => {
+    const text = fixture('witness-initial');
+    expect(traceVerdict(text, 'RULE_X').verdict).toBe('accepted');
+    expect(errorTraceObservations(text)).toEqual([
+      { action: null, obs: { screen: 'closed', grid: ['A', 'M'], undo: false } },
+    ]);
   });
 
   it('throws when the output has no counterexample', () => {
