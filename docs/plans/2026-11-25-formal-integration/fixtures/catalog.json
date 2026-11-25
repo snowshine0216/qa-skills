@@ -1,0 +1,513 @@
+{
+  "schema": "formal-fixture-catalog/v1",
+  "status": "design (T3.1); nothing built. The coordinator builds the copies in T3.5 and fills object_id/open_url when it records them.",
+  "env": {
+    "id": "tec-l-1183620",
+    "product": "MicroStrategy Library",
+    "project": "MicroStrategy Tutorial",
+    "projectId": "B7CA92F04B9FAE8D941C3E9B7E0CD754"
+  },
+  "feature": "BCIN-6386",
+  "copyNamePattern": "RPT_FORMAL_<Fn>_<slug>",
+  "laneFolder": "Profiles/{lane} ({lane})/My Reports",
+  "buildApp": "The default Library application (grid mode), so build-time removals never go through the report-mode x.",
+  "backtestApp": "APP_FORMAL_BACKTEST_ReportMode (T3.5, Remove Objects = Remove from the report)",
+  "requiredDefects": [
+    "BCIN-10867", "BCIN-10868", "BCIN-10869", "BCIN-10870", "BCIN-10875",
+    "BCIN-10886", "BCIN-10888", "BCIN-10911", "BCIN-10935"
+  ],
+  "fixtures": [
+    {
+      "id": "F1",
+      "slug": "derived_metric_dependent",
+      "copyName": "RPT_FORMAL_F1_derived_metric_dependent",
+      "bugClass": "Removal of a metric a derived metric uses (server refusal), and removal of a derived metric itself (Undo exemption).",
+      "purpose": "Make the refusal by a derived-metric dependent and the derived-metric x reachable, with no view filter so the derived metric is the only dependent.",
+      "targets": [
+        {
+          "key": "BCIN-10869",
+          "resolution": "Will Not Fix",
+          "trigger": "x on Cost in Metrics while DM_Margin (uses Revenue and Cost) is on the report: Server Error 'The analytical engine failed to process this report.'; after OK the REPORT OBJECTS, ALL OBJECTS and EDITOR panels are gone and View > Editor Panel does not restore them (control: a view-filter refusal keeps the panels)."
+        },
+        {
+          "key": "BCIN-10870",
+          "resolution": "Will Not Fix",
+          "trigger": "Report-mode application, x on DM_Margin in Metrics: it leaves Metrics and Report Objects but Undo is enabled; Undo restores it and enables Redo (control: x on Region or Year leaves Undo disabled)."
+        }
+      ],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN6386_Standard",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "object_type": "report",
+        "object_id": "16DD31EC8F4B6E5AB27CBD9F79C3DA42"
+      },
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN6386_Standard (Shared Reports/BCIN-6386) and File > Save As into My Reports as RPT_FORMAL_F1_derived_metric_dependent. Never save the source.",
+        "Open the copy and click Edit.",
+        "Clear the view filter (View Filter panel > Clear), so the derived metric is the only dependent of Cost.",
+        "Check Rows = Region, Category and Metrics = Revenue, Cost, DM_RevShare, DM_Margin. If DM_Margin is missing, create a derived metric DM_Margin = Revenue - Cost; if DM_RevShare is missing, create a derived metric DM_RevShare that uses Revenue.",
+        "Remove any page-by object, sort, threshold or subtotal with Report Objects > Remove from Report or the matching panel, so the grid matches the definition below.",
+        "File > Save, close, reopen and confirm the grid and Report Objects match the definition."
+      ],
+      "definition": {
+        "pageBy": [],
+        "rows": ["Region", "Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue", "Cost", "DM_RevShare", "DM_Margin"],
+        "reportObjects": ["Region", "Category", "Revenue", "Cost", "DM_RevShare", "DM_Margin"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "x on Cost or Revenue (used by DM_Margin) for the refusal; x on DM_Margin then Undo; Remove All.",
+        "actions": ["chipX", "undoRedo", "addBack", "removeAll", "closeDontSave"],
+        "properties": ["INV_RFR_RESETS_UNDO", "INV_GONE_STAYS_GONE", "INV_GRID_IN_REPORT", "PANELS_VANISH", "SERVER_ERROR_DIALOG"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F1_derived_metric_dependent",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "derived-metric", "derived-metric-dependents"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F1 copy of RPT_BCIN6386_Standard (16DD31EC8F4B6E5AB27CBD9F79C3DA42), view filter cleared; DM_Margin uses Revenue and Cost."
+      }
+    },
+    {
+      "id": "F2",
+      "slug": "view_filter_grid_attribute",
+      "copyName": "RPT_FORMAL_F2_view_filter_grid_attribute",
+      "bugClass": "Removal refused because a view filter uses a drop-zone attribute; editor state after the refusal (grid, Undo, unsaved flag).",
+      "purpose": "Keep the view filter on Category and the derived metrics, so Remove All and x on Category are refused while other changes are pending.",
+      "targets": [
+        {
+          "key": "BCIN-10867",
+          "resolution": "Will Not Fix",
+          "trigger": "Report-mode application, report with a view filter Category in {Books, Electronics} and derived metrics DM_RevShare, DM_Margin: EDITOR panel ⋮ > Remove All fails ('Cannot remove attribute ... because it is used by view filter'); after OK the derived metrics are gone from the Metrics chips and Report Objects but stay grid columns, Undo is enabled and Close gives no save prompt."
+        },
+        {
+          "key": "BCIN-10868",
+          "resolution": "Will Not Fix",
+          "trigger": "x on Region in Rows (Region leaves the report, unsaved), then x on Category (Server Error: used by the view filter) and OK, then File > Close: no 'Do you want to save your report?' prompt and the Region removal is discarded (control: skip the refused step and the prompt appears)."
+        }
+      ],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN6386_Standard",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "object_type": "report",
+        "object_id": "16DD31EC8F4B6E5AB27CBD9F79C3DA42"
+      },
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN6386_Standard and File > Save As into My Reports as RPT_FORMAL_F2_view_filter_grid_attribute. Never save the source.",
+        "Open the copy and click Edit.",
+        "Check the view filter is Category in {Books, Electronics}; if it is missing or different, set it to exactly that.",
+        "Check Rows = Region, Category and Metrics = Revenue, Cost, DM_RevShare, DM_Margin; create DM_Margin = Revenue - Cost and a DM_RevShare that uses Revenue if either is missing.",
+        "Remove any page-by object, sort, threshold or subtotal so the grid matches the definition below.",
+        "File > Save, close, reopen and confirm the view filter, grid and Report Objects."
+      ],
+      "definition": {
+        "pageBy": [],
+        "rows": ["Region", "Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue", "Cost", "DM_RevShare", "DM_Margin"],
+        "reportObjects": ["Region", "Category", "Revenue", "Cost", "DM_RevShare", "DM_Margin"],
+        "viewFilter": "Category in {Books, Electronics}",
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "Remove All; x on Region then x on Category then Close; Undo after a refusal.",
+        "actions": ["chipX", "removeAll", "undoRedo", "closeDontSave", "addBack"],
+        "properties": ["INV_ASK", "INV_RFR_RESETS_UNDO", "INV_GRID_IN_REPORT", "STALE_GRID", "SERVER_ERROR_DIALOG"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F2_view_filter_grid_attribute",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "view-filter-category", "derived-metric"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F2 copy of RPT_BCIN6386_Standard (16DD31EC8F4B6E5AB27CBD9F79C3DA42); view filter Category in {Books, Electronics}."
+      }
+    },
+    {
+      "id": "F3",
+      "slug": "threshold_metric_dependent",
+      "copyName": "RPT_FORMAL_F3_threshold_metric_dependent",
+      "bugClass": "Removal of a metric a threshold uses is accepted with no warning; the saved report no longer opens.",
+      "purpose": "A threshold on Revenue based on Cost, with no other dependent, so removing Cost is accepted where it should be refused.",
+      "targets": [
+        {
+          "key": "BCIN-10886",
+          "resolution": "Will Not Fix",
+          "trigger": "Threshold on Revenue based on Cost; x on Cost in the EDITOR panel (or Remove from Report) is accepted with no message; after File > Save As in My Reports and reopening, 'An unknown error has occurred.' with 'Metric has empty definition' (Error Code= -2147212797)."
+        }
+      ],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN6386_NoDeps",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "object_type": "report",
+        "object_id": "DFA6E008E642F33F8DFDBF87B15E0243"
+      },
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN6386_NoDeps and File > Save As into My Reports as RPT_FORMAL_F3_threshold_metric_dependent. Never save the source.",
+        "Open the copy and click Edit; confirm Page-by Year, Rows Region, Category, Columns Metric Names, Metrics Revenue, Cost, Profit.",
+        "On Revenue open Thresholds and add one threshold whose condition is based on Cost (for example Cost > 0) with any format; apply.",
+        "File > Save, close, reopen and confirm the threshold renders on Revenue."
+      ],
+      "definition": {
+        "pageBy": ["Year"],
+        "rows": ["Region", "Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue", "Cost", "Profit"],
+        "reportObjects": ["Year", "Region", "Category", "Revenue", "Cost", "Profit"],
+        "viewFilter": null,
+        "thresholds": ["Revenue: condition based on Cost"]
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "x on Cost and Remove All with the threshold present. The break shows only after Save As and reopen, which the D6 blocklist forbids: an accepted Cost removal is a lead, replayed by hand on a scratch copy.",
+        "actions": ["chipX", "removeAll", "undoRedo", "closeDontSave"],
+        "properties": ["INV_GONE_STAYS_GONE", "INV_GRID_IN_REPORT", "SERVER_ERROR_DIALOG"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F3_threshold_metric_dependent",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "threshold", "page-by"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F3 copy of RPT_BCIN6386_NoDeps (DFA6E008E642F33F8DFDBF87B15E0243) plus a threshold on Revenue based on Cost."
+      }
+    },
+    {
+      "id": "F4",
+      "slug": "page_by",
+      "copyName": "RPT_FORMAL_F4_page_by",
+      "bugClass": "Page-by removal and in-flight template updates: a failed or slow update followed by more removals.",
+      "purpose": "A report with no dependents and a page-by, so every removal is accepted and the only error source is the injected network failure or delay.",
+      "targets": [
+        {
+          "key": "BCIN-10888",
+          "resolution": "Will Not Fix",
+          "trigger": "Report mode: block the next PUT api/model/reports/<id>; x on Year shows 'An unknown error has occurred.' ('Failed to fetch'), OK; remove the block; x on Region succeeds; File > Close gives no save prompt and reopening shows Region again (control: without the failure the prompt appears)."
+        },
+        {
+          "key": "BCIN-10935",
+          "resolution": "Will Not Fix",
+          "trigger": "Report mode with a 3 s delay on PUT api/model/reports/*: x on Region, and while its template update is pending, x on Category: Category disappears, no request is sent for it, and a few seconds later Category is back, with no busy state or message."
+        }
+      ],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN6386_NoDeps",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "object_type": "report",
+        "object_id": "DFA6E008E642F33F8DFDBF87B15E0243"
+      },
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN6386_NoDeps and File > Save As into My Reports as RPT_FORMAL_F4_page_by. Never save the source.",
+        "Open the copy and confirm Page-by Year; Rows Region, Category; Columns Metric Names; Metrics Revenue, Cost, Profit; no filter, sort or derived metric. Change nothing.",
+        "Close without saving."
+      ],
+      "definition": {
+        "pageBy": ["Year"],
+        "rows": ["Region", "Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue", "Cost", "Profit"],
+        "reportObjects": ["Year", "Region", "Category", "Revenue", "Cost", "Profit"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "x on Year (page-by) under an injected failure, then more removals and Close; x bursts while a template update is delayed.",
+        "actions": ["chipX", "failTemplateUpdate", "slowTemplateUpdate", "rapidBurst", "pauseResume", "closeDontSave"],
+        "properties": ["INV_ASK", "INV_GONE_STAYS_GONE", "CLICK_DROPPED", "SERVER_ERROR_DIALOG", "SPINNER_NEVER_CLEARS"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F4_page_by",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "page-by", "no-dependents"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F4 copy of RPT_BCIN6386_NoDeps (DFA6E008E642F33F8DFDBF87B15E0243), unchanged."
+      }
+    },
+    {
+      "id": "F5",
+      "slug": "metric_names_several_metrics",
+      "copyName": "RPT_FORMAL_F5_metric_names_several_metrics",
+      "bugClass": "Metric Names with several metrics: x on Metric Names (all metrics) against x on one metric, and bursts over metric chips.",
+      "purpose": "Several metrics on Columns with no page-by, so Metric Names and single-metric removals (model unit M) and bursts over adjacent chips are reachable.",
+      "targets": [
+        {
+          "key": "BCIN-10935",
+          "resolution": "Will Not Fix",
+          "trigger": "While a removal's template update is pending, a further x or drag makes the chip disappear for a few seconds, sends no request, and the chip comes back; nothing tells the user the action was ignored."
+        }
+      ],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN8337_MetricsOnColumns",
+        "folder_path": "Shared Reports/BCIN-8337",
+        "object_type": "report",
+        "object_id": "6EC6D9DE9E46E7454C467EABD7BC72C2"
+      },
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN8337_MetricsOnColumns and File > Save As into My Reports as RPT_FORMAL_F5_metric_names_several_metrics. Never save the source.",
+        "Open the copy and click Edit. Keep Metric Names on Columns.",
+        "Make Metrics exactly Revenue, Cost, Profit: add any of them that is missing from All Objects and Remove from Report any other metric.",
+        "Make Rows exactly Category: add it if missing and Remove from Report any other attribute; remove any page-by, filter, sort or threshold.",
+        "File > Save, close, reopen and confirm the grid and Report Objects."
+      ],
+      "definition": {
+        "pageBy": [],
+        "rows": ["Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue", "Cost", "Profit"],
+        "reportObjects": ["Category", "Revenue", "Cost", "Profit"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "x on Metric Names against x on one metric; drag a metric out; rapid bursts across metric chips; Undo and add back.",
+        "actions": ["chipX", "dragOut", "rapidBurst", "slowTemplateUpdate", "undoRedo", "addBack", "closeDontSave"],
+        "properties": ["INV_GONE_STAYS_GONE", "INV_GRID_IN_REPORT", "INV_RFR_RESETS_UNDO", "CLICK_DROPPED", "STALE_GRID"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F5_metric_names_several_metrics",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "metrics-on-columns", "metric-names"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F5 copy of RPT_BCIN8337_MetricsOnColumns (6EC6D9DE9E46E7454C467EABD7BC72C2) reshaped to Category x Revenue, Cost, Profit."
+      }
+    },
+    {
+      "id": "F6",
+      "slug": "consolidation_custom_group",
+      "copyName": "RPT_FORMAL_F6_consolidation_custom_group",
+      "bugClass": "Grid units the model does not have (consolidation, custom group, hierarchy): removal, Undo and add back of non-attribute units.",
+      "purpose": "Widen the backtest beyond the plan: no known defect, the properties apply to unit kinds the A/M model abstracts away.",
+      "targets": [],
+      "source": {
+        "kind": "inventory",
+        "name": "RPT_BCIN6386_Special",
+        "folder_path": "Shared Reports/BCIN-6386",
+        "object_type": "report",
+        "object_id": "4D9CCA0963426EBA7C4D26B421CBB543"
+      },
+      "extraSources": [
+        {
+          "kind": "inventory",
+          "role": "custom-group donor: open read-only to read the name of its custom group; never save it",
+          "name": "RPT_BCIN8337_CustomGroupGrid",
+          "folder_path": "Shared Reports/BCIN-8337",
+          "object_type": "report",
+          "object_id": "83E13DD80E469B281352ED9F2C792B93"
+        }
+      ],
+      "build": [
+        "As the lane account in the build app, open RPT_BCIN6386_Special and File > Save As into My Reports as RPT_FORMAL_F6_consolidation_custom_group. Never save the source.",
+        "Open RPT_BCIN8337_CustomGroupGrid read-only and note the name of its custom group; close it without saving.",
+        "Open the F6 copy, click Edit, find that custom group in All Objects and add it to Rows next to the consolidation.",
+        "Keep the source's consolidation, hierarchy, derived metric and page-by.",
+        "File > Save, close, reopen; write the real consolidation and custom group names into the inventory record notes."
+      ],
+      "definition": {
+        "pageBy": ["{page-by of the source}"],
+        "rows": ["{consolidation of the source}", "{custom group of RPT_BCIN8337_CustomGroupGrid}"],
+        "columns": ["Metric Names"],
+        "metrics": ["{metrics of the source}"],
+        "reportObjects": ["{page-by of the source}", "{consolidation of the source}", "{custom group of RPT_BCIN8337_CustomGroupGrid}", "{metrics of the source}"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "x, drag-out, Undo and add back on the consolidation and the custom group; Remove All.",
+        "actions": ["chipX", "removeAll", "dragOut", "undoRedo", "addBack", "closeDontSave"],
+        "properties": ["INV_GONE_STAYS_GONE", "INV_GRID_IN_REPORT", "STALE_GRID", "SERVER_ERROR_DIALOG"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F6_consolidation_custom_group",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "consolidation", "custom-group", "hierarchy", "derived-metric", "page-by"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F6 copy of RPT_BCIN6386_Special (4D9CCA0963426EBA7C4D26B421CBB543) plus the custom group of RPT_BCIN8337_CustomGroupGrid (83E13DD80E469B281352ED9F2C792B93)."
+      }
+    },
+    {
+      "id": "F7",
+      "slug": "blank_report_template",
+      "copyName": "RPT_FORMAL_F7_blank_report_template",
+      "bugClass": "Removing the last object of a new report started from the Blank Report template (empty-template branch, canvas refresh, loading row).",
+      "purpose": "The run creates a new blank report each time (nothing saved); the saved one-attribute copy is the reopen variant of the same last-object path.",
+      "targets": [
+        {
+          "key": "BCIN-10911",
+          "resolution": "Will Not Fix",
+          "trigger": "Report-mode application, Create New > Report > Blank Report, add Category, Resume Data Retrieval (grid shows Books, Electronics, Movies, Music), x on the Category chip: drop zones read PageBy (0), Rows (0), Columns (0), Metrics (0) and Report Objects is empty, but the grid keeps the old Category rows and '4 Rows, 0 Columns', unchanged after 40 s (control: Data Pause mode is clean)."
+        },
+        {
+          "key": "BCIN-10875",
+          "resolution": "Fixed",
+          "trigger": "Create New > Report > Blank Report, add Category from the Object Browser, x beside Category: the loading icon never clears. Fixed in 26.12 (mojojs PR 10798), kept as a regression control."
+        }
+      ],
+      "source": {
+        "kind": "builtin",
+        "name": "Blank Report",
+        "path": "Create New > Report > Report > MicroStrategy Tutorial > Select Template > Blank Report"
+      },
+      "build": [
+        "As the lane account in the build app, Create New > Report > Report, project MicroStrategy Tutorial, Blank Report.",
+        "In All Objects search Category (Products > Category) and double-click it into Rows.",
+        "File > Save As into My Reports as RPT_FORMAL_F7_blank_report_template.",
+        "Close, reopen and confirm Rows = Category and Report Objects = Category only."
+      ],
+      "definition": {
+        "pageBy": [],
+        "rows": ["Category"],
+        "columns": [],
+        "metrics": [],
+        "reportObjects": ["Category"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "Create a blank report, add one attribute, resume, x on the last chip; same on the saved copy; pause/resume around the x.",
+        "actions": ["createBlankReport", "chipX", "pauseResume", "addBack", "closeDontSave"],
+        "properties": ["STALE_GRID", "SPINNER_NEVER_CLEARS", "INV_GONE_STAYS_GONE"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F7_blank_report_template",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "blank-report-template", "single-attribute"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F7: a new Blank Report with Category, saved; the backtest also creates unsaved blank reports."
+      }
+    },
+    {
+      "id": "F8",
+      "slug": "minimal_one_attribute_one_metric",
+      "copyName": "RPT_FORMAL_F8_minimal_one_attribute_one_metric",
+      "bugClass": "Model-exact fixture: one attribute and one metric, so every observed step maps onto the model units A and M.",
+      "purpose": "Trace validation (T3.4) with an exact unit map, and the control run for the model rules.",
+      "targets": [],
+      "source": {
+        "kind": "inventory",
+        "name": "BCDA12015_CategoryRevenue",
+        "folder_path": "Shared Reports/_strategy-test/report",
+        "object_type": "report",
+        "object_id": "0D43B3765D4B04E09D438FA611B6A7EA"
+      },
+      "build": [
+        "As the lane account in the build app, open BCDA12015_CategoryRevenue and File > Save As into My Reports as RPT_FORMAL_F8_minimal_one_attribute_one_metric. Never save the source.",
+        "Open the copy and click Edit. Make Rows = Category and Metrics = Revenue (Metric Names on Columns).",
+        "Remove every other object with Report Objects > Remove from Report (not only from the grid), so Report Objects lists exactly Category and Revenue.",
+        "Remove any page-by, filter, view filter, threshold, sort, subtotal or derived metric.",
+        "File > Save, close, reopen and confirm both the grid and Report Objects show exactly Category and Revenue."
+      ],
+      "definition": {
+        "pageBy": [],
+        "rows": ["Category"],
+        "columns": ["Metric Names"],
+        "metrics": ["Revenue"],
+        "reportObjects": ["Category", "Revenue"],
+        "viewFilter": null,
+        "thresholds": []
+      },
+      "unitMap": {
+        "Category": "A",
+        "Revenue": "M",
+        "Metric Names": "M"
+      },
+      "bombadil": {
+        "app": "report",
+        "dataRetrieval": "resumed",
+        "focus": "Every model action on A and M: x, Remove All, Undo/Redo, add back, pause/resume, Close > Don't Save; traces checked with check-trace.mjs.",
+        "actions": ["chipX", "removeAll", "undoRedo", "addBack", "pauseResume", "closeDontSave"],
+        "properties": ["INV_RFR_RESETS_UNDO", "INV_ASK", "INV_GONE_STAYS_GONE", "INV_GRID_IN_REPORT"]
+      },
+      "record": {
+        "name": "RPT_FORMAL_F8_minimal_one_attribute_one_metric",
+        "object_type": "report",
+        "object_id": null,
+        "folder_path": "Profiles/{lane} ({lane})/My Reports",
+        "owner": "{lane}",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": ["formal-fixture", "one-attribute-one-metric", "model-units-exact"],
+        "open_url": null,
+        "source": "created",
+        "created_by_run": "formal-integration-T3.5",
+        "feature_tags": ["BCIN-6386", "formal-backtest"],
+        "notes": "F8 copy of BCDA12015_CategoryRevenue (0D43B3765D4B04E09D438FA611B6A7EA): grid and Report Objects exactly Category (A) and Revenue (M)."
+      }
+    }
+  ],
+  "openItems": [
+    "No threshold report is in the inventory: F3 adds the threshold to a copy of RPT_BCIN6386_NoDeps.",
+    "No prompted report is part of F6: the model fixture has Prompted = FALSE and a prompt adds an answer step to every Bombadil open. Candidate when wanted: RPT_NormalElementPrompt (Shared Reports/BCIN-9446, 61AAD41909469AD01590CBAC71ACD863), as a separate fixture with Prompted = TRUE.",
+    "F7 reads 'blank report from a template' as the built-in Blank Report, the path BCIN-10911 and BCIN-10875 use. TPL_BCIN6386 (template, 06B6358E6C44CABFA8313A861FF81E73) is in the inventory but its content is not recorded; a template-based variant needs the owner to name the template.",
+    "The inventory does not record the layouts of RPT_BCIN6386_Standard, RPT_BCIN6386_Special, RPT_BCIN8337_MetricsOnColumns, RPT_BCIN8337_CustomGroupGrid or BCDA12015_CategoryRevenue; the build steps check and adjust to the definition, and F6 names its units only after the build.",
+    "BCIN-10875 is Fixed (26.12), not Will Not Fix: it is a regression control on F7.",
+    "BCIN-10886 breaks only after Save As and reopen; the D6 blocklist keeps Save As out of Bombadil runs, so an accepted Cost removal on F3 is a lead replayed by hand on a scratch copy.",
+    "The lane account name is unknown until T3.5: replace {lane} in laneFolder and owner when recording."
+  ]
+}
