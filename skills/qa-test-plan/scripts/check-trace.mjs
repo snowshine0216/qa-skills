@@ -5,7 +5,8 @@
 // step) and prints one JSON line: { accepted, steps, acceptedPrefix, tlcDepth, wallMs, runs, out }. On a reject it
 // bisects with shorter prefixes for the longest one the model can show (--no-bisect skips that). The full run's
 // folder gets trace-check.json with the same summary. --const overrides a model bound (MaxVer, MaxUndo, ...) for
-// traces longer than the checking cfg allows. Exit 0 accepted, 1 rejected, 2 usage, layout or no TLC verdict.
+// traces longer than the checking cfg allows. TLC runs with every worker (TLC_WORKERS overrides it).
+// Exit 0 accepted, 1 rejected, 2 usage, layout or no TLC verdict.
 // I/O only; the logic lives in lib/formal/.
 import { readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -18,7 +19,7 @@ import { layoutError, locateFeature, runModule } from './lib/formal/traceRun.mjs
 import { traceVerdict } from './lib/formal/tlcTrace.mjs';
 
 async function checkLines(model, lines, consts, label) {
-  const run = await runModule(model, traceModule({ feature: model.feature, lines }), { consts, label });
+  const run = await runModule(model, traceModule({ feature: model.feature, lines }), { consts, label, workers: 'auto' });
   const verdict = traceVerdict(run.text);
   if (verdict.verdict === 'error') throw layoutError(`TLC gave no verdict (${verdict.reason}); see ${run.out}/tlc.out`);
   return { ...verdict, out: run.out };

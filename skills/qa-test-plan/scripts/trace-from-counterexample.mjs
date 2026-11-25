@@ -21,7 +21,7 @@ async function main(args) {
   const [featureText, baseText] = await Promise.all([readFile(model.spec, 'utf8'), readFile(model.baseFile, 'utf8')]);
   const module = witnessModule({ feature: model.feature, actions: featureActionNames(featureText, baseText) });
   const run = await runModule(model, module, {
-    consts: options.consts, init: 'WitnessInit', next: 'WitnessNext', invariant: options.invariant, label: 'witness',
+    consts: options.consts, init: 'WitnessInit', next: 'WitnessNext', invariant: options.invariant, label: 'witness', workers: '1',
   });
   const verdict = traceVerdict(run.text, options.invariant);
   if (verdict.verdict === 'rejected') {

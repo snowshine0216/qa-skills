@@ -14,6 +14,7 @@ const witnessOut = readFileSync(new URL('fixtures/trace/witness-reach.tlc.out', 
 
 // Accepts a trace module with at most STUB_ACCEPT_UPTO observations; prints STUB_TEXT when it is set.
 const STUB = `#!/usr/bin/env bash
+[ -n "\${STUB_ARGS:-}" ] && printf '%s\\n' "$@" > "$STUB_ARGS"
 if [ -n "\${STUB_TEXT_FILE:-}" ]; then cat "$STUB_TEXT_FILE"; exit "\${STUB_EXIT:-12}"; fi
 n=$(grep -c '^  \\[' ./*Trace.tla)
 if [ "$n" -le "\${STUB_ACCEPT_UPTO:-99}" ]; then echo "Error: Invariant TraceNotDone is violated."; exit 12; fi
@@ -83,6 +84,18 @@ describe('check-trace.mjs and trace-from-counterexample.mjs', () => {
     expect(summary.out).toMatch(/\/output\/qa-test-plan\/models\/Feat\/\d{8}T\d{6}Z-trace$/);
     expect(JSON.parse(readFileSync(join(summary.out, 'trace-check.json'), 'utf8'))).toMatchObject({ accepted: true, steps: 3 });
     expect(existsSync(join(summary.out, 'src/FeatTrace.tla'))).toBe(true);
+  });
+
+  it('runs TLC with every worker for a trace check, and with one for a witness (the shortest break path)', () => {
+    const { feature, stub } = layout();
+    const args = join(tmp, 'args.txt');
+    const env = { JAVA: stub, STUB_ARGS: args, TLC_WORKERS: '' };
+    run(checkEntry, [feature, observed(2)], env);
+    expect(readFileSync(args, 'utf8')).toContain('-workers\nauto\n');
+    const text = join(tmp, 'witness.txt');
+    writeFileSync(text, witnessOut);
+    run(witnessEntry, [feature, 'REACH_RFR_AFTER_EXECUTED_UNSAVED_TEMPLATE', join(tmp, 'w.jsonl')], { ...env, STUB_TEXT_FILE: text });
+    expect(readFileSync(args, 'utf8')).toContain('-workers\n1\n');
   });
 
   it('rejects: exit 1 and the longest accepted prefix found by bisection', () => {

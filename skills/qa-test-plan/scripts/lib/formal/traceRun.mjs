@@ -46,6 +46,7 @@ const runTraceArgs = (model, top, { consts = [], init, next, invariant, label })
 ];
 
 // Writes module ({ name, text }) to a temp file, runs run-trace.sh on it and reads its tlc.out.
+// options.workers sets TLC_WORKERS unless the environment sets it ("1" when neither does).
 // Returns { out, text, wallMs }. run-trace.sh exit 2 is a layout error; exit 1 (no verdict) still returns text.
 export async function runModule(model, module, options) {
   const work = await mkdtemp(join(tmpdir(), 'trace-module-'));
@@ -53,7 +54,8 @@ export async function runModule(model, module, options) {
     const top = join(work, `${module.name}.tla`);
     await writeFile(top, module.text);
     const started = Date.now();
-    const result = spawnSync('bash', runTraceArgs(model, top, options), { encoding: 'utf8' });
+    const env = { ...process.env, TLC_WORKERS: process.env.TLC_WORKERS || options.workers || '1' };
+    const result = spawnSync('bash', runTraceArgs(model, top, options), { encoding: 'utf8', env });
     const wallMs = Date.now() - started;
     if (result.error) throw new Error(`cannot run run-trace.sh: ${result.error.message}`);
     if (result.status === 2) throw layoutError((result.stderr ?? '').trim() || 'run-trace.sh exited 2');
