@@ -48,6 +48,17 @@ Supersedes [2026-11-25-r6-pilot-bcin-6386-skeleton.md](2026-11-25-r6-pilot-bcin-
 
 All `output/` paths are in the primary checkout and gitignored.
 
+## Owner decisions after the results (2026-11-25, later session)
+
+- **Integration direction** ([ADR 0059](../adr/0059-formal-integration-direction.md)): TLA+ is integrated to
+  (1) stress-test the spec and plan and (2) widen the test plan; Bombadil is made useful with a fixture catalog and
+  model rules as properties, to widen testing scope beyond the plan and find more bugs. Proof-based code verification
+  is out; trace validation is the implementation check. Roadmap and gates:
+  [integration-plan.md](../plans/2026-11-25-formal-integration/integration-plan.md).
+- **Tools built next** (branch `feat/formal-integration`, [SPEC](../plans/2026-11-25-formal-integration/SPEC.md)):
+  Formal tab heatmap / rule board / storyboard, `model-walks.mjs`, trace-validation spike. Continue from
+  [2026-11-25-formal-integration.md](2026-11-25-formal-integration.md).
+
 ## Resume
 
 1. **Owner:** run **TC-25** by hand (Workstation desktop client) and fill the judgement line in r6-results.md.
