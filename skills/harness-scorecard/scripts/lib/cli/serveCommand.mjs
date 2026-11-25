@@ -18,6 +18,9 @@ export const serveOptions = (args) => {
   return { ok: true, port, root: values.root ?? null, public: values.public }
 }
 
+// The Releases panel's Sync now (SPEC-feature-delivery §3.1): the delivery source for one release, frozen or not.
+export const deliverySyncArgs = (release) => ['--sources', 'delivery', '--release', release, '--refresh']
+
 // The printed line. Pure: the interfaces are passed in.
 export const serveOutput = ({ port, isPublic, interfaces, store }) => {
   const url = `http://127.0.0.1:${port}/`
@@ -32,6 +35,9 @@ export const serveCommand = async (paths, args) => {
   const options = serveOptions(args)
   if (!options.ok) return { exitCode: 1, error: 'USAGE', message: options.message }
   const collectArgs = options.root ? ['--root', options.root] : []
-  const server = await startServer({ paths, port: options.port, public: options.public, collect: () => collectCommand(paths, collectArgs) })
+  const server = await startServer({
+    paths, port: options.port, public: options.public,
+    collect: () => collectCommand(paths, collectArgs), deliverySync: (release) => collectCommand(paths, deliverySyncArgs(release)),
+  })
   return serveOutput({ port: server.port, isPublic: options.public, interfaces: networkInterfaces(), store: paths.store })
 }

@@ -1,0 +1,23 @@
+{
+  "mstr-kiai/react-report-editor#1900": {"comments":[
+    {"id":"IC_kwDOA1900a","author":{"login":"webbuilder_mstr"},"authorAssociation":"MEMBER","body":"Deployed preview build 1900-1 to https://preview.example.test/rre/1900","createdAt":"2026-11-18T05:12:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/react-report-editor/pull/1900#issuecomment-1","viewerDidAuthor":false}
+  ]},
+  "mstr-kiai/web-dossier#25611": {"comments":[
+    {"id":"IC_kwDOA25611a","author":{"login":"webbuilder_mstr"},"authorAssociation":"MEMBER","body":"Deployed preview build 25611-1 to https://preview.example.test/wd/25611","createdAt":"2026-11-18T06:40:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/web-dossier/pull/25611#issuecomment-1","viewerDidAuthor":false},
+    {"id":"IC_kwDOA25611b","author":{"login":"svs-moss_mstr"},"authorAssociation":"MEMBER","body":"Closing: BCIN-10868 was resolved as Will Not Fix.","createdAt":"2026-11-19T09:30:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/web-dossier/pull/25611#issuecomment-2","viewerDidAuthor":false}
+  ]},
+  "mstr-kiai/react-report-editor#1898": {"comments":[
+    {"id":"IC_kwDOA1898a","author":{"login":"webbuilder_mstr"},"authorAssociation":"MEMBER","body":"Deployed preview build 1898-1","createdAt":"2026-11-18T04:00:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/react-report-editor/pull/1898#issuecomment-1","viewerDidAuthor":false},
+    {"id":"IC_kwDOA1898b","author":{"login":"enli_mstr"},"authorAssociation":"MEMBER","body":"existing behavior for DM remove from report. close","createdAt":"2026-11-19T09:58:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/react-report-editor/pull/1898#issuecomment-2","viewerDidAuthor":false},
+    {"id":"IC_kwDOA1898c","author":{"login":"github-actions[bot]"},"authorAssociation":"NONE","body":"This PR was closed; its preview environment was removed.","createdAt":"2026-11-19T10:01:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/react-report-editor/pull/1898#issuecomment-3","viewerDidAuthor":false}
+  ]},
+  "mstr-kiai/react-report-editor#1916": {"comments":[]},
+  "mstr-kiai/workstation-homescreen-admin#939": {"comments":[
+    {"id":"IC_kwDOA939a","author":{"login":"webbuilder_mstr"},"authorAssociation":"MEMBER","body":"Deployed preview build 939-1","createdAt":"2026-11-17T22:10:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/workstation-homescreen-admin/pull/939#issuecomment-1","viewerDidAuthor":false},
+    {"id":"IC_kwDOA939b","author":{"login":"kawang_mstr"},"authorAssociation":"MEMBER","body":"Not valid. close","createdAt":"2026-11-18T01:20:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/workstation-homescreen-admin/pull/939#issuecomment-2","viewerDidAuthor":false}
+  ]},
+  "mstr-kiai/workstation-homescreen-admin#944": {"comments":[
+    {"id":"IC_kwDOA944a","author":{"login":"webbuilder_mstr"},"authorAssociation":"MEMBER","body":"Deployed preview build 944-1","createdAt":"2026-11-21T03:00:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/workstation-homescreen-admin/pull/944#issuecomment-1","viewerDidAuthor":false},
+    {"id":"IC_kwDOA944b","author":{"login":"enli_mstr"},"authorAssociation":"MEMBER","body":"string will update automatically.\n\n  close PR","createdAt":"2026-11-21T09:58:00Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/mstr-kiai/workstation-homescreen-admin/pull/944#issuecomment-2","viewerDidAuthor":false}
+  ]}
+}

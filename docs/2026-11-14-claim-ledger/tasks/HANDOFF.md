@@ -1,4 +1,41 @@
-# Handoff: harness-scorecard, Automation review metric fixes on a branch (2026-11-23)
+# Handoff: harness-scorecard, Feature delivery tab on a branch (2026-11-24)
+
+Start here in a new session. Read § State and § Open, then run `git status` and
+`git log --oneline origin/main..HEAD`. Spec `SPEC-feature-delivery.md` (owner-approved 2026-11-24; § 14 holds the review
+amendments), plan `tasks/plan-feature-delivery.md`, checklist `tasks/todo-feature-delivery.md`, background
+`EXPLORE-feature-delivery.md`, amendment at the end of `answer-key.md` (waiting for the owner's signature).
+
+## State (2026-11-24, evening)
+
+- **Branch `harness-scorecard-feature-delivery`** (worktree `sprightly-jumping-barto`, from `origin/main` 207eb37f9). Not
+  pushed. The automation-review metric fixes branch was merged earlier as #1252 (2026-11-23); nothing of it is open.
+- **Built (T1–T7 + T5b):** a new "Feature delivery" tab. Per release (26.12 baseline): lead time and stages, loop-backs, rework
+  count / time / fixer (MOSS vs by hand), wasted MOSS PRs, why MOSS PRs were closed (card), R1, R2, customer defects by feature,
+  attributions checked by a 5-feature sample (cards). Releases panel (Add / Remove / Sync now, `run.sh delivery-release`).
+  New collect source `delivery` (Jira via jira-read.sh, GitHub via gh, read-only), per-release receipts `delivery@<r>`,
+  GitHub pacing 2.5 s, a PR cache under the data dir.
+- **Gate:** `npx vitest run skills/harness-scorecard lib/scorecard-ledger lib/tests/noBridgeSelector.test.mjs` → 3,183 pass;
+  pre-push core suites 2,334 pass. A test setup (`test-setup/harness-scorecard-offline.mjs`) blocks real gh / Jira in these tests.
+- **Review:** code-reviewer, security-auditor, test-engineer in parallel; every High and Medium fixed (Fix-A, Fix-B) or amended in
+  the spec (§ 14: title-only PR match, links to the feature only, customer cutoff 2026-10-01).
+- **Real check:** scratch copy (`$scratchpad/fd1/root`, collect 2026-11-24 10:55 UTC); numbers in the answer-key amendment;
+  screenshots `output/playwright/harness-scorecard/fd-*.png`, 0 console errors.
+
+## Open
+
+1. **Done (2026-11-24):** the owner signed the answer-key amendment and approved push + PR + merge.
+2. **After merge (owner, primary checkout):** pull `main`, restart the server, open Feature delivery, Sync now 26.12 (first sync
+   ≈ 7 min: ~200 Jira calls + ~110 GitHub searches; later ≈ 3 min). Then answer: the 5 "Did <feature> cause <defect>?" cards
+   (Check a sample) and the 10 "Why was MOSS's PR closed?" cards.
+3. **T8 go / no-go (owner):** blame attribution. Today causation maps 0 and jira maps 2 of 151 customer defects and 2 R2
+   regressions; decide after the sample answers.
+4. **Known, accepted:** 138 of 439 fixed defects show "no PR found" (4 sampled: no PR anywhere on GitHub); PRs match by title
+   only; links are searched to the feature only; `HARNESS_DELIVERY_MIN_GAP_MS` is a test-only override (also honoured in
+   production if someone sets it); `ui/js/main.js` is 259 lines (was over 200 before this branch); the config file commits 13
+   Atlassian account ids (security review Info).
+5. Earlier open items (9 cards, area 1 remainder, optional branch cleanup) are unchanged; see below.
+
+## Previous handoff (2026-11-23): Automation review metric fixes (merged as #1252)
 
 Start here in a new session. Read § State and § Open, then run `git status` and
 `git log --oneline origin/main..HEAD`. Spec `SPEC-areview-metric-fixes.md`, checklist

@@ -1,5 +1,6 @@
 // I/O: changelog per issue (`issue <KEY> status --changelog`, then the paged changelog endpoint
 // when the embedded history is truncated) → summarizeHistory. Failures become warnings.
+// pagedHistories is shared with the delivery reader (readers/delivery/featuresRead.mjs).
 import { mapLimit } from './client.mjs'
 import { normalizeHistories, summarizeHistory } from './changelog.mjs'
 
@@ -11,7 +12,7 @@ const DEFAULT_DONE = ['Done', 'Closed', 'Resolved']
 export const doneStatusNames = (issues) =>
   new Set([...DEFAULT_DONE, ...issues.filter((i) => i?.fields?.status?.statusCategory?.key === 'done').map((i) => i.fields.status.name)])
 
-const pagedHistories = async (invoke, key) => {
+export const pagedHistories = async (invoke, key) => {
   const step = async (acc, startAt, page) => {
     if (page >= MAX_CHANGELOG_PAGES) return { ok: false, code: 'CHANGELOG_PAGE_CAP' }
     const result = await invoke(['changelog', key, String(startAt)])

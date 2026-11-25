@@ -10,7 +10,7 @@ describe('metric catalog registry', () => {
       expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule', 'origin']).toContain(d))
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule', 'origin', 'kind', 'ai-tested']).toContain(d))
       if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
     })
   })
@@ -49,7 +49,26 @@ describe('metric catalog registry', () => {
     // By function (SPEC-by-function): totals per function and the turnarounds.
     const byFunction = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
     const turnaround = ['turnaround.hand-verdict:areview', 'turnaround.fix-merge', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
-    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround].sort())
+    // Feature delivery (SPEC-feature-delivery §5, T2): lead time, one stage time per stage, loop-backs.
+    // T3: rework.count and regression.during-test (R1). T4: rework.time, rework.by-fixer, moss.wasted. T5: moss.close-reason. T6: R2 and customer.by-feature. T7: attribution.checked.
+    const delivery = ['delivery.lead-time', 'delivery.stage-time.dev', 'delivery.stage-time.wait', 'delivery.stage-time.validation', 'delivery.loop-backs', 'rework.count', 'regression.during-test', 'rework.time', 'rework.by-fixer', 'moss.wasted', 'moss.close-reason', 'regression.after-delivery', 'customer.by-feature', 'attribution.checked']
+    expect(CATALOG.map((e) => e.id).sort()).toEqual([...expected, ...cost, ...byFunction, ...turnaround, ...delivery].sort())
+  })
+
+  it('the Feature delivery entries read their per-release receipt themselves and break down by project, kind and AI tested', () => {
+    CATALOG.filter((e) => e.id.startsWith('delivery.') || ['rework.count', 'regression.during-test', 'rework.time', 'rework.by-fixer', 'moss.wasted', 'moss.close-reason', 'regression.after-delivery', 'customer.by-feature', 'attribution.checked'].includes(e.id)).forEach((e) =>
+      expect(e).toMatchObject({ stage: 1, requiredSources: [], optionalSources: [], dims: ['project', 'kind', 'ai-tested'] }))
+    expect(catalogEntry('delivery.lead-time')).toMatchObject({ kind: 'duration', better: 'lower' })
+    expect(catalogEntry('delivery.loop-backs')).toMatchObject({ kind: 'count', better: null })
+    expect(catalogEntry('rework.count')).toMatchObject({ kind: 'count', better: null })
+    expect(catalogEntry('regression.during-test')).toMatchObject({ kind: 'rate', better: 'lower' })
+    expect(catalogEntry('rework.time')).toMatchObject({ kind: 'duration', better: 'lower' })
+    expect(catalogEntry('rework.by-fixer')).toMatchObject({ kind: 'count', better: null })
+    expect(catalogEntry('moss.wasted')).toMatchObject({ kind: 'rate', better: 'lower' })
+    expect(catalogEntry('moss.close-reason')).toMatchObject({ kind: 'count', better: null })
+    expect(catalogEntry('regression.after-delivery')).toMatchObject({ kind: 'rate', better: 'lower' })
+    expect(catalogEntry('customer.by-feature')).toMatchObject({ kind: 'count', better: null })
+    expect(catalogEntry('attribution.checked')).toMatchObject({ kind: 'rate', better: 'higher' })
   })
 
   it('defect.recall is gone (SPEC-stage-3 decision 2), and no catalog entry is later-stage', () => {

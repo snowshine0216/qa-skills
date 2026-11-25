@@ -28,9 +28,12 @@ export default defineConfig({
     // npm-prefix-isolation drops npm_config_prefix, which `npm test --prefix`
     // exports and nvm refuses to load under — without it, every subprocess test
     // that spawns an nvm-sourcing run.sh exits 11 under that invocation only.
+    // harness-scorecard-offline blocks the real gh and Jira REST helper, for skills/harness-scorecard
+    // test files only (it checks each file's path; every other suite is untouched).
     setupFiles: [
       './test-setup/dispatch-credentials.mjs',
       './test-setup/npm-prefix-isolation.mjs',
+      './test-setup/harness-scorecard-offline.mjs',
     ],
     // 35000 = one standard spawn (MAX_ATTEMPTS x 15000) plus the 5000ms of setup
     // headroom lib/spawnBudget/rule.mjs requires. At 30000 a test making a single

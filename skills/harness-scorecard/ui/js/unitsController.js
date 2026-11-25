@@ -23,9 +23,17 @@ const paint = (focus = []) => {
   target?.focus();
 };
 
+// A link with data-units-for (a Feature delivery Defects cell) asks for that one feature's units.
+const scopeOf = (link, filterOf) => {
+  const feature = link.dataset.unitsFor;
+  const meta = metricText(link.dataset.units);
+  if (!feature) return { meta, filter: filterOf() };
+  return { meta: { ...meta, title: `${meta.title} · ${feature}` }, filter: { ...filterOf(), feature } };
+};
+
 const openUnits = async (link, filterOf) => {
   const metricId = link.dataset.units;
-  const request = { metricId, meta: metricText(metricId), rows: null, status: 'Loading…', tables: EMPTY_TABLES, opener: link, filter: filterOf() };
+  const request = { metricId, ...scopeOf(link, filterOf), rows: null, status: 'Loading…', tables: EMPTY_TABLES, opener: link };
   shown = request;
   paint();
   if (!dialogEl().open) dialogEl().showModal();

@@ -5,7 +5,7 @@ import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
 import { pipelineOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
-import { FUNCTIONS, costStepSkillsOf } from '../metrics/functions.mjs'
+import { FUNCTIONS, costStepSkillsOf, isReleaseScoped } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
@@ -15,6 +15,8 @@ import { COST_STEP_VIEWS } from './costStepViews.mjs'
 import { allFeaturesRow, featureTable } from './featureTable.mjs'
 import { functionCounts } from './functionCounts.mjs'
 import { fixEpisodes } from './fixEpisodes.mjs'
+import { deliveryOptions } from './deliveryApi.mjs'
+import { newestRelease } from '../delivery/releases.mjs'
 import { formalTab } from './formalTab.mjs'
 
 const reply = (status, body) => ({ status, body })
@@ -53,17 +55,25 @@ const functionBlock = (fn, rows, options) => ({
   ...(fn.id === 'formal-verification' ? { formal: formalTab(rows, options) } : {}),
 })
 
+// A release-scoped function (Feature delivery, SPEC-feature-delivery §6): no counts, cost, time,
+// model or sessions; its metrics are for the newest tracked release (the tab picks any other).
+const deliveryBlock = (fn, ledger, options) => ({
+  id: fn.id, name: fn.name, workflow: null, counts: [], skills: [], totals: null, turnaround: [], sessions: null,
+  metrics: fn.metrics.map((id) => computeOne(id, ledger.rows, deliveryOptions(options, newestRelease(ledger.deliveryReleases ?? [])))),
+})
+const blockOf = (fn, ledger, options) => (isReleaseScoped(fn) ? deliveryBlock(fn, ledger, options) : functionBlock(fn, ledger.rows, options))
+
 // A violated invariant turns the affected results into errors here too (never a silent number).
 const gated = (violations) => (result) => applyInvariants([result], violations)[0]
 const gateBlock = (block, gate) => ({
   ...block, metrics: block.metrics.map(gate), turnaround: block.turnaround.map(gate),
-  totals: { cost: gate(block.totals.cost), time: gate(block.totals.time) },
+  totals: block.totals && { cost: gate(block.totals.cost), time: gate(block.totals.time) },
   skills: block.skills.map((s) => ({ ...s, results: Object.fromEntries(Object.entries(s.results).map(([id, r]) => [id, gate(r)])) })),
 })
 
 const functionsRoute = ({ ledger, options }) => {
   const { violations } = computeAll(ledger.rows, options)
-  const functions = FUNCTIONS.map((fn) => gateBlock(functionBlock(fn, ledger.rows, options), gated(violations)))
+  const functions = FUNCTIONS.map((fn) => gateBlock(blockOf(fn, ledger, options), gated(violations)))
   return reply(200, { functions, violations, meta: { asOf: options.asOf, filter: options.filter } })
 }
 

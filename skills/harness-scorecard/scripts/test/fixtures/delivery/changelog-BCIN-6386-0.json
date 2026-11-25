@@ -1,0 +1,13 @@
+{
+  "self": "https://example.atlassian.net/rest/api/3/issue/BCIN-6386/changelog?maxResults=100&startAt=0",
+  "maxResults": 100,
+  "startAt": 0,
+  "total": 4,
+  "isLast": true,
+  "values": [
+    { "id": "9100001", "created": "2026-08-01T10:00:00.000-0400", "items": [{ "field": "status", "fieldtype": "jira", "from": "1", "fromString": "To Do", "to": "3", "toString": "in progress" }] },
+    { "id": "9100002", "created": "2026-08-10T10:00:00.000-0400", "items": [{ "field": "status", "fieldtype": "jira", "from": "3", "fromString": "In Progress", "to": "10201", "toString": "Validation In Progress" }] },
+    { "id": "9100003", "created": "2026-08-12T10:00:00.000-0400", "items": [{ "field": "status", "fieldtype": "jira", "from": "10201", "fromString": "Validation In Progress", "to": "3", "toString": "In Progress" }] },
+    { "id": "9100004", "created": "2026-08-20T10:00:00.000-0400", "items": [{ "field": "status", "fieldtype": "jira", "from": "3", "fromString": "In Progress", "to": "10001", "toString": "Done" }] }
+  ]
+}

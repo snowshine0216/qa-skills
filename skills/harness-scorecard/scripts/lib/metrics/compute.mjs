@@ -10,14 +10,20 @@ import { dimValues } from './dims.mjs'
 const quarantineFor = (entry, sources) =>
   [...entry.requiredSources, ...entry.optionalSources].reduce((sum, id) => sum + (sources.get(id)?.quarantined ?? 0), 0)
 
+const withExtra = (base, extraPredicate) => (extraPredicate ? (row) => base(row) && extraPredicate(row) : base)
+const withoutSpan = ({ from, to, ...dims }) => dims
+
 // codebook: the signed escape codebook or null (escape.by-code is unavailable without one).
-const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null, codebook = null }) => {
+// release / releaseFilter: Feature delivery results are per release, and the page's time span never
+// narrows them (SPEC-feature-delivery §6); releaseFilter keeps the dimension filters only.
+// trackedReleases: the tracked releases (L2: the default release is a tracked one), or null.
+const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null, codebook = null, release, trackedReleases = null }) => {
   const sources = sourceStatus(receipts)
-  const base = rowPredicate(filter)
   return {
-    sources, asOf, includeUnits, codebook,
+    sources, asOf, includeUnits, codebook, release, trackedReleases,
     quarantinedInScope: quarantineFor(catalogEntry(id), sources),
-    unitFilter: extraPredicate ? (row) => base(row) && extraPredicate(row) : base,
+    unitFilter: withExtra(rowPredicate(filter), extraPredicate),
+    releaseFilter: withExtra(rowPredicate(withoutSpan(filter)), extraPredicate),
   }
 }
 

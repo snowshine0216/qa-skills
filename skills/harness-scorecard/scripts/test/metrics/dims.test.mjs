@@ -92,3 +92,12 @@ describe('the `layer` and `rule` dimensions (SPEC-scorecard-areview §4, T21)', 
     expect(dimValues(row('fix', 'grok:TC1_01', { tc: 'TC1_01' }), 'rule')).toEqual(['—'])
   })
 })
+
+describe('Feature delivery dimensions (SPEC-feature-delivery §5): kind and AI tested', () => {
+  it('a delivery-feature row gives its kind and yes / no; other rows give —', () => {
+    expect(dimValues(row('delivery-feature', '26.12:BCIN-6386', { kind: 'er-story', aiTested: true }), 'kind')).toEqual(['er-story'])
+    expect(dimValues(row('delivery-feature', '26.12:BCIN-6386', { kind: 'er-story', aiTested: true }), 'ai-tested')).toEqual(['yes'])
+    expect(dimValues(row('delivery-feature', '26.12:BCIN-7001', { kind: 'feature', aiTested: false }), 'ai-tested')).toEqual(['no'])
+    expect(dimValues(row('defect', 'BCIN-1', { featureKeys: [] }), 'kind')).toEqual(['—'])
+  })
+})

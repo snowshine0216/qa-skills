@@ -1,0 +1,54 @@
+/* Feature delivery tab (SPEC-feature-delivery §6). The release picker stands in for the time span. */
+body[data-tab="feature-delivery"] .span-controls { display: none; }
+
+.delivery-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s3); }
+.delivery-controls .note { flex: 1 1 16rem; min-width: 0; }
+
+.delivery-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+@media (max-width: 1024px) { .delivery-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* The defect tiles (T3, T4): as many as fit, one column on a phone. */
+.delivery-defect-tiles { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+@media (max-width: 560px) { .delivery-tiles, .delivery-defect-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* The table scrolls inside its frame (.table-scroll), never the page. */
+.table-scroll .delivery-table { min-width: 84rem; }
+.delivery-table td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.delivery-key { min-width: 12rem; max-width: 20rem; }
+.delivery-fixers { white-space: nowrap; }
+/* Who fixed the rework (T4): one line per class with a share bar under it. */
+.fixer-split { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); font-size: 12px; }
+.fixer-split li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+.fixer-split .fixer-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.fixer-split .bar-track { flex: 1 0 100%; height: 6px; }
+/* Why MOSS PRs were closed (T5): one line per close reason, then the ones still asked. */
+.close-reasons { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: var(--s1); font-size: 12px; }
+.close-reasons li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); }
+.close-reasons .fixer-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.delivery-summary { display: block; font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Releases panel (SPEC-feature-delivery §3.1): one wrapping line per release; nothing scrolls sideways at 390 px. */
+.release-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.release-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--line); border-radius: var(--radius); }
+.release-name { display: inline-flex; align-items: center; gap: var(--s2); }
+.release-facts { flex: 1 1 18rem; min-width: 0; font-size: 12px; color: var(--mute); overflow-wrap: anywhere; }
+.release-actions { display: inline-flex; flex-wrap: wrap; gap: var(--s2); }
+.release-add { display: grid; gap: var(--s1); margin-top: var(--s3); font-size: 12px; }
+.release-add-row { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.release-add input { min-height: 30px; width: 10rem; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); padding: var(--s1) var(--s2); }
+.releases-panel[aria-busy="true"] .release-lines { opacity: 0.7; }
+.releases-status { min-height: 1em; margin: var(--s2) 0 0; font-size: 12px; }
+.releases-status.range-error { color: var(--fail); }
+body[data-read-only] .release-actions,
+body[data-read-only] .release-add { display: none; }
+
+/* "Check a sample" (SPEC-feature-delivery §5.3, T7): below the R2, customer and attribution.checked tiles; wraps at 390 px. */
+.delivery-sample { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin-top: var(--s3); font-size: 12px; }
+.delivery-sample > .note:first-child { flex: 1 1 100%; margin: 0; }
+.sample-last { margin: 0; overflow-wrap: anywhere; }
+.sample-status { flex: 1 1 100%; min-height: 1em; margin: 0; }
+.sample-status.range-error { color: var(--fail); }
+body[data-read-only] [data-sample-check] { display: none; }
+
+/* attribution.checked: the per-method counts and "N waiting for your answer" sit on their own line under the value
+   (2026-11-24 real check: inline, they ran into "nothing to measure"). */
+.delivery-methods { display: block; margin-top: 0.25rem; }

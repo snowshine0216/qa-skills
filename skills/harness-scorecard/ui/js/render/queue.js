@@ -3,18 +3,26 @@
 // Escape cards (SPEC-stage-3 §3) show the key as a Jira link and a customer chip when set.
 // Match cards (SPEC-data-accuracy §4.3) list their candidates and an "Another key" input; the
 // button carries data-answer-input, so main.js sends `other:<typed key>`.
+// MOSS close cards (SPEC-feature-delivery §5.2, T5) link the PR and show the defect and the last comment.
 import { esc } from '../format.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
+import { MOSS_CLOSE_KIND, mossCloseBody, mossCloseTitle } from './queueMossClose.js';
 
 const KIND_LABEL = {
   'defect-verdict': 'Defect', 'risky-approval': 'Risky change', 'plan-match': 'Plan match', 'prod-call': 'Possible prod',
   'escape-candidate': 'Escape candidate', 'escape-reason': 'Escape: where was it missed?', 'escape-label-retry': 'Label not in Jira yet',
   'escape-code': 'Escape code', 'finding-verdict': 'Run finding', 'finding-match': 'Run finding', 'finding-unfiled': 'Run finding', 'escape-restep': 'Escape step',
-  'fix-proposal': 'Fix: proposal only', 'image-call': 'IMAGE call',
+  'fix-proposal': 'Fix: proposal only', 'image-call': 'IMAGE call', [MOSS_CLOSE_KIND]: 'MOSS PR closed',
+  'attribution-check': 'Attribution check',
 };
 const ESCAPE_KINDS = new Set(['escape-candidate', 'escape-reason', 'escape-label-retry', 'escape-code', 'escape-restep']);
-const titleOf = (item) => (ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`);
+const titleOf = (item) => {
+  if (item.kind === MOSS_CLOSE_KIND) return mossCloseTitle(item);
+  return ESCAPE_KINDS.has(item.kind) ? jiraLink(item.title) : `<span class="mono">${esc(item.title)}</span>`;
+};
+// A MOSS close card (T5) shows the defect and the last reviewer comment instead of the one-line detail.
+const bodyOf = (item) => (item.kind === MOSS_CLOSE_KIND ? mossCloseBody(item) : `<p class="note">${esc(item.detail)}</p>`);
 
 const answerButtons = (item) =>
   item.answers.map((a) => `<button type="button" class="ghost-button" data-item="${esc(item.id)}" data-answer="${esc(a.id)}">${esc(a.label)}</button>`).join('');
@@ -23,7 +31,7 @@ const answerButtons = (item) =>
 // the reason check for a card without one.
 const RECORDS_NOTHING = new Set(['escape-label-retry']);
 // A proposal-only fix card (SPEC-verify-areview-cost D7): the free text is the answer itself.
-const REASON_LABEL = { 'fix-proposal': 'Why (required)' };
+const REASON_LABEL = { 'fix-proposal': 'Why (required)', [MOSS_CLOSE_KIND]: 'Why (required)', 'attribution-check': 'Why (required)' };
 const reasonBox = (item) => (RECORDS_NOTHING.has(item.kind) ? '' : `<label class="queue-reason">${esc(REASON_LABEL[item.kind] ?? 'Reason (required)')}
       <textarea rows="2" data-reason-for="${esc(item.id)}" required></textarea>
     </label>`);
@@ -31,7 +39,7 @@ const reasonBox = (item) => (RECORDS_NOTHING.has(item.kind) ? '' : `<label class
 const card = (item) => `<li class="queue-item" data-item-id="${esc(item.id)}">
     <div class="queue-head"><span class="stage-tag">${esc(KIND_LABEL[item.kind] ?? item.kind)}</span> ${titleOf(item)}${item.customer ? ` ${chip('customer', 'fail')}` : ''}</div>
     <p class="queue-question">${esc(item.question)}</p>
-    <p class="note">${esc(item.detail)}</p>
+    ${bodyOf(item)}
     ${isMatch(item) ? candidateList(item.candidates ?? []) : ''}
     ${reasonBox(item)}
     <div class="queue-answers">${answerButtons(item)}</div>

@@ -19,6 +19,8 @@ import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './table
 import { bindEvidence } from './evidenceController.js';
 import { bindRunCost } from './runCostController.js';
 import { bindUnits } from './unitsController.js';
+import { bindDeliveryReleases } from './deliveryReleasesController.js';
+import { bindDeliverySample } from './deliverySampleController.js';
 
 const $ = (id) => document.getElementById(id);
 let current = stateFromSearch(location.search); // the single mutable reference, owned here
@@ -120,6 +122,15 @@ const onTableChange = (patch, focusSelectors) => {
   [focusSelectors].flat().map((s) => document.querySelector(s)).find(Boolean)?.focus();
 };
 
+// The Feature delivery release picker (SPEC-feature-delivery §6): URL state, then the tab's own data again.
+const onReleaseChange = async (select) => {
+  update({ release: select.value }, { refetch: false });
+  try {
+    functionsView = await renderFunctionView(filterFromState(current).filter, functionsView, tablesOf(current));
+    document.querySelector('select[data-delivery-release]')?.focus();
+  } catch (e) { setStatus(`Could not load the release: ${e.message}`, true); }
+};
+
 // Prev / Next: focus stays on the same button, or the other one once it is disabled.
 const pageClick = (button) => {
   const { pageTable, page, pageDir } = button.dataset;
@@ -201,6 +212,8 @@ const bindEvents = () => {
     } catch (e) { setStatus(`Could not load the tab: ${e.message}`, true); }
   });
   document.body.addEventListener('change', (e) => {
+    const release = e.target.closest('select[data-delivery-release]');
+    if (release) { onReleaseChange(release); return; }
     const select = e.target.closest('select[data-table]');
     if (!select) return;
     const { table, column } = select.dataset;
@@ -238,5 +251,9 @@ bindEvents();
 bindEvidence();
 bindRunCost();
 bindUnits(() => filterFromState(current).filter);
+// The Releases panel: after an add, remove or sync, the tab (and its Overview card) reload.
+bindDeliveryReleases(async () => { functionsView = await renderFunctionView(filterFromState(current).filter, null, tablesOf(current)); });
+// "Check a sample": a drawn sample reloads the whole page, so its cards appear in Needs your input.
+bindDeliverySample(reload);
 applyAccess();
 reload();

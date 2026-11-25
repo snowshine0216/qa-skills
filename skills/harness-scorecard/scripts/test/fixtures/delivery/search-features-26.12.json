@@ -1,0 +1,35 @@
+{
+  "isLast": true,
+  "issues": [
+    {
+      "id": "1360001",
+      "key": "BCIN-6000",
+      "fields": {
+        "summary": "Export dossier to PDF with bookmarks",
+        "status": { "name": "Validated", "statusCategory": { "key": "done" } },
+        "issuetype": { "name": "Feature" },
+        "assignee": { "accountId": "5c6689ca27daf22edc5dc5be", "displayName": "Dev One" },
+        "customfield_10520": { "accountId": "557058:f1aadaf6-0464-4c4b-918e-d2527198eb40", "displayName": "QA One" },
+        "customfield_10422": { "id": "40210", "name": "26.12", "archived": false, "released": false, "releaseDate": "2026-12-15" },
+        "customfield_10041": { "value": "New Feature", "id": "10101" },
+        "created": "2026-08-03T09:12:44.123-0400",
+        "project": { "key": "BCIN", "name": "Business Intelligence" }
+      }
+    },
+    {
+      "id": "1360002",
+      "key": "BCIN-6001",
+      "fields": {
+        "summary": "Grid sort by attribute form",
+        "status": { "name": "Validation In Progress", "statusCategory": { "key": "indeterminate" } },
+        "issuetype": { "name": "Feature" },
+        "assignee": null,
+        "customfield_10520": { "accountId": "5c6678e5bc6e9876e6842057", "displayName": "QA Two" },
+        "customfield_10422": { "id": "40210", "name": "26.12", "archived": false, "released": false, "releaseDate": "2026-12-15" },
+        "customfield_10041": null,
+        "created": "2026-09-10T22:30:00.000-0400",
+        "project": { "key": "BCIN", "name": "Business Intelligence" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Offline guard (test-setup/harness-scorecard-offline.mjs): first on PATH for every harness-scorecard
+# test, so a test that forgets its own fake gh is refused instead of reaching GitHub.
+echo 'REAL_GH_BLOCKED_IN_TESTS: a harness-scorecard test called the real gh; put a fake gh first on PATH' >&2
+exit 97

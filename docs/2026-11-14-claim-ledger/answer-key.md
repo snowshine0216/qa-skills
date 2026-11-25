@@ -520,3 +520,52 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rule changes and the moved results above, and they are right.
   - Corrections needed (if any): none
   - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-23
+
+- **2026-11-24 amendment: Feature delivery tab (SPEC-feature-delivery.md, owner-approved 2026-11-24, built T1–T7 plus
+  T5b; review amendments in its § 14). Waiting for the owner's signature.** No number in the pinned answer-key tables above
+  moves (`answerKey.test.mjs` unchanged): this adds a new function, `feature-delivery`, with its own lanes and metrics.
+  The golden case is BCIN-6386, frozen as fixtures from live Jira and GitHub of 2026-11-24.
+
+  Rules (spec § 2–§ 5, § 14):
+  1. **Population per release:** Jira `Feature` with one of the 13 configured QA owners, plus `Story` with Intent =
+     Enhancement Request whose assignee or QA owner is one of them, in `Release version` = the release (26.12 is the
+     baseline). Releases are added, removed and synced on the tab or with `run.sh delivery-release`; a release freezes
+     90 days after its release date (Sync now still re-reads it).
+  2. **Lead time:** first In Progress → first Done or Validated; stages dev / waiting for QA / validation; never estimated.
+  3. **Rework:** every defect parented by the family or linked to the feature, resolved Done; time = created → the latest
+     merged PR whose title carries the key (Jira resolution date when no PR); fixer = MOSS / by hand with MOSS PR closed /
+     by hand, no MOSS PR / both / no PR found. Totals count each defect once.
+  4. **Wasted MOSS PRs:** MOSS PRs on defects resolved anything but Done.
+  5. **Why MOSS PRs were closed:** defect not valid → replaced (a person's PR merged after the close, or MOSS's own other
+     merged PR, owner 2026-11-24) → your answer → asked in Needs your input.
+  6. **R1:** Regression = Yes among family defects created before delivery. **R2:** delivered features with a Regression =
+     Yes defect attributed at or after delivery. **Customer defects:** created ≥ 2026-10-01 (or the release's earliest In
+     Progress, if later), mapped by a validated introducing PR (causation) or a Jira parent / link (jira); a release-bucket
+     parent never counts. **Attributions checked:** a sample of 5 features, every attribution a card.
+
+  Live check on a scratch copy (collect of 2026-11-24 10:55 UTC, `delivery@26.12` ok, 201 Jira and 25 GitHub calls on a
+  re-sync; the first GitHub read was 109 searches):
+
+  | Number | 26.12 |
+  |---|---|
+  | Features | 56 (50 Feature, 6 ER story); 646 defects; 559 PRs |
+  | `delivery.lead-time` | median 14.9 d, p75 25.3 d, n 45, 7 pending, 4 left out (no In Progress) |
+  | Stages dev / waiting for QA / validation | 8.0 d (n 50) / 1.8 d (n 47) / 4.7 d (n 46) |
+  | `delivery.loop-backs` | 5 of 56 features |
+  | `rework.count` | 439 resolved Done, 101 unresolved, in 41 of 56 features |
+  | `rework.time` | median 1.9 d, p75 4.0 d, n 439 |
+  | `rework.by-fixer` | MOSS 50 · by hand, MOSS PR closed 18 · by hand, no MOSS PR 229 · both 4 · no PR found 138 |
+  | `moss.wasted` | 10 / 97 MOSS PRs (10 pending) |
+  | `moss.close-reason` | 30 closed MOSS PRs: replaced 13, defect not valid 7, asked 10 |
+  | `regression.during-test` (R1) | 18 / 639 (2.8%) |
+  | `regression.after-delivery` (R2) | 2 / 49 delivered (BCDA-12220 ← BCDA-12528, BICP-50 ← BICP-114; jira), 7 pending |
+  | `customer.by-feature` | 2 mapped (jira), 149 not mapped, of 151; causation 1 valid file (BCVE-10283), not a 26.12 feature |
+  | `attribution.checked` | nothing to measure yet; the first sample (4 features, 5 cards) waits for your answers |
+  | BCIN-6386 | lead 10.8 d; 14 defects, rework 6 (MOSS 5, by hand with MOSS PR closed 1); wasted 5 / 12; R1 0 / 14 |
+
+  0 console errors; screenshots `output/playwright/harness-scorecard/fd-*.png` (desktop and 390 px).
+
+  Sign-off for this amendment:
+  - [x] I checked the rules and the 26.12 numbers above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-24

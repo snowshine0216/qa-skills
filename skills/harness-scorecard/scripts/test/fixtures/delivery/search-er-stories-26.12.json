@@ -1,0 +1,20 @@
+{
+  "isLast": true,
+  "issues": [
+    {
+      "id": "1360386",
+      "key": "BCIN-6386",
+      "fields": {
+        "summary": "Enhancement: remember last used filter",
+        "status": { "name": "Done", "statusCategory": { "key": "done" } },
+        "issuetype": { "name": "Story" },
+        "assignee": { "accountId": "5c6689ca27daf22edc5dc5be", "displayName": "Dev One" },
+        "customfield_10520": null,
+        "customfield_10422": { "id": "40210", "name": "26.12", "archived": false, "released": false, "releaseDate": "2026-12-15" },
+        "customfield_10041": { "value": "Enhancement Request", "id": "10102" },
+        "created": "2026-07-21T03:00:00.000-0400",
+        "project": { "key": "BCIN", "name": "Business Intelligence" }
+      }
+    }
+  ]
+}

@@ -24,6 +24,10 @@ import { authorBundle, listAuthorRun } from './authorEvidence.mjs'
 import { randomUUID } from 'node:crypto'
 import { hostServed, isLocalViewer, viewOf, writeRefusal } from './access.mjs'
 import { readJson, send } from './http.mjs'
+import { loadDeliveryInputs } from '../readers/delivery/inputsRead.mjs'
+import { createReleaseCheck } from '../readers/delivery/featureCheck.mjs'
+import { handleDeliveryReleases, handleDeliverySync } from './deliveryReleases.mjs'
+import { handleDeliverySample, randomSeed } from './deliverySample.mjs'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost'])
 const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ui')
@@ -106,6 +110,7 @@ const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllo
   if (body.note !== undefined) return saveNote(res, { rows, body, paths })
   const result = answerToCorrections({
     rows, body, asOf: asOf(), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook(), now: nowIso, newId: () => `c-${randomUUID()}`,
+    tracked: loadDeliveryInputs({ dataDir: paths.dir }).tracked,
   })
   if (!result.ok) return send(res, result.status, { error: result.error })
   result.corrections.forEach((c) => appendCorrection(paths.corrections, c))
@@ -115,10 +120,14 @@ const handleAnswer = async (req, res, { paths, port, asOf, writeLabel, labelAllo
   return send(res, 200, { written: result.corrections.length, labels: records.map(({ key, ok, code }) => ({ key, ok, code })) })
 }
 
-// The queue route reads ledger.jiraWrites for the label retry cards; every route gets the codebook.
-const ledgerWithWrites = (paths, loadCodebook) => ({ ...loadLedger(paths), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook() })
+// The queue route reads ledger.jiraWrites for the label retry cards; every route gets the codebook and
+// the tracked Feature delivery releases (config defaults replayed with delivery-releases.jsonl).
+const ledgerWithWrites = (paths, loadCodebook) => ({
+  ...loadLedger(paths), jiraWrites: readJiraWrites(paths.jiraWrites), codebook: loadCodebook(),
+  deliveryReleases: loadDeliveryInputs({ dataDir: paths.dir }).tracked,
+})
 
-const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook, isPublic }) => {
+const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook, isPublic, releaseCheck, deliverySync, newSeed }) => {
   if (url.pathname === '/api/access') return send(res, 200, { readOnly: !isLocalViewer(viewOf(req), port()), public: isPublic })
   if (url.pathname === '/api/refresh') {
     if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
@@ -127,6 +136,10 @@ const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel
     const result = await collect()
     return send(res, result.error === 'COLLECT_RUNNING' ? 409 : result.exitCode === 0 ? 200 : 500, result)
   }
+  const releaseCtx = { paths, port: port(), releaseCheck, deliverySync, now: nowIso, newSeed }
+  if (url.pathname === '/api/delivery/releases') return handleDeliveryReleases(req, res, releaseCtx)
+  if (url.pathname === '/api/delivery/sync') return handleDeliverySync(req, res, releaseCtx)
+  if (url.pathname === '/api/delivery/sample') return handleDeliverySample(req, res, releaseCtx)
   if (url.pathname === '/api/corrections') return handleAnswer(req, res, { paths, port, asOf, writeLabel, labelAllowed, loadCodebook })
   if (url.pathname === '/api/evidence-file') return handleEvidenceFile(req, res, url, { paths, port })
   if (url.pathname === '/api/evidence-bundle') return handleEvidenceBundle(req, res, url, paths)
@@ -151,14 +164,17 @@ const handler = (options) => async (req, res) => {
 // writeLabel / labelAllowed: the Jira label write and the preview guard, injectable for tests.
 // loadCodebook: the signed escape codebook from this repo (null until one is signed).
 // The default guard refuses any root that isn't the primary checkout, so a temp root never writes.
+// releaseCheck / deliverySync: the Releases panel's Jira feature check and one-release collect.
+// newSeed: the 32-bit seed of a "Check a sample" draw (random; injectable for tests).
 // public: bind every interface (0.0.0.0) so the LAN can read; writes stay with this machine.
 export const startServer = ({
   paths, port = 8126, host = '127.0.0.1', public: isPublic = false, asOf = todayShanghai, collect = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }),
   writeLabel = createLabelWriter().write, labelAllowed = () => jiraWriteAllowed({ root: paths.root }), loadCodebook = () => readCodebook(),
+  releaseCheck = createReleaseCheck(), deliverySync = async () => ({ exitCode: 1, error: 'NOT_CONFIGURED' }), newSeed = randomSeed,
 }) =>
   new Promise((resolveStart, rejectStart) => {
     if (!isPublic && !LOOPBACK.has(host)) return rejectStart(new Error(`NON_LOOPBACK_HOST: ${host}`))
-    const server = createServer(handler({ paths, asOf, collect, writeLabel, labelAllowed, loadCodebook, isPublic, port: () => server.address().port }))
+    const server = createServer(handler({ paths, asOf, collect, writeLabel, labelAllowed, loadCodebook, isPublic, releaseCheck, deliverySync, newSeed, port: () => server.address().port }))
     server.once('error', rejectStart)
     server.listen(port, isPublic ? '0.0.0.0' : host, () => resolveStart({
       port: server.address().port,

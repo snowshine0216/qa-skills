@@ -1,0 +1,359 @@
+[
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1899",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-18T03:10:00Z",
+  "createdAt": "2026-11-17T08:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1899",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1899,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "merged",
+  "title": "BCIN-10864; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1899"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj17539",
+   "is_bot": false,
+   "login": "kawang_mstr",
+   "type": "User",
+   "url": "https://github.com/kawang_mstr"
+  },
+  "closedAt": "2026-11-18T01:35:40Z",
+  "createdAt": "2026-11-17T23:50:00Z",
+  "labels": [],
+  "number": 17539,
+  "repository": {
+   "name": "productstrings",
+   "nameWithOwner": "mstr-kiai/productstrings"
+  },
+  "state": "merged",
+  "title": "BCIN-10865: update strings",
+  "url": "https://github.com/mstr-kiai/productstrings/pull/17539"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj939",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-18T01:20:10Z",
+  "createdAt": "2026-11-17T08:30:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_939",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 939,
+  "repository": {
+   "name": "workstation-homescreen-admin",
+   "nameWithOwner": "mstr-kiai/workstation-homescreen-admin"
+  },
+  "state": "closed",
+  "title": "BCIN-10865; fix workstation-homescreen-admin defect",
+  "url": "https://github.com/mstr-kiai/workstation-homescreen-admin/pull/939"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1901",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-19T02:05:00Z",
+  "createdAt": "2026-11-17T09:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1901",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1901,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "merged",
+  "title": "BCIN-10866; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1901"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1900",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-19T09:00:00Z",
+  "createdAt": "2026-11-17T08:50:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1900",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1900,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "closed",
+  "title": "BCIN-10867; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1900"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj25611",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-19T09:30:00Z",
+  "createdAt": "2026-11-17T09:30:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_25611",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 25611,
+  "repository": {
+   "name": "web-dossier",
+   "nameWithOwner": "mstr-kiai/web-dossier"
+  },
+  "state": "closed",
+  "title": "BCIN-10868; fix web-dossier defect",
+  "url": "https://github.com/mstr-kiai/web-dossier/pull/25611"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1898",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-19T10:00:00Z",
+  "createdAt": "2026-11-17T10:00:00Z",
+  "labels": [],
+  "number": 1898,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "closed",
+  "title": "BCIN-10870; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1898"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj10798",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-19T06:15:00Z",
+  "createdAt": "2026-11-18T07:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_10798",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 10798,
+  "repository": {
+   "name": "mojojs",
+   "nameWithOwner": "mstr-modules/mojojs"
+  },
+  "state": "merged",
+  "title": "BCIN-10875; fix mojojs defect",
+  "url": "https://github.com/mstr-modules/mojojs/pull/10798"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1910",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-20T11:30:00Z",
+  "createdAt": "2026-11-18T12:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1910",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1910,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "merged",
+  "title": "BCIN-10887; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1910"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1916",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-21T07:00:00Z",
+  "createdAt": "2026-11-19T09:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1916",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1916,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "closed",
+  "title": "BCIN-10911; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1916"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj1927",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": null,
+  "createdAt": "2026-11-20T08:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_1927",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 1927,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "open",
+  "title": "BCIN-10935; fix react-report-editor defect",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/1927"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj944",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-21T10:00:00Z",
+  "createdAt": "2026-11-20T08:00:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_944",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 944,
+  "repository": {
+   "name": "workstation-homescreen-admin",
+   "nameWithOwner": "mstr-kiai/workstation-homescreen-admin"
+  },
+  "state": "closed",
+  "title": "BCIN-10936; fix workstation-homescreen-admin defect",
+  "url": "https://github.com/mstr-kiai/workstation-homescreen-admin/pull/944"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj17589",
+   "is_bot": false,
+   "login": "svs-moss_mstr",
+   "type": "User",
+   "url": "https://github.com/svs-moss_mstr"
+  },
+  "closedAt": "2026-11-21T19:30:00Z",
+  "createdAt": "2026-11-20T08:10:00Z",
+  "labels": [
+   {
+    "color": "ededed",
+    "description": "",
+    "id": "LA_17589",
+    "name": "defect-fix-by-mstr-agent-coding"
+   }
+  ],
+  "number": 17589,
+  "repository": {
+   "name": "productstrings",
+   "nameWithOwner": "mstr-kiai/productstrings"
+  },
+  "state": "merged",
+  "title": "BCIN-10936; fix productstrings defect",
+  "url": "https://github.com/mstr-kiai/productstrings/pull/17589"
+ },
+ {
+  "author": {
+   "id": "MDQ6VXNlcj2101",
+   "is_bot": false,
+   "login": "someone_mstr",
+   "type": "User",
+   "url": "https://github.com/someone_mstr"
+  },
+  "closedAt": "2026-11-22T09:00:00Z",
+  "createdAt": "2026-11-22T08:00:00Z",
+  "labels": [],
+  "number": 2101,
+  "repository": {
+   "name": "react-report-editor",
+   "nameWithOwner": "mstr-kiai/react-report-editor"
+  },
+  "state": "merged",
+  "title": "BCIN-108640: update strings",
+  "url": "https://github.com/mstr-kiai/react-report-editor/pull/2101"
+ }
+]
