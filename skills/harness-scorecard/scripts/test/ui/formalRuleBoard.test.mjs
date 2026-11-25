@@ -41,6 +41,16 @@ describe('formalRuleBoardVisual', () => {
     ;['not checked', 'kind not recorded', 'result not recorded', 'holds (states not recorded)', 'not in the Results table'].forEach((t) => expect(text).toContain(t))
   })
 
+  it('a rule that holds has nothing to place; only an unplaced break reads "not in the Results table"', () => {
+    const html = dom(formalRuleBoardVisual(withRules([
+      { name: 'INV_H', kind: 'feature', plain: 'h', result: { code: 'holds', states: 10, cfg: 'X' }, wentTo: null },
+      { name: 'INV_B', kind: 'feature', plain: 'b', result: { code: 'breaks', steps: 2 }, wentTo: null },
+    ])))
+    const [held, broken] = [...html.querySelectorAll('.fv-rule-went')].map((p) => p.textContent)
+    expect(held).toBe('nothing to place (it holds)')
+    expect(broken).toBe('not in the Results table')
+  })
+
   it('the table fallback has one row per rule', () => {
     const rows = [...host.querySelectorAll('details table tbody tr')].map((tr) => [...tr.cells].map((c) => c.textContent))
     expect(rows[0]).toEqual(['INV_XRemovesOnlyFromGrid', 'with the setting on remove-from-grid, "x" leaves Report Objects as they were.', 'feature rule', 'breaks in 7 steps', 'Q4'])

@@ -11,6 +11,8 @@ export const KINDS = {
   reach: { label: 'reach target', cls: 'fv-rk-reach' },
 };
 const NOT_PLACED = 'not in the Results table';
+const HELD = 'nothing to place (it holds)';
+const placeText = (r) => (r.result.code === 'holds' ? HELD : NOT_PLACED);
 
 export const kindText = (kind) => KINDS[kind]?.label ?? 'kind not recorded';
 
@@ -26,7 +28,7 @@ const ruleRow = (r) => `<article class="fv-rule fv-rule-${esc(r.result.code ?? '
     <div class="fv-rule-name"><code>${esc(r.name)}</code> ${kindChip(r.kind)}</div>
     <p class="fv-rule-plain">${r.plain ? esc(r.plain) : notRecorded()}</p>
     <p class="fv-rule-result"><b>${esc(resultText(r.result))}</b></p>
-    <p class="fv-rule-went">${r.wentTo ? `went to <b>${esc(r.wentTo)}</b>` : `<span class="note">${NOT_PLACED}</span>`}</p>
+    <p class="fv-rule-went">${r.wentTo ? `went to <b>${esc(r.wentTo)}</b>` : `<span class="note">${placeText(r)}</span>`}</p>
   </article>`;
 
 const planBlock = (plan) => {
@@ -36,7 +38,7 @@ const planBlock = (plan) => {
 };
 
 const tableRows = (plans) => plans.flatMap((p) => (p.model?.rules ?? []).map((r) => [
-  esc(`${plans.length > 1 ? `${p.folder}: ` : ''}${r.name}`), esc(r.plain ?? NOT_RECORDED), esc(kindText(r.kind)), esc(resultText(r.result)), esc(r.wentTo ?? NOT_PLACED),
+  esc(`${plans.length > 1 ? `${p.folder}: ` : ''}${r.name}`), esc(r.plain ?? NOT_RECORDED), esc(kindText(r.kind)), esc(resultText(r.result)), esc(r.wentTo ?? placeText(r)),
 ]));
 
 export const formalRuleBoardVisual = (formal) => {
