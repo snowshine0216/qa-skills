@@ -18,6 +18,7 @@
 
 /* The grid scrolls inside its own box on a narrow screen; the start-state column stays put. */
 .fv-hm-scroll { overflow-x: auto; max-width: 100%; }
+.fv-hm-hint { display: none; margin: 0; }
 .fv-hm-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fv-hm-grid { --fv-hm-from-width: minmax(12rem, 19rem); display: grid; min-width: 100%; font-size: 11px; }
 .fv-hm-corner, .fv-hm-from { position: sticky; left: 0; z-index: 1; background: var(--surface); }
@@ -42,6 +43,7 @@
 
 /* Storyboard: numbered step cards that wrap; the breaking state has a heavier outline. */
 .fv-story { display: grid; gap: var(--s2); }
+.fv-story + .fv-story { border-top: 1px dashed var(--line); padding-top: var(--s3); }
 .fv-story h4 small { overflow-wrap: anywhere; }
 .fv-story-plain { margin: 0; font-size: 12px; color: var(--mute); }
 .fv-strip { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
@@ -63,6 +65,7 @@
 
 @media (max-width: 720px) {
   .fv-hm-grid { --fv-hm-from-width: minmax(8.5rem, 10rem); }
+  .fv-hm-hint { display: block; }
   .fv-rule { grid-template-columns: minmax(0, 1fr); }
   .fv-card { flex: 1 1 100%; }
   .fv-card:not(:last-child)::after { content: none; }

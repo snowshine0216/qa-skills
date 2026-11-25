@@ -52,7 +52,7 @@ const footRow = (map, mode) => `<div class="fv-hm-from fv-hm-foot">Total</div>${
 export const heatmapGrid = (map, mode) => {
   const byN = new Map(map.arrows.map((a) => [a.n, a]));
   const style = `grid-template-columns: var(--fv-hm-from-width) repeat(${map.columns.length}, minmax(2.6rem, 1fr)) 4.5rem`;
-  return `<div class="fv-hm-scroll" role="region" tabindex="0" aria-label="Heatmap grid, scrolls sideways on a narrow screen"><div class="fv-hm-grid" style="${style}">
+  return `<p class="note fv-hm-hint">Scroll the grid sideways to see every step.</p><div class="fv-hm-scroll" role="region" tabindex="0" aria-label="Heatmap grid, scrolls sideways on a narrow screen"><div class="fv-hm-grid" style="${style}">
     ${head(map.columns)}${map.rows.map(bodyRow(map, mode, byN)).join('')}${footRow(map, mode)}
   </div></div>`;
 };
