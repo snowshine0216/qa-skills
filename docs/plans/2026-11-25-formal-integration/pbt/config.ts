@@ -20,12 +20,14 @@ export const GRID_IN_REPORT_SECONDS = 10;
 export const PANELS_SECONDS = 15;
 export const SPINNER_SECONDS = 60;
 export const BUSY_SECONDS = 90;
+// Busy this long without a break counts as stuck: spec.ts escapeStuck offers Escape and the shown Cancel buttons.
+export const STUCK_SECONDS = 20;
 
 // Removal tracker: an "x"-removed object still in Report Objects this long after the click counts as "stayed"
 // (R6: 10 s); the Undo reading waits this long after the grid shows the removal; a removal the grid has not shown
 // after UNDO_GIVE_UP_MS is dropped from the Undo check; a removed name stays "recent" (stale grid) this long.
 export const GONE_STAYED_MS = 10000;
-export const UNDO_SETTLE_MS = 1500;
+export const UNDO_SETTLE_MS = 800;
 export const UNDO_GIVE_UP_MS = 15000;
 export const RECENT_REMOVAL_MS = 120000;
 

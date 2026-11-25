@@ -2,7 +2,17 @@
 
 This folder holds the R6 pilot spec ([r6-pbt/spec.ts](../../2026-11-24-formal-coverage-scorecard/r6-pbt/spec.ts),
 left as it was), changed so Bombadil can reach the BCIN-6386 controls. It also adds the model rules and the product
-oracles as properties. It has **not run live yet**: the live able-to-fail waits for the dedicated account (T3.5).
+oracles as properties.
+
+## Live runs (dedicated lane, tec-l-1183620, fixture F4, grid able-to-fail, 90 s)
+
+Outputs are in `output/formal-backtest/` in the main checkout.
+
+| Run | Result | What changed after it |
+|---|---|---|
+| `able-to-fail-grid-F4-20261125T082401Z` (coordinator) | **Not met.** busy was true in 1,442 of 2,161 states, all real loads: "Loading Data..." after the removals (11 s), and Edit Drill Map → Browse stuck on "Loading..." for 35 s until "An unknown error" (both INV_ERR onsets). The tracker reset whenever REPORT OBJECTS was unreadable (4 resets), and the error's Reload came 8 s after the last removals | Edit Drill Map blocked in every mode; `escapeStuck` (Escape or Cancel after 20 s busy); no reset on an unreadable Report Objects list; able-to-fail drops Re-Execute, Re-Prompt, Pause/Resume and any "Add…" |
+| `t32-grid-F4-r1-…` | Invalid: the session was lost 1.85 s in (the infra "session trap") | `cdp-login.mjs` settles 8 s after login, then opens the editor fresh; `run.sh` stops when the editor did not load |
+| `t32-grid-F4-r2-…` | **Met.** INV_GONE_STAYS_GONE broke at 14.1 s ("Region stayed (x)"). 14 removals tracked (8 trusted, 5 synthetic), 0 resets, all 14 still in Report Objects at the end. INV_RFR_RESETS_UNDO was never read (`undoChecked` 0) | A pending Undo reading is now dropped only by a click on a control outside the object panels; settle time is 800 ms |
 
 | File | What |
 |---|---|

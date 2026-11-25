@@ -12,11 +12,16 @@ const STAT_KEYS = ["xTrusted", "xSynthetic", "removeAll", "tracked", "resets", "
 type Stats = { [K in (typeof STAT_KEYS)[number]]: number };
 type Tracker = { entries: Entry[]; pending: Pending | null; removed: Removed[]; stats: Stats };
 type Holder = { t: Tracker };
-export type TrackerReading = { gone: string[]; undoArmed: string[]; stats: Stats };
+export type TrackerReading = { gone: string[]; undoArmed: string[]; stats: Stats; watch: string[] };
 
 const X_ICON = CHIP + " .clear-icon";
-// Clicks that cannot change Undo: chip "x" icons, the curtain a hover-less press lands on (R6 probe), the dropzones.
-const NEUTRAL = X_ICON + ", .mstrmojo-Editor-curtain, [class*=template-editor-content-]";
+// Only a click on a control outside the object panels can be another edit that arms Undo. Clicks on plain overlay
+// divs (the curtain a hover-less press lands on, "body > div[10] > div[1]" in run t32-grid-F4-r2), on chip "x"
+// icons, or anywhere in REPORT OBJECTS / ALL OBJECTS (selecting, browsing folders) keep the pending Undo reading;
+// in r2 such clicks dropped it every time (undoChecked 0).
+const CONTROL = "button, [role=button], [role=menuitem], [role=tab], [role=switch], [role=checkbox], a, input";
+const PANELS = ".reportObjectsContainer, .objectBrowserContainer";
+const mayEdit = (el: HTMLElement) => el.closest(X_ICON) === null && el.closest(PANELS) === null && el.closest(CONTROL) !== null;
 const zeroStats = (): Stats => Object.fromEntries(STAT_KEYS.map((k) => [k, 0])) as Stats;
 const fresh = (): Tracker => ({ entries: [], pending: null, removed: [], stats: zeroStats() });
 const bump = (t: Tracker, key: keyof Stats, by = 1): Tracker => ({ ...t, stats: { ...t.stats, [key]: t.stats[key] + by } });
@@ -59,7 +64,7 @@ const onClick = (t: Tracker, d: Document, ev: Event): Tracker => {
   if (/^don['’]?t save$/i.test(text)) return bump(t, "dontSave");
   if (/^add\b/i.test(text) || liveUndoRedo(el)) return reset(t);
   // Any other edit may arm Undo by itself, so the pending Undo reading can no longer be tied to the removal.
-  return el.closest(NEUTRAL) ? t : { ...t, pending: null };
+  return mayEdit(el) ? { ...t, pending: null } : t;
 };
 // A double-click adds only on an object row (aria-label "Attribute, Region." / "Metric, Cost."), not on a folder.
 const onDblClick = (t: Tracker, ev: Event): Tracker => {
@@ -102,19 +107,28 @@ const undoCheck = (t: Tracker, d: Document, now: number): [Tracker, string[]] =>
   return [bump({ ...t, pending: null }, "undoChecked"), armed];
 };
 
+// What the tracker is watching, for the trace: "<name> <age>s <in Report Objects: ro | gone | ?>".
+const watchOf = (t: Tracker, ro: string[] | null, now: number): string[] =>
+  t.entries.slice(-12).map((e) => e.name + " " + Math.round((now - e.at) / 1000) + "s " + (ro === null ? "?" : ro.includes(e.name) ? "ro" : "gone"));
+const reading = (t: Tracker, ro: string[] | null, now: number, gone: string[], undoArmed: string[]): TrackerReading =>
+  ({ gone, undoArmed, stats: t.stats, watch: watchOf(t, ro, now) });
+
+// Leaving the editor starts over. A state with no readable, unfiltered Report Objects list (still loading, or a
+// dialog's own list on top) says nothing and is skipped; it does not reset (the first live run, 2026-11-25 08:25Z,
+// lost every early removal that way).
 const evaluate = (t: Tracker, d: Document, w: Window, now: number): [Tracker, TrackerReading] => {
-  const ro = roList(d);
-  if (ro === null || !onEdit(w)) {
+  if (!onEdit(w)) {
     const left = t.entries.length || t.pending ? reset(t) : t;
-    return [left, { gone: [], undoArmed: [], stats: left.stats }];
+    return [left, reading(left, null, now, [], [])];
   }
   const [afterUndo, undoArmed] = undoCheck(t, d, now);
-  if (roFiltered(d)) {
+  const ro = roList(d);
+  if (ro === null || roFiltered(d)) {
     const skipped = bump(afterUndo, "skipped");
-    return [skipped, { gone: [], undoArmed, stats: skipped.stats }];
+    return [skipped, reading(skipped, null, now, [], undoArmed)];
   }
   const [next, gone] = goneCheck(afterUndo, ro, now);
-  return [next, { gone, undoArmed, stats: next.stats }];
+  return [next, reading(next, ro, now, gone, undoArmed)];
 };
 
 // Reads the cell null-safely: a throw would leave the cell empty and end the run (R6 smoke run). A tracker error
@@ -127,6 +141,6 @@ export const tracker = extract((s): TrackerReading => {
     hold.t = next;
     return reading;
   } catch (e) {
-    return { gone: ["tracker error: " + String(e).slice(0, 200)], undoArmed: [], stats: zeroStats() };
+    return { gone: ["tracker error: " + String(e).slice(0, 200)], undoArmed: [], stats: zeroStats(), watch: [] };
   }
 });

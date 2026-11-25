@@ -18,6 +18,7 @@ const generators: ActionGenerator<ActionTemplate>[] = [
   spec.burstRepeat,
   spec.recoverFromError,
   spec.waitWhileBusy,
+  spec.escapeStuck,
 ];
 
 export const checked = modelRules.length + productOracles.length + runGuards.length + generators.length;

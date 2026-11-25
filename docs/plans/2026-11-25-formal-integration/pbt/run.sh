@@ -53,6 +53,10 @@ echo "[t32] login $(date -u +%FT%TZ)"
 ENV_FILE="$ENV_FILE" USER_VAR="$USER_VAR" PASS_VAR="$PASS_VAR" CHROME="$CHROME" \
   node "$HERE/cdp-login.mjs" "$PORT" "$PROFILE" "$START" > "$OUT/login.json" 2>&1
 cat "$OUT/login.json"
+if ! grep -q '"editor":true' "$OUT/login.json"; then
+  echo "[t32] the editor did not load after login: no exploration"
+  kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"; exit 1
+fi
 echo "[t32] explore $(date -u +%FT%TZ)"
 (cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
   --instrument-javascript inline --allow-url "$URL*" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
