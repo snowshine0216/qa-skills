@@ -6,4 +6,23 @@
 - [x] ADR 0059 and integration-plan.md (owner direction 2026-11-25)
 - [x] Integrate the three worktree branches into `feat/formal-integration`, full vitest, real-data runs, review (5 findings fixed test-first)
 - [x] Handoff updated with results
-- [ ] Next: integration-plan.md T1.1, T1.2, T3.1, T3.2 (no shared-environment change); T3.5 needs the owner
+
+## Phase 2 (resumed 2026-11-25): T1.1, T1.2, T3.1, T3.2 in parallel, then T3.5 → T3.3/T3.4/T3.6
+
+Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-scorecard lib/tests` 446 files, 4,499 pass.
+
+| Slice | Owner | Acceptance | Verify |
+|---|---|---|---|
+| T1.1 Assumption switches | implementer (worktree) | A feature module declares each "Inference (Qn)" as a BOOLEAN CONSTANT with a `\\* SWITCH Qn:` comment; `assumption-sweep.mjs <feature-dir>` runs TLC once per combination (sequential, capped) and writes `model/decisions.md` + `formal/decisions.json` (answer combination → rules broken, shortest path length, reach targets apart); pilot module converted (Q4–Q7) and swept | unit tests (parser, combination, table), CLI subprocess test with a stub TLC, one real sweep on BCIN-6386-formal |
+| T1.2 AC → rule lint | implementer (worktree) | `model/ac-map.md` maps every AC to a rule, reach target, action, or "not modelled: reason"; `check-ac-map.mjs` fails on an unmapped AC, an unknown target or an empty reason; `check-model-coverage` adds the same problems when `ac-map.md` exists; pilot ac-map written | unit + CLI tests; check on BCIN-6386-formal |
+| T3.1 Fixture catalog | implementer (worktree) | `fixtures/catalog.md` + `catalog.json` for F1–F8: bug class, defects aimed at, Tutorial source report (from the inventory), build steps, inventory record shape; a pure validator with tests | validator tests; every source report resolves in `strategy-object-inventory query` |
+| T3.2 Reachable controls | implementer (worktree) | `pbt/spec.ts` (formal-integration) with mouse-move-first chip "x", Remove All, drag-out, pause/resume, undo/redo, add back, Close → Don't Save, bursts, all inside the D6 blocklist; type-checks against Bombadil 0.8.0 | `tsc --noEmit` (or bombadil's own check); live able-to-fail waits for T3.5 |
+| T3.5 Infrastructure | coordinator | dedicated lane account (creds only in `.env`), `APP_FORMAL_BACKTEST_ReportMode`, F1–F8 copies in its My Reports, inventory records, logout per run | REST read-back, account gate, inventory diff, password scan |
+| T3.3/T3.4/T3.6 | coordinator | properties with able-to-fail; trace check of one live run; 10–30 min per fixture backtest, 2-of-3 replay gate | run logs, replay-gate output, results note |
+
+- [ ] T1.1 assumption switches
+- [ ] T1.2 AC → rule lint
+- [ ] T3.1 fixture catalog
+- [ ] T3.2 reachable feature controls
+- [ ] T3.5 infrastructure (owner approved 2026-11-25)
+- [ ] T3.3 / T3.4 / T3.6 known-bug backtest
