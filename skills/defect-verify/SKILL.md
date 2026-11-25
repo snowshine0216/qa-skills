@@ -138,7 +138,7 @@ Use when the human asks for a pilot, a sample, or "how many RTT defects could th
    ```
 
    `sample.json` records the JQL, the seed, the population keys and the sample. The same `--seed` against the same queue replays the same sample. Tell the human the seed.
-2. **Assess each sampled defect** (read-only; for 5 defects, one subagent per defect in parallel is fine, each given `PILOT_DIR` and its key):
+2. **Assess each sampled defect** (read-only; for 5 defects, one subagent per defect in parallel is fine. Each subagent returns its entry and may save it as `<PILOT_DIR>/assess/<KEY>.json`, but never writes `assessments.json`):
    - read the ticket with `jira-cli`: description, comments, linked issues and PRs;
    - run `build-inclusion check … --json` for its env slot (never `--allow-upgrade`, never `INSTALL_APP`);
    - decide whether the repro steps, env, data and accounts are enough to write the case list. Run `bin/strategy-test-account-gate` for the slot's account when credentials exist.
@@ -155,7 +155,7 @@ Use when the human asks for a pilot, a sample, or "how many RTT defects could th
    | `unsupported-surface` | a surface strategy-test can't drive (native mobile, Workstation desktop, a third-party tool) |
    | `other` | anything else, named in `reason` |
 
-3. **Record** all assessments in `<PILOT_DIR>/assessments.json`, one entry per sampled key:
+3. **Record** (orchestrator only, after every assessor is done) all assessments in `<PILOT_DIR>/assessments.json`, one entry per sampled key:
 
    ```json
    [{ "key": "BCFR-7079", "testable": false, "category": "missing-repro", "reason": "one line: why it can't be verified", "evidence": ["what you read or ran, e.g. build-inclusion nextAction=UNKNOWN"] }]
