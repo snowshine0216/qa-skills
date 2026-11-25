@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { loadDotenv, requireConfig } from '../../../../lib/env.mjs';
 import { evaluateOracle } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayOracle.mjs';
 import { invalidReason } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
-import { installRecorder, readPage } from './replay-page.mjs';
+import { errorOkPoint, installRecorder, readPage } from './replay-page.mjs';
 import { runStep } from './replay-steps.mjs';
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -73,6 +73,24 @@ async function hold(page, holdMs, consoleErrors, roSamples) {
   };
 }
 
+// --then-ok (BCIN-10869: after the refusal's OK the editor panels vanish): press the error dialog's OK, then hold
+// for 15 s and read whether the panels stayed gone the whole time.
+async function okThenPanels(page) {
+  const p = await page.evaluate(errorOkPoint);
+  if (!p) return { pressed: false };
+  await page.mouse.move(p.x, p.y);
+  await sleep(400);
+  await page.mouse.click(p.x, p.y);
+  await sleep(3000);
+  const samples = [];
+  for (let t = 0; t < 15; t += 1) {
+    samples.push(await page.evaluate(readPage).catch(() => null));
+    await sleep(1000);
+  }
+  const read = samples.filter(Boolean);
+  return { pressed: true, panelsGone: read.length > 0 && read.every(s => s.panelsGone), url: page.url().split('?')[0] };
+}
+
 async function replaySteps(page, plan, allowUrl, paceMs) {
   const steps = [];
   const roSamples = [];
@@ -89,7 +107,7 @@ async function replaySteps(page, plan, allowUrl, paceMs) {
 
 // A fresh profile per session under profileRoot, so a left-over Chrome can be found (and stopped) by its
 // --user-data-dir without touching anyone else's browser.
-export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, profileRoot }) {
+export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, profileRoot, thenOk = false }) {
   mkdirSync(profileRoot, { recursive: true });
   const profile = mkdtempSync(join(profileRoot, 'session-'));
   const browser = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, viewport: { width: 1024, height: 768 } });
@@ -112,7 +130,9 @@ export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, pro
     await page.screenshot({ path: shot }).catch(() => null);
     if (!observation) return { at, valid: true, reproduced: false, note: `left the boundary: ${replayed.left}`, steps: replayed.steps };
     const verdict = evaluateOracle(plan.oracle, observation);
-    return { at, valid: true, ...verdict, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length } };
+    const afterOk = thenOk && verdict.reproduced ? await okThenPanels(page) : undefined;
+    if (afterOk) await page.screenshot({ path: shot.replace(/\.png$/, '-after-ok.png') }).catch(() => null);
+    return { at, valid: true, ...verdict, afterOk, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length } };
   } finally {
     await page.evaluate(l => fetch(`${l}/api/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => null), lib).catch(() => null);
     await browser.close();

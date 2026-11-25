@@ -129,7 +129,7 @@ More switches (T3.4, T3.6):
 ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS \
   node docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs <trace.json> <property> \
   --start <url or /app/... path> --out <dir> [--at i] [--onset i] [--window 8] [--runs 3] [--pace-ms 3000] \
-  [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]
+  [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--dry-run]
 # after every batch
 NODE_TLS_REJECT_UNAUTHORIZED=0 node --no-warnings docs/plans/2026-11-25-formal-integration/infra/close-lane-sessions.mjs
 pkill -f -- "--user-data-dir=<profile-root>"
@@ -153,6 +153,8 @@ pkill -f -- "--user-data-dir=<profile-root>"
   or an editor that did not load make a session invalid; up to 3 extra sessions replace invalid ones.
 - **Oracle needs the action:** "Year still in REPORT OBJECTS after x" counts only when the replay pressed the "x" of
   Year (the page records every "x" press); Undo enabled counts only after a replayed removal of a named object.
+- **`--then-ok`** (BCIN-10869): after a reproduced error dialog the session presses its OK and holds 15 s;
+  `afterOk.panelsGone` per session and `afterOkVerdict` (same 2-of-N rule) say whether the editor panels vanished.
 
 ## Offline checks
 

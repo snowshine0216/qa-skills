@@ -2,7 +2,9 @@
 // --json` file and one violated property (skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs), then replays it
 // in fresh Playwright sessions (Chrome, 1024x768, the lane account, ~3 s per step) and checks the oracle.
 // Usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n]
-//          [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]
+//          [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--dry-run]
+// --then-ok: after a reproduced error dialog, press its OK and hold 15 s: are the editor panels gone (BCIN-10869)?
+//   replay.json gets afterOk per session and afterOkVerdict (the same 2-of-N rule).
 // --profile-root (default <tmpdir>/formal-replay-profiles): one fresh Chrome profile per session; after a batch
 //   `pkill -f -- "--user-data-dir=<profile-root>"` stops a left-over Chrome without touching other browsers.
 // Env (not with --dry-run): ENV_FILE (the only source of credentials), USER_VAR / PASS_VAR (the NAMES of the
@@ -15,7 +17,7 @@ import { join } from 'node:path';
 import { parseTraceText, replayPlan } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 
-const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--dry-run]';
+const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--dry-run]';
 const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot' };
 const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs']);
 
@@ -24,6 +26,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
+    else if (a === '--then-ok') opts.thenOk = true;
     else if (FLAGS[a]) { const key = FLAGS[a]; const v = argv[++i]; opts[key] = NUMERIC.has(key) ? Number(v) : v; }
     else opts.positional.push(a);
   }
@@ -46,7 +49,7 @@ async function liveSessions(plan, opts) {
   const sessions = [];
   while (needAnotherSession(sessions, opts.runs)) {
     const n = sessions.length + 1;
-    const s = await runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, `session-${n}.png`), profileRoot: opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles') });
+    const s = await runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, `session-${n}.png`), profileRoot: opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles'), thenOk: opts.thenOk });
     sessions.push({ n, ...s });
     process.stdout.write(`[replay] session ${n}: ${s.valid ? (s.reproduced ? 'reproduced' : 'not reproduced') : `invalid (${s.invalidReason})`}: ${s.note}\n`);
   }
@@ -69,8 +72,10 @@ async function main() {
   const startedAt = new Date();
   const live = await liveSessions(plan, opts);
   const verdict = replayVerdict(live.sessions, opts.runs);
+  // --then-ok: the same 2-of-N rule for 'panels gone after the OK', over the sessions where OK was pressed.
+  const afterOkVerdict = opts.thenOk ? replayVerdict(live.sessions.map(s => ({ valid: s.valid && s.afterOk?.pressed === true, reproduced: s.afterOk?.panelsGone === true })), opts.runs) : undefined;
   const record = {
-    schema: 'formal-replay/v1', trace: tracePath, property, runs: opts.runs, paceMs: opts.paceMs, ...live, plan, verdict,
+    schema: 'formal-replay/v1', trace: tracePath, property, runs: opts.runs, paceMs: opts.paceMs, ...live, plan, verdict, afterOkVerdict,
     startedAt: startedAt.toISOString(), wallSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000),
   };
   writeFileSync(join(opts.out, 'replay.json'), `${JSON.stringify(record, null, 2)}\n`);

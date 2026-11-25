@@ -90,3 +90,13 @@ export function buttonPoint(name) {
   const r = b.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
+
+// Centre of the OK button of a shown error dialog (the D6 error selectors), or null.
+export function errorOkPoint() {
+  const dialogs = Array.from(document.querySelectorAll('[role=dialog], [role=alertdialog], .ant-modal, .mstrd-ErrorBox, .mstrd-ErrorDialog'))
+    .filter((n) => n.offsetParent !== null && /(error|failed|exception)/i.test(n.innerText || ''));
+  const ok = dialogs.flatMap((d) => Array.from(d.querySelectorAll('button, [role=button]'))).find((b) => /^ok$/i.test((b.innerText || '').trim()));
+  if (!ok) return null;
+  const r = ok.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+}
