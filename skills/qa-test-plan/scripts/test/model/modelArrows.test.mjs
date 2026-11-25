@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { baseActionNames, modelArrows } from '../../lib/model/modelArrows.mjs';
+import { arrowOf, baseActionNames, modelArrows } from '../../lib/model/modelArrows.mjs';
 
 // States: the base sees only "where"; the feature view adds the dialog.
 const vars = {
@@ -43,6 +43,21 @@ describe('modelArrows', () => {
       { from: '1', to: '2', action: 'YouOpen' },
     ]);
     expect(out.map(a => a.from)).toEqual(['Editor live', 'Editor live, dialog open', 'Editor paused']);
+  });
+});
+
+describe('arrowOf', () => {
+  const views = { varsOf: id => vars[id], featureState, baseState, featureStep, isBaseAction };
+
+  it('classifies one concrete step with the rule modelArrows uses', () => {
+    expect(arrowOf({ from: '1', to: '2', action: 'YouOpen' }, views))
+      .toEqual({ from: 'Editor live', step: 'you open the dialog', to: 'Editor live, dialog open' });
+  });
+
+  it('is null for a hidden step, a step within one state and a base step outside the feature', () => {
+    expect(arrowOf({ from: '1', to: '2', action: 'YouHide' }, views)).toBeNull();
+    expect(arrowOf({ from: '2', to: '2', action: 'YouOpen' }, views)).toBeNull();
+    expect(arrowOf({ from: '1', to: '3', action: 'YouPause' }, views)).toBeNull();
   });
 });
 

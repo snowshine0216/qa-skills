@@ -42,6 +42,18 @@ They serve every surface. Each finds the base from the feature module's `EXTENDS
 `QA_MODELS_REGISTRY` points the tools at another registry file (tests and backtests). `check-model-coverage.mjs`
 and `freeze-draft.mjs` resolve the base the same way.
 
+## Model walks
+
+`node skills/qa-test-plan/scripts/model-walks.mjs <feature-dir> [--all] [--max-steps n]` dumps the feature module's
+full state graph (as the coverage check does) and turns it into a few short test walks from the start states that
+together take every arrow `model/coverage.md` maps to a case (`--all`: every base × feature arrow). Each walk keeps
+taking the nearest remaining arrow until the next one would pass `--max-steps` (default 12; a walk's first leg may
+pass it, and walks.md says so). It writes `model/walks.md` (a case → walks table, then each walk as numbered steps
+with its set-up, the variables where its start state differs from the other start states) and `formal/walks.json`
+(`formal-walks/v1`, read by the scorecard), and prints a one-line JSON summary. Exit 0 when every target arrow is
+covered, 1 when some stay uncovered (listed in both files), 2 on a usage or layout error (it needs a feature folder,
+and `model/coverage.md` unless `--all`). Tests: `npx vitest run skills/qa-test-plan/scripts/test/model-walks.test.mjs`.
+
 ## Checking the registry
 
 `node skills/qa-test-plan/scripts/check-base-registry.mjs [<Feature.tla> ...]` exits 0 only when every entry's files
