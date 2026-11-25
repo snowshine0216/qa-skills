@@ -59,5 +59,7 @@ for (let i = 0; i < 180; i++) {
   await sleep(500);
 }
 const editor = url.startsWith(target) && await evalJs('!!document.querySelector(".object-card-item-unit")');
-console.log(JSON.stringify({ loggedIn: !url.includes('/auth/'), editor, url, seconds: Math.round((Date.now() - started) / 1000) }));
+// On a failed login, the page's visible text says why (input values are not part of innerText, so no secret).
+const authText = url.includes('/auth/') ? String(await evalJs('document.body ? document.body.innerText : ""')).replace(/\s+/g, ' ').slice(0, 300) : undefined;
+console.log(JSON.stringify({ loggedIn: !url.includes('/auth/'), editor, url, seconds: Math.round((Date.now() - started) / 1000), authText }));
 ws.close();
