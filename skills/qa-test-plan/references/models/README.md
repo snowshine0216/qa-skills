@@ -56,6 +56,27 @@ with its set-up, the variables where its start state differs from the other star
 covered, 1 when some stay uncovered (listed in both files), 2 on a usage or layout error (it needs a feature folder,
 and `model/coverage.md` unless `--all`). Tests: `npx vitest run skills/qa-test-plan/scripts/test/model-walks.test.mjs`.
 
+## AC map
+
+`node skills/qa-test-plan/scripts/check-ac-map.mjs <feature-dir>` checks `model/ac-map.md`, which maps every
+acceptance criterion in the sources to the model. The file holds a `| AC | Text (short) | Maps to | Note |` table,
+one row per AC id (`AC<n>` or `AC<n><letter>`: AC4b and AC4c are their own rows), and optionally a line
+`Source: <source>, AC1..AC10` that declares the range. "Maps to" is one or more of: an `INV_*` rule, a `REACH_*`
+target, a feature action (`YouClickXOnAChip`), any operator the module or its base defines, with plan cases (`TC-n`)
+only as a secondary reference; or `not modelled: <reason>` (the reason is required). Problems, one each:
+
+- an AC id the feature module, `briefing.md` or `test-plan.md` mentions (`AC1–3`, `AC8-9` and `AC1..AC10` expand)
+  that has no row, and a number of the declared range that has no row;
+- a name the module and its base do not define; an `INV_`/`REACH_` name that is defined but not an `INVARIANT` of
+  the feature cfg (a rule nobody checks); a TC id the plan does not have; a row that names only TC ids;
+- an empty `not modelled:` reason, an empty "Maps to", a bad AC id, a repeated AC.
+
+It prints `{ok, acs, notModelled, casesChecked, problems}` on one line. Exit 0 ok, 1 problems, 2 usage or layout
+(no feature module, a bare model folder, or no `model/ac-map.md`). `check-model-coverage.mjs` adds the same problems
+(and `acMapChecked: true`) when `model/ac-map.md` exists, and is unchanged when it does not. The logic is
+`scripts/lib/model/acMap.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/check-ac-map.test.mjs
+skills/qa-test-plan/scripts/test/model/acMap.test.mjs`.
+
 ## Checking the registry
 
 `node skills/qa-test-plan/scripts/check-base-registry.mjs [<Feature.tla> ...]` exits 0 only when every entry's files

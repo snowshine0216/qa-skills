@@ -120,6 +120,9 @@ variables outside the parts above.
     feature touches new reports, templates or Save As: it adds base paths the feature must answer for.
 
 13. List the base × feature arrows and cover each in `model/coverage.md` (below).
+14. Map every acceptance criterion to a rule, reach target or action, or `not modelled: <reason>`, in
+    `model/ac-map.md`, and run `check-ac-map.mjs <feature-dir>` ([models README](../README.md#ac-map)). An AC with
+    no row, or a rule it names that the cfg does not check, fails the check and `check-model-coverage.mjs`.
 
 ## Coverage check
 
@@ -133,6 +136,7 @@ differently from the base view. Hidden steps and steps that stay in one state ar
   the table misses, a row the model no longer has, an empty or unreadable "Covered by", and (when the feature folder
   has `test-plan.md`) a TC id the plan does not have; `casesChecked` says whether that last check ran. "Covered by"
   is `TC-n[, TC-m]` or `Not tested: <reason>`; From, Step and To must match the `--list` text exactly.
+- When `model/ac-map.md` exists, its problems (step 14) join the list and `acMapChecked` is true.
 - Exit 0 ok, 1 problems, 2 usage or folder layout, 3 a failure (TLC, a view).
 - A folder named `model` belongs to the feature folder above it. It holds one `.tla` that EXTENDS the base, its `.cfg` (same name) and one `view-*.ts`. The views need
   Node 22.18 or later. Cost: B3 (44,002 states) about 10 s; c1 (about 1.1 million states) about 1 minute and 4.5 GB
