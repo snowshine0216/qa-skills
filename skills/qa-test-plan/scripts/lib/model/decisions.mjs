@@ -2,7 +2,8 @@
 // Each combination of switch answers lists the rules TLC found broken, split three ways: a REACH_* target (meant to
 // break: the shortest path to a combination), a base rule (an INVARIANT of the surface's base cfg) or a feature
 // rule (every other broken invariant, as tlcRunRecord.mjs featureRulesOf reads it). A reach target that no longer
-// breaks is unreachable under those answers: a signal too. vsDefault compares a combination with the default one.
+// breaks is unreachable under those answers: a signal too. vsDefault compares a combination with the default one:
+// rules newly broken or no longer broken, reach targets newly unreachable, and shortest paths that changed length.
 export const DECISIONS_SCHEMA = 'formal-decisions/v1';
 
 const isReach = name => name.startsWith('REACH_');
@@ -22,12 +23,21 @@ export function classifyBreaks({ breaks, deadlock, invariants, baseRules }) {
 const brokenNames = c => [...c.featureRulesBroken, ...c.baseRulesBroken].map(b => b.name)
   .concat(c.deadlock ? ['deadlock'] : []);
 const minus = (left, right) => left.filter(name => !right.includes(name));
+const allBreaks = c => [...c.featureRulesBroken, ...c.baseRulesBroken, ...c.reach];
+
+// The breaks in both combinations whose shortest path has another length.
+function pathChanged(combination, base) {
+  const before = new Map(allBreaks(base).map(b => [b.name, b.steps]));
+  return allBreaks(combination).filter(b => before.has(b.name) && before.get(b.name) !== b.steps)
+    .map(b => ({ name: b.name, from: before.get(b.name), to: b.steps }));
+}
 
 function vsDefault(combination, base) {
   return {
     newlyBroken: minus(brokenNames(combination), brokenNames(base)),
     noLongerBroken: minus(brokenNames(base), brokenNames(combination)),
     newlyUnreachable: minus(combination.reachUnreachable, base.reachUnreachable),
+    pathChanged: pathChanged(combination, base),
   };
 }
 

@@ -13,6 +13,7 @@ const record = decisionsRecord({
   results: [
     result({ A: true, B: true }, [{ name: 'REACH_A', steps: 2 }, { name: 'INV_GONE', steps: 3 }]),
     result({ A: true, B: false }, [{ name: 'TypeOK', steps: 1 }], 4),
+    result({ A: false, B: true }, [{ name: 'REACH_A', steps: 3 }, { name: 'INV_GONE', steps: 3 }]),
   ],
 });
 const text = decisionsMarkdown(record);
@@ -21,7 +22,7 @@ const lines = text.split('\n');
 describe('decisionsMarkdown', () => {
   it('heads the file with the module and what was swept', () => {
     expect(lines[0]).toBe('# Assumption decisions: Feat');
-    expect(text).toContain('Swept Q5 (Q4 stays at its cfg value) in 2 combinations');
+    expect(text).toContain('Swept Q5 (Q4 stays at its cfg value) in 3 combinations');
   });
 
   it('lists the switches with their question, inference and alternative, escaping pipes', () => {
@@ -34,6 +35,10 @@ describe('decisionsMarkdown', () => {
     expect(text).toContain('| 1 (default) | Q4: Save commits it<br>Q5: offered paused | INV_GONE (3 steps) | none | none | none |');
     expect(text).toContain('| 2 | Q4: Save commits it<br>Q5: **not offered paused** | none | TypeOK (1 step), deadlock (4 steps) | REACH_A | '
       + 'newly broken: TypeOK, deadlock; no longer broken: INV_GONE; newly unreachable: REACH_A |');
+  });
+
+  it('names a path that changed length', () => {
+    expect(text).toContain('| INV_GONE (3 steps) | none | none | path: REACH_A 2 → 3 steps |');
   });
 
   it('ends with a newline', () => {

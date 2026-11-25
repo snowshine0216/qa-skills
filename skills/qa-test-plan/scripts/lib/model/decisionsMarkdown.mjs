@@ -15,9 +15,10 @@ function answerText(record, combination) {
 
 const withSteps = rules => rules.map(r => `${r.name} (${plural(r.steps)})`);
 
-function changeText({ newlyBroken, noLongerBroken, newlyUnreachable }) {
-  const parts = [['newly broken', newlyBroken], ['no longer broken', noLongerBroken], ['newly unreachable', newlyUnreachable]]
-    .filter(([, names]) => names.length > 0).map(([label, names]) => `${label}: ${names.join(', ')}`);
+function changeText({ newlyBroken, noLongerBroken, newlyUnreachable, pathChanged }) {
+  const paths = pathChanged.map(p => `${p.name} ${p.from} → ${plural(p.to)}`);
+  const parts = [['newly broken', newlyBroken], ['no longer broken', noLongerBroken], ['newly unreachable', newlyUnreachable],
+    ['path', paths]].filter(([, names]) => names.length > 0).map(([label, names]) => `${label}: ${names.join(', ')}`);
   return listOr(parts.length ? [parts.join('; ')] : []);
 }
 
