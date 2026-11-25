@@ -69,6 +69,7 @@ LOG="$(cat "$STUB_LOG")"
 for want in "-cp" "$TMP/tla2tools.jar" "tlc2.TLC" "-deadlock" "FeatTrace.cfg" "FeatTrace.tla"; do
   echo "$LOG" | grep -qxF -- "$want" && ok "passes $want" || nok "passes $want"
 done
+echo "$LOG" | grep -A1 -xF -- "-workers" | tail -1 | grep -qx 1 && ok "one worker (BFS gives the shortest witness)" || nok "one worker (BFS gives the shortest witness)"
 grep -q "TraceNotDone is violated" "$TMP/o4/tlc.out" && ok "TLC output in tlc.out" || nok "TLC output in tlc.out"
 
 echo ""

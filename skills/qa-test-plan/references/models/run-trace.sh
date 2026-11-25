@@ -13,7 +13,8 @@
 # tlc.out (scripts/lib/formal/tlcTrace.mjs). Without --out the run goes to the primary checkout's
 # output/qa-test-plan/models/<Feature>/<UTC stamp>-<LABEL>/ (out-dir.sh; LABEL defaults to "trace").
 # Prints the out folder on stdout. Exit 0 when TLC gave a verdict (TLC exit 0 or 12), 1 when it did not,
-# 2 on usage or layout. TLA2TOOLS and JAVA override the jar and java; otherwise mise provides the same pinned
+# 2 on usage or layout. TLC runs one worker (TLC_WORKERS overrides it): breadth-first with one worker gives the
+# shortest break path for a witness. TLA2TOOLS and JAVA override the jar and java; otherwise mise provides the same pinned
 # tools as dump-graph.sh.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -98,7 +99,7 @@ set +e
 (
   cd "$OUT/src"
   "$JAVA_BIN" -XX:+UseParallelGC "-Djava.io.tmpdir=$OUT/tmp" -cp "$JAR" tlc2.TLC \
-    -workers auto -deadlock -metadir "$OUT/meta" -config "$TOP_NAME.cfg" "$TOP_NAME.tla"
+    -workers "${TLC_WORKERS:-1}" -deadlock -metadir "$OUT/meta" -config "$TOP_NAME.cfg" "$TOP_NAME.tla"
 ) > "$OUT/tlc.out" 2>&1
 TLC_EXIT=$?
 set -e
