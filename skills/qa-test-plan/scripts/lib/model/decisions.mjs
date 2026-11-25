@@ -65,7 +65,23 @@ export function decisionsRecord({ at, module, cfg, switches, defaults, only, inv
   });
 }
 
-const changes = c => Object.values(c.vsDefault).some(list => list.length > 0);
+export const changes = c => Object.values(c.vsDefault).some(list => list.length > 0);
+
+// The combination whose answers equal the default except for question id (null when the sweep has none).
+export function flipOf(record, id) {
+  const base = record.combinations.find(c => c.isDefault);
+  if (!base) return null;
+  return record.combinations.find(c => Object.entries(c.answers)
+    .every(([q, value]) => (q === id ? value !== base.answers[q] : value === base.answers[q]))) ?? null;
+}
+
+// The swept switches whose answer alone (the others at the default) changes no rule result.
+export function flatSwitches(record) {
+  return record.switches.filter(s => s.swept).filter(s => {
+    const flip = flipOf(record, s.id);
+    return flip !== null && !changes(flip);
+  }).map(s => s.id);
+}
 
 export function decisionsSummary(record, { wallMs, files }) {
   return {

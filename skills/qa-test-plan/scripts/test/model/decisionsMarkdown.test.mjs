@@ -45,3 +45,18 @@ describe('decisionsMarkdown', () => {
     expect(text.endsWith('\n')).toBe(true);
   });
 });
+
+describe('decisionsMarkdown: switches no rule tells apart', () => {
+  it('names a swept switch whose answer alone changes no rule result', () => {
+    const flat = decisionsRecord({
+      at: 'x', module: 'Feat', cfg: 'Feat.cfg', switches: SWITCHES, defaults: { A: true, B: true }, only: null,
+      invariants: ['TypeOK'], baseRules: ['TypeOK'], sweepDir: null,
+      results: [
+        result({ A: true, B: true }, []), result({ A: false, B: true }, [{ name: 'TypeOK', steps: 1 }]),
+        result({ A: true, B: false }, []), result({ A: false, B: false }, [{ name: 'TypeOK', steps: 1 }]),
+      ],
+    });
+    expect(decisionsMarkdown(flat)).toContain('**No rule tells the answers apart:** Q5. Flipping it alone (the others at the inference) changes no rule result');
+    expect(text).not.toContain('No rule tells the answers apart');
+  });
+});

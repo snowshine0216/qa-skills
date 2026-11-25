@@ -133,3 +133,26 @@ describe('assumption-sweep.mjs with a stub TLC', () => {
     expect(existsSync(join(dir, 'formal/decisions.json'))).toBe(false);
   });
 });
+
+describe('assumption-sweep.mjs --briefing', () => {
+  it('prints the per-question rows from formal/decisions.json without running TLC, and edits no file', () => {
+    const dir = feature('briefing');
+    expect(run([dir, '--only', 'Q4']).status).toBe(0);
+    const before = readFileSync(join(dir, 'model/decisions.md'), 'utf8');
+    const result = run([dir, '--briefing']);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls).toEqual([]);
+    expect(result.stdout).toContain('### Q4: Is a removal a working-instance edit?');
+    expect(result.stdout).toContain('| FALSE: it does not mark dirty | INV_F (3 steps) | none | newly broken: INV_F |');
+    expect(result.stdout).toContain('### Q5: Offered while paused?\n\nNot swept (--only)');
+    expect(readFileSync(join(dir, 'model/decisions.md'), 'utf8')).toBe(before);
+  });
+
+  it('exits 2 without a sweep record, or with --briefing next to sweep flags', () => {
+    const dir = feature('briefing-none');
+    const none = run([dir, '--briefing']);
+    expect(none.status).toBe(2);
+    expect(none.stderr).toContain('decisions.json');
+    expect(run([dir, '--briefing', '--only', 'Q4']).status).toBe(2);
+  });
+});

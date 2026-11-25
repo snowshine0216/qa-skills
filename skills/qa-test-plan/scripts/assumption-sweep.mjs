@@ -4,6 +4,8 @@
 // (formal-decisions/v1), then prints a one-line JSON summary. The TLC runs land under the primary checkout's
 // output/qa-test-plan/models/<module>/<UTC stamp>-sweep/. Exit 0 when the sweep ran, 2 on a usage or layout error
 // (including more combinations than --max-runs), 3 when TLC crashed or gave no verdict.
+// --briefing runs no TLC: it reads formal/decisions.json and prints, per question, the rows to paste under that
+// question in briefing.md (it edits no file).
 // I/O only; the logic lives in lib/model/ (switches, sweepCfg, sweepLoop, decisions, decisionsMarkdown).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,19 +14,24 @@ import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs';
 import { cfgInvariants } from './lib/formal/baseRules.mjs';
 import { recordPath } from './lib/formal/scrub.mjs';
 import { decisionsRecord, decisionsSummary } from './lib/model/decisions.mjs';
+import { decisionsBriefing } from './lib/model/decisionsBriefing.mjs';
 import { decisionsMarkdown } from './lib/model/decisionsMarkdown.mjs';
 import { LayoutError, locate } from './lib/model/graphIo.mjs';
 import { combinations, switchDefaults } from './lib/model/sweepCfg.mjs';
 import { TlcError, runCombination } from './lib/model/sweepRun.mjs';
 import { parseSwitches } from './lib/model/switches.mjs';
 
-const USAGE = 'Usage: node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]';
+const USAGE = 'Usage: node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16] | <feature-dir> --briefing';
 const DEFAULT_MAX_RUNS = 16;
 class UsageError extends Error {}
 
-// { dir, only, maxRuns }; throws UsageError.
+// { dir, only, maxRuns } or { dir, briefing: true }; throws UsageError.
 function parseArgs([dir, ...flags]) {
   if (!dir || dir.startsWith('--')) throw new UsageError(USAGE);
+  if (flags.includes('--briefing')) {
+    if (flags.length > 1) throw new UsageError(USAGE);
+    return { dir: resolve(dir), briefing: true };
+  }
   const options = { dir: resolve(dir), only: null, maxRuns: DEFAULT_MAX_RUNS };
   return flags.reduce((acc, flag, k) => {
     if (k % 2 === 1) return acc;
@@ -88,7 +95,18 @@ function writeDecisions(featureDir, record) {
   return files;
 }
 
+async function printBriefing(options) {
+  const model = await locate(options.dir);
+  if (!model.featureDir) throw new LayoutError(`${options.dir}: --briefing needs a feature folder (<feature-dir>/model/)`);
+  const path = join(model.featureDir, 'formal/decisions.json');
+  const text = (() => { try { return readFileSync(path, 'utf8'); } catch { return null; } })();
+  if (text === null) throw new LayoutError(`${path} is missing; run the sweep first`);
+  process.stdout.write(decisionsBriefing(JSON.parse(text)));
+  return 0;
+}
+
 async function run(options, startedAt) {
+  if (options.briefing) return printBriefing(options);
   const p = await plan(options);
   const module = p.model.spec.replace(/\.tla$/, '');
   const root = resolveMainRepoRoot({ cwd: fileURLToPath(new URL('.', import.meta.url)) });
