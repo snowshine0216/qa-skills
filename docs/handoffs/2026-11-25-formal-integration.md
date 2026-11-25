@@ -61,8 +61,26 @@ run; the D6/R6 lead); one noUnhandledPromiseRejections in r6.
 Traps: navigate to an editor URL only ~8 s after login (else "Session Timed Out"); run.sh's profile root must exist
 (a missing one left an orphan Chrome on port 9343); `close-lane-sessions.mjs` after every run.
 
-Next: T3.3 (properties' able-to-fail in report mode), T3.4 (check one live F8 run with `check-trace.mjs`), the replay
-tool (Playwright replay of an action window), then T3.6 (10–30 min report-mode runs per fixture, 2-of-3 gate).
+**T3.6 backtest result (09:37–11:45Z, [backtest-results.md](../plans/2026-11-25-formal-integration/backtest-results.md)):
+the ADR 0057 gate passed.** BCIN-10869 replay-confirmed 3/3 ("analytical engine failed" after "x" on a metric a derived
+metric uses; after OK the editor panels are gone 3/3, screenshots in `output/formal-backtest/replay/C3-*`), BCIN-10870
+2/3 (Undo enabled after "x" on a derived metric, F5; attribute control holds 3/3). No new defect confirmed; the other
+classes stay leads. Not tested: 10868/10888/10935-delay (no network seams yet), the Close path (outside the boundary
+after a direct `/edit` start). T3.4: the F8 trace check rejects at the first removal while paused (a Q5 model gap or a
+lead; replays did not reproduce). Replay tool: `pbt/replay-window.mjs` (positive control 3/3, negative 0/3). Live time
+~2 h 25 min; every run logged out, inventory unchanged, password scan 0 hits (re-checked by the coordinator: 424 files).
+
+Review (read-only reviewer over the phase 2 diff): no blocker; #1 hover clicks bypassing the Save block fixed in the
+spec before any report run; #2/#3 check-ac-map parser fixes and #4–#7 infra fixes (system CA instead of disabling TLS,
+all cluster nodes, delete docs, failed-create hint) by the coordinator, test-first where code.
+
+Final checks: vitest 464 files, all pass after the replay CLI budget fix (4,636 + the fixed test); bash run_trace 29,
+dump_graph 34, run_feature 51, run_tlc 21, formal_integration_pbt_run 25; `pbt/check.sh` ok.
+
+**Owner decisions needed:** (1) revisit ADR 0057 (the gate passed on two known Will Not Fix defects, none new); (2)
+whether the spec may press the error dialog's OK when it stays inside the boundary (makes INV_PANELS_STAY live); (3)
+whether to build the network seams for 10868/10888/10935 (T3.3) before T3.7; (4) the T1.1 decision rows for the briefing
+(`assumption-sweep.mjs <dir> --briefing`). PR only when asked.
 
 ## Active work
 

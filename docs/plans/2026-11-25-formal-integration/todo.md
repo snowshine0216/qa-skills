@@ -23,6 +23,9 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 - [x] T1.1 assumption switches (sweep + discriminating rules + `--briefing`; pilot: each of Q4–Q7 changes a rule result)
 - [x] T1.2 AC → rule lint (pilot: 12 ACs, 6 "not modelled"; AC4c/AC7 mode rule is a model gap)
 - [x] T3.1 fixture catalog (design + validator); built 2026-11-25 with deviations in `fixtures/built.json`
-- [ ] T3.2 reachable feature controls: offline done; first live grid able-to-fail (08:25Z) did NOT break (busy detector true most of the run, tracker resets); fix in progress
+- [x] T3.2 reachable feature controls: grid able-to-fail breaks INV_GONE_STAYS_GONE at 10 s (run r6); hover-click Save bypass fixed before report runs
 - [x] T3.5 infrastructure: lane `formal-backtest-1`, `APP_FORMAL_BACKTEST_ReportMode`, F1–F6 + F8 in its My Reports, inventory records (`infra/README.md`)
-- [ ] T3.3 / T3.4 / T3.6 known-bug backtest
+- [x] T3.4 trace check of a live F8 run (reject at the first paused removal: model gap or lead, see backtest-results.md)
+- [x] T3.6 known-bug backtest: **gate passed** (BCIN-10869 CONFIRMED 3/3, BCIN-10870 2/3) → revisit ADR 0057 (owner decision)
+- [ ] T3.3 remaining: network-failure/delay seams (10868, 10888, 10935), INV_ASK, CLICK_DROPPED, error-dialog OK inside the boundary (INV_PANELS_STAY)
+- [ ] Review fixes: #1 (spec) done by the backtest slice; #2–#7 done by the coordinator
