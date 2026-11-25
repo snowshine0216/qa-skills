@@ -97,7 +97,8 @@ export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, pro
   const page = browser.pages()[0] ?? await browser.newPage();
   try {
     await page.addInitScript(installRecorder);
-    const opened = await openEditor(page, start);
+    // A navigation timeout during login or open is an infrastructure failure too: the editor did not load.
+    const opened = await openEditor(page, start).catch(e => ({ onAuth: false, editor: false, text: `open failed: ${String(e.message || e).split('\n')[0]}` }));
     const invalid = invalidReason(opened);
     if (invalid) {
       await page.screenshot({ path: shot }).catch(() => null);
