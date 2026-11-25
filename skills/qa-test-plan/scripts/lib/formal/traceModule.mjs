@@ -2,7 +2,7 @@
 // It EXTENDS <Feature>Obs, which defines ObsOf (the observation of a model state) and Matches(o).
 // TLC runs it with INIT TraceInit, NEXT TraceNext, INVARIANT TraceNotDone and no deadlock check: a violation of
 // TraceNotDone means a model behavior matches every observation (accepted); no violation means none does.
-import { renderRecord } from './tlaValue.mjs';
+import { renderRecord } from './tlaRender.mjs';
 
 const MODULE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
 

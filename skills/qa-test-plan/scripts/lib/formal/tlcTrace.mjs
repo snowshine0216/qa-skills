@@ -3,7 +3,7 @@
 // (accepted); a finished run with no violation means none did (rejected); anything else is an error.
 // The search depth of a rejected run is the longest prefix TLC matched (i counts states from 1, one per level).
 // errorTraceObservations: the action and the "obs" variable of each state of a witness counterexample.
-import { parseTlaValue } from './tlaValue.mjs';
+import { parseTlaValue } from '../model/tlaValue.mjs';
 
 const COMPLETED = /^Model checking completed\. No error has been found\.$/m;
 const DEPTH = /^The depth of the complete state graph search is ([\d,]+)\.$/m;
