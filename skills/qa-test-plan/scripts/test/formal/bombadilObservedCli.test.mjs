@@ -39,9 +39,9 @@ describe('bombadil-observed.mjs', () => {
     const output = join(tmp, 'o.jsonl');
     const result = run([join(tmp, 'b.jsonl'), join(tmp, 'observe.json'), output]);
     expect(result.status).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ states: 2, lines: 3, withScreen: 3, withGrid: 1, withRo: 0, output });
+    expect(JSON.parse(result.stdout)).toEqual({ states: 2, lines: 3, withScreen: 3, withGrid: 0, withRo: 0, output });
     const { lines, problems } = parseObserved(readFileSync(output, 'utf8'));
     expect(problems).toEqual([]);
-    expect(lines.map(line => line.obs)).toEqual([{ screen: 'closed' }, { screen: 'author', grid: ['A'] }, { screen: 'author' }]);
+    expect(lines.map(line => line.obs)).toEqual([{ screen: 'closed' }, { screen: 'author' }, { screen: 'author' }]);
   });
 });

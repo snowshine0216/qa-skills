@@ -10,24 +10,21 @@ const xs = names => ({ name: 'featureTargets', value: names.map(name => ({ kind:
 const config = { units: { Quarter: 'A', 'Metric Names': 'M', 'Unit Cost': 'M' }, startClosed: false };
 
 describe('bombadilObserved, from the snapshots the R6 run recorded', () => {
-  it('reads author from an /edit URL and the grid from the chip "x" names, mapped to model units', () => {
-    const [line] = bombadilObserved([state({ snapshots: [xs(['Category', 'Quarter', 'Metric Names', 'Unit Cost'])] })], config);
-    expect(line).toEqual({ i: 0, t: 1795576583542, action: 'Wait', obs: { screen: 'author', grid: ['A', 'M'] } });
+  it('reads author from an /edit URL', () => {
+    const [line] = bombadilObserved([state()], config);
+    expect(line).toEqual({ i: 0, t: 1795576583542, action: 'Wait', obs: { screen: 'author' } });
   });
 
-  it('leaves the grid out when no chip "x" is visible: hidden chips and an empty grid look the same', () => {
-    const [line] = bombadilObserved([state({ snapshots: [xs([])] })], config);
+  it('leaves the grid out even when chip "x" names are visible: the snapshot lists only chips in the viewport', () => {
+    const [line] = bombadilObserved([state({ snapshots: [xs(['Category', 'Quarter', 'Metric Names', 'Unit Cost'])] })], config);
     expect(line.obs).toEqual({ screen: 'author' });
+    const [empty] = bombadilObserved([state({ snapshots: [xs([])] })], config);
+    expect(empty.obs).toEqual({ screen: 'author' });
   });
 
   it('leaves the screen out on a URL it cannot place', () => {
     const [line] = bombadilObserved([state({ url: 'https://host/MicroStrategyLibrary/auth/login' })], config);
     expect(line.obs).toEqual({});
-  });
-
-  it('ignores chip names the unit map does not list', () => {
-    const [line] = bombadilObserved([state({ snapshots: [xs(['Category', 'Unit Cost'])] })], config);
-    expect(line.obs.grid).toEqual(['M']);
   });
 });
 

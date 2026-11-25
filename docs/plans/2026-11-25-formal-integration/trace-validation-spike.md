@@ -50,7 +50,8 @@ tuple `allVars`. An empty observation is written `[f \in {} |-> TRUE]` (its DOMA
   The counterexample then shows `obs = [...]` and the action name per state.
 - **One TLC worker for witnesses.** With `-workers auto` the INV_GONE_STAYS_GONE break path came out 5 steps
   long. With one worker it is the shortest, 3 steps, the same as the check run's `report.md`. Trace checks use
-  every worker: the verdict does not depend on it, and the 300-state run took 13.8 s instead of 80 s.
+  every worker: the verdict does not depend on it, and the 300-state run took 13.8 s instead of 80 s (first
+  conversion, with the partial grid; see below).
 - **The depth is the prefix.** `i` grows by one per BFS level, so a rejected run's search depth is the longest
   accepted prefix. In every reject below the depth equals the bisection result. Bisection is kept (the spec asked
   for it) and the depth is printed beside it as `tlcDepth`. One run would be enough.
@@ -92,34 +93,35 @@ A short TLC run costs about 0.75 s, mostly JVM start. A reject costs one run per
 ## The R6 Bombadil run, offline
 
 Input: states 0 to 299 of `pbt/20261125T031531Z-run/run.bin` (`bombadil trace --state 0..300 --json`, 0.05 s).
-Only snapshot names, URL paths, actions and chip names were read.
+Only snapshot names, URL paths and actions are used (the first conversion also read chip names).
 
 What the run recorded per state: the URL (every state is the `/edit` URL) and `featureTargets`, the feature
 controls whose centre is in the viewport. There is no `modelObs` snapshot and no Report Objects list.
 
 Conversion (`model/observe.json`: Quarter is A; Metric Names and the four metrics are M; `startClosed`):
-301 lines (a closed start first), screen on all 301, grid on 94, Report Objects on 0. The grid changes three
-times: {A, M} at state 65, {M} at state 66 (Quarter's "x"), then no grid after the reload at state 96 until
-{A, M} at state 237.
+301 lines (a closed start first), screen on all 301, grid on none, Report Objects on 0. The `featureTargets`
+chip names are not used: the snapshot lists only chips whose "x" is in the viewport, so its names are a partial
+grid, and a partial list sent as the exact grid can make the model reject a run it can show. (The first conversion
+did send it: grid on 94 of 301 lines, accepted in 13.8 s with about 2.9 million distinct states.)
 
-Check: **accepted**, 301 of 301, 13.8 s with every worker (80 s with one), about 2.9 million distinct states.
+Check: **accepted**, 301 of 301, 25 s with every worker (14), about 6.6 million distinct states. Without the grid
+TLC has fewer constraints per step, so it keeps more states.
 
-A copy with line 150 changed to `screen: "consume"` is **rejected** at prefix 150 (9 runs, 87 s). An editor
+A copy with line 150 changed to `screen: "consume"` is **rejected** at prefix 150 (9 runs, 109 s). An editor
 opened by URL cannot reach consumption without closing first.
 
-What this says: the screen and grid sequence is one the model allows. Quarter's removal and the reload fit
-"Remove from Report, then a session timeout" or "remove from the grid, then Undo", among others.
+What this says: the screen sequence (the editor stays open for 300 states after opening it by URL) is one the
+model allows. It says nothing about the chip removals in the run.
 
 What it cannot say:
 - Nothing about INV_GONE_STAYS_GONE. That rule is about Report Objects, and the run never recorded them.
   The table above shows the cost: the "A back" mutation is rejected with Report Objects and accepted without.
 - Nothing about the mode. The model starts in either setting (`XExtInit`), so TLC may explain the run in grid mode
   while the app ran in report mode.
-- Nothing about states 0 to 64 and 96 to 236 beyond "the editor is open": no chip "x" was in view.
-- An empty `featureTargets` list does not mean an empty grid, so it is left out. A chip scrolled out of view
-  looks removed. With only Quarter mapped to A, that would show as a false A removal.
-- Two of the run's three chip removals in this range (Unit Price at state 67, Region at state 69) do not change
-  the abstract grid, so they are stutter steps to the model.
+- Nothing about any state beyond "the editor is open": the run recorded no grid the check can trust.
+  `featureTargets` lists only the chips in view, so a chip scrolled out of view looks removed. With only Quarter
+  mapped to A, that would show as a false A removal. A `modelObs` snapshot (the DOM observer) is needed for grid
+  and Report Objects.
 
 ## Limits
 

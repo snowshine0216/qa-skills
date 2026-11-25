@@ -1,9 +1,9 @@
 // `bombadil trace <run.bin> --json` states to formal-observed/v1 lines, for the report editor. Pure.
 // A state with a "modelObs" snapshot (observe-dom.js run in a Bombadil extract) uses it: screen, retrieval and undo
 // as they are when they fit the contract, grid and ro (real object names) mapped to model units. Otherwise it falls
-// back to what the R6 run recorded: screen "author" from an /edit URL, and the grid from the featureTargets
-// snapshot's chip "x" names. That snapshot lists only chips whose "x" is in the viewport, so an empty list says
-// nothing (hidden chips and an empty grid look the same) and the grid is left out.
+// back to what the R6 run recorded: screen "author" from an /edit URL, and no grid. The featureTargets snapshot
+// lists only the chips whose "x" is in the viewport, so its names are a partial grid; sent as the exact grid they
+// made the model reject runs it can show.
 // config (model/observe.json): { units: { "<real object name>": "<model unit>" }, startClosed }. Names the map
 // does not list are ignored: the model has one attribute "A" and one metric "M", so only the objects that stand
 // for them count. startClosed: the run began by opening the editor URL from outside, so the model start
@@ -37,17 +37,15 @@ function fromModelObs(value, units) {
 
 const pathOf = url => { try { return new URL(url).pathname; } catch { return ''; } };
 
-function fromR6(state, units) {
-  const chips = (snapshot(state, 'featureTargets') ?? []).filter(target => target?.kind === 'x').map(target => String(target.name));
-  return {
-    ...(pathOf(state.metadata?.state?.url).endsWith('/edit') ? { screen: 'author' } : {}),
-    ...(chips.length > 0 ? { grid: toUnits(chips, units) } : {}),
-  };
+// No grid: the featureTargets chip list is partial (viewport only), and a partial list sent as the exact grid
+// would make the model reject a run it can show.
+function fromR6(state) {
+  return pathOf(state.metadata?.state?.url).endsWith('/edit') ? { screen: 'author' } : {};
 }
 
 function observedOf(state, units) {
   const modelObs = snapshot(state, 'modelObs');
-  const obs = isObject(modelObs) ? fromModelObs(modelObs, units) : fromR6(state, units);
+  const obs = isObject(modelObs) ? fromModelObs(modelObs, units) : fromR6(state);
   const timestamp = state.metadata?.timestamp;
   return { t: Number.isFinite(timestamp) ? Math.round(timestamp / 1000) : null, action: actionLabel(state.metadata?.action), obs };
 }
