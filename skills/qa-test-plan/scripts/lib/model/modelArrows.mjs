@@ -6,7 +6,7 @@ const byFields = (a, b) => a.from.localeCompare(b.from) || a.step.localeCompare(
 // An arrow is a step the feature view shows between two different states, taken by a feature action or
 // touching a state the feature view labels differently from the base view. Hidden steps (null label) and
 // steps that stay in one state are left out, as statechart's chart leaves them out.
-function arrowOf(edge, { varsOf, featureState, baseState, featureStep, isBaseAction }) {
+export function arrowOf(edge, { varsOf, featureState, baseState, featureStep, isBaseAction }) {
   const fromVars = varsOf(edge.from);
   const toVars = varsOf(edge.to);
   const step = featureStep(edge.action, fromVars, toVars);
