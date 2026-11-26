@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { approveCommand } from '../../lib/cli/approve.mjs'
-import { reRenderInPlace } from '../../lib/cli/approveWrite.mjs'
+import { reRenderInPlace } from '../../lib/runstate/inPlaceRender.mjs'
 import { fileCommand } from '../../lib/cli/file.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
@@ -46,8 +46,9 @@ const createCall = () => fakeCalls(fake).find((c) => c.argv[0] === 'curl' && c.a
 const commentCall = () => fakeCalls(fake).find((c) => c.argv.slice(0, 2).join(' ') === 'issue comment')
 
 // The report page shows the test login by design (SPEC-report-render "Login row", the {{login}} token): report.html is
-// checked by itself (reportPasswords), and versions/ holds byte copies of the earlier report.html `file` replaced.
-const isPage = (path) => path === join(dir, 'report.html') || path.startsWith(join(dir, 'versions'))
+// checked by itself (reportPasswords), versions/ holds byte copies of the earlier report.html `file` replaced, and the
+// publish folder byte copies of report.html (the publish copy `file` refreshes, #1266, and its .prior.html).
+const isPage = (path) => path === join(dir, 'report.html') || path.startsWith(join(dir, 'versions')) || path.startsWith(join(root, 'publish'))
 // Every file under the temp data root but the fake Jira's own call log (the Jira side of the boundary) and the page.
 const filesUnder = (at) => readdirSync(at, { withFileTypes: true }).flatMap((e) => {
   const path = join(at, e.name)

@@ -14,10 +14,11 @@
 //     without rebuilding handoff/ (hand/, its manifest and sha256 untouched; run.json unchanged).
 //     After recording, the report is re-rendered in place (state kept; the earlier page in versions/; a
 //     re-rendered run keeps its hand results), so its Action column shows the approval at once; a failed
-//     re-render is exit 1 RENDER_FAILED (approval kept).
+//     re-render is exit 1 RENDER_FAILED (approval kept). Then the publish copy is refreshed from the new page
+//     (`publish` { path, sha256, action }; a failed copy is exit 2 PUBLISH_FAILED, the approval kept).
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
-// Exit 0 ok · 1 usage / validation / state · 2 environment (lock held).
+// Exit 0 ok · 1 usage / validation / state · 2 environment (lock held, PUBLISH_FAILED).
 import { readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
@@ -119,7 +120,7 @@ export const approveCommand = async (argv, deps = {}) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved, dataRoot: opened.dataRoot, env: d.env,
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, afterStateSaved: d.afterStateSaved, dataRoot: opened.dataRoot, env: d.env, home: d.home,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun,
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, approveLocked(d, ctx, parsed.args))

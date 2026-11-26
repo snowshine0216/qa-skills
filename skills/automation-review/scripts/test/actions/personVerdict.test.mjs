@@ -57,6 +57,36 @@ describe('withPersonVerdict', () => {
   })
 })
 
+// #1265: a later run's hand check settles an earlier run's open call (origin earlier, or an inherited sibling); the
+// earlier run's page, re-rendered by that hand-resume, shows it. Its own run's hand-check outcomes are not read here
+// (this run's hand results come from run.json).
+describe('withPersonVerdict: a later run hand check of this call (#1265)', () => {
+  const LATER = 'synth:2026-11-24'
+  const handCheck = (caseId, verdict, when, runId, over = {}) => person(caseId, verdict, when, { source: { kind: 'hand-check', ref: `${runId} hand/x.json` }, ...over })
+
+  it('shows as handCheck { by: hand, run } when as new or newer than the current hand result', () => {
+    const kase = failed()
+    expect(withPersonVerdict(kase, [handCheck(kase.caseId, 'PASS', '2026-11-24', LATER)]).handCheck).toEqual({ verdict: 'PASS', when: '2026-11-24', by: 'hand', run: LATER })
+    const inherited = handCheck(kase.caseId, 'FAIL SCRIPT', '2026-11-24', LATER, { value: { verdict: 'FAIL SCRIPT', when: '2026-11-24', inherited: true, representative: 'x' } })
+    expect(withPersonVerdict(kase, [inherited]).handCheck).toEqual({ verdict: 'FAIL SCRIPT', when: '2026-11-24', by: 'hand', run: LATER })
+  })
+
+  it('ignores the hand-check outcomes of the call\'s own run and of other calls', () => {
+    const kase = failed()
+    const ownRun = kase.caseId.split(':').slice(0, 2).join(':')
+    expect(withPersonVerdict(kase, [handCheck(kase.caseId, 'PASS', '2026-11-24', ownRun)])).toBe(kase)
+    expect(withPersonVerdict(kase, [handCheck('other:call', 'PASS', '2026-11-24', LATER)])).toBe(kase)
+  })
+
+  it('the newer of a person verdict and a later hand check wins', () => {
+    const kase = failed()
+    const p = person(kase.caseId, 'PASS', '2026-11-23')
+    const h = handCheck(kase.caseId, 'FAIL PRODUCT', '2026-11-24', LATER)
+    expect(withPersonVerdict(kase, [p, h]).handCheck.by).toBe('hand')
+    expect(withPersonVerdict(kase, [h, person(kase.caseId, 'PASS', '2026-11-25')]).handCheck.by).toBe('person')
+  })
+})
+
 describe('withIndicators with a person verdict', () => {
   it('PASS reported by the owner after the agent FAIL PRODUCT: no ticket needed, and the case shows the PASS', () => {
     const kase = failed()

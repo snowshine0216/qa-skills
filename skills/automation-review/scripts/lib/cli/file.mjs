@@ -11,10 +11,13 @@
 //   result naming what to check, no Jira call (security L10). Then the jira-linked outcome (settles the
 //   case, value.jira = the key, approval = the approvedAt acted on), handoff/jira/<slug>.result.json
 //   { status: filed | linked | failed, reason?, at } (a failure: the result file only, no outcome), and the
-//   report re-rendered in place (state kept; run.json never written). The attempt of an approved case is
-//   stamped automation-review-file in the run folder (start before, end after, also on failure;
+//   report re-rendered in place (state kept; run.json never written), then its publish copy refreshed
+//   (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }; a failed copy is exit 2 PUBLISH_FAILED, the
+//   filing kept; when the attempt already failed, its error stands and the copy's is `publishError`). The attempt
+//   of an approved case is stamped automation-review-file in the run folder (start before, end after, also on failure;
 //   SPEC-verify-areview-cost D5); a stamp failure is a `warnings` entry on the line, never a changed exit code.
-// Exit 0 filed / linked · 1 refused, FILE_FAILED (validation), UNSETTLED_ATTEMPT or RENDER_FAILED · 2 JIRA_FAILED or LOCK_HELD.
+// Exit 0 filed / linked · 1 refused, FILE_FAILED (validation), UNSETTLED_ATTEMPT or RENDER_FAILED · 2 JIRA_FAILED,
+// PUBLISH_FAILED or LOCK_HELD.
 import { dirname, join } from 'node:path'
 import { parseRunId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { resultPath } from '../actions/inputsIo.mjs'
@@ -32,15 +35,16 @@ import { FILE_SKILL } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
 import { stampAround, withWarnings } from '../runstate/stamps.mjs'
 import { indicatedCase, sessionCaseError } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
-import { reRenderInPlace } from './approveWrite.mjs'
 import { FILE_USAGE, parseFileArgs } from './fileArgs.mjs'
 import { runDefaults } from './runDeps.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
+const renderFailed = (error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } })
 const refused = (error, message, extra = {}) => ({ exitCode: 1, error, message, ...extra })
 
 const notApproved = (kase) => {
@@ -87,8 +91,8 @@ const recordStatus = async (ctx, run, args, extra = { exitCode: 0 }) => {
   const rel = resultPath('jira', args.case)
   await writeJsonAtomic(join(ctx.runDir, rel), { status: 'failed', reason: args.reason.trim(), at: isoNow(ctx.clock) })
   const body = { ...extra, caseId: args.case, status: 'failed', reason: args.reason.trim(), resultPath: rel, state: run.state }
-  const rendered = await reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
-  return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
+  const rendered = await reRenderPublished(ctx, run, false).catch(renderFailed)
+  return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : withPublish(body, rendered)
 }
 
 // The approved case's attempt: pending marker check, Jira, outcome, result file, re-render.
@@ -110,8 +114,8 @@ const attemptCase = async (ctx, run, gated, args) => {
   const reason = reasonOf(attempt, recorded)
   if (recorded.notRecorded) await writeJsonAtomic(join(ctx.runDir, rel), resultOf(attempt, reason, at))
   const body = { caseId: args.case, ...attemptBody(attempt, recorded), resultPath: rel, state: run.state }
-  const rendered = await reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
-  return rendered.error ? { ...body, ...rendered.error, exitCode: 1, status: body.status } : { ...body, render: rendered.render }
+  const rendered = await reRenderPublished(ctx, run, false).catch(renderFailed)
+  return rendered.error ? { ...body, ...rendered.error, exitCode: 1, status: body.status } : withPublish(body, rendered)
 }
 
 /** Under the profile lock: gate, then the attempt between automation-review-file stamps (a refusal is not stamped). */
@@ -139,7 +143,7 @@ export const fileCommand = async (argv, deps = {}) => {
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   if (!jiraConfigured(loaded.profile)) return { ...at, ...refused('JIRA_NOT_CONFIGURED', `profile ${run.profile}: handoff.jira needs project and issueType before anything is filed`) }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: opened.dataRoot,
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, home: d.home, dataRoot: opened.dataRoot,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, stampIo: d.stampIo, jira: (d.makeJiraIo ?? ((env) => createJiraIo({ env })))(d.env),
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, fileLocked(ctx, parsed.args))

@@ -74,6 +74,19 @@ from there (the agent never reads it; Checkpoint D fixes), and `hand-resume` del
 inherited). One `hand-verdict` outcome per checked TC (siblings carry `inherited: true`). Then the
 re-render (SPEC-report-render).
 
+**Clarified 2026-11-26 (#1265):** after the current run is re-rendered and published, `hand-resume`
+re-renders each distinct earlier run whose calls got a verdict (the runs of `origin: earlier` groups
+and of siblings of another run), in place with its publish copy, as `outcome add` does
+(`runstate/reRenderRun.mjs`; only `handed-off`, `awaiting-hand` and `re-rendered` runs, state,
+`run.json` and `hand/` kept, the previous page in `versions/`). The page reads the later run's
+`hand-verdict` outcome (source `hand-check`, ref naming the later run) like a person's verdict
+(`actions/personVerdict.mjs`: conclusive and as new or newer, or inconclusive and strictly newer)
+and shows `<when> <verdict> (hand check of <runId>)`; the action gate reads it too. The JSON line
+carries `rerenderedRuns: [{ runId, render, publish }]` (`{ runId, note }` for a skipped run,
+`{ runId, error, errors }` for a failed one). A render or publish failure of an earlier run is a
+warning and never changes the current run's exit code. The profile lock `hand-resume` holds covers
+them (same profile).
+
 ## Clarified in T17/T18 (2026-11-19)
 
 - **Commands and states:** `run.sh hand --run <dir>` takes a `handed-off` run (anything else is exit 1;
@@ -97,6 +110,24 @@ re-render (SPEC-report-render).
   (outside the cap). An unresolved open URL no longer blocks (owner decision B below).
   An earlier open call on a TC this run checks is a **sibling** of this run's check (one browser check
   per TC; it inherits the verdict). Earlier calls of other TCs group by that run's cluster, oldest first.
+  *Clarified 2026-11-26 (#1264):* one browser check per TC across earlier runs too. Before the cluster grouping, the
+  earlier calls of each TC this run does not check collapse to the TC's newest call (latest reviewDate, then the later
+  run of that day, `-2` after the first, then caseId). That call goes into its run's cluster group; the TC's older calls
+  are siblings of the check that covers it, so `hand-resume` writes one inherited `hand-verdict` per older call
+  (`settles` = that call, `inherited: true`). Earlier checks are ordered by their group's oldest call (siblings
+  included), oldest first.
+  *Clarified 2026-11-26 (#1263, owner decision A):* an earlier open POSSIBLE PROD call with **any** clearance Outcome
+  (`event: clearance`, `value.call` = the call; clearances are written only for passes after the call) is **cleared**:
+  `hand` does not dispatch it, does not read or re-resolve it (F1e), and it is not a sibling of any check. It stays
+  open for clearance and the scorecard (`openCallsFrom` is unchanged); only hand selection skips it
+  (`select.mjs splitCleared`). Each cleared call is listed in run.json `hand.selection.cleared` as `{ caseId, tcId,
+  passRun, attribution, reason }` with reason `cleared by CI pass (<passRun>, <attribution>)` (a null attribution
+  reads `unknown`), in the `hand` JSON line (`cleared`, and `selection.cleared` counts them) and after the table in
+  HAND-REPORT.md (`**Not checked (a CI pass cleared the call):**`, one `- <tcId> (<caseId>): <reason>` line each; the
+  table is unchanged). Opt-in `hand --include-cleared`: a cleared call whose attribution is `product-changed-only`,
+  `neither` or unknown is selected as before (after this run's checks, oldest first). A call whose clearance says the
+  spec changed (`both`, or `test-changed-only`, which already settles a POSSIBLE PROD call) is **never** hand-checked,
+  flag or not: the failing run's spec is no longer the contract.
 - **Approvals:** an `Approval` with `for: hand-action` on the representative's caseId approves all its
   steps needing permission (an Approval names no step). It must exist when `hand` runs (`approve` takes a
   `handed-off` run). Since owner decision C it unlocks nothing for scripted actions: the manifest audit
@@ -386,6 +417,9 @@ custom app whose body comes from `getRemoveObjectsCustomAppBody`, not `getCustom
 
 ### Clarified in F1e (2026-11-21): carried open calls are re-resolved
 
+*Clarified 2026-11-26 (#1263):* a cleared call (a clearance Outcome on it; "Selection" above) is not read or
+re-resolved unless `hand --include-cleared` keeps it, and one whose spec changed (`both`) never is.
+
 An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but
 not its resolution: before selection, its case is extracted again with the **current** resolver from that run's own saved
 console and spec sources (its `gathered.json` raw for the case's job and build; only that raw's files are read, each checked
@@ -491,6 +525,17 @@ Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/
 
 - `attempt-<n>.png` (exists today) and `attempt-<n>.json`: `{ n, startedAt, endedAt, steps: [{ action, url, observation }],
   outcome }`, written by the agent, validated.
+  - **Clarified 2026-11-26 (#1267, owner decision A): the CLI is the clock.** The agent has no clock and guessed its
+    times (2026-11-24: two outputs rejected for them and re-run, about 31 min of browser time; accepted ones held
+    "approximate" times). The agent writes `{ n, steps, outcome }` only; missing or unparseable `startedAt` / `endedAt`
+    are never an error (no `invalid output`, no retry). `hand-resume` reads the mtimes of the files in `hand/<slug>/`
+    before any write (`hand/outputs.mjs`) and derives the times (pure, `hand/attemptTimes.mjs`): `endedAt(n)` = the
+    latest mtime of `attempt-<n>.json` / `.png`; `startedAt(1)` = the earliest mtime of any evidence file (not the
+    CLI's `output.json` / `setup.json`); `startedAt(n)` = the `endedAt` of the latest earlier attempt. ISO UTC, no
+    milliseconds. The times go into each step log (the agent's other fields kept, scrubbed; its own times replaced)
+    and into the final `hand/<slug>.json` `attempts[i]`, both marked `timesFrom: "evidence-mtime"`. A re-run keeps the
+    times of a step log already marked (its rewrite changed its mtime). `startedAt(1)` is the first evidence write,
+    so it can be later than the real start of attempt 1.
 - `setup.json` / `setup.log.json` when shape (b) applied.
 - `REPRO.md`, agent-written: the steps as actually performed, in the Jira STR shape (`Open … as <user>`, numbered steps,
   `Expect …`, Actual), with the screenshot names. F4 files from it. No password.

@@ -1,8 +1,8 @@
 // The page's view of the action indicators (SPEC-actions F3 "Where it shows"), pure: each case gets
 // `indicators` { ticket, fix, evidence } from actionsFor and the run's action inputs (actions/inputsIo.mjs):
 // { approvals, outcomes, results: caseId → { jira, fix }, repro: caseKey → 'hand/<slug>/REPRO.md' }.
-// The hand result is a person's later verdict (outcome add, personVerdict.mjs) when there is one, else this run's
-// hand check, else the decide-time result.
+// The hand result is a later verdict (a person's, outcome add, or a later run's hand check; personVerdict.mjs) when
+// there is one, else this run's hand check, else the decide-time result.
 import { actionsFor } from './actionsFor.mjs'
 import { withPersonVerdict } from './personVerdict.mjs'
 
@@ -16,6 +16,6 @@ const indicatorsOf = (kase, inputs, profile) => ({
   evidence: inputs.repro?.[kase.caseKey] ?? null,
 })
 
-/** Cases with `indicators` attached, a person's later verdict as `handCheck` (new objects; the inputs are not touched). */
+/** Cases with `indicators` attached, a later verdict as `handCheck` (new objects; the inputs are not touched). */
 export const withIndicators = (cases, inputs = {}, profile = {}) =>
   cases.map((kase) => withPersonVerdict(kase, inputs.outcomes ?? [])).map((kase) => ({ ...kase, indicators: indicatorsOf(kase, inputs, profile) }))

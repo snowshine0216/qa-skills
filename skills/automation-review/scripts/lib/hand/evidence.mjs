@@ -1,7 +1,9 @@
 // Evidence on disk and the closed verdict list of a dispatched hand check (SPEC-hand-check F1,
 // owner decision 3, 2026-11-20), pure. Runs after the schema checks of validate.mjs.
-//   PASS / FAIL       one attempt-<n>.json per attempt ({ n, startedAt, endedAt, steps: [{ action,
-//                     url, observation }], outcome }, outcome as in the output) and REPRO.md.
+//   PASS / FAIL       one attempt-<n>.json per attempt ({ n, steps: [{ action, url, observation }],
+//                     outcome }, outcome as in the output) and REPRO.md. startedAt / endedAt are not
+//                     the agent's (it has no clock, #1267): missing or unparseable times are never an
+//                     error; hand-resume fills them from the evidence file mtimes (attemptTimes.mjs).
 //   INCONCLUSIVE      only for an environment the check cannot use, with its evidence:
 //                     host unreachable (attempt-1.json, the probe), login rejected (a screenshot),
 //                     setup failed: <status> (setup.log.json); or unresolved <field>, a tool gap
@@ -20,7 +22,6 @@ const BLOCKED_ERROR = 'verdict: a dispatched check ends PASS, FAIL PRODUCT, FAIL
 const REASON_ERROR = 'verdict: INCONCLUSIVE needs a listed reason: host unreachable, login rejected, setup failed: status, unresolved field'
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
-const isTime = (v) => typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Date.parse(v))
 const isStep = (s) => isObject(s) && typeof s.action === 'string' && s.action.trim() !== '' && (s.url === null || typeof s.url === 'string') && typeof s.observation === 'string'
 const reasonOf = (verdict) => /^INCONCLUSIVE \((.+)\)$/.exec(verdict)?.[1] ?? null
 
@@ -30,7 +31,6 @@ export const gapField = (verdict) => /^unresolved (.+)$/.exec(reasonOf(String(ve
 const logErrors = (name, log, n, expected) => {
   if (!isObject(log)) return [`${name}: must be a JSON object`]
   if (log.n !== n) return [`${name}: n must be ${n}`]
-  if (!isTime(log.startedAt) || !isTime(log.endedAt)) return [`${name}: startedAt and endedAt must be timestamps`]
   if (!Array.isArray(log.steps) || !log.steps.every(isStep)) return [`${name}: steps must be a list of { action, url, observation }`]
   if (!OUTCOMES.includes(log.outcome) || (expected !== undefined && log.outcome !== expected)) return [`${name}: outcome must match attempts[${n - 1}].outcome`]
   return []

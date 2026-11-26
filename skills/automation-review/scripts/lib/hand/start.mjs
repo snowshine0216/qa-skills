@@ -14,6 +14,9 @@
 //     body's warnings and in run.json hand.selection (public form).
 //   - carried open calls are re-resolved (F1e); the spec files they used are saved into this run's
 //     evidence and listed in run.json hand.sources ({ file, sha256, from }).
+//   - earlier calls a CI pass cleared (owner decision A, #1263) are not dispatched: listed in run.json
+//     hand.selection.cleared, the body's `cleared` and selection.cleared count, and HAND-REPORT.
+//     ctx.includeCleared (`hand --include-cleared`) checks one whose spec did not change (select.mjs).
 //   - nothing to dispatch (every cluster BLOCKED, or none): handed-off → awaiting-hand → hand-done
 //     → re-rendered in this one call, so the report shows the BLOCKED reasons at once.
 import { join } from 'node:path'
@@ -33,7 +36,10 @@ import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
 import { handSetupFile, setupPin, setupText } from './setupFile.mjs'
 
-const counts = (s, size) => ({ selected: s.selected.length, blocked: s.blocked.length, batches: splitBatches(s.selected, size).length })
+const counts = (s, size) => ({ selected: s.selected.length, blocked: s.blocked.length, batches: splitBatches(s.selected, size).length, cleared: s.cleared.length })
+
+// #1263: the cleared calls in the JSON line (public form, as run.json keeps them), when there are any.
+const clearedBody = (s) => (s.cleared.length > 0 ? { cleared: publicSelection(s).cleared } : {})
 
 // Owner decision B: each check dispatched without an input is named in the command's warnings.
 const selectionWarnings = (s) => s.selected.flatMap((g) => g.warnings.map((w) => `${g.caseId}: ${w}`))
@@ -89,7 +95,7 @@ const traced = async (ctx, run, startedAt, step) => {
 }
 
 /**
- * @param {{ runDir, run, dataRoot, profile, patterns, clock, env, home, stampIo, renderRun?, afterStateSaved? }} ctx
+ * @param {{ runDir, run, dataRoot, profile, patterns, clock, env, home, stampIo, includeCleared?, renderRun?, afterStateSaved? }} ctx
  * @returns {Promise<object>} the command body fields
  */
 export const startHand = async (ctx, run) => {
@@ -98,11 +104,14 @@ export const startHand = async (ctx, run) => {
   const warnings = await stampStart(ctx.stampIo, ctx.runDir, HAND_SKILL)
   const startedAt = isoNow(ctx.clock)
   const git = ctx.deps?.makeGitIo?.(ctx.profile, ctx.env) ?? null
-  const inputs = await loadHandInputs({ runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt, git })
+  const inputs = await loadHandInputs({
+    runDir: ctx.runDir, run, dataRoot: ctx.dataRoot, profile: ctx.profile, patterns: ctx.patterns, createdAt: startedAt, git,
+    outcomes: outcomes.outcomes, includeCleared: ctx.includeCleared === true,
+  })
   if (inputs.error) return inputs.error
-  const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier })
+  const selection = selectHandChecks({ current: inputs.current, earlier: inputs.earlier, cleared: inputs.cleared })
   const hand = handRecord({ startedAt, when: reviewDateIn(ctx.clock(), ctx.profile.timeZone), profile: ctx.profile, selection, inputs })
   const body = await traced(ctx, run, startedAt, () => (selection.selected.length > 0 ? dispatch(ctx, run, { selection, inputs, hand }) : closeAtOnce(ctx, run, hand)))
   const all = [...warnings, ...(body.warnings ?? []), ...inputs.warnings, ...selectionWarnings(selection)]
-  return { ...body, selection: counts(selection, hand.batchSize), ...(all.length > 0 ? { warnings: all } : {}) }
+  return { ...body, selection: counts(selection, hand.batchSize), ...clearedBody(selection), ...(all.length > 0 ? { warnings: all } : {}) }
 }

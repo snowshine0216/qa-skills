@@ -9,8 +9,9 @@ automation-review: review a Jenkins view's failed WDIO jobs.
 
   bash skills/automation-review/scripts/run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
-  bash skills/automation-review/scripts/run.sh hand --run <run folder>     # hand check of a handed-off run
+  bash skills/automation-review/scripts/run.sh hand --run <run folder> [--include-cleared]     # hand check of a handed-off run
   bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh pending --run <run folder>  # read-only: outputs the awaited manifest still needs
   bash skills/automation-review/scripts/run.sh known list
   bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
   bash skills/automation-review/scripts/run.sh known activate <K-dddd> [--from-case <caseId> | --any-failure]
@@ -45,6 +46,13 @@ judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-syn
 and resume again to render. A missing or invalid synth output gets one repair round
 (judgment/repair/synth-manifest.json); still invalid renders "Pattern notes unavailable". --finalize closes an unfinished repair or synthesis round without dispatch.
 --no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
+pending (read-only, any time): the manifest the run awaits outputs for (judge, repair, synth, synth repair, the
+hand batch or its retry round), when it was dispatched (dispatchedAtSource: the time run.json records, else the
+manifest mtime) and per request output_file + status missing | written-since-dispatch | stale (older than the
+dispatch, e.g. an invalid first output); a missing or stale judge output also names its input bytes and images.
+summary.ready is true when nothing is missing or stale: run RESUME then, or once every dispatched agent has
+returned (resume turns missing judge / synth outputs into their repair round; hand-resume --finalize dispatches
+a missing hand output once more, then closes the batch).
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
 After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
@@ -59,7 +67,9 @@ clearance event per (open call, first passing run) to outcomes.jsonl (attributio
 product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
 known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
 Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
-of an earlier run; every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
+of an earlier run, one check per TC; a call with a clearance is not checked, listed in run.json, the JSON line and
+HAND-REPORT as cleared by CI pass (<passRun>, <attribution>); --include-cleared checks it unless the spec changed
+(both); every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
 hand prints batch 1, each hand-resume records a batch and prints the next hand/manifest-batch-<n>.json until all
 are recorded; hand-resume --finalize closes only the current batch, nothing is deferred); an unresolved account is
 BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json

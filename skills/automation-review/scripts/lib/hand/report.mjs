@@ -4,6 +4,8 @@
 // representative TC, then the cluster siblings marked `(inherited)`; an earlier open call on the
 // same TC is named in Notes. Class = the class on a FAIL, `—` otherwise. Cells never hold a pipe or
 // a line break. There is no deferral line: every runnable check is done (batches, 2026-11-22).
+// After the table, `**Not checked (a CI pass cleared the call):**` lists each cleared earlier call
+// (owner decision A, #1263) as `- <tcId> (<caseId>): cleared by CI pass (<passRun>, <attribution>)`.
 // The agent's notes lose <>[]()! and backticks and are capped at MAX_NOTES characters.
 // SPEC-hand-check F1: a tool-gap verdict INCONCLUSIVE (unresolved <field>) adds `hand-check gap:
 // <field>.` and a second dispatch names the first verdict. The caller scrubs secret values first.
@@ -60,10 +62,18 @@ const notesCell = (r) => cell([
 
 const row = (r, i) => `| ${letter(i)} | ${idsCell(r)} | ${cell(r.verdict)} | ${isFail(r.verdict) ? r.class : '—'} | ${notesCell(r)} |`
 
+// #1263 owner decision A: the earlier calls a CI pass cleared, not checked, each with its reason.
+const clearedLines = (cleared) => (cleared.length === 0 ? [] : [
+  '**Not checked (a CI pass cleared the call):**',
+  '',
+  ...cleared.map((c) => `- ${cell(c.tcId)} (${cell(c.caseId)}): ${cell(c.reason)}`),
+  '',
+])
+
 /**
- * @param {{ title, runId, when: 'YYYY-MM-DD', results: object[] }} input
+ * @param {{ title, runId, when: 'YYYY-MM-DD', results: object[], cleared?: object[] (run.json hand.selection.cleared) }} input
  */
-export const handReportMarkdown = ({ title, runId, when, results }) => [
+export const handReportMarkdown = ({ title, runId, when, results, cleared = [] }) => [
   `# HAND-REPORT — ${cell(title)} hand check, run ${runId}`,
   '',
   `**When:** ${when}`,
@@ -72,4 +82,5 @@ export const handReportMarkdown = ({ title, runId, when, results }) => [
   '|---|---|---|---|---|',
   ...results.map(row),
   '',
+  ...clearedLines(cleared),
 ].join('\n')

@@ -179,13 +179,12 @@ Each attempt's step log `attempt-<n>.json` (the path the task names) is one JSON
 ```json
 {
   "n": 1,
-  "startedAt": "<ISO time the attempt started>",
-  "endedAt": "<ISO time it ended>",
   "steps": [{ "action": "<what you did, the action text when it is a listed action>", "url": "<the page URL after it, or null>", "observation": "<what you saw>" }],
   "outcome": "expected" | "not-expected" | "blocked"
 }
 ```
 
-The outcome is the attempt's outcome in the output file. A PASS or FAIL without one step log per attempt
+The outcome is the attempt's outcome in the output file. Write no times: you have no clock, and
+hand-resume fills in the attempt times from when your screenshots and step logs were written. A PASS or FAIL without one step log per attempt
 and a `REPRO.md` is invalid (`INCONCLUSIVE (invalid output: missing evidence)`) and is dispatched once more.
 '''

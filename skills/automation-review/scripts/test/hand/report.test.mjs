@@ -66,6 +66,25 @@ describe('handReportMarkdown', () => {
     expect(tcVerdicts(text)).toEqual([['TC2002', 'INCONCLUSIVE (unresolved openUrl)'], ['TC3003', 'PASS']])
   })
 
+  // #1263 owner decision A: the cleared calls hand did not check, after the table, each with its reason.
+  it('lists the cleared calls after the table; the table stays as it was', () => {
+    const OLD = 'synth:2026-11-15'
+    const cleared = [
+      { caseId: id('TC7007', OLD), tcId: 'TC7007', passRun: 'synth:2026-11-17', attribution: 'both', reason: 'cleared by CI pass (synth:2026-11-17, both)' },
+      { caseId: id('TC8008', OLD), tcId: 'TC8008', passRun: 'synth:2026-11-17', attribution: null, reason: 'cleared by CI pass (synth:2026-11-17, unknown)' },
+    ]
+    const text = handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS, cleared })
+    expect(text.startsWith(md().trimEnd())).toBe(true)
+    expect(handReportRows(text)).toEqual(handReportRows(md()))
+    expect(text.trimEnd().split('\n').slice(-4)).toEqual([
+      '**Not checked (a CI pass cleared the call):**',
+      '',
+      `- TC7007 (${id('TC7007', OLD)}): cleared by CI pass (synth:2026-11-17, both)`,
+      `- TC8008 (${id('TC8008', OLD)}): cleared by CI pass (synth:2026-11-17, unknown)`,
+    ])
+    expect(handReportMarkdown({ title: 'Synth', runId: RUN, when: '2026-11-19', results: RESULTS, cleared: [] })).toBe(md())
+  })
+
   // Batches, not a cap (2026-11-22): every runnable check is done, so the report has no deferral line.
   it('lists no deferral', () => {
     expect(md()).not.toContain('Deferred')

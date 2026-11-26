@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildCards } from '../../lib/render/cards.mjs'
-import { SUMMARY_HEADERS, notAssessedJobs, renderSummaryTable, summaryRows } from '../../lib/render/summaryTable.mjs'
+import { SUMMARY_HEADERS, handCell, notAssessedJobs, renderSummaryTable, summaryRows } from '../../lib/render/summaryTable.mjs'
 import { exampleInput } from './fixtures/exampleInput.mjs'
 import { syntheticCases, syntheticSnapshots } from './fixtures/synthetic.mjs'
 
@@ -95,5 +95,14 @@ describe('summary table', () => {
     expect(html).toContain('<td>TC1001_01, TC1001_02, TC1001_03</td>')
     expect(html).toContain('Parent_MultiJob #9</a></td><td>—</td>')
     expect(html).toContain('<td>pending judgment <a href="#c2">c2</a></td>')
+  })
+})
+
+describe('handCell', () => {
+  it('names who gave a later verdict: a person, or the hand check of a later run (#1265)', () => {
+    const one = (handCheck) => handCell({ cases: [{ tcId: 'TC1', handCheck }] })
+    expect(one({ verdict: 'PASS', when: '2026-11-20', by: 'person' })).toBe('2026-11-20 PASS (reported by a person)')
+    expect(one({ verdict: 'FAIL PRODUCT', when: '2026-11-24', by: 'hand', run: 'afternoon:2026-11-24' })).toBe('2026-11-24 FAIL PRODUCT (hand check of afternoon:2026-11-24)')
+    expect(one({ verdict: 'FAIL PRODUCT', when: '2026-11-24' })).toBe('2026-11-24 FAIL PRODUCT')
   })
 })
