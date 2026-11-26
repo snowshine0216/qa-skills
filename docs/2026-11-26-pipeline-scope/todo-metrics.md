@@ -212,7 +212,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 ## Phase 4: qa-test-plan (`plan-metrics`)
 
 - [ ] **T13 `pbt` stage; `--decision` and `--reason` on the owner-review close** (S) · deps: T5
-  - The decision is stored as the reason `owner-decision:<d>`. `rejected` requires `--reason`. The minutes also go to the effort log (activity `plan-review`).
+  - The decision is stored as a second trace line after the close: a step record named `owner-decision` (status `ok`, `reason` = the `--reason` text) with an extra `decision` field, so the close record keeps `owner-minutes:<n>` for the existing readers (coordinator decision, 2026-11-26). `rejected` requires `--reason`. The minutes also go to the effort log (activity `plan-review`, round `r<k>`).
   - Acceptance:
     - `--decision` without `--close`, or `rejected` without `--reason`, exits 2
     - `pbt` is accepted as a stage

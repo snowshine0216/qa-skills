@@ -1,12 +1,18 @@
 // qa-test-plan round windows (SPEC-plan-run-metrics M2): one round per owner-review cycle.
 import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
 import { planRounds, roundIndexAt } from '../../lib/metrics/rounds.mjs'
+import { main as stageCli } from '../../stage.mjs'
 
 const at = (minute) => `2026-11-24T10:${String(minute).padStart(2, '0')}:00.000Z`
 const stage = (minute, name, lifecycle, reason = null) =>
   ({ schema_version: 1, kind: 'stage', ts: at(minute), stage: name, lifecycle, reason, error: null })
-const decision = (minute, status, reason = null) =>
-  ({ kind: 'step', ts: at(minute), stage: 'owner-review', name: 'owner-decision', status, reason })
+// The shape lib/run-trace/cli/stage.mjs writes: status ok, the decision in its own field.
+const decision = (minute, value, reason = null) =>
+  ({ kind: 'step', ts: at(minute), stage: 'owner-review', name: 'owner-decision', status: 'ok', reason, decision: value })
 const window = (name, opened, closed, status = 'ok') =>
   ({ name, openedAt: at(opened), closedAt: closed === null ? null : at(closed), status })
 
@@ -124,5 +130,20 @@ describe('roundIndexAt', () => {
   it('returns null after the last closed round or for no rounds', () => {
     expect(roundIndexAt(rounds, at(16))).toBeNull()
     expect(roundIndexAt([], at(1))).toBeNull()
+  })
+})
+
+describe('planRounds on a trace written by the stage wrapper', () => {
+  it('reads back the decision, the reason and the minutes the CLI wrote', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qtp-rounds-'))
+    try {
+      expect(stageCli(['--run-dir', dir, '--stage', 'owner-review', '--open'], { now: at(1) }).code).toBe(0)
+      const close = ['--stage', 'owner-review', '--close', '--minutes', '5', '--decision', 'changes-requested', '--reason', 'split AC-2 in two']
+      expect(stageCli(['--run-dir', dir, ...close], { now: at(6) }).code).toBe(0)
+      const [round] = planRounds(readTraceFile(dir).records)
+      expect(round).toMatchObject({ n: 1, end: at(6), decision: 'changes-requested', reason: 'split AC-2 in two', minutes: 5 })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

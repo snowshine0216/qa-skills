@@ -8,9 +8,10 @@
 // round is in progress and it is NOT returned.
 //
 // Per round: `stage` is 'detailed' when a 'detailed' window opened inside the
-// round, else 'skeleton'. `decision`/`reason` come from the first owner-decision
-// step record that follows the gate close record (ts >= its closedAt) before the
-// next stage record in trace order; null/null when absent. `minutes` is parsed
+// round, else 'skeleton'. `decision`/`reason` come from the `decision` field and
+// the reason of the first owner-decision step record (lib/run-trace/cli/stage.mjs)
+// that follows the gate close record (ts >= its closedAt) before the next stage
+// record in trace order; null/null when absent. `minutes` is parsed
 // from the gate close reason "owner-minutes:<n>", else null (never 0 for
 // unknown). `stageWindows` are the stage windows overlapping the round, clipped
 // to it, including the gate window. Times compare by Date.parse.
@@ -38,7 +39,7 @@ const decisionAfter = (records, closeAt, closedAt) => {
   const stop = rest.findIndex(isStageRecord)
   const scope = stop === -1 ? rest : rest.slice(0, stop)
   const step = scope.find((r) => isDecision(r) && typeof r.ts === 'string' && ms(r.ts) >= ms(closedAt))
-  return step ? { decision: step.status ?? null, reason: step.reason ?? null } : { decision: null, reason: null }
+  return step ? { decision: step.decision ?? null, reason: step.reason ?? null } : { decision: null, reason: null }
 }
 
 const overlaps = (start, end) => (w) =>
