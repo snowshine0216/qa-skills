@@ -1,7 +1,7 @@
 // hand-resume hardening (Checkpoint D): secrets removed on every exit but the wait, a verified
 // manifest (sha256 recorded at hand), paths rebuilt from the caseId, and the stored hand date.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
@@ -101,6 +101,18 @@ describe('hand-resume: one automatic re-dispatch (SPEC-hand-check F1)', () => {
     expect(t.runJson().hand.retry).toMatchObject({ manifest: 'hand/manifest-retry.json', caseIds: [PROD], first: [{ caseId: PROD, verdict: 'INCONCLUSIVE (invalid output: missing evidence)' }] })
     expect(readJson(join(t.dir, 'hand', 'manifest-retry.json')).requests.map((r) => [r.caseId, r.retryOf])).toEqual([[PROD, `hand:${PROD_SLUG}`]])
     expect(t.handEvents()).toEqual([])
+  })
+
+  // #1267: any other top-level file of the first dispatch would date the retry's startedAt(1) (attemptTimes.mjs).
+  it('moves every top-level file of the first dispatch to dispatch-1/; setup.json, setup.log.json and folders stay', async () => {
+    await t.hand()
+    t.writeOutput({}, { evidence: false })
+    const at = join(t.dir, 'hand', PROD_SLUG)
+    for (const name of ['step-3.png', 'notes.txt', 'setup.json', 'setup.log.json']) writeFileSync(join(at, name), 'x')
+    mkdirSync(join(at, 'extra'))
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 'awaiting-hand' })
+    expect(readdirSync(at).toSorted()).toEqual(['dispatch-1', 'extra', 'setup.json', 'setup.log.json'])
+    expect(readdirSync(join(at, 'dispatch-1')).toSorted()).toEqual(['attempt-1.png', 'attempt-2.png', 'attempt-3.png', 'notes.txt', 'output.json', 'step-3.png'])
   })
 
   it('the second result stands and carries retryOf', async () => {
