@@ -14,6 +14,9 @@ const kase = (tc, cls, by) => ({
   build: { number: 7 }, server: { libraryVersion: resolved('11.6.1200.0167', 'console:L1') }, decision: decision(cls, by),
 })
 
+/** A --no-judge case: rendered NOT ASSESSED "pending judgment", its decision null. */
+export const undecided = (tc) => ({ ...kase(tc, 'NOT ASSESSED', 'none'), decision: null })
+
 export const CASES = Object.freeze([kase('TC1', 'ENV', 'rule:R-ENV'), kase('TC2', 'SCRIPT', 'llm:clu:1'), kase('TC3', 'POSSIBLE PROD', 'llm:clu:1')])
 
 const write = (path, value) => {
@@ -24,7 +27,7 @@ const write = (path, value) => {
 const OUT = 'judgment/out/clu_1.json'
 
 /** → { root, runDir }; pass { withHand, withTranscript } to add the later stages. */
-export const makeRun = ({ withHand = false } = {}) => {
+export const makeRun = ({ withHand = false, cases = CASES } = {}) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-metrics-')))
   const runDir = join(root, 'output', 'automation-review', 'grid', '2026-11-26')
   const phases = [
@@ -33,7 +36,7 @@ export const makeRun = ({ withHand = false } = {}) => {
   ]
   const hand = withHand ? { startedAt: '2026-11-26T05:00:00Z', endedAt: '2026-11-26T05:30:00Z', results: [{ caseId: caseId('TC3'), slug: slug(caseId('TC3')), verdict: 'FAIL PRODUCT', when: '2026-11-26' }] } : undefined
   write(join(runDir, 'run.json'), { apiVersion: 'automation-review/v1', runId: RUN_ID, profile: 'grid', state: withHand ? 're-rendered' : 'handed-off', phases, round: { roundId: ROUND, platformVersion: '11.6.1200.0167', parents: [{ project: 'Multi', build: 252 }], reviewed: [{ job: 'Job', build: 7 }], pending: [] }, ...(hand ? { hand } : {}) })
-  CASES.forEach((c) => write(join(runDir, 'cases', `${slug(c.caseId)}.json`), c))
+  cases.forEach((c) => write(join(runDir, 'cases', `${slug(c.caseId)}.json`), c))
   write(join(runDir, 'judgment', 'manifest.json'), { stage: 'judge', requests: [{ cluster: 'clu', output: OUT, dispatch: { args: { output_file: join(runDir, OUT) } } }] })
   write(join(runDir, OUT), { cluster: 'clu', results: [{ caseId: caseId('TC2') }, { caseId: caseId('TC3') }] })
   write(join(runDir, 'receipts', 'session-claude-s1.json'), { schema: 1, skill: 'automation-review', runtime: 'claude', sessionId: 's1', startedAt: '2026-11-26T04:00:00Z', endedAt: '2026-11-26T04:06:01Z' })

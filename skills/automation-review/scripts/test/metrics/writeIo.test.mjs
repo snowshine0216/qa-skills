@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { readFileSync, rmSync } from 'node:fs'
 import { readTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { writeRunMetrics } from '../../lib/metrics/writeIo.mjs'
-import { makeRun, writeTranscripts } from './fixtures.mjs'
+import { makeRun, undecided, writeTranscripts } from './fixtures.mjs'
 
 let roots = []
 afterEach(() => { roots.forEach((r) => rmSync(r, { recursive: true, force: true })); roots = [] })
@@ -13,6 +13,21 @@ const records = (runDir) => readTaskMetrics(runDir)
 const byType = (runDir, type) => records(runDir).map((r) => r.record).filter((r) => r.task_type === type)
 
 describe('writeRunMetrics at handed-off', () => {
+  it('a --no-judge case (decision null) still gets a triage record: NOT ASSESSED, one not-judged attempt at cost 0 (T16 live finding)', async () => {
+    const { root, runDir } = setup({ cases: [undecided('TC9')] })
+    const out = await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: `${root}/none` }, now: NOW })
+    expect(out).toMatchObject({ written: 2, invalid: 0, warnings: [] })
+    const [triage] = byType(runDir, 'failure_triage')
+    expect(triage).toMatchObject({ agent_verdict: 'NOT ASSESSED', attempt: 1, llm_cost_usd: 0 })
+    expect(triage.attempts[0]).toMatchObject({ kind: 'not-judged', outcome: 'NOT ASSESSED', llm_cost_usd: 0 })
+  })
+  it('a clean round (no cases) still writes its review_run, so the round counts as reviewed (T16 live finding)', async () => {
+    const { root, runDir } = setup({ cases: [] })
+    const out = await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: `${root}/none` }, now: NOW })
+    expect(out).toMatchObject({ written: 1, invalid: 0, warnings: [] })
+    expect(byType(runDir, 'review_run')).toHaveLength(1)
+    expect(byType(runDir, 'failure_triage')).toHaveLength(0)
+  })
   it('writes a valid triage record per case and one review_run; rule attempts cost 0, judge attempts have no transcript', async () => {
     const { root, runDir } = setup()
     const out = await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: `${root}/none` }, now: NOW })

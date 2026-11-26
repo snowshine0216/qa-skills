@@ -66,21 +66,26 @@ const fixOf = ({ common, facts, now, att, fix }) => {
   return scriptFixRecord({ common, kase, status: fix.result.status, attempts: [attempt], evidence: files, now })
 }
 
+// A --no-judge case renders NOT ASSESSED "pending judgment" with no decision: still a triage task (T16).
+export const NOT_JUDGED = Object.freeze({ class: 'NOT ASSESSED', decidedBy: null, llm: null })
+const withDecision = (kase) => (kase.decision ? kase : { ...kase, decision: NOT_JUDGED })
+
 const parentBuildOf = (round) => (round?.parents ?? []).map((p) => `${p.project}#${p.build}`)[0]
 
 /**
- * Every record the run's facts support: triage and review_run once the cases are decided, a script_fix per
+ * Every record the run's facts support: a triage record per case (an undecided --no-judge case as NOT ASSESSED),
+ * one review_run (also for a clean round with no case), a script_fix per
  * fix with a result. The writer merges with disk, so calling it at every end step only appends what is new.
  * @param {{ facts, sessions: object[], now: Date }} input facts from factsIo
  * @returns {{ id: string, taskType: string, record: object }[]}
  */
 export const assembleRecords = ({ facts, sessions, now }) => {
-  const cases = facts.cases.filter((c) => c.decision)
+  const cases = facts.cases.map(withDecision)
   const common = { run: facts.run, round: roundOf(facts.run, facts.cases), harnessVersion: facts.version, parentBuild: parentBuildOf(facts.run.round) }
   const att = attributeCosts({ sessions, requests: requestsOf(facts) })
   const complete = (kase) => facts.fieldsComplete(kase)
   const triage = cases.map((kase) => ({ taskType: 'failure_triage', ...triageOf({ common, facts, now, att, kase, fieldsCompleteOf: complete }) }))
-  const runRecord = cases.length > 0 ? [{ taskType: 'review_run', record: reviewRunOf({ common, facts, now, att }) }] : []
+  const runRecord = [{ taskType: 'review_run', record: reviewRunOf({ common, facts, now, att }) }]
   const fixes = facts.fixes.map((fix) => fixOf({ common, facts, now, att, fix })).filter(Boolean).map((record) => ({ taskType: 'script_fix', record }))
   return [...triage, ...runRecord, ...fixes].map(({ taskType, record }) => ({ id: record.task_id, taskType, record }))
 }

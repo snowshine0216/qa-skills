@@ -1,5 +1,6 @@
 // The attempts of one reviewed case (SPEC D4). Pure.
-//   runAttempts   at handed-off: `rule` for a rule decision (cost 0, no model); else one `judge` attempt per
+//   runAttempts   at handed-off: `rule` for a rule decision (cost 0, no model); `not-judged` for a --no-judge case
+//                 (no decision; cost 0); else one `judge` attempt per
 //                 dispatch of the case's cluster (`judge`, then `judge-repair`), its cost the cluster's share.
 //   handAttempts  at hand-resume: `hand`, and `hand-retry` for the one re-dispatch.
 // `dispatches` are attribute.mjs requests ({ stage, caseIds, usd, elapsed, matched, model, startedAt, endedAt }).
@@ -28,6 +29,10 @@ export const runAttempts = ({ kase, run, dispatches }) => {
     return [attemptOf({ kind: 'rule', startedAt: rules.startedAt, endedAt: rules.endedAt, outcome: decision.class, model: null, elapsed: 0, cost: 0 })]
   }
   if (dispatches.length > 0) return dispatches.map(judgeAttempt(kase, run))
+  if (decision.decidedBy === null) {
+    const rules = phaseOf(run, 'rules')
+    return [attemptOf({ kind: 'not-judged', startedAt: rules.startedAt, endedAt: rules.endedAt, outcome: decision.class, model: null, elapsed: 0, cost: 0 })]
+  }
   const phase = phaseOf(run, 'judge')
   return [attemptOf({ kind: 'judge', startedAt: phase.startedAt, endedAt: phase.endedAt, outcome: decision.class, elapsed: 0 })]
 }
