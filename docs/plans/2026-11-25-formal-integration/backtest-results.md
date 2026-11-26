@@ -160,3 +160,13 @@ New confirmed findings: none. Confirmed: BCIN-10869 and BCIN-10870 (both Will No
   not handled).
 - F6 was not run: it targets no defect, and the rest of the budget went to the F5 classes (C9, C10).
 - Leads stay leads: nothing was sent to developers or filed.
+
+## 2026-11-26 round 2
+
+Owner decisions 2026-11-26 (in chat): (a) the spec may press the error dialog's OK when that stays inside the
+boundary; (b) build the network seams for BCIN-10868, BCIN-10888 and BCIN-10935. Same lane, app, fixtures and live
+rules as T3.6. What was built and how to run it:
+[pbt/README.md](pbt/README.md#round-2-2026-11-26-error-ok-network-seams-close-path). Evidence (gitignored, main
+checkout): `output/formal-backtest/r2-*` and `output/formal-backtest/replay/r2-*`.
+
+<!-- ROUND2 -->
