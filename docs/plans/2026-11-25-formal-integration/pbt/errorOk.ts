@@ -21,16 +21,25 @@ const okButtons = (d: Document): HTMLElement[] =>
 
 // Capture phase, once per document: a click inside an error dialog's OK. Leaving is judged on the next state's path
 // (okRules.ts markPath), not on an unload: a Reload of the same editor URL is not leaving.
+// The last title-bar Close press (role=button "Close", y < 45) is kept too: its route change is not the OK's.
+const CLOSED_KEY = "__t33ClosedAt";
+const titleClose = (el: HTMLElement) => {
+  const b = el.closest("[role=button], button");
+  return b !== null && (b.getAttribute("aria-label") || "").trim() === "Close" && b.getBoundingClientRect().top < 45;
+};
+const closedAt = (w: Window): number => safely(0, () => Number(w.sessionStorage.getItem(CLOSED_KEY) || 0));
 const install = (d: Document, w: Window) => d.addEventListener("click", (ev) => {
   const el = ev.target as HTMLElement | null;
-  if (el && okButtons(d).some((b) => b.contains(el))) write(w, pressedOk(read(w), Date.now(), w.location.pathname));
+  if (!el || typeof el.closest !== "function") return;
+  if (okButtons(d).some((b) => b.contains(el))) write(w, pressedOk(read(w), Date.now(), w.location.pathname));
+  else if (titleClose(el)) safely(undefined, () => w.sessionStorage.setItem(CLOSED_KEY, String(Date.now())));
 }, true);
 
 export const okState = extract((s) => safely<OkState>({ presses: [], phase: "none", sinceMs: null, target: null }, () => {
   const w = s.window as unknown as Window & { __t33OkInstalled?: boolean };
   if (!w.__t33OkInstalled) { install(s.document, s.window); w.__t33OkInstalled = true; }
   const now = Date.now();
-  const presses = markPath(read(s.window), s.window.location.pathname, now);
+  const presses = markPath(read(s.window), s.window.location.pathname, now, closedAt(s.window));
   write(s.window, presses);
   const ok = okButtons(s.document)[0];
   const point = ok ? centreOf(s.window, ok) : null;

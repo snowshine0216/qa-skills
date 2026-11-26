@@ -46,6 +46,12 @@ describe('pressedOk, markPath', () => {
     expect(markPath([], EDIT, 5)).toEqual([]);
   });
 
+  it('a title-bar Close pressed after the OK takes the blame for the route change (run r2-F4-10888: OK, then Close to home)', () => {
+    const p = pressedOk([], 1000, EDIT);
+    expect(markPath(p, '/MicroStrategyLibrary/app', 3000, 2000)[0].left).toBe(false);
+    expect(markPath(p, '/MicroStrategyLibrary/app', 3000, 900)[0].left).toBe(true);
+  });
+
   it('only the last press is judged; an earlier "left" stays', () => {
     const p = [{ at: 1, path: EDIT, left: true }, { at: 1000, path: EDIT, left: false }];
     expect(markPath(p, EDIT, 2000)).toEqual(p);

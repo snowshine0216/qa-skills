@@ -27,8 +27,10 @@ const markLast = (presses: OkPress[], at: number, left: (p: OkPress) => boolean)
   presses.map((p, i) => (i === presses.length - 1 && !p.left && at - p.at <= LEFT_WITHIN_MS && left(p) ? { ...p, left: true } : p));
 
 // A state on another path soon after the OK (an in-app route change such as the Library home included). A reload of
-// the same path is not leaving.
-export const markPath = (presses: OkPress[], path: string, now: number): OkPress[] => markLast(presses, now, (p) => p.path !== path);
+// the same path is not leaving, and neither is a route change after a title-bar Close pressed after the OK
+// (closedAt; run r2-F4-10888 blamed the OK for a Close -> Library home 4 s later and blocked every later OK).
+export const markPath = (presses: OkPress[], path: string, now: number, closedAt = 0): OkPress[] =>
+  markLast(presses, now, (p) => p.path !== path && closedAt <= p.at);
 
 export const afterOkPhase = (presses: OkPress[], now: number, readingMs: number): AfterOk => {
   const last = presses[presses.length - 1];
