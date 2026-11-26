@@ -1,6 +1,7 @@
 // defect-verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
 import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
 import { runApply } from './apply.mjs'
+import { runComment } from './comment.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
@@ -14,20 +15,31 @@ export const USAGE = [
   '        Without --confirmed: print the plan and exit 4. With it: label (and, on pass, close).',
   '        On pass the close transition is the one leading to Done (DEFECT_VERIFY_CLOSE_TRANSITION overrides).',
   '        With --run-dir: writes <RUN_DIR>/apply.json; with --confirmed also an apply step in trace.jsonl.',
+  '        With --run-dir and --confirmed: refused (exit 2) until approve-verdict closed ok.',
+  '  comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]',
+  '        Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.',
+  '        Writes comment-receipt.json (and comment.json from --payload, never sent), closes the step ok.',
+  '        Refused (exit 2) unless the comment step is open. commentId is digits; --url must be https.',
+  '  comment <KEY> --run-dir <RUN_DIR> --payload <file> [--dry-run]',
+  '        Alternative: post the comment ({"body": <ADF>}) with jira-cli comment-jira.sh inside a comment step;',
+  '        save comment.json and comment-receipt.json. Refused (exit 2) until approve-verdict closed ok.',
+  '        --dry-run (either mode): check the inputs and the gate, print what would happen, write nothing.',
   '  start <KEY>                                      Create the run folder at the main checkout, stamp start,',
   '                                                   print RUN_DIR=<path>',
   '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]',
   '        Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,',
-  '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch',
+  '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.',
+  '        Opening comment or apply needs approve-verdict closed ok; browser-confirm needs approve-cases.',
   '  end <RUN_DIR>                                    Close any open step as failed (not closed), stamp the end,',
-  '                                                   write the cost report and print its totals line',
+  '                                                   write the cost report and print its totals line;',
+  '                                                   warn about each artifact whose step was never recorded',
   '  report <RUN_DIR> [--json]                        Rebuild <RUN_DIR>/cost_report.json and .md from trace.jsonl',
   '                                                   and the session log; print the markdown (or the JSON)',
   '  migrate [--apply]                                One-off: move today\'s verify output and output/rtt-verify into',
   '                                                   <main>/output/defect-verify/ (dry-run unless --apply; exit 2 on conflict)',
   PILOT_USAGE,
   ENVS_USAGE,
-  'Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, 3 Jira failure, 4 plan printed, not applied.',
+  'Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, or refused: a gate step is not closed, 3 Jira failure, 4 plan printed, not applied.',
   'Recording problems (stamp, trace, cost report) print a warning on stderr and never change the exit code.',
 ].join('\n')
 
@@ -50,7 +62,7 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const VERBS = { list: runList, apply: runApply, comment: runComment, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
 const JIRA_VERBS = new Set(['list', 'apply', 'envs'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).

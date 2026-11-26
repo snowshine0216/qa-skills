@@ -14,6 +14,7 @@ import { runShareUsage, stepWindowsOf } from './runShare.mjs'
 import { attemptCostsOf, singleRunUsage } from './runUsage.mjs'
 import { runStepsOf } from './runSteps.mjs'
 import { stageFactsOf } from './stageFacts.mjs'
+import { artifactGaps, renderGapWarning, traceGaps } from './traceGaps.mjs'
 import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
@@ -96,7 +97,7 @@ const recordOf = async (runDir, deps) => {
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }),
-      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...(skipReason ? { skip_reason: skipReason } : {}) },
+      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps),
     }),
   }
@@ -112,5 +113,16 @@ export const writeEndMetrics = async (runDir, deps) => {
     return ''
   } catch (err) {
     return `defect-verify warning: task metrics not written: ${err instanceof Error ? err.message : String(err)}\n`
+  }
+}
+
+// → one warning line per artifact in the run folder whose stage the trace never recorded ('' when none). Never throws.
+export const endGapWarnings = async (runDir, deps) => {
+  try {
+    const trace = await deps.readTrace(runDir)
+    const files = FILES.filter((f) => deps.isFile(join(runDir, f)))
+    return artifactGaps({ trace, files, screenshots: screenshotsOf(runDir, deps).length }).map(renderGapWarning).join('')
+  } catch (err) {
+    return `defect-verify warning: trace gaps not checked: ${err instanceof Error ? err.message : String(err)}\n`
   }
 }

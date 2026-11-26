@@ -171,7 +171,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - Pilot modules are `pilotMetrics.mjs` and `pilotMetricsEnd.mjs`, not the planned `metrics.mjs`.
     - SKILL.md documentation of SKIPPED and pilot records is deferred to T12, together with the version bump.
 
-- [ ] **T11 Step order gate, `run.sh comment`, gap warnings** (M) · deps: T9
+- [x] **T11 Step order gate, `run.sh comment`, gap warnings** (M) · deps: T9
   - V4.
   - Acceptance:
     - `step comment|apply open` before `approve-verdict` closes, and `browser-confirm` before `approve-cases`, exit 2
@@ -179,6 +179,12 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - `end` sets `trace_complete` and `stages_missing`, and warns when an artifact exists without its stage
   - Verify: `npx vitest run skills/defect-verify` plus subprocess tests
   - Files: `lib/verify/steps.mjs`, `lib/verify/cli.mjs`, `lib/verify/comment.mjs` (new), `runVerbs.mjs`, tests
+  - Proof (implementer subagent, one follow-up; reviewed and re-run by the coordinator):
+    - RED: 14 + 7 failing tests, and 3 test files could not import their modules.
+    - GREEN: `npx vitest run skills/defect-verify lib/task-metrics lib/run-trace lib/tests` passes, 172 files and 2525 tests (2 skipped).
+    - The gate also covers `apply --confirmed --run-dir` before any Jira call (coordinator decision; stricter than V4).
+    - **Comment path (coordinator decision):** SKILL.md posts the rich HTML comment through the Atlassian MCP tool, which no script can call. So `comment --posted <id>` is a record-only mode, the default: after the gated `step comment open` and the MCP post, it saves `comment-receipt.json` and closes the step. `comment --payload <ADF>` posts through jira-cli `comment-jira.sh` as an alternative. The owner's HTML comment format is unchanged.
+    - Gap facts `trace_complete` and `stages_missing` are added, and `end` warns about each artifact without its stage.
 
 - [ ] **T12 Effort at the gates and SKILL.md 3.3.0** (S) · deps: T5, T11
   - V5 and V6: the effort calls at `approve-cases` and `approve-verdict` (once on the batch record in batch mode), the batch subagent prompt with literal step lines, the `run.sh comment` step, and the Metrics section.

@@ -21,6 +21,12 @@ const OPUS = 'claude-opus-5-5'
 const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
 // 100k Opus 5.5 input tokens = $0.40; the 11:00 entry is outside the stamp window and is not this run's.
 const SESSION_USAGE = [entry('10:01:00', 100000), entry('11:00:00', 50000)]
+// The stages behind setup()'s artifacts (inclusion.json, the screenshot, apply.json), so end warns about nothing.
+const SETUP_TRACE = [
+  { kind: 'stage', stage: 'read-ticket', lifecycle: 'open', ts: T('10:00:30') },
+  ...[['build-inclusion', '10:01:00', '10:01:30'], ['browser-confirm', '10:02:00', '10:03:00'], ['apply', '10:04:00', '10:04:10']]
+    .flatMap(([stage, a, b]) => [{ kind: 'stage', stage, lifecycle: 'open', ts: T(a) }, { kind: 'stage', stage, lifecycle: 'close', ts: T(b) }]),
+]
 const metricsDeps = (over = {}) => ({
   readTrace: () => [{ kind: 'stage', stage: 'read-ticket', lifecycle: 'open', ts: T('10:00:30') }],
   loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'), main: { measured: true, usage: SESSION_USAGE }, subagents: [] }),
@@ -39,7 +45,7 @@ describe('runEnd writes a task-metrics record', () => {
       isDir: () => true, now: () => new Date(T('10:05:10')), env: {}, writeStamp: () => ({ code: 0 }),
       appendTrace: async () => ({ written: true, errors: [] }), readTrace: () => [],
       loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'), main: { measured: false, reason: 'x' }, subagents: [] }),
-      writeFile: (p, t) => writeFileSync(p, t), metrics: metricsDeps(),
+      writeFile: (p, t) => writeFileSync(p, t), metrics: metricsDeps({ readTrace: () => SETUP_TRACE }),
     }
     const res = await runEnd([runDir], deps)
     expect(res.code).toBe(0)
@@ -150,6 +156,18 @@ describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () =>
     })
     expect(record.evidence).toEqual(expect.arrayContaining(['cases.json', 'comment-receipt.json']))
   })
+
+  it('a full run has a complete trace', async () => {
+    const runDir = fullRun()
+    await writeEndMetrics(runDir, deps)
+    expect(readTaskMetrics(runDir)[0].record.context).toMatchObject({ trace_complete: 1, stages_missing: 0 })
+  })
+
+  it('a run missing its comment stage is incomplete by one', async () => {
+    const runDir = fullRun()
+    await writeEndMetrics(runDir, { ...deps, readTrace: () => trace.filter((r) => r.stage !== 'comment') })
+    expect(readTaskMetrics(runDir)[0].record.context).toMatchObject({ trace_complete: 0, stages_missing: 1 })
+  })
 })
 
 describe('writeEndMetrics in a batch (one session stamps several run folders)', () => {
@@ -240,6 +258,7 @@ describe('writeEndMetrics for a run skipped at build-inclusion (SPEC-verify-metr
       expect(record.context).toMatchObject({ skip_reason: nextAction, inclusion_next_action: nextAction, linked_prs: 1, cases_planned: null })
       expect(record.steps.map((s) => s.name).filter((n) => n !== '(between steps)')).toEqual(['read-ticket', 'build-inclusion'])
       expect(record.evidence).toEqual(expect.arrayContaining(['trace.jsonl', 'inclusion.json']))
+      expect(record.context).toMatchObject({ trace_complete: 1, stages_missing: 0 })
     })
   }
 
@@ -290,5 +309,43 @@ describe('writeEndMetrics for a run skipped at build-inclusion (SPEC-verify-metr
     expect(ra.llm_cost_usd).toBeCloseTo(usd([main[0]]), 12)
     expect(rb.llm_cost_usd).toBeCloseTo(usd([main[1]], sub), 12)
     expect(ra.llm_cost_usd + rb.llm_cost_usd + batchRecord.llm_cost_usd).toBeCloseTo(usd(main, sub), 12)
+  })
+})
+
+describe('end warns about artifacts without their stage (SPEC-verify-metrics V4)', () => {
+  const endDeps = (metrics) => ({
+    isDir: () => true, now: () => new Date(T('10:05:10')), env: {}, writeStamp: () => ({ code: 0 }),
+    appendTrace: async () => ({ written: true, errors: [] }), readTrace: () => [],
+    loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'), main: { measured: false, reason: 'x' }, subagents: [] }),
+    writeFile: (p, t) => writeFileSync(p, t), metrics,
+  })
+  const warningLines = (stderr) => stderr.split('\n').filter((l) => l.includes('exists but no'))
+
+  it('prints one line per artifact whose stage is missing, and still exits 0', async () => {
+    const runDir = setup()
+    writeFileSync(join(runDir, 'comment.json'), '{}')
+    writeFileSync(join(runDir, 'comment-receipt.json'), JSON.stringify({ issue: 'BCVE-1', commentId: '9' }))
+    writeFileSync(join(runDir, 'cases.json'), '{}')
+    const res = await runEnd([runDir], endDeps(metricsDeps()))
+    expect(res.code).toBe(0)
+    expect(warningLines(res.stderr)).toEqual([
+      'defect-verify warning: comment.json exists but no comment step was recorded',
+      'defect-verify warning: comment-receipt.json exists but no comment step was recorded',
+      'defect-verify warning: apply.json exists but no apply step was recorded',
+      'defect-verify warning: cases.json exists but no case-list step was recorded',
+      'defect-verify warning: inclusion.json exists but no build-inclusion step was recorded',
+      'defect-verify warning: screenshots/ exists but no browser-confirm step was recorded',
+    ])
+  })
+  it('warns even when no task-metrics record can be written', async () => {
+    const runDir = setup()
+    const res = await runEnd([runDir], endDeps(metricsDeps({ readJson: () => { throw new Error('absent') } })))
+    expect(res.code).toBe(0)
+    expect(warningLines(res.stderr)).toHaveLength(3)
+  })
+  it('prints no gap warning when every artifact has its stage', async () => {
+    const runDir = setup()
+    const res = await runEnd([runDir], endDeps(metricsDeps({ readTrace: () => SETUP_TRACE })))
+    expect(warningLines(res.stderr)).toEqual([])
   })
 })

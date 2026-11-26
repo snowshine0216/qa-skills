@@ -9,6 +9,7 @@ import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
+import { parseCommentResponse } from './lib/verify/comment.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
 import { sessionPeers } from './lib/verify/sessionPeers.mjs'
@@ -28,7 +29,9 @@ const jiraDeps = (env) => {
   const runJira = async (args) => {
     await runBounded('bash', [resolve(JIRA_SCRIPTS, 'jira-run.sh'), ...args], opts)
   }
-  return { listIssues, runJira, fetchTransitions }
+  const postComment = async (key, payloadPath) =>
+    parseCommentResponse(await runBounded('bash', [resolve(JIRA_SCRIPTS, 'comment-jira.sh'), key, payloadPath], opts))
+  return { listIssues, runJira, fetchTransitions, postComment }
 }
 
 const parseJsonLine = (line) => {
@@ -60,6 +63,8 @@ const runFolderDeps = (env) => ({
   loadSession: (runDir) => loadSessionUsage({ runDir, env }),
   writeFile: (path, text) => writeFileSync(path, text),
   readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
+  readText: (path) => readFileSync(path, 'utf8'),
+  isFile: (path) => existsSync(path) && statSync(path).isFile(),
   random: Math.random,
   metrics: {
     readTrace,

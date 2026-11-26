@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# defect-verify: Ready For Validation verify queue (list, apply) and run recording (start, step, end, report).
+# defect-verify: Ready For Validation verify queue (list, apply, comment) and run recording (start, step, end, report).
 set -Eeuo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -10,14 +10,25 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   list    [--json]                                        Ready For Validation defects, oldest update first
   apply   <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]
           Print the plan (exit 4) or, with --confirmed, add the ai-verify label (pass also closes).
-          With --run-dir and --confirmed, records an apply step in <RUN_DIR>/trace.jsonl
+          With --run-dir and --confirmed, records an apply step in <RUN_DIR>/trace.jsonl;
+          refused (exit 2) until the run's approve-verdict step closed ok
+  comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]
+          Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.
+          Writes comment-receipt.json (and comment.json from --payload, never sent) and closes the step ok.
+          Refused (exit 2) unless the comment step is open. commentId is digits; --url must be https
+  comment <KEY> --run-dir <RUN_DIR> --payload <file> [--dry-run]
+          Alternative: post the comment ({"body": <ADF>}) through jira-cli comment-jira.sh inside a comment
+          step and save comment.json and comment-receipt.json. Refused (exit 2) until approve-verdict closed
+          ok. --dry-run (either mode) checks the inputs and the gate, prints what would happen, writes nothing
   start   <KEY>                                           Create <MAIN>/output/defect-verify/<KEY>/<ts>-<runtime>/,
                                                           stamp the start and print RUN_DIR=<path>
   step    <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]
           Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,
-          approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch
+          approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.
+          Opening comment or apply needs approve-verdict closed ok; browser-confirm needs approve-cases (exit 2)
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
-                                                          write the cost report and print its totals line
+                                                          write the cost report and print its totals line;
+                                                          warn about each artifact whose step was never recorded
   report  <RUN_DIR> [--json]                              Rebuild <RUN_DIR>/cost_report.json and cost_report.md from
                                                           trace.jsonl and the session log; print the markdown (or JSON)
 
@@ -34,6 +45,7 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
 Claude Code session logs are read from CLAUDE_PROJECTS_DIR (default ~/.claude/projects);
 other runtimes report tokens and cost as not measured.
 Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, 3 Jira failure, 4 plan printed and not applied.
+Exit 2 also means refused: a gate step is not closed (step open, comment, apply --confirmed --run-dir).
 Recording problems (stamp, trace, cost report) print a warning and never change the exit code.
 EOF
 }
@@ -45,7 +57,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | start | step | end | report | migrate | pilot | envs)
+  list | apply | comment | start | step | end | report | migrate | pilot | envs)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;
