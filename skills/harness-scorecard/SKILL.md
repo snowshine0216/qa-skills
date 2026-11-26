@@ -17,16 +17,16 @@ the code must match it.
 
 ```bash
 bash skills/harness-scorecard/scripts/run.sh --self-test
-bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery] [--release <r>] [--refresh]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = session stamps + ~/.claude/projects usage, read-only; areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
+bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery,taskmetrics] [--release <r>] [--refresh]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = session stamps + ~/.claude/projects usage, read-only; areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
 bash skills/harness-scorecard/scripts/run.sh serve [--port 8126]                       # loopback dashboard; Refresh runs collect
 bash skills/harness-scorecard/scripts/run.sh serve --public [--port 8126]              # LAN can read (prints lanUrls); Refresh and answers only at 127.0.0.1 on this machine
 bash skills/harness-scorecard/scripts/run.sh delivery-release list|add <r>|remove <r>  # tracked Feature delivery releases (same file as the page's Releases panel); add checks Jira for ≥ 1 feature and does not sync
 bash skills/harness-scorecard/scripts/run.sh schedule install|status|uninstall         # LaunchAgent: collect at 09:00 and 15:00 (local time)
-bash skills/harness-scorecard/scripts/run.sh status [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project K] [--view V] [--job J] [--model M]
-bash skills/harness-scorecard/scripts/run.sh status --metric <id> [--trace] [--breakdown project|view|job|model|week]
+bash skills/harness-scorecard/scripts/run.sh status [--from YYYY-MM-DD] [--to YYYY-MM-DD] [--project K] [--view V] [--job J] [--model M] [--platform-version V]
+bash skills/harness-scorecard/scripts/run.sh status --metric <id> [--trace] [--breakdown project|view|job|model|week|pipeline|platform-version|attempt]
 bash skills/harness-scorecard/scripts/run.sh corrections add --row <rowId> --set verdict=not-real --reason "<text>"
 bash skills/harness-scorecard/scripts/run.sh corrections list|export --out <file>|import --in <file>
-bash skills/harness-scorecard/scripts/run.sh read skills|jira|github|areview|formal --dry-run  # one reader, summary only, writes nothing
+bash skills/harness-scorecard/scripts/run.sh read skills|jira|github|areview|formal|taskmetrics --dry-run  # one reader, summary only, writes nothing
 bash skills/harness-scorecard/scripts/run.sh escape-codes   # writes a spawn manifest of confirmed escapes; prints SPAWN_MANIFEST: <path> for orchestrator dispatch
 ```
 
@@ -53,4 +53,26 @@ Escape codebook: `run.sh escape-codes` asks for a proposed codebook; you edit an
 `docs/2026-11-14-claim-ledger/escape-codebook.md` (`| code | label | definition |` and
 `Signed: owner, YYYY-MM-DD`). Only a signed file is read.
 
-Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeline-reader).
+Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeline-reader) and
+`docs/2026-11-26-pipeline-scope/SPEC.md` (task metrics, pipelines, platform version).
+
+## Metrics
+
+The `taskmetrics` source reads every skill's `qa-task-metrics/v1` records
+(`output/**/metrics/*.json`, validated by `lib/task-metrics`). An invalid file is a warning, never
+a row. For the adopted skills, automation-review and defect-verify, cost, cost per success and time
+come only from these records, never from session logs. Without records the metric shows
+`NO_TASK_METRICS`, and without the source it shows `SOURCE_NOT_COLLECTED:taskmetrics`.
+
+- **By pipeline:** every automation-review metric shows All pipelines plus `customapp`, `grid`,
+  `libraryhome`, `reporteditor` and `subscription` (`status --breakdown pipeline`). Legacy
+  `afternoon` rows are placed by their view. A case seen in two pipelines counts once in All.
+- **By platform version:** filter with `status --platform-version <v>`, the page's
+  platform-version input (type a version or pick a known one), or `/api/*?platformVersion=`.
+  Break down with `--breakdown platform-version`.
+- **By attempt:** `--breakdown attempt` (first or retry). The related metrics are
+  `areview.attempts-mean`, `areview.retry-cost-share` and `areview.human-minutes`.
+- **TC fail frequency:** `status --metric areview.tc-fail-frequency [--breakdown pipeline]
+  [--limit N]`, or `/api/tc-fail-frequency`. Each row is one TC in one pipeline: failed rounds over
+  reviewed rounds, last failure and its version, last class, current streak and Jira. MultiJob
+  parents are left out.

@@ -60,13 +60,13 @@ then refactor, then commit. Record the proof under each task when it is done.
   - Proof T5/T6: automation-review + jenkins + qa-review + schedule + credential-store 324 files / 4181; scheduled.sh 99/99 (6 new round-gate checks); self-test incl. a round check. LIVE `run --profile grid --dry-run --no-judge` (Node 22.23): round `grid@11.6.1200.0167`, 5 parents, 0 pending, 2 stragglers, 5 excluded multijobs, 5 failing round builds → 5 cases (AGGrid_FitTo#393, AGGrid_Format#400, AGGrid_KeepOutlineState#380, CompoundGrid_E2E, NormalGrid_E2E), every case `view: Grid`, `pipeline: grid`; gather 25 s, whole run 26 s; `.env` mtime unchanged; nothing under output/automation-review/grid. Dead code removed: coveredByOthers, selectJobs, console child discovery. RED not captured for selfTest / roundHistory / roundGate / roundJobs. Gap: `.nvmrc` 22.13 ignores NODE_USE_ENV_PROXY, so the live path needs Node ≥ 22.21.
 
 ## Phase 3: Metrics writers
-- [ ] **T7 automation-review writes `failure_triage`, `review_run` and `script_fix` records** (L)
+- [x] **T7 automation-review writes `failure_triage`, `review_run` and `script_fix` records** (L)
   - Acceptance: attempts come from the judge, judge-repair, rule, hand, hand-retry, fix and
     re-review rounds; the cost attribution sums to the run total; evaluation is updated on settling
     events; `--minutes` on `outcome add` and `approve`; the self-test asserts the files.
 - [x] **T8 defect-verify writes `defect_verification` records** (M)
   - Proof: defect-verify + task-metrics 34 files / 377. Verdict from apply.json, else results.json (none → warning, no record); one `verify` attempt per read-ticket open, each costed by `costSession` over its window; cost report unchanged (still its own sessionLogs). platform_version null (no platform build in this skill).
-- [ ] **T9 `metrics backfill`** (M)
+- [x] **T9 `metrics backfill`** (M)
   - Acceptance: it covers existing runs, legacy ones included; `unavailable` where no transcript is
     left; nothing else in the run changes.
 
@@ -86,9 +86,12 @@ then refactor, then commit. Record the proof under each task when it is done.
   - Proof T11–T13: RED (new reader / breakdown / cost / tcFailFrequency tests failing on missing modules; 47 existing failing after the switch, ~40 rewritten to the task-metric rule); GREEN scorecard + task-metrics 332 files / 3453; self-test ok. Real ledger status (read-only): areview accuracy metrics identical to t0 with the cross-pipeline-only dedupe; adopted cost/time metrics now `SOURCE_NOT_COLLECTED:taskmetrics` until a collect with metrics files; new `areview.attempts-mean`, `retry-cost-share`, `human-minutes`; `areview.tc-fail-frequency` partial (47 TCs from legacy rows). `areview.cost-usd` = existing `cost.total:automation-review`. Also `lib/scorecard-ledger/lanes.mjs` gains `task-metric`. T14 must add UI wording for `NO_TASK_METRICS`.
 
 ## Phase 5: Docs, guard, verify
-- [ ] **T15 Docs and the adoption guard**
+- [x] **T15 Docs and the adoption guard**
   - Acceptance: SKILL.md for automation-review (version 2.0.0, Metrics section), harness-scorecard and
     defect-verify; the AGENTS.md "Task metrics contract" rule; METRICS-CATALOG; the
     `lib/tests/taskMetricsAdoption.test.mjs` guard.
+  - Proof T7/T9: RED attribute/evaluate module-not-found; GREEN automation-review + task-metrics 297 / 3607; self-test `metrics` check (one valid triage per case, one review_run, rule/judge attempts, judged cost `unavailable` when materialized); backfill byte-compare test; scheduled.sh 99/99. Not attributed: the `file` verb's session cost.
+  - Proof T15: guard `lib/tests/taskMetricsAdoption.test.mjs` RED 5 failing → GREEN 7/7; AGENTS.md rule 7; SKILL.md Metrics sections for automation-review (v2.0.0, rounds, credentials, pipelines), defect-verify, harness-scorecard. Also fixed two repo guards the new tests tripped (unbounded spawn in credentials/refs.test.mjs; per-test spawn budgets in statusTcFailFrequency + refs tests).
+  - Sweep: `npx vitest run lib skills/automation-review skills/harness-scorecard skills/defect-verify skills/jenkins skills/qa-wdio-fix-jobs` 1018 files / 12508 tests; both self-tests ok.
 - [ ] **T16 Live verification** against SPEC criteria 1–9 (`run --profile grid --dry-run --no-judge`
   live, `npm test`), with evidence in `evidence/`.

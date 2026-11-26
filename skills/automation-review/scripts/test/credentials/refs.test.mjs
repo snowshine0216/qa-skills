@@ -84,7 +84,7 @@ describe('run.sh credentials', () => {
   it('list prints the index only; forget removes the key (subprocess, temp main root)', async () => {
     const root = await store()
     const env = { ...process.env, QA_SKILLS_MAIN_ROOT: root }
-    const run = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, '..', '..', 'run.mjs'), ...args], { env, encoding: 'utf8' })
+    const run = (...args) => spawnSync(process.execPath, [join(import.meta.dirname, '..', '..', 'run.mjs'), ...args], { env, encoding: 'utf8', timeout: 30_000 })
     const listed = run('credentials', 'list')
     expect(listed.status).toBe(0)
     expect(listed.stdout).not.toContain('Stored-Pw')
@@ -94,7 +94,7 @@ describe('run.sh credentials', () => {
     expect(readFileSync(join(root, '.env'), 'utf8')).not.toContain('Stored-Pw')
     expect(JSON.parse(run('credentials', 'list').stdout).credentials).toEqual([])
     expect(run('credentials', 'forget').status).toBe(1)
-  })
+  }, 130_000) // 4 spawns × 30 s + setup (spawn-timeout-budget guard, #374)
   it('credentialsCommand rejects a malformed key', async () => {
     expect((await credentialsCommand(['forget', '--key', 'bad'], { env: {} })).exitCode).toBe(1)
   })

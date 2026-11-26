@@ -3,7 +3,7 @@
 //   handoff status --run <dir>
 import { APPROVAL_FOR } from '../../../../../lib/qa-review/index.mjs'
 
-export const APPROVE_USAGE = 'run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster]'
+export const APPROVE_USAGE = 'run.sh approve --run <run folder> --case <caseId> --for diagnose|jira|hand-action|fix --note "<owner words>" [--cluster] [--minutes N]'
 export const HANDOFF_USAGE = 'run.sh handoff status --run <run folder>'
 
 // A value may start with "--" only for --note (free text, the owner's own words). Shared with outcomeArgs.
@@ -25,19 +25,24 @@ export const requiredErrors = (spec, args) => Object.entries(spec.values)
   .map(([flag]) => `${flag} is required`)
 
 const APPROVE_SPEC = Object.freeze({
-  values: { '--run': 'run', '--case': 'case', '--for': 'for', '--note': 'note' },
+  values: { '--run': 'run', '--case': 'case', '--for': 'for', '--note': 'note', '--minutes': 'minutes' },
   flags: { '--cluster': 'cluster' },
   required: ['run', 'case', 'for', 'note'],
 })
 
+/** Pure: --minutes is the person-minutes this call cost (a non-negative number), recorded for the metrics. */
+export const minutesErrors = (m) => (m === null || (/^\d+(\.\d+)?$/.test(m) && Number(m) <= 100000) ? [] : ['--minutes must be a non-negative number'])
+export const minutesOf = (m) => (m === null ? 0 : Number(m))
+
 const approveValueErrors = (a) => [
   ...(a.for !== null && !APPROVAL_FOR.includes(a.for) ? ['--for must be diagnose, jira, hand-action or fix'] : []),
   ...(a.note !== null && a.note.trim() === '' ? ["--note must be the owner's own words (not empty)"] : []),
+  ...minutesErrors(a.minutes),
 ]
 
 /** @returns {{ ok: true, args: { run, case, for, note, cluster } } | { ok: false, errors }} */
 export const parseApproveArgs = (argv) => {
-  const init = { run: null, case: null, for: null, note: null, cluster: false }
+  const init = { run: null, case: null, for: null, note: null, cluster: false, minutes: null }
   const s = walk(APPROVE_SPEC, argv, { args: init, errors: [] })
   const errors = [...s.errors, ...requiredErrors(APPROVE_SPEC, s.args), ...approveValueErrors(s.args)]
   return errors.length > 0 ? { ok: false, errors } : { ok: true, args: s.args }

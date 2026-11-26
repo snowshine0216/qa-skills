@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { spawnSync } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+// Per-test budgets: spawns × BASH_TIMEOUT_MS (60 s) plus setup headroom (spawn-timeout-budget guard, #374).
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { openStore } from '../../lib/ledger/store.mjs'
@@ -40,7 +41,7 @@ describe('status (CLI): TC failure frequency, platform version and pipeline brea
     const body = JSON.parse(out.stdout)
     expect(body.result).toMatchObject({ metricId: 'areview.tc-fail-frequency', kind: 'view', count: 3 })
     expect(body.result.entries.map((e) => [e.pipeline, e.tcId, e.failedRounds, e.roundsReviewed])).toEqual([['grid', 'TC1_01', 2, 2], ['customapp', 'TC1_01', 1, 1]])
-  })
+  }, 70_000)
 
   it('--breakdown pipeline gives one group per pipeline; --platform-version narrows the rows and the denominator', () => {
     const grouped = JSON.parse(status(root, ['--metric', 'areview.tc-fail-frequency', '--breakdown', 'pipeline']).stdout)
@@ -48,22 +49,22 @@ describe('status (CLI): TC failure frequency, platform version and pipeline brea
     const narrowed = JSON.parse(status(root, ['--metric', 'areview.tc-fail-frequency', '--platform-version', '11.6.2', '--limit', '10']).stdout)
     expect(narrowed.filter).toEqual({ platformVersion: '11.6.2' })
     expect(narrowed.result.entries.map((e) => [e.pipeline, e.tcId, e.failedRounds, e.roundsReviewed])).toEqual([['customapp', 'TC1_01', 1, 1], ['grid', 'TC1_01', 1, 1], ['grid', 'TC2_01', 1, 1]])
-  })
+  }, 130_000)
 
   it('cost by pipeline: --breakdown pipeline on a cost metric, All first via the plain result', () => {
     const body = JSON.parse(status(root, ['--metric', 'cost.total:automation-review', '--breakdown', 'pipeline']).stdout)
     expect(body.result.metricId).toBe('cost.total:automation-review')
     expect(body.breakdown.map((g) => g.key).sort()).toEqual(['customapp', 'grid', 'libraryhome', 'reporteditor', 'subscription'])
-  })
+  }, 70_000)
 
   it('--limit must be a positive integer', () => {
     const out = status(root, ['--metric', 'areview.tc-fail-frequency', '--limit', 'x'])
     expect(out.status).toBe(1)
     expect(JSON.parse(out.stdout)).toMatchObject({ error: 'INVALID_LIMIT' })
-  })
+  }, 70_000)
 
   it('--breakdown platform-version works on a cost metric', () => {
     const body = JSON.parse(status(root, ['--metric', 'cost.total:automation-review', '--breakdown', 'platform-version']).stdout)
     expect(body.breakdown.map((g) => g.key).sort()).toEqual(['11.6.1', '11.6.2'])
-  })
+  }, 70_000)
 })

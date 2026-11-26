@@ -6,8 +6,10 @@ const CASE = 'reporteditor:2026-11-18:wdio-jenkins:J:TC1'
 describe('parseApproveArgs', () => {
   it('reads --run, --case, --for, --note and the --cluster flag', () => {
     expect(parseApproveArgs(['--run', '/r', '--case', CASE, '--for', 'diagnose', '--note', 'yes, diagnose it'])).toEqual({
-      ok: true, args: { run: '/r', case: CASE, for: 'diagnose', note: 'yes, diagnose it', cluster: false },
+      ok: true, args: { run: '/r', case: CASE, for: 'diagnose', note: 'yes, diagnose it', cluster: false, minutes: null },
     })
+    expect(parseApproveArgs(['--run', '/r', '--case', CASE, '--for', 'jira', '--note', 'ok', '--minutes', '12.5']).args.minutes).toBe('12.5')
+    expect(parseApproveArgs(['--run', '/r', '--case', CASE, '--for', 'jira', '--note', 'ok', '--minutes', '-3']).errors).toEqual(['--minutes must be a non-negative number'])
     expect(parseApproveArgs(['--cluster', '--run', '/r', '--case', CASE, '--for', 'jira', '--note', 'file it']).args.cluster).toBe(true)
   })
 

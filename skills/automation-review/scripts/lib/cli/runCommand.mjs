@@ -27,6 +27,7 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { allocateRun, reviewDateIn } from '../runstate/runId.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
+import { withMetricsIfHandedOff } from '../metrics/endStep.mjs'
 import { stampEndIfHandedOff, stampStart, withWarnings } from '../runstate/stamps.mjs'
 import { readApprovals } from '../handoff/io.mjs'
 import { readOutcomes } from '../outcomes/events.mjs'
@@ -71,7 +72,8 @@ const runLocked = (d, plan) => async ({ holder, setRunId }) => {
   const result = await executeRun(ctx)
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   const body = await resultBody(ctx, result, where)
-  return withWarnings(body, [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))])
+  const stamped = [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))]
+  return withMetricsIfHandedOff({ runDir, dataRoot: plan.dataRoot, env: d.env, now: d.now }, withWarnings(body, stamped))
 }
 
 export const runCommand = async (argv, deps = {}) => {

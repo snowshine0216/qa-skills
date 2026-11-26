@@ -31,8 +31,10 @@ const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const events = () => (existsSync(outcomesPath(root)) ? readFileSync(outcomesPath(root), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
 const clearances = () => events().filter((e) => e.event === 'clearance')
 
-// Every file under dir → sha256 of its bytes (the run-1 folder fingerprint).
+// Every file under dir → sha256 of its bytes (the run-1 folder fingerprint). metrics/ is left out: a clearance is a
+// settling event, so it rewrites the earlier call's evaluation there (SPEC D4); every other file stays untouched.
 const hashTree = (dir) => Object.fromEntries(readdirSync(dir, { recursive: true }).map(String).sort()
+  .filter((p) => !p.startsWith('metrics'))
   .filter((p) => statSync(join(dir, p)).isFile())
   .map((p) => [p, createHash('sha256').update(readFileSync(join(dir, p))).digest('hex')]))
 

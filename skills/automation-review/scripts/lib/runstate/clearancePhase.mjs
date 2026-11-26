@@ -8,6 +8,7 @@
 // outcomes.jsonl (normally stopped before the run) writes nothing and is a warning.
 import { join } from 'node:path'
 import { clearanceEvent, planClearance, specChangedOf } from '../outcomes/clearance.mjs'
+import { metricsForSettled } from '../metrics/endStep.mjs'
 import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
 import { passesFor } from '../outcomes/passes.mjs'
 import { lookupBaseline, wantsBaseline } from './baselineLookup.mjs'
@@ -73,6 +74,9 @@ export const clearancePhase = async (ctx, run, input) => {
   const plan = planClearance({ openCalls: input.openCalls, observations: input.observations, outcomes: current.outcomes })
   const { events, appended, warnings: lookups } = await appendPlanned(ctx, runId, plan)
   const record = clearanceRecord({ input, passesSeen, events, appended: appended.ok ? appended.appended : 0, thisRun: await countThisRun(dataRootOf(ctx), runId) })
-  const warnings = [...(input.warnings ?? []), ...lookups, ...(appended.ok ? [] : [`clearance: append failed (${appended.errors[0]})`])]
+  const metrics = appended.ok && appended.appended > 0
+    ? await metricsForSettled({ dataRoot: dataRootOf(ctx), env: ctx.env, now: ctx.clock }, events.map((e) => e.settles ?? e.value?.call))
+    : []
+  const warnings = [...(input.warnings ?? []), ...lookups, ...(appended.ok ? [] : [`clearance: append failed (${appended.errors[0]})`]), ...metrics]
   return { run: addErrors(withFields(run, { clearance: record }), warnings), report: record }
 }
