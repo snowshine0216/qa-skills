@@ -1,0 +1,665 @@
+{
+  "generatedAt": "2026-11-26T09:50:47.182Z",
+  "ledger": "/Users/xuyin/Documents/Repository/qa-skills/output/harness-scorecard/ledger.sqlite",
+  "note": "Read-only audit for SPEC-ledger-backfill. ledgerSessionUsd is the whole-session priced total; multi-run sessions are not split.",
+  "bySkill": {
+    "defect-verify": {
+      "sessions": 3,
+      "transcriptOnDisk": 0,
+      "ledgerPriced": 2,
+      "lostEverywhere": 1,
+      "multiRun": 1,
+      "ledgerUsdSum": 39.8
+    },
+    "qa-test-plan": {
+      "sessions": 7,
+      "transcriptOnDisk": 3,
+      "ledgerPriced": 6,
+      "lostEverywhere": 0,
+      "multiRun": 0,
+      "ledgerUsdSum": 52.4
+    },
+    "qa-test-run": {
+      "sessions": 7,
+      "transcriptOnDisk": 0,
+      "ledgerPriced": 7,
+      "lostEverywhere": 0,
+      "multiRun": 0,
+      "ledgerUsdSum": 370.23
+    },
+    "qa-wdio-author": {
+      "sessions": 3,
+      "transcriptOnDisk": 0,
+      "ledgerPriced": 3,
+      "lostEverywhere": 0,
+      "multiRun": 1,
+      "ledgerUsdSum": 131.21
+    },
+    "qa-wdio-fix-jobs": {
+      "sessions": 4,
+      "transcriptOnDisk": 0,
+      "ledgerPriced": 3,
+      "lostEverywhere": 1,
+      "multiRun": 3,
+      "ledgerUsdSum": 124.78
+    },
+    "rtt-verify": {
+      "sessions": 2,
+      "transcriptOnDisk": 0,
+      "ledgerPriced": 2,
+      "lostEverywhere": 0,
+      "multiRun": 2,
+      "ledgerUsdSum": 27.79
+    }
+  },
+  "sessions": [
+    {
+      "sessionId": "01a210ab-5f30-7d10-8511-62ed342b06fb",
+      "runtime": "codex",
+      "skills": [
+        "qa-wdio-fix-jobs"
+      ],
+      "runDirs": [
+        "qa-wdio-fix-jobs/20261125-web-dossier",
+        "qa-wdio-fix-jobs/20261125-web-dossier-followup",
+        "qa-wdio-fix-jobs/QAC-569-library-wdio-ship"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": null,
+      "ledgerStatus": "tokens-only",
+      "ledgerActiveMs": null,
+      "runCost": [
+        {
+          "runDir": "qa-wdio-fix-jobs/20261125-web-dossier",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        },
+        {
+          "runDir": "qa-wdio-fix-jobs/20261125-web-dossier-followup",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        },
+        {
+          "runDir": "qa-wdio-fix-jobs/QAC-569-library-wdio-ship",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "ac1a9b34-aec6-4023-ad7b-2d9cf9e911a1",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-fix-jobs"
+      ],
+      "runDirs": [
+        "qa-wdio-fix-jobs/ColorThemeDark_WDIO",
+        "qa-wdio-fix-jobs/Snapshots_Blade"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 38.459311400000004,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 14881300,
+      "runCost": [
+        {
+          "runDir": "qa-wdio-fix-jobs/ColorThemeDark_WDIO",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        },
+        {
+          "runDir": "qa-wdio-fix-jobs/Snapshots_Blade",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        }
+      ]
+    },
+    {
+      "sessionId": "c82e8af7-017c-443d-8c43-5fce7e2959a5",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-10750"
+      ],
+      "transcriptOnDisk": true,
+      "ledgerSessionUsd": null,
+      "ledgerStatus": null,
+      "ledgerActiveMs": null,
+      "runCost": []
+    },
+    {
+      "sessionId": "98f47a84-2278-42b1-aca4-21aa8362360a",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-6386-formal"
+      ],
+      "transcriptOnDisk": true,
+      "ledgerSessionUsd": 11.1402498,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1365410,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCIN-6386-formal",
+          "stepsFrom": "trace",
+          "runUsd": 9.855171200000001,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "461b3cf9-9157-4eba-8412-ea5492d2c3d7",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-6386-formal"
+      ],
+      "transcriptOnDisk": true,
+      "ledgerSessionUsd": 2.5192522000000004,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 284086,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCIN-6386-formal",
+          "stepsFrom": "trace",
+          "runUsd": 1.7713363999999998,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "b48d8e9c-1c75-4a81-a16c-b9872964094c",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-6386"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 11.376864399999999,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1951990,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCIN-6386",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "4d2cb4ab-472a-4694-a22a-be2a698bc487",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-6386"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 10.850678499999995,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 2063528,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCIN-6386",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "0bd7e226-a499-40d9-935d-c0879a9b7f33",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCIN-6386"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 8.446033400000001,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1529452,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCIN-6386",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "eab62e83-2104-4431-a315-2e204d2f1a8f",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-plan"
+      ],
+      "runDirs": [
+        "qa-test-plan/BCVE-11350"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 8.071332000000002,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1022371,
+      "runCost": [
+        {
+          "runDir": "qa-test-plan/BCVE-11350",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "f3046bbd-691b-442f-8b2e-9496383ebdc9",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-fix-jobs"
+      ],
+      "runDirs": [
+        "qa-wdio-fix-jobs/Snapshots_Blade"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 12.1674714,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 3458128,
+      "runCost": [
+        {
+          "runDir": "qa-wdio-fix-jobs/Snapshots_Blade",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "efd55abd-b818-4189-a674-4603d38ccca1",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-fix-jobs"
+      ],
+      "runDirs": [
+        "qa-wdio-fix-jobs/ReportEditor-20261116",
+        "qa-wdio-fix-jobs/ReportEditor-20261116-slice2"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 74.14852050000003,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 11102034,
+      "runCost": [
+        {
+          "runDir": "qa-wdio-fix-jobs/ReportEditor-20261116",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        },
+        {
+          "runDir": "qa-wdio-fix-jobs/ReportEditor-20261116-slice2",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        }
+      ]
+    },
+    {
+      "sessionId": "554c3eab-3df1-4cd9-85ac-1e8f2aee5a46",
+      "runtime": "claude",
+      "skills": [
+        "defect-verify"
+      ],
+      "runDirs": [
+        "defect-verify/BCVE-11754/20261121T0230Z-claude",
+        "defect-verify/BCVE-11755/20261121T0227Z-claude",
+        "defect-verify/BCVE-11757/20261121T0230Z-claude",
+        "defect-verify/BCVE-11760/20261121T0229Z-claude",
+        "defect-verify/BCVE-11761/20261121T0229Z-claude",
+        "defect-verify/BCVE-11800/20261121T0227Z-claude",
+        "defect-verify/BCVE-11817/20261121T0228Z-claude"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 35.35493919999998,
+      "ledgerStatus": "priced",
+      "ledgerActiveMs": 2522145,
+      "runCost": [
+        {
+          "runDir": "defect-verify/BCVE-11754/20261121T0230Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11755/20261121T0227Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11757/20261121T0230Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11760/20261121T0229Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11761/20261121T0229Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11800/20261121T0227Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        },
+        {
+          "runDir": "defect-verify/BCVE-11817/20261121T0228Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 6
+        }
+      ]
+    },
+    {
+      "sessionId": "df5ecbea-891b-4a95-92aa-fa05293e1a18",
+      "runtime": "claude",
+      "skills": [
+        "rtt-verify"
+      ],
+      "runDirs": [
+        "defect-verify/BCED-8036/20261118T0604Z-claude",
+        "defect-verify/BCVE-11686/20261118T0604Z-claude"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 14.4717369,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 3580870,
+      "runCost": [
+        {
+          "runDir": "defect-verify/BCED-8036/20261118T0604Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        },
+        {
+          "runDir": "defect-verify/BCVE-11686/20261118T0604Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 1
+        }
+      ]
+    },
+    {
+      "sessionId": "6c048265-d362-4aff-b085-b95bcbbd1ad6",
+      "runtime": "claude",
+      "skills": [
+        "rtt-verify"
+      ],
+      "runDirs": [
+        "defect-verify/BCIN-10864/20261119T0107Z-claude",
+        "defect-verify/BCIN-10865/20261119T0107Z-claude",
+        "defect-verify/BCIN-10866/20261119T0107Z-claude",
+        "defect-verify/BCIN-10875/20261119T0107Z-claude",
+        "defect-verify/BCIN-10887/20261119T0107Z-claude",
+        "defect-verify/BCVE-11756/20261119T0107Z-claude"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 13.322621100000006,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 4122467,
+      "runCost": [
+        {
+          "runDir": "defect-verify/BCIN-10864/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        },
+        {
+          "runDir": "defect-verify/BCIN-10865/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        },
+        {
+          "runDir": "defect-verify/BCIN-10866/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        },
+        {
+          "runDir": "defect-verify/BCIN-10875/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        },
+        {
+          "runDir": "defect-verify/BCIN-10887/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        },
+        {
+          "runDir": "defect-verify/BCVE-11756/20261119T0107Z-claude",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 5
+        }
+      ]
+    },
+    {
+      "sessionId": "5d103c1f-1ed4-4967-879b-0bcce2061777",
+      "runtime": "claude",
+      "skills": [
+        "defect-verify"
+      ],
+      "runDirs": [
+        "defect-verify/BCIN-10936/20261124T0101Z-claude"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 4.447443200000001,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1197265,
+      "runCost": [
+        {
+          "runDir": "defect-verify/BCIN-10936/20261124T0101Z-claude",
+          "stepsFrom": "cost-report",
+          "runUsd": 4.0356176,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "01a21092-32b6-7943-8403-c30ba6b35d0a",
+      "runtime": "codex",
+      "skills": [
+        "defect-verify"
+      ],
+      "runDirs": [
+        "defect-verify/BCFR-6572/20261125T0240Z-codex"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": null,
+      "ledgerStatus": "tokens-only",
+      "ledgerActiveMs": null,
+      "runCost": [
+        {
+          "runDir": "defect-verify/BCFR-6572/20261125T0240Z-codex",
+          "stepsFrom": "none",
+          "runUsd": null,
+          "sharedWith": 0
+        }
+      ]
+    },
+    {
+      "sessionId": "a709e0f6-06f6-4bff-8324-8dde6443d268",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-author"
+      ],
+      "runDirs": [
+        "qa-wdio-author/BCIN-6386/runs/20261119T014955Z-3841e9d0"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 23.662343799999995,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 26913624,
+      "runCost": []
+    },
+    {
+      "sessionId": "bf65e88e-344d-4121-91d6-ac1c59790979",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-author"
+      ],
+      "runDirs": [
+        "qa-wdio-author/BCIN-6386/runs/20261119T014955Z-3841e9d0"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 10.789244399999996,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 2207050,
+      "runCost": []
+    },
+    {
+      "sessionId": "af0b4ce5-dfb6-4c84-af4f-da80172f7a8a",
+      "runtime": "claude",
+      "skills": [
+        "qa-wdio-author"
+      ],
+      "runDirs": [
+        "qa-wdio-author/BCVE-11350/runs/20261121T073710Z-364a3d9d",
+        "qa-wdio-author/BCVE-11350/runs/20261123T054629Z-975db39f"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 96.75733470000014,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 53640054,
+      "runCost": []
+    },
+    {
+      "sessionId": "aff9deaf-59b0-44ec-b8ff-ba0a88186b0e",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCIN-6386/runs/20261118-0952"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 80.24628929999999,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 41941634,
+      "runCost": []
+    },
+    {
+      "sessionId": "50485557-dbd9-494e-b5d5-66f4dcd1aec3",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCVE-11350/runs/20261118-1132"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 18.610667400000008,
+      "ledgerStatus": "priced",
+      "ledgerActiveMs": 282551,
+      "runCost": []
+    },
+    {
+      "sessionId": "6f36a0b3-4b0e-4f77-a303-672e63f0a0d7",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCVE-11350/runs/20261118-1132"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 52.49984746500003,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 31841843,
+      "runCost": []
+    },
+    {
+      "sessionId": "4b38e9b3-a29b-4bea-8747-581b1a72e100",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCVE-11350/runs/20261118-1132"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 6.3681465,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 1983617,
+      "runCost": []
+    },
+    {
+      "sessionId": "28c41be3-eebe-4a68-8e10-94768173ac35",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCVE-11350/runs/20261118-1132"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 76.2477877999998,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 46082951,
+      "runCost": []
+    },
+    {
+      "sessionId": "f7f42160-f80c-4231-b446-a0dc41bc0a34",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCVE-11350/runs/20261118-1132"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 37.12675160000004,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 20195679,
+      "runCost": []
+    },
+    {
+      "sessionId": "8c1ae057-8daf-4e4a-9f80-3a023d00e929",
+      "runtime": "claude",
+      "skills": [
+        "qa-test-run"
+      ],
+      "runDirs": [
+        "qa-test-run/BCIN-6386/runs/20261117-1439"
+      ],
+      "transcriptOnDisk": false,
+      "ledgerSessionUsd": 99.12588029999984,
+      "ledgerStatus": "reported",
+      "ledgerActiveMs": 43134969,
+      "runCost": []
+    }
+  ]
+}
