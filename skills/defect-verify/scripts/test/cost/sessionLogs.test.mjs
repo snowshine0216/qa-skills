@@ -55,6 +55,21 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(res.subagents).toHaveLength(2)
   })
 
+  it('returns the active intervals of the main log and of each subagent log (ai time per step)', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [
+      JSON.stringify({ type: 'user', timestamp: '2026-11-21T10:00:00.000Z', message: { role: 'user', content: 'go' } }),
+      assistant('2026-11-21T10:00:30.000Z', 'a', 853),
+    ])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [
+      JSON.stringify({ type: 'user', timestamp: '2026-11-21T10:01:00.000Z', message: { role: 'user', content: `RUN_DIR=${runDir}` } }),
+      assistant('2026-11-21T10:01:20.000Z', 'b', 7),
+    ])
+    const res = load()
+    expect(res.main.active).toEqual([{ ts: '2026-11-21T10:00:30.000Z', ms: 30000 }])
+    expect(res.subagents[0].active).toEqual([{ ts: '2026-11-21T10:01:20.000Z', ms: 20000 }])
+  })
+
   it('keeps no message text', () => {
     stamp('claude', 'sess-1')
     writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET PROMPT'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])

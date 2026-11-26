@@ -1,0 +1,74 @@
+// Pure: the per-stage facts of one defect-verify run (SPEC-verify-metrics V1), for the record's flat
+// `context`. Every fact is a string, a number or null, read from the artifact the stage writes: a fact
+// whose file is absent, or whose file lacks the field, is null and never guessed. Booleans are 0/1.
+//   inclusion.json        linked_prs (the PRs checked), inclusion_next_action, inclusion_checks, inclusion_build, install_app
+//   cases.json            cases_planned, cases_approved, case_plan_revisions
+//   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed
+//   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
+//   comment-receipt.json  comment_posted, comment_id
+import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
+
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const stringOr = (v) => (typeof v === 'string' && v !== '' ? v : null)
+const lengthOr = (v) => (Array.isArray(v) ? v.length : null)
+const bit = (yes) => (yes ? 1 : 0)
+const countWhere = (list, pick) => (Array.isArray(list) ? list.filter(pick).length : null)
+
+// One check per build-inclusion step window (a re-check reopens the step); at least one when the file exists.
+const inclusionChecks = (inclusion, trace) => {
+  if (!isObject(inclusion)) return null
+  return Math.max(1, stepsFromTrace(trace ?? []).filter((s) => s.name === 'build-inclusion').length)
+}
+
+const inclusionFacts = (inclusion, trace) => {
+  const next = stringOr(inclusion?.nextAction)
+  return {
+    linked_prs: lengthOr(inclusion?.prs), inclusion_next_action: next, inclusion_checks: inclusionChecks(inclusion, trace),
+    inclusion_build: stringOr(inclusion?.target?.container), install_app: next === null ? null : bit(next === 'INSTALL_APP'),
+  }
+}
+
+const caseFacts = (cases) => {
+  const list = Array.isArray(cases?.cases) ? cases.cases : null
+  const approved = list && stringOr(cases.approvedBy) ? countWhere(list, (c) => (c?.action ?? 'run') === 'run') : null
+  const revisions = typeof cases?.revisions === 'number' ? cases.revisions : lengthOr(cases?.revisions)
+  return { cases_planned: lengthOr(list), cases_approved: approved, case_plan_revisions: revisions }
+}
+
+const verdictCount = (results, verdict) => countWhere(results?.cases, (c) => c?.verdict === verdict)
+
+const screenshotsOf = (results, files) => (files > 0 ? files : lengthOr(results?.screenshots))
+
+const resultFacts = (results, screenshotFiles) => ({
+  cases_passed: verdictCount(results, 'pass'), cases_failed: verdictCount(results, 'failed'), cases_blocked: verdictCount(results, 'blocked'),
+  screenshots: screenshotsOf(results, screenshotFiles ?? 0),
+})
+
+const verdictFacts = (results, apply) => {
+  const proposed = stringOr(results?.verdict)
+  const final = stringOr(apply?.verdict)
+  return { verdict_proposed: proposed, verdict_corrected: proposed && final ? bit(proposed !== final) : null }
+}
+
+const transitionOf = (apply) => {
+  if (apply.outcome === 'failed' && (apply.transition || apply.verdict === 'pass')) return 'failed'
+  return apply.outcome === 'applied' && apply.transition ? 'closed' : 'none'
+}
+
+const applyFacts = (apply) => {
+  if (!isObject(apply) || typeof apply.outcome !== 'string') return { label_applied: null, transition: null }
+  const labelled = Array.isArray(apply.plan) && apply.plan.some((s) => s?.kind === 'label')
+  return { label_applied: bit(apply.outcome === 'applied' && labelled), transition: transitionOf(apply) }
+}
+
+const commentFacts = (receipt) => {
+  if (!isObject(receipt)) return { comment_posted: null, comment_id: null }
+  const id = stringOr(receipt.commentId)
+  return { comment_posted: bit(id !== null), comment_id: id }
+}
+
+/** { inclusion, cases, results, apply, receipt, trace, screenshotFiles } (any may be absent) → flat facts. */
+export const stageFactsOf = ({ inclusion, cases, results, apply, receipt, trace, screenshotFiles } = {}) => ({
+  ...inclusionFacts(inclusion, trace), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
+  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply),
+})

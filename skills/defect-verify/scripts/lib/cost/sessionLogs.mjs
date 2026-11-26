@@ -2,11 +2,13 @@
 //
 // Finds the run's session from its stamp (<RUN_DIR>/receipts/session-*.json) and,
 // for Claude Code, reads the main and subagent transcripts that
-// lib/run-trace/usage/sessionFiles.mjs locates. Lines are reduced to usage numbers
-// and run-folder booleans right away; no message text is returned.
+// lib/run-trace/usage/sessionFiles.mjs locates. Lines are reduced to usage numbers,
+// active intervals ({ ts, ms }, activeIntervals.mjs) and run-folder booleans right
+// away; no message text is returned.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseAssistantUsage, namesRunDir, namesAnyRunDir } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
+import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
 
 const STAMP_FILE = /^session-.+\.json$/
@@ -40,15 +42,15 @@ const readStamp = (runDir) => {
 const subagentOf = ({ transcript }, runDir) => {
   const lines = readLines(transcript)
   const namesThisRun = namesRunDir(lines, runDir)
-  return { namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines) }
+  return { namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines) }
 }
 
 const claudeUsage = ({ runDir, sessionId, projectsDir }) => {
   if (!isSafeSessionId(sessionId)) return { main: notMeasured('stamp session id is not usable'), subagents: [] }
   const session = locateSession({ projectsDir, sessionId })
   if (!session) return { main: notMeasured(`no Claude session log found for session ${sessionId}`), subagents: [] }
-  const usage = parseAssistantUsage(readLines(session.mainLog))
-  return { main: { measured: true, usage }, subagents: session.subagents.map((s) => subagentOf(s, runDir)) }
+  const lines = readLines(session.mainLog)
+  return { main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines) }, subagents: session.subagents.map((s) => subagentOf(s, runDir)) }
 }
 
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)

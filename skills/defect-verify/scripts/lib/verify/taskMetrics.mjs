@@ -33,8 +33,12 @@ const attemptOf = ({ window, cost, outcome, model, available, n }) => ({
   elapsed_seconds: seconds(window), llm_cost_usd: available ? cost.usd : null,
 })
 
-// windows[i] pairs with costs[i] (a costSession result). verdict is the last attempt's outcome.
-export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0 }) => {
+// Steps only on a priced record: their costs must sum to its total (runSteps.mjs prices the same usage).
+const stepsPart = (steps, available) => (available && Array.isArray(steps) && steps.length > 0 ? { steps } : {})
+
+// windows[i] pairs with costs[i] (a costSession-shaped result). verdict is the last attempt's outcome.
+// facts: flat stage facts (stageFacts.mjs) merged into context; steps: runSteps.mjs output or null.
+export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {} }) => {
   const available = costs.every(priced)
   const model = mainModelOf(costs) ?? 'unknown'
   const attempts = windows.map((window, i) => attemptOf({
@@ -52,6 +56,6 @@ export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclu
     llm_cost_usd: available ? attempts.reduce((s, a) => s + a.llm_cost_usd, 0) : null,
     llm_cost_source: available ? 'transcript' : 'unavailable',
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
-    context: { jira_key: key, env }, recorded_at: recordedAt,
+    ...stepsPart(steps, available), context: { jira_key: key, env, ...facts }, recorded_at: recordedAt,
   }
 }

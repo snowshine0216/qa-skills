@@ -141,13 +141,20 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 
 ## Phase 3: defect-verify detail
 
-- [ ] **T9 Stage steps and stage facts** (M) · deps: T7
+- [x] **T9 Stage steps and stage facts** (M) · deps: T7
   - V1: one step per trace stage with `phase` (Jira read, Build inclusion, Case plan, Case verify, Verdict, Comment post, Apply) and `status`. The context facts come from `inclusion.json`, `cases.json`, `results.json`, `comment-receipt.json` and `apply.json`.
   - Acceptance:
     - a full-run fixture gives 9 steps and 7 phases, and the step costs sum to the total
     - every fact is null when its file is absent, never guessed
   - Verify: `npx vitest run skills/defect-verify`
   - Files: `lib/verify/stageFacts.mjs` (new), `taskMetrics.mjs`, `taskMetricsEnd.mjs`, tests
+  - Proof (implementer subagent; reviewed and re-run by the coordinator):
+    - RED: 9 failing tests, and 3 test files could not import their modules.
+    - GREEN: `npx vitest run skills/defect-verify lib/task-metrics lib/tests` passes, 97 files and 1111 tests (2 skipped).
+    - New modules: `runUsage.mjs` (one usage set feeds both the attempts and the steps, so their totals agree by construction), `runSteps.mjs` (phases, groups) and `stageFacts.mjs`.
+    - `costSession` is no longer called by defect-verify: a single run prices its session usage clipped to the stamp window. That is the same entries costSession(since/until) priced, so the old test values are unchanged.
+    - Not recorded: `env_slot` and `env_status`. `run.sh envs` prints them and never saves them, and `context.env` keeps `inclusion.target.env`.
+    - Read-only check on BCIN-10936: 4 cases planned, approved and passed; 5 screenshots; label applied; transition closed. Its cost is unavailable because the transcript is gone.
 
 - [ ] **T10 `SKIPPED` and pilot `defect_assessment` records** (M) · deps: T9
   - V3: a skipped run writes a record. `pilot check` writes one record per sampled key plus a `verify_batch` record for the orchestrator.

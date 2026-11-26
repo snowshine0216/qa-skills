@@ -62,6 +62,22 @@ describe('buildDefectRecord', () => {
     expect(r.llm_cost_usd).toBeCloseTo(0.75)
     expect(r.attempts.map((a) => a.outcome)).toEqual(['superseded', 'FIXED'])
   })
+  it('carries steps and flat stage facts when priced', () => {
+    const steps = [
+      { name: 'read-ticket', group: 'agent', phase: 'Jira read', status: 'ok', llm_cost_usd: 0.2, tokens: 4, ai_seconds: 3, wall_seconds: 5, machine_seconds: null },
+      { name: 'approve-verdict', group: 'gate', phase: 'Verdict', status: 'ok', llm_cost_usd: 0.3, tokens: 6, ai_seconds: null, wall_seconds: 60, machine_seconds: null },
+    ]
+    const r = buildDefectRecord(base({ steps, facts: { cases_planned: 4, comment_id: null } }))
+    expect(validateTaskMetrics(r)).toEqual([])
+    expect(r.steps).toEqual(steps)
+    expect(r.context).toEqual({ jira_key: 'BCVE-1', env: 'tec-l-1', cases_planned: 4, comment_id: null })
+  })
+  it('omits steps when the cost is unavailable, or when there are none', () => {
+    const steps = [{ name: 'read-ticket', group: 'agent', llm_cost_usd: 0.5, tokens: 1, ai_seconds: null, wall_seconds: 1, machine_seconds: null }]
+    expect(buildDefectRecord(base({ steps, costs: [{ transcriptFound: false, reason: 'NO_TRANSCRIPT' }] }))).not.toHaveProperty('steps')
+    expect(buildDefectRecord(base({ steps: null }))).not.toHaveProperty('steps')
+    expect(buildDefectRecord(base({ steps: [] }))).not.toHaveProperty('steps')
+  })
   it('is unavailable when no transcript was found', () => {
     const r = buildDefectRecord(base({ costs: [{ transcriptFound: false, reason: 'NO_TRANSCRIPT' }] }))
     expect(validateTaskMetrics(r)).toEqual([])

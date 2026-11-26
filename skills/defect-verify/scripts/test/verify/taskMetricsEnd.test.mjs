@@ -17,14 +17,18 @@ const setup = () => {
   writeFileSync(join(runDir, 'inclusion.json'), JSON.stringify({ target: { env: 'tec-l-1', container: '11.6.1' } }))
   return runDir
 }
+const OPUS = 'claude-opus-5-5'
+const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
+// 100k Opus 5.5 input tokens = $0.40; the 11:00 entry is outside the stamp window and is not this run's.
+const SESSION_USAGE = [entry('10:01:00', 100000), entry('11:00:00', 50000)]
 const metricsDeps = (over = {}) => ({
   readTrace: () => [{ kind: 'stage', stage: 'read-ticket', lifecycle: 'open', ts: T('10:00:30') }],
-  loadSession: () => ({ sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00') }),
+  loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'), main: { measured: true, usage: SESSION_USAGE }, subagents: [] }),
   readJson: (p) => JSON.parse(readFileSync(p, 'utf8')),
   readText: () => '---\nversion: 3.2.0\n---\n',
   isFile: (p) => existsSync(p) && statSync(p).isFile(),
   listDir: (p) => (existsSync(p) ? readdirSync(p) : []),
-  costSession: () => ({ transcriptFound: true, usd: 0.4, models: { 'claude-opus-5-5': { tokens: { input: 5, output: 5, cacheRead: 0, cacheCreation: 0 }, usd: 0.4 } } }),
+  costSession: () => { throw new Error('a run is priced from its loaded session usage, not costSession') },
   writeTaskMetrics, now: () => new Date(T('10:05:10')), skillMdPath: 'SKILL.md', projectsDir: '/nowhere', ...over,
 })
 
@@ -60,13 +64,95 @@ describe('runEnd writes a task-metrics record', () => {
   it('is unavailable without a session id', async () => {
     const runDir = setup()
     await writeEndMetrics(runDir, metricsDeps({ loadSession: () => ({ sessionId: null }), costSession }))
-    expect(readTaskMetrics(runDir)[0].record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+    expect(record).not.toHaveProperty('steps')
+  })
+  it('a single run is priced on the session usage inside its stamp window', async () => {
+    const runDir = setup()
+    await writeEndMetrics(runDir, metricsDeps())
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.llm_cost_usd).toBe(0.4)
+    expect(record.steps.reduce((sum, s) => sum + s.llm_cost_usd, 0)).toBeCloseTo(0.4, 12)
+  })
+  it('stage facts whose file is absent are null', async () => {
+    const runDir = setup()
+    await writeEndMetrics(runDir, metricsDeps())
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.context).toMatchObject({
+      jira_key: 'BCVE-1', env: 'tec-l-1', inclusion_build: '11.6.1', linked_prs: null, inclusion_next_action: null,
+      cases_planned: null, cases_approved: null, cases_passed: null, verdict_proposed: null, verdict_corrected: null,
+      comment_posted: null, comment_id: null, screenshots: 1, label_applied: null, transition: null,
+    })
+    expect(record.evidence).not.toContain('cases.json')
+    expect(record.evidence).not.toContain('comment-receipt.json')
+  })
+})
+
+describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () => {
+  const OPUS = 'claude-opus-5-5'
+  const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 77, cacheRead: 900, cacheCreation: 30, cacheCreation5m: 30, cacheCreation1h: 0 })
+  const pair = (name, open, close) => [{ kind: 'stage', stage: name, lifecycle: 'open', ts: T(open) }, { kind: 'stage', stage: name, lifecycle: 'close', ts: T(close) }]
+  const trace = [
+    ...pair('read-ticket', '10:01:00', '10:02:00'), ...pair('build-inclusion', '10:02:00', '10:03:00'),
+    ...pair('case-list', '10:05:00', '10:05:10'), ...pair('approve-cases', '10:05:10', '10:06:00'),
+    ...pair('browser-confirm', '10:06:00', '10:20:00'), ...pair('verdict', '10:21:00', '10:21:10'),
+    ...pair('approve-verdict', '10:21:10', '10:38:00'), ...pair('comment', '10:38:00', '10:39:00'), ...pair('apply', '10:39:10', '10:39:20'),
+  ]
+  const main = ['10:00:30', '10:01:30', '10:02:30', '10:04:00', '10:05:05', '10:05:30', '10:21:05', '10:30:00', '10:38:30', '10:39:15']
+    .map((s, i) => entry(s, 1000 + i * 37))
+  const sub = [entry('10:10:00', 8000), entry('10:15:00', 9000)]
+  const fullRun = () => {
+    const runDir = join(mkdtempSync(join(tmpdir(), 'dv-full-')), 'output', 'defect-verify', 'BCIN-10936', '20261124T0101Z-claude')
+    mkdirSync(join(runDir, 'screenshots'), { recursive: true })
+    ;['01-a.png', '02-b.png', '03-c.png'].forEach((f) => writeFileSync(join(runDir, 'screenshots', f), 'x'))
+    const json = (f, v) => writeFileSync(join(runDir, f), JSON.stringify(v))
+    writeFileSync(join(runDir, 'trace.jsonl'), trace.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    json('inclusion.json', { nextAction: 'VERIFY', target: { env: 'TEC_L_1183620', container: '11.6.1' }, prs: [{ url: 'u1' }] })
+    json('cases.json', { key: 'BCIN-10936', approvedBy: 'human', cases: [{ id: 'TC-01', action: 'run' }, { id: 'TC-02', action: 'run' }] })
+    json('results.json', { key: 'BCIN-10936', verdict: 'pass', screenshots: ['01-a.png'], cases: [{ id: 'TC-01', verdict: 'pass' }, { id: 'TC-02', verdict: 'pass' }] })
+    json('apply.json', { key: 'BCIN-10936', verdict: 'pass', outcome: 'applied', exitCode: 0, plan: [{ kind: 'label', args: [] }], transition: { id: '31', name: 'Resolve', to: 'Done' } })
+    json('comment-receipt.json', { issue: 'BCIN-10936', commentId: '1103513' })
+    return runDir
+  }
+  const deps = metricsDeps({
+    readTrace: () => trace,
+    loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:40:00'),
+      main: { measured: true, usage: main, active: [{ ts: T('10:01:30'), ms: 20000 }] },
+      subagents: [{ namesThisRun: true, namesOtherRun: false, usage: sub, active: [{ ts: T('10:10:00'), ms: 90000 }] }] }),
+    now: () => new Date(T('10:40:10')),
+  })
+
+  it('9 steps under 7 phases, gates grouped gate, step costs sum to the record, and the record validates', async () => {
+    const runDir = fullRun()
+    expect(await writeEndMetrics(runDir, deps)).toBe('')
+    const { record, errors } = readTaskMetrics(runDir)[0]
+    expect(errors).toEqual([])
+    expect(validateTaskMetrics(record, { runDir })).toEqual([])
+    const staged = record.steps.filter((s) => s.name !== '(between steps)')
+    expect(staged).toHaveLength(9)
+    expect(new Set(staged.map((s) => s.phase))).toEqual(new Set(['Jira read', 'Build inclusion', 'Case plan', 'Case verify', 'Verdict', 'Comment post', 'Apply']))
+    expect(record.steps.filter((s) => s.group === 'gate').map((s) => s.name)).toEqual(['approve-cases', 'approve-verdict'])
+    expect(record.steps.find((s) => s.name === 'browser-confirm')).toMatchObject({ group: 'subagent', ai_seconds: 90, status: 'ok' })
+    expect(record.steps.find((s) => s.name === 'read-ticket').ai_seconds).toBe(20)
+    expect(Math.abs(record.steps.reduce((sum, s) => sum + s.llm_cost_usd, 0) - record.llm_cost_usd)).toBeLessThanOrEqual(1e-6)
+    expect(record.llm_cost_usd).toBeCloseTo(costSessionUsage({ main, subagents: [{ id: 'x', usage: sub }] }).usd, 12)
+  })
+
+  it('stage facts come from the run folder artifacts, and cases.json and comment-receipt.json are evidence', async () => {
+    const runDir = fullRun()
+    await writeEndMetrics(runDir, deps)
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.context).toMatchObject({
+      jira_key: 'BCIN-10936', linked_prs: 1, inclusion_next_action: 'VERIFY', inclusion_checks: 1, inclusion_build: '11.6.1', install_app: 0,
+      cases_planned: 2, cases_approved: 2, case_plan_revisions: null, cases_passed: 2, cases_failed: 0, cases_blocked: 0, screenshots: 3,
+      verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1103513', label_applied: 1, transition: 'closed',
+    })
+    expect(record.evidence).toEqual(expect.arrayContaining(['cases.json', 'comment-receipt.json']))
   })
 })
 
 describe('writeEndMetrics in a batch (one session stamps several run folders)', () => {
-  const OPUS = 'claude-opus-5-5'
-  const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
   const stage = (stageName, lifecycle, s) => ({ kind: 'stage', stage: stageName, lifecycle, ts: T(s) })
   const runIn = (root, key) => {
     const dir = join(root, 'output', 'defect-verify', key, '20261121T1000Z-claude')
@@ -106,6 +192,9 @@ describe('writeEndMetrics in a batch (one session stamps several run folders)', 
     expect(rb.llm_cost_usd).toBeCloseTo(usd([main[1]]), 12)
     expect(ra.llm_cost_usd + rb.llm_cost_usd).toBeLessThan(usd(main, sub))
     expect(validateTaskMetrics(ra, { runDir: a })).toEqual([])
+    expect(validateTaskMetrics(rb, { runDir: b })).toEqual([])
+    expect(ra.steps.map((s) => s.name)).toEqual(['read-ticket', '(between steps)'])
+    expect(ra.steps.reduce((sum, s) => sum + s.llm_cost_usd, 0)).toBeCloseTo(ra.llm_cost_usd, 12)
   })
 
   it('the remainder goes to one verify_batch record in the first run, so the records add up to the session', async () => {

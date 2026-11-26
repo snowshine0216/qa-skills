@@ -1,0 +1,90 @@
+import { describe, it, expect } from 'vitest'
+import { stageFactsOf } from '../../lib/verify/stageFacts.mjs'
+
+const T = (s) => `2026-11-24T${s}.000Z`
+const stage = (name, lifecycle, s) => ({ kind: 'stage', stage: name, lifecycle, ts: T(s) })
+
+// Shapes copied from the real BCIN-10936 / BCFR-6572 run folders (values shortened).
+const inclusion = {
+  schema: 'build-inclusion/check/v1', key: 'BCFR-6572', nextAction: 'WAITING_FOR_BUILD',
+  target: { label: 'env PQ2SM', env: 'PQ2SM', container: '11.6.1200.0162' },
+  prs: [{ url: 'https://github.com/o/server/pull/15375', action: 'WAITING_FOR_BUILD' }, { url: 'https://github.com/o/server/pull/2' }],
+}
+const cases = {
+  key: 'BCIN-10936', approvedBy: 'human (chat)',
+  cases: [{ id: 'TC-01', action: 'run' }, { id: 'TC-02', action: 'run' }, { id: 'TC-03', action: 'skip' }],
+}
+const results = {
+  key: 'BCIN-10936', verdict: 'pass', screenshots: ['02-a.png'],
+  cases: [{ id: 'TC-01', verdict: 'pass' }, { id: 'TC-02', verdict: 'failed' }, { id: 'TC-03', verdict: 'blocked' }, { id: 'TC-04', verdict: 'pass' }],
+}
+const apply = {
+  key: 'BCIN-10936', verdict: 'pass', confirmed: true, outcome: 'applied', exitCode: 0,
+  plan: [{ kind: 'label', args: ['issue', 'edit', 'BCIN-10936', '--label', 'ai-verify-pass'] }, { kind: 'close', args: [], transition: { id: '31' } }],
+  transition: { id: '31', name: 'Resolve', to: 'Done' },
+}
+const receipt = { issue: 'BCFR-6572', commentId: '1105694', apiReadback: 'verified' }
+const trace = [stage('build-inclusion', 'open', '01:00:00'), stage('build-inclusion', 'close', '01:01:00'),
+  stage('build-inclusion', 'open', '01:02:00'), stage('build-inclusion', 'close', '01:03:00')]
+
+const NULL_FACTS = {
+  linked_prs: null, inclusion_next_action: null, inclusion_checks: null, inclusion_build: null, install_app: null,
+  cases_planned: null, cases_approved: null, case_plan_revisions: null,
+  cases_passed: null, cases_failed: null, cases_blocked: null, screenshots: null,
+  verdict_proposed: null, verdict_corrected: null, comment_posted: null, comment_id: null,
+  label_applied: null, transition: null,
+}
+
+describe('stageFactsOf', () => {
+  it('every fact is null when no artifact is present', () => {
+    expect(stageFactsOf({})).toEqual(NULL_FACTS)
+  })
+
+  it('reads every fact from the artifacts a full run writes', () => {
+    const facts = stageFactsOf({ inclusion, cases, results, apply, receipt, trace, screenshotFiles: 5 })
+    expect(facts).toEqual({
+      linked_prs: 2, inclusion_next_action: 'WAITING_FOR_BUILD', inclusion_checks: 2, inclusion_build: '11.6.1200.0162', install_app: 0,
+      cases_planned: 3, cases_approved: 2, case_plan_revisions: null,
+      cases_passed: 2, cases_failed: 1, cases_blocked: 1, screenshots: 5,
+      verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1105694',
+      label_applied: 1, transition: 'closed',
+    })
+  })
+
+  it('facts are flat: strings, numbers or null only', () => {
+    const facts = stageFactsOf({ inclusion, cases, results, apply, receipt, trace, screenshotFiles: 0 })
+    expect(Object.values(facts).every((v) => v === null || typeof v === 'string' || typeof v === 'number')).toBe(true)
+  })
+
+  it('INSTALL_APP is install_app 1; an untraced inclusion still counts one check', () => {
+    expect(stageFactsOf({ inclusion: { ...inclusion, nextAction: 'INSTALL_APP' } })).toMatchObject({ install_app: 1, inclusion_checks: 1 })
+  })
+
+  it('a corrected verdict (apply differs from results) is verdict_corrected 1', () => {
+    expect(stageFactsOf({ results, apply: { ...apply, verdict: 'failed', transition: null } })).toMatchObject({ verdict_proposed: 'pass', verdict_corrected: 1, transition: 'none' })
+  })
+
+  it('a planned or failed apply applied no label; a failed close is transition failed', () => {
+    expect(stageFactsOf({ apply: { ...apply, outcome: 'planned' } })).toMatchObject({ label_applied: 0, transition: 'none' })
+    expect(stageFactsOf({ apply: { ...apply, outcome: 'failed', exitCode: 3 } })).toMatchObject({ label_applied: 0, transition: 'failed' })
+  })
+
+  it('a field the artifact lacks is null, never guessed', () => {
+    const facts = stageFactsOf({ inclusion: { key: 'X' }, cases: { key: 'X' }, results: { key: 'X' }, apply: { key: 'X' }, receipt: { issue: 'X' } })
+    expect(facts).toMatchObject({
+      linked_prs: null, inclusion_next_action: null, inclusion_build: null, install_app: null,
+      cases_planned: null, cases_approved: null, cases_passed: null, verdict_proposed: null, verdict_corrected: null,
+      comment_posted: 0, comment_id: null, label_applied: null, transition: null,
+    })
+  })
+
+  it('without approval in cases.json the approved count is null; revisions come from the file when it holds them', () => {
+    const { approvedBy: _a, ...unapproved } = cases
+    expect(stageFactsOf({ cases: { ...unapproved, revisions: 2 } })).toMatchObject({ cases_planned: 3, cases_approved: null, case_plan_revisions: 2 })
+  })
+
+  it('screenshots fall back to results.json when the folder holds none', () => {
+    expect(stageFactsOf({ results, screenshotFiles: 0 }).screenshots).toBe(1)
+    expect(stageFactsOf({ results: { ...results, screenshots: undefined }, screenshotFiles: 0 }).screenshots).toBeNull()
+  })
+})

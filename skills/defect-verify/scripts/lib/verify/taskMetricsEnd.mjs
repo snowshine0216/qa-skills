@@ -1,17 +1,22 @@
-// The metrics part of `end` (SPEC D5): gather run files, price each attempt through the shared
-// costSession, write one defect_verification record. Never throws: problems are warning text.
-//   deps: readTrace, loadSession, readJson(path) (throws if absent), readText(path), isFile(path), listDir(path),
-//         costSession(args), writeTaskMetrics(runDir, record), now(), skillMdPath, projectsDir,
+// The metrics part of `end` (SPEC D5, SPEC-verify-metrics V1/V2): gather run files, price the run's
+// usage once (runUsage.mjs) into attempts and steps (runSteps.mjs), add the stage facts (stageFacts.mjs),
+// write one defect_verification record. Never throws: problems are warning text.
+//   deps: readTrace, loadSession (loadSessionUsage), readJson(path) (throws if absent), readText(path), isFile(path),
+//         listDir(path), writeTaskMetrics(runDir, record), now(), skillMdPath,
 //         sessionPeers({ runDir, sessionId }) -> other run dirs stamped by the same session (optional; [] = single run)
-// A batch run (peers present) is priced on its own share (runShare.mjs), never the whole session window.
+// A single run prices the session usage inside its stamp window; a batch run (peers present) prices its
+// own share (runShare.mjs), never the whole session window.
 import { join } from 'node:path'
 import { attemptWindows, buildDefectRecord, harnessVersionOf, verdictOf } from './taskMetrics.mjs'
 import { parseRunDir } from './runDir.mjs'
-import { runShareCosts, stepWindowsOf } from './runShare.mjs'
+import { runShareUsage, stepWindowsOf } from './runShare.mjs'
+import { attemptCostsOf, singleRunUsage } from './runUsage.mjs'
+import { runStepsOf } from './runSteps.mjs'
+import { stageFactsOf } from './stageFacts.mjs'
 import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
-const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'comment.json', 'apply.json'])
+const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
 const IMAGE = /\.(png|jpe?g)$/i
 
 const tryOr = (fn, fallback) => {
@@ -22,15 +27,14 @@ const tryOr = (fn, fallback) => {
   }
 }
 
-const evidenceOf = (runDir, deps) => [
-  ...FILES.filter((f) => deps.isFile(join(runDir, f))),
-  ...deps.listDir(join(runDir, 'screenshots')).filter((f) => IMAGE.test(f)).sort().map((f) => `screenshots/${f}`),
-]
+const readArtifacts = (runDir, deps) => {
+  const json = (file) => tryOr(() => deps.readJson(join(runDir, file)), null)
+  return { apply: json('apply.json'), results: json('results.json'), inclusion: json('inclusion.json'), cases: json('cases.json'), receipt: json('comment-receipt.json') }
+}
 
-const costsOf = (windows, session, deps) =>
-  windows.map((w) => (session.sessionId
-    ? deps.costSession({ sessionId: session.sessionId, since: w.startedAt, until: w.endedAt, projectsDir: deps.projectsDir })
-    : { transcriptFound: false, reason: 'NO_SESSION' }))
+const screenshotsOf = (runDir, deps) => deps.listDir(join(runDir, 'screenshots')).filter((f) => IMAGE.test(f)).sort()
+
+const evidenceOf = (runDir, screenshots, deps) => [...FILES.filter((f) => deps.isFile(join(runDir, f))), ...screenshots.map((f) => `screenshots/${f}`)]
 
 const peersOf = (runDir, session, deps) => (session.sessionId && deps.sessionPeers ? deps.sessionPeers({ runDir, sessionId: session.sessionId }) : [])
 
@@ -57,34 +61,40 @@ const writeBatchRecord = async ({ runs, session, nowIso, harnessVersion }, deps)
   deps.writeTaskMetrics(first, record)
 }
 
-// Single run: the session window, as before. Batch: each run's own share, plus the batch record.
-const attemptCosts = async ({ runDir, trace, windows, session, nowMs }, deps) => {
+// The usage this run's record prices (runUsage.mjs). Single run: the session inside its stamp window.
+// Batch: the run's own share (runShare.mjs), plus the runs that the batch record needs.
+const runUsageFor = async ({ runDir, trace, windows, session, nowMs }, deps) => {
   const peers = peersOf(runDir, session, deps)
-  if (peers.length === 0) return { costs: costsOf(windows, session, deps), runs: null }
+  if (peers.length === 0) return { run: singleRunUsage({ session, from: windows[0].startedAt, to: windows.at(-1).endedAt }), runs: null }
   const runs = await batchRunsOf({ runDir, trace, peers, nowMs }, deps)
-  return { costs: runShareCosts({ session, selfId: runDir, runs, windows }), runs }
+  return { run: runShareUsage({ session, selfId: runDir, runs }), runs }
+}
+
+const attemptWindowsOf = (trace, session, nowIso) => {
+  const opens = trace.filter((r) => r.kind === 'stage' && r.stage === 'read-ticket' && r.lifecycle === 'open').map((r) => r.ts)
+  const startedAt = session.startedAt ?? [...opens].sort()[0] ?? nowIso
+  return attemptWindows({ startedAt, endedAt: session.endedAt ?? nowIso, verifyOpens: opens })
 }
 
 const recordOf = async (runDir, deps) => {
-  const { key, run } = parseRunDir(runDir)
+  const { key, run: runName } = parseRunDir(runDir)
   const trace = await deps.readTrace(runDir)
   const session = await deps.loadSession(runDir)
-  const verdict = verdictOf({ apply: tryOr(() => deps.readJson(join(runDir, 'apply.json')), null), results: tryOr(() => deps.readJson(join(runDir, 'results.json')), null) })
+  const files = readArtifacts(runDir, deps)
+  const verdict = verdictOf(files)
   if (verdict === null) return { skip: 'no verdict recorded (apply.json or results.json)' }
-  const opens = trace.filter((r) => r.kind === 'stage' && r.stage === 'read-ticket' && r.lifecycle === 'open').map((r) => r.ts)
   const now = deps.now()
   const nowIso = now.toISOString()
-  const startedAt = session.startedAt ?? [...opens].sort()[0] ?? nowIso
-  const windows = attemptWindows({ startedAt, endedAt: session.endedAt ?? nowIso, verifyOpens: opens })
-  const { costs, runs } = await attemptCosts({ runDir, trace, windows, session, nowMs: now.getTime() }, deps)
+  const windows = attemptWindowsOf(trace, session, nowIso)
+  const { run, runs } = await runUsageFor({ runDir, trace, windows, session, nowMs: now.getTime() }, deps)
   const harnessVersion = harnessVersionOf(tryOr(() => deps.readText(deps.skillMdPath), ''))
+  const screenshots = screenshotsOf(runDir, deps)
   return {
     batch: runs ? { runs, session, nowIso, harnessVersion } : null,
     record: buildDefectRecord({
-      key, runName: run, verdict, windows, recordedAt: nowIso, costs, harnessVersion,
-      inclusion: tryOr(() => deps.readJson(join(runDir, 'inclusion.json')), null),
-      results: tryOr(() => deps.readJson(join(runDir, 'results.json')), null),
-      evidence: evidenceOf(runDir, deps),
+      key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
+      costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }),
+      facts: stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), evidence: evidenceOf(runDir, screenshots, deps),
     }),
   }
 }
