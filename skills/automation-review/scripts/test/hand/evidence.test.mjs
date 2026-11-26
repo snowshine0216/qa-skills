@@ -34,10 +34,28 @@ describe('PASS / FAIL need one attempt log per attempt and REPRO.md', () => {
     ['a wrong n', { ...log(1), n: 2 }, 'attempt-1.json: n must be 1'],
     ['no steps', { ...log(1), steps: 'clicked' }, 'attempt-1.json: steps must be a list of { action, url, observation }'],
     ['a step without an action', { ...log(1), steps: [{ url: null, observation: 'x' }] }, 'attempt-1.json: steps must be a list of { action, url, observation }'],
-    ['no times', { ...log(1), startedAt: '' }, 'attempt-1.json: startedAt and endedAt must be timestamps'],
     ['another outcome than the output', log(1, 'not-expected'), 'attempt-1.json: outcome must match attempts[0].outcome'],
   ])('an attempt log with %s is invalid', (_, bad, message) => {
     expect(errorsOf(pass(), { logs: { ...LOGS, 'attempt-1.json': bad } })).toEqual([message])
+  })
+})
+
+// #1267 (owner decision A, 2026-11-26): the CLI is the clock. The agent has none, so its times are
+// optional and never an error (hand-resume fills them from the evidence file mtimes).
+describe('attempt times are the CLI\'s, not the agent\'s', () => {
+  const { startedAt: _s, endedAt: _e, ...untimed } = log(1)
+  it.each([
+    ['no times', untimed],
+    ['empty times', { ...log(1), startedAt: '', endedAt: '' }],
+    ['guessed words', { ...log(1), startedAt: 'approximately 06:35', endedAt: 'rough placeholder' }],
+    ['non-string times', { ...log(1), startedAt: 635, endedAt: null }],
+  ])('an attempt log with %s stands', (_, timeless) => {
+    expect(errorsOf(pass(), { logs: { ...LOGS, 'attempt-1.json': timeless } })).toEqual([])
+  })
+
+  it('host unreachable: a probe log without times stands', () => {
+    const out = { verdict: 'INCONCLUSIVE (host unreachable)', attempts: [] }
+    expect(errorsOf(out, { files: ['attempt-1.json'], logs: { 'attempt-1.json': { ...untimed, outcome: 'blocked' } } })).toEqual([])
   })
 })
 

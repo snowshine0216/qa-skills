@@ -491,6 +491,17 @@ Per case, under `hand/<slug>/` in the run folder (kept after resume; only `hand/
 
 - `attempt-<n>.png` (exists today) and `attempt-<n>.json`: `{ n, startedAt, endedAt, steps: [{ action, url, observation }],
   outcome }`, written by the agent, validated.
+  - **Clarified 2026-11-26 (#1267, owner decision A): the CLI is the clock.** The agent has no clock and guessed its
+    times (2026-11-24: two outputs rejected for them and re-run, about 31 min of browser time; accepted ones held
+    "approximate" times). The agent writes `{ n, steps, outcome }` only; missing or unparseable `startedAt` / `endedAt`
+    are never an error (no `invalid output`, no retry). `hand-resume` reads the mtimes of the files in `hand/<slug>/`
+    before any write (`hand/outputs.mjs`) and derives the times (pure, `hand/attemptTimes.mjs`): `endedAt(n)` = the
+    latest mtime of `attempt-<n>.json` / `.png`; `startedAt(1)` = the earliest mtime of any evidence file (not the
+    CLI's `output.json` / `setup.json`); `startedAt(n)` = the `endedAt` of the latest earlier attempt. ISO UTC, no
+    milliseconds. The times go into each step log (the agent's other fields kept, scrubbed; its own times replaced)
+    and into the final `hand/<slug>.json` `attempts[i]`, both marked `timesFrom: "evidence-mtime"`. A re-run keeps the
+    times of a step log already marked (its rewrite changed its mtime). `startedAt(1)` is the first evidence write,
+    so it can be later than the real start of attempt 1.
 - `setup.json` / `setup.log.json` when shape (b) applied.
 - `REPRO.md`, agent-written: the steps as actually performed, in the Jira STR shape (`Open … as <user>`, numbered steps,
   `Expect …`, Actual), with the screenshot names. F4 files from it. No password.

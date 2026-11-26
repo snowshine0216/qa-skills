@@ -1,7 +1,7 @@
 // hand-resume hardening (Checkpoint D): secrets removed on every exit but the wait, a verified
 // manifest (sha256 recorded at hand), paths rebuilt from the caseId, and the stored hand date.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { existsSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, utimesSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
@@ -140,5 +140,40 @@ describe('hand-resume: one automatic re-dispatch (SPEC-hand-check F1)', () => {
     t.writeOutput()
     expect(await t.resume()).toMatchObject({ exitCode: 1, error: 'INVALID_RUN_FILES' })
     expect(existsSync(t.secretsDir)).toBe(false)
+  })
+})
+
+// #1267 (owner decision A): the agent has no clock; hand-resume is the source of the attempt times.
+describe('hand-resume: the CLI is the clock of a hand check', () => {
+  const recordOf = () => readJson(join(t.dir, 'hand', `${PROD_SLUG}.json`))
+  const folder = () => join(t.dir, 'hand', PROD_SLUG)
+  const stamp = (name, iso) => utimesSync(join(folder(), name), new Date(iso), new Date(iso))
+  const agentLogs = (times) => [1, 2, 3].forEach((n) => {
+    writeFileSync(join(folder(), `attempt-${n}.json`), JSON.stringify({ n, ...times(n), outcome: 'expected', steps: [] }))
+  })
+  const stampAll = () => [1, 2, 3].forEach((n) => {
+    stamp(`attempt-${n}.png`, `2026-11-24T06:3${n}:00Z`)
+    stamp(`attempt-${n}.json`, `2026-11-24T06:3${n}:30Z`)
+  })
+
+  it.each([
+    ['no times', () => ({})],
+    ['guessed times', () => ({ startedAt: 'approximately 06:35', endedAt: 'rough placeholder' })],
+  ])('step logs with %s are valid: no invalid output, no retry; the record and step logs carry the CLI times', async (_, times) => {
+    await t.hand()
+    t.writeOutput()
+    agentLogs(times)
+    stamp('REPRO.md', '2026-11-24T06:40:00Z')
+    stampAll()
+    expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
+    expect(t.runJson().hand.retry).toBeUndefined()
+    const record = recordOf()
+    expect(record).toMatchObject({ verdict: 'PASS', status: 'checked', timesFrom: 'evidence-mtime' })
+    expect(record.attempts.map((a) => [a.startedAt, a.endedAt])).toEqual([
+      ['2026-11-24T06:31:00Z', '2026-11-24T06:31:30Z'],
+      ['2026-11-24T06:31:30Z', '2026-11-24T06:32:30Z'],
+      ['2026-11-24T06:32:30Z', '2026-11-24T06:33:30Z'],
+    ])
+    expect(readJson(join(folder(), 'attempt-2.json'))).toMatchObject({ n: 2, startedAt: '2026-11-24T06:31:30Z', endedAt: '2026-11-24T06:32:30Z', timesFrom: 'evidence-mtime' })
   })
 })

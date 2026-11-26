@@ -65,4 +65,21 @@ describe('finalRecord', () => {
     expect(rec).toMatchObject({ caseId: ID, verdict: 'INCONCLUSIVE (scope violation)', class: null, when: '2026-11-19', jira: null, agentVerdict: 'FAIL PRODUCT', status: 'scope-violation', attempts: [], notes: 'Total wrong.' })
     expect(rec.siblings).toEqual([SIB])
   })
+
+  // #1267: the CLI is the clock; the record carries its attempt times and says where they come from.
+  it('carries the CLI attempt times (timesFrom evidence-mtime) in place of the agent\'s', () => {
+    const attempts = [{ n: 1, outcome: 'not-expected', observation: 'wrong', screenshot: 'a.png', startedAt: 'approximately 06:35' }]
+    const times = { 1: { startedAt: '2026-11-24T06:30:05Z', endedAt: '2026-11-24T06:34:10Z' } }
+    const r = handResult({ request, output: output({ attempts }), validation: VALID, today: '2026-11-20' })
+    const rec = finalRecord(r, output({ attempts }), times)
+    expect(rec.attempts).toEqual([{ n: 1, outcome: 'not-expected', observation: 'wrong', screenshot: 'a.png', ...times[1] }])
+    expect(rec.timesFrom).toBe('evidence-mtime')
+  })
+
+  it('without CLI times: no timesFrom and no agent times', () => {
+    const attempts = [{ n: 1, outcome: 'expected', startedAt: 'guess', endedAt: 'guess' }]
+    const rec = finalRecord(handResult({ request, output: output({ attempts }), validation: VALID, today: '2026-11-20' }), output({ attempts }))
+    expect(rec.attempts).toEqual([{ n: 1, outcome: 'expected' }])
+    expect(rec).not.toHaveProperty('timesFrom')
+  })
 })
