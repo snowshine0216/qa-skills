@@ -69,7 +69,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - The automation-review, defect-verify and scorecard reader suites and the adoption guard are still green.
     - The rules are in a new `stepRules.mjs`; `checks.mjs` needed no change.
 
-- [ ] **T4 `backfill` source, attempt `cost_source`, `shared_session`** (S) · deps: T3
+- [x] **T4 `backfill` source, attempt `cost_source`, `shared_session`** (S) · deps: T3
   - C1 cost-source rules.
   - Acceptance:
     - `backfill` requires `context.backfill_from`
@@ -77,6 +77,11 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - `shared_session` is verdictless and requires `shared_runs` and `shared_run_count`
   - Verify: `npx vitest run lib/task-metrics`
   - Files: `schema.mjs`, `attempts.mjs`, `checks.mjs`, tests
+  - Proof:
+    - RED: the new test file could not import `costSource.mjs`, and the schema test failed.
+    - GREEN: `lib/task-metrics` passes, 135 tests. With automation-review, defect-verify, the scorecard readers and the guard: 448 files, 5215 tests.
+    - One existing test's expected message changed, because it lists the cost sources.
+    - New modules: `costSource.mjs` (`costSourceOf`, exported from the index) and `sourceRules.mjs`.
 
 - [ ] **T5 Human effort log and CLI** (M) · deps: T3
   - C2: `cli/effort.mjs` appends to `metrics/human-effort.jsonl`. `effortOf` sums the entries, and `gateSecondsOf` gives the gate clock.
