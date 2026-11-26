@@ -245,7 +245,9 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   ([below](#round-4-window-rules-and---from-load)).
   The trace must be a recorded run: a window state without the browser's `resources` (a hand-built trace) is refused.
 - **Pre-pass** (`reduceUnits.mjs prePass`): drops Waits, steps with no replay, scrolls that changed neither the window
-  scroll nor the clickable points, and clicks with an empty fingerprint. Its result is replayed once; if it does not
+  scroll nor the clickable points, clicks with an empty fingerprint, and (round 5, `inertSteps.mjs`) a title-bar
+  Close the run stayed through: for 5 s after the press the run stayed on the same page, showed no save question and
+  had no Reload, Back or Forward (an acting Close shows its effect within about 200 ms in the recorded runs). Its result is replayed once; if it does not
   reproduce, the whole window is replayed once. If neither reproduces, nothing is reduced (ddmin needs a reproducing
   start) and the gate runs on the window.
 - **ddmin** (`ddmin.mjs`, 1-minimal): one fresh session per candidate, the same oracle. Candidates keep the window
