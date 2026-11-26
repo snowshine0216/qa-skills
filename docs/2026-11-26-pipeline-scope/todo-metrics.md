@@ -30,7 +30,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - Subprocess `endBatch.test.mjs` (real transcript reading): run A = \$0.004, its own 1000 tokens. With the peers dep removed, the same test gets \$0.028, the whole 7000-token session: the 7× double count.
     - Added `sessionPeers.mjs` (I/O, no symlinks, skips `_pilot`) and its test.
 
-- [ ] **T2 `verify_batch` record takes the remainder** (M) · deps: T1
+- [x] **T2 `verify_batch` record takes the remainder** (M) · deps: T1
   - Main-thread usage outside every batch run's step windows goes to one verdictless `verify_batch` record in the first run folder (earliest start). It is recomputed on every `end`, so the result does not depend on which `end` runs last.
   - Acceptance:
     - `verify_batch` added to `VERDICTLESS_TASK_TYPES`
@@ -38,11 +38,20 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - a second `end` on another batch run rewrites the same batch record (`versions/` keeps the old one)
   - Verify: `npx vitest run skills/defect-verify lib/task-metrics`
   - Files: `lib/task-metrics/schema.mjs`, `skills/defect-verify/scripts/lib/verify/batchRecord.mjs` (new), `taskMetricsEnd.mjs`, tests
+  - Proof:
+    - RED: 3 failing (the validator rejected a null verdict on `verify_batch`; no batch record; e2e), and `batchRecord.test.mjs` could not import its module.
+    - GREEN: `npx vitest run skills/defect-verify lib/task-metrics lib/tests/spawn-timeout-budget.test.mjs lib/tests/unbounded-exec.test.mjs` passes, 40 files and 404 tests.
+    - e2e (real transcript reading): A \$0.004 + B \$0.008 + batch \$0.016 = the 7000-token session, to 12 decimal places.
+    - The batch record is the same whichever run's `end` writes it.
+    - Subagents that name no run, or name a run with no trace, go to the batch record, so the total still holds.
+    - Also fixed the T1 e2e test's missing child timeout (`NODE_TIMEOUT_MS`, test budget 2×+5 s), which tripped the unbounded-exec and spawn-budget guards at the T1 commit.
 
 ### Checkpoint A
-- [ ] Focused suites green.
-- [ ] `end` run against a temp copy of BCIN-10936 writes a record whose total equals its `cost_report.json` totals.
-- [ ] Commit, then review with the owner (the fix is live for the next batch).
+- [x] Focused suites green: `npx vitest run lib skills/defect-verify skills/automation-review skills/harness-scorecard` → 1001 files and 12216 tests, 2 failures:
+  - the spawn budget guard, fixed in T2;
+  - `lib/credential-store/tests/storeIo.test.mjs` "envPathOf honours QA_SKILLS_MAIN_ROOT", which expects `/tmp/x/.env` and gets `/private/tmp/x/.env` (macOS realpath). It is pre-existing and unrelated: `lib/credential-store` is untouched on this branch.
+- [ ] ~~`end` against a temp copy of BCIN-10936~~ **gap:** its session transcript no longer exists (0 of the 17 defect-verify transcripts remain), so a live re-pricing cannot run. It is replaced by the subprocess `endBatch.test.mjs`, which reads a real transcript file through `verify.mjs end`.
+- [ ] Review with the owner (the fix is live for the next batch).
 
 ## Phase 2: Contract extensions (`lib/task-metrics`)
 

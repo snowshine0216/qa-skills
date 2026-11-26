@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { costSessionUsage, readTaskMetrics, validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
+import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const SKILL_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 const SESSION = '11111111-2222-3333-4444-555555555555'
@@ -22,7 +23,8 @@ const runFolder = (base, key, steps) => {
 }
 
 describe('verify.mjs end in a batch (subprocess, real transcript reading)', () => {
-  it('each run folder gets its own share of the one session, and the shares do not exceed the session', () => {
+  // two `end` children, one per run folder
+  it('each run folder gets its own share of the one session, and the shares do not exceed the session', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {
     const base = mkdtempSync(join(tmpdir(), 'dv-e2e-'))
     const projects = join(base, 'projects')
     mkdirSync(join(projects, 'proj'), { recursive: true })
@@ -31,11 +33,11 @@ describe('verify.mjs end in a batch (subprocess, real transcript reading)', () =
     const b = runFolder(base, 'BCVE-2', [stage('read-ticket', 'open', '10:10:00'), stage('read-ticket', 'close', '10:20:00')])
     const env = { PATH: process.env.PATH, HOME: base, CLAUDE_PROJECTS_DIR: projects, QA_SKILLS_MAIN_ROOT: base }
     for (const dir of [a, b]) {
-      const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'end', dir], { cwd: SKILL_ROOT, env, encoding: 'utf8' })
+      const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'end', dir], { cwd: SKILL_ROOT, env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
       expect(r.status).toBe(0)
       expect(r.stderr).not.toMatch(/task metrics not written/)
     }
-    const ra = readTaskMetrics(a)[0].record
+    const ra = readTaskMetrics(a).map((x) => x.record).find((r) => r.task_type === 'defect_verification')
     const rb = readTaskMetrics(b)[0].record
     expect(validateTaskMetrics(ra, { runDir: a })).toEqual([])
     expect(ra.llm_cost_source).toBe('transcript')
@@ -44,5 +46,8 @@ describe('verify.mjs end in a batch (subprocess, real transcript reading)', () =
     expect(rb.llm_cost_usd).toBeCloseTo(usdOf(2000), 12)
     // The 4000-token entry at 10:45 is in no run's window: neither record claims it (T2 gives it to verify_batch).
     expect(ra.llm_cost_usd + rb.llm_cost_usd).toBeLessThan(usdOf(7000))
+    const batchRecord = readTaskMetrics(a).map((x) => x.record).find((r) => r.task_type === 'verify_batch')
+    expect(batchRecord.llm_cost_usd).toBeCloseTo(usdOf(4000), 12)
+    expect(ra.llm_cost_usd + rb.llm_cost_usd + batchRecord.llm_cost_usd).toBeCloseTo(usdOf(7000), 12)
   })
 })

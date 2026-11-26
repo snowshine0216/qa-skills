@@ -107,4 +107,22 @@ describe('writeEndMetrics in a batch (one session stamps several run folders)', 
     expect(ra.llm_cost_usd + rb.llm_cost_usd).toBeLessThan(usd(main, sub))
     expect(validateTaskMetrics(ra, { runDir: a })).toEqual([])
   })
+
+  it('the remainder goes to one verify_batch record in the first run, so the records add up to the session', async () => {
+    const { a, b, deps } = batch()
+    await writeEndMetrics(a, deps)
+    const afterFirstEnd = readTaskMetrics(a).map((x) => x.record).find((r) => r.task_type === 'verify_batch')
+    await writeEndMetrics(b, deps)
+    const recordsA = readTaskMetrics(a).map((x) => x.record)
+    const batchRecord = recordsA.find((r) => r.task_type === 'verify_batch')
+    expect(batchRecord).toBeDefined()
+    expect(readTaskMetrics(b).map((x) => x.record.task_type)).toEqual(['defect_verification'])
+    expect(validateTaskMetrics(batchRecord, { runDir: a })).toEqual([])
+    const ra = recordsA.find((r) => r.task_type === 'defect_verification')
+    const rb = readTaskMetrics(b)[0].record
+    expect(batchRecord.llm_cost_usd).toBeCloseTo(usd([main[2]]), 12)
+    expect(ra.llm_cost_usd + rb.llm_cost_usd + batchRecord.llm_cost_usd).toBeCloseTo(usd(main, sub), 12)
+    // whichever run's end writes it, the batch record comes out the same
+    expect(batchRecord).toEqual(afterFirstEnd)
+  })
 })
