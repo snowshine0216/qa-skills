@@ -84,6 +84,9 @@ so long stack-frame paths wrap inside the card. Added after T10 (probe at 390px)
   is kept as `…-<sha8>.prior.html`. After the copy, the sha256 is re-read and compared; a mismatch
   is exit 2. The `areview-` prefix is skipped by the scorecard's Grok reader (`scorecard-areview`),
   so nothing is double counted.
+- **Clarified 2026-11-26 (#1266):** every in-place re-render refreshes the publish copy too (`approve`, `outcome add`,
+  `file`; `runstate/inPlaceRender.mjs`), with the same check. The check compares the copy with `report.sha256` in the run
+  folder, never with `run.json` `publish`, so these verbs leave `run.json` alone past the handoff.
 
 ## Project structure
 

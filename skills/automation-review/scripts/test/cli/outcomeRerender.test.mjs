@@ -1,14 +1,18 @@
 // `outcome add` re-renders the run of the reported call in place (handed-off, awaiting-hand, re-rendered): the
 // person's verdict, as new as or newer than the run's hand check, shows in the Hand check column and drives the
-// action gate (PASS → no ticket). The run state, run.json and hand/ stay as they were.
+// action gate (PASS → no ticket). The run state, run.json and hand/ stay as they were. The publish copy is refreshed
+// from the new page (#1266), checked against report.sha256 like every publish.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { outcomeCommand } from '../../lib/cli/outcome.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
+import { loadProfile } from '../../lib/runstate/loadProfile.mjs'
+import { publishRun } from '../../lib/runstate/publishPhase.mjs'
 import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
@@ -16,6 +20,8 @@ const PROD = `${RUN}:wdio-jenkins:Menubar:TC85654`
 let root
 let dir
 const readText = (path) => readFileSync(path, 'utf8')
+const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
+const copyPath = () => join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
 const deps = () => ({
   ...pipelineDeps(root), packPath: join(root, 'pack.json'), now: () => new Date('2026-11-19T06:00:00Z'),
   stampIo: { stamp: async () => ({ ok: true }), hasSessionStamp: () => false },
@@ -72,6 +78,27 @@ describe('outcome add on a call of a re-rendered run', () => {
     expect(out).toMatchObject({ exitCode: 1, error: 'RENDER_FAILED', errors: ['render boom'] })
     const outcomes = readText(join(root, 'output/automation-review/registry/outcomes.jsonl')).split('\n').filter(Boolean).map((l) => JSON.parse(l))
     expect(outcomes.filter((o) => o.source?.kind === 'person')).toEqual([expect.objectContaining({ settles: PROD, event: 'hand-verdict', value: expect.objectContaining({ verdict: 'PASS' }) })])
+  })
+
+  it('refreshes the publish copy from the new page (#1266); run.json untouched, and a later publish from it succeeds', async () => {
+    const run = readText(join(dir, 'run.json'))
+    const before = sha(copyPath())
+    const out = await report('PASS', '2026-11-20')
+    expect(out).toMatchObject({ exitCode: 0, publish: { path: copyPath(), sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
+    expect(sha(copyPath())).toBe(sha(join(dir, 'report.html')))
+    expect(sha(out.publish.prior)).toBe(before)
+    expect(readText(join(dir, 'run.json'))).toBe(run)
+    const ctx = { runDir: dir, profile: (await loadProfile('reporteditor')).profile, env: deps().env, home: '/Users/u', clock: deps().now }
+    expect(await publishRun(ctx, JSON.parse(run))).toMatchObject({ failed: false, publish: { action: 'unchanged', sha256: sha(join(dir, 'report.html')) } })
+  })
+
+  it('a publish that cannot be written: exit 2 PUBLISH_FAILED, the outcome and the new page kept (#1266)', async () => {
+    const blocker = join(root, 'not-a-folder')
+    writeFileSync(blocker, 'x')
+    const env = { ...deps().env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker }
+    const out = await outcomeCommand(['add', '--case', PROD, '--event', 'hand-verdict', '--verdict', 'PASS', '--when', '2026-11-20'], { ...deps(), env })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', appended: 1, render: { action: 'versioned' }, publish: { action: 'failed' } })
+    expect(rowOf('TC85654')).toContain('<td>2026-11-20 PASS (reported by a person)</td>')
   })
 
   it('a person verdict older than the run hand check is recorded but does not change the page', async () => {

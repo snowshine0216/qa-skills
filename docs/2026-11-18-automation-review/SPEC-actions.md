@@ -113,8 +113,13 @@ The Decision is immutable (first call = scored triage). Indicators are a pure vi
 - Links: Jira keys to `https://strategyagile.atlassian.net/browse/<key>`, PRs only when on `github.com`.
 - A handoff regeneration (`approve`) keeps every non-packet entry under `handoff/jira/` and `handoff/fix/` byte-identical
   (`*.result.json`, `*.ticket.json`, other files and folders); stale packets still go.
-- `approve` re-renders the report in place after recording (state kept, earlier page in `versions/`); it does not refresh the
-  publish copy. An unreadable `approvals.jsonl` / `outcomes.jsonl` renders as empty with a red "Actions." notice at the top.
+- `approve` re-renders the report in place after recording (state kept, earlier page in `versions/`). **Clarified
+  2026-11-26 (#1266):** it then refreshes the publish copy, as do `outcome add` and `file` (the same checksum-safe copy as
+  `hand-resume`: a differing copy kept as `.prior.html`, the copy re-read against `report.sha256`); the JSON line carries
+  `publish` `{ path, sha256, action }` (`skipped` for `--dry-run` runs and `publish.copy: false`). A failed copy is exit 2
+  `PUBLISH_FAILED` with the approval / outcome / filing and the new page kept (a `file` attempt that already failed keeps its
+  own error; the copy's is `publishError`). `run.json` is not written for it: the copy is checked against `report.sha256`,
+  never `run.json` `publish`, so the next publish (`hand-resume`, `resume`) passes without it. An unreadable `approvals.jsonl` / `outcomes.jsonl` renders as empty with a red "Actions." notice at the top.
 - `approve --for jira | fix` is taken on a `handed-off`, `awaiting-hand` or `re-rendered` run (the per-case action gate
   decides), so a hand FAIL PRODUCT is approvable on the run that found it; `diagnose` and `hand-action` keep the `handed-off`
   rule. Past the handoff the smallest safe option is used: the approval is recorded and the report re-rendered in place, but

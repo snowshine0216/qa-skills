@@ -5,11 +5,11 @@
 //                        in place. handoff/ is not rebuilt and run.json is not written, so the hand check's
 //                        packets, hand/ folder, manifest and its recorded sha256 stay exactly as hand left them
 //                        (a failed re-render too: RENDER_FAILED, the approval kept, run.json untouched).
-// The re-render keeps the run state; a re-rendered run keeps this run's hand results (as hand-resume renders it),
-// an awaiting-hand run renders as the handed-off page.
+// Both re-render with runstate/inPlaceRender.mjs reRenderPublished: the state kept, then the publish copy refreshed
+// (`publish` in the body; a failed copy is exit 2 PUBLISH_FAILED with the approval kept; run.json not written for it).
 import { appendApprovals } from '../handoff/io.mjs'
 import { refreshHandoff } from '../runstate/handoffPhase.mjs'
-import { renderStored } from '../runstate/renderPhase.mjs'
+import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'
 import { saveRun } from '../runstate/runFolder.mjs'
 import { permissionPatterns } from './handoffStep.mjs'
 
@@ -33,26 +33,15 @@ const packetReport = (r, ids, kind, scope) => (scope === 'earlier'
   ? { packets: [], notes: [`hand-action approval for an open call of an earlier run: hand on ${r.run.runId} uses it for that TC`] }
   : { packets: packetLines(r.entries, ids), warnings: missingWarnings(r.entries, ids, kind) })
 
-const handOf = (run) => (run.state === 're-rendered' ? run.hand ?? null : null)
-
-// `save`: record a failed render's errors in run.json (handed-off only; past the handoff run.json is never written).
-// Also the re-render of `run.sh file` (SPEC-actions F4), which never saves run.json.
-export const reRenderInPlace = async (ctx, run, save) => {
-  const r = await renderStored(ctx, run, { hand: handOf(run), keepState: true })
-  if (!r.renderErrors) return { render: r.render }
-  if (save) await saveRun(ctx, r.run)
-  return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors } }
-}
-
 const append = async (dataRoot, records) => {
   const appended = await appendApprovals(dataRoot, records)
   return appended.ok ? appended : { error: { exitCode: 1, error: 'INVALID_APPROVAL', path: appended.path, errors: appended.errors } }
 }
 
 const renderedBody = async ({ ctx, run, path, ids, save }, body) => {
-  const rendered = await reRenderInPlace(ctx, run, save)
+  const rendered = await reRenderPublished(ctx, run, save)
   if (rendered.error) return { error: { ...rendered.error, state: run.state, approved: ids, path } }
-  return { state: run.state, path, body: { ...body, render: rendered.render } }
+  return { state: run.state, path, body: withPublish(body, rendered) }
 }
 
 export const recordAndRegenerate = async ({ ctx, run, args, scope, dataRoot, records }) => {

@@ -36,7 +36,12 @@ const classTd = (cls, knownRef, span) => {
   return `<td${attr}>${badge(cls, knownRef)}</td>`
 }
 
-const handText = (hand) => `${hand.when} ${hand.verdict}${hand.by === 'person' ? ' (reported by a person)' : ''}`
+// Who gave a verdict later than the run's own check (actions/personVerdict.mjs): a person, or a later run's hand check.
+const byText = (hand) => {
+  if (hand.by === 'person') return ' (reported by a person)'
+  return hand.by === 'hand' && hand.run ? ` (hand check of ${hand.run})` : ''
+}
+const handText = (hand) => `${hand.when} ${hand.verdict}${byText(hand)}`
 // This run's hand check (handCheck, re-render after hand-resume) wins over the decide-time result.
 const handOf = (kase) => [kase.handCheck, kase.hand].find((h) => h?.verdict && h?.when) ?? null
 

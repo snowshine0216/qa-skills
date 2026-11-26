@@ -264,11 +264,14 @@ describe('hand-resume', () => {
 })
 
 describe('hand over two runs: an earlier open call on the same TC', () => {
+  // #1265: hand-resume re-renders the earlier run in place, so its page files (report.html, report.sha256,
+  // review-summary.json, versions/, the render trace) change; nothing else of that run does.
+  const PAGE = /^(report\.html|report\.sha256|review-summary\.json|versions\/|trace\/)/
   const folderHash = (path) => readdirSync(path, { recursive: true }).toSorted()
-    .filter((n) => statSync(join(path, n)).isFile())
+    .filter((n) => statSync(join(path, n)).isFile() && !PAGE.test(n))
     .map((n) => `${n}:${createHash('sha256').update(readFileSync(join(path, n))).digest('hex')}`).join('\n')
 
-  it('checks the TC once, settles the earlier call as an inherited sibling, and never rewrites the earlier run', async () => {
+  it('checks the TC once, settles the earlier call as an inherited sibling, and rewrites only the earlier run page', async () => {
     const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
     expect(later.state).toBe('handed-off')
     const first = dir
@@ -289,6 +292,7 @@ describe('hand over two runs: an earlier open call on the same TC', () => {
     const settled = handEvents().filter((e) => e.caseKey === 'wdio-jenkins:Menubar:TC85654').map((e) => [e.settles, e.value.verdict, e.value.inherited ?? false])
     expect(settled).toEqual([[prod2, 'FAIL PRODUCT', false], [PROD, 'FAIL PRODUCT', true]])
     expect(folderHash(first)).toBe(before)
+    expect(readFileSync(join(first, 'report.html'), 'utf8')).toContain('2026-11-19 FAIL PRODUCT (hand check of reporteditor:2026-11-19)')
   })
 })
 
