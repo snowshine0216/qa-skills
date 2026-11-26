@@ -43,6 +43,10 @@ describe('reduceWindow', () => {
     expect(r).toMatchObject({ status: 'base did not reproduce', reduced: false, base: null, ddmin: null });
     expect(r.final.positions).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(r.candidates).toHaveLength(2);
+    // Should the 3-session gate still confirm the window, its control drops the last step that is not the oracle's
+    // own action (necessity untested).
+    expect(r.trigger).toMatchObject({ stateIndexes: [15], rule: 'last step that is not the oracle\'s own action (necessity not tested)' });
+    expect(r.control.stateIndexes).toEqual([10, 11, 12, 13, 14, 16]);
   });
 
   it('retries an invalid session (never a pass or fail) and does not count it against the budget', async () => {

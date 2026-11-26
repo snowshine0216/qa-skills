@@ -53,8 +53,13 @@ const sessionCounts = candidates => {
 function finish(plan, { pre, base, candidates, units, ddmin, history, status, budget }) {
   const all = plan.steps.map((_, p) => p);
   const finalPositions = ddmin ? unitPositions(units, ddmin.final) : (base?.positions ?? all);
-  const trigger = ddmin ? triggerUnit({ final: ddmin.final, history, units, steps: plan.steps, oracle: plan.oracle }) : null;
-  const controlPositions = trigger ? finalPositions.filter(p => !trigger.positions.includes(p)) : null;
+  // Without a ddmin result (no reproducing base, nothing to reduce) the trigger comes from the final's own units
+  // with no necessity results, in case the gate still confirms.
+  const finalUnits = units ?? bindUnits(plan.steps, finalPositions);
+  const chosen = ddmin ? ddmin.final : finalUnits.map((_, u) => u);
+  const trigger = triggerUnit({ final: chosen, history: history ?? [], units: finalUnits, steps: plan.steps, oracle: plan.oracle });
+  const left = trigger ? finalPositions.filter(p => !trigger.positions.includes(p)) : [];
+  const controlPositions = left.length ? left : null;
   const at = positions => positions.map(p => plan.steps[p].index);
   const reduced = !sameList(finalPositions, all);
   return {
@@ -86,7 +91,7 @@ export async function gateReduction({ plan, reduction, gate, handWindow = false 
   const stepsAt = positions => positions.map(p => plan.steps[p]);
   const g = await gate(stepsAt(reduction.final.positions), 'gate');
   const control = g.verdict !== 'CONFIRMED' ? { skipped: 'the gate did not confirm' }
-    : reduction.control ? await gate(stepsAt(reduction.control.positions), 'control') : { skipped: 'no trigger: ddmin did not run' };
+    : reduction.control ? await gate(stepsAt(reduction.control.positions), 'control') : { skipped: 'no control: dropping the trigger leaves no step' };
   const label = reductionLabel(g.verdict, { reduced: reduction.reduced, handWindow });
   return { gate: g, control, label, controlHolds: control.verdict ? control.verdict === 'NOT_CONFIRMED' : null };
 }
