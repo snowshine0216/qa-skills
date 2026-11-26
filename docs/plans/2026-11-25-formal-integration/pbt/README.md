@@ -170,7 +170,8 @@ pkill -f -- "--user-data-dir=<profile-root>"
 
 Owner decisions of 2026-11-26: (a) the spec may press an error dialog's OK when that stays inside the boundary;
 (b) build the network seams for BCIN-10868, BCIN-10888 and BCIN-10935. Results:
-[backtest-results.md](../backtest-results.md#2026-11-26-round-2).
+[backtest-results.md](../backtest-results.md#2026-11-26-round-2) (BCIN-10868, BCIN-10888 and BCIN-10935 replay-confirmed
+3/3 from reduced windows; INV_PANELS_STAY broke live on F1).
 
 **The OK rule** (`okRules.ts`, `errorOk.ts`, `safety.ts okAllowed`, `spec.ts recoverFromError`). While a server or
 engine error dialog is up, `recoverFromError` presses its OK (and the default clicks may too) unless the dialog is
@@ -217,6 +218,11 @@ FOCUS=chipX,slowTemplateUpdate,rapidBurst APP=<report-mode app> ... run.sh <out>
 # Replay a class whose window holds a seam (re-armed at the same step) or a Close (home allowed)
 node --use-system-ca replay-window.mjs <trace.json> INV_ASK --start <direct /edit path> --out <dir> --at <i> --allow-home
 ```
+
+Reduced windows: when a run window is too noisy to replay (100 ms bursts, state built over minutes), the round-2
+verdicts replayed the class's own steps as a minimal trace (`output/formal-backtest/r2-reduced/reduce.mjs`, kept
+with the evidence: chip "x" by name, the run's OK and Close clicks, a `t33Seam` step), with a control that drops the
+trigger. Say so next to any verdict that uses one.
 
 ## Offline checks
 

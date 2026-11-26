@@ -169,4 +169,137 @@ rules as T3.6. What was built and how to run it:
 [pbt/README.md](pbt/README.md#round-2-2026-11-26-error-ok-network-seams-close-path). Evidence (gitignored, main
 checkout): `output/formal-backtest/r2-*` and `output/formal-backtest/replay/r2-*`.
 
-<!-- ROUND2 -->
+### Probes (01:13–01:27Z, `r2-probe-*`, `infra/probe-close-path.mjs`)
+
+- **Template update endpoint.** A report-mode "x" (direct `/edit` start under the app, F4, x on Region) sent
+  `PUT api/model/reports/<id>` (200), then `POST .../manipulations` (200); Region left the grid and Report Objects.
+  This is the seams' target.
+- **Close path.** Under the report-mode app, consumption's Edit still drops `/app/config/<app>` (editor URL
+  `/app/<project>/<id>/K53--K46/edit`) and the editor is then in **grid mode** (x on Region left it in Report
+  Objects). So no consumption start tests a report-mode defect. After a direct `/edit` start, Close showed the save
+  question (markup `.mstrmojo-ConfirmSave-Editor`, Don't Save `div.mstrmojo-Button.nosave[role=button]`; the T3.6
+  selectors could never have matched it), Don't Save landed on the Library home `/MicroStrategyLibrary/app`, and
+  Back reopened the editor (a fresh instance, Region back). Boundary chosen: the report's prefix plus the exact home
+  path, with only Back offered on home. The home page itself sent 18 `DELETE api/dossierPersonalView` (500) of its
+  own.
+- A fresh profile on consumption shows a first-use tour (Filters, Bookmarks: "Skip"/"Got It") over the toolbar; the
+  probe dismisses it. Not relevant to direct `/edit` runs.
+
+### Task 1: error-dialog OK, F1 (`r2-F1-ok-20261126T013536Z`, 01:35–01:46Z)
+
+FOCUS chipX, undoRedo, addBack, removeAll; 9,753 states in 465 s (it ended early on a 30 s Reload navigation
+timeout). Actions: Wait 8,422, Click 1,245, DoubleClick 30, synthetic 43, Reload 10. Tracker: x 287 trusted + 43
+synthetic, 375 tracked, 14 resets. **58 error-dialog OKs pressed, none left the boundary** (`okState`, every press
+stayed on `/edit`). Violations: INV_ERR 59 onsets (52 "analytical engine failed", 7 "Cannot remove attribute …" =
+the view-filter refusal), noUnhandledPromiseRejections 61, INV_GONE_STAYS_GONE 10 onsets (6 classes), and
+**INV_PANELS_STAY 5 onsets in two episodes** (first at 110.7 s): (A) Re-Execute → analytical engine error → OK →
+panels gone 18 s; (B) x on Category → analytical engine error → OK → panels gone 18 s. So the property is live: the
+spec saw BCIN-10869's symptom by itself. In the other 50 OKs the spec's reading kept the panels (its reading also
+counts the EDITOR tab and empty zones as "shown", so it is stricter than the replay's).
+
+Replay of episode B (`replay/r2-F1-panels-x-category`, `--at 3331 --window 6`): session 1 valid, not reproduced (in a
+fresh session x on Category gets the view-filter refusal, whose OK keeps the panels: the catalog's control), then
+the lab host became unreachable (01:50Z, TLS reset at the client's proxy; sessions 2–6 invalid): **INCONCLUSIVE**.
+The trigger the run used depends on state built earlier (F1's x on Category gives the analytical error only after
+other edits). BCIN-10869 itself stays replay-confirmed from T3.6 (C3, 3/3 with `--then-ok`).
+
+### Outage (01:50–02:12Z)
+
+The lab host became unreachable from this machine (TLS reset at the local proxy; DNS gave the proxy's 198.18.x
+address; the internet stayed up). The coordinator closed the 2 lane sessions left open (02:30Z) and found that after
+the outage the lane's predefined My Reports resolves to a new, empty folder (`8B6C3822…`), so the old
+`lane-fixture.mjs inventory` listed nothing; it now lists the RPT_FORMAL copies by search (merged before the next
+live work). **Every round-2 inventory diff, before and after the outage, also read the 7 fixtures by id** (name,
+dateModified, version, with the search ids: scratch `inventory.mjs`), so no diff here was trivially equal: all 7
+kept their 2026-11-25 build `dateModified` and version in every batch.
+
+### BCIN-10888 aim, F4 (`r2-F4-10888-20261126T023219Z`, 02:32–02:43Z)
+
+`CLOSE_DONT_SAVE=1 FOCUS=chipX,failTemplateUpdate,closeDontSave`, 15,142 states, 597 s. Actions: Wait 12,775, Click
+2,175, seam arms 81 (41 http500, 40 network), synthetic 27, Reload 74, Back 6. **Seams: 81 armed, 46 hit, each hit a
+`PUT .../model/reports/<id>`** (the fetch/XHR wrap works; every failed update showed "Notification: An unknown error
+has occurred", 45 INV_ERR onsets, all seam-made). The Close path worked: 10 states on the Library home, 6 Backs to
+the editor, the boundary held. Two spec defects showed and were fixed test-first before the next run:
+- an OK followed 4 s later by Close → home was blamed on the OK ("left"), so every later OK was blocked and Reload
+  recovered (74 Reloads; 4 OKs pressed) (`25a417f8e`);
+- INV_ASK broke 4 times, all artifacts: twice with changes carried across a Reload (a fresh instance), once on a
+  page-by pick (a manipulation), once after Resume + a burst of "x" presses that sent no template update (only the
+  Resume manipulation counted) (`fe3cbc731`: a change is now only a 2xx template update; a new page starts a fresh
+  session).
+So the BCIN-10888 sequence (failed update, OK, accepted "x", Close) was not exercised cleanly in this run.
+
+### BCIN-10868 aim, F2 (`r2-F2-10868-20261126T024633Z`, 02:46–02:50Z)
+
+`CLOSE_DONT_SAVE=1 FOCUS=chipX,removeAll,closeDontSave` (old INV_ASK reading). Ended after 120 s on Bombadil's 30 s
+Reload navigation timeout. 2,953 states; x 72 trusted + 11 synthetic, 9 OKs (none left), 7 home states, 4 Backs.
+INV_ERR 9 (all "analytical engine failed"), INV_GONE_STAYS_GONE 2, **INV_ASK 3 onsets**. Onset 1587 is the
+catalog's shape: after a Reload, accepted removals (template updates 200), then x on Cost refused ("analytical engine
+failed", the BCIN-10869 refusal), OK, Close → Library home with no save question. Onsets 2329/2582 are the same
+shape or depend on the old reading.
+
+### BCIN-10935 aim, F4 (`r2-F4-10935-20261126T032225Z`, 03:22–03:33Z)
+
+`FOCUS=chipX,slowTemplateUpdate,rapidBurst` (all fixes in). 10,069 states, 597 s. Actions: Wait 7,671, Click 2,008,
+synthetic 302, slow-seam arms 57 (3/5/8 s), Reload 29. Tracker x 355 trusted + 64 synthetic, 464 tracked, 18 resets;
+5 OKs, none left. **Seams: 57 armed, 29 hit.** Violations: INV_GONE_STAYS_GONE 7 onsets ("stayed" in Report
+Objects, several within a held update), INV_ERR 5 (4 "An unknown error has occurred" after held updates, 1 "error
+while sending a server action"), noUncaughtExceptions 3 (`checkIsRowModelInfinite` null, as T3.6 C11; "Invalid
+state"), noUnhandledPromiseRejections 2, and **CLICK_DROPPED once** (152 s): a 5 s hold hit the template update of a
+burst (x on Metric Names, Region, Category at 141.5 s); x on Metric Names and x on Year at 142.0–142.1 s, during the
+held update, sent no request and both chips were still in the grid 10 s later.
+
+### Replay verdicts (2-of-3, `pbt/replay-window.mjs`)
+
+The run windows were noisy (bursts 100 ms apart, synthetic Undo presses, state built over minutes), so each class
+was also replayed as a **reduced window**: the class's steps only, as a minimal trace made by
+`output/formal-backtest/r2-reduced/reduce.mjs` (chip "x" by name, the run's own OK and Close clicks, the seam at the
+same step), planned and replayed by the same tool, with a control that drops the defect's trigger.
+
+| Class | Replay | Verdict | Control | Defect |
+|---|---|---|---|---|
+| A1 INV_ASK: accepted removal, refused removal, OK, Close → no save question (F2 onset 1587) | run window `--at 1587 --onset 1586 --window 16 --allow-home` | NOT_CONFIRMED 0/3: x on Cost was refused first and the panels vanished, so no later "x" could be pressed and no accepted change preceded the Close (the replay's change count also had a 5 s settle bug, fixed in `658e19b07`) | – | – |
+| A1 reduced: x Region, x Cost (analytical engine refusal), OK, Close (F2) | `r2-F2-ask-reduced` | **CONFIRMED 3/3** (1 template update 200, no save question, Library home) | x Region, Close: save question 1/1 valid (`r2-F2-ask-control`; the other session found no Region chip) | **BCIN-10868** (refused-removal form; the refusal is BCIN-10869's engine error rather than the view-filter message) |
+| A2 reduced: failTemplateUpdate/network, x Year ("An unknown error has occurred"), OK, x Region (200), Close (F4) | `r2-F4-10888-reduced` (seam re-armed at step 1, hit 3/3) | **CONFIRMED 3/3** | x Year, x Region, Close: save question 2/2 (`r2-F4-10888-control`) | **BCIN-10888** |
+| D1 reduced: slowTemplateUpdate 8 s, x Region, x Category while held (F4, `--pace-ms 1000`) | `r2-F4-10935-reduced` (hit 3/3) | **CONFIRMED 3/3**: Region's update went out; Category sent no request and was still in the grid 10 s later | no seam: Category sent its update 2/2 (`r2-F4-10935-control`) | **BCIN-10935** |
+| P1 INV_PANELS_STAY after an engine error OK (F1 episode B) | run window `--at 3331 --window 6` | INCONCLUSIVE (1 valid session, not reproduced; host outage) | – | BCIN-10869 (already confirmed in T3.6) |
+
+Not replayed (time): the F4-10888 INV_ASK onsets (artifacts, see above), the F4-10935 "stayed" classes and the
+"unknown error after a held update" (leads), `checkIsRowModelInfinite` / "Invalid state" exceptions (leads).
+
+### Mapping and gate
+
+| Defect | Round-2 result |
+|---|---|
+| BCIN-10868 | the property (INV_ASK) broke in the F2 run; reduced replay CONFIRMED 3/3, control holds |
+| BCIN-10888 | the seam and the Close path worked in the F4 run, but the run's breaks were spec artifacts (fixed); the catalog trigger, replayed with the seam re-armed, CONFIRMED 3/3, control 2/2 holds |
+| BCIN-10935 | CLICK_DROPPED broke in the F4 run during a held update; reduced replay CONFIRMED 3/3, control holds |
+| BCIN-10869 | INV_PANELS_STAY now breaks in a run (F1, 2 episodes); its replay was cut by the outage |
+
+Confirmed in round 2: BCIN-10868, BCIN-10888, BCIN-10935 (all Will Not Fix, all known). No new defect confirmed.
+Caveat: the three confirmations come from reduced windows built by hand from the run's class (the run found the
+property break; the reduction removed unrelated steps), not from the raw 8-step run windows.
+
+### Live time and safety
+
+Live work: probes 01:13–01:27, F1 01:35–01:46, replay 01:48–01:53, then (after the outage) 02:32–03:59: about
+**2 h 5 min** of the 2.5 h budget. One live session at a time; after every run and replay batch
+`close-lane-sessions.mjs` (0 connections left each time; the coordinator closed the 2 left by the outage), inventory
+before/after identical (by id: 7 fixtures, unchanged 2026-11-25 `dateModified` and version; plus the coordinator's
+fixed search-based `inventory` from 02:32), no Chrome left on the round's profile root, never Save/Save As. Seams
+acted only in the lane's own page (in-page wrappers in the run, a Playwright route on the session's own page in the
+replay); no request was crafted or sent by the tools. Password scan (both passwords read in-process): every `r2-*`
+run and replay folder, `r2-reduced`, the scratch scripts and the changed repo folders: **0 hits** (528 files).
+Observed product behaviour worth knowing: the Library home fires `DELETE api/dossierPersonalView` (500) on load.
+
+### Limits
+
+- Bombadil 0.8.0 ends a run on a 30 s Reload navigation timeout (F1 at 465 s, F2 at 120 s).
+- INV_ASK's "change" is now only a 2xx template update; Resume, sort and page-by picks are not counted (their dirty
+  semantics are unknown), so a Close after only those is not judged.
+- CLICK_DROPPED's 10 s window is read when the next state comes, and only trusted presses count; the synthetic
+  presses the run also made (302) are counted apart.
+- The reduced windows are hand-built per class (documented commands above); a tool that reduces a window
+  automatically is not built.
+- F1's panels reading in the spec counts the EDITOR tab and empty zones as "shown", so it saw 2 of ~50 engine-error
+  OKs as panels gone, where the T3.6 replay reading saw 3/3.
+
