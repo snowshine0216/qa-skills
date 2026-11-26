@@ -83,7 +83,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - One existing test's expected message changed, because it lists the cost sources.
     - New modules: `costSource.mjs` (`costSourceOf`, exported from the index) and `sourceRules.mjs`.
 
-- [ ] **T5 Human effort log and CLI** (M) · deps: T3
+- [x] **T5 Human effort log and CLI** (M) · deps: T3
   - C2: `cli/effort.mjs` appends to `metrics/human-effort.jsonl`. `effortOf` sums the entries, and `gateSecondsOf` gives the gate clock.
   - Acceptance:
     - minutes 0–1440, slug activity, scrubbed note ≤ 300 characters, and a note that looks like a secret is refused
@@ -91,6 +91,11 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - `effortOf` filters by round, and `gateSecondsOf` sums the gate windows
   - Verify: `npx vitest run lib/task-metrics` plus a subprocess smoke test
   - Files: `lib/task-metrics/effort.mjs`, `effortIo.mjs`, `cli/effort.mjs`, `index.mjs`, `tests/effort*.test.mjs`
+  - Proof:
+    - RED: the two new test files could not import their modules.
+    - GREEN: `lib/task-metrics` passes, 147 tests, and `lib/tests` (the repo guards) is green.
+    - A note that looks like a secret is refused outright, not scrubbed and stored: a simpler and stricter reading of C2.
+    - Symlinks are refused, a missing run folder is refused, and the subprocess smoke test passes.
 
 - [ ] **T6 Own-session cost helper** (M) · deps: T3
   - C3: `ownSessionsOf` (receipts), `costWindows`, `stepsOf` (stage split, subagent to its stage, `(between steps)`), and the window cut for overlapping windows.
