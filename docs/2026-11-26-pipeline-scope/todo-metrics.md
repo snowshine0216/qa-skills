@@ -136,8 +136,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - The effort check is per skill (`RECORDS_EFFORT`) rather than for every adopted skill. automation-review's owner stops are outside this change, and defect-verify joins in T12.
 
 ### Checkpoint B
-- [ ] `npx vitest run lib skills/defect-verify skills/automation-review skills/harness-scorecard` is green.
-- [ ] Every existing record on disk validates (`node -e` over `output/**/metrics`).
+- [x] `npx vitest run lib skills/defect-verify skills/automation-review skills/harness-scorecard`: 1007 files, 12250 passed, 2 skipped, 1 failed. The failure is the known, unrelated `lib/credential-store` `/private/tmp` realpath test (see Checkpoint A).
+- [x] Every existing record on disk validates: 167 of 167 under the primary checkout's `output/**/metrics` (versions excluded), checked with a scratch script over `validateTaskMetrics`.
 
 ## Phase 3: defect-verify detail
 
