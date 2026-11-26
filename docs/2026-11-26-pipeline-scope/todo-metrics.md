@@ -211,7 +211,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 
 ## Phase 4: qa-test-plan (`plan-metrics`)
 
-- [ ] **T13 `pbt` stage; `--decision` and `--reason` on the owner-review close** (S) · deps: T5
+- [x] **T13 `pbt` stage; `--decision` and `--reason` on the owner-review close** (S) · deps: T5
+  - Proof: done `2af171f0b`. The decision is an `owner-decision` step line (status ok plus `decision`); the close keeps `owner-minutes:<n>`. CLI 31 tests; wrapper effort r1/r2; smoke test with `--decision approved`.
   - The decision is stored as a second trace line after the close: a step record named `owner-decision` (status `ok`, `reason` = the `--reason` text) with an extra `decision` field, so the close record keeps `owner-minutes:<n>` for the existing readers (coordinator decision, 2026-11-26). `rejected` requires `--reason`. The minutes also go to the effort log (activity `plan-review`, round `r<k>`).
   - Acceptance:
     - `--decision` without `--close`, or `rejected` without `--reason`, exits 2
@@ -219,14 +220,16 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Verify: `npx vitest run skills/qa-test-plan lib/run-trace`
   - Files: `skills/qa-test-plan/scripts/lib/stages.mjs`, `stage.mjs`, `lib/run-trace/cli/stage.mjs`, tests
 
-- [ ] **T14 Round windows from the trace** (S) · deps: T13
+- [x] **T14 Round windows from the trace** (S) · deps: T13
+  - Proof: done `9994ac57c`. 12 fixture tests; the real BCIN-6386-formal trace gives 1 closed round, minutes 1.
   - Pure `planRounds(traceRecords)` gives `[{ n, start, end, gate, stage, decision, minutes }]`.
   - Acceptance:
     - fixtures: one round; three review cycles plus the detailed stage; a session spanning two rounds; an open gate (no record)
   - Verify: `npx vitest run skills/qa-test-plan`
   - Files: `scripts/lib/metrics/rounds.mjs`, test
 
-- [ ] **T15 `plan_round` record with TLA+ and PBT time** (M) · deps: T6, T14
+- [x] **T15 `plan_round` record with TLA+ and PBT time** (M) · deps: T6, T14
+  - Proof: done `dbe9b30f8` plus fix `d739f7688` (a round with agent work outside every stamped session is unavailable, never $0; context.unstamped_activity).
   - The builder takes the steps from `stepsOf`, TLC `run.json` and coverage `wallMs` as TLA+ machine seconds, and the `pbt` summary `wallMs` for runs whose `startedAt` falls in the round.
   - Acceptance:
     - a record per round validates, and the three rounds of a plan sum to the priced session total
@@ -234,7 +237,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Verify: `npx vitest run skills/qa-test-plan`
   - Files: `scripts/lib/metrics/record.mjs`, `formalTime.mjs`, tests
 
-- [ ] **T16 `metrics.mjs` CLI and the owner-review write hook** (M) · deps: T15
+- [x] **T16 `metrics.mjs` CLI and the owner-review write hook** (M) · deps: T15
+  - Proof: done `8347b55db`. Subprocess tests: two rounds sum to the transcript total up to the 2nd close. The clip helper moved to lib/task-metrics/clipUsage.mjs. There is no `--backfill` flag: rounds with no transcript are filled by Phase 8.
   - The stage wrapper writes the round on the owner-review close, as best effort. `metrics.mjs <feature-dir> [--backfill] [--dry-run]` rewrites every round.
   - Acceptance:
     - a subprocess test on a temp feature folder with a fixture trace, receipts and transcript writes valid records
@@ -242,7 +246,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Verify: `npx vitest run skills/qa-test-plan` plus a subprocess test
   - Files: `scripts/metrics.mjs`, `scripts/stage.mjs`, `scripts/lib/metrics/writeIo.mjs`, tests
 
-- [ ] **T17 qa-test-plan SKILL.md 0.2.0 (adoption listed, not yet live)** (S) · deps: T16
+- [x] **T17 qa-test-plan SKILL.md 0.2.0 (adoption listed, not yet live)** (S) · deps: T16
+  - Proof: done `aa43a8b88`. Guard green; skillBudget version pin moved to 0.2.0.
   - Adds a Metrics section, the `--decision` flag, the `pbt` stage and the effort call, and adds the skill to `ADOPTED` in the guard. **Not** added to the scorecard's `ADOPTED_SKILLS` (that happens in T37).
   - Acceptance:
     - the guard is green for qa-test-plan
@@ -251,14 +256,16 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 
 ## Phase 5: qa-test-run (`run-metrics`)
 
-- [ ] **T18 `owner-wait` stage and effort activities** (S) · deps: T5
+- [x] **T18 `owner-wait` stage and effort activities** (S) · deps: T5
+  - Proof: done `2fd84c8c3`.
   - A new `scripts/stage.mjs` (shared stage CLI, stages `owner-wait`). The activities are `start-approval`, `unblock`, `candidate-review`, `upload-confirm` and `other`.
   - Acceptance:
     - an unknown stage exits 2, and the gate clock comes from `owner-wait` windows
   - Verify: `npx vitest run skills/qa-test-run`
   - Files: `skills/qa-test-run/scripts/stage.mjs`, `scripts/lib/stages.mjs`, test
 
-- [ ] **T19 `test_run` record with lane steps** (M) · deps: T6, T18
+- [x] **T19 `test_run` record with lane steps** (M) · deps: T6, T18
+  - Proof: done `2b9971b59`. The context count keys are `cases_pass`… (a bare `pass` key is refused as a credential key).
   - One record per RUN_ID. The attempts are the session windows, the steps are the coordinator plus `lane-<n>` (matched through `bySubagent`), and the counts come from `test-results.md`.
   - Acceptance:
     - a run resumed in 2 sessions → 1 record with 2 attempts and one lane step per lane
@@ -266,7 +273,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Verify: `npx vitest run skills/qa-test-run`
   - Files: `scripts/lib/metrics/record.mjs`, `lanes.mjs`, `resultsCounts.mjs`, tests
 
-- [ ] **T20 qa-test-run `metrics.mjs` and SKILL.md 0.2.0** (M) · deps: T19
+- [x] **T20 qa-test-run `metrics.mjs` and SKILL.md 0.2.0** (M) · deps: T19
+  - Proof: done `3a793ad5b`. A run that is neither finished nor paused gets a warning and no record.
   - The step 7 call, the effort call at each owner stop, a Metrics section, and `ADOPTED` in the guard (not `ADOPTED_SKILLS`).
   - Acceptance:
     - subprocess test: a temp run folder → a valid record, rewritten with `versions/` kept on the next session
@@ -275,7 +283,8 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Files: `scripts/metrics.mjs`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
 
 ### Checkpoint D
-- [ ] Live run on temp copies: BCIN-6386-formal (a traced plan, its transcripts still on disk) and one qa-test-run run → records validate. Evidence saved.
+- [x] Live run on temp copies: BCIN-6386-formal (a traced plan, its transcripts still on disk) and one qa-test-run run → records validate. Evidence saved.
+  - Proof: `evidence/metrics/d-bcin-6386-formal-r1.json` (r1 $11.6265, transcript, equal to the ledger run-cost rows $1.7713 + $9.8552; TLA+ 37 s = 5 TLC runs 36.6 s; gate 53427 s; owner 1 min); `d-bcin-6386-formal-r2-drill.json` (a real owner-review close on the copy: decision changes-requested, 3 min, PBT 598 s, coverage 28 s, unavailable because 2 activities were unstamped); `d-bcin-6386-run-20261118-0952.json` (test_run finished, counts 15/13/0/26, unavailable: transcript gone). Full suite: 13478 passed; failures limited to the Node 22.18 model views (pass on 22.23.4) and the known /private/tmp credential-store test.
 - [ ] Review with the owner.
 
 ## Phase 6: Scorecard views (read the new records; the old sources still in place)

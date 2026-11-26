@@ -1,0 +1,176 @@
+{
+  "schema": "qa-task-metrics/v1",
+  "skill": "qa-test-plan",
+  "task_id": "plan_round:BCIN-6386-formal:r1",
+  "run_id": "BCIN-6386-formal",
+  "task_type": "plan_round",
+  "model": "claude-opus-5-5",
+  "harness_version": "0.2.0",
+  "product_area": "unknown",
+  "build_id": null,
+  "platform_version": null,
+  "agent_verdict": "skeleton",
+  "reference_verdict": null,
+  "evidence": [
+    "trace.jsonl",
+    "test-plan.md",
+    "briefing.md",
+    "formal/runs.jsonl",
+    "formal/coverage.json",
+    "metrics/human-effort.jsonl",
+    "receipts/"
+  ],
+  "round_id": "BCIN-6386@plan-r1",
+  "attempt": 2,
+  "attempts": [
+    {
+      "n": 1,
+      "kind": "session",
+      "started_at": "2026-11-24T10:22:41.963Z",
+      "ended_at": "2026-11-24T10:28:25.546Z",
+      "outcome": "stopped",
+      "model": "claude-opus-5-5",
+      "elapsed_seconds": 344,
+      "llm_cost_usd": 1.7713363999999998,
+      "cost_source": "transcript"
+    },
+    {
+      "n": 2,
+      "kind": "session",
+      "started_at": "2026-11-24T10:30:10.475Z",
+      "ended_at": "2026-11-25T01:36:23.294Z",
+      "outcome": "stopped",
+      "model": "claude-opus-5-5",
+      "elapsed_seconds": 54373,
+      "llm_cost_usd": 9.855171200000001,
+      "cost_source": "transcript"
+    }
+  ],
+  "human_intervention_minutes": 1,
+  "elapsed_seconds": 54717,
+  "llm_cost_usd": 11.6265076,
+  "llm_cost_source": "transcript",
+  "evaluation": {
+    "outcome_correct": null,
+    "evidence_sufficient": null,
+    "failure_category": null
+  },
+  "steps": [
+    {
+      "name": "sources",
+      "group": "agent",
+      "llm_cost_usd": 3.7856027999999986,
+      "tokens": 4227249,
+      "ai_seconds": 599,
+      "wall_seconds": 691,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "draft",
+      "group": "agent",
+      "llm_cost_usd": 0.5267932000000001,
+      "tokens": 453598,
+      "ai_seconds": 89,
+      "wall_seconds": 89,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "model-author",
+      "group": "tla",
+      "llm_cost_usd": 0,
+      "tokens": 0,
+      "ai_seconds": 0,
+      "wall_seconds": 1,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "model-run",
+      "group": "tla",
+      "llm_cost_usd": 0.9513152,
+      "tokens": 2190157,
+      "ai_seconds": 196,
+      "wall_seconds": 194,
+      "machine_seconds": 37,
+      "status": "ok"
+    },
+    {
+      "name": "coverage",
+      "group": "tla",
+      "llm_cost_usd": 1.0537611999999998,
+      "tokens": 2727474,
+      "ai_seconds": 173,
+      "wall_seconds": 173,
+      "machine_seconds": 0,
+      "status": "ok"
+    },
+    {
+      "name": "freeze",
+      "group": "agent",
+      "llm_cost_usd": 0,
+      "tokens": 0,
+      "ai_seconds": 0,
+      "wall_seconds": 0,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "questions",
+      "group": "agent",
+      "llm_cost_usd": 0.17647120000000002,
+      "tokens": 294795,
+      "ai_seconds": 48,
+      "wall_seconds": 48,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "briefing",
+      "group": "agent",
+      "llm_cost_usd": 0.2158426,
+      "tokens": 593881,
+      "ai_seconds": 40,
+      "wall_seconds": 40,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "owner-review",
+      "group": "gate",
+      "llm_cost_usd": 4.4792696,
+      "tokens": 8387726,
+      "ai_seconds": 283,
+      "wall_seconds": 53427,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "(between steps)",
+      "group": "unrecorded",
+      "llm_cost_usd": 0.4374518,
+      "tokens": 1713271,
+      "ai_seconds": 52,
+      "wall_seconds": null,
+      "machine_seconds": null
+    }
+  ],
+  "context": {
+    "jira_key": "BCIN-6386",
+    "folder": "BCIN-6386-formal",
+    "stage": "skeleton",
+    "gate_wall_seconds": 53427,
+    "decision_reason": null,
+    "cases": 26,
+    "questions": null,
+    "has_model": 1,
+    "tla_machine_seconds": 37,
+    "pbt_machine_seconds": 0,
+    "pbt_runs": 0,
+    "session_count": 2,
+    "owner_minutes_reported": 1,
+    "unstamped_activity": 0
+  },
+  "recorded_at": "2026-11-26T12:50:46.099Z"
+}
