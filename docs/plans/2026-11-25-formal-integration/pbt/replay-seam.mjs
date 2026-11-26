@@ -28,7 +28,8 @@ export async function armSeam(page, { kind, mode, holdMs }, seamLog) {
     if (taken || !isTemplateUpdate(req.method(), req.url())) return route.fallback();
     taken = true;
     seamLog.push({ type: 'hit', at: Date.now(), kind, mode: seam.mode, holdMs: seam.holdMs, path: maskPath(req.url()) });
-    await page.unroute(ROUTE, handler).catch(() => null);
+    // No unroute here: inside the handler it hands the route on ("Route is already handled", live 2026-11-26).
+    // `taken` keeps the seam one-shot; later requests fall back.
     if (seam.mode === 'network') return route.abort('failed');
     if (seam.mode === 'http500') return route.fulfill({ status: 500, contentType: 'application/json', body: INJECTED });
     await sleep(seam.holdMs);
