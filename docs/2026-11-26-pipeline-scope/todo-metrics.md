@@ -1,0 +1,394 @@
+# Todo: task metrics everywhere, cost by feature, round and stage
+
+Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN → refactor → commit), and each task's proof
+(commands and results) is recorded under it when done. Evidence goes in `docs/2026-11-26-pipeline-scope/evidence/metrics/`.
+
+## Phase 0: Baseline
+
+- [ ] **T0 Before-snapshot** (XS) · deps: —
+  - Saves the numbers the later reconciliation and the records-only diff compare against.
+  - Acceptance:
+    - `status --json` of every function for the last 14 days → `evidence/metrics/t0-status-before.json`
+    - the ledger audit (sessions per skill, priced, transcript on disk, shared sessions) → `evidence/metrics/t0-ledger-audit.json`
+  - Verify: both files exist and the cost totals in them match the scorecard UI by hand for 2 functions
+  - Files: `docs/…/evidence/metrics/*`
+
+## Phase 1: defect-verify double-count fix (first)
+
+- [ ] **T1 Batch-safe run share for defect-verify records** (M) · deps: T0
+  - A record's cost is its own browser subagent (matched by the `RUN_DIR` in the subagent task) plus the main-thread usage inside its own trace step windows. It is never the whole stamp window when another run folder stamps the same session. A shared session with no trace gives cost `unavailable` for that run.
+  - Acceptance:
+    - RED: a 3-run batch fixture (one session, 3 subagents, interleaved step windows) fails today, because each record claims the full window
+    - GREEN: each record holds only its share, and a single-run session is unchanged (existing tests stay green)
+    - a shared session with no trace → `llm_cost_usd: null`, `unavailable`
+  - Verify: `npx vitest run skills/defect-verify`
+  - Files: `skills/defect-verify/scripts/lib/verify/runShare.mjs` (new, pure), `taskMetrics.mjs`, `taskMetricsEnd.mjs`, `verify.mjs` (peers dep), `test/verify/runShare.test.mjs`
+
+- [ ] **T2 `verify_batch` record takes the remainder** (M) · deps: T1
+  - Main-thread usage outside every batch run's step windows goes to one verdictless `verify_batch` record in the first run folder (earliest start). It is recomputed on every `end`, so the result does not depend on which `end` runs last.
+  - Acceptance:
+    - `verify_batch` added to `VERDICTLESS_TASK_TYPES`
+    - fixture: the N run records plus `verify_batch` = the session total within `SUM_TOLERANCE`
+    - a second `end` on another batch run rewrites the same batch record (`versions/` keeps the old one)
+  - Verify: `npx vitest run skills/defect-verify lib/task-metrics`
+  - Files: `lib/task-metrics/schema.mjs`, `skills/defect-verify/scripts/lib/verify/batchRecord.mjs` (new), `taskMetricsEnd.mjs`, tests
+
+### Checkpoint A
+- [ ] Focused suites green.
+- [ ] `end` run against a temp copy of BCIN-10936 writes a record whose total equals its `cost_report.json` totals.
+- [ ] Commit, then review with the owner (the fix is live for the next batch).
+
+## Phase 2: Contract extensions (`lib/task-metrics`)
+
+- [ ] **T3 Optional `steps` with `phase` and `status`** (S) · deps: T2
+  - Validator support for `steps` (C1).
+  - Acceptance:
+    - bad group, negative value, unknown key and bad status are rejected
+    - the sum rule holds, and a null record cost requires null step costs
+    - every existing fixture still validates
+  - Verify: `npx vitest run lib/task-metrics`
+  - Files: `schema.mjs`, `checks.mjs`, `validate.mjs`, `tests/steps.test.mjs`
+
+- [ ] **T4 `backfill` source, attempt `cost_source`, `shared_session`** (S) · deps: T3
+  - C1 cost-source rules.
+  - Acceptance:
+    - `backfill` requires `context.backfill_from`
+    - `costSourceOf(attempts)` follows the precedence (`unavailable` > `reported` > `backfill` > `transcript`), and the validator checks it
+    - `shared_session` is verdictless and requires `shared_runs` and `shared_run_count`
+  - Verify: `npx vitest run lib/task-metrics`
+  - Files: `schema.mjs`, `attempts.mjs`, `checks.mjs`, tests
+
+- [ ] **T5 Human effort log and CLI** (M) · deps: T3
+  - C2: `cli/effort.mjs` appends to `metrics/human-effort.jsonl`. `effortOf` sums the entries, and `gateSecondsOf` gives the gate clock.
+  - Acceptance:
+    - minutes 0–1440, slug activity, scrubbed note ≤ 300 characters, and a note that looks like a secret is refused
+    - exit 2 on bad input; the CLI never writes outside `<run-dir>/metrics/`
+    - `effortOf` filters by round, and `gateSecondsOf` sums the gate windows
+  - Verify: `npx vitest run lib/task-metrics` plus a subprocess smoke test
+  - Files: `lib/task-metrics/effort.mjs`, `effortIo.mjs`, `cli/effort.mjs`, `index.mjs`, `tests/effort*.test.mjs`
+
+- [ ] **T6 Own-session cost helper** (M) · deps: T3
+  - C3: `ownSessionsOf` (receipts), `costWindows`, `stepsOf` (stage split, subagent to its stage, `(between steps)`), and the window cut for overlapping windows.
+  - Acceptance:
+    - overlapping run windows are cut at the later start, and no entry is counted twice (property test over random windows)
+    - Codex or a missing transcript → `unavailable`
+  - Verify: `npx vitest run lib/task-metrics`
+  - Files: `lib/task-metrics/ownCost.mjs`, `ownCostIo.mjs`, `index.mjs`, tests
+
+- [ ] **T7 defect-verify uses the shared helper (refactor)** (S) · deps: T1, T6
+  - Moves T1's window logic into `ownCost.mjs`.
+  - Acceptance:
+    - the T1 and T2 tests are unchanged and green
+    - `runShare.mjs` is reduced to the batch-specific matching only
+  - Verify: `npx vitest run skills/defect-verify lib/task-metrics`
+  - Files: `runShare.mjs`, `taskMetricsEnd.mjs`
+
+- [ ] **T8 AGENTS.md rule 7 and the adoption guard** (XS) · deps: T5
+  - Rule 7 adds: the scorecard never reads session logs, every task skill records effort, and `steps` holds the detail. The guard also checks that the Metrics section names `cli/effort.mjs`.
+  - Acceptance:
+    - the guard passes for the two adopted skills
+  - Verify: `npx vitest run lib/tests/taskMetricsAdoption.test.mjs`
+  - Files: `AGENTS.md`, `lib/tests/taskMetricsAdoption.test.mjs`
+
+### Checkpoint B
+- [ ] `npx vitest run lib skills/defect-verify skills/automation-review skills/harness-scorecard` is green.
+- [ ] Every existing record on disk validates (`node -e` over `output/**/metrics`).
+
+## Phase 3: defect-verify detail
+
+- [ ] **T9 Stage steps and stage facts** (M) · deps: T7
+  - V1: one step per trace stage with `phase` (Jira read, Build inclusion, Case plan, Case verify, Verdict, Comment post, Apply) and `status`. The context facts come from `inclusion.json`, `cases.json`, `results.json`, `comment-receipt.json` and `apply.json`.
+  - Acceptance:
+    - a full-run fixture gives 9 steps and 7 phases, and the step costs sum to the total
+    - every fact is null when its file is absent, never guessed
+  - Verify: `npx vitest run skills/defect-verify`
+  - Files: `lib/verify/stageFacts.mjs` (new), `taskMetrics.mjs`, `taskMetricsEnd.mjs`, tests
+
+- [ ] **T10 `SKIPPED` and pilot `defect_assessment` records** (M) · deps: T9
+  - V3: a skipped run writes a record. `pilot check` writes one record per sampled key plus a `verify_batch` record for the orchestrator.
+  - Acceptance:
+    - inclusion `AWAIT_ENV_UPGRADE` → `agent_verdict: SKIPPED`, with `skip_reason`
+    - pilot: N assessment records + 1 batch record = the session total
+  - Verify: `npx vitest run skills/defect-verify`
+  - Files: `taskMetrics.mjs`, `taskMetricsEnd.mjs`, `lib/pilot/cli.mjs`, `lib/pilot/metrics.mjs` (new), tests
+
+- [ ] **T11 Step order gate, `run.sh comment`, gap warnings** (M) · deps: T9
+  - V4.
+  - Acceptance:
+    - `step comment|apply open` before `approve-verdict` closes, and `browser-confirm` before `approve-cases`, exit 2
+    - `run.sh comment` records the `comment` step and saves `comment-receipt.json` (`--dry-run` sends nothing)
+    - `end` sets `trace_complete` and `stages_missing`, and warns when an artifact exists without its stage
+  - Verify: `npx vitest run skills/defect-verify` plus subprocess tests
+  - Files: `lib/verify/steps.mjs`, `lib/verify/cli.mjs`, `lib/verify/comment.mjs` (new), `runVerbs.mjs`, tests
+
+- [ ] **T12 Effort at the gates and SKILL.md 3.3.0** (S) · deps: T5, T11
+  - V5 and V6: the effort calls at `approve-cases` and `approve-verdict` (once on the batch record in batch mode), the batch subagent prompt with literal step lines, the `run.sh comment` step, and the Metrics section.
+  - Acceptance:
+    - the guard is green, and SKILL.md names the effort CLI and the stage list
+    - the record carries `gate_wall_seconds` and the reported minutes (fixture)
+  - Verify: `npx vitest run skills/defect-verify lib/tests`
+  - Files: `skills/defect-verify/SKILL.md`, `taskMetricsEnd.mjs`, tests
+
+### Checkpoint C
+- [ ] A temp copy of BCIN-10936 → the record has 9 steps, the facts are filled, and the totals match `cost_report`.
+- [ ] A batch fixture sums to the session total.
+- [ ] Review with the owner.
+
+## Phase 4: qa-test-plan (`plan-metrics`)
+
+- [ ] **T13 `pbt` stage; `--decision` and `--reason` on the owner-review close** (S) · deps: T5
+  - The decision is stored as the reason `owner-decision:<d>`. `rejected` requires `--reason`. The minutes also go to the effort log (activity `plan-review`).
+  - Acceptance:
+    - `--decision` without `--close`, or `rejected` without `--reason`, exits 2
+    - `pbt` is accepted as a stage
+  - Verify: `npx vitest run skills/qa-test-plan lib/run-trace`
+  - Files: `skills/qa-test-plan/scripts/lib/stages.mjs`, `stage.mjs`, `lib/run-trace/cli/stage.mjs`, tests
+
+- [ ] **T14 Round windows from the trace** (S) · deps: T13
+  - Pure `planRounds(traceRecords)` gives `[{ n, start, end, gate, stage, decision, minutes }]`.
+  - Acceptance:
+    - fixtures: one round; three review cycles plus the detailed stage; a session spanning two rounds; an open gate (no record)
+  - Verify: `npx vitest run skills/qa-test-plan`
+  - Files: `scripts/lib/metrics/rounds.mjs`, test
+
+- [ ] **T15 `plan_round` record with TLA+ and PBT time** (M) · deps: T6, T14
+  - The builder takes the steps from `stepsOf`, TLC `run.json` and coverage `wallMs` as TLA+ machine seconds, and the `pbt` summary `wallMs` for runs whose `startedAt` falls in the round.
+  - Acceptance:
+    - a record per round validates, and the three rounds of a plan sum to the priced session total
+    - TLA+ and PBT steps carry their machine seconds, and a surface PBT run (no feature key) is not attributed
+  - Verify: `npx vitest run skills/qa-test-plan`
+  - Files: `scripts/lib/metrics/record.mjs`, `formalTime.mjs`, tests
+
+- [ ] **T16 `metrics.mjs` CLI and the owner-review write hook** (M) · deps: T15
+  - The stage wrapper writes the round on the owner-review close, as best effort. `metrics.mjs <feature-dir> [--backfill] [--dry-run]` rewrites every round.
+  - Acceptance:
+    - a subprocess test on a temp feature folder with a fixture trace, receipts and transcript writes valid records
+    - a write failure prints a warning and the stage call still exits 0
+  - Verify: `npx vitest run skills/qa-test-plan` plus a subprocess test
+  - Files: `scripts/metrics.mjs`, `scripts/stage.mjs`, `scripts/lib/metrics/writeIo.mjs`, tests
+
+- [ ] **T17 qa-test-plan SKILL.md 0.2.0 (adoption listed, not yet live)** (S) · deps: T16
+  - Adds a Metrics section, the `--decision` flag, the `pbt` stage and the effort call, and adds the skill to `ADOPTED` in the guard. **Not** added to the scorecard's `ADOPTED_SKILLS` (that happens in T37).
+  - Acceptance:
+    - the guard is green for qa-test-plan
+  - Verify: `npx vitest run lib/tests skills/qa-test-plan`
+  - Files: `skills/qa-test-plan/SKILL.md`, `lib/tests/taskMetricsAdoption.test.mjs`
+
+## Phase 5: qa-test-run (`run-metrics`)
+
+- [ ] **T18 `owner-wait` stage and effort activities** (S) · deps: T5
+  - A new `scripts/stage.mjs` (shared stage CLI, stages `owner-wait`). The activities are `start-approval`, `unblock`, `candidate-review`, `upload-confirm` and `other`.
+  - Acceptance:
+    - an unknown stage exits 2, and the gate clock comes from `owner-wait` windows
+  - Verify: `npx vitest run skills/qa-test-run`
+  - Files: `skills/qa-test-run/scripts/stage.mjs`, `scripts/lib/stages.mjs`, test
+
+- [ ] **T19 `test_run` record with lane steps** (M) · deps: T6, T18
+  - One record per RUN_ID. The attempts are the session windows, the steps are the coordinator plus `lane-<n>` (matched through `bySubagent`), and the counts come from `test-results.md`.
+  - Acceptance:
+    - a run resumed in 2 sessions → 1 record with 2 attempts and one lane step per lane
+    - the human minutes are the sum of the effort entries, with a per-activity context
+  - Verify: `npx vitest run skills/qa-test-run`
+  - Files: `scripts/lib/metrics/record.mjs`, `lanes.mjs`, `resultsCounts.mjs`, tests
+
+- [ ] **T20 qa-test-run `metrics.mjs` and SKILL.md 0.2.0** (M) · deps: T19
+  - The step 7 call, the effort call at each owner stop, a Metrics section, and `ADOPTED` in the guard (not `ADOPTED_SKILLS`).
+  - Acceptance:
+    - subprocess test: a temp run folder → a valid record, rewritten with `versions/` kept on the next session
+    - the guard is green
+  - Verify: `npx vitest run skills/qa-test-run lib/tests`
+  - Files: `scripts/metrics.mjs`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
+
+### Checkpoint D
+- [ ] Live run on temp copies: BCIN-6386-formal (a traced plan, its transcripts still on disk) and one qa-test-run run → records validate. Evidence saved.
+- [ ] Review with the owner.
+
+## Phase 6: Scorecard views (read the new records; the old sources still in place)
+
+- [ ] **T21 The `taskmetrics` reader carries the new fields** (S) · deps: T3
+  - Into the row facts: `steps`, `roundId`, `humanMinutes`, `gateWallSeconds`, `harnessVersion`, `jiraKey`, `phase`/`status` per step, and `decision`.
+  - Acceptance:
+    - the row tests cover a `plan_round`, a `test_run` and a `defect_verification` with steps
+  - Verify: `npx vitest run skills/harness-scorecard/scripts/test/readers`
+  - Files: `readers/taskmetrics/rows.mjs`, test
+
+- [ ] **T22 Feature → rounds view model, API and `status --breakdown feature`** (M) · deps: T21
+  - The pure `ui/featureRounds.mjs`, grouped by Jira key, with variant folders rolled up and a "no feature" row.
+  - Acceptance:
+    - the feature totals (plan, run, author, TLA+, PBT, AI, machine, owner minutes, gate) equal the sum of their rounds
+    - unknown stays null, and the API and status give the same numbers
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `ui/featureRounds.mjs`, `ui/functionsApi.mjs`, `cli/statusCommand.mjs`, tests
+
+- [ ] **T23 Feature → rounds UI** (M) · deps: T22
+  - The `fnFeatureRounds.js` table, the round stacked bars (TLA+ and PBT highlighted), the measure toggle, the time bar and a table fallback.
+  - Acceptance:
+    - renders from the API fixture, and the render tests pass
+    - Playwright, desktop and mobile, → `output/playwright/feature-rounds-*.png`
+  - Verify: `npx vitest run skills/harness-scorecard` plus Playwright
+  - Files: `ui/js/render/fnFeatureRounds.js`, `ui/styles/featureRounds.css`, `fnPanel.js`, `fnConfig.js`, test
+
+- [ ] **T24 Rename RTT verify → Defect verify (server side, with an alias)** (S) · deps: —
+  - The function id becomes `defect-verify`, and `rtt-verify` is still accepted in the URL, the API filter and saved state.
+  - Acceptance:
+    - old and new ids return the same `/api/functions` body, and `verify.*` metric ids are unchanged
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `metrics/functions.mjs`, `metrics/catalog.mjs`, `ui/server.mjs` (alias), tests
+
+- [ ] **T25 Rename (UI labels)** (S) · deps: T24
+  - The labels in `fnConfig.js`, `cost.js`, `scorecard.js`, `verifyEvidencePanel.js`, `fnLists.js` and `api.js`.
+  - Acceptance:
+    - `rg -n "RTT verify|Verify \(RTT\)"` finds nothing in the UI. "RTT" stays only for the pilot queue
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: the 6 UI files above (split in two commits if needed)
+
+- [ ] **T26 Defect verify drilldown model, API and `--breakdown defect-stage`** (M) · deps: T21, T9
+  - The pure `ui/defectVerify.mjs`: defects → runs → stages, the per-stage aggregates, the batch overhead row and the inclusion mix.
+  - Acceptance:
+    - the stage costs of a defect sum to its record total, and batch overhead is never spread over defects
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `ui/defectVerify.mjs`, `ui/functionsApi.mjs`, `cli/statusCommand.mjs`, tests
+
+- [ ] **T27 Defect verify drilldown UI** (M) · deps: T26, T25
+  - The `fnDefectVerify.js` defect table, the run rows, the stage bars with the toggle and the stage table.
+  - Acceptance:
+    - Playwright, desktop and mobile, a defect expanded to its stages → `output/playwright/defect-verify-*.png`
+  - Verify: `npx vitest run skills/harness-scorecard` plus Playwright
+  - Files: `ui/js/render/fnDefectVerify.js`, `ui/styles/defectVerify.css`, `fnPanel.js`, test
+
+### Checkpoint E
+- [ ] The scorecard suite is green, and the Playwright evidence is saved.
+- [ ] Review the two views with the owner.
+
+## Phase 7: Other skills (one checkout each, in parallel)
+
+- [ ] **T28 qa-wdio-author record builder** (M) · deps: T6
+  - The `wdio_author_run` record: the stage steps, planner and implementer cost added to their stages, machine time for local and CI runs, and halt gaps as gates.
+  - Acceptance:
+    - fixtures: finalized; halted at plan then resumed (2 attempts); failed at local_run
+  - Verify: `npx vitest run skills/qa-wdio-author`
+  - Files: `scripts/lib/metrics/record.mjs`, `steps.mjs`, tests
+
+- [ ] **T29 qa-wdio-author hook, `--human-minutes` and SKILL.md 0.2.0** (M) · deps: T28, T5
+  - The `runDriver` finally writes the record on every exit path. Resume verbs take `--human-minutes` (activity = halt reason). `run.sh metrics`.
+  - Acceptance:
+    - a halt (exit 5) and a success both write a valid record, and the guard is green
+  - Verify: `npx vitest run skills/qa-wdio-author lib/tests` plus a subprocess test
+  - Files: `runDriver.mjs`, `run.mjs`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
+
+- [ ] **T30 qa-wdio-fix-jobs record builder (rounds by plan digest)** (M) · deps: T6
+  - The `wdio_fix_run` record: draft and digest rounds, the verdict from `pr-link` events and trace fails, and `(between steps)`.
+  - Acceptance:
+    - fixtures: draft only; one approved round with a PR; two digests; Codex `unavailable`
+    - a `--case` folder writes nothing
+  - Verify: `npx vitest run skills/qa-wdio-fix-jobs`
+  - Files: `scripts/lib/metrics/record.mjs`, `rounds.mjs`, tests
+
+- [ ] **T31 qa-wdio-fix-jobs hooks, `plan-review` gate and SKILL.md 0.2.0** (M) · deps: T30, T5
+  - `record-pr` and a new `run.sh metrics` write the record. The `plan-review` stage gives the gate clock, and the effort calls at plan and assertion approval are added.
+  - Acceptance:
+    - subprocess tests for both verbs, and the guard is green
+  - Verify: `npx vitest run skills/qa-wdio-fix-jobs lib/tests`
+  - Files: `scripts/run.sh`, `scripts/lib/stamp.sh`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
+
+- [ ] **T32 Scheduled automation-review: session JSON → attempts** (M) · deps: T4
+  - `sessionJsonCost` moves into `automation-review/scripts/lib/metrics/sessionJson.mjs`. `run.sh metrics session` adds the attempt for each letter, as `reported`, and the transcript window with the same session id is dropped.
+  - Acceptance:
+    - one fixture per letter, an `is_error` session, and no double count when a stamp exists
+  - Verify: `npx vitest run skills/automation-review`
+  - Files: `scripts/lib/metrics/sessionJson.mjs`, `sessionAttempt.mjs`, `scripts/run.sh`, tests
+
+- [ ] **T33 `scheduled.sh` hook and backfill of `logs/sessions`** (S) · deps: T32
+  - Calls `metrics session` after each `run_session`. `metrics backfill` reads the 5 existing files.
+  - Acceptance:
+    - a dry path test with a fixture JSON
+    - the backfilled totals for the 5 sessions equal the scorecard's current values
+  - Verify: `npx vitest run skills/automation-review` plus `bash tests/` if applicable
+  - Files: `scripts/scheduled.sh`, `scripts/lib/metrics/backfill.mjs`, tests
+
+### Checkpoint F
+- [ ] All the skill suites and the guard (now 6 skills plus automation-review scheduled) are green.
+- [ ] Merge the parallel checkouts one at a time, then run the full focused suite.
+
+## Phase 8: Backfill from the ledger
+
+- [ ] **T34 Ledger read and source chooser** (M) · deps: T4, T15, T19, T28, T30, T9
+  - Pure: per run folder, choose (1) live transcript, (2) traced run-cost, (3) single-run session row, (4) `shared_session`, or (5) `unavailable`. The ledger read takes the latest revision including retired ones.
+  - Acceptance:
+    - one test per source case, with real row shapes from the audit (no secrets)
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `scripts/lib/backfill/choose.mjs`, `ledgerRead.mjs`, tests
+
+- [ ] **T35 `backfill-task-metrics.mjs` with reconciliation and dry run** (M) · deps: T34
+  - Builds each record with the skill's own builder and writes it with `writeTaskMetrics`. It never overwrites a non-backfill record, and the reconciliation report compares against the T0 snapshot.
+  - Acceptance:
+    - temp ledger plus temp runs: a dry run writes nothing; a real run writes valid records; a second run writes nothing; a total mismatch aborts
+  - Verify: `npx vitest run skills/harness-scorecard` plus a subprocess test
+  - Files: `scripts/backfill-task-metrics.mjs`, `scripts/lib/backfill/reconcile.mjs`, `writeIo.mjs`, tests
+
+- [ ] **T36 Dry run on the primary checkout** (S) · deps: T35
+  - The report goes to `evidence/metrics/t36-backfill-dry-run.md`, with per-skill totals next to T0.
+  - Acceptance:
+    - every skill's total equals T0 within tolerance, or the difference is explained
+  - Verify: the saved report
+  - Files: evidence only
+
+### Checkpoint G: owner gate
+- [ ] **The owner approves the dry-run report.** Then the real backfill writes records into the primary checkout's `output/`, and the result goes to `evidence/metrics/t36-backfill-real.md`.
+
+## Phase 9: Scorecard reads records only
+
+- [ ] **T37 Adopt in the scorecard; Spend and cost.* from records** (M) · deps: G
+  - The 5 skills join `ADOPTED_SKILLS`. `metrics/totals.mjs`, `cost.mjs` and `costSkills.mjs` read task-metric rows.
+  - Acceptance:
+    - the re-fixtured tests keep their expected values, and Spend for the T0 window equals T0
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `readers/usage/adopted.mjs`, `metrics/totals.mjs`, `metrics/cost.mjs`, `metrics/costSkills.mjs`, tests
+
+- [ ] **T38 Formal tab and Cost by step from records** (M) · deps: T37
+  - `formalShare`, `formalCosts`, `formalTab` and `costSteps*` read `steps` from records.
+  - Acceptance:
+    - the formalApi, formalCosts and costStepsSession tests keep their output
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `metrics/formalShare.mjs`, `ui/formalCosts.mjs`, `ui/formalTab.mjs`, `ui/costSteps.mjs`, `ui/costStepRows.mjs`
+
+- [ ] **T39 Feature cost, dims and the evidence panels from records** (M) · deps: T37
+  - `featureCost`, `featureTable`, `dims` (feature from `jira_key`), `costSessions` ("records behind a number"), and `plan`/`author`/`evidenceParts` (the record list, transcript location removed).
+  - Acceptance:
+    - the tests keep their values, and the panels show record paths
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `ui/featureCost.mjs`, `metrics/dims.mjs`, `ui/costSessions.mjs`, `ui/evidenceParts.mjs`, `ui/planEvidence.mjs` (`authorEvidence` in a follow-up commit)
+
+- [ ] **T40 Settle and merge without usage lanes** (M) · deps: T37
+  - `collector/settle/usage.mjs` links units to records by run id, key and PR, and takes the model from the record. The `collector/merge.mjs` carry-over is removed.
+  - Acceptance:
+    - the settle tests keep their unit links
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: `collector/settle/usage.mjs`, `collector/merge.mjs`, `ledger/origin.mjs`, tests
+
+- [ ] **T41 Delete the log readers; retire the usage lanes** (M) · deps: T38, T39, T40
+  - Deletes `readers/usage/` log readers and `readers/areview/sessionLog*`. The usage source keeps only stamps. The `session-usage` and `run-cost` families are retired once.
+  - Acceptance:
+    - the suite is green, and `collect` writes no usage-lane row
+  - Verify: `npx vitest run skills/harness-scorecard`
+  - Files: deletions under `readers/usage/` and `readers/areview/`, `collector/sources.mjs`, `collector/families.mjs`
+
+- [ ] **T42 Guard and docs** (S) · deps: T41
+  - Adds `lib/tests/noSessionLogInScorecard.test.mjs` (comments included, with a planted-violation self-test), and updates `METRICS-CATALOG.md`, the harness-scorecard SKILL.md collect line and AGENTS.md.
+  - Acceptance:
+    - the guard is green and fails on a planted violation
+  - Verify: `npx vitest run lib/tests`
+  - Files: `lib/tests/noSessionLogInScorecard.test.mjs`, `docs/2026-11-14-claim-ledger/METRICS-CATALOG.md`, `skills/harness-scorecard/SKILL.md`, `AGENTS.md`
+
+- [ ] **T43 Before/after diff and final evidence** (S) · deps: T42
+  - Collects, then diffs `status --json` against T0, and captures every tab in Playwright.
+  - Acceptance:
+    - `evidence/metrics/t43-status-diff.md` shows no cost or time change beyond tolerance for the T0 window
+    - Playwright of the Overview, New feature test, Defect verify and Formal tabs is saved
+  - Verify: the full focused suite plus the saved evidence
+  - Files: evidence only
+
+### Final checkpoint
+- [ ] Every spec's success criteria is met, with evidence.
+- [ ] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings.
+- [ ] Owner review before merge. Push or PR only when the owner asks.
