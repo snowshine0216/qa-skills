@@ -358,6 +358,9 @@ A new F4 run with the fixed OK rule is needed before 10888 can be confirmed.
 
 ### Defect table, restated with the evidence labels
 
+> **Round 4** relabels BCIN-10870 CONFIRMED (auto-reduced): its window end is now a rule (the Undo reading's
+> removal), see [round 4](#2026-11-26-round-4-window-rules-and-from-load-windows).
+
 | Defect | Label | Evidence |
 |---|---|---|
 | BCIN-10869 | CONFIRMED (window) | T3.6 C3: the run window up to the onset, `--at 6621 --window 3` (its last 3 actions, x on Cost last), 3/3, panels gone after OK 3/3. The size 3 was chosen in T3.6; not re-run with `--reduce` |
@@ -396,3 +399,111 @@ scan: both passwords read inside the scan script, never printed; every `r3-*` fo
   be the action whose request it hit; a reduction then keeps that action too.
 - The control of a single-step window is empty, so the positive control has no control replay.
 
+
+## 2026-11-26 round 4: window rules and from-load windows
+
+Owner evidence rule as in round 3. Built (test-first): rule anchors for INV_RFR_RESETS_UNDO (the last removal of an
+object the Undo reading names), INV_PANELS_STAY (the error-dialog OK press; the window reaches back to the press
+that raised the dialog) and INV_GONE_STAYS_GONE (the removal press the tracker names); every anchor rule now fails
+loudly ("no anchor") instead of falling back to the onset; and `replay-window.mjs --from-load` (the window starts
+at the first state after the last page load before the anchor). Design:
+[pbt/README.md](pbt/README.md#round-4-window-rules-and---from-load). Same lane, app, fixtures and live rules. No
+`--onset` and no `--window` was set on any run below: every window end is a rule, every window size the default (16
+actions) or from-load. Evidence (gitignored, main checkout): `output/formal-backtest/replay/r4-*` (each with
+`plan.json`, `reduce.json`, `reduce-sessions.jsonl`, screenshots, `app-check.json`, `inventory-before/after.txt`,
+`inventory-diff.txt`, `logout.json`), the run `output/formal-backtest/r4-F4-10888-20261126T072906Z`, dry runs in
+`replay/r4-dry`.
+
+### Per class
+
+| Class (run, onset) | Anchor (rule) | Window mode, size | Pre-pass (1 replay) | Base | ddmin sessions | Final | Gate (3 fresh) | Control | Label | Live |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BCIN-10870 C9 INV_RFR_RESETS_UNDO (`t36-F5`, `--at 9614`) | 9579 = the last "x" on DMCost111 (the Undo reading's object; a later "x" on Profit at 9580 is not it). Round 3 had set this end by hand (`--onset 9579`) | actions, 16: 9419–9579, 19 steps | drops 3; **reproduced** | pre-pass (16 units) | 10 (1-minimal, budget 16 not used up; 11 valid, 0 invalid) | **1 step: state 9579, "x" on DMCost111** | **CONFIRMED 2/3** (session 3: the "x" never came on top) | none: dropping the only step leaves nothing (the T3.6 control C10, "x" on Year, 0/3, is another class) | **CONFIRMED (auto-reduced)** | 31 min, pace 3 s |
+| BCIN-10869 C3 INV_ERR engine error (`t36-F1`, `--at 6621`) | 6621 = the onset (no rule: the dialog is the state the action made) | actions, 16: 6603–6621, 19 steps | drops 3; **reproduced** | pre-pass | 6 (1-minimal; 7 valid) | 1 step: state 6606, "x" on Category | **NOT_CONFIRMED 1/3** | skipped (gate did not confirm) | **NOT_CONFIRMED (auto-reduced)** | 22 min, pace 3 s |
+| BCIN-10868 A1 INV_ASK (`r2-F2-10868`, `--at 1587`) | 1586 = the last Close | **from-load**: 1160–1586 (load 1159), 82 steps | drops 15; not reproduced ("no change before the Close") | none (window also not reproduced) | not started | the window | **NOT_CONFIRMED 0/3** | skipped | **NOT_CONFIRMED (window, from-load)** | 18 min, pace 1 s |
+| BCIN-10888 A2 INV_ASK (`r4-F4-10888`, `--at 9992`) | 9991 = the last Close | **from-load**: 9748–9991 (load 9747) + carried seam 9592 (failTemplateUpdate/http500), 44 steps | drops 14; not reproduced | none | not started | the window | **NOT_CONFIRMED 0/3** | skipped | **NOT_CONFIRMED (window, from-load)** | 13 min, pace 1 s |
+| BCIN-10935 D1 CLICK_DROPPED (`r2-F4-10935`, onset 2291) | 2256 = the last "x" on Metric Names 10 s before | **from-load**: 1815–2256 (load 1814), 208 steps (2 seams inside) | drops 41; not reproduced ("x on Metric Names: sent") | none (window also not reproduced) | not started | the window | **NOT_CONFIRMED 0/2 valid** (2 of 3 out of reach); session 3 invalid (login failed; the lane login worked right after), then stopped by hand, see below | skipped | **NOT_CONFIRMED (window, from-load)** | 33 min, pace 1 s |
+
+Notes per class, from the session step logs:
+
+- **BCIN-10870.** The rule gives the same window end the round-3 hand pick did, so the C9 window is now a rule
+  window and ddmin, not a hand choice, cut it to the one "x" (10 candidates: 16 units down to 1). In 2 sessions
+  that held the "x" on DMCost111 (one 2-step ddmin candidate and gate session 3) it never came on top (the editor
+  curtain), so nothing was pressed; the oracle needs the press, so these count as not reproduced.
+- **BCIN-10869.** Every candidate that kept "x" on Metric Names and "x" on Category reproduced, and "x" on
+  Category alone reproduced once, so ddmin (one session per candidate) ended on it; the gate then saw the engine
+  error in only 1 of 3. A flaky single session misled ddmin (round-3 limit). The flow gates only the final, so no
+  larger reproducing candidate (the pre-pass, 16 steps, or the 2-step "x" on Metric Names, "x" on Category) was
+  gated. BCIN-10869 keeps its T3.6 CONFIRMED (window) from `--at 6621 --window 3` (a hand-chosen size).
+- **BCIN-10868, BCIN-10888 (INV_ASK, from-load).** Both windows start with title-bar Close presses that had no
+  effect in the run (10868: 11 Closes at 1285–1332, 47 ms apart, while the page was still loading after the Reload;
+  10888: 5 at 9773–9784): the run's `askReading.close` shows `dirty: false, asked: false` and the URL stayed on
+  `/edit`. In a fresh session the first of them leaves the editor (no change yet, so no question; Library home),
+  and every later chip step finds no chip ("no chip Category", ...), so no change precedes the final Close and the
+  oracle correctly does not count it. The page-state problem of round 3 is solved (the window starts at the load),
+  but these windows carry steps whose effect in the run depended on timing.
+- **BCIN-10935 (from-load).** In the fresh sessions the window's folder-tree and tab clicks land elsewhere (most
+  clicks note a fingerprint mismatch: the ALL OBJECTS tree differs from the run's), several chip steps find no
+  chip, and the final "x" on Metric Names sends its (held) update: no drop. Both seams were re-armed. Gate session
+  3 failed at the login page with no error text and the batch was then stopped by hand (its verdict could no longer
+  change; the stop also killed the batch wrapper, so close-lane-sessions, the profile cleanup and the inventory were
+  run by hand right after: 12 connections → 0, inventory identical, no Chrome). The lane's own REST login worked at
+  once, so the account was not locked. `reduce.json` keeps `gate: "pending"`; the verdict is computed with the tool's
+  `replayVerdict` from `reduce-sessions.jsonl` (gate: not reproduced, not reproduced, invalid, invalid).
+
+### BCIN-10888: the catalog shape now occurs
+
+Run `r4-F4-10888-20261126T072906Z` (07:29–07:41Z; `CLOSE_DONT_SAVE=1 FOCUS=chipX,failTemplateUpdate,closeDontSave`,
+the fixed OK rule and INV_ASK reading): 11,225 states in 596 s; actions Click 1,372, Wait 9,499, seam arms 49
+custom actions (39 armed, 21 hit), synthetic 37, PressKey 225, Reload 25, Back 12, TypeText 5; **27 error-dialog
+OKs, none left the boundary**; 27 states on the Library home. Violation onsets: INV_ERR 27, noUnhandledPromiseRejections
+42, INV_GONE_STAYS_GONE 9, **INV_ASK 5**, noUncaughtExceptions 2, INV_RFR_RESETS_UNDO 1. All 5 INV_ASK onsets
+(6802, 8354, 9252, 9992, 10669) have the catalog shape in their from-load window (seam hit, "Notification: An
+unknown error has occurred", OK, an accepted "x" with a 200 template update, Close with no save question; checked by
+a scratch scan of each window). One run was enough. The class replayed is the one with the shortest from-load window
+(9992: 44 steps; the others 59–118), a rule, not a pick.
+
+### Defect table, restated with the evidence labels
+
+| Defect | Label | Evidence |
+|---|---|---|
+| BCIN-10870 | **CONFIRMED (auto-reduced)** | round 4: rule anchor, default window, ddmin to the one "x" on DMCost111, gate 2/3; no control (single step; C10 is the T3.6 control) |
+| BCIN-10869 | CONFIRMED (window) | T3.6 C3 `--at 6621 --window 3`, 3/3 (panels gone after OK 3/3). Round 4 `--reduce` with the default window: NOT_CONFIRMED (auto-reduced), 1/3 (ddmin misled by a flaky single session) |
+| BCIN-10868 | NOT_CONFIRMED (window, from-load) | round 4; round 3 NOT_CONFIRMED (window) at 16 and 24 actions |
+| BCIN-10888 | NOT_CONFIRMED (window, from-load) | round 4: the shape occurs in a run (5 classes), but its from-load window does not replay (early no-effect Closes) |
+| BCIN-10935 | NOT_CONFIRMED (window, from-load) | round 4: from-load window (208 steps) did not replay; round 3 NOT_CONFIRMED (window) at 16 actions |
+| BCIN-10867, BCIN-10911 | not observed | T3.6 |
+| BCIN-10886 | lead | T3.6 |
+
+Confirmed under the evidence rule: BCIN-10869 (window) and **BCIN-10870 (auto-reduced; it was "hand window" in round
+3)**. Both Will Not Fix, both known. No new defect.
+
+### Live time and safety
+
+Live work 06:57–09:10Z, about **2 h 13 min** of the 3 h cap, in 6 batches, one live session at a time (each
+replay session a fresh profile under one profile root): BCIN-10870 06:57–07:28 (11 reduction + 3 gate sessions),
+the F4 run 07:29–07:41, BCIN-10868 07:41–08:00 (5), BCIN-10888 08:00–08:14 (5), BCIN-10869 08:14–08:36 (10),
+BCIN-10935 08:37–09:10 (6, 2 of them invalid). 40 replay sessions, 38 valid. Before every batch the app check read
+`APP_FORMAL_BACKTEST_ReportMode` (200, Remove from report on) and the lane inventory; after every batch
+`close-lane-sessions.mjs` (connections before → after: 28 → 0, 5 → 0, 25 → 0, 25 → 0, 20 → 0, 12 → 0), no Chrome
+left on the profile root, and `lane-fixture.mjs inventory` identical to the one before (7 `RPT_FORMAL_*`, the
+2026-11-25 `dateModified`) in all 6 batches. Never Save or Save As (the run's and the replay's click guards; no save
+question was answered). Password scan (both passwords read inside the scan script, never printed): every `r4-*`
+folder, the F4 run (with `trace.json`), the dry runs, the Chrome profiles, the scratch scripts and logs, the task
+logs and every file this round changed: 685 files, **0 hits**.
+
+### Limits
+
+- **No-effect steps in from-load windows.** A run step that did nothing in the run (a Close burst during a load) can
+  act in a fresh session and derail everything after it. The pre-pass drops only steps proven inert by the recording
+  (Waits, scrolls with no view change, empty fingerprints); a rule "drop a Close after which the run stayed on the
+  same page with no save question" is the same kind of recorded-evidence rule and would make the 10868 and 10888
+  windows replayable. Not built (`reduceUnits.mjs` was outside this round's scope): open question for the owner.
+- **One session per ddmin candidate** misled BCIN-10869's reduction; the gate caught it (NOT_CONFIRMED), but the
+  flow does not then gate a larger reproducing candidate. A 2-of-3 check per candidate, or a fallback that gates the
+  smallest candidate that reproduced twice, would cost more sessions.
+- From-load windows are long (44–208 steps); sessions took 3–15 min, so the live time, not `--reduce-budget`, bound
+  this round; no reduction used up its budget.
+- `--pace-ms 1000` on the from-load windows (as round 3's D1) to fit the time; the action windows used the default 3 s.
+- The anchor-loss bug found on the F4 run (a Close whose state is already the Library home counted as the window's
+  load, giving 1-state windows for 8354 and 10669) was fixed test-first before any from-load replay of that run.
