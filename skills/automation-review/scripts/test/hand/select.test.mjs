@@ -74,6 +74,31 @@ describe('selectHandChecks: one check per TC across earlier runs (#1264)', () =>
     expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([first.kase.caseId])
   })
 
+  it('a newest call with an unresolved account does not BLOCK the TC: an older call that can start stands for it', () => {
+    const older = qaItem({ tcId: 'TC3003', runId: OLDER, cluster: 'Old_WDIO#1:cccc3333' })
+    const newer = unresolvedAccount({ tcId: 'TC3003', runId: OLD, cluster: 'Old_WDIO#2:cccc4444' })
+    const out = selectHandChecks({ current: [], earlier: [newer, older] })
+    expect(out.blocked).toEqual([])
+    expect(idsOf(out.selected)).toEqual([older.kase.caseId])
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([newer.kase.caseId])
+  })
+
+  it('prefers the newest fully resolved call, then the newest call with the account resolved', () => {
+    const resolved = qaItem({ tcId: 'TC3003', runId: OLDER })
+    const url = qaItem({ tcId: 'TC3003', runId: OLD, openUrl: false })
+    const account = unresolvedAccount({ tcId: 'TC3003', runId: SAME_DAY_2 })
+    expect(idsOf(selectHandChecks({ current: [], earlier: [account, url, resolved] }).selected)).toEqual([resolved.kase.caseId])
+    expect(idsOf(selectHandChecks({ current: [], earlier: [account, url] }).selected)).toEqual([url.kase.caseId])
+  })
+
+  it('a TC whose every call lacks the account is BLOCKED once, by its newest call', () => {
+    const older = unresolvedAccount({ tcId: 'TC3003', runId: OLDER })
+    const newer = unresolvedAccount({ tcId: 'TC3003', runId: OLD })
+    const out = selectHandChecks({ current: [], earlier: [older, newer] })
+    expect(out.selected).toEqual([])
+    expect(out.blocked.map((g) => [g.caseId, g.verdict])).toEqual([[newer.kase.caseId, 'BLOCKED (unresolved account)']])
+  })
+
   it('orders earlier checks by the group\'s oldest call, siblings included', () => {
     const tc3Old = qaItem({ tcId: 'TC3003', runId: 'synth:2026-11-10', cluster: 'A_WDIO#1:aaaa1111' })
     const tc3New = qaItem({ tcId: 'TC3003', runId: OLD, cluster: 'A_WDIO#1:aaaa1111' })

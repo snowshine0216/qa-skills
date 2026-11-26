@@ -4,9 +4,11 @@
 // cluster's first caseId (sorted) with every input resolved, else the first with the account
 // resolved; the other members are its siblings and inherit its verdict. One browser check per TC:
 // an earlier open call on a TC this run already checks is a sibling of that check; the other
-// earlier calls are first collapsed by TC (#1264): the TC's newest call (latest reviewDate, then
-// the later run of that day, then caseId) stands for the TC and its older calls become siblings
-// of the check that covers it. Those newest calls are grouped by their run's cluster. Owner
+// earlier calls are first collapsed by TC (#1264): one call stands for the TC, as groupOf picks a
+// cluster's head (the newest fully resolved call, else the newest with the account resolved, else
+// the newest; newest = latest reviewDate, then the later run of that day, then caseId, so a newest
+// call with an unresolved account never BLOCKs a TC that has a call that can start) and its other
+// calls become siblings of the check that covers it. Those calls are grouped by their run's cluster. Owner
 // decision B (2026-11-19): only an unresolved account BLOCKs a cluster at once (never
 // dispatched); an unresolved open URL or step is dispatched with `unresolved` inputs and
 // `warnings` (unresolved.mjs). Order: this run's checks first (by caseId), then the earlier checks
@@ -44,22 +46,27 @@ const newestFirst = (a, b) => {
   return -byCaseId(a, b)
 }
 
-// One item per TC (#1264): its newest call, carrying the TC's older calls in `older`.
-const newestPerTc = (items) => groupBy(items, (i) => i.kase.caseKey).map((calls) => {
-  const [newest, ...older] = calls.toSorted(newestFirst)
-  return { ...newest, older }
+// The call that stands for a set: the first fully resolved, else the first that can start, else the first.
+const headOf = (calls) => calls.find(fullyResolved) ?? calls.find(canStart) ?? calls[0]
+
+// One item per TC (#1264): headOf its calls taken newest first (the newest fully resolved, else the newest that can
+// start, else the newest), carrying the TC's other calls in `others`.
+const onePerTc = (items) => groupBy(items, (i) => i.kase.caseKey).map((calls) => {
+  const sorted = calls.toSorted(newestFirst)
+  const head = headOf(sorted)
+  return { ...head, others: sorted.filter((c) => c !== head) }
 })
 
 const groupOf = (origin) => (members) => {
   const sorted = members.toSorted(byCaseId)
-  const head = sorted.find(fullyResolved) ?? sorted.find(canStart) ?? sorted[0]
-  const older = members.flatMap((m) => m.older ?? []).toSorted(byCaseId)
+  const head = headOf(sorted)
+  const others = members.flatMap((m) => m.others ?? []).toSorted(byCaseId)
   const runId = runIdOfCaseId(head.kase.caseId)
   const unresolved = unresolvedInputs(head.kase, head.packet)
   return {
     ...memberOf(head), runId, reviewDate: parseRunId(runId)?.reviewDate ?? null, slug: slug(head.kase.caseId), origin,
     cluster: head.kase.cluster, kase: head.kase, packet: head.packet,
-    siblings: [...sorted.filter((m) => m !== head), ...older].map(memberOf),
+    siblings: [...sorted.filter((m) => m !== head), ...others].map(memberOf),
     unresolved, warnings: unresolvedWarnings(unresolved),
   }
 }
@@ -109,7 +116,7 @@ export const splitCleared = ({ calls, outcomes, includeCleared = false }) => {
 export const selectHandChecks = ({ current, earlier, cleared = [] }) => {
   const own = groupBy(current, (i) => i.kase.cluster).map(groupOf('run')).toSorted((a, b) => (a.caseId < b.caseId ? -1 : 1))
   const ownKeys = new Set(current.map((i) => i.kase.caseKey))
-  const rest = newestPerTc(earlier.filter((e) => !ownKeys.has(e.kase.caseKey)))
+  const rest = onePerTc(earlier.filter((e) => !ownKeys.has(e.kase.caseKey)))
   const old = groupBy(rest, (i) => `${runIdOfCaseId(i.kase.caseId)} ${i.kase.cluster}`).map(groupOf('earlier')).toSorted(oldestFirst)
   const ordered = [...withEarlierSiblings(own, earlier.filter((e) => ownKeys.has(e.kase.caseKey))), ...old]
   const blocked = ordered.filter((g) => !canStart(g)).map((g) => ({ ...g, verdict: `BLOCKED (unresolved ${blockingField(g.kase)})` }))
