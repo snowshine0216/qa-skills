@@ -5,6 +5,7 @@
 // the run whose containing window opened last; an entry outside every run window is the batch's rest.
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
+import { partitionByWindows } from '../../../../../lib/task-metrics/ownCost.mjs'
 
 // Batch overhead is recorded in the first run's trace but belongs to no run.
 export const BATCH_STAGE = 'batch-dispatch'
@@ -17,24 +18,11 @@ export const stepWindowsOf = (records, nowMs) => stepsFromTrace(records)
   .filter((s) => s.name !== BATCH_STAGE)
   .map((s) => ({ start: Date.parse(s.openedAt), end: s.closedAt === null ? nowMs : Date.parse(s.closedAt) }))
 
-const latestContaining = (t, windows) => windows
-  .filter((w) => t >= w.start && t <= w.end)
-  .reduce((best, w) => (best === null || w.start > best ? w.start : best), null)
-
-// The id of the run that owns time t, or null.
-const ownerOf = (t, runs) => runs
-  .map((run) => ({ id: run.id, start: latestContaining(t, run.windows) }))
-  .filter((c) => c.start !== null)
-  .reduce((best, c) => (best === null || c.start > best.start ? c : best), null)?.id ?? null
-
-/** entries, runs [{ id, windows }] → { byRun: { [id]: entries }, rest: entries }. Every entry lands once. */
+/** entries, runs [{ id, windows }] → { byRun: { [id]: entries }, rest: entries }. Every entry lands once
+ * (lib/task-metrics/ownCost.mjs partitionByWindows: the containing window that opened last wins). */
 export const partitionMain = (entries, runs) => {
-  const empty = { byRun: Object.fromEntries(runs.map((r) => [r.id, []])), rest: [] }
-  return entries.reduce((acc, entry) => {
-    const id = ownerOf(timeOf(entry), runs)
-    if (id === null) return { ...acc, rest: [...acc.rest, entry] }
-    return { ...acc, byRun: { ...acc.byRun, [id]: [...acc.byRun[id], entry] } }
-  }, empty)
+  const { byOwner, rest } = partitionByWindows(entries, runs)
+  return { byRun: byOwner, rest }
 }
 
 /** The attempt window (ISO startedAt/endedAt) holding t; before the first is 0, after the last is the last. */

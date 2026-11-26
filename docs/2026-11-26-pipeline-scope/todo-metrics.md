@@ -111,13 +111,18 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - `costSession` is unchanged; `readSessionUsage` is the reader used for the split.
     - Codex sessions are unavailable through `readSessionUsage` returning `transcriptFound: false`; the callers map that.
 
-- [ ] **T7 defect-verify uses the shared helper (refactor)** (S) · deps: T1, T6
+- [x] **T7 defect-verify uses the shared helper (refactor)** (S) · deps: T1, T6
   - Moves T1's window logic into `ownCost.mjs`.
   - Acceptance:
     - the T1 and T2 tests are unchanged and green
     - `runShare.mjs` is reduced to the batch-specific matching only
   - Verify: `npx vitest run skills/defect-verify lib/task-metrics`
   - Files: `runShare.mjs`, `taskMetricsEnd.mjs`
+  - Proof:
+    - `partitionMain` now delegates to `lib/task-metrics` `partitionByWindows`; its own window-owner code is deleted.
+    - The T1 and T2 tests are unchanged and green: `npx vitest run skills/defect-verify lib/task-metrics` passes, 44 files and 430 tests.
+    - The tie rule is now `windowIndexFor`'s: two windows opening at the same instant go to the later-listed one. No test covered a tie before.
+    - `taskMetricsEnd.mjs` needed no change.
 
 - [ ] **T8 AGENTS.md rule 7 and the adoption guard** (XS) · deps: T5
   - Rule 7 adds: the scorecard never reads session logs, every task skill records effort, and `steps` holds the detail. The guard also checks that the Metrics section names `cli/effort.mjs`.
