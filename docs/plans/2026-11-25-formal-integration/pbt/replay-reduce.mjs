@@ -37,7 +37,7 @@ export async function reduceLive({ trace, plan, opts, runner }) {
   const handWindow = Number.isInteger(opts.onset);
   const { test, gate } = effects({ plan, opts, runner });
   const head = {
-    schema: 'formal-reduce/v1', trace, property: plan.property, onset: plan.onset, anchor: plan.anchor, window: { from: plan.from, to: plan.to, size: plan.window, carriedSeam: plan.carriedSeam },
+    schema: 'formal-reduce/v1', trace, property: plan.property, onset: plan.onset, anchor: plan.anchor, window: { mode: plan.windowMode, from: plan.from, to: plan.to, size: plan.window, load: plan.load, carriedSeam: plan.carriedSeam },
     handWindow, start: runner.start, allowUrl: runner.allowUrl, paceMs: opts.paceMs, runs: opts.runs, oracle: plan.oracle, startedAt: startedAt.toISOString(),
   };
   const write = record => writeFileSync(join(opts.out, 'reduce.json'), `${JSON.stringify({ ...head, ...record, wallSeconds: Math.round((Date.now() - startedAt.getTime()) / 1000) }, null, 2)}\n`);

@@ -33,6 +33,28 @@ describe('replay-window.mjs --dry-run', () => {
     expect(plan.allowUrl).toBe('https://h/app/P/R');
   });
 
+  it('--from-load plans the window from the first state after the last page load and records the window mode', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'replay-cli-'));
+    const file = join(dir, 'trace.json');
+    const loaded = [trace[0], st(1, 'Reload', [trace[0].metadata.snapshots[0], tracker([], [])]), { ...trace[1], index: 2 }, { ...trace[2], index: 3 }];
+    writeFileSync(file, loaded.map(s => JSON.stringify(s)).join('\n'));
+    const out = join(dir, 'out');
+    const r = run([file, 'INV_GONE_STAYS_GONE', '--start', 'https://h/app/P/R/K53--K46/edit', '--out', out, '--from-load', '--dry-run']);
+    expect(r.status).toBe(0);
+    const plan = JSON.parse(readFileSync(join(out, 'plan.json'), 'utf8'));
+    expect(plan).toMatchObject({ windowMode: 'from-load', load: 1, from: 2, anchor: 2 });
+    expect(r.stdout).toMatch(/from-load/);
+  });
+
+  it('exits 2 and names the property when its anchor rule finds nothing ("no anchor")', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'replay-cli-'));
+    const file = join(dir, 'trace.json');
+    writeFileSync(file, [st(0, null), st(1, 'Wait', [tracker(['Year stayed (x)'], ['Year 10s ro'])], [{ name: 'INV_GONE_STAYS_GONE' }])].map(s => JSON.stringify(s)).join('\n'));
+    const r = run([file, 'INV_GONE_STAYS_GONE', '--start', 'https://h/x/edit', '--out', join(dir, 'o'), '--dry-run']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/no anchor: INV_GONE_STAYS_GONE/);
+  });
+
   it('exits 2 with usage when an argument is missing, and on a property the run never broke', () => {
     expect(run([]).status).toBe(2);
     const dir = mkdtempSync(join(tmpdir(), 'replay-cli-'));

@@ -40,9 +40,9 @@ describe('windowRange', () => {
 });
 
 describe('anchorIndex', () => {
-  it('moves a "stayed" violation back to the state where the tracker first watched the object: the 10 s timer started at the x', () => {
+  it('moves a "stayed" violation back to the "x" that started the tracker\'s watch: the 10 s timer started there', () => {
     const states = [
-      st(0, null, { snapshots: [tracker([], [])] }),
+      st(0, null, { snapshots: [targets([xTarget('Year', 5, 5)]), tracker([], [])] }),
       st(1, click(5, 5), { snapshots: [tracker([], ['Year 0s ro'])] }),
       st(2, 'Wait', { snapshots: [tracker([], ['Year 5s ro'])] }),
       st(3, 'Wait', { snapshots: [tracker(['Year stayed (x)'], ['Year 10s ro'])], violations: [violation('INV_GONE_STAYS_GONE')] }),
@@ -50,9 +50,8 @@ describe('anchorIndex', () => {
     expect(anchorIndex(states, 'INV_GONE_STAYS_GONE', 3)).toBe(1);
   });
 
-  it('keeps the onset for other properties and for a "back" reading', () => {
-    const states = [st(0, null), st(1, click(5, 5), { snapshots: [tracker(['Year back (x)'], ['Year 1s gone'])] })];
-    expect(anchorIndex(states, 'INV_GONE_STAYS_GONE', 1)).toBe(1);
+  it('keeps the onset for a property with no anchor rule', () => {
+    const states = [st(0, null), st(1, click(5, 5))];
     expect(anchorIndex(states, 'INV_ERR_noServerErrorDialog', 1)).toBe(1);
   });
 });
@@ -157,6 +156,27 @@ describe('replayPlan', () => {
 });
 
 // Round 3 (automatic reduction): the window must start from the run itself, so these anchors are rules, not hand picks.
+// Round 4: --from-load starts the window after the last page load; INV_PANELS_STAY keeps the dialog's press.
+describe('replayPlan round-4 window modes', () => {
+  const engine = { name: 'errorDialog', value: 'Server Error The analytical engine failed to process this report.' };
+  const ok = { Click: { fingerprint: { tag: 'span', role: 'button', accessible_name: 'OK' }, point: { x: 500, y: 400 } } };
+  const states = [
+    st(0, null), st(1, click(1, 1)), st(2, 'Reload'), st(3, click(2, 2)), st(4, click(3, 3), { snapshots: [engine] }),
+    st(5, 'Wait', { snapshots: [engine] }), st(6, ok), st(7, click(4, 4)), st(8, 'Wait', { violations: [violation('INV_PANELS_STAY')] }),
+  ];
+
+  it('fromLoad: the window runs from the first state after the last load to the anchor, and says so', () => {
+    const plan = replayPlan(states, 'INV_PANELS_STAY', { fromLoad: true });
+    expect(plan).toMatchObject({ anchor: 6, from: 3, to: 6, windowMode: 'from-load', load: 2 });
+    expect(plan.steps.map(s => s.index)).toEqual([3, 4, 5, 6]);
+  });
+
+  it('an action window still reaches back to the press that raised the dialog (INV_PANELS_STAY floor)', () => {
+    const plan = replayPlan(states, 'INV_PANELS_STAY', { window: 1 });
+    expect(plan).toMatchObject({ anchor: 6, from: 4, windowMode: 'actions', load: null });
+  });
+});
+
 describe('replayPlan round-3 anchors and carried state', () => {
   const close = { Click: { fingerprint: { tag: 'div', role: 'button', accessible_name: 'Close' }, point: { x: 1007.5, y: 19.5 } } };
   const undo = { Click: { fingerprint: { tag: 'span', role: 'button', accessible_name: 'Undo' }, point: { x: 28, y: 60 } } };
