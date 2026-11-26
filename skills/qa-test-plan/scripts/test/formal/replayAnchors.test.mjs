@@ -57,6 +57,12 @@ describe('anchorIndex and windowFloor: INV_PANELS_STAY', () => {
     expect(windowFloor(states, 'INV_ASK', 4)).toBeNull();
   });
 
+  it('reads an OK button recorded by its text only (the run records text_content "OK", no accessible name)', () => {
+    const okText = { Click: { fingerprint: { tag: 'button', text_content: 'OK' }, point: { x: 690, y: 448 } } };
+    const run = [st(0, null), st(1, click(30, 40), { snapshots: [engine] }), st(2, okText), st(3, 'Wait', { violations: [violation('INV_PANELS_STAY')] })];
+    expect(anchorIndex(run, 'INV_PANELS_STAY', 3)).toBe(2);
+  });
+
   it('fails loudly with no OK pressed on an error dialog (an OK with no dialog up does not count)', () => {
     const noDialog = [st(0, null), st(1, named('OK')), st(2, 'Wait', { violations: [violation('INV_PANELS_STAY')] })];
     expect(() => anchorIndex(noDialog, 'INV_PANELS_STAY', 2)).toThrow(/no anchor: INV_PANELS_STAY/);
@@ -111,6 +117,11 @@ describe('loadStart (--from-load)', () => {
     expect(loadStart(back, 3)).toBe(3);
     const nav = [st(0, null), st(1, click(1, 1), { url: 'https://h/S/edit' }), st(2, click(2, 2), { url: 'https://h/S/edit' })];
     expect(loadStart(nav, 2)).toBe(2);
+  });
+
+  it('does not count the anchor\'s own navigation (a Close that already left the editor in its state) as the load', () => {
+    const states = [st(0, null), st(1, 'Reload'), st(2, click(1, 1)), st(3, named('Close'), { url: 'https://h/app' })];
+    expect(loadStart(states, 3)).toBe(2);
   });
 
   it('ignores a load after the anchor and a hash change; with no load it is the whole run', () => {

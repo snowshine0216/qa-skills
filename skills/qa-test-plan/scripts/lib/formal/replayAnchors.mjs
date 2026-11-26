@@ -4,7 +4,7 @@
 //   reading is the state the last action made (an error dialog, a console error).
 // - windowFloor: a state the window must reach back to (INV_PANELS_STAY: the press that raised the dialog).
 // - loadStart (--from-load): the first state after the last page load (Reload, Back, Forward or a navigation)
-//   at or before the anchor, so a replay rebuilds the run's page state from a fresh load; 1 when there is none.
+//   before the anchor, so a replay rebuilds the run's page state from a fresh load; 1 when there is none.
 import { actionOf, isWait, millis, snapshot, stepOf } from './traceStep.mjs';
 
 const DROP_MS = 10000;
@@ -85,9 +85,10 @@ export function windowFloor(states, property, anchor) {
 
 const page = state => String(state?.metadata?.state?.url ?? '').split('#')[0];
 const isLoad = (states, i) => LOADS.has(actionOf(states[i])) || page(states[i]) !== page(states[i - 1]);
-// The state index of the last load at or before `anchor`, or null.
-export const lastLoad = (states, anchor) => lastBefore(states, anchor, (_, i) => isLoad(states, i));
+// The state index of the last load before `anchor`, or null. The anchor's own navigation (a Close whose state is
+// already the next page) is the window's last step, not its load.
+export const lastLoad = (states, anchor) => lastBefore(states, anchor - 1, (_, i) => isLoad(states, i));
 export function loadStart(states, anchor) {
   const load = lastLoad(states, anchor);
-  return load === null ? 1 : Math.min(load + 1, anchor);
+  return load === null ? 1 : load + 1;
 }

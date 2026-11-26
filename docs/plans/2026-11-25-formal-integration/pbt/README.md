@@ -285,8 +285,8 @@ Owner rule as before: no window end or start is set by hand. Every window end is
 A rule that finds nothing exits 2 with `no anchor: <property>: <why>`: there is no fallback to the onset (round 3
 fell back silently for INV_ASK and CLICK_DROPPED).
 
-**`--from-load`** replaces the action count: the window runs from the first state after the last page load at or
-before the anchor (a Reload, Back or Forward action, or a state whose URL, without the hash, differs from the one
+**`--from-load`** replaces the action count: the window runs from the first state after the last page load before
+the anchor (the anchor's own navigation, a Close whose state is already the next page, does not count) (a Reload, Back or Forward action, or a state whose URL, without the hash, differs from the one
 before) to the anchor, or from state 1 when the run had no load before it. The replay opens the start URL fresh, so
 the load itself is not a step. `plan.json` and `reduce.json` record `windowMode` (`actions` or `from-load`) and
 `load` (the load's state index). Such windows are long (82 and 208 steps on the round-4 classes), so each session
