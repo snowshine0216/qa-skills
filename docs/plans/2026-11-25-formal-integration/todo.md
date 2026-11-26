@@ -37,5 +37,5 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 - [x] Error-dialog OK inside the boundary; INV_PANELS_STAY live (F1: 58 OKs, none left; 2 panel-loss episodes; replay inconclusive, outage)
 - [x] Network seams (failTemplateUpdate, slowTemplateUpdate), INV_ASK, CLICK_DROPPED, Close path boundary (direct /edit + exact Library home, Back only)
 - [x] Backtest round 2: 10868, 10888, 10935 CONFIRMED 3/3 by hand-reduced replays (controls hold); raw-window replay of 10868 0/3
-- [ ] Automated window reduction (ddmin over the recorded window) in replay-window.mjs, so reductions are mechanical; commit/test the scratch `r2-reduced/reduce.mjs` logic
+- [ ] Automated window reduction (ddmin over the recorded window) in replay-window.mjs, so reductions are mechanical; commit/test the scratch `r2-reduced/reduce.mjs` logic (owner agreed 2026-11-26; branch feat/formal-replay-reduce)
 - [ ] T3.7 nightly rotation (ADR 0060 measurement: new confirmed findings per week)
