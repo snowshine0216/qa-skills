@@ -6,7 +6,8 @@
 //                  before the session, or the run it was told to resume; otherwise no run
 //   scheduleLine   one schedule-log.jsonl line (SPEC-scheduler "Clarified in T21"); reason only when given;
 //                  trigger (grok-bot | terminal, SPEC-scheduler F2) is an additive field
-//   lineDestination where a line goes: 'fires' (the profile's quiet fire log) for a not-due gate skip and for
+//   lineDestination where a line goes: 'fires' (the profile's quiet fire log) for a not-due, round-pending or
+//                  round-already-reviewed gate skip and for
 //                  a repeated disabled skip of a slot already logged, else 'schedule-log' (SPEC-scheduler F2:
 //                  hourly fires must not bury the slot lines areview.on-schedule scores)
 //   pickFields     dot-path values of a JSON value as strings, for the bash launcher
@@ -36,10 +37,13 @@ export const scheduleLine = ({ slot, profile, runId, session, startedAt, endedAt
 
 const sameSlot = (a, b) => a.profile === b.profile && a.slot === b.slot
 
+// Gate skips that repeat every hour and carry nothing new: not due, and (SPEC D2) a round still pending or already reviewed.
+const QUIET_REASONS = Object.freeze(['not-due', 'round-pending', 'round-already-reviewed'])
+
 /** line: a schedule line; logged: the valid lines already in schedule-log.jsonl. */
 export const lineDestination = (line, logged) => {
   const gateSkip = line.session === null && line.state === 'skipped'
-  if (gateSkip && line.reason === 'not-due') return 'fires'
+  if (gateSkip && QUIET_REASONS.includes(line.reason)) return 'fires'
   if (gateSkip && line.reason === 'disabled' && logged.some((l) => sameSlot(l, line))) return 'fires'
   return 'schedule-log'
 }

@@ -2,6 +2,7 @@
 // line, per-view heading and tally. Pure; values only, plus that one authored headline.
 import { caseIndex, jobBucket } from './counts.mjs'
 import { esc, hostSet, link } from './escape.mjs'
+import { roundHeaderParts, roundLines } from './roundMeta.mjs'
 import { resolution } from './selfCheck.mjs'
 
 const jenkinsHosts = (model) => hostSet(model.jobs.map((j) => j.url))
@@ -29,12 +30,13 @@ export const renderMeta = (model) => {
   const parts = [
     ...(model.qe ? [`QE: ${esc(model.qe)}`] : []),
     `Views: ${views}`,
+    ...roundHeaderParts(model.run?.round),
     ...versionsPart(model.environment),
     ...commitsPart(model.environment.testRepoCommits, model.profile.testRepo?.branch ?? ''),
     ...runningPart(model.jobs),
     ...(model.headline ? [esc(model.headline)] : []),
   ]
-  return `<p class="muted">${parts.join(' · ')}</p>`
+  return [`<p class="muted">${parts.join(' · ')}</p>`, ...roundLines(model.run?.round)].join('\n')
 }
 
 export const renderResolution = (cases) => {

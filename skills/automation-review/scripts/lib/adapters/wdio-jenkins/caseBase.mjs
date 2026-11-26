@@ -75,6 +75,12 @@ const accountOf = (spec, env) => ({
   user: spec.user, password: spec.password ?? ciPasswordFallback(env.password), ciUser: env.ciUser, webServerUser: env.webServerUser, ...consoleSecrets(env),
 })
 
+// The pipeline (profile.pipeline, else the profile id) and its view on every case (SPEC D1); absent only without a profile.
+const pipelineOf = (context) => {
+  const pipeline = context.profile?.pipeline ?? context.profile?.id
+  return pipeline ? { pipeline } : {}
+}
+
 /** Assemble a Case from identity, env fields, spec fields and console-derived parts. */
 export const assembleCase = ({ raw, context, tcId, build, env, spec, title, specPath, excerpt, attempts, actual, signature }) => {
   const key = caseKey(ADAPTER_ID, raw.job, tcId)
@@ -86,6 +92,8 @@ export const assembleCase = ({ raw, context, tcId, build, env, spec, title, spec
     tcId,
     job: raw.job,
     source: raw.source,
+    view: raw.source,
+    ...pipelineOf(context),
     build,
     title,
     spec: specPath,

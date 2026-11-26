@@ -132,6 +132,10 @@ describe('lineDestination (SPEC-scheduler F2: hourly not-due fires stay out of s
     expect(lineDestination(skip('not-due'), [])).toBe('fires')
   })
 
+  it.each(['round-pending', 'round-already-reviewed'])('a %s gate skip goes to the fire log only (hourly fires must not bury the slot lines)', (reason) => {
+    expect(lineDestination(skip(reason), [])).toBe('fires')
+  })
+
   it('a disabled skip is logged once per slot; later fires of that slot go to the fire log', () => {
     expect(lineDestination(skip('disabled', '2026-11-18T05:30:00Z'), logged)).toBe('schedule-log')
     expect(lineDestination(skip('disabled'), logged)).toBe('fires')

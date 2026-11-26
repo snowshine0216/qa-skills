@@ -120,7 +120,7 @@ describe('gatherRun with io.git', () => {
   it('attaches spec sources to the gathered raws', async () => {
     const snapshot = { kind: 'JobSnapshot', source: 'ReportEditor', job: 'LibraryWeb_Report_Menubar', url: 'http://j/job/x/', state: 'failed', lastBuild: null, assessedBuild: { number: 1031, url: 'http://j/job/x/1031/', result: 'FAILURE', timestamp: 1 }, olderCompleted: false, notAssessedReason: null }
     const io = { ...ioWith(fakeGit({ files: fixtureFiles() })), jenkins: { console: async () => MENUBAR_CONSOLE, viewSnapshot: async () => ({}), build: async () => ({}) } }
-    const { raws } = await gatherRun([snapshot], PROFILE, io, RUN)
+    const { raws } = await gatherRun([{ job: snapshot.job, source: snapshot.source, parent: null, build: snapshot.assessedBuild }], PROFILE, io, RUN)
     expect(raws[0].specSources.files[MENUBAR]).toBeDefined()
   })
 })

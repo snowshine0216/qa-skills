@@ -485,5 +485,41 @@ check "with --test-seams a test profile without handoff.jira is used: no session
 sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_NOJIRA}" -- customapp; rc=$?
 check "without --test-seams the test profile is ignored: the committed profile (handoff.jira set) runs session C" "[ $(calls) -eq 1 ] && [ \"\$(session_of 1)\" = C ]"
 
+echo "26. T6 round gate (SPEC D2): a pending round before the deadline is a quiet round-pending skip; after it, the chain runs; nothing new is round-already-reviewed"
+# A profile copy whose roundDeadline is 23:59 in its own time zone (the slot is today 00:00 local: before the deadline) or 00:01
+# (the slot day's deadline has passed), and a fake round the AUTOMATION_REVIEW_TEST_ROUND_FILE seam returns (Jenkins is never read).
+PROFILES_ROUND="${T}/profiles-round"
+mkdir -p "${PROFILES_ROUND}"
+for dl in 2359 0001; do
+  mkdir -p "${PROFILES_ROUND}-${dl}"
+  "${NODE_BIN}" --input-type=module -e "
+    import { readFileSync, writeFileSync } from 'node:fs'
+    const p = JSON.parse(readFileSync('${ROOT}/skills/automation-review/profiles/customapp.json', 'utf8'))
+    p.schedule.roundDeadline = '${dl}'.replace(/^(..)(..)\$/, '\$1:\$2')
+    writeFileSync('${PROFILES_ROUND}-${dl}/customapp.json', JSON.stringify(p))
+  "
+done
+printf '{"roundId":"customapp@1.0","platformVersion":"1.0","parents":[{"project":"P","build":1}],"jobs":[{"job":"A","state":"failed"}],"pending":[{"job":"C","build":3,"reason":"building","startedAt":1}],"alreadyReviewed":[],"isPending":true}\n' > "${T}/round-pending.json"
+printf '{"roundId":"customapp@1.0","platformVersion":"1.0","parents":[{"project":"P","build":1}],"jobs":[],"pending":[],"alreadyReviewed":[{"job":"A","build":5}],"isPending":false}\n' > "${T}/round-done.json"
+fresh round-pending
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_ROUND}-2359" AUTOMATION_REVIEW_TEST_ROUND_FILE="${T}/round-pending.json" -- customapp --test-seams; rc=$?
+check "pending round before the deadline → exit 0, no session, no schedule-log line" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ]"
+check "one fire-log line only: reason round-pending, trigger terminal" "[ $(fires_count) -eq 1 ] && grep -q '\"reason\":\"round-pending\"' \"$(fires_file)\" && grep -q '\"session\":null' \"$(fires_file)\" && grep -q '\"trigger\":\"terminal\"' \"$(fires_file)\""
+check "the fire line validates as a schedule line" "\"${NODE_BIN}\" --input-type=module -e \"
+  import { readFileSync } from 'node:fs'
+  import { validateScheduleLine } from '${ROOT}/lib/qa-review/scheduleLog.mjs'
+  const lines = readFileSync(process.argv[1], 'utf8').split('\\n').filter(Boolean)
+  process.exit(lines.length > 0 && lines.every((l) => validateScheduleLine(JSON.parse(l)).ok) ? 0 : 1)
+\" \"$(fires_file)\""
+fresh round-late
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_ROUND}-0001" AUTOMATION_REVIEW_TEST_ROUND_FILE="${T}/round-pending.json" -- customapp --test-seams; rc=$?
+check "the same pending round after the deadline → the chain runs (2 calls), exit 0" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ]"
+fresh round-done
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_ROUND}-0001" AUTOMATION_REVIEW_TEST_ROUND_FILE="${T}/round-done.json" -- customapp --test-seams; rc=$?
+check "nothing new in the round → exit 0, no session, quiet fire line round-already-reviewed" "[ ${rc} -eq 0 ] && [ $(calls) -eq 0 ] && [ $(log_count) -eq 0 ] && grep -q '\"reason\":\"round-already-reviewed\"' \"$(fires_file)\""
+fresh round-seam-off
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_ROUND}-2359" AUTOMATION_REVIEW_TEST_ROUND_FILE="${T}/round-pending.json" -- customapp; rc=$?
+check "without --test-seams the round file is ignored (Jenkins unreachable here: the gate does not block, the chain runs)" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ]"
+
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

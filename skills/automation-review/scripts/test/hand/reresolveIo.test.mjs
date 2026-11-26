@@ -8,7 +8,7 @@ import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { handCommand } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { fakeGit } from '../../lib/selftest/fixtureIo.mjs'
-import { pipelineDeps } from '../cli/pipelineFixture.mjs'
+import { fakeJenkins, pipelineDeps } from '../cli/pipelineFixture.mjs'
 import { PROD, PROD_SLUG, createHandRun, readJson } from './handRun.mjs'
 
 describe('hand: a carried open call is re-resolved from its run\'s saved sources (F1e)', () => {
@@ -20,7 +20,7 @@ describe('hand: a carried open call is re-resolved from its run\'s saved sources
 
   beforeEach(async () => {
     t = await createHandRun()
-    const out = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(t.root, 'pack.json') })
+    const out = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(t.root, 'pack.json') })
     later = out.runDir
     // This run has no qa-test packet for TC85654, so the earlier run's open call is checked itself.
     rmSync(join(later, 'handoff', 'qa-test', `${slug(PROD.replace('2026-11-18', '2026-11-19'))}.json`))

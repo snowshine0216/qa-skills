@@ -9,40 +9,20 @@ import { validateCase, validateRunSummary, slug } from '../../../../../lib/qa-re
 import { esc } from '../../lib/render/escape.mjs'
 import { loginText } from '../../lib/render/login.mjs'
 import { countPlaceholders } from '../../lib/render/selfCheck.mjs'
-import { pipelineDeps } from './pipelineFixture.mjs'
+import { VIEW, fakeJenkins as sharedJenkins, pipelineDeps } from './pipelineFixture.mjs'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../adapters/wdio-jenkins/parse/fixtures')
 const fixture = (name) => readFileSync(join(FIXTURES, name), 'utf8')
-const J = 'http://jenkins.test:8080/job'
-const TS = Date.parse('2026-11-17T22:50:00Z')
-
-const job = (name, color, last, completed) => ({
-  name, url: `${J}/${name}/`, color, buildable: true,
-  lastBuild: last && { number: last.n, url: `${J}/${name}/${last.n}/`, result: last.result ?? null, timestamp: TS, building: last.building === true },
-  lastCompletedBuild: completed && { number: completed.n, url: `${J}/${name}/${completed.n}/`, result: completed.result, timestamp: TS },
-})
-
-const VIEW = {
-  view: 'ReportEditor',
-  jobs: [
-    job('LibraryWeb_Report_DerivedElements', 'red', { n: 23, result: 'FAILURE' }, { n: 23, result: 'FAILURE' }),
-    job('Menubar', 'red_anime', { n: 1032, building: true }, { n: 1031, result: 'FAILURE' }),
-    job('Unreadable', 'yellow', { n: 5, result: 'UNSTABLE' }, { n: 5, result: 'UNSTABLE' }),
-    job('Green', 'blue', { n: 9, result: 'SUCCESS' }, { n: 9, result: 'SUCCESS' }),
-    job('Formatting', 'disabled', null, null),
-  ],
+// The shared fixture Jenkins (lib/selftest/fixtureIo.mjs), recording its calls: one ReportEditor view whose jobs
+// point at the fixture multijob (the round), a failed job, a second failed job, an unreadable unstable job, a green one.
+const fakeJenkins = (calls, options) => {
+  const base = sharedJenkins(options)
+  return {
+    ...base,
+    viewSnapshot: async (view) => { calls.push(['viewSnapshot', view]); return base.viewSnapshot(view) },
+    console: async (name, n) => { calls.push(['console', name, n]); return base.console(name, n) },
+  }
 }
-
-const fakeJenkins = (calls) => ({
-  viewSnapshot: async (view) => { calls.push(['viewSnapshot', view]); return VIEW },
-  console: async (name, n) => {
-    calls.push(['console', name, n])
-    if (name === 'LibraryWeb_Report_DerivedElements') return fixture('derivedElements-23.console.txt')
-    if (name === 'Menubar') return fixture('menubar-1031.console.txt')
-    throw new Error('jenkins console Unreadable#5 failed (exit 10)')
-  },
-  build: async () => { throw new Error('not expected') },
-})
 
 let root
 let calls
@@ -63,7 +43,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }))
 describe('run --profile reporteditor (fake io, temp data root)', () => {
   it('--no-judge runs to handed-off and writes run.json, snapshot.json, consoles and valid cases', async () => {
     const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'handed-off', runDir: RUN_DIR(), jobs: 5, selectedJobs: 3, failedOrUnstableJobs: 2, invalidCases: 0 })
+    expect(out).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-18', state: 'handed-off', runDir: RUN_DIR(), jobs: 4, selectedJobs: 3, failedOrUnstableJobs: 3, invalidCases: 0 })
 
     const run = readJson(join(RUN_DIR(), 'run.json'))
     expect(run.history.map((h) => h.state)).toEqual(['created', 'gathered', 'extracted', 'decided-by-rules', 'rendered', 'handed-off'])
@@ -71,7 +51,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(run.errors).toEqual([])
     expect(run.gather.consoleErrors).toEqual([{ job: 'Unreadable', build: 5, error: 'jenkins console Unreadable#5 failed (exit 10)' }])
 
-    expect(readJson(join(RUN_DIR(), 'snapshot.json')).map((s) => s.job)).toEqual(VIEW.jobs.map((j) => j.name))
+    expect(readJson(join(RUN_DIR(), 'snapshot.json')).map((s) => s.job)).toEqual(VIEW.jobs.map((j) => j.name).filter((n) => n !== 'Formatting'))
     expect(existsSync(join(RUN_DIR(), 'evidence/_consoles/LibraryWeb_Report_DerivedElements_23.txt'))).toBe(true)
     expect(existsSync(join(RUN_DIR(), 'evidence/_consoles/Menubar_1031.txt'))).toBe(true)
 
@@ -90,8 +70,8 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     const html = readFileSync(join(RUN_DIR(), 'report.html'), 'utf8')
     const summary = readJson(join(RUN_DIR(), 'review-summary.json'))
     expect(validateRunSummary(summary).errors).toEqual([])
-    // Menubar is running; its older completed build failed with TCs, so it counts as failed.
-    expect(summary.counts).toEqual({ overall: 5, passed: 1, failed: 2, unstable: 0, notAssessed: 2, running: 0 })
+    // Four round jobs (the multijob and the disabled job are not listed); the unstable job's console is unreadable.
+    expect(summary.counts).toEqual({ overall: 4, passed: 1, failed: 2, unstable: 0, notAssessed: 1, running: 0 })
     const unreadable = summary.cases.find((c) => c.job === 'Unreadable')
     expect(unreadable).toMatchObject({ class: 'NOT ASSESSED', decidedBy: 'rule:R-NA-CONSOLE' })
     expect(summary.cases.filter((c) => c.job !== 'Unreadable').every((c) => c.class === 'NOT ASSESSED' && c.decidedBy === null)).toBe(true)
@@ -197,7 +177,7 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
 
   it('a second run reads the first run as history: history.json, the report line, no carry or hand without settlement', async () => {
     const first = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ makeJenkinsIo: () => fakeJenkins(calls, { round: 2 }) }))
     expect(second.runId).toBe('reporteditor:2026-11-18-2')
     const history = readJson(join(`${RUN_DIR()}-2`, 'history.json'))
     expect(history).toMatchObject({ kind: 'History', runId: second.runId, runsRead: [first.runId], warnings: [] })
@@ -215,19 +195,19 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(out.runId).toBe('reporteditor:2026-11-16')
   })
 
-  it('--no-judge publishes the copy; a second identical render is a publish no-op; publish.copy false skips', async () => {
+  it('--no-judge publishes the copy; a newer round replaces the copy; publish.copy false skips', async () => {
     const pub = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
     const first = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
     expect(first.publish).toEqual({ path: pub, sha256: readJson(join(RUN_DIR(), 'review-summary.json')).rendered.sha256, action: 'written' })
     expect(readJson(join(RUN_DIR(), 'run.json')).publish).toEqual(first.publish)
     expect(readFileSync(pub, 'utf8')).toBe(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8'))
-    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    expect(second.publish).toMatchObject({ path: pub, action: 'unchanged' })
+    const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ makeJenkinsIo: () => fakeJenkins(calls, { round: 2 }) }))
+    expect(second.publish).toMatchObject({ path: pub, action: 'replaced' }) // the newer round's page differs (version in the header)
     const profilesDir = join(root, 'profiles')
     mkdirSync(profilesDir)
     const profile = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../profiles/reporteditor.json'), 'utf8'))
     writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, publish: { copy: false } }))
-    const third = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ profilesDir }))
+    const third = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ profilesDir, makeJenkinsIo: () => fakeJenkins(calls, { round: 3 }) }))
     expect(third.publish).toEqual({ action: 'skipped', reason: 'publish.copy is false' })
   })
 

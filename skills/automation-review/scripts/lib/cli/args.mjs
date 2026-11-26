@@ -1,13 +1,16 @@
-// Pure argv parsing for `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`
+// Pure argv parsing for `run --profile <id> [--date YYYY-MM-DD] [--platform-version <v>] [--allow-pending] [--dry-run] [--no-judge]`
 // and `resume --run <dir> [--finalize]`.
 import { isCalendarDate } from '../../../../../lib/qa-review/ids.mjs'
 
-export const RUN_USAGE = 'run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]'
+// A manual run never waits: it reviews the round's finished failing builds and lists the pending jobs.
+// --allow-pending matters only to the scheduled gate (schedule due), which skips a pending round before the
+// profile's schedule.roundDeadline; a run accepts it so the gate's command line and a manual one are the same.
+export const RUN_USAGE = 'run.sh run --profile <id> [--date YYYY-MM-DD] [--platform-version <v>] [--allow-pending] [--dry-run] [--no-judge]'
 export const RESUME_USAGE = 'run.sh resume --run <run folder> [--finalize]'
 
 const RUN_SPEC = Object.freeze({
-  values: Object.freeze({ '--profile': 'profile', '--date': 'date' }),
-  flags: Object.freeze({ '--dry-run': 'dryRun', '--no-judge': 'noJudge' }),
+  values: Object.freeze({ '--profile': 'profile', '--date': 'date', '--platform-version': 'platformVersion' }),
+  flags: Object.freeze({ '--dry-run': 'dryRun', '--no-judge': 'noJudge', '--allow-pending': 'allowPending' }),
 })
 const RESUME_SPEC = Object.freeze({ values: Object.freeze({ '--run': 'run' }), flags: Object.freeze({ '--finalize': 'finalize' }) })
 
@@ -39,12 +42,12 @@ const runErrors = (s) => [
   ...(s.date !== null && !isCalendarDate(s.date) ? ['--date must be YYYY-MM-DD (a real calendar date)'] : []),
 ]
 
-/** @returns {{ ok: true, args: { profile, date, dryRun, noJudge } } | { ok: false, errors: string[] }} */
+/** @returns {{ ok: true, args: { profile, date, platformVersion, allowPending, dryRun, noJudge } } | { ok: false, errors: string[] }} */
 export const parseRunArgs = (argv) => {
-  const s = walk(RUN_SPEC, argv, { profile: null, date: null, dryRun: false, noJudge: false, errors: [] })
+  const s = walk(RUN_SPEC, argv, { profile: null, date: null, platformVersion: null, allowPending: false, dryRun: false, noJudge: false, errors: [] })
   const errors = runErrors(s)
   if (errors.length > 0) return { ok: false, errors }
-  return { ok: true, args: { profile: s.profile, date: s.date, dryRun: s.dryRun, noJudge: s.noJudge } }
+  return { ok: true, args: { profile: s.profile, date: s.date, platformVersion: s.platformVersion, allowPending: s.allowPending, dryRun: s.dryRun, noJudge: s.noJudge } }
 }
 
 /** @returns {{ ok: true, args: { run, finalize } } | { ok: false, errors: string[] }} */

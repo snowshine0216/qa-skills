@@ -37,14 +37,13 @@ const hashTree = (dir) => Object.fromEntries(readdirSync(dir, { recursive: true 
   .map((p) => [p, createHash('sha256').update(readFileSync(join(dir, p))).digest('hex')]))
 
 // Run 2's Jenkins: Menubar is green at #1040; every other job as in run 1.
-const greenMenubarJenkins = () => {
-  const base = fakeJenkins()
-  const menubar = { name: 'Menubar', url: 'http://jenkins.test:8080/job/Menubar/', color: 'blue', buildable: true,
-    lastBuild: { number: 1040, url: 'http://jenkins.test:8080/job/Menubar/1040/', result: 'SUCCESS', timestamp: Date.parse('2026-11-18T22:50:00Z'), building: false },
+const greenMenubarJenkins = (round = 2) => {
+  const menubar = { name: 'Menubar', url: 'http://jenkins.test:8080/job/Menubar/', color: 'blue', buildable: true, inQueue: false,
+    lastBuild: { number: 1040, url: 'http://jenkins.test:8080/job/Menubar/1040/', result: 'SUCCESS', timestamp: Date.parse('2026-11-18T22:50:00Z'), building: false, causes: [] },
     lastCompletedBuild: { number: 1040, url: 'http://jenkins.test:8080/job/Menubar/1040/', result: 'SUCCESS', timestamp: Date.parse('2026-11-18T22:50:00Z') } }
+  const base = fakeJenkins({ round, view: { ...VIEW, jobs: VIEW.jobs.map((j) => (j.name === 'Menubar' ? menubar : j)) } })
   return {
     ...base,
-    viewSnapshot: async () => ({ ...VIEW, jobs: VIEW.jobs.map((j) => (j.name === 'Menubar' ? menubar : j)) }),
     console: async (name, n) => (name === 'Menubar' && n === 1040 ? readFileSync(join(FIXTURES, 'menubar-1040.green.txt'), 'utf8') : base.console(name, n)),
   }
 }
@@ -108,7 +107,7 @@ describe('two consecutive runs: a pass with only the spec changed clears the ear
   it('a rerun the same day adds no second event (the call is settled, and one event per call ever)', async () => {
     await runOne()
     await runCommand(['--profile', 'reporteditor'], run2Deps())
-    const rerun = await runCommand(['--profile', 'reporteditor'], run2Deps())
+    const rerun = await runCommand(['--profile', 'reporteditor'], run2Deps({ makeJenkinsIo: () => greenMenubarJenkins(3) })) // a newer round, the same day
     expect(rerun).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-19-2' })
     expect(clearances()).toHaveLength(1)
     expect(readJson(join(root, 'output/automation-review/reporteditor/2026-11-19-2/run.json')).clearance).toMatchObject({ eventsWritten: 0, eventsThisRun: 0 })

@@ -9,7 +9,7 @@ import { listCommand, nextStep, statusCommand } from '../../lib/cli/status.mjs'
 import { showCommand } from '../../lib/cli/show.mjs'
 import { parseViewArgs } from '../../lib/cli/viewArgs.mjs'
 import { secretValues } from '../../lib/judgment/scrub.mjs'
-import { packWithPriors, pipelineDeps } from './pipelineFixture.mjs'
+import { fakeJenkins, packWithPriors, pipelineDeps } from './pipelineFixture.mjs'
 
 let root
 const deps = () => ({ env: { QA_SKILLS_MAIN_ROOT: root } })
@@ -23,7 +23,7 @@ beforeAll(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-status-')))
   const first = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root) })
   expect(first.state).toBe('handed-off')
-  const second = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root), packPath: packWithPriors(root) })
+  const second = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: packWithPriors(root) })
   expect(second.state).toBe('awaiting-judgment')
   plantSecret()
 })

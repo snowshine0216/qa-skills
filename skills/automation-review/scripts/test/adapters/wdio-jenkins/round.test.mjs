@@ -240,18 +240,23 @@ describe('selectRound: synthetic rules', () => {
 })
 
 describe('selectRound with the self-test fixture Jenkins', async () => {
-  const { VIEW, fakeJenkins } = await import('../../../lib/selftest/fixtureIo.mjs')
+  const { FIXTURE_PARENT, FIXTURE_PARENT_BUILD, FIXTURE_VERSION, VIEW, fakeJenkins } = await import('../../../lib/selftest/fixtureIo.mjs')
 
-  it('the fake reads parents as a 404 and recent builds as the lastBuild only, consistent with its view', async () => {
+  it('the fake multijob carries the fixture version; any other parent is a 404; recent builds are the lastBuild with its cause', async () => {
     const jenkins = fakeJenkins()
+    expect(await jenkins.parentBuild(FIXTURE_PARENT, FIXTURE_PARENT_BUILD)).toMatchObject({ number: FIXTURE_PARENT_BUILD, platformVersion: FIXTURE_VERSION })
     await expect(jenkins.parentBuild('Any_MultiJob', 1)).rejects.toMatchObject({ kind: 'http', httpStatus: 404 })
-    expect(await jenkins.recentBuilds('Menubar')).toEqual([{ number: 1032, building: true, result: null, timestamp: expect.any(Number), causes: [] }])
+    expect(await jenkins.recentBuilds('Menubar')).toEqual([{ number: 1031, building: false, result: 'FAILURE', timestamp: expect.any(Number), causes: [{ upstreamProject: FIXTURE_PARENT, upstreamBuild: FIXTURE_PARENT_BUILD }] }])
     expect(await jenkins.recentBuilds('Formatting')).toEqual([])
   })
 
-  it('its view names no parent, so no round forms and every job is excluded', () => {
-    const round = selectRound({ pipeline: 'reporteditor', snapshots: snapshotFromJenkins(VIEW, { source: 'ReportEditor' }), parents: {} })
-    expect(round.roundId).toBeNull()
-    expect(round.excluded.map((e) => e.reason)).toEqual(['no-upstream', 'no-upstream', 'no-upstream', 'no-upstream', 'disabled'])
+  it('its jobs point at the fixture multijob: a round forms, the failing jobs are round jobs, the multijob is no job of the view', () => {
+    const jenkins = { [FIXTURE_PARENT]: { number: FIXTURE_PARENT_BUILD, building: false, timestamp: 1, result: 'FAILURE', platformVersion: FIXTURE_VERSION } }
+    const round = selectRound({ pipeline: 'reporteditor', snapshots: snapshotFromJenkins(VIEW, { source: 'ReportEditor' }), parents: jenkins })
+    expect(round.roundId).toBe(`reporteditor@${FIXTURE_VERSION}`)
+    expect(round.jobs.map((j) => [j.job, j.state])).toEqual([
+      ['LibraryWeb_Report_DerivedElements', 'failed'], ['Menubar', 'failed'], ['Unreadable', 'unstable'], ['Green', 'passed'],
+    ])
+    expect(round.excluded).toEqual([{ job: 'Formatting', reason: 'disabled' }])
   })
 })

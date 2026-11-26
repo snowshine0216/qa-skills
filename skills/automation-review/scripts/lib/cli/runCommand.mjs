@@ -1,7 +1,8 @@
-// `run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]`: validate (profile, rule pack;
+// `run --profile <id> [--date YYYY-MM-DD] [--platform-version <v>] [--allow-pending] [--dry-run] [--no-judge]`: validate (profile, rule pack;
 // an invalid pack exits 1 before any run I/O), resolve the data root and read its
 // known-issue, approvals and outcomes registries (missing = empty; invalid = exit 1 before any run I/O), take the
-// per-profile lock, allocate the run folder, stamp the session start (a stamp failure is a run
+// per-profile lock, select the round (round.mjs: ROUND_ALREADY_REVIEWED / ROUND_PENDING / NO_ROUND end here, exit 0,
+// no run folder), allocate the run folder, stamp the session start (a stamp failure is a run
 // warning), run to `awaiting-judgment` when cases are pending (the body carries `spawnManifest`
 // and `resume`; run.mjs prints them as SPAWN_MANIFEST: / RESUME: lines) or to `rendered`
 // (`--no-judge`, or nothing pending; no synthesis then; QE name from AUTOMATION_REVIEW_QE,
@@ -20,7 +21,9 @@ import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { readRegistryFile } from '../io/registryIo.mjs'
 import { executeRun } from '../runstate/execute.mjs'
-import { loadOtherProfiles, loadProfile } from '../runstate/loadProfile.mjs'
+import { preselectRound } from '../runstate/roundPreselect.mjs'
+import { roundSkipBody } from './roundResult.mjs'
+import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { allocateRun, reviewDateIn } from '../runstate/runId.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
@@ -40,26 +43,31 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const dataRootFor = (dryRun, env) =>
   dryRun ? mkdtemp(join(tmpdir(), 'automation-review-dry-')) : Promise.resolve(resolveMainRepoRoot({ cwd: HERE, env }))
 
-const runContext = async (d, plan, { runDir, runId, holder, warnings }) => {
+const makeIo = (d, plan, runDir) => {
   const git = d.makeGitIo(plan.profile, d.env)
-  const spectre = d.makeSpectreIo(plan.profile, runDir)
-  const io = { jenkins: d.makeJenkinsIo(plan.profile, d.env), fs: d.fsIo, spectre, ...(git ? { git } : {}) }
-  return {
-    profile: plan.profile, others: await loadOtherProfiles(plan.profile.id, d.profilesDir), runDir, runId, reviewDate: plan.reviewDate,
+  return { jenkins: d.makeJenkinsIo(plan.profile, d.env), fs: d.fsIo, spectre: d.makeSpectreIo(plan.profile, runDir), ...(git ? { git } : {}) }
+}
+
+const runContext = (d, plan, { runDir, runId, holder, warnings, io, preselected }) => ({
+    profile: plan.profile, runDir, runId, reviewDate: plan.reviewDate,
     dataRoot: plan.dataRoot, io, clock: d.now, lock: { pid: holder.pid, host: holder.host, acquiredAt: holder.acquiredAt },
     rules: plan.rules, registry: plan.registry, qe: d.env.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun,
     noJudge: plan.noJudge, judgeAgentPath: d.judgeAgentPath, dryRun: plan.dryRun, warnings, afterStateSaved: d.afterStateSaved,
-    env: d.env, home: d.home,
-  }
-}
+    env: d.env, home: d.home, preselected, saveCredentials: d.saveCredentials,
+})
 
+// The round is selected before the folder is allocated: nothing to review (already reviewed, still pending, no
+// round) returns its body and writes no run folder. A Jenkins failure goes on to the run, which records it.
 const runLocked = (d, plan) => async ({ holder, setRunId }) => {
+  const preselected = await preselectRound({ profile: plan.profile, io: { jenkins: d.makeJenkinsIo(plan.profile, d.env) }, profileDir: plan.profileDir, platformVersion: plan.platformVersion })
+  const skip = preselected.error ? null : roundSkipBody(preselected.round, plan.profile.pipeline ?? plan.profile.id)
+  if (skip) return skip
   const alloc = allocateRun(plan.profile.id, plan.reviewDate, await listNames(plan.profileDir))
   const runDir = join(plan.profileDir, alloc.folder)
   await setRunId(alloc.runId)
   await mkdir(runDir, { recursive: true })
   const started = await stampStart(d.stampIo, runDir)
-  const ctx = await runContext(d, plan, { runDir, runId: alloc.runId, holder, warnings: started })
+  const ctx = runContext(d, plan, { runDir, runId: alloc.runId, holder, warnings: started, io: makeIo(d, plan, runDir), preselected })
   const result = await executeRun(ctx)
   const where = { command: 'run', dryRun: plan.dryRun, dataRoot: plan.dataRoot, runId: alloc.runId, runDir, state: result.run.state }
   const body = await resultBody(ctx, result, where)
@@ -84,7 +92,7 @@ export const runCommand = async (argv, deps = {}) => {
   const outcomes = await readOutcomes(dataRoot)
   if (!outcomes.ok) return { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
   const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
-  const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, rules, registry: registry.loaded }
+  const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, platformVersion: parsed.args.platformVersion, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))
   if (locked.held) return { exitCode: 2, error: 'LOCK_HELD', message: `profile ${profile.id} is locked by another run`, holder: locked.holder }
   if (locked.value.spawnManifest && isMaterializeMode(d.env)) return materializeAndResume(d, locked.value)

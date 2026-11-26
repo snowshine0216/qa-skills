@@ -26,8 +26,8 @@ const at = (iso) => () => new Date(iso)
 // The test repo did not change between the runs: every git log over the spec paths is empty.
 const gitNoChange = () => ({ ...fakeGit(), logPaths: async () => [] })
 // The re-run's Menubar console names a newer Library build (same failure, same signature).
-const newerBuild = () => {
-  const base = fakeJenkins()
+const newerBuild = (round = 2) => {
+  const base = fakeJenkins({ round })
   return { ...base, console: async (name, n) => (await base.console(name, n)).replace('Library version is: 11.6.1100.01311', 'Library version is: 11.6.1100.01400') }
 }
 
@@ -54,7 +54,7 @@ const HAND_OK = { exitCode: 0, state: 're-rendered' }
 
 const rerunDeps = () => ({
   ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root),
-  now: at('2026-11-23T05:00:00Z'), makeGitIo: gitNoChange, makeJenkinsIo: newerBuild, stampIo,
+  now: at('2026-11-23T05:00:00Z'), makeGitIo: gitNoChange, makeJenkinsIo: () => newerBuild(), stampIo,
 })
 
 beforeEach(async () => {
@@ -115,7 +115,7 @@ describe('a re-run within 7 days of a FAIL PRODUCT hand check, same signature', 
 
   it('a later run does not hand-check the earlier duplicate call as an open call (it was already checked)', async () => {
     await runCommand(['--profile', 'reporteditor'], rerunDeps())
-    const third = await runCommand(['--profile', 'reporteditor'], { ...rerunDeps(), now: at('2026-11-24T05:00:00Z') })
+    const third = await runCommand(['--profile', 'reporteditor'], { ...rerunDeps(), makeJenkinsIo: () => newerBuild(3), now: at('2026-11-24T05:00:00Z') })
     expect(third).toMatchObject({ exitCode: 0, runId: 'reporteditor:2026-11-24', state: 'handed-off' })
     const dir = join(root, 'output/automation-review/reporteditor/2026-11-24')
     const hand = await handCommand(['--run', dir], { ...rerunDeps(), now: at('2026-11-24T06:00:00Z') })

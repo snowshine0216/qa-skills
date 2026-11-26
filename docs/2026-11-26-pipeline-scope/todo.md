@@ -34,13 +34,13 @@ then refactor, then commit. Record the proof under each task when it is done.
     parents (ReportEditor #922 + #894; Grid #252, #410 and #421); Dashboard#68 (empty version) is a
     straggler; jobs started by hand, disabled jobs and multijobs are excluded; pending is detected;
     a requested older version picks children by cause; versions compare numerically.
-- [ ] **T5 Gather and run use the round** (M)
+- [x] **T5 Gather and run use the round** (M)
   - Acceptance: only the round's child builds are reviewed, and multijobs never become cases;
     builds already reviewed are skipped (`ROUND_ALREADY_REVIEWED`); a same-version multijob re-run
     adds `re-run` attempts; the platform version and `pending[]` appear in run.json, the summary,
     the report, `status` and `list`; `view` and `pipeline` are on every case; `--platform-version`
     and `--allow-pending` work.
-- [ ] **T6 `schedule due` and the round deadline** (S)
+- [x] **T6 `schedule due` and the round deadline** (S)
   - Acceptance: a pending round before the deadline gives `round-pending` and is skipped; after the
     deadline it is reviewed.
 - [x] **T10 Five profiles, `afternoon` retired, `legacyProfiles` history** (M)
@@ -56,6 +56,8 @@ then refactor, then commit. Record the proof under each task when it is done.
     `credentials list|forget`; a grep test proves no value leaves the block.
   - Verify: `npx vitest run skills/automation-review skills/qa-wdio-fix-jobs`; `bash tests/automation_review_scheduled.sh`
   - Proof: combined run lib/credential-store + automation-review + qa-wdio-fix-jobs + qa-review + schedule 4220/4220; scheduled.sh 93/93. No captured RED. Not wired into execute yet (T5). Open: raw `evidence/_consoles/*.txt` and `report.html` Login line still hold a password (pinned by noLeak.test.mjs) — owner decision.
+
+  - Proof T5/T6: automation-review + jenkins + qa-review + schedule + credential-store 324 files / 4181; scheduled.sh 99/99 (6 new round-gate checks); self-test incl. a round check. LIVE `run --profile grid --dry-run --no-judge` (Node 22.23): round `grid@11.6.1200.0167`, 5 parents, 0 pending, 2 stragglers, 5 excluded multijobs, 5 failing round builds → 5 cases (AGGrid_FitTo#393, AGGrid_Format#400, AGGrid_KeepOutlineState#380, CompoundGrid_E2E, NormalGrid_E2E), every case `view: Grid`, `pipeline: grid`; gather 25 s, whole run 26 s; `.env` mtime unchanged; nothing under output/automation-review/grid. Dead code removed: coveredByOthers, selectJobs, console child discovery. RED not captured for selfTest / roundHistory / roundGate / roundJobs. Gap: `.nvmrc` 22.13 ignores NODE_USE_ENV_PROXY, so the live path needs Node ≥ 22.21.
 
 ## Phase 3: Metrics writers
 - [ ] **T7 automation-review writes `failure_triage`, `review_run` and `script_fix` records** (L)

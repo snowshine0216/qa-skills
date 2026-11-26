@@ -20,7 +20,9 @@ beforeEach(() => {
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-const deps = () => ({ env: { QA_SKILLS_MAIN_ROOT: root }, now: () => new Date(now) })
+// Every gate test reads a fake finished round: schedule due never reaches Jenkins in a test (readRound injected).
+const READY = { roundId: 'customapp@1.0', platformVersion: '1.0', parents: [{ project: 'P', build: 1 }], jobs: [{ job: 'A', state: 'failed' }], pending: [], alreadyReviewed: [], isPending: false }
+const deps = () => ({ env: { QA_SKILLS_MAIN_ROOT: root }, now: () => new Date(now), readRound: async () => READY })
 const due = (...extra) => scheduleCommand(['due', '--profile', 'customapp', ...extra], deps())
 const runDir = (folder) => join(root, 'output', 'automation-review', 'customapp', folder)
 const plantRun = (folder, states) => {
@@ -40,6 +42,7 @@ describe('schedule due', () => {
       settings: { enabled: true, days: ['mon', 'wed', 'fri'], at: '13:30' },
       due: true, reason: 'due', slot: '2026-11-16T05:30:00Z', logSlot: '2026-11-16T05:30:00Z',
       lastRendered: null, open: null, latest: null, fileReady: [], fileHeld: [], fixReady: [],
+      round: { proceed: true, reason: 'round-ready', roundId: 'customapp@1.0', platformVersion: '1.0', pending: 0, jobs: 1, alreadyReviewed: 0 },
     })
   })
 
@@ -165,5 +168,58 @@ describe('schedule due fixReady', () => {
   it('is empty when nothing is approved', async () => {
     plantFixable(root, { date: '2026-11-13' })
     expect((await due()).fixReady).toEqual([])
+  })
+})
+
+// SPEC D2 / T6: the round gate rides on schedule due. The round comes from the same Jenkins IO as `run` (profile proxy);
+// tests inject it (d.readRound) so Jenkins is never contacted.
+describe('schedule due: the round gate', () => {
+  const job = (state, n = 5) => ({ job: 'A', source: 'CustomAppWebTest', parent: 'P#1', build: n, state })
+  const roundOf = (over = {}) => ({ roundId: 'customapp@1.0', platformVersion: '1.0', parents: [{ project: 'P', build: 1 }], jobs: [job('failed')], pending: [], stragglers: [], excluded: [], alreadyReviewed: [], isPending: false, warnings: [], ...over })
+  const pendingRound = roundOf({ pending: [{ job: 'C', build: 3, reason: 'building', startedAt: 1 }], isPending: true })
+  const dueWithRound = (round, extra = {}) => scheduleCommand(['due', '--profile', 'customapp'], { ...deps(), readRound: async () => round, ...extra })
+  // customapp: at 13:30 Asia/Shanghai; roundDeadline in the committed profile
+  it('a pending round before the deadline: not due, reason round-pending, the gate reported', async () => {
+    now = '2026-11-16T06:00:00.000Z' // Mon 14:00 local, before the 16:00 deadline
+    const out = await dueWithRound(pendingRound)
+    expect(out).toMatchObject({ due: false, reason: 'round-pending', round: { proceed: false, reason: 'round-pending', roundId: 'customapp@1.0', platformVersion: '1.0', pending: 1, jobs: 1 } })
+  })
+
+  it('the same round after the deadline: due, round-deadline-passed', async () => {
+    now = '2026-11-16T08:30:00.000Z' // 16:30 local
+    expect(await dueWithRound(pendingRound)).toMatchObject({ due: true, reason: 'due', round: { proceed: true, reason: 'round-deadline-passed' } })
+  })
+
+  it('a finished round: due, round-ready', async () => {
+    expect(await dueWithRound(roundOf())).toMatchObject({ due: true, reason: 'due', round: { proceed: true, reason: 'round-ready' } })
+  })
+
+  it('nothing new in the round: not due, round-already-reviewed', async () => {
+    expect(await dueWithRound(roundOf({ jobs: [], alreadyReviewed: [{ job: 'A', build: 5 }] }))).toMatchObject({ due: false, reason: 'round-already-reviewed', round: { proceed: false } })
+  })
+
+  it('--force skips the round gate (and never reads Jenkins)', async () => {
+    let read = 0
+    const out = await scheduleCommand(['due', '--profile', 'customapp', '--force'], { ...deps(), readRound: async () => { read += 1; return pendingRound } })
+    expect(out).toMatchObject({ due: true, reason: 'forced' })
+    expect(read).toBe(0)
+  })
+
+  it('a gate that is not due anyway does not read Jenkins', async () => {
+    let read = 0
+    now = '2026-11-16T03:00:00.000Z' // 11:00 local: before the 13:30 slot
+    const out = await scheduleCommand(['due', '--profile', 'customapp'], { ...deps(), readRound: async () => { read += 1; return roundOf() } })
+    expect(out).toMatchObject({ due: false, reason: 'not-due' })
+    expect(read).toBe(0)
+  })
+
+  it('an open run to resume or a pending hand check is not held back by the round', async () => {
+    plantRun('2026-11-16', [['created', '2026-11-16T05:31:00Z'], ['gathered', '2026-11-16T05:35:00Z']])
+    expect(await dueWithRound(pendingRound)).toMatchObject({ due: true, open: { runId: 'customapp:2026-11-16', state: 'gathered' } })
+  })
+
+  it('Jenkins unreachable: the gate does not block (the run itself reports it); the error is named', async () => {
+    const out = await dueWithRound(null, { readRound: async () => { throw new Error('view-snapshot failed') } })
+    expect(out).toMatchObject({ due: true, reason: 'due', round: { proceed: true, reason: 'round-unread', error: 'view-snapshot failed' } })
   })
 })
