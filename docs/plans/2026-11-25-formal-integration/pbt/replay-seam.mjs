@@ -39,16 +39,17 @@ export async function armSeam(page, { kind, mode, holdMs }, seamLog) {
   return `armed ${kind}/${seam.mode}${seam.holdMs ? ` ${seam.holdMs} ms` : ''}`;
 }
 
-const OPEN_SETTLE_MS = 5000;
 const DROP_MS = 10000;
 // The spec's askRules.ts reading: only a 2xx template update is a change.
 const isChange = r => r.status >= 200 && r.status < 300 && r.method === 'PUT' && /\/api\/model\/reports\/<id>$/.test(r.path);
 
-// The INV_ASK observation: a title-bar Close pressed, the changes made before it (after the editor settled), whether
-// the save question came up, and whether the editor was left. samples: [{ t, url, saveQuestion }] after each step.
+// The INV_ASK observation: a title-bar Close pressed, the changes made before it (since the editor opened: unlike the
+// spec, no settle, because the replay's first step comes right after the open, and a direct /edit open sends no
+// template update), whether the save question came up, and whether the editor was left. samples: [{ t, url,
+// saveQuestion }] after each step.
 export function askObservation(rec, samples, requests, editorAt) {
   const close = rec.close[0] ?? null;
-  const changes = close === null ? 0 : requests.filter(r => r.at >= editorAt + OPEN_SETTLE_MS && r.at <= close && isChange(r)).length;
+  const changes = close === null ? 0 : requests.filter(r => r.at >= editorAt && r.at <= close && isChange(r)).length;
   const after = close === null ? [] : samples.filter(s => s.t >= close);
   return { closePressed: close !== null, changes, saveQuestionSeen: after.some(s => s.saveQuestion), leftEditor: after.some(s => !/\/edit([?#]|$)/.test(s.url)) };
 }

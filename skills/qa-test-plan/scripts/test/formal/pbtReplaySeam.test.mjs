@@ -13,10 +13,11 @@ const sample = (t, url, o = {}) => ({ t, url, saveQuestion: false, chips: [], ..
 describe('askObservation', () => {
   const requests = [r(1000, 'PUT', PUT), r(8000, 'PUT', PUT), r(8100, 'POST', MANIP), r(8200, 'PUT', PUT), r(9000, 'PUT', PUT, 500)];
 
-  it('counts the changes after the editor settled and before the Close, and reads what followed the Close', () => {
+  it('counts the changes after the editor opened and before the Close (no settle: the session opens before step 1), and reads what followed the Close', () => {
     const rec = { close: [10000], xAt: [] };
     expect(askObservation(rec, [sample(9000, EDIT), sample(13000, HOME)], requests, 0))
-      .toEqual({ closePressed: true, changes: 2, saveQuestionSeen: false, leftEditor: true });
+      .toEqual({ closePressed: true, changes: 3, saveQuestionSeen: false, leftEditor: true });
+    expect(askObservation(rec, [sample(13000, HOME)], requests, 1500).changes).toBe(2);
     expect(askObservation(rec, [sample(13000, EDIT, { saveQuestion: true })], requests, 0))
       .toMatchObject({ saveQuestionSeen: true, leftEditor: false });
   });
