@@ -32,10 +32,12 @@ describe('snapshotFromJenkins: assessed results', () => {
       job: 'J',
       url: `${BASE}/J/`,
       state,
-      lastBuild: { number: 7, url: `${BASE}/J/7/`, timestamp: 1007, building: false, result },
+      lastBuild: { number: 7, url: `${BASE}/J/7/`, timestamp: 1007, building: false, result, causes: [] },
       assessedBuild: { number: 7, url: `${BASE}/J/7/`, timestamp: 1007, result },
       olderCompleted: false,
       notAssessedReason: null,
+      inQueue: false,
+      buildable: true,
     })
   })
 })
@@ -48,7 +50,7 @@ describe('snapshotFromJenkins: running', () => {
       lastCompletedBuild: build(11, 'FAILURE'),
     })
     expect(snap.state).toBe('running')
-    expect(snap.lastBuild).toEqual({ number: 12, url: `${BASE}/J/12/`, timestamp: 1012, building: true, result: null })
+    expect(snap.lastBuild).toEqual({ number: 12, url: `${BASE}/J/12/`, timestamp: 1012, building: true, result: null, causes: [] })
     expect(snap.assessedBuild).toEqual({ number: 11, url: `${BASE}/J/11/`, timestamp: 1011, result: 'FAILURE' })
     expect(snap.olderCompleted).toBe(true)
     expect(snap.notAssessedReason).toBeNull()
@@ -109,7 +111,7 @@ describe('snapshotFromJenkins: shape', () => {
       jobs: Object.freeze([Object.freeze({ _class: 'x', name: 'R', url: 'u', color: 'blue', lastBuild: Object.freeze({ _class: 'b', number: 3, url: 'b3', result: 'SUCCESS', timestamp: 9 }), lastCompletedBuild: Object.freeze({ _class: 'b', number: 3, url: 'b3', result: 'SUCCESS', timestamp: 9 }) })]),
     })
     const [snap] = snapshotFromJenkins(raw, { source: 'V' })
-    expect(snap.lastBuild).toEqual({ number: 3, url: 'b3', timestamp: 9, building: false, result: 'SUCCESS' })
+    expect(snap.lastBuild).toEqual({ number: 3, url: 'b3', timestamp: 9, building: false, result: 'SUCCESS', causes: [] })
     expect(snap.state).toBe('passed')
   })
 
@@ -130,5 +132,28 @@ describe('snapshotFromJenkins: shape', () => {
       expect(s.olderCompleted).toBe(s.assessedBuild !== null)
     }
     expect(snaps.map(s => s.state)).toEqual(['running', 'failed'])
+  })
+})
+
+describe('snapshotFromJenkins: round inputs (upstream causes, queue, buildable)', () => {
+  const causes = [{ upstreamProject: 'AGGrid_MultiJob_Perbuild', upstreamBuild: 252 }, { upstreamProject: 'AGGrid_FitTo', upstreamBuild: 392 }]
+
+  it('carries view-snapshot causes through in order', () => {
+    const snap = one({ inQueue: true, lastBuild: build(393, 'FAILURE', { building: false, causes }), lastCompletedBuild: build(393, 'FAILURE') })
+    expect(snap.lastBuild.causes).toEqual(causes)
+    expect(snap.inQueue).toBe(true)
+    expect(Object.isFrozen(snap.lastBuild.causes)).toBe(true)
+  })
+
+  it('derives causes from a raw api body, keeping only upstream ones', () => {
+    const actions = [{ causes: [causes[0], { userId: 'u' }] }, {}, { causes: [causes[1]] }]
+    const snap = one({ lastBuild: build(393, 'FAILURE', { building: false, actions }), lastCompletedBuild: build(393, 'FAILURE') })
+    expect(snap.lastBuild.causes).toEqual(causes)
+  })
+
+  it('buildable false is kept; missing buildable and inQueue default to null and false', () => {
+    expect(one({ buildable: false, color: 'disabled' }).buildable).toBe(false)
+    const raw = snapshotFromJenkins({ jobs: [{ name: 'R', color: 'blue' }] }, { source: 'V' })[0]
+    expect(raw).toMatchObject({ buildable: null, inQueue: false })
   })
 })

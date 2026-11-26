@@ -42,7 +42,18 @@ export const fakeJenkins = () => ({
     throw new Error(`jenkins console ${name}#${n} failed (exit 10)`)
   },
   build: async () => { throw new Error('not expected') },
+  // The fixture view has no upstream causes, so it names no parent multijob: any parent read is a 404.
+  parentBuild: async (name, n) => {
+    throw Object.assign(new Error(`jenkins status ${name}#${n} failed (HTTP 404)`), { kind: 'http', httpStatus: 404 })
+  },
+  recentBuilds: async (name, limit = 10) => recentOf(name).slice(0, limit),
 })
+
+// A job's last builds as io.jenkins.recentBuilds returns them: here only its lastBuild, with no causes.
+const recentOf = (name) => {
+  const last = VIEW.jobs.find((j) => j.name === name)?.lastBuild
+  return last ? [{ number: last.number, building: last.building, result: last.result, timestamp: last.timestamp, causes: [] }] : []
+}
 
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)

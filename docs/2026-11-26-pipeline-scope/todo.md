@@ -20,14 +20,16 @@ then refactor, then commit. Record the proof under each task when it is done.
   - Acceptance: per-session and per-subagent cost; the scorecard re-imports it; the moved tests pass;
     the T0 cost numbers are unchanged.
   - Verify: `npx vitest run lib/task-metrics skills/harness-scorecard`
-- [ ] **T3 Jenkins reads: `inQueue`, lastBuild causes, and a parent's `MSTR_PLATFORM_VERSION`** (S)
+- [x] **T3 Jenkins reads: `inQueue`, lastBuild causes, and a parent's `MSTR_PLATFORM_VERSION`** (S)
   - Acceptance: `view-snapshot` gains `inQueue` and causes; a parent `status` read returns only
     `MSTR_PLATFORM_VERSION` (a test asserts no other parameter key leaves `jenkinsIo`); a child's
     last-10 builds by cause; existing callers are unaffected.
+  - Proof: RED 14 failing; GREEN 79/79. `status --build N` now honours `--tree` (it ignored it, which would have fetched every parameter). `parentBuild` returns 5 keys only; a leak test checks no other parameter name/value (incl. `webServerPassword`) appears.
   - Verify: `npx vitest run skills/jenkins`
 
 ## Phase 2: Rounds and profiles
-- [ ] **T4 `round.mjs`** (M)
+- [x] **T4 `round.mjs`** (M)
+  - Proof: RED (snapshot 9 failing, round/versionOrder unloadable); GREEN 24/24 round + 30/30 snapshot/versionOrder; adapters+io+jenkins 805/805. Live fixtures: customapp 10 jobs / 1 straggler; grid 71 / 2 no-version stragglers (Dashboard#68, Xiong#162); libraryhome 34; reporteditor 33; subscription 5 + 1 pending (Snapshot_E2E building). All `@11.6.1200.0167`.
   - Acceptance: on the five fixtures, every view's round is `@11.6.1200.0167` with the probe's
     parents (ReportEditor #922 + #894; Grid #252, #410 and #421); Dashboard#68 (empty version) is a
     straggler; jobs started by hand, disabled jobs and multijobs are excluded; pending is detected;

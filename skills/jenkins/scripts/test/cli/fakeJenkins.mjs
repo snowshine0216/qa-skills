@@ -71,10 +71,14 @@ function reportEditorView(origin) {
         url: job('Running_Job'),
         color: 'red_anime',
         buildable: true,
-        lastBuild: { _class: 'b', number: 12, url: `${job('Running_Job')}12/`, result: null, timestamp: 1700, building: true },
+        inQueue: false,
+        lastBuild: {
+          _class: 'b', number: 12, url: `${job('Running_Job')}12/`, result: null, timestamp: 1700, building: true,
+          actions: [{ _class: 'c', causes: [{ _class: 'u', upstreamProject: 'Multi', upstreamBuild: 3 }] }],
+        },
         lastCompletedBuild: { _class: 'b', number: 11, url: `${job('Running_Job')}11/`, result: 'FAILURE', timestamp: 1600 },
       },
-      { _class: 'hudson.model.FreeStyleProject', name: 'New_Job', url: job('New_Job'), color: 'notbuilt', buildable: true, lastBuild: null, lastCompletedBuild: null },
+      { _class: 'hudson.model.FreeStyleProject', name: 'New_Job', url: job('New_Job'), color: 'notbuilt', buildable: true, inQueue: true, lastBuild: null, lastCompletedBuild: null },
     ],
   }
 }
@@ -92,6 +96,7 @@ function jobNameFromPath(pathname) {
 export function startFakeJenkins() {
   const posts = []
   const viewGets = []
+  const buildGets = []
   let queueItemHits = 0
 
   const server = createServer((req, res) => {
@@ -111,6 +116,18 @@ export function startFakeJenkins() {
 
     if (req.method === 'GET' && pathname === '/__test/view-gets') {
       sendJson(res, 200, viewGets)
+      return
+    }
+
+    if (req.method === 'GET' && pathname === '/__test/build-gets') {
+      sendJson(res, 200, buildGets)
+      return
+    }
+
+    const buildMatch = pathname.match(/^\/job\/([^/]+)\/(\d+)\/api\/json$/)
+    if (req.method === 'GET' && buildMatch) {
+      buildGets.push({ job: decodeURIComponent(buildMatch[1]), build: buildMatch[2], tree: url.searchParams.get('tree') })
+      sendJson(res, 200, { _class: 'b', number: Number(buildMatch[2]), building: false, timestamp: 9, result: 'SUCCESS' })
       return
     }
 

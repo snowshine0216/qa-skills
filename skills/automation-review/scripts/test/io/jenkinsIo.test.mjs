@@ -120,3 +120,82 @@ describe('createJenkinsIo', () => {
     expect(error.kind).toBe('timeout')
   })
 })
+
+const PARENT_TREE = 'number,building,timestamp,result,actions[parameters[name,value]]'
+const SECRET = 'S3cr3t-Pa55!'
+const parentBody = (version) => JSON.stringify({
+  _class: 'multijob', number: 922, building: false, timestamp: 1795646412892, result: 'FAILURE',
+  url: 'http://j/job/LibraryWeb_Report_MultiJob/922/',
+  actions: [
+    { _class: 'cause', causes: [{ upstreamProject: 'Tanzu_Report_Env_Upgrade', upstreamBuild: 1755 }] },
+    {
+      _class: 'hudson.model.ParametersAction',
+      parameters: [
+        { _class: 'p', name: 'webServerPassword', value: SECRET },
+        { _class: 'p', name: 'webServerUser', value: 'admin-user' },
+        { _class: 'p', name: 'MSTR_PLATFORM_VERSION', value: version },
+        { _class: 'p', name: 'libraryUrl', value: 'https://library.internal/MicroStrategyLibrary/' },
+      ],
+    },
+  ],
+})
+
+describe('createJenkinsIo.parentBuild', () => {
+  it('reads one build with the parameter tree and returns only the five round keys', async () => {
+    const { calls, run } = fakeRun({ status: parentBody('11.6.1200.0167') })
+    const io = createJenkinsIo({ ci: 'web_dossier_ci', proxy: PROXY, run, env: {} })
+    const result = await io.parentBuild('LibraryWeb_Report_MultiJob', 922)
+    expect(calls[0].args).toEqual(['--ci', 'web_dossier_ci', 'status', '--job', 'LibraryWeb_Report_MultiJob', '--build', '922', '--tree', PARENT_TREE])
+    expect(result).toEqual({ number: 922, building: false, timestamp: 1795646412892, result: 'FAILURE', platformVersion: '11.6.1200.0167' })
+    expect(Object.keys(result).sort()).toEqual(['building', 'number', 'platformVersion', 'result', 'timestamp'])
+    const text = JSON.stringify(result)
+    for (const leaked of ['webServerPassword', SECRET, 'webServerUser', 'admin-user', 'libraryUrl', 'library.internal', 'MSTR_PLATFORM_VERSION', 'parameters', 'Tanzu_Report_Env_Upgrade']) {
+      expect(text).not.toContain(leaked)
+    }
+  })
+
+  it('an empty or missing version is null', async () => {
+    const io = (body) => createJenkinsIo({ ci: 'c', proxy: PROXY, run: fakeRun({ status: body }).run, env: {} })
+    expect((await io(parentBody('')).parentBuild('D', 68)).platformVersion).toBeNull()
+    expect((await io(JSON.stringify({ number: 1, building: true, timestamp: 2, result: null })).parentBuild('D', 1)))
+      .toEqual({ number: 1, building: true, timestamp: 2, result: null, platformVersion: null })
+  })
+
+  it('a 404 throws the failure error with kind "http" and httpStatus 404', async () => {
+    const failure = Object.assign(new Error('Command failed'), { code: 10, stderr: JSON.stringify({ ok: false, status: 404, url: 'https://j/job/X/38/api/json', error: 'x' }) })
+    const io = createJenkinsIo({ ci: 'c', proxy: PROXY, run: fakeRun({ status: failure }).run, env: {} })
+    const error = await io.parentBuild('LibraryWeb_Cutomapp_Multijob', 38).catch((e) => e)
+    expect(error.message).toBe('jenkins status LibraryWeb_Cutomapp_Multijob#38 failed (HTTP 404)')
+    expect(error).toMatchObject({ kind: 'http', httpStatus: 404 })
+  })
+})
+
+describe('createJenkinsIo.recentBuilds', () => {
+  const recentTree = (n) => `builds[number,building,result,timestamp,actions[causes[upstreamProject,upstreamBuild]]]{0,${n}}`
+  const body = JSON.stringify({
+    _class: 'job',
+    builds: [
+      { _class: 'b', number: 393, building: false, result: 'FAILURE', timestamp: 30, actions: [{ causes: [{ upstreamProject: 'AG', upstreamBuild: 252 }, { userId: 'u' }] }, {}, { causes: [{ upstreamProject: 'AGGrid_FitTo', upstreamBuild: 392 }] }] },
+      { _class: 'b', number: 392, building: true, result: null, timestamp: 20, actions: [{ causes: [{ userName: 'x' }] }] },
+      { _class: 'b', number: 391, timestamp: 10 },
+    ],
+  })
+
+  it('reads the job builds tree (last 10 by default) and normalizes causes', async () => {
+    const { calls, run } = fakeRun({ status: body })
+    const io = createJenkinsIo({ ci: 'c', proxy: PROXY, run, env: {} })
+    expect(await io.recentBuilds('AGGrid_FitTo')).toEqual([
+      { number: 393, building: false, result: 'FAILURE', timestamp: 30, causes: [{ upstreamProject: 'AG', upstreamBuild: 252 }, { upstreamProject: 'AGGrid_FitTo', upstreamBuild: 392 }] },
+      { number: 392, building: true, result: null, timestamp: 20, causes: [] },
+      { number: 391, building: false, result: null, timestamp: 10, causes: [] },
+    ])
+    expect(calls[0].args).toEqual(['--ci', 'c', 'status', '--job', 'AGGrid_FitTo', '--tree', recentTree(10)])
+  })
+
+  it('honours a limit and tolerates a body without builds', async () => {
+    const { calls, run } = fakeRun({ status: JSON.stringify({}) })
+    const io = createJenkinsIo({ ci: 'c', proxy: PROXY, run, env: {} })
+    expect(await io.recentBuilds('J', 3)).toEqual([])
+    expect(calls[0].args.at(-1)).toBe(recentTree(3))
+  })
+})
