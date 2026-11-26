@@ -135,7 +135,24 @@ and LibraryHome #77, #79 and #80. The two-day-old `Dashboard_MultiJob_Perbuild#6
   - **Excluded:** children with no matching build, jobs with no upstream cause (started by hand or by
     a timer, e.g. `E2E-Tanzu-*`), disabled jobs and never-built jobs.
   - `roundId` is `<pipeline>@<platformVersion>`, for example `grid@11.6.1200.0167`.
-  - `pending` is true when a round child or round parent is building, or when a view job is `inQueue`.
+  - **Which jobs are multijobs:** a view job is a multijob when it is the first upstream cause of
+    any job in the snapshot. A job whose name matches `/multi_?job/i` is one too, and so is a job the
+    existing console rule `R-NA-MULTIJOB` flags. Only the first cause counts, so a job that shows
+    up as the later cause of its own hand rebuild (`AGGrid_FitTo#392`) is not a multijob.
+  - **The round build of each parent project** is that project's `lastBuild` when its version is the
+    round version. Otherwise it is the newest of its last 10 builds with that version. Parents can
+    nest (`upgrade_grid_auto_mcp_daily#196` → `AGGrid_MultiJob_Perbuild#252` → children), and only
+    a child's direct parent matters.
+  - **`pending`** (clarified 2026-11-26 from the live fixtures) is true when any of these holds:
+    - a round child is building or `inQueue`;
+    - a round child is **awaiting**: its parent project's round build is building, and the child's
+      `lastBuild` still belongs to an older build of that project, so it has not started yet.
+
+    A parent that is still building does not by itself make the round pending. A root job such as
+    `TanzuEnvPrepare#2903` stays building while unrelated downstream jobs run. A child of a
+    finished round parent whose last build points at an older parent build is a straggler.
+  - **An unreachable parent** (a 404, e.g. the misspelled `LibraryWeb_Cutomapp_Multijob`) makes its
+    children stragglers, with the reason `unknown-parent`.
 - **Multijobs are not analyzed.** A parent build is never a case: no console fetch, no extraction,
   no judge, no count in coverage or fallback. It appears only as round metadata (build, version,
   state, start). New runs no longer produce `R-NA-MULTIJOB` rows. The rule stays only for

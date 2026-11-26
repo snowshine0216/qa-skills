@@ -1,0 +1,235 @@
+{
+ "jobs": [
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Alert_CreateAlert",
+   "url": "http://jenkins.example/job/Alert_CreateAlert/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 1305,
+    "result": "SUCCESS",
+    "timestamp": 1795646295368,
+    "url": "http://jenkins.example/job/Alert_CreateAlert/1305/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 1305,
+    "result": "SUCCESS",
+    "timestamp": 1795646295368,
+    "url": "http://jenkins.example/job/Alert_CreateAlert/1305/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_Subscription_MultiJob",
+   "url": "http://jenkins.example/job/LibraryWeb_Subscription_MultiJob/",
+   "buildable": true,
+   "color": "red_anime",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "TanzuEnvPrepare",
+        "upstreamBuild": 2903
+       }
+      ]
+     }
+    ],
+    "building": true,
+    "number": 894,
+    "result": null,
+    "timestamp": 1795646258067,
+    "url": "http://jenkins.example/job/LibraryWeb_Subscription_MultiJob/894/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 893,
+    "result": "FAILURE",
+    "timestamp": 1795559901082,
+    "url": "http://jenkins.example/job/LibraryWeb_Subscription_MultiJob/893/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Snapshot_E2E",
+   "url": "http://jenkins.example/job/Snapshot_E2E/",
+   "buildable": true,
+   "color": "red_anime",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": true,
+    "number": 1033,
+    "result": null,
+    "timestamp": 1795650548869,
+    "url": "http://jenkins.example/job/Snapshot_E2E/1033/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 1032,
+    "result": "FAILURE",
+    "timestamp": 1795564592951,
+    "url": "http://jenkins.example/job/Snapshot_E2E/1032/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Snapshot_Report_And_InfoWindow",
+   "url": "http://jenkins.example/job/Snapshot_Report_And_InfoWindow/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 1470,
+    "result": "SUCCESS",
+    "timestamp": 1795646295039,
+    "url": "http://jenkins.example/job/Snapshot_Report_And_InfoWindow/1470/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 1470,
+    "result": "SUCCESS",
+    "timestamp": 1795646295039,
+    "url": "http://jenkins.example/job/Snapshot_Report_And_InfoWindow/1470/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Snapshots_Blade",
+   "url": "http://jenkins.example/job/Snapshots_Blade/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 794,
+    "result": "SUCCESS",
+    "timestamp": 1795646295387,
+    "url": "http://jenkins.example/job/Snapshots_Blade/794/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 794,
+    "result": "SUCCESS",
+    "timestamp": 1795646295387,
+    "url": "http://jenkins.example/job/Snapshots_Blade/794/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Snapshots_CreationWithoutOpen",
+   "url": "http://jenkins.example/job/Snapshots_CreationWithoutOpen/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 709,
+    "result": "SUCCESS",
+    "timestamp": 1795646295668,
+    "url": "http://jenkins.example/job/Snapshots_CreationWithoutOpen/709/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 709,
+    "result": "SUCCESS",
+    "timestamp": 1795646295668,
+    "url": "http://jenkins.example/job/Snapshots_CreationWithoutOpen/709/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "Snapshots_SendToBackground",
+   "url": "http://jenkins.example/job/Snapshots_SendToBackground/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Subscription_MultiJob",
+        "upstreamBuild": 894
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 783,
+    "result": "SUCCESS",
+    "timestamp": 1795646295409,
+    "url": "http://jenkins.example/job/Snapshots_SendToBackground/783/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 783,
+    "result": "SUCCESS",
+    "timestamp": 1795646295409,
+    "url": "http://jenkins.example/job/Snapshots_SendToBackground/783/"
+   },
+   "inQueue": false
+  }
+ ]
+}
