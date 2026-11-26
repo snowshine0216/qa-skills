@@ -10,7 +10,7 @@ const factsOf = (r) => {
   const c = r.context ?? {}
   return {
     skill: r.skill, taskType: r.task_type, pipeline: c.pipeline ?? r.product_area, platformVersion: r.platform_version ?? null,
-    roundId: r.round_id, attempt: r.attempt, attempts: r.attempts.map(attemptOf),
+    roundId: r.round_id, runId: r.run_id, attempt: r.attempt, attempts: r.attempts.map(attemptOf),
     costUsd: r.llm_cost_usd, costSource: r.llm_cost_source, elapsedSeconds: r.elapsed_seconds, humanMinutes: r.human_intervention_minutes,
     agentVerdict: r.agent_verdict, referenceVerdict: r.reference_verdict, evaluation: r.evaluation,
     tcId: c.tc_id ?? null, build: c.build ?? null, parentBuild: c.parent_build ?? null,

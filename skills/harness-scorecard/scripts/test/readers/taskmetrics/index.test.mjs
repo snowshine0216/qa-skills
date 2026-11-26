@@ -31,7 +31,7 @@ describe('readTaskMetricRows', () => {
     })
     expect(row.id.startsWith('task-metric:automation-review:grid%3A2026-11-26:')).toBe(true)
     expect(row.facts).toMatchObject({
-      skill: 'automation-review', taskType: 'failure_triage', pipeline: 'grid', platformVersion: '11.6.1200.0167', roundId: 'grid@11.6.1200.0167',
+      skill: 'automation-review', taskType: 'failure_triage', pipeline: 'grid', platformVersion: '11.6.1200.0167', roundId: 'grid@11.6.1200.0167', runId: 'grid:2026-11-26',
       attempt: 2, costUsd: 0.82, costSource: 'transcript', elapsedSeconds: 240, humanMinutes: 0, agentVerdict: 'IMAGE', referenceVerdict: null,
       tcId: 'TC88963_1', build: 400, parentBuild: 'AGGrid_MultiJob_Perbuild#252',
     })
