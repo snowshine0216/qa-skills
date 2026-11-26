@@ -16,6 +16,9 @@
 // --reduce [--reduce-budget 30] (round 3): reduce the run window automatically (replay-reduce.mjs: pre-pass, ddmin,
 //   then the gate and a control on the result); the window defaults to 16 and the trace must be a recorded run.
 //   Writes <out>/reduce.json and <out>/reduce-sessions.jsonl instead of replay.json.
+// --from-load (round 4): the window starts at the first state after the last page load (Reload, Back, a navigation)
+//   before the anchor instead of the last --window actions, so the replay rebuilds the run's page state.
+// Window ends are rules (lib/formal/replayAnchors.mjs); a property whose rule finds nothing exits 2 ("no anchor").
 // After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -25,7 +28,7 @@ import { bindUnits, prePass } from '../../../../skills/qa-test-plan/scripts/lib/
 import { parseTraceText, replayPlan } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 
-const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--allow-home] [--reduce] [--reduce-budget 30] [--dry-run]';
+const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--allow-home] [--reduce] [--reduce-budget 30] [--from-load] [--dry-run]';
 const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot', '--reduce-budget': 'reduceBudget' };
 const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs', 'reduceBudget']);
 
@@ -37,6 +40,7 @@ function parseArgs(argv) {
     else if (a === '--then-ok') opts.thenOk = true;
     else if (a === '--allow-home') opts.allowHome = true;
     else if (a === '--reduce') opts.reduce = true;
+    else if (a === '--from-load') opts.fromLoad = true;
     else if (FLAGS[a]) { const key = FLAGS[a]; const v = argv[++i]; opts[key] = NUMERIC.has(key) ? Number(v) : v; }
     else opts.positional.push(a);
   }
@@ -90,13 +94,13 @@ async function main() {
   let states;
   try {
     states = parseTraceText(readFileSync(tracePath, 'utf8'));
-    plan = replayPlan(states, property, { window: opts.window, onset: opts.onset, at: opts.at });
+    plan = replayPlan(states, property, { window: opts.window, onset: opts.onset, at: opts.at, fromLoad: opts.fromLoad === true });
   } catch (e) { fail(e.message); }
   const reduce = opts.reduce ? reducePreview(plan, states, opts) : undefined;
   mkdirSync(opts.out, { recursive: true });
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(opts.start);
   writeFileSync(join(opts.out, 'plan.json'), `${JSON.stringify({ trace: tracePath, ...plan, allowUrl, reduce }, null, 2)}\n`);
-  process.stdout.write(`[replay] ${property}: onset ${plan.onset}, window ${plan.from}-${plan.to}, ${plan.steps.length} steps; oracle: ${plan.oracle.text}\n`);
+  process.stdout.write(`[replay] ${property}: onset ${plan.onset}, anchor ${plan.anchor}, ${plan.windowMode} window ${plan.from}-${plan.to}${plan.load === null ? '' : ` (load at ${plan.load})`}, ${plan.steps.length} steps; oracle: ${plan.oracle.text}\n`);
   if (reduce) process.stdout.write(`[replay] pre-pass drops ${reduce.prePass.dropped.length} of ${plan.steps.length} steps; ${reduce.units.length} units; budget ${reduce.budget} sessions\n`);
   if (opts.dryRun) return;
   if (opts.reduce) {

@@ -2,7 +2,7 @@
 // mouse (move, a short hover, then press) and returns a short result line. Every click first reads the element on
 // top at its point: a label the D6 rules block (Save, Save As, Delete, ...) is never clicked.
 import { blockedLabel } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
-import { fingerprintDiffs } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
+import { fingerprintDiffs } from '../../../../skills/qa-test-plan/scripts/lib/formal/traceStep.mjs';
 import { buttonPoint, chipPoint, elementAt } from './replay-page.mjs';
 import { armSeam } from './replay-seam.mjs';
 
