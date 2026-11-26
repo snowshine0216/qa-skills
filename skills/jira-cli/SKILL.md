@@ -90,6 +90,29 @@ bash skills/jira-cli/scripts/attach-jira.sh ABC-1 shot-1.png shot-2.png
 `{"key":…,"attached":[file names]}`; the token goes to curl on stdin and is never printed. Tests:
 `bash skills/jira-cli/tests/attach-jira.sh` (fake curl).
 
+### REST comment with mentions (scripts)
+
+```bash
+bash skills/jira-cli/scripts/comment-jira.sh ABC-1 payload.json
+```
+
+`comment-jira.sh` posts one comment (`POST /rest/api/3/issue/<key>/comment`) from `{"body": <ADF doc>}` (build it with
+`lib/jira/adf.mjs`). Use it when a script must mention someone: `issue comment add` is plain text. It prints
+`{"key":…,"id":…}`; the token goes to curl on stdin and is never printed. Tests: `bash skills/jira-cli/tests/comment-jira.sh`
+(fake curl).
+
+### Transition by destination status (scripts)
+
+```bash
+bash skills/jira-cli/scripts/transition-jira.sh ABC-1 "Validation In Progress"
+```
+
+`transition-jira.sh` moves an issue to a **status** by the transition whose destination is that status (case-insensitive).
+Use it from scripts instead of `issue move`, which matches transition *names*: StrategyAgile Features name their
+transitions `1`..`6`, so `jira issue move BCIN-1 "Validation In Progress"` fails there. No match exits 1 and names the
+reachable statuses. Prints `{"key":…,"status":…,"transition":<id>}`. Tests: `bash skills/jira-cli/tests/transition-jira.sh`
+(fake curl).
+
 ### REST create (scripts)
 
 ```bash
