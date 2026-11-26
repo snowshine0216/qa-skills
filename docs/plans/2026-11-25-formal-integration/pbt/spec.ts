@@ -21,7 +21,8 @@ import type { ActionGenerator } from "@antithesishq/bombadil/actions";
 import { actions, weighted, type ActionTemplate } from "@antithesishq/bombadil/browser";
 import { inputs, reload, scroll, waitOnce } from "@antithesishq/bombadil/browser/defaults/actions";
 import * as C from "./config.ts";
-import { busy, errorDialog, loading, notRendered, onLoginPage, promptOpen, safeClicks, safeTarget, saveDialog, stuck } from "./safety.ts";
+import { busy, errorDialog, loading, notRendered, okAllowed, onLoginPage, promptOpen, safeClicks, safeTarget, saveDialog, stuck } from "./safety.ts";
+import { okState } from "./errorOk.ts";
 import { tracker } from "./tracker.ts";
 import { burst, featureTargets, type Kind, type Target } from "./targets.ts";
 import { syntheticBursts, syntheticHover, syntheticX } from "./synthetic.ts";
@@ -109,7 +110,12 @@ const focused = (w: Weights): Weights => {
 const W = focused(C.ABLE_TO_FAIL ? GRID_ABLE_TO_FAIL : REPORT_MODE);
 const branches = (Object.keys(GENERATORS) as (keyof typeof GENERATORS)[])
   .filter((k) => W[k] > 0).map((k): [number, ActionGenerator<ActionTemplate>] => [W[k], GENERATORS[k]]);
-export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current);
+// After an error dialog's OK, nothing but Wait while INV_PANELS_STAY is read (recoverFromError; config.ts OK_*).
+const reading = () => {
+  const o = okState.current;
+  return o.phase === "reading" && (panelsGone.current || (o.sinceMs !== null && o.sinceMs < C.OK_GRACE_MS));
+};
+export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading());
 
 // Real-input bursts (BCIN-10935): right after a ready "x", Undo, Redo, Pause/Resume or Remove All click, the same
 // click again, up to BURST_MAX in a row. Exported on its own so busy does not gate it: Bombadil weighs every
@@ -117,13 +123,25 @@ export const explore = weighted(branches).when(() => !onLoginPage.current && !bu
 // click's update is still pending. ABLE_TO_FAIL repeats only "x".
 export const burstRepeat = actions(() => {
   const b = burst.current;
-  const quiet = !onLoginPage.current && errorDialog.current === null && !saveDialog.current;
+  const quiet = !onLoginPage.current && errorDialog.current === null && !saveDialog.current && !reading();
   const kindOk = !C.ABLE_TO_FAIL || b.kind === "x";
   const safe = b.click !== null && b.top !== null && safeTarget({ top: b.top, point: b.click.point });
   return quiet && kindOk && safe && b.click !== null && b.n < C.BURST_MAX ? [{ Click: b.click }] : [];
 });
-// R6: a server-error dialog's OK leaves the boundary, so recover with Reload; wait while busy or not rendered.
-export const recoverFromError = actions(() => (errorDialog.current !== null ? ["Reload"] : []));
+// An error dialog: press its OK when okRules.ts allows it (owner decision a), else Reload (R6: that OK left the
+// boundary). After an OK: only Wait for OK_READING_MS (INV_PANELS_STAY is read), then Reload if the panels are
+// still gone or a dialog is still up. Wait while busy or not rendered.
+const okClick = (): ActionTemplate[] => {
+  const t = okState.current.target;
+  return t && okAllowed() ? [{ Click: t }] : [];
+};
+export const recoverFromError = actions((): ActionTemplate[] => {
+  if (reading()) return ["Wait"];
+  const broken = errorDialog.current !== null || (okState.current.phase === "done" && panelsGone.current);
+  if (!broken) return [];
+  const ok = errorDialog.current !== null ? okClick() : [];
+  return ok.length ? ok : ["Reload"];
+});
 export const waitWhileBusy = actions(() => (busy.current || notRendered.current !== false ? ["Wait"] : []));
 // Busy for STUCK_SECONDS without a break: Escape (code 27) or a shown Cancel, never while a prompt is open (D6).
 // Without it the 08:25Z run waited 35 s in a stuck dialog until an error dialog and a Reload ended the session.

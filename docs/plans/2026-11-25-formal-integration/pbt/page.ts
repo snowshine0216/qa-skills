@@ -71,6 +71,11 @@ export const undoEnabled = (d: Document): boolean | null => {
 export const isPaused = (d: Document): boolean => namedButton(d, "Resume Data Retrieval") !== null;
 export const onEdit = (w: Window): boolean => w.location.pathname.endsWith("/edit");
 
+// INV_ERR (D6): a visible dialog naming a server or engine error. JUSTIFIED (D6, R6: 9 onsets; T3.6: 7 runs).
+export const ERROR_TEXT = /(error|failed|exception|iServerCode|-21\d{8})/i;
+export const errorDialogs = (d: Document): HTMLElement[] =>
+  shownEls(d, "[role=dialog], [role=alertdialog], .ant-modal, .mstrd-ErrorBox, .mstrd-ErrorDialog").filter((n) => ERROR_TEXT.test(n.innerText || ""));
+
 // D6 selector with its icon-spinner fix: only a spinning indicator counts.
 export const SPINNING = ".ant-spin-spinning, [aria-busy=true], [class*=spinner i]:not([class*=nested i]):not(.icon-spinner), .mstrd-LoadingIcon";
 export const spinning = (d: Document): boolean => shownEls(d, SPINNING).length > 0;

@@ -27,6 +27,12 @@ export const FOCUS: string[] = [];
 export const STALE_GRID_SECONDS = 15;
 export const GRID_IN_REPORT_SECONDS = 10;
 export const PANELS_SECONDS = 15;
+// After an error dialog's OK (owner decision a, 2026-11-26) only Wait is offered for this long, so INV_PANELS_STAY
+// (PANELS_SECONDS) is read before Reload recovers (spec.ts recoverFromError, okRules.ts afterOkPhase).
+// The window holds only while the panels are gone, or for OK_GRACE_MS right after the OK (the panels can take a moment
+// to vanish): F1 raised the engine error about 30 times in 10 min, so a full window after every OK would eat the run.
+export const OK_READING_MS = (PANELS_SECONDS + 3) * 1000;
+export const OK_GRACE_MS = 4000;
 export const SPINNER_SECONDS = 60;
 export const BUSY_SECONDS = 90;
 // Busy this long without a break counts as stuck: spec.ts escapeStuck offers Escape and the shown Cancel buttons.
