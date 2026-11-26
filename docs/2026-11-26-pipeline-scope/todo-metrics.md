@@ -97,13 +97,19 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - A note that looks like a secret is refused outright, not scrubbed and stored: a simpler and stricter reading of C2.
     - Symlinks are refused, a missing run folder is refused, and the subprocess smoke test passes.
 
-- [ ] **T6 Own-session cost helper** (M) · deps: T3
+- [x] **T6 Own-session cost helper** (M) · deps: T3
   - C3: `ownSessionsOf` (receipts), `costWindows`, `stepsOf` (stage split, subagent to its stage, `(between steps)`), and the window cut for overlapping windows.
   - Acceptance:
     - overlapping run windows are cut at the later start, and no entry is counted twice (property test over random windows)
     - Codex or a missing transcript → `unavailable`
   - Verify: `npx vitest run lib/task-metrics`
   - Files: `lib/task-metrics/ownCost.mjs`, `ownCostIo.mjs`, `index.mjs`, tests
+  - Proof:
+    - RED: the two new test files could not import their modules.
+    - GREEN: `lib/task-metrics` passes, 154 tests. These include a 50-round seeded random test showing that `partitionByWindows` never drops an entry or counts one twice.
+    - The helper reuses `windowIndexFor` (the latest-opened window wins) and `parseActiveIntervals` for AI seconds.
+    - `costSession` is unchanged; `readSessionUsage` is the reader used for the split.
+    - Codex sessions are unavailable through `readSessionUsage` returning `transcriptFound: false`; the callers map that.
 
 - [ ] **T7 defect-verify uses the shared helper (refactor)** (S) · deps: T1, T6
   - Moves T1's window logic into `ownCost.mjs`.
