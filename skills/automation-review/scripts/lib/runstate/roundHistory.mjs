@@ -6,9 +6,9 @@ import { listNames } from './runFolder.mjs'
 
 const keyOf = (r) => `${r.job}#${r.build}`
 
-/** Pure: the union of `round.reviewed` over the runs of `roundId`, each build once, in first-seen order. */
+/** Pure: the union of `round.reviewed` and `round.passed` (a clean round's green builds) over the runs of `roundId`, each build once, in first-seen order. */
 export const reviewedFrom = (runs, roundId) => {
-  const all = runs.filter((r) => r?.round?.roundId === roundId).flatMap((r) => r.round.reviewed ?? [])
+  const all = runs.filter((r) => r?.round?.roundId === roundId).flatMap((r) => [...(r.round.reviewed ?? []), ...(r.round.passed ?? [])])
   return all.filter((r, i) => all.findIndex((s) => keyOf(s) === keyOf(r)) === i).map((r) => ({ job: r.job, build: r.build }))
 }
 

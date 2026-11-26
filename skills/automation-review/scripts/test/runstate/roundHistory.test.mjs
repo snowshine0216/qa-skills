@@ -7,6 +7,10 @@ import { reviewedBuilds, reviewedFrom } from '../../lib/runstate/roundHistory.mj
 const run = (roundId, reviewed) => ({ apiVersion: 'automation-review/v1', round: { roundId, reviewed } })
 
 describe('reviewedFrom (pure)', () => {
+  it('a clean round\'s passed builds count as reviewed, so the next fire of that round is already-reviewed', () => {
+    const runs = [{ round: { roundId: 'sub@1', reviewed: [], passed: [{ job: 'P', build: 4 }] } }]
+    expect(reviewedFrom(runs, 'sub@1')).toEqual([{ job: 'P', build: 4 }])
+  })
   it('the union of the reviewed builds of the runs of this round, once each; other rounds and legacy runs ignored', () => {
     const runs = [
       run('grid@1', [{ job: 'A', build: 1 }, { job: 'B', build: 2 }]),

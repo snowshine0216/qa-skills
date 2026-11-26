@@ -27,6 +27,15 @@ describe('roundOutcome', () => {
     expect(roundOutcome(round({ jobs: [failed], pending: [{ job: 'C', build: 3, reason: 'building', startedAt: 1 }], isPending: true }))).toBe('review')
   })
   it('no-round when no parent carries a version', () => expect(roundOutcome(round({ roundId: null, platformVersion: null }))).toBe('no-round'))
+  it('clean when the round finished green and no earlier run reviewed it: a run with no cases still records the round (TC frequency denominator)', () => {
+    expect(roundOutcome(round({ jobs: [passed] }))).toBe('clean')
+  })
+  it('already-reviewed (not clean) once an earlier run recorded the round, even when a passing build finished since', () => {
+    expect(roundOutcome(round({ jobs: [passed], alreadyReviewed: [{ job: 'B', build: 8 }] }))).toBe('already-reviewed')
+  })
+  it('already-reviewed when the round has no finished child at all and nothing pending', () => {
+    expect(roundOutcome(round({ jobs: [] }))).toBe('already-reviewed')
+  })
 })
 
 describe('toReview / roundRecord', () => {
@@ -37,7 +46,7 @@ describe('toReview / roundRecord', () => {
   it('roundRecord is the run.json round: reviewed is { job, build } only', () => {
     const r = round({ jobs: [failed, passed], pending: [{ job: 'C', build: null, reason: 'queued', startedAt: null }], stragglers: [{ job: 'S' }], excluded: [{ job: 'M', reason: 'multijob' }] })
     expect(roundRecord(r)).toEqual({
-      roundId: 'grid@1.0', platformVersion: '1.0', parents: r.parents, reviewed: [{ job: 'A', build: 5 }],
+      roundId: 'grid@1.0', platformVersion: '1.0', parents: r.parents, reviewed: [{ job: 'A', build: 5 }], passed: [{ job: 'B', build: 9 }],
       pending: r.pending, stragglers: r.stragglers, excluded: r.excluded,
     })
   })

@@ -1,6 +1,8 @@
 // Pure: what a selectRound result (round.mjs) means for a run (SPEC D2). No I/O.
 //   toReview       the round jobs whose build failed, was unstable or was aborted: the only ones reviewed
-//   roundOutcome   'review' | 'pending' | 'already-reviewed' | 'no-round'
+//   roundOutcome   'review' | 'clean' | 'pending' | 'already-reviewed' | 'no-round'
+//                  clean = the round finished green and no earlier run recorded it: still a run (no cases), so the
+//                  round counts as reviewed (TC fail frequency's denominator); its passed builds go to round.passed
 //   roundRecord    the run.json `round` (no console text, no secrets)
 //   reviewRefs     the gather refs for toReview, each with its build record
 //   roundSnapshots the run's JobSnapshots: every round job at its round build, pending ones as running
@@ -10,10 +12,14 @@ const CHILD_RESULTS = Object.freeze({ failed: 'FAILURE', unstable: 'UNSTABLE', a
 
 export const toReview = (round) => round.jobs.filter((j) => REVIEWED_STATES.includes(j.state))
 
+const passedJobs = (round) => round.jobs.filter((j) => j.state === 'passed')
+const isFreshGreen = (round) => passedJobs(round).length > 0 && round.alreadyReviewed.length === 0
+
 export const roundOutcome = (round) => {
   if (round.roundId === null || (Array.isArray(round.parents) && round.parents.length === 0)) return 'no-round'
   if (toReview(round).length > 0) return 'review'
-  return round.pending.length > 0 ? 'pending' : 'already-reviewed'
+  if (round.pending.length > 0) return 'pending'
+  return isFreshGreen(round) ? 'clean' : 'already-reviewed'
 }
 
 export const roundRecord = (round) => ({
@@ -21,6 +27,7 @@ export const roundRecord = (round) => ({
   platformVersion: round.platformVersion,
   parents: round.parents,
   reviewed: toReview(round).map((j) => ({ job: j.job, build: j.build })),
+  passed: passedJobs(round).map((j) => ({ job: j.job, build: j.build })),
   pending: round.pending,
   stragglers: round.stragglers,
   excluded: round.excluded,

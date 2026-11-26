@@ -31,7 +31,7 @@ describe('run.json round, view and pipeline', () => {
     expect(runJson.round).toEqual({
       roundId: FIXTURE_ROUND_ID, platformVersion: FIXTURE_VERSION,
       parents: [{ project: FIXTURE_PARENT, build: FIXTURE_PARENT_BUILD, building: false, startedAt: expect.any(Number), platformVersion: FIXTURE_VERSION }],
-      reviewed: [{ job: 'LibraryWeb_Report_DerivedElements', build: 23 }, { job: 'Menubar', build: 1031 }, { job: 'Unreadable', build: 5 }],
+      reviewed: [{ job: 'LibraryWeb_Report_DerivedElements', build: 23 }, { job: 'Menubar', build: 1031 }, { job: 'Unreadable', build: 5 }], passed: [{ job: 'Green', build: 9 }],
       pending: [], stragglers: [], excluded: [{ job: 'Formatting', reason: 'disabled' }],
     })
     const cases = readdirSync(join(out.runDir, 'cases')).map((f) => readJson(join(out.runDir, 'cases', f)))
