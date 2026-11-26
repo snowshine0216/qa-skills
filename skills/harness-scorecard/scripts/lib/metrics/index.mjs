@@ -11,8 +11,10 @@ import { TURNAROUND_METRICS } from './turnaround.mjs'
 import { DURATION_METRICS } from './duration.mjs'
 import { DELIVERY_METRICS } from './delivery/index.mjs'
 import { FORMAL_METRICS } from './formal.mjs'
+import { TASK_FAMILY_METRICS } from './taskFamily.mjs'
+import { TC_FAIL_FREQUENCY_METRICS } from './tcFailFrequencyMetric.mjs'
 
-const STAGE_1 = Object.freeze({ ...PIPELINE_METRICS, ...FIX_METRICS, ...DEFECT_METRICS, ...SKILL_METRICS })
+const STAGE_1 = Object.freeze({ ...PIPELINE_METRICS, ...TASK_FAMILY_METRICS, ...TC_FAIL_FREQUENCY_METRICS, ...FIX_METRICS, ...DEFECT_METRICS, ...SKILL_METRICS })
 
 // Stage 3 escape metrics (SPEC-stage-3 §2).
 const STAGE_3 = Object.freeze({ ...ESCAPE_METRICS })

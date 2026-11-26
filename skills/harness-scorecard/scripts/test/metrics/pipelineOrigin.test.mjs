@@ -39,7 +39,7 @@ describe('the catalog (catalog rule: a metric not in the catalog does not exist)
       'areview.script-precision', 'areview.image-precision', 'areview.fallback',
       'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed',
     ]))
-    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(14) // + field-completeness, rule-share, blocked-by-scope (T21), hand recall (T22c), fallback (T4); on-schedule removed (D4)
+    expect(ids.filter((id) => id.startsWith('areview'))).toHaveLength(18) // + attempts-mean, retry-cost-share, human-minutes, tc-fail-frequency (SPEC D6); field-completeness, rule-share, blocked-by-scope (T21), hand recall (T22c), fallback (T4); on-schedule removed (D4)
   })
 
   it('names no Grok metric and no Grok source (D6)', () => {

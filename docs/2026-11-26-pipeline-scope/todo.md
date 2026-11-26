@@ -68,16 +68,18 @@ then refactor, then commit. Record the proof under each task when it is done.
     left; nothing else in the run changes.
 
 ## Phase 4: Scorecard
-- [ ] **T11 The `taskmetrics` collect source; adopted skills are not priced from transcripts** (M)
-- [ ] **T12 Real `pipeline` dimension, an All-plus-per-pipeline breakdown for every areview metric
+- [x] **T11 The `taskmetrics` collect source; adopted skills are not priced from transcripts** (M)
+- [x] **T12 Real `pipeline` dimension, an All-plus-per-pipeline breakdown for every areview metric
   and for cost, the `attempt` dimension, and the `platform-version` dimension and filter (CLI and
   `/api`)** (M)
-- [ ] **T13 `areview.tc-fail-frequency`** (M)
+- [x] **T13 `areview.tc-fail-frequency`** (M)
   - Acceptance: per pipeline and TC: failed rounds, rounds the job ran, the rate, the streak, the
     last class and the Jira link.
 - [ ] **T14 UI: pipeline column groups, TC frequency table, attempts column, and a platform-version
   input that takes a typed version or a known one** (M)
   - Verify: Playwright at desktop and mobile sizes → `output/playwright/`
+
+  - Proof T11–T13: RED (new reader / breakdown / cost / tcFailFrequency tests failing on missing modules; 47 existing failing after the switch, ~40 rewritten to the task-metric rule); GREEN scorecard + task-metrics 332 files / 3453; self-test ok. Real ledger status (read-only): areview accuracy metrics identical to t0 with the cross-pipeline-only dedupe; adopted cost/time metrics now `SOURCE_NOT_COLLECTED:taskmetrics` until a collect with metrics files; new `areview.attempts-mean`, `retry-cost-share`, `human-minutes`; `areview.tc-fail-frequency` partial (47 TCs from legacy rows). `areview.cost-usd` = existing `cost.total:automation-review`. Also `lib/scorecard-ledger/lanes.mjs` gains `task-metric`. T14 must add UI wording for `NO_TASK_METRICS`.
 
 ## Phase 5: Docs, guard, verify
 - [ ] **T15 Docs and the adoption guard**

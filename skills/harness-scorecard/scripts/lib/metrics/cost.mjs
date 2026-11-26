@@ -1,4 +1,5 @@
 // Stage 2 cost metrics per skill (SPEC-stage-2-receipts §5.1, METRICS-CATALOG §3 "Cost"). Pure.
+// An adopted skill (readers/usage/adopted.mjs) reads task-metric rows instead (taskCostMetrics.mjs).
 // Success is never re-derived: each metric reads the success metric's own units (hit / miss / pending).
 // `costMetrics(base)` takes the Stage 1 metric functions explicitly, so there is no import cycle.
 import { catalogEntry } from './catalog.mjs'
@@ -6,6 +7,8 @@ import { COST_SKILLS, RECEIPTS_SINCE, costMetricId } from './costSkills.mjs'
 import { costPopulation, sessionTokens } from './costPopulation.mjs'
 import { buildResult, partialReasons, requiredError } from './result.mjs'
 import { skillSessionRows } from './skillSessions.mjs'
+import { TASK_SOURCES } from './taskCost.mjs'
+import { taskSkillMetrics } from './taskCostMetrics.mjs'
 
 const allRows = () => true
 
@@ -83,9 +86,9 @@ const ratioMetric = (base, skill, metric) => (rows, ctx) => {
   }
 }
 
-const skillMetrics = (base, skill) => [
+const skillMetrics = (base, skill) => (TASK_SOURCES[skill.key] ? Object.entries(taskSkillMetrics(base, skill, TASK_SOURCES[skill.key])) : [
   [costMetricId('cost.coverage', skill.key), coverageMetric(base, skill)],
   ...Object.keys(MEASURES).map((metric) => [costMetricId(metric, skill.key), ratioMetric(base, skill, metric)]),
-]
+])
 
 export const costMetrics = (base) => Object.freeze(Object.fromEntries(COST_SKILLS.flatMap((skill) => skillMetrics(base, skill))))

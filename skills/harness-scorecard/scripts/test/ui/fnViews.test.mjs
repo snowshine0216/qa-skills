@@ -4,20 +4,22 @@ import { apiResponse } from '../../lib/ui/api.mjs'
 import { functionPanel, overviewCards, renderTabs, tabFromHash } from '../../../ui/js/render/fnPanel.js'
 import { resultCell } from '../../../ui/js/render/result.js'
 import { DIM_LABELS } from '../../../ui/js/render/breakdown.js'
+import { attempt, tm } from '../metrics/taskMetricFixtures.mjs'
 import { DIM_FILTERS, searchFromState, stateFromSearch, urlFor } from '../../../ui/js/state.js'
 
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
-const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
+const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage', 'taskmetrics']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 const rows = [
-  row('pipeline-tc', '2026-11-10:RE_A:BCIN-9416_12', '2026-11-10', { origin: 'areview', tc: 'BCIN-9416_12', triage: 'possible-prod', hand: 'product', handAt: '2026-11-11', inSummary: true, jiraKeys: [] }, { job: 'RE_A', source: source('20261110-reporteditor/s.json') }),
+  row('pipeline-tc', '2026-11-10:RE_A:BCIN-9416_12', '2026-11-10', { origin: 'areview', tc: 'BCIN-9416_12', triage: 'possible-prod', hand: 'product', handAt: '2026-11-11', inSummary: true, jiraKeys: [] }, { job: 'RE_A', view: 'ReportEditor', source: source('20261110-reporteditor/s.json') }),
   row('defect', 'BCIN-10818', '2026-11-15', { labels: ['ai-filed'], workflow: 'other', tcIds: [], resolution: null, mergedPrs: 0, featureKeys: [], status: 'To Do', created: '2026-11-15T01:00:00.000-0400' }),
   row('defect', 'BCIN-20', '2026-11-14', { labels: ['ai-discovered'], regression: 'yes', workflow: 'pipeline', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: [], status: 'To Do', created: '2026-11-14T01:00:00.000-0400' }),
   row('defect', 'BCIN-21', '2026-11-13', { labels: ['ai-discovered'], regression: 'new-feature', workflow: 'qa-test-run', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: ['BCIN-1140'], status: 'To Do', created: '2026-11-13T01:00:00.000-0400' }),
   row('verify', 'BCIN-1', '2026-10-28', { label: 'pass', labelAt: '2026-10-28T02:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] }),
   row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ covered: true }] }),
-  row('session-usage', 'claude:s1', '2026-11-16', { status: 'reported', costUsd: 38.46, activeMs: 14881300, timeSkipReason: null, runs: [{ skill: 'automation-review', runDir: 'automation-review/afternoon/2026-11-16' }], attribution: { class: 'single', rowIds: [] }, tokens: null }),
+  // Automation review reads task metrics (SPEC D6): a review_run record gives its cost and elapsed time.
+  tm('run-1', { date: '2026-11-16', type: 'review_run', agentVerdict: null, view: 'ReportEditor', pipeline: 'reporteditor', attempts: [attempt(1, 'orchestrate', 38.46, 14881.3)] }),
 ]
 const get = (path) => apiResponse(path, new URLSearchParams(), { rows, receipts }, '2026-11-30').body
 const functions = get('/api/functions').functions
@@ -42,7 +44,7 @@ describe('function panels', () => {
     expect(html).toContain('Pipeline-filed defects confirmed real')
     expect(html).toContain('AI defects with no TC in the ticket <span class="muted">(2)</span>')
     expect(html).toContain('BCIN-10818')
-    expect(html).toContain('ReportEditor')
+    expect(html).toContain('reporteditor') // the pipeline id (SPEC D6), no longer the ReportEditor-or-Afternoon family
     expect(html).toContain('$38.46')
     expect(html).toContain('4.1 h')
   })
@@ -195,7 +197,9 @@ describe('result cells for the new kinds', () => {
     expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')
     expect(resultCell(fn('automation-review').totals.time)).toContain('4.1 h')
     expect(resultCell(fn('new-feature-test').turnaround[0])).toContain('2 d')
-    expect(resultCell(fn('rtt-verify').totals.cost)).toContain('no session in this span')
+    expect(resultCell(fn('formal-verification').totals.cost)).toContain('no session in this span')
+    // RTT verify reads task metrics (SPEC D6); the reason NO_TASK_METRICS has no wording in ui/ yet (T14).
+    expect(fn('rtt-verify').totals.cost).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })
 })
 

@@ -1,19 +1,20 @@
 // A cost key with no success metric yet (SPEC-verify-areview-cost §4.4: areviewfile, the
 // automation-review file stage). Per-run measures work; per-success ones and coverage say why not.
+// areviewfile is an adopted key (SPEC D6): it reads the file-kind attempts of task-metric records.
 import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { COST_SKILLS } from '../../lib/metrics/costSkills.mjs'
 import { FUNCTIONS } from '../../lib/metrics/functions.mjs'
-import { COST_SOURCES, run1, sessionRow } from './costFixtures.mjs'
+import { COST_SOURCES } from './costFixtures.mjs'
+import { attempt, tm } from './taskMetricFixtures.mjs'
 
 const ctx = { sources: COST_SOURCES, asOf: '2026-11-30' }
 const run = (id, rows) => METRIC_FUNCTIONS[id](rows, ctx)
-const RUN = 'automation-review/20261121T0100Z-lib'
-const timed = (row, activeMs) => ({ ...row, facts: { ...row.facts, activeMs } })
+// Two review records, each with a file attempt (kind `file`): 0.6 s over 60 s and 0.4 over 20 s.
 const sessions = [
-  timed(sessionRow('f1', [], { costUsd: 0.6, runs: run1('automation-review-file', RUN), date: '2026-11-21' }), 60000),
-  timed(sessionRow('f2', [], { costUsd: 0.4, runs: run1('automation-review-file', `${RUN}b`), date: '2026-11-21' }), 20000),
+  tm('f1', { attempts: [attempt(1, 'judge', 9, 1), attempt(2, 'file', 0.6, 60)] }),
+  tm('f2', { runId: 'grid:2026-11-27', attempts: [attempt(1, 'file', 0.4, 20)] }),
 ]
 
 describe('areviewfile: the automation-review file stage has cost but no success metric yet', () => {
@@ -22,13 +23,13 @@ describe('areviewfile: the automation-review file stage has cost but no success 
     expect(FUNCTIONS.find((f) => f.id === 'automation-review').skills).toContain('areviewfile')
   })
 
-  it('its catalog entries need only the usage source and use the lane dimensions', () => {
-    expect(catalogEntry('cost.per-run:areviewfile')).toMatchObject({ kind: 'ratio', stage: 2, requiredSources: ['usage'], optionalSources: [] })
+  it('its catalog entries need only the taskmetrics source and use the lane dimensions (plus pipeline, platform version and attempt)', () => {
+    expect(catalogEntry('cost.per-run:areviewfile')).toMatchObject({ kind: 'ratio', stage: 2, requiredSources: ['taskmetrics'], optionalSources: [] })
     expect(catalogEntry('cost.per-run:areviewfile').dims).not.toContain('layer')
   })
 
-  it('cost.per-run and time.active-per-run count its sessions per stamped run', () => {
-    expect(run('cost.per-run:areviewfile', sessions)).toMatchObject({ state: 'ok', value: 0.5, runs: 2, sessions: 2 })
+  it('cost.per-run and time.active-per-run sum the file attempts per run', () => {
+    expect(run('cost.per-run:areviewfile', sessions)).toMatchObject({ state: 'ok', value: 0.5, runs: 2 })
     expect(run('time.active-per-run:areviewfile', sessions)).toMatchObject({ state: 'ok', value: 40000, runs: 2 })
   })
 

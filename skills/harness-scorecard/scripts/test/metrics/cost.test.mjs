@@ -6,6 +6,7 @@ import { COST_SKILLS, RECEIPTS_SINCE } from '../../lib/metrics/costSkills.mjs'
 import { sessionTokens } from '../../lib/metrics/costPopulation.mjs'
 import { traceOf } from '../../lib/metrics/trace.mjs'
 import { COST_SOURCES, TOKENS, covered, fixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
+import { attempt, tm } from './taskMetricFixtures.mjs'
 
 const ctx = { sources: COST_SOURCES, asOf: '2026-11-30' }
 const run = (id, rows, extra = {}) => METRIC_FUNCTIONS[id](rows, { ...ctx, ...extra })
@@ -197,40 +198,38 @@ describe('trace: every cost number drills down to its sessions and run rows', ()
 })
 
 // automation-review (SPEC-scorecard-areview §4 cost, T21): rows shaped as settle leaves them.
-describe('automation-review cost per success: computed values', () => {
+// SPEC D6: automation-review is an adopted skill, so its cost is the sum of its task-metric records (never a session).
+describe('automation-review cost per success: computed values (task-metric records)', () => {
   const arCtx = { sources: new Map([...COST_SOURCES, ...['areview-summary', 'areview-hand', 'areview-outcomes'].map((id) => [id, { status: 'ok' }])]) }
   const arRow = (tc, facts = {}) => ({
     ...pipelineRow(tc), id: `pipeline-tc:areview:afternoon:2026-11-17:JOB_A:${tc}`,
     source: { kind: 'areview-case', ref: `output/automation-review/afternoon/2026-11-17/cases/${tc}.json#c1`, hash: null, readAt: '2026-11-17T00:00:00Z' },
     facts: { tc, origin: 'areview', runId: 'afternoon:2026-11-17', triage: 'script', hand: null, inSummary: true, ...facts },
   })
-  const RUN_DIR = 'automation-review/afternoon/2026-11-17'
+  const record = (key, attempts) => tm(key, { date: '2026-11-17', view: 'LibraryHome', attempts })
 
-  it('areview: one review session (3.00 USD) over 3 summary calls, 2 assessed → 1.50 per success, 3.00 per run, full coverage', () => {
-    const calls = [arRow('TC1_01', { usage: covered([S('a1')]) }), arRow('TC2_01', { usage: covered([S('a1')]) }), arRow('TC3_01', { triage: 'not-assessed', usage: covered([S('a1')]) })]
-    const rows = [...calls, sessionRow('a1', calls.map((r) => r.id), { costUsd: 3, runs: run1('automation-review', RUN_DIR), date: '2026-11-17' })]
-    expect(run('cost.per-success:areview', rows, arCtx)).toMatchObject({ state: 'ok', value: 1.5, spendUsd: 3, successes: 2, runs: 1, sessions: 1, coverage: 1 })
+  it('areview: records of 3.00 USD over 3 summary calls, 2 assessed → 1.50 per success, 3.00 per run, full coverage', () => {
+    const calls = [arRow('TC1_01'), arRow('TC2_01'), arRow('TC3_01', { triage: 'not-assessed' })]
+    const rows = [...calls, record('a', [attempt(1, 'judge', 1)]), record('b', [attempt(1, 'judge', 1)]), record('c', [attempt(1, 'rule', 1)])]
+    expect(run('cost.per-success:areview', rows, arCtx)).toMatchObject({ state: 'ok', value: 1.5, spendUsd: 3, successes: 2, runs: 1, coverage: 1 })
     expect(run('cost.per-run:areview', rows, arCtx)).toMatchObject({ value: 3, runs: 1 })
     expect(run('cost.coverage:areview', rows, arCtx)).toMatchObject({ k: 3, n: 3 })
   })
 
-  it('areviewhand: one hand session (4.00 USD) over 2 executor verdicts, 1 conclusive → 4.00; a person-only verdict is no unit', () => {
-    const checked = [arRow('TC1_01', { hand: 'hand-pass', handBy: 'hand-check', usage: covered([S('h1')]) }), arRow('TC2_01', { hand: 'fallback', handBy: 'hand-check', usage: covered([S('h1')]) })]
+  it('areviewhand: the hand attempts of the records (4.00 USD) over 2 executor verdicts, 1 conclusive → 4.00; a person-only verdict is no unit', () => {
+    const checked = [arRow('TC1_01', { hand: 'hand-pass', handBy: 'hand-check' }), arRow('TC2_01', { hand: 'fallback', handBy: 'hand-check' })]
     const personOnly = arRow('TC3_01', { hand: 'product', handBy: 'person', executorHand: null })
-    const rows = [...checked, personOnly, sessionRow('h1', checked.map((r) => r.id), { costUsd: 4, runs: run1('automation-review-hand', RUN_DIR), date: '2026-11-17' })]
-    expect(run('cost.per-success:areviewhand', rows, arCtx)).toMatchObject({ state: 'ok', value: 4, successes: 1, runs: 1, sessions: 1 })
-    expect(run('cost.coverage:areviewhand', rows, arCtx)).toMatchObject({ k: 2, n: 2 })
+    const rows = [...checked, personOnly, record('a', [attempt(1, 'judge', 9), attempt(2, 'hand', 3)]), record('b', [attempt(1, 'rule', 0), attempt(2, 'hand-retry', 1)])]
+    expect(run('cost.per-success:areviewhand', rows, arCtx)).toMatchObject({ state: 'ok', value: 4, successes: 1, runs: 1 })
   })
 
-  it('a session that stamped both stages is shared-cross-skill: never spend for either, listed in the notes', () => {
-    const calls = [arRow('TC1_01', { hand: 'hand-pass', handBy: 'hand-check', usage: notCovered([S('b1')]) })]
-    const both = sessionRow('b1', calls.map((r) => r.id), { cls: 'shared-cross-skill', costUsd: 7, runs: [{ skill: 'automation-review', runDir: RUN_DIR }, { skill: 'automation-review-hand', runDir: RUN_DIR }], date: '2026-11-17' })
-    const out = run('cost.per-success:areview', [...calls, both], arCtx)
-    expect(out).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sharedCrossSkill: { sessions: 1, costUsd: 7 } } })
+  it('without the taskmetrics receipt every adopted cost id is SOURCE_NOT_COLLECTED, never a number', () => {
+    const noTm = { sources: new Map([...arCtx.sources].filter(([id]) => id !== 'taskmetrics')) }
+    expect(run('cost.per-success:areview', [arRow('TC1_01')], noTm)).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
   })
 
-  it('catalog: the cost ids need the success metric\'s sources plus usage', () => {
-    expect(catalogEntry('cost.coverage:areview')).toMatchObject({ kind: 'rate', stage: 2, requiredSources: ['areview-summary', 'usage'] })
-    expect(catalogEntry('cost.per-success:areviewhand')).toMatchObject({ kind: 'ratio', requiredSources: ['areview-hand', 'usage'] })
+  it('catalog: the adopted cost ids need the success metric\'s sources plus taskmetrics, not usage', () => {
+    expect(catalogEntry('cost.coverage:areview')).toMatchObject({ kind: 'rate', stage: 2, requiredSources: ['areview-summary', 'taskmetrics'] })
+    expect(catalogEntry('cost.per-success:areviewhand')).toMatchObject({ kind: 'ratio', requiredSources: ['areview-hand', 'taskmetrics'] })
   })
 })

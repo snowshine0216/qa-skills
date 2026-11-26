@@ -8,7 +8,8 @@ const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane,
 const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 
-const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+const viewOfRef = (ref) => (/reporteditor/.test(ref) ? 'ReportEditor' : 'LibraryHome') // the view the areview reader writes
+const tc = (id, date, job, ref, facts) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, view: viewOfRef(ref), source: source(ref) })
 const rows = [
   tc('BCIN-9416_12', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', { triage: 'possible-prod', hand: 'product', handAt: '2026-11-11' }),
   tc('TC85100_3', '2026-11-10', 'RE_A', '20261110-reporteditor/s.json', {}),
@@ -85,7 +86,8 @@ describe('/api/functions', () => {
     expect(costSteps.steps.map((s) => [s.kind, s.name])).toEqual([['stage', 'analyze'], ['step', 'gather'], ['step', 'judge'], ['stage', 'hand check'], ['step', 'hand']])
     expect(costSteps.runs.map((r) => [r.stage, r.runKey]).sort()).toEqual([['analyze', runDir], ['hand check', `${runDir}#hand`]])
     expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['a1', 3, true]])
-    expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ value: 3, n: 1 })
+    // SPEC D6: the review total reads task metrics; this stored session pays nothing (the ledger here has no taskmetrics receipt).
+    expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
     expect(fns.find((f) => f.id === 'rtt-verify').costSteps.steps).toEqual([])
   })
   it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
@@ -99,7 +101,7 @@ describe('/api/pipelines (pipeline → job → TC)', () => {
   it('levels add up to the tab totals', () => {
     const { body } = get('/api/pipelines')
     expect(body.pipelines.map((p) => [p.key, p.tcCount, p.jobs.map((j) => [j.key, j.tcCount])])).toEqual([
-      ['ReportEditor', 2, [['RE_A', 2]]], ['Afternoon', 1, [['AF_B', 1]]],
+      ['reporteditor', 2, [['RE_A', 2]]], ['libraryhome', 1, [['AF_B', 1]]],
     ])
     expect(body.total).toBe(3)
     const job = body.pipelines[0].jobs[0]

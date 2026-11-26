@@ -203,7 +203,10 @@ own hit / miss / pending for each unit (success is never worked out a second tim
 | `areview` | automation-review (stamp skill `automation-review`) | `areview.coverage` |
 | `areviewhand` | automation-review hand check (stamp skill `automation-review-hand`) | `areviewhand.conclusive` |
 
-**automation-review sessions** (SPEC-scorecard-areview §4, T21). The skill stamps
+**automation-review sessions** (SPEC-scorecard-areview §4, T21). **Superseded 2026-11-26 (SPEC-pipeline-scope D6):
+automation-review and defect-verify are adopted skills; their cost and time come from task metrics (section
+"Task metrics and automation-review cost" below), and the usage reader no longer prices their stamps. The
+rules in this paragraph and for those skills' sessions below describe the stored history only.** The skill stamps
 `output/automation-review/<profile>/<run>/receipts/session-*.json`: skill `automation-review` from `run`
 to `handed-off`, `automation-review-hand` for the hand stage. The usage reader walks that folder too
 (both skill names are valid there), and the cost comes from the stamped session's own log as for every
@@ -334,8 +337,35 @@ approval date.
 each of `facts.featureKeys` (a row with two features is in both groups). A row with none is
 "(no feature key)". Legacy `TC12345_nn` ids stay there (no map exists).
 
-**Dimension `pipeline`** (Automation review drill-down): the daily report family of a
-`pipeline-tc` row's source (`afternoon`, `reporteditor`, …), then `job`, then the TC.
+**Dimension `pipeline`** (SPEC-pipeline-scope D6; replaces the ReportEditor-or-Afternoon family, which is
+removed). The pipeline id of a `pipeline-tc`, `task-metric`, `fix` or `areview-run` row: `facts.pipeline`
+when present (task-metric rows: `context.pipeline`, else `product_area`), else the pipeline of the row's
+`view`, else (a fix or run row, which has no view) its run's profile when that is a pipeline id, else `—`.
+The view map is the five known views (`CustomAppWebTest` → `customapp`, `Grid` → `grid`, `LibraryHome` →
+`libraryhome`, `ReportEditor` → `reporteditor`, `SubscriptionWebTest` → `subscription`) plus the
+`jenkins-view` sources of `skills/automation-review/profiles/*.json`; a profile never remaps a known view,
+so legacy `afternoon` rows land in their pipeline by view. Every other row is `—`. A breakdown by
+`pipeline` lists all five known pipelines, empty ones included. The same key is a filter
+(`--pipeline <id>`, API `pipeline`).
+
+**Dimension `platform-version`** (SPEC-pipeline-scope D6). The platform (library server) version a row was
+reviewed on: `facts.platformVersion`. `task-metric` rows carry the record's `platform_version`;
+automation-review `pipeline-tc` rows carry the case file's `server.libraryVersion` (null when that field is
+unresolved, shown `—`). It is a dimension (`status --breakdown platform-version`) and a filter
+(`status --platform-version <v>`, API filter key `platformVersion`); the filter narrows every metric, cost
+included, to rows of that version. The API lists the known versions (`knownPlatformVersions` in
+`meta` of `/api/results` and in `/api/filters`): distinct values, sorted numerically part by part,
+newest first.
+
+**Dimension `attempt`** (task-metric metrics only): `first` when a record's `attempt` is 1, `retry` when
+it is higher (a judge repair or a hand retry happened); `—` on every other row.
+
+**All pipelines, a case counted once.** A case that two pipeline views both reviewed (same job, TC id and
+build number) is one case in every overall number (assumption 7): after the filters, `areview` `pipeline-tc`
+units with the same job, `facts.tc` and `facts.build` in different pipelines are merged (the first
+pipeline keeps its copies), so a pipeline filter or breakdown group keeps its own copy and "All" counts it
+once. The same case re-reviewed in one pipeline on another day is not merged, and a row with no build is
+never merged.
 
 **Dimensions `layer` and `rule`** (SPEC-scorecard-areview §4, T21): every `areview.*` rate breaks
 down by the first call's decision layer, the `decidedBy` family (`rule`, `llm`, `guardrail`, `owner`),
@@ -350,7 +380,7 @@ existing joins apply first.
 
 ### Cost by step and function totals ([SPEC-verify-areview-cost.md](SPEC-verify-areview-cost.md), owner-approved 2026-11-22)
 
-**Run-cost rows.** For every session stamped by `defect-verify`, `automation-review`,
+**Run-cost rows.** *(Since 2026-11-26 the stamps of adopted skills, `defect-verify` and the `automation-review` stages, are no longer split: their cost is read from task metrics.)* For every session stamped by `defect-verify`, `automation-review`,
 `automation-review-hand`, `automation-review-file`, `automation-review-fix` or `qa-wdio-fix-jobs`, the
 collect splits the session's usage (main transcript and subagent transcripts, one line per API
 response) into one `run-cost` row per stamped run (lane `run-cost`, id
@@ -407,6 +437,80 @@ approve-cases, browser-confirm (strategy-test), verdict, approve-verdict, commen
 review: stages analyze (gather … handoff with the judge and synth subagents), hand check, file; a
 step only the review has counts as analyze whatever stamp window it fell in. Automation fix: flat
 steps (agent work, worktree, validate, scan, candidate, local-run, publish, record-pr).
+
+### Task metrics and automation-review cost (SPEC-pipeline-scope D3, D4, D6)
+
+**The `taskmetrics` collect source.** `collect --sources taskmetrics` (on by default; also
+`read taskmetrics --dry-run`) reads `output/**/metrics/*.json` under the primary checkout (at most six
+folders deep, never `metrics/versions/`, never through a symlink), validates each file with
+`validateTaskMetrics` (`lib/task-metrics/`, `qa-task-metrics/v1`) and writes one `task-metric` row per
+valid file. An invalid or unreadable file is a warning and a quarantine entry on the `taskmetrics`
+receipt (reason `INVALID_TASK_METRICS`, status `partial`), never a row. Row id
+`task-metric:<skill>:<run_id>:<task_id>`; `date` is the local date (Asia/Shanghai) of `recorded_at`;
+`view` and `job` come from `context`, `model` from `model`. Facts: `skill`, `taskType`, `pipeline`,
+`platformVersion`, `roundId`, `attempt`, `attempts` (`n`, `kind`, `outcome`, `model`, `elapsed_seconds`,
+`llm_cost_usd`), `costUsd`, `costSource`, `elapsedSeconds`, `humanMinutes`, `agentVerdict`,
+`referenceVerdict`, `evaluation`, `tcId`, `build`, `parentBuild`. A metric that requires the source is
+`SOURCE_NOT_COLLECTED:taskmetrics` until a collect read it, and `NO_TASK_METRICS` (unavailable, never 0)
+when the source was read and holds no record in scope.
+
+**Adopted skills.** `ADOPTED_SKILLS = ['automation-review', 'defect-verify']`
+(`readers/usage/adopted.mjs`). The usage reader no longer prices the stamps of an adopted skill's stages
+(`automation-review`, `-hand`, `-file`, `-fix`, and `qa-wdio-fix-jobs --case` inside an automation-review fix
+folder; `defect-verify` and its old name `rtt-verify`): no `session-usage` or `run-cost` row, and no
+transcript or session log is read for them. Sessions stored before the switch stay in the ledger but pay
+nothing. Every other skill is unchanged.
+
+**Cost, cost per success, tokens and time of an adopted function** read `task-metric` rows only; the
+success metric and its units are unchanged:
+
+| Cost key / function | Records read | Attempts that pay it | Elapsed time |
+|---|---|---|---|
+| `areview` | `automation-review` `failure_triage` and `review_run` | every attempt whose `kind` does not start with `hand` or `file` | the `review_run` record's own `elapsed_seconds` (wall time to `handed-off`) |
+| `areviewhand` | the same records | attempts whose `kind` starts with `hand` (`hand`, `hand-retry`) | the sum of those attempts' `elapsed_seconds` |
+| `areviewfile` | the same records | attempts whose `kind` starts with `file` | the sum of those attempts |
+| `fixareview` | `automation-review` `script_fix` | every attempt | the sum of the attempts |
+| `verify` | `defect-verify` (every task type) | every attempt | the sum of the attempts |
+
+Cost is the sum of `llm_cost_usd` of the paying attempts of every record in scope (the filters apply to the
+record's own row: pipeline, platform version, dates). A record whose cost is `unavailable` (a Copilot or
+Codex run) lowers coverage (`COST_COVERAGE:k/n`, state partial) and adds nothing, never 0. Per-run divides
+by distinct `run_id`s; per-success by the success metric's hits (a case counted once in All). Tokens are not
+in the contract: `tokens.per-success` of an adopted key is `unavailable` (`TOKENS_NOT_REPORTED`). A key with
+no success metric (`areviewfile`) stays `NO_SUCCESS_METRIC` for per-success and coverage.
+`cost.total:automation-review` is the sum over every attempt of the review records, `cost.total:rtt-verify`
+over `defect-verify`; `cost.total:automation-fix` adds the `script_fix` records to the direct
+qa-wdio-fix-jobs sessions. `time.active-total:*` follow the table. These totals need the `taskmetrics`
+source (Automation fix also `usage`).
+
+**New automation-review metrics** (rows `failure_triage`, source `taskmetrics`; dimensions as every
+areview metric plus `attempt`):
+
+| id | Question | Population | Value |
+|---|---|---|---|
+| `areview.cost-usd` | *Not a separate metric:* the cost of a review is `cost.total:automation-review` (one sum, no second definition). | | |
+| `areview.attempts-mean` | How many attempts does a triaged case take? Lower is better | `failure_triage` records in scope | mean of `facts.attempt` (a rule decision is attempt 1) |
+| `areview.retry-cost-share` | How much of the triage cost is retries? Lower is better | `failure_triage` records in scope with every attempt cost known | cost of attempts with `n > 1` ÷ cost of all attempts; unavailable `COST_NOT_REPORTED` when none is known |
+| `areview.human-minutes` | How long did people work on the reviews? Lower is better | `failure_triage` and `review_run` records in scope | sum of `human_intervention_minutes` (what a person reported, else 0) |
+
+**`areview.tc-fail-frequency`** (kind `view`, not a rate: no k, n or CI). Which TCs fail again and again,
+per pipeline. One entry per (pipeline, TC):
+
+- `failedRounds`: distinct `round_id`s among the TC's `failure_triage` task-metric rows (a TC counts once
+  per round, whatever the retries); for legacy `pipeline-tc` rows of an automation-review run with no task
+  metrics, distinct `facts.runId`s.
+- `roundsReviewed` (the denominator): the pipeline's distinct reviewed rounds: `review_run` `round_id`s,
+  plus the legacy `runId`s. A round counts whether or not the TC's job failed in it, and the TC's job having
+  run is not checked: a failing TC is always in a reviewed round.
+- `rate` = `failedRounds` ÷ `roundsReviewed`; `lastFailedAt` (the date), `lastFailedPlatformVersion`,
+  `lastClass` (the agent verdict; legacy rows: the triage class) of the latest failed round; `jira` (a Jira
+  key an areview row names); `currentStreak`: the pipeline's most recent reviewed rounds, newest first, in
+  which the TC failed, up to the first where it did not.
+- Sorted by `failedRounds`, then `rate`, then pipeline and TC. The `pipeline`, `platformVersion`, `from`
+  and `to` filters narrow the rows first, so the denominator narrows with them.
+- `status --metric areview.tc-fail-frequency [--breakdown pipeline] [--limit N]` (default 50, a positive
+  integer); API `GET /api/tc-fail-frequency` with the same filters and `limit`, read-only.
+  The metric value is `count` (the number of entries); `entries` are attached when a limit is given.
 
 ### Formal verification ([SPEC-scorecard-formal-tab.md](../plans/2026-11-24-formal-coverage-scorecard/SPEC-scorecard-formal-tab.md), owner-approved 2026-11-24)
 
