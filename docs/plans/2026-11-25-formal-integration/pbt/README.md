@@ -171,8 +171,9 @@ pkill -f -- "--user-data-dir=<profile-root>"
 
 Owner decisions of 2026-11-26: (a) the spec may press an error dialog's OK when that stays inside the boundary;
 (b) build the network seams for BCIN-10868, BCIN-10888 and BCIN-10935. Results:
-[backtest-results.md](../backtest-results.md#2026-11-26-round-2) (BCIN-10868, BCIN-10888 and BCIN-10935 replay-confirmed
-3/3 from reduced windows; INV_PANELS_STAY broke live on F1).
+[backtest-results.md](../backtest-results.md#2026-11-26-round-2) (BCIN-10868, BCIN-10888 and BCIN-10935 reproduced
+3/3 from hand-reduced windows, superseded by round 3: NOT_CONFIRMED from their raw run windows, 10888 has no raw
+window with its shape; INV_PANELS_STAY broke live on F1).
 
 **The OK rule** (`okRules.ts`, `errorOk.ts`, `safety.ts okAllowed`, `spec.ts recoverFromError`). While a server or
 engine error dialog is up, `recoverFromError` presses its OK (and the default clicks may too) unless the dialog is

@@ -250,6 +250,11 @@ held update, sent no request and both chips were still in the grid 10 s later.
 
 ### Replay verdicts (2-of-3, `pbt/replay-window.mjs`)
 
+> **Superseded by [round 3](#2026-11-26-round-3-automated-reduction)** for A1 (BCIN-10868) and D1 (BCIN-10935).
+> Under the owner's evidence rule of 2026-11-26 the "reduced" rows below are *hand-reduced* (CONFIRMED 3/3
+> hand-reduced): they stay in the record but no longer count as confirmations. A2 (BCIN-10888) had no raw window to
+> reduce in round 3.
+
 The run windows were noisy (bursts 100 ms apart, synthetic Undo presses, state built over minutes), so each class
 was also replayed as a **reduced window**: the class's steps only, as a minimal trace made by
 `output/formal-backtest/r2-reduced/reduce.mjs` (chip "x" by name, the run's own OK and Close clicks, the seam at the
@@ -276,6 +281,7 @@ Not replayed (time): the F4-10888 INV_ASK onsets (artifacts, see above), the F4-
 | BCIN-10869 | INV_PANELS_STAY now breaks in a run (F1, 2 episodes); its replay was cut by the outage |
 
 Confirmed in round 2: BCIN-10868, BCIN-10888, BCIN-10935 (all Will Not Fix, all known). No new defect confirmed.
+**Superseded:** round 3 relabels these three as "hand-reduced" (no CONFIRMED label); see the restated table there.
 Caveat: the three confirmations come from reduced windows built by hand from the run's class (the run found the
 property break; the reduction removed unrelated steps), not from the raw 8-step run windows.
 
@@ -302,4 +308,91 @@ Observed product behaviour worth knowing: the Library home fires `DELETE api/dos
   automatically is not built.
 - F1's panels reading in the spec counts the EDITOR tab and empty zones as "shown", so it saw 2 of ~50 engine-error
   OKs as panels gone, where the T3.6 replay reading saw 3/3.
+
+## 2026-11-26 round 3: automated reduction
+
+Owner decision 2026-11-26: a confirmation may rest on a shortened replay only when the shortening is a mechanical
+subsequence of the recorded run window. Built: `replay-window.mjs --reduce` (pre-pass, ddmin to 1-minimality or a
+session budget, then the 2-of-3 gate on the result and on a control without the trigger; rule-based window anchors
+for INV_ASK and CLICK_DROPPED; a seam still armed at the window start carried in). Design and labels:
+[pbt/README.md](pbt/README.md#automatic-reduction-replay-windowmjs---reduce-round-3). Same lane, app, fixtures and
+live rules as before. Evidence (gitignored, main checkout): `output/formal-backtest/replay/r3-*` (each with
+`plan.json`, `reduce.json`, `reduce-sessions.jsonl`, screenshots, `inventory-before/after.txt`, `logout.json`).
+
+### Per class
+
+Budgets were lowered from the default 30 to fit the live budget (12–14 sessions); no run reached ddmin, so no
+budget was used up.
+
+| Class (run, onset) | Run window (states, steps) | Pre-pass (1 replay) | Window (1 replay) | ddmin | Final | Gate (3 fresh) | Control | Label |
+|---|---|---|---|---|---|---|---|---|
+| A1 BCIN-10868 INV_ASK (`r2-F2-10868`, `--at 1587`; anchor 1586 = the Close) | 1407–1586, 18 steps (16 actions) | dropped 2 Waits; **not reproduced** ("no change before the Close") | **not reproduced** | not started (no reproducing start) | the window | **NOT_CONFIRMED** 0/3 | skipped (gate did not confirm) | **NOT_CONFIRMED (window)** |
+| A1 widened, `--window 24` | 1399–1586, 26 steps | dropped 2 Waits; **not reproduced** | **not reproduced** (first "x" on Category: F2's view-filter refusal) | not started | the window | **NOT_CONFIRMED** 0/3 | skipped | **NOT_CONFIRMED (window)** |
+| A2 BCIN-10888 INV_ASK (`r2-F4-10888`) | **no raw window has the shape** (seam, x, OK, x, Close): see below | – | – | – | – | – | – | not run |
+| D1 BCIN-10935 CLICK_DROPPED (`r2-F4-10935`, onset 2291; anchor 2256 = x on Metric Names 10.0 s earlier; `--pace-ms 1000`) | 2240–2256 + carried seam 2047 (slowTemplateUpdate 5 s), 18 steps | dropped 1 Wait; **not reproduced** ("x on Metric Names: sent") | **not reproduced** | not started | the window | **NOT_CONFIRMED** 0/3 | skipped | **NOT_CONFIRMED (window)** |
+| Positive control: grid-mode INV_GONE_STAYS_GONE (`t32-grid-F4-r6`, "Year stayed (x)") | state 1, 1 step (x on Year) | nothing to drop | – (one unit: nothing to reduce) | – | the window | **CONFIRMED** 3/3 | none (dropping the only step leaves nothing) | **CONFIRMED (window)** |
+| Negative control: same oracle, `--onset 39 --window 8` (no feature action) | 28–39, 11 steps | dropped 3 Waits; not reproduced ("no x on Year") | not reproduced | not started | the window | **NOT_CONFIRMED** 0/3 | skipped | **NOT_CONFIRMED (hand window)** (the end is hand-set by design) |
+
+Why the raw windows did not reproduce, from the session step logs (`reduce-sessions.jsonl`):
+
+- **A1.** In a fresh session the window's first "x" is refused, and the refusal dialog then covers every later chip
+  "x" ("no x on top after 10 hovers"), so no change is accepted before the Close; the Close still leaves the editor
+  with no save question, but with 0 changes the oracle (correctly) does not count it. At window 16 the first "x" is
+  on Cost (the analytical-engine refusal); at window 24 it is on Category (F2's view-filter refusal). In the run, the
+  page had state from earlier steps (accepted removals after a Reload) that a 16- or 24-action window does not
+  rebuild. The round-2 hand reduction started with x on Region, a step that in the run window comes *after* the
+  refusal, so no subsequence of the window reorders it.
+- **D1.** The window's ALL OBJECTS clicks land on other rows in a fresh session (the folder tree differs), a FORMAT/
+  THEMES tab click leaves the chips' "x" not on top, so the three "x" presses during the held update (2252–2254)
+  are never made; the final "x" on Metric Names sends its own (held) update. The seam was re-armed and hit in every
+  session.
+
+### BCIN-10888: no raw window has the shape
+
+The F4-10888 run has 4 INV_ASK onsets (4579, 7069, 8890, 9172; all read with the old INV_ASK reading, see round 2).
+Their windows at 16, 32 and 64 actions contain seams (a failTemplateUpdate seam is armed at the start of every
+16-action window, so it is carried in), chip "x" presses and Close presses, but **no OK press**: the 10888 run
+blocked OK after the first misattributed "left" (round 2, `25a417f8e`). So the catalog shape (failed update, error,
+OK, accepted "x", Close) is in no raw window; per the owner's rule no window was hand-built and nothing was replayed.
+A new F4 run with the fixed OK rule is needed before 10888 can be confirmed.
+
+### Defect table, restated with the evidence labels
+
+| Defect | Label | Evidence |
+|---|---|---|
+| BCIN-10869 | CONFIRMED (window) | T3.6 C3: the run window up to the onset, `--at 6621 --window 3` (its last 3 actions, x on Cost last), 3/3, panels gone after OK 3/3. The size 3 was chosen in T3.6; not re-run with `--reduce` |
+| BCIN-10870 | CONFIRMED (hand window) | T3.6 C9: `--onset 9579 --window 1` (x on DMCost111), 2/3; control C10 0/3. The window end was set by hand (`--onset`, no anchor rule exists for INV_RFR_RESETS_UNDO), so under the rule it carries the hand-window label: open question for the owner |
+| BCIN-10868 | NOT_CONFIRMED (window) | round 3 A1; round-2 CONFIRMED 3/3 is **hand-reduced, superseded** |
+| BCIN-10888 | not confirmed (no raw window) | round 3; round-2 CONFIRMED 3/3 is **hand-reduced, superseded** |
+| BCIN-10935 | NOT_CONFIRMED (window) | round 3 D1; round-2 CONFIRMED 3/3 is **hand-reduced, superseded** |
+| BCIN-10867, BCIN-10911 | not observed | T3.6 |
+| BCIN-10886 | lead | T3.6 |
+
+Confirmed under the evidence rule: BCIN-10869 (Will Not Fix, known). BCIN-10870 (Will Not Fix, known) reproduced
+2/3, but its window end was hand-set, so it is labelled "hand window" until the owner rules on it. The round-2 product
+behaviour for 10868, 10888 and 10935 was real in the hand-reduced replays, but it is not a confirmation of what the
+runs found: the runs' own windows do not reproduce it in a fresh session.
+
+### Live time and safety
+
+Live work 05:21–06:37Z (76 min of the ~2 h budget; 23 sessions, all valid): positive 5.1 min, A1 18.0 min, D1 12.9 min, negative 14.9 min, A1 window 24
+22.8 min. One live session at a time (one batch at a time, each session a fresh profile). After every batch:
+`close-lane-sessions.mjs` (connections before → after: 6 → 0, 19 → 0, 10 → 0, 10 → 0, 18 → 0; the sessions' own
+logout leaves ~3–4 connections each, so long reductions should watch the session cap), `lane-fixture.mjs inventory`
+before and after identical in every batch (7 `RPT_FORMAL_*`, 2026-11-25 `dateModified`), no Chrome left on the
+round's profile root. Never Save or Save As (the replay's click guard; no save question was ever answered). Password
+scan: both passwords read inside the scan script, never printed; every `r3-*` folder, the dry runs, the scratch scripts, the task logs and every file this round changed: 166 files, **0 hits**.
+
+### Limits
+
+- **ddmin never ran live**: no raw window reproduced in a fresh session, so the reduction stopped at its start
+  check (by design: ddmin needs a reproducing start). The planner, units, trigger rule and flow are covered offline
+  (`ddmin.test.mjs`, `reduceUnits.test.mjs`, `reduceRecord.test.mjs`, `reduceFlow.test.mjs`, `pbtReplayReduce.test.mjs`).
+- A run window replays the run's steps without the page state the run built before it (accepted removals, an open
+  folder, a selected tab). Windows of 16–24 actions were not enough for A1 and D1; the fix is upstream (shorter runs
+  per fixture, or a recorded state prefix), not a hand reduction.
+- One session per candidate: a flaky step can mislead ddmin; only the gate is 2-of-3.
+- A carried seam binds to the first action of the window (the rule "the next action after the seam"), which need not
+  be the action whose request it hit; a reduction then keeps that action too.
+- The control of a single-step window is empty, so the positive control has no control replay.
 
