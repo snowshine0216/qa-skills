@@ -118,8 +118,16 @@ Automatic reduction (`replay-window.mjs --reduce`, owner rule 2026-11-26: a conf
 replay only when the shortening is mechanical): `reduceUnits.mjs` (pre-pass; a seam bound to the next action),
 `ddmin.mjs` (the 1-minimal delta-debugging planner, cached and budgeted), `reduceRecord.mjs` (the control's trigger
 from ddmin's necessity results; labels CONFIRMED (window) / (auto-reduced) / (hand window)) and `reduceFlow.mjs`
-(the flow with injected session runners), all pure; window anchors for INV_ASK and CLICK_DROPPED and the carried
-seam are in `replayWindow.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/{ddmin,reduce*}`.
+(the flow with injected session runners), all pure; the carried seam is in `replayWindow.mjs`, the step conversion
+in `traceStep.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/{ddmin,reduce*}`.
+
+Window rules (round 4, `replayAnchors.mjs`, pure): every window end is a rule per property, never a hand pick:
+INV_GONE_STAYS_GONE the removal press the tracker names, INV_RFR_RESETS_UNDO the last removal of an object the Undo
+reading names, INV_PANELS_STAY the error-dialog OK press (the window also reaches back to the press that raised the
+dialog), INV_ASK the last Close, CLICK_DROPPED the last "x" on the named chip 10 s before the reading. A rule that
+finds nothing fails loudly ("no anchor"). `replay-window.mjs --from-load` starts the window at the first state after
+the last page load (Reload, Back, a navigation) before the anchor, so a replay rebuilds the run's page state from a
+fresh load. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/replay{Anchors,Window,WindowCli}`.
 
 ## Assumption sweep
 
