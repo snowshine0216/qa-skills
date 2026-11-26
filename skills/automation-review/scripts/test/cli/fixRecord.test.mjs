@@ -1,6 +1,7 @@
 // `run.sh fix-record` (SPEC-actions F5) end to end on a pipeline run whose SCRIPT case the owner approved for
 // a fix, with a fake gh first on PATH (GitHub is never reached).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createHash } from 'node:crypto'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,6 +36,8 @@ const draft = (behaviour, extra = []) => record(['--pr', PR, '--plan', planPath,
 const outcomes = () => (existsSync(outcomesPath(root)) ? readText(outcomesPath(root)).trim().split('\n').map((l) => JSON.parse(l)) : [])
 const opened = () => outcomes().filter((o) => o.event === 'fix-opened')
 const resultFile = () => join(dir, 'handoff', 'fix', `${SLUG}.result.json`)
+const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
+const copyPath = () => join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
 const rowOf = (tc) => readText(join(dir, 'report.html')).split('\n').find((l) => l.startsWith('<tr>') && l.includes(`<td>${tc}</td>`))
 
 const writeProfile = (fix) => {
@@ -74,6 +77,25 @@ describe('run.sh fix-record --pr', () => {
     })
     expect(readJson(resultFile())).toMatchObject({ status: 'draft-pr', pr: PR, at: '2026-11-19T07:00:00Z' })
     expect(rowOf('BCIN-152_02')).toMatch(/fix: <a [^>]*href="https:\/\/github.com\/mstr-kiai\/web-dossier\/pull\/567"[^>]*>draft PR #567<\/a>/)
+  })
+
+  it('refreshes the publish copy from the re-rendered page (#1266)', async () => {
+    await approveFix()
+    const out = await draft()
+    expect(out).toMatchObject({ exitCode: 0, status: 'draft-pr', publish: { path: copyPath(), action: 'replaced', sha256: sha(join(dir, 'report.html')) } })
+    expect(sha(copyPath())).toBe(sha(join(dir, 'report.html')))
+  })
+
+  it('a publish that cannot be written: exit 2 PUBLISH_FAILED, the result, the outcome and the new page kept (#1266)', async () => {
+    await approveFix()
+    const blocker = join(root, 'not-a-folder')
+    writeFileSync(blocker, 'x')
+    const base = deps()
+    const out = await fixRecordCommand(['--run', dir, '--case', FIXABLE, '--pr', PR, '--plan', planPath], { ...base, env: { ...base.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', status: 'draft-pr', render: { action: 'versioned' }, publish: { action: 'failed' } })
+    expect(readJson(resultFile())).toMatchObject({ status: 'draft-pr', pr: PR })
+    expect(opened()).toHaveLength(1)
+    expect(rowOf('BCIN-152_02')).toContain('draft PR #567')
   })
 
   it('refuses a PR that is not a draft: nothing written', async () => {

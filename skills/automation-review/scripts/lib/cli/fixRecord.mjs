@@ -10,7 +10,9 @@
 //             { status: draft-pr, pr, at } and the report re-rendered in place.
 //   --status proposal-only|failed --reason "<words>" [--plan]: the attempt's result file only (with the plan path
 //             and its proposals when given; no outcome event), so fix.state shows it; re-rendered.
-// Exit 0 recorded / check ok · 1 refused or RENDER_FAILED · 2 GH_FAILED or LOCK_HELD.
+// Every re-render refreshes the publish copy (runstate/inPlaceRender.mjs reRenderPublished, as approve and file, #1266;
+// run.json not written for it); a copy that fails is exit 2 PUBLISH_FAILED with the record kept.
+// Exit 0 recorded / check ok · 1 refused or RENDER_FAILED · 2 GH_FAILED, PUBLISH_FAILED or LOCK_HELD.
 import { dirname, join, relative, resolve } from 'node:path'
 import { runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { resultPath } from '../actions/inputsIo.mjs'
@@ -24,7 +26,7 @@ import { appendOutcomes } from '../outcomes/events.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
-import { reRenderInPlace } from '../runstate/inPlaceRender.mjs'
+import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'
 import { writeJsonAtomic } from '../runstate/runFolder.mjs'
 import { indicatedCase, sessionCaseError } from './actionCase.mjs'
 import { openRun } from './approve.mjs'
@@ -93,8 +95,8 @@ export const fixRecordLocked = (ctx, args) => async () => {
   const rel = resultPath('fix', args.case)
   await writeJsonAtomic(join(ctx.runDir, rel), recorded.result)
   const body = { exitCode: recorded.exitCode ?? 0, ...(recorded.failure ? { error: recorded.failure } : {}), caseId: args.case, ...recorded.body, resultPath: rel, state: run.state }
-  const rendered = await reRenderInPlace(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
-  return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : { ...body, render: rendered.render }
+  const rendered = await reRenderPublished(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
+  return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : withPublish(body, rendered)
 }
 
 export const fixRecordCommand = async (argv, deps = {}) => {
@@ -115,7 +117,7 @@ export const fixRecordCommand = async (argv, deps = {}) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, ...at, error: loaded.error, errors: loaded.errors }
   const ctx = {
-    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, dataRoot: opened.dataRoot,
+    runDir, run, profile: loaded.profile, clock: d.now, deps: d, env: d.env, home: d.home, dataRoot: opened.dataRoot,
     qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun, gh: (d.makeGhIo ?? ((env) => createGhIo({ env })))(d.env),
   }
   const locked = await withProfileLock(dirname(runDir), run.profile, fixRecordLocked(ctx, parsed.args))
