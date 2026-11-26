@@ -19,4 +19,9 @@ Spec `SPEC-feature-delivery.md`, plan `plan-feature-delivery.md`.
 - [x] Checkpoint C: three-persona review (security 0 Critical/High/Medium, 2 Low, 1 Nit; code 2 High, 3 Medium, 5 Low, 3 Nit; tests 1 High, 7 Medium, Low/Nit) → Fix-A 6a243edf2, 22cfa90e5, 33a94458a (both Highs, cache settle, partial reads, cutoff, distinct totals, rejected, tracked releases, causation owners, cache validation, add race, --release guard) and Fix-B 2839b84af, 854867dce, f43e064e7 (offline guard for tests, frozen sync e2e, lock timing, pacer override, delivery instant → R2, panel counts, controller test); spec § 14 amendments; final scratch check 2026-11-24 10:55 UTC; gate 3,183 pass, pre-push core suites 2,334 pass
 - [x] Owner signed the 2026-11-24 answer-key amendment and approved ship (PR + merge), 2026-11-24
 - [ ] Owner answers the 5 sample cards and the 10 MOSS close-reason cards (after merge, on the live data)
-- [ ] T8 blame attribution: go / no-go (owner)
+- [x] T8 go (owner, 2026-11-26); design in SPEC § 15
+- [x] T8a pure: lines to blame from a patch (blameLines), blame row builder, blame cache
+- [x] T8b I/O: blameRead (search fix PRs of customer defects, merge base, files, GraphQL blame, commits), wired into releaseRead under delivery@<r>; lane delivery-blame
+- [x] T8c metric: method 3 in attribution (candidates, not-mapped reason), byMethod / attribution.checked with blame, tab text, catalog
+- [x] T8d real check (scratch, collect 2026-11-26 03:44 UTC, ok): 106 blame rows; customer 4 / 152 mapped (jira 3, blame 1: BCDA-12236 → BCVE-10211); R2 2 / 52 unchanged. Real-check fixes: pacing (secondary rate limit), blame timeouts (HTTP 504), SZZ lines only (BCSA-6109 false hit). Three-persona review (security 0 Critical/High, 1 Medium; code 1 High, 3 Medium; tests 1 High, 6 Medium) fixed in 83751eee3. Screenshots fd-blame-*.png, 0 console errors
+- [x] Owner signed the 2026-11-26 answer-key amendment (T8) and approved merge, 2026-11-26

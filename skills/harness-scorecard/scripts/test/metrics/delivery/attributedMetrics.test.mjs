@@ -7,7 +7,7 @@
 //   mapped 5 (6000: 6160 jira, 9003, 9005, BCVE-10283 causation; 6001: 9004 jira), not mapped 1 (9001).
 import { describe, expect, it } from 'vitest'
 import { computeOne } from '../../../lib/metrics/compute.mjs'
-import { ATTRIBUTION_ROWS, customerRow } from './attributionFixtures.mjs'
+import { ATTRIBUTION_ROWS, BLAME_CUSTOMERS, BLAME_ROWS, customerRow } from './attributionFixtures.mjs'
 import { defectRow } from './deliveryFixtures.mjs'
 import { receipt } from './deliveryFixtures.mjs'
 
@@ -49,14 +49,14 @@ describe('regression.after-delivery (R2)', () => {
 describe('customer.by-feature', () => {
   it('mapped per feature plus not mapped, each unit with its method or its reason; customers deduped by key', () => {
     const r = run('customer.by-feature')
-    expect(r).toMatchObject({ metricId: 'customer.by-feature', kind: 'count', state: 'ok', count: 5, k: 5, n: 6, notMapped: 1, byFeature: { 'BCIN-6000': 4, 'BCIN-6001': 1, 'BCIN-7002': 0 }, byMethod: { causation: 3, jira: 2 } })
+    expect(r).toMatchObject({ metricId: 'customer.by-feature', kind: 'count', state: 'ok', count: 5, k: 5, n: 6, notMapped: 1, byFeature: { 'BCIN-6000': 4, 'BCIN-6001': 1, 'BCIN-7002': 0 }, byMethod: { causation: 3, jira: 2, blame: 0 } })
     expect(r.units.map(keyOf).sort()).toEqual(['BCIN-6160', 'BCIN-9001', 'BCIN-9003', 'BCIN-9004', 'BCIN-9005', 'BCVE-10283'])
     const why = (key) => r.units.find((u) => keyOf(u) === key)
     expect(why('BCIN-6160')).toMatchObject({ hit: true, detail: { featureKey: 'BCIN-6000', method: 'jira' }, reason: { code: 'jira', text: 'BCIN-6160 → BCIN-6000 · jira: parent in BCIN-6000\'s family' } })
     expect(why('BCVE-10283')).toMatchObject({ hit: true, detail: { featureKey: 'BCIN-6000', method: 'causation' } })
     expect(why('BCVE-10283').row.lane).toBe('delivery-causation')
     expect(why('BCIN-9001')).toMatchObject({ hit: false, detail: { featureKey: null, method: null }, reason: { code: 'not-mapped' } })
-    expect(why('BCIN-9001').reason.text).toBe('BCIN-9001 not mapped: parent BI-961 is outside the 26.12 population (a release bucket does not count); no validated introducing PR and no link to a feature in 26.12')
+    expect(why('BCIN-9001').reason.text).toBe('BCIN-9001 not mapped: parent BI-961 is outside the 26.12 population (a release bucket does not count); no validated introducing PR and no link to a feature in 26.12; blame: not fixed yet')
   })
 
   it('a feature filter keeps only that feature\'s customer defects (not-mapped ones belong to no feature)', () => {
@@ -76,5 +76,28 @@ describe('customer.by-feature', () => {
 
   it('no customer defect at all is unavailable, never 0', () => {
     expect(run('customer.by-feature', {}, ATTRIBUTION_ROWS.filter((r) => r.lane === 'delivery-feature'))).toMatchObject({ state: 'unavailable', count: null })
+  })
+})
+
+describe('T8: blame in R2 and customer.by-feature (SPEC § 15.6, § 15.9)', () => {
+  const rows = [...ATTRIBUTION_ROWS, ...BLAME_CUSTOMERS, ...BLAME_ROWS]
+
+  it('customer.by-feature: BCIN-9006 maps by blame; 9007 and 9008 are not mapped with their blame outcome', () => {
+    const r = run('customer.by-feature', {}, rows)
+    expect(r).toMatchObject({ count: 6, n: 9, notMapped: 3, byFeature: { 'BCIN-6000': 5 }, byMethod: { causation: 3, jira: 2, blame: 1 } })
+    const why = (key) => r.units.find((u) => keyOf(u) === key)
+    expect(why('BCIN-9006')).toMatchObject({ hit: true, detail: { featureKey: 'BCIN-6000', method: 'blame' }, reason: { code: 'blame' } })
+    expect(why('BCIN-9008').reason.text).toBe('BCIN-9008 not mapped: no validated introducing PR and no link to a feature in 26.12; blame: no merged fix PR carries the key')
+  })
+
+  it('R2: BCIN-9006 (Regression Yes, created after delivery) is a third regression of BCIN-6000, with its method', () => {
+    const r = run('regression.after-delivery', {}, rows)
+    expect(r).toMatchObject({ k: 1, n: 2, regressions: 3, byFeature: { 'BCIN-6000': 3 } })
+    expect(r.units.find((u) => u.row.facts.key === 'BCIN-6000').detail.regressions).toContainEqual({ key: 'BCIN-9006', method: 'blame' })
+  })
+
+  it('a blame row of another release is ignored', () => {
+    const other = BLAME_ROWS.map((b) => ({ ...b, id: b.id.replace('26.12', '27.1'), facts: { ...b.facts, release: '27.1' } }))
+    expect(run('customer.by-feature', {}, [...ATTRIBUTION_ROWS, ...BLAME_CUSTOMERS, ...other]).byMethod).toEqual({ causation: 3, jira: 2, blame: 0 })
   })
 })

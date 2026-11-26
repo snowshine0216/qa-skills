@@ -20,7 +20,8 @@ export const samplePanel = (checked, { release, readOnly = true } = {}) => `<div
     <p class="note sample-status" role="status" aria-live="polite" data-sample-status></p>
   </div>`;
 
-const methodsText = (r) => Object.entries(r.byMethod ?? {}).map(([method, c]) => `${method} ${c.k} / ${c.n}`);
+// A method with nothing checked yet (n = 0) says nothing, so it is not listed (T8 added blame).
+const methodsText = (r) => Object.entries(r.byMethod ?? {}).filter(([, c]) => c.n > 0).map(([method, c]) => `${method} ${c.k} / ${c.n}`);
 
 // attribution.checked: the shared rate cell, then each method and the cards still waiting.
 export const checkedCell = (r) => {

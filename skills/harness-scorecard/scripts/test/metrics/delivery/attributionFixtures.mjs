@@ -61,4 +61,29 @@ export const CAUSATIONS = [
   causationRow('BCVE-10283', ['BCIN-6100'], 12300), causationRow('BCVE-11111', ['BCIN-1'], 12400),
 ]
 
+// T8 blame (method 3). Customer defects resolved Done with a delivery-blame row each:
+//   BCIN-9006 created 2026-11-07, Regression Yes: fix server#14314 changed 3 lines; 2 last touched by server#12001
+//     (BCIN-6101, in BCIN-6000's family), 1 by server#12002 (BCIN-6150, a defect of BCIN-6000) → blame 6000, R2;
+//   BCIN-9007 created 2026-11-08: the only blamed change (BCIN-7002) was committed 2026-12-01, after → not mapped;
+//   BCIN-9008: no merged fix PR → not mapped.
+const done = (row) => withFacts(row, { resolution: 'Done', resolutiondate: '2026-11-20T00:00:00.000Z', status: 'Done' })
+export const C9006 = done(customerRow('BCIN-9006', { created: '2026-11-07T08:00:00.000Z', regression: 'Yes' }))
+export const C9007 = done(customerRow('BCIN-9007', { created: '2026-11-08T08:00:00.000Z', regression: 'No' }))
+export const C9008 = done(customerRow('BCIN-9008', { created: '2026-11-09T08:00:00.000Z', regression: 'No' }))
+
+const change = (number, title, lines, committedAt) => ({ repo: 'mstr-kiai/server', number, commit: String(number).padStart(40, '0'), committedAt, title, keys: title.match(/[A-Z]+-\d+/g) ?? [], lines })
+const fix = (lines, skipped = {}) => ({ repo: 'mstr-kiai/server', number: 14314, url: 'https://github.com/mstr-kiai/server/pull/14314', mergedAt: '2026-11-19T00:00:00Z', base: 'a'.repeat(40), files: lines ? 1 : 0, lines, skipped })
+export const blameRowOf = (defectKey, { status = 'blamed', fixPrs = [], blamed = [], release = '26.12' }) => ({
+  id: `delivery-blame:${release}:${defectKey}`, lane: 'delivery-blame', date: '2026-11-07', project: defectKey.split('-')[0],
+  view: null, job: null, model: null, corrections: [], verdictOverride: null,
+  facts: { defectKey, release, status, fixPrs, blamed, blamedMore: 0 },
+  source: { kind: `delivery-github@${release}`, ref: `github-blame:${defectKey}`, hash: null, readAt: READ_AT },
+})
+export const BLAME_ROWS = [
+  blameRowOf('BCIN-9006', { fixPrs: [fix(3)], blamed: [change(12001, 'BCIN-6101; feature work', 2, '2026-09-01T00:00:00Z'), change(12002, 'BCIN-6150; fix', 1, '2026-10-06T00:00:00Z')] }),
+  blameRowOf('BCIN-9007', { fixPrs: [fix(1)], blamed: [change(12500, 'BCIN-7002; later work', 1, '2026-12-01T00:00:00Z')] }),
+  blameRowOf('BCIN-9008', { status: 'no-fix-pr' }),
+]
+export const BLAME_CUSTOMERS = [C9006, C9007, C9008]
+
 export const ATTRIBUTION_ROWS = [F6000, F6001, F7002, D6160, D6150, C6160, C9001, C9003, C9005, C9004, ...CAUSATIONS]

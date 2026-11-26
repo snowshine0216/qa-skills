@@ -9,13 +9,15 @@ import { dirname, join } from 'node:path'
 import { countingRunner, createGhRunner } from '../github/ghRunner.mjs'
 import { createInvoker } from '../jira/client.mjs'
 import { readCausations } from './causationRead.mjs'
-import { createPacer, minGapFrom } from './pacer.mjs'
+import { BLAME_GAP_MS, createPacer, minGapFrom } from './pacer.mjs'
+import { emptyBlameCache, loadBlameCache, saveBlameCache } from './blameCache.mjs'
 import { emptyCache, loadPrCache, savePrCache } from './prCache.mjs'
 import { deliveryReceipt } from './receipt.mjs'
 import { readReleaseWithPrs } from './releaseRead.mjs'
 
 const TITLE_CACHE_FILE = 'delivery-pr-titles.json'
-const DELIVERY_LANES = new Set(['delivery-feature', 'delivery-defect', 'delivery-customer', 'delivery-pr'])
+const BLAME_CACHE_FILE = 'delivery-blame.json'
+const DELIVERY_LANES = new Set(['delivery-feature', 'delivery-defect', 'delivery-customer', 'delivery-pr', 'delivery-blame'])
 
 const configError = (plan, startedAt) => ({
   rows: [], quarantine: [],
@@ -26,17 +28,17 @@ const configError = (plan, startedAt) => ({
   notes: { configErrors: plan.configErrors, skipped: [], releases: [] },
 })
 
-// Each release reads the cache the previous one left.
-const readSequentially = (releases, cache, readOne) => releases.reduce(async (done, release) => {
+// Each release reads the caches the previous one left (the PR cache and, T8, the blame cache).
+const readSequentially = (releases, caches, readOne) => releases.reduce(async (done, release) => {
   const acc = await done
-  const result = await readOne(release, acc.cache)
-  return { results: [...acc.results, result], cache: result.cache }
-}, Promise.resolve({ results: [], cache }))
+  const result = await readOne(release, acc.caches)
+  return { results: [...acc.results, result], caches: { prs: result.cache, blame: result.blameCache ?? acc.caches.blame } }
+}, Promise.resolve({ results: [], caches }))
 
 // A cache that cannot be saved costs only re-searches next time; it never fails the read.
-const saveCache = (cachePath, cache) => {
+const saveCache = (cachePath, cache, save = savePrCache) => {
   try {
-    savePrCache(cachePath, cache)
+    save(cachePath, cache)
     return null
   } catch (error) {
     return String(error?.code ?? 'CACHE_SAVE_FAILED')
@@ -59,12 +61,19 @@ export const readDelivery = async ({ plan, config, tested = [], readAt = new Dat
   if (!config || plan.configErrors.length) return configError(plan, startedAt)
   const client = createInvoker({ scriptPath, run, timeoutMs })
   const ghRunner = countingRunner(gh.run ?? createGhRunner())
-  const ghContext = { run: ghRunner.run, pace: createPacer({ now: gh.now, sleep: gh.sleep, minGapMs: minGapFrom(process.env) }) }
+  const ghContext = {
+    run: ghRunner.run, pace: createPacer({ now: gh.now, sleep: gh.sleep, minGapMs: minGapFrom(process.env) }),
+    blamePace: createPacer({ now: gh.now, sleep: gh.sleep, minGapMs: minGapFrom(process.env, BLAME_GAP_MS) }), // T8
+  }
   const storedDelivery = storedRows.filter((r) => DELIVERY_LANES.has(r?.lane))
   const testedKeys = new Set(tested)
-  const { results, cache } = await readSequentially(plan.read, cachePath ? loadPrCache(cachePath) : emptyCache(), (release, current) =>
-    readReleaseWithPrs({ invoke: client.invoke, gh: ghContext, release, config, readAt, tested: testedKeys, cache: current, storedRows: storedDelivery }))
-  const cacheError = cachePath && plan.read.length ? saveCache(cachePath, cache) : null
+  const blamePath = cachePath ? join(dirname(cachePath), BLAME_CACHE_FILE) : null
+  const start = { prs: cachePath ? loadPrCache(cachePath) : emptyCache(), blame: blamePath ? loadBlameCache(blamePath) : emptyBlameCache() }
+  const { results, caches } = await readSequentially(plan.read, start, (release, current) =>
+    readReleaseWithPrs({ invoke: client.invoke, gh: ghContext, release, config, readAt, tested: testedKeys, cache: current.prs, blameCache: current.blame, storedRows: storedDelivery }))
+  // Saved independently: a failed PR-cache save must not cost the blame cache (review, 2026-11-26).
+  const cacheErrors = cachePath && plan.read.length ? [saveCache(cachePath, caches.prs), saveCache(blamePath, caches.blame, saveBlameCache)] : []
+  const cacheError = cacheErrors.find(Boolean) ?? null
   const causation = await readCausation({ causationRoot, owners: config.githubOwners, run: ghRunner.run, readAt, cachePath })
   return {
     rows: [...results.flatMap((r) => r.rows), ...causation.rows],

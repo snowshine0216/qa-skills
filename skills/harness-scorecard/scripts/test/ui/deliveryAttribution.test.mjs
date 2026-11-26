@@ -30,7 +30,7 @@ describe('R2 and customer tiles (T6)', () => {
     expect(text(r2)).toContain('lower is better')
     const customer = tileOf(body, 'customer.by-feature')
     expect(text(customer)).toContain('Customer defects by feature')
-    expect(text(customer.querySelector('.tile-value'))).toBe('5 mapped · 1 not mapped causation 3 · jira 2')
+    expect(text(customer.querySelector('.tile-value'))).toBe('5 mapped · 1 not mapped causation 3 · jira 2 · blame 0')
     expect(customer.querySelector('[data-units="customer.by-feature"]').textContent).toBe('Show the 6 behind this')
   })
 })

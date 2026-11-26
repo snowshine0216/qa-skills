@@ -5,21 +5,29 @@
 //   2. jira: the defect joined a family (delivery-defect rows: parent or link), or its parent or a linked
 //      issue is a feature or a family member (delivery-customer rows). A parent outside every population
 //      family (a release bucket such as BI-961) never attributes.
+//   3. blame (T8, SPEC § 15; blameAttribution.mjs): the changes that last touched the lines the defect's fix PRs
+//      changed carry a key of a family (or of a family defect); a customer defect not mapped says what blame found.
 // R2 (attributeR2) also needs the feature delivered at or before the defect was created; a candidate feature not
-// delivered yet makes the defect pending. Blame (method 3) is T8, not here.
+// delivered yet makes the defect pending.
+import { blameCandidates, blameNote } from './blameAttribution.mjs'
+
 const day = (instant) => String(instant).slice(0, 10)
 const shortRepo = (repo) => String(repo).split('/').pop()
 const byKey = (a, b) => a.localeCompare(b, 'en', { numeric: true })
 const LANES = new Set(['delivery-defect', 'delivery-customer'])
+const CUSTOMER_LANE = 'delivery-customer'
 
-// features: the release's delivery-feature rows (in order); causationRows: delivery-causation rows.
-export const attributionContext = ({ release, features, causationRows = [] }) => {
+// features: the release's delivery-feature rows (in order); causationRows: delivery-causation rows;
+// blameRows: the release's delivery-blame rows; defectRows: its delivery-defect rows (a family defect's feature).
+export const attributionContext = ({ release, features, causationRows = [], blameRows = [], defectRows = [] }) => {
   const members = features.flatMap((r) => [r.facts.key, ...(r.facts.familyKeys ?? [])].map((key) => [key, r.facts.key]))
   return {
     release,
     features: new Map(features.map((r) => [r.facts.key, r.facts])),
     familyOf: new Map([...members].reverse()), // the first feature of a key wins
     causations: new Map(causationRows.map((r) => [r.facts.defectKey, r.facts.introducingPr])),
+    blames: new Map(blameRows.map((r) => [r.facts.defectKey, r.facts])),
+    defectFeature: new Map([...defectRows].reverse().map((r) => [r.facts.key, r.facts.featureKey])), // the first row of a key wins
   }
 }
 
@@ -69,9 +77,13 @@ const unique = (list) => list.filter((c, i) => list.findIndex((o) => o.featureKe
 
 // Every feature the defect could belong to, best method first.
 export const candidatesOf = (defect, ctx) =>
-  unique([...causationCandidates(defect, ctx), ...joinCandidates(defect, ctx), ...parentCandidates(defect, ctx), ...linkCandidates(defect, ctx)])
+  unique([...causationCandidates(defect, ctx), ...joinCandidates(defect, ctx), ...parentCandidates(defect, ctx), ...linkCandidates(defect, ctx), ...blameCandidates(defect, ctx)])
 
-const unmappedReason = (defect, ctx) => {
+const withBlame = (defect, ctx, text) => (defect.row?.lane === CUSTOMER_LANE ? `${text}; ${blameNote(defect, ctx)}` : text)
+
+const unmappedReason = (defect, ctx) => withBlame(defect, ctx, jiraReason(defect, ctx))
+
+const jiraReason = (defect, ctx) => {
   const pr = ctx.causations.get(defect.key)
   const noLink = `no link to a feature in ${ctx.release}`
   const proof = pr ? `introducing PR ${shortRepo(pr.repo)}#${pr.number} carries no key of a feature family in ${ctx.release}; ${noLink}` : `no validated introducing PR and ${noLink}`
@@ -96,7 +108,7 @@ export const attributeR2 = (defect, ctx) => {
   // basis: the method's own reason, without the dates (the R2 unit lists it per defect).
   if (hit) return { ...hit, basis: hit.reason, reason: `${hit.reason} · created ${day(defect.created)}, after delivery ${day(deliveredAt(ctx, hit.featureKey))}` }
   const waiting = candidates.find((c) => !deliveredAt(ctx, c.featureKey))
-  if (waiting) return unmapped(`linked feature ${waiting.featureKey} not delivered yet`, { pending: true })
+  if (waiting) return unmapped(`${waiting.method === 'blame' ? 'blamed' : 'linked'} feature ${waiting.featureKey} not delivered yet`, { pending: true })
   const [first] = candidates
   return unmapped(`created ${day(defect.created)}, before ${first.featureKey} was delivered ${day(deliveredAt(ctx, first.featureKey))}: not R2 (see R1)`)
 }

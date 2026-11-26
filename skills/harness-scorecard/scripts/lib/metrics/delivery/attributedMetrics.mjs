@@ -15,7 +15,7 @@ import { isRejected } from './spans.mjs'
 
 const R2 = 'regression.after-delivery'
 const CUSTOMER = 'customer.by-feature'
-const METHODS = Object.freeze(['causation', 'jira'])
+const METHODS = Object.freeze(['causation', 'jira', 'blame'])
 
 const day = (instant) => String(instant).slice(0, 10)
 const unit = (row, hit, code, text, detail = null) => ({ row, hit, corrected: false, detail, reason: { code, text } })

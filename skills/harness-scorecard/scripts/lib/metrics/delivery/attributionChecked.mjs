@@ -11,7 +11,7 @@ import { ATTRIBUTION_CHECK_FIELD, SAMPLE_LANE, isAnswered, latestSampleRows } fr
 import { base, isCounted, releaseScope, scopeState } from './deliveryResult.mjs'
 
 const CHECKED = 'attribution.checked'
-const METHODS = Object.freeze(['causation', 'jira'])
+const METHODS = Object.freeze(['causation', 'jira', 'blame'])
 const OUTCOME = Object.freeze({
   right: { hit: true, text: 'you answered right' },
   wrong: { hit: false, text: 'you answered wrong' },

@@ -22,7 +22,7 @@ const SUBTITLES = Object.freeze({
   'moss.wasted': 'MOSS PRs on defects resolved anything but Done',
   'moss.close-reason': 'closed MOSS PRs by reason; the rest are asked in Needs your input',
   'regression.after-delivery': 'delivered features with an attributed Regression = Yes defect created after delivery',
-  'customer.by-feature': 'customer defects mapped by a validated introducing PR (causation) or a Jira link (jira)',
+  'customer.by-feature': 'customer defects mapped by a validated introducing PR (causation), a Jira link (jira) or the fix PR\'s blame (blame)',
   'attribution.checked': 'sampled R2 and customer attributions you marked right, per method',
 });
 // The defect tiles (T3 to T6) get their own section; every other result is a time tile.
@@ -83,7 +83,7 @@ const defectTiles = (body, readOnly) => {
   const checked = shown.find((r) => r.metricId === 'attribution.checked');
   return `<section class="section" aria-labelledby="h-delivery-defects">
     <div class="section-head"><h2 id="h-delivery-defects">Defects · ${esc(body.release)}</h2>
-      <p>Every defect linked to or parented by a feature or its stories. Rework = resolved Done; its PRs are the ones whose title carries the defect key; a MOSS PR is one MOSS opened. R1 = Regression Yes among those found before delivery. R2 and customer defects are attributed to a feature by a validated introducing PR (causation) or a Jira parent or link (jira); every one shows its method.</p></div>
+      <p>Every defect linked to or parented by a feature or its stories. Rework = resolved Done; its PRs are the ones whose title carries the defect key; a MOSS PR is one MOSS opened. R1 = Regression Yes among those found before delivery. R2 and customer defects are attributed to a feature by a validated introducing PR (causation), a Jira parent or link (jira), or, for a customer defect, the code its fix PR changed: the change that last touched those lines carries a key of the feature or of one of its defects (blame); every one shows its method.</p></div>
     <div class="tile-grid delivery-defect-tiles">${shown.map(tile).join('')}</div>
     ${samplePanel(checked, { release: body.release, readOnly })}
   </section>`;

@@ -6,13 +6,16 @@ export const SEARCHES_PER_WINDOW = 30
 export const WINDOW_MS = 60000
 export const MIN_GAP_MS = 2500
 export const MIN_GAP_ENV = 'HARNESS_DELIVERY_MIN_GAP_MS'
+// T8: the blame read's GraphQL calls (blame costs GitHub CPU time, which its secondary limit counts; the
+// 2026-11-26 real check hit it at 2 PRs at once with no gap) start at least this far apart.
+export const BLAME_GAP_MS = 1000
 
 // Test-only override of the gap (a child-process test must not sleep 2.5 s per search). Honoured only when
-// it is a whole number ≥ 0; anything else, or no value, keeps MIN_GAP_MS. Pure: env → ms.
-export const minGapFrom = (env = {}) => {
+// it is a whole number ≥ 0; anything else, or no value, keeps the fallback (MIN_GAP_MS). Pure: env → ms.
+export const minGapFrom = (env = {}, fallback = MIN_GAP_MS) => {
   const raw = String(env?.[MIN_GAP_ENV] ?? '').trim()
   const ms = Number(raw)
-  return /^[0-9]+$/.test(raw) && Number.isSafeInteger(ms) ? ms : MIN_GAP_MS
+  return /^[0-9]+$/.test(raw) && Number.isSafeInteger(ms) ? ms : fallback
 }
 
 const realSleep = (ms) => new Promise((done) => { setTimeout(done, ms) })

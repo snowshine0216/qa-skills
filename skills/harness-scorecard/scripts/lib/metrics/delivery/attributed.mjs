@@ -9,17 +9,23 @@ const FEATURE_LANE = 'delivery-feature'
 const CAUSATION_LANE = 'delivery-causation'
 const CUSTOMER_LANE = 'delivery-customer'
 const DEFECT_LANE = 'delivery-defect'
+const BLAME_LANE = 'delivery-blame'
 
 const isYes = (value) => /^\s*yes\s*$/i.test(value ?? '')
 export const isCustomerDefect = (f) => f?.affectedCustomers === true || (f?.labels ?? []).includes('ai-escaped')
 
 const inRelease = (rows, release) => rows.filter((r) => r.facts?.release === release)
 
-export const releaseContext = (rows, release) => attributionContext({
-  release,
-  features: inRelease(rows, release).filter((r) => r.lane === FEATURE_LANE),
-  causationRows: rows.filter((r) => r.lane === CAUSATION_LANE),
-})
+export const releaseContext = (rows, release) => {
+  const own = inRelease(rows, release)
+  return attributionContext({
+    release,
+    features: own.filter((r) => r.lane === FEATURE_LANE),
+    causationRows: rows.filter((r) => r.lane === CAUSATION_LANE),
+    blameRows: own.filter((r) => r.lane === BLAME_LANE), // T8: method 3
+    defectRows: own.filter((r) => r.lane === DEFECT_LANE),
+  })
+}
 
 // featureKey → [{ key, featureKey, method, reason }]: the release's Regression = Yes defects (family and
 // customer rows) attributed to a feature delivered before they were created.

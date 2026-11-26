@@ -38,8 +38,8 @@ const searchOne = (run, owners) => async (acc, batch) => {
   }
 }
 
-// One paced search after another; after a failure the rest are skipped.
-const searchAll = (run, pace, batches, owners) => batches.reduce(async (prev, batch) => {
+// One paced search after another; after a failure the rest are skipped. T8: the blame read reuses it.
+export const searchAll = (run, pace, batches, owners) => batches.reduce(async (prev, batch) => {
   const acc = await prev
   if (acc.failure) return acc
   await pace()
@@ -62,7 +62,7 @@ const failureWarning = (failure, notSearched) => (failure
 // The searched keys' entries go in fresh; every other key in the cache keeps its searchedAt (T5: the
 // comments read now ride along with the PRs, so a closed PR's comments are read once). M1: a key whose
 // search hit GITHUB_SEARCH_LIMIT may be missing PRs, so it is not cached and is searched again next read.
-const updatedCache = (cache, entries, found, truncated, readAt) => {
+export const updatedCache = (cache, entries, found, truncated, readAt) => {
   const searched = new Map(entries.filter((e) => found.has(e.key) && !truncated.has(e.key)).map((e) => [e.key, e.prs]))
   return withPrs(withSearched(cache, searched, readAt), entries.filter((e) => !found.has(e.key)))
 }

@@ -1,6 +1,6 @@
 // The GitHub search pacer (plan D7): never more than 30 searches in any rolling 60 s, on a fake clock.
 import { describe, expect, it } from 'vitest'
-import { createPacer, MIN_GAP_MS, minGapFrom, waitMs } from '../../../lib/readers/delivery/pacer.mjs'
+import { BLAME_GAP_MS, createPacer, MIN_GAP_MS, minGapFrom, waitMs } from '../../../lib/readers/delivery/pacer.mjs'
 import { fakeClock } from './fakeGh.mjs'
 
 const WINDOW = { limit: 30, windowMs: 60000, minGapMs: 0 }
@@ -83,5 +83,14 @@ describe('minGapFrom (pure)', () => {
   it('anything else is ignored', () => {
     const bad = ['', ' ', '-1', '1.5', 'abc', '10ms', '1e3', '0x10', 'NaN', 'Infinity', '99999999999999999999']
     bad.forEach((value) => expect(minGapFrom({ HARNESS_DELIVERY_MIN_GAP_MS: value }), value).toBe(2500))
+  })
+})
+
+describe('minGapFrom with a fallback (T8: the blame pacer)', () => {
+  it('no override → the given fallback (1 s for blame); an override wins for both pacers', () => {
+    expect(BLAME_GAP_MS).toBe(1000)
+    expect(minGapFrom({}, BLAME_GAP_MS)).toBe(1000)
+    expect(minGapFrom({ HARNESS_DELIVERY_MIN_GAP_MS: 'x' }, BLAME_GAP_MS)).toBe(1000)
+    expect(minGapFrom({ HARNESS_DELIVERY_MIN_GAP_MS: '0' }, BLAME_GAP_MS)).toBe(0)
   })
 })

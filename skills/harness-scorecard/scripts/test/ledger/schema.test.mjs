@@ -22,7 +22,7 @@ describe('validateRow', () => {
   })
 
   it('exposes the Stage 1 lanes plus the Stage 2 session-usage lane and the automation-review clearance (T20), schedule and run (T21) lanes, the run-cost lane, the formal lane and the Feature delivery lanes', () => {
-    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule', 'areview-run', 'areview-schedule-settings', 'run-cost', 'formal', 'delivery-feature', 'delivery-defect', 'delivery-pr', 'delivery-customer', 'delivery-causation', 'delivery-sample'])
+    expect(LANES).toEqual(['pipeline-tc', 'fix', 'defect', 'verify', 'plan-scenario', 'run-finding', 'author-pr', 'escape', 'session-usage', 'feature', 'clearance', 'areview-schedule', 'areview-run', 'areview-schedule-settings', 'run-cost', 'formal', 'delivery-feature', 'delivery-defect', 'delivery-pr', 'delivery-customer', 'delivery-causation', 'delivery-sample', 'delivery-blame'])
   })
 
   it('accepts a formal row (SPEC-scorecard-formal-tab §1) and checks its id prefix', () => {

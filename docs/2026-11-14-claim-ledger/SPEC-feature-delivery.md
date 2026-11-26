@@ -308,3 +308,55 @@ cannot do; those cases are amended here.
    the 100-result cap) and a resolved defect is re-searched once after its resolution date.
 9. **Causation stays inside `githubOwners`.** An introducing PR in another org is rejected
    (`foreign-repo`) before any GitHub call.
+
+
+## 15. T8: blame attribution (owner said go, 2026-11-26)
+
+Context: after T7, causation maps 0 and jira 3 of 153 customer defects, and jira 2 R2 regressions
+(live ledger, 2026-11-26). 150 customer defects are not mapped; 82 of them are resolved Done, and none of
+their keys had been searched on GitHub. A spike (2026-11-26) showed the chain works: BCFR-6424's fix
+server#14314 changes one line, which was last touched by server#12835 "BCFR-3422; Dashboard Enhancements"
+(not a 26.12 feature, so it stays unmapped, now with that as the reason).
+
+1. **Population.** The release's `delivery-customer` defects with a resolution set, except keys that are also
+   family defects (those always map by jira). Unresolved defects are not blamed ("not fixed yet").
+2. **Fix PRs.** Merged PRs in `githubOwners` whose title carries the key as a whole token (the § 5.1 search
+   and the PR cache `delivery-prs.json`, same settle rule), at most 5 per defect, oldest merge first.
+3. **Lines to blame** (per fix PR, pure, SZZ): from each file's patch, the old-side lines a hunk removes or
+   replaces. An insertion blames nothing (amended after the real check, 2026-11-26: the line above an
+   insertion was the previous last entry of a list the fix appended to, so BCSA-6109, a JWT user-group
+   defect, went to the Google Maps feature through its server-setting entry). Left out, with a count: added
+   files, files that only add (`only-adds`), files without a patch (binary or too large), tests (`test/`, `tests/`, `__tests__/`, `spec/`, `e2e/`,
+   `*.test.*`, `*.spec.*`), lock files and `.md`. At most 20 files per PR and 100 lines per file.
+4. **Blame** at the fix PR's merge base (`compare base...head`, so the patch's line numbers match): GraphQL
+   `blame(path)` per file (commit ids only), then one GraphQL lookup of the blamed commits for their merged
+   PR (same base branch preferred) or, without one, the commit headline. Read-only queries; core API and
+   GraphQL, never search, one fix PR at a time and at least 1 s between GraphQL calls (the first real check,
+   2 at once with no gap, hit GitHub's secondary rate limit: blame costs GitHub CPU time). A blame that times
+   out (502 / 504) is tried once more, then the file is left out as `blame-timeout` (a file too big to blame
+   in time; the second real check stalled on one). A merged PR's blame never changes, so it is cached per fix
+   PR in `cache/delivery-blame.json`; a failed read is not cached.
+5. **Row.** Lane `delivery-blame`, one per defect × release, source kind `delivery-github@<r>` (retired with the
+   release's PR rows). Facts: `status` (`blamed` / `no-fix-pr` / `no-lines`), the fix PRs (repo, number,
+   merged, merge base, files and lines blamed, left out) and the blamed changes (repo, PR or null, commit,
+   committed date, title, Jira keys, lines), most lines first, at most 10.
+6. **Method 3, `blame`.** A blamed change counts only when it was committed before the defect was created.
+   Its keys map to a feature through the family (as causation does) or through a family defect
+   ("a defect of <feature>": that code was written while delivering the feature). The feature with the most
+   blamed lines wins; ties go to the lower key. Blame comes after causation and jira. R2 keeps its date rule.
+   The reason names the fix PR, the lines and the change: "fix mojojs#10477 changed 3 lines; 2 last touched by
+   mojojs#10100 (BCIN-6386, in BCIN-6000's family)".
+7. **Not mapped** gains the blame outcome for a customer defect: no merged fix PR; no lines to blame; the blamed
+   changes and why none counts (no key of a 26.12 family, or committed after the defect was created); not
+   fixed yet; or not read yet.
+8. **Failure.** A failed search or fix PR is one warning (`GITHUB_BLAME_FAILED` with counts; the receipt is
+   partial). That defect keeps its stored blame row; nothing is guessed. A rate limit stops the PRs not started
+   yet (`fixPrsNotRead`); any other failure costs only that PR, which is tried again next collect. A plain 403
+   is not a rate limit. A failed commit lookup fails the PR, so a result without its keys is never cached. After
+   a failed search, a key it did not reach keeps its stored row (an unsettled cache entry is never used).
+10. **Keys of a blamed change** (amended after review, 2026-11-26): the first merged PR title with a key (the
+   fix's base branch first), else the commit headline when it has one, so a back-merge PR does not hide the
+   original change's key.
+9. **Sampling and checks.** `blame` joins `causation` and `jira` in `attribution.checked` per method and in
+   `customer.by-feature`'s byMethod. A blame attribution is a "Did <feature> cause <defect>?" card like the
+   others when its feature is drawn.

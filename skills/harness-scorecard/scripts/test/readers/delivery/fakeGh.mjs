@@ -6,6 +6,10 @@
 //   world.failWith: the failure's stderr (default an HTTP 403 rate limit line);
 //   world.comments: { 'owner/repo#n': gh comments value }; world.commentsFail: refs whose comment read fails.
 //   world.titles: { 'owner/repo#n': title } for `gh pr view <n> -R <repo> --json title,number,url` (T6).
+//   world.blame (T8): { prs: { 'owner/repo#n': { base, head, ref, mergedAt, mergeBase, files } }, ranges:
+//     { 'owner/repo@<sha>:<path>': [GraphQL blame range] }, commits: { <oid>: GraphQL commit node }, fail: [ref],
+//     failWith } answers the fix PR GET, compare, pulls/files and the two GraphQL queries of blameRead.mjs. A ref in
+//     fail ('owner/repo#n', 'compare:owner/repo#n', 'owner/repo@<sha>:<path>' or 'commits') fails with failWith.
 import { fixture } from './fakeJira.mjs'
 
 export const goldenHits = () => fixture('gh-search-prs-BCIN-6386')
@@ -36,9 +40,54 @@ const commentsAnswer = (world, args) => {
   return { stdout: JSON.stringify(world.comments[ref]) }
 }
 
+const BLAME_WORLD = Object.freeze({ prs: {}, ranges: {}, commits: {}, fail: [], failOnce: [], failWith: 'HTTP 502: Bad Gateway' })
+const fieldOf = (args, name) => args.find((a) => typeof a === 'string' && a.startsWith(`${name}=`))?.slice(name.length + 1)
+const ok = (value) => ({ stdout: JSON.stringify(value) })
+const failing = (blame, ref, seen = 0) => {
+  if (blame.fail.includes(ref) || (blame.failOnce.includes(ref) && seen === 0)) throw Object.assign(new Error('Command failed: gh api'), { stderr: blame.failWith })
+}
+const repoPath = (path) => /^repos\/([^/]+\/[^/]+)\/(.+)$/.exec(path ?? '')
+
+const restAnswer = (blame, args) => {
+  const [, repo, rest] = repoPath(args[1])
+  const pull = /^pulls\/(\d+)(\/files)?$/.exec(rest)
+  if (pull) {
+    const ref = `${repo}#${pull[1]}`
+    failing(blame, pull[2] ? `files:${ref}` : ref)
+    const pr = blame.prs[ref]
+    if (!pr) throw refused(`HTTP 404: Not Found (${ref})`)
+    return pull[2] ? ok([pr.files ?? []]) : ok({ base: pr.base, head: pr.head, ref: pr.ref, mergedAt: pr.mergedAt })
+  }
+  const compare = /^compare\/([0-9a-f]+)\.\.\.([0-9a-f]+)$/.exec(rest)
+  const pr = compare && Object.entries(blame.prs).find(([key, p]) => key.startsWith(`${repo}#`) && p.base === compare[1] && p.head === compare[2])
+  if (!pr) throw refused(`HTTP 404: Not Found (${args[1]})`)
+  failing(blame, `compare:${pr[0]}`)
+  return ok({ mergeBase: pr[1].mergeBase })
+}
+
+const graphqlAnswer = (blame, args, calls) => {
+  const repo = `${fieldOf(args, 'owner')}/${fieldOf(args, 'name')}`
+  if (fieldOf(args, 'query').includes('blame(')) {
+    const ref = `${repo}@${fieldOf(args, 'expr')}:${fieldOf(args, 'path')}`
+    const seen = calls.slice(0, -1).filter((a) => a[1] === 'graphql' && fieldOf(a, 'path') === fieldOf(args, 'path') && fieldOf(a, 'expr') === fieldOf(args, 'expr')).length
+    failing(blame, ref, seen)
+    if (!Object.hasOwn(blame.ranges, ref)) throw refused(`GraphQL: Could not resolve file for path '${fieldOf(args, 'path')}'`)
+    return ok({ data: { repository: { object: { blame: { ranges: blame.ranges[ref] } } } } })
+  }
+  failing(blame, 'commits')
+  const oids = args.filter((a) => /^o\d+=/.test(a)).map((a) => a.split('=')[1])
+  return ok({ data: { repository: Object.fromEntries(oids.map((oid, i) => [`c${i}`, blame.commits[oid] ?? null])) } })
+}
+
+export const isBlameCall = (args) => args[0] === 'api' && (args[1] === 'graphql' || Boolean(repoPath(args[1])))
+
 // Like GitHub search, a title that merely contains the key text matches (so near misses come back too).
 export const fakeGh = (world, calls = []) => async (args) => {
   calls.push(args)
+  if (isBlameCall(args)) {
+    const blame = { ...BLAME_WORLD, ...(world.blame ?? {}) }
+    return args[1] === 'graphql' ? graphqlAnswer(blame, args, calls) : restAnswer(blame, args)
+  }
   if (world.failAt !== null && isSearch(args) && calls.filter(isSearch).length >= world.failAt) {
     const error = new Error('Command failed: gh search prs')
     error.stderr = world.failWith

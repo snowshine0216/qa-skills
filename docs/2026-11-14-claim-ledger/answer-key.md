@@ -569,3 +569,50 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   - [x] I checked the rules and the 26.12 numbers above, and they are right.
   - Corrections needed (if any): none
   - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-24
+
+
+- **2026-11-26 amendment: Feature delivery T8, blame attribution (SPEC-feature-delivery.md § 15; the owner said go on
+  2026-11-26).** No number in the pinned answer-key tables above moves
+  (`answerKey.test.mjs` unchanged). Signed by the owner 2026-11-26. Method 3 can only add mappings to `customer.by-feature` and R2, and a customer
+  defect left unmapped now says what blame found.
+
+  Rules (§ 15):
+  1. **Population:** the release's customer defects that have a resolution and are not family defects (106 on 26.12).
+  2. **Fix PRs:** merged PRs whose title carries the key (the § 5.1 search and cache), at most 5 per defect.
+  3. **Lines to blame (SZZ):** the lines each fix PR removes or replaces, blamed at its merge base. An insertion
+     blames nothing; tests, lock files, docs and added files are left out.
+  4. **Map:** a blamed change counts only if it was committed before the defect was created. Its keys (PR title,
+     else commit headline) reach a feature through the family, or through a family defect. The feature with the
+     most lines wins. Blame comes after causation and jira, and R2 keeps its date rule.
+  5. **Reads:** read-only, one PR at a time, at least 1 s between GraphQL calls, cached per merged PR. A failure
+     leaves the stored row and makes the receipt partial.
+
+  Real check on a scratch copy of the live ledger (collect 2026-11-26 03:44 UTC, `delivery@26.12` ok, 62 fix PRs
+  blamed from scratch in about 10 min; a re-sync makes no blame calls):
+
+  | Number | Before T8 | After T8 |
+  |---|---|---|
+  | Blame rows | — | 106: blamed 18, no merged fix PR 78, no line to blame 10 |
+  | `customer.by-feature` | 3 mapped (jira), 149 not mapped | 4 mapped (jira 3, blame 1), 148 not mapped, of 152 |
+  | `regression.after-delivery` (R2) | 2 / 52 | 2 / 52 (no blame hit created after delivery) |
+  | Unmapped customer defects, blame outcome | — | not fixed yet 44; no merged fix PR 77; no line to blame 10; changes found but no 26.12 family key 13; only changes made after the defect was created 4 |
+
+  Hand checks:
+  - **BCDA-12236 → BCVE-10211 (blame): plausible, weak.** The customer regression is about dashboard layout and
+    fonts changing after upgrades. Its fix (exportservice#1441) adds a Chrome font-render-hinting setting. 1 of
+    its 6 replaced lines (`"puppeteer@25.15.0"` in package.json) was last touched by BCVE-10667, "Upgrade
+    puppeteer to 25.15", which is in the Q4 Puppeteer-upgrade feature. The other 5 lines lead to changes with no
+    26.12 key. The "Did BCVE-10211 cause BCDA-12236?" sample card is the place to judge it.
+  - **BCSA-6109 (found and fixed during the check):** the first rule also blamed the line above an insertion. That
+    sent this JWT / user-group defect to the Google Maps feature: its fix appended a server setting right after
+    the Mapbox entry. The rule is now SZZ (insertions blame nothing), and the defect is unmapped. Its replaced
+    lines lead to US621305, which has no Jira key.
+  - **BCFR-6424** (spike): its fix's line was last touched by BCFR-3422, which is not a 26.12 feature. It is
+    unmapped, with that as the reason.
+
+  0 console errors. Screenshots: `output/playwright/harness-scorecard/fd-blame-{tiles,units}-{desktop,mobile}.png`.
+
+  Sign-off for this amendment:
+  - [x] I checked the rules and the 26.12 numbers above, and they are right.
+  - Corrections needed (if any): none
+  - Signed: the owner (sign-off given in the session chat)  Date: 2026-11-26
