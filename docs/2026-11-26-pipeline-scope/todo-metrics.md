@@ -124,12 +124,16 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - The tie rule is now `windowIndexFor`'s: two windows opening at the same instant go to the later-listed one. No test covered a tie before.
     - `taskMetricsEnd.mjs` needed no change.
 
-- [ ] **T8 AGENTS.md rule 7 and the adoption guard** (XS) · deps: T5
+- [x] **T8 AGENTS.md rule 7 and the adoption guard** (XS) · deps: T5
   - Rule 7 adds: the scorecard never reads session logs, every task skill records effort, and `steps` holds the detail. The guard also checks that the Metrics section names `cli/effort.mjs`.
   - Acceptance:
     - the guard passes for the two adopted skills
   - Verify: `npx vitest run lib/tests/taskMetricsAdoption.test.mjs`
   - Files: `AGENTS.md`, `lib/tests/taskMetricsAdoption.test.mjs`
+  - Proof:
+    - RED: the guard failed on the AGENTS.md wording.
+    - GREEN: `lib/tests` passes, 50 files and 649 tests (2 skipped: the per-skill effort checks, while `RECORDS_EFFORT` is empty).
+    - The effort check is per skill (`RECORDS_EFFORT`) rather than for every adopted skill. automation-review's owner stops are outside this change, and defect-verify joins in T12.
 
 ### Checkpoint B
 - [ ] `npx vitest run lib skills/defect-verify skills/automation-review skills/harness-scorecard` is green.
