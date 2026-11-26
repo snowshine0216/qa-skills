@@ -84,9 +84,33 @@ describe('metrics.mjs writes one plan_round record per closed owner-review round
     expect(one.record).toMatchObject({ reference_verdict: null, human_intervention_minutes: 12, harness_version: harnessVersion(), llm_cost_source: 'transcript' })
     expect(one.record.context).toMatchObject({ cases: null, questions: null, has_model: null })
     expect(two.record).toMatchObject({ reference_verdict: 'approved', round_id: 'BCIN-1@plan-r2' })
-    expect(two.record.context).toMatchObject({ cases: 5, questions: null, has_model: 1, tla_machine_seconds: 45, pbt_machine_seconds: 90, pbt_runs: 1, owner_minutes_reported: 0 })
+    expect(two.record.context).toMatchObject({ cases: 5, questions: null, has_model: 1, tla_machine_seconds: 45, pbt_machine_seconds: 90, pbt_runs: 1, owner_minutes_reported: 0, unstamped_activity: 0 })
+    expect(one.record.context.unstamped_activity).toBe(0)
     expect(two.record.steps.find((s) => s.name === 'pbt').machine_seconds).toBe(90)
     expect(two.record.evidence).toEqual(['trace.jsonl', 'test-plan.md', 'formal/runs.jsonl', 'formal/coverage.json', 'metrics/human-effort.jsonl', 'receipts/'])
+  })
+
+  it('makes a round unavailable when a PBT run in it started outside every stamped session', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {
+    const { featureDir, base, env } = setup()
+    put(join(featureDir, 'receipts', `session-claude-${S1}.json`), { schema: 1, skill: 'qa-test-plan', runtime: 'claude', sessionId: S1, startedAt: T('09:00:00'), endedAt: T('09:30:00') })
+    const before = run([featureDir, '--dry-run'], env)
+    expect(before.status).toBe(0)
+    expect(JSON.parse(before.stdout).records.map((x) => [x.llm_cost_source, x.context.unstamped_activity])).toEqual([['transcript', 0], ['transcript', 0]])
+    put(join(base, 'output', 'qa-formal', 'pbt', 'late', 'summary.json'), { schema: 'formal-pbt-run/v1', featureKey: 'BCIN-1', startedAt: T('09:33:00'), wallMs: 60_000 })
+    const r = run([featureDir], env)
+    expect(r.status).toBe(0)
+    expect(JSON.parse(r.stdout).written).toHaveLength(2)
+    const records = byRound(featureDir)
+    const one = records['plan_round:BCIN-1-formal:r1']
+    const two = records['plan_round:BCIN-1-formal:r2']
+    expect([one.errors, two.errors]).toEqual([[], []])
+    expect(two.record).toMatchObject({ llm_cost_usd: null, llm_cost_source: 'unavailable' })
+    expect(two.record.attempts.every((a) => a.llm_cost_usd === null && a.cost_source === 'unavailable')).toBe(true)
+    expect(two.record.steps.every((s) => s.llm_cost_usd === null)).toBe(true)
+    expect(two.record.context).toMatchObject({ unstamped_activity: 1, pbt_machine_seconds: 150, pbt_runs: 2 })
+    expect(one.record).toMatchObject({ llm_cost_source: 'transcript' })
+    expect(one.record.llm_cost_usd).toBeGreaterThan(0)
+    expect(one.record.context.unstamped_activity).toBe(0)
   })
 
   it('--dry-run prints the records and writes nothing', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {

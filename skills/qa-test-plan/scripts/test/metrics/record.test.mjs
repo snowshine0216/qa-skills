@@ -60,13 +60,13 @@ const MACHINE_INPUT = {
   featureKey: KEY,
 }
 
-const recordsOf = ({ trace = traceOf(), sessions = [session1, session2], effort = {} } = {}) => {
+const recordsOf = ({ trace = traceOf(), sessions = [session1, session2], effort = {}, activity } = {}) => {
   const rounds = planRounds(trace)
   const machine = machineByRound({ rounds, ...MACHINE_INPUT })
   return rounds.map((round) => buildPlanRoundRecord({
     folder: FOLDER, round, sessions, machine: machine[round.n], facts: { cases: 12, questions: 3, hasModel: true },
     effortMinutes: effort[round.n] ?? null, harnessVersion: '0.2.0', recordedAt: '2026-11-24T10:20:00.000Z',
-    evidence: ['trace.jsonl'],
+    evidence: ['trace.jsonl'], ...(activity ? { activity } : {}),
   }))
 }
 
@@ -176,6 +176,40 @@ describe('buildPlanRoundRecord: unavailable usage', () => {
     expect(validateTaskMetrics(round1)).toEqual([])
     expect(round1.llm_cost_source).toBe('unavailable')
     expect(round1.context.session_count).toBe(0)
+  })
+})
+
+describe('buildPlanRoundRecord: agent activity outside every stamped session', () => {
+  // Round 2 is (at(4), at(8)]; its only overlapping stamp is a 1 s tail of session 1, and a PBT run starts at(6, 50).
+  const tail = { ...session1, endedAt: at(4, 1) }
+  const [round1, round2] = recordsOf({ sessions: [tail], activity: [at(1), at(6, 50)] })
+
+  it('makes the round unavailable, with null attempt and step costs, still valid', () => {
+    expect(validateTaskMetrics(round2)).toEqual([])
+    expect(round2.llm_cost_usd).toBeNull()
+    expect(round2.llm_cost_source).toBe('unavailable')
+    expect(round2.attempts.map((a) => [a.llm_cost_usd, a.cost_source])).toEqual([[null, 'unavailable']])
+    expect(round2.steps.every((s) => s.llm_cost_usd === null)).toBe(true)
+    expect(round2.context.unstamped_activity).toBe(1)
+    expect(stepNamed(round2, 'pbt').machine_seconds).toBe(90)
+  })
+
+  it('leaves a round whose activity is inside a stamp priced from the transcript', () => {
+    expect(round1.llm_cost_source).toBe('transcript')
+    expect(round1.llm_cost_usd).toBeGreaterThan(0)
+    expect(round1.context.unstamped_activity).toBe(0)
+  })
+
+  it('changes nothing but the count when every activity timestamp is inside a stamp', () => {
+    const inside = recordsOf({ activity: [at(1), at(6, 5), at(6, 45), at(6, 50), at(10)] })
+    const plain = recordsOf()
+    expect(inside).toEqual(plain)
+    expect(inside.map((r) => r.llm_cost_source)).toEqual(['transcript', 'transcript', 'transcript'])
+    expect(inside.map((r) => r.context.unstamped_activity)).toEqual([0, 0, 0])
+  })
+
+  it('counts 0 unstamped activity when no activity is given', () => {
+    expect(recordsOf().map((r) => r.context.unstamped_activity)).toEqual([0, 0, 0])
   })
 })
 

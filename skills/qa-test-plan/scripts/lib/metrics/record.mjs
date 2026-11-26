@@ -7,7 +7,9 @@
 // session whose usage could not be read, an unpriced model, or a round with no stamped session makes
 // the record unavailable (cost null, never a guess). Steps come from lib/task-metrics stepsOf over the
 // round's stage windows, priced by the same costRow as the attempts, plus the round's TLA+ and PBT
-// machine seconds (formalTime.mjs).
+// machine seconds (formalTime.mjs). activity lists ISO timestamps of agent work (stage opens, TLC/coverage/PBT
+// starts); one inside the round but outside every stamped session window [startedAt, endedAt ?? round.end] means
+// the round's work ran in unstamped sessions, so its LLM cost is unavailable (context.unstamped_activity counts them).
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { partitionByWindows, stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
@@ -121,20 +123,29 @@ const safeReason = (reason) => (typeof reason === 'string' && reason !== '' && s
 const numberOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const flag = (v) => (typeof v === 'boolean' ? Number(v) : null)
 
-const contextOf = ({ folder, round, facts, machine, sessionCount, minutesReported }) => ({
+const contextOf = ({ folder, round, facts, machine, sessionCount, minutesReported, unstamped }) => ({
   jira_key: featureKeyOf(folder), folder, stage: round.stage,
   gate_wall_seconds: seconds(round.gate.openedAt, round.gate.closedAt), decision_reason: safeReason(round.reason),
   cases: numberOrNull(facts?.cases), questions: numberOrNull(facts?.questions), has_model: flag(facts?.hasModel),
   tla_machine_seconds: machine.model_run_seconds + machine.coverage_seconds, pbt_machine_seconds: machine.pbt_seconds,
   pbt_runs: machine.pbt_runs, session_count: sessionCount, owner_minutes_reported: Number(minutesReported),
+  unstamped_activity: unstamped,
 })
+
+const insideStamp = (round, ts) => (s) => (s.startedAt == null || ms(s.startedAt) <= ms(ts)) && ms(ts) <= ms(s.endedAt ?? round.end)
+
+// Activity timestamps inside the round that no stamped session window holds.
+const unstampedCount = (round, sessions, activity) => (Array.isArray(activity) ? activity : [])
+  .filter((ts) => typeof ts === 'string' && roundIndexAt([round], ts) === round.n)
+  .filter((ts) => !sessions.some(insideStamp(round, ts))).length
 
 const attemptsFor = (round, slices, available) => (slices.length === 0 ? [unstampedAttempt(round)] : slices.map(attemptOf(available)))
 
 /** One plan round → a qa-task-metrics/v1 `plan_round` record. machine: machineByRound(...)[round.n]. */
-export const buildPlanRoundRecord = ({ folder, round, sessions = [], machine, facts = {}, effortMinutes = null, harnessVersion, recordedAt, evidence = [], rates }) => {
+export const buildPlanRoundRecord = ({ folder, round, sessions = [], machine, facts = {}, effortMinutes = null, harnessVersion, recordedAt, evidence = [], rates, activity = [] }) => {
   const slices = sessions.filter(overlaps(round)).map(sliceOf(round, rates))
-  const available = slices.length > 0 && slices.every((s) => typeof s.cost?.usd === 'number')
+  const unstamped = unstampedCount(round, sessions, activity)
+  const available = unstamped === 0 && slices.length > 0 && slices.every((s) => typeof s.cost?.usd === 'number')
   const attempts = attemptsFor(round, slices, available)
   const steps = stepsFor({ round, slices, machine: machine ?? ZERO_MACHINE, available, rates })
   const minutes = round.minutes ?? effortMinutes
@@ -148,7 +159,7 @@ export const buildPlanRoundRecord = ({ folder, round, sessions = [], machine, fa
     llm_cost_usd: available ? sum(attempts.map((a) => a.llm_cost_usd)) : null, llm_cost_source: costSourceOf(attempts),
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
     ...(steps.length > 0 ? { steps } : {}),
-    context: contextOf({ folder, round, facts, machine: machine ?? ZERO_MACHINE, sessionCount: slices.length, minutesReported: minutes != null }),
+    context: contextOf({ folder, round, facts, machine: machine ?? ZERO_MACHINE, sessionCount: slices.length, minutesReported: minutes != null, unstamped }),
     recorded_at: recordedAt,
   }
 }

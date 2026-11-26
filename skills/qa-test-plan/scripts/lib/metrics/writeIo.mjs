@@ -6,11 +6,14 @@
 //   sessions: the folder's own stamps (receipts/session-*.json, skill qa-test-plan) in time order; a
 //   Claude session's transcript usage is clipped to its stamp window (lib/task-metrics clipUsage.mjs).
 //   Other runtimes, or no transcript, give usage null, which makes the record cost unavailable.
+//   activity: every non-gate stage window's openedAt plus the machine inputs' timestamps; one inside a round
+//   but outside every stamp makes that round's cost unavailable (record.mjs).
 //   facts: today's plan counts on the last closed round only; earlier rounds keep their own record's
 //   counts (roundFacts.mjs).
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
+import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { effortOf } from '../../../../../lib/task-metrics/effort.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
@@ -53,18 +56,23 @@ const effortMinutesOf = (entries, n) => {
   return own.length ? effortOf(own).minutes : null
 }
 
+// Trace evidence of agent work: the openedAt of every stage window but the owner-review gate.
+const traceActivityOf = (records) => stepsFromTrace(records).filter((w) => w.name !== 'owner-review').map((w) => w.openedAt)
+
 const effortWarnings = (errors) => (errors.length ? [`effort log lines skipped: ${errors.join('; ')}`] : [])
 
 /** → { records, warnings }: one built record per selected closed round (round: n selects one). */
 export const gatherPlanRounds = ({ featureDir, mainRoot, round, now, projectsDir, skillMdPath }) => {
-  const rounds = planRounds(readTraceFile(featureDir).records)
+  const traceRecords = readTraceFile(featureDir).records
+  const rounds = planRounds(traceRecords)
   if (rounds.length === 0) return { records: [], warnings: ['no closed owner-review round; nothing written'] }
   const selected = round === undefined ? rounds : rounds.filter((r) => r.n === round)
   if (selected.length === 0) return { records: [], warnings: [`round ${round} is not a closed owner-review round; nothing written`] }
   const folder = basename(featureDir)
   const featureKey = featureKeyOf(folder)
   const nowIso = now.toISOString()
-  const machine = machineByRound({ rounds, ...readMachineInputs({ featureDir, mainRoot, featureKey }), featureKey })
+  const { activity: machineActivity, ...machineInputs } = readMachineInputs({ featureDir, mainRoot, featureKey })
+  const machine = machineByRound({ rounds, ...machineInputs, featureKey })
   const { entries, errors } = readEffort(featureDir)
   const existing = existingRoundRecords(readTaskMetrics(featureDir), folder)
   const current = planFactsOf(featureDir)
@@ -72,6 +80,7 @@ export const gatherPlanRounds = ({ featureDir, mainRoot, round, now, projectsDir
     folder, sessions: sessionsOf({ featureDir, nowIso, projectsDir }), recordedAt: nowIso,
     harnessVersion: harnessVersionOf(readTextOr(skillMdPath, '')),
     evidence: EVIDENCE.filter((rel) => existsSync(join(featureDir, rel))),
+    activity: [...traceActivityOf(traceRecords), ...machineActivity],
   }
   const records = selected.map((r) => buildPlanRoundRecord({
     ...shared, round: r, machine: machine[r.n], effortMinutes: effortMinutesOf(entries, r.n),

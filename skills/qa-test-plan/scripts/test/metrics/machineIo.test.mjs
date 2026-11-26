@@ -59,8 +59,20 @@ describe('readMachineInputs', () => {
     expect(readMachineInputs({ featureDir, mainRoot: root, featureKey: null }).pbtRuns).toEqual([])
   })
 
+  it('lists the activity timestamps: each TLC run start, the coverage `at`, and each own PBT run start', () => {
+    put(join(root, 'output/qa-test-plan/models/M/1/run.json'), RUN)
+    put(join(featureDir, 'formal', 'runs.jsonl'), `${pointer('output/qa-test-plan/models/M/1/run.json')}\n`)
+    put(join(featureDir, 'formal', 'coverage.json'), { schema: 'formal-coverage/v1', at: '2026-11-26T09:24:00.000Z', wallMs: 3000 })
+    const own = { schema: 'formal-pbt-run/v1', featureKey: 'BCIN-1', startedAt: '2026-11-26T09:22:00.000Z', wallMs: 90_000 }
+    put(join(root, 'output/qa-formal/pbt/a/summary.json'), own)
+    put(join(root, 'output/qa-formal/pbt/b/summary.json'), { ...own, featureKey: 'BCIN-2', startedAt: '2026-11-26T09:23:00.000Z' })
+    put(join(root, 'output/qa-formal/pbt/c/summary.json'), { ...own, startedAt: 42 })
+    expect(readMachineInputs({ featureDir, mainRoot: root, featureKey: 'BCIN-1' }).activity)
+      .toEqual(['2026-11-26T09:16:00.000Z', '2026-11-26T09:24:00.000Z', '2026-11-26T09:22:00.000Z'])
+  })
+
   it('gives empty inputs for a folder with nothing formal', () => {
     rmSync(join(featureDir, 'formal'), { recursive: true })
-    expect(readMachineInputs({ featureDir, mainRoot: root, featureKey: 'BCIN-1' })).toEqual({ tlcRuns: [], coverage: null, pbtRuns: [] })
+    expect(readMachineInputs({ featureDir, mainRoot: root, featureKey: 'BCIN-1' })).toEqual({ tlcRuns: [], coverage: null, pbtRuns: [], activity: [] })
   })
 })

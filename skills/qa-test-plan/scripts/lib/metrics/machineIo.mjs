@@ -8,6 +8,8 @@
 // Every file is read with lstat first (never through a symlink) and under a size cap; the pointer list
 // and the PBT scan are capped too. Unreadable input is skipped, never thrown: machineByRound treats a
 // missing run as no machine time.
+//   activity: the ISO timestamps of agent work these files prove (each TLC run's startedAt, the coverage
+//            `at`, each attributed PBT run's startedAt), for the record builder's unstamped-activity rule.
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { isAbsolute, join, relative, resolve, sep } from 'node:path'
 
@@ -77,12 +79,17 @@ const realOrNull = (path) => {
   }
 }
 
-/** { featureDir, mainRoot, featureKey } → { tlcRuns, coverage, pbtRuns } for machineByRound. Never throws. */
+const activityOf = ({ tlcRuns, coverage, pbtRuns }) => [
+  ...tlcRuns.map((run) => run?.startedAt), coverage?.at, ...pbtRuns.map((run) => run?.startedAt),
+].filter((ts) => typeof ts === 'string')
+
+/** { featureDir, mainRoot, featureKey } → { tlcRuns, coverage, pbtRuns } for machineByRound, plus activity. Never throws. */
 export const readMachineInputs = ({ featureDir, mainRoot, featureKey }) => {
   const realRoot = realOrNull(mainRoot)
-  return {
+  const inputs = {
     tlcRuns: tlcRunsOf(featureDir, realRoot),
     coverage: readJson(join(featureDir, 'formal', 'coverage.json')),
     pbtRuns: pbtRunsOf(realRoot, featureKey),
   }
+  return { ...inputs, activity: activityOf(inputs) }
 }
