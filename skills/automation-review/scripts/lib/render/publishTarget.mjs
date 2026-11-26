@@ -20,3 +20,10 @@ export const skipReason = ({ profile, run }) => {
   if (profile.publish?.copy !== true) return 'publish.copy is false'
   return null
 }
+
+/**
+ * Why an in-place re-render does not publish (#1265/#1266), or null: the copy of a date is shared by a run and its
+ * same-day reruns, so only the newest run of the date (runstate/runId.mjs newestRunOf) owns it.
+ */
+export const laterOwnerReason = (run, newest) =>
+  (newest && newest !== run.runId ? `a later run of ${run.reviewDate} owns the publish copy (${newest})` : null)

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, existsSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -87,6 +87,19 @@ describe('run.sh smoke', () => {
     rmSync(root, { recursive: true, force: true })
   }, TWO_SPAWNS_BUDGET_MS)
 
+  it('pending without --run exits 1 USAGE; pending on a folder that is no run exits 1 NOT_A_RUN, writing nothing (#1268)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'ar-smoke-pending-'))
+    const usage = sh(['pending'], { QA_SKILLS_MAIN_ROOT: root })
+    expect(usage.status).toBe(1)
+    expect(jsonLine(usage.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'pending', error: 'USAGE' })
+    const notRun = sh(['pending', '--run', root], { QA_SKILLS_MAIN_ROOT: root })
+    expect(notRun.status).toBe(1)
+    expect(notRun.stdout.trim().split('\n')).toHaveLength(1)
+    expect(jsonLine(notRun.stdout)).toMatchObject({ apiVersion: 'automation-review/v1', exitCode: 1, command: 'pending', error: 'NOT_A_RUN' })
+    expect(readdirSync(root)).toEqual([])
+    rmSync(root, { recursive: true, force: true })
+  }, TWO_SPAWNS_BUDGET_MS)
+
   it('run --dry-run with a bad date exits 1 before any I/O', () => {
     const out = sh(['run', '--profile', 'reporteditor', '--dry-run', '--date', '2026-02-30'])
     expect(out.status).toBe(1)
@@ -159,13 +172,21 @@ describe('run.mjs main guard', () => {
     const usage = jsonLine(node(['--help']).stdout).usage
     const help = sh(['--help']).stdout
     for (const text of [usage, help]) {
-      expect(text).toMatch(/run\.sh hand --run <run folder>/)
+      expect(text).toMatch(/run\.sh hand --run <run folder> \[--include-cleared\]/)
       expect(text).toMatch(/run\.sh hand-resume --run <run folder> \[--finalize\]/)
     }
+    expect(help).toMatch(/cleared by CI pass \(<passRun>, <attribution>\)/)
     expect(help).toMatch(/one request at a time/)
     expect(help).toMatch(/an action outside the script's Actions list voids the verdict/)
     expect(help).toMatch(/approve --for hand-action[^\n]*unlocks nothing for scripted actions/)
     expect(help).not.toMatch(/or a hand-action approval voids/)
+  }, TWO_SPAWNS_BUDGET_MS)
+
+  it('--help lists pending (node usage and run.sh help; #1268)', () => {
+    const usage = jsonLine(node(['--help']).stdout).usage
+    const help = sh(['--help']).stdout
+    for (const text of [usage, help]) expect(text).toMatch(/run\.sh pending --run <run folder>/)
+    expect(help).toMatch(/missing \| written-since-dispatch \| stale/)
   }, TWO_SPAWNS_BUDGET_MS)
 
   it('resume on a folder that is not a run exits 1 with one JSON line', () => {

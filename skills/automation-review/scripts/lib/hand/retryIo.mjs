@@ -2,30 +2,35 @@
 // (Clarified 2026-11-22): batch 1's retry manifest is hand/manifest-retry.json, batch n's
 // hand/manifest-batch-<n>-retry.json (batch.mjs), built from that batch's manifest.
 //   startRetry   writes the batch's retry manifest (retry.mjs), moves each retried check's first
-//                dispatch files (hand/<slug>.json, and attempt-*, REPRO.md, output.json in
-//                hand/<slug>/) into hand/<slug>/dispatch-1/, and records run.json hand.retry
+//                dispatch files (hand/<slug>.json, and every top-level regular file of hand/<slug>/
+//                but the CLI's setup.json and hand-setup's setup.log.json, #1267: a file left there
+//                would date the retry's startedAt(1), attemptTimes.mjs) into hand/<slug>/dispatch-1/;
+//                folders, symlinks and dot temp files stay. It records run.json hand.retry
 //                ({ manifest, manifestSha256, caseIds, first: [{ caseId, slug, verdict, status }] }).
 //                The state stays awaiting-hand and hand/secrets is kept: the body carries
 //                spawnManifest + resume like `hand`.
 //   verifyRetry  the batch's retry manifest as hand-resume trusts it: its sha256 must be the recorded one.
 //   markRetried  the second results marked retryOf their first dispatch.
-import { mkdir, readFile, rename } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rename } from 'node:fs/promises'
 import { join } from 'node:path'
-import { listNames, saveRun, writeTextAtomic } from '../runstate/runFolder.mjs'
+import { saveRun, writeTextAtomic } from '../runstate/runFolder.mjs'
 import { withFields } from '../runstate/state.mjs'
 import { batchInfo, batchManifestFile, retryManifestFile } from './batch.mjs'
 import { handResumeLine } from './manifest.mjs'
 import { retryManifest, withRetry } from './retry.mjs'
 import { manifestSha } from './verify.mjs'
 
-const FIRST_FILES = /^(attempt-\d+\.(png|json)|REPRO\.md|output\.json)$/
+// Files of hand/<slug>/ that belong to the check, not to one dispatch (secrets live in hand/secrets/, never here).
+const KEPT = Object.freeze(['setup.json', 'setup.log.json'])
+const isFirstDispatchFile = (entry) => entry.isFile() && !KEPT.includes(entry.name) && !entry.name.startsWith('.')
+const entriesOf = (dir) => readdir(dir, { withFileTypes: true }).catch((error) => (error.code === 'ENOENT' ? [] : Promise.reject(error)))
 const moveIfThere = (from, to) => rename(from, to).catch((error) => (error.code === 'ENOENT' ? null : Promise.reject(error)))
 
 const moveFirstDispatch = async (runDir, slug) => {
   const dir = join(runDir, 'hand', slug)
   const aside = join(dir, 'dispatch-1')
   await mkdir(aside, { recursive: true })
-  const names = (await listNames(dir)).filter((n) => FIRST_FILES.test(n))
+  const names = (await entriesOf(dir)).filter(isFirstDispatchFile).map((e) => e.name)
   await Promise.all(names.map((n) => moveIfThere(join(dir, n), join(aside, n))))
   await moveIfThere(join(runDir, 'hand', `${slug}.json`), join(aside, 'output.json'))
 }

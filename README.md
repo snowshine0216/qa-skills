@@ -119,6 +119,7 @@ node lib/qa-plans/cli.mjs validate-run <run-directory>
 
 ```bash
 bash skills/defect-verify/scripts/run.sh list
+bash skills/defect-verify/scripts/run.sh pilot sample --seed 7                    # read-only pilot: 5 random RTT defects (filter 30581)
 bash skills/defect-verify/scripts/run.sh start BCIN-1                             # RUN_DIR under <main checkout>/output/defect-verify/
 bash skills/defect-verify/scripts/run.sh step "$RUN_DIR" read-ticket open        # …close --status ok; one pair per step
 bash skills/defect-verify/scripts/run.sh apply BCIN-1 --verdict pass --run-dir "$RUN_DIR"             # prints the plan, writes nothing

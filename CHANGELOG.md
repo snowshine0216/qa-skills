@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Added
+- defect-verify knows which repro envs it supports. `run.sh envs` lists them: k3s labs tec-l-1183620, tec-l-1219758 and tec-l-1430177, and EKS MCI dev envs osk33, o2fz9, pq2sm and u6btx. It shows each one's `QA_ENV_<SLOT>` status, and the unsupported envs with the reason. `run.sh envs <KEY>` reads a ticket's description and comments and says which `--env` to pass to build-inclusion. The pilot adds the blocker category `env-not-configured`. See `skills/defect-verify/references/environments.md`.
+- defect-verify pilot mode: `run.sh pilot sample [--count N] [--seed S]` draws a seeded random sample (default 5) from the RTT Ready For Validation queue (filter 30581) into `output/defect-verify/_pilot/<ts>-<runtime>/sample.json`. The agent assesses each defect read-only (ticket, linked PRs, build-inclusion, accounts), and `run.sh pilot check <PILOT_DIR>` validates `assessments.json` (testable, blocker category, reason, evidence) and writes `summary.json`. Pilot mode runs no browser cases and makes no Jira writes.
+
 ### Changed
 - `ready-defects` is renamed `defect-verify` (`/defect-verify`, `skills/defect-verify/`). Every run writes to one folder in the main checkout, `output/defect-verify/<KEY>/<yyyymmddThhmmZ>-<runtime>/`, never a worktree, `~/Work/qa-runs` or a scratchpad. `run.sh start` / `step` / `end` open, trace and close it, and `end` writes `cost_report.md` with each step's wall time, gate wait, tokens and USD. The strategy-test receipt topic becomes `defect-verify-receipt.md`. A standalone issue confirmation writes to `output/strategy-test/<KEY>/<run>/`. `JIRA_RTT_CLOSE_TRANSITION` becomes `DEFECT_VERIFY_CLOSE_TRANSITION`, and by default a pass uses the transition whose target status is Done. The harness scorecard reads `output/defect-verify/` (stamps that still say `rtt-verify` count) and keeps "RTT verify" as the function label. Jira Bot and QA-Test Bot no longer write `rtt-verify` evidence files.
 

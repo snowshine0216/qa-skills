@@ -3,6 +3,7 @@
 // so their diagnose and jira packets wait for the owner.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
@@ -160,6 +161,24 @@ describe('approve re-renders the report (SPEC-actions F3: every writer re-render
     expect(summary.cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
     expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off' })
   })
+
+  it('refreshes the publish copy from the new page (#1266)', async () => {
+    const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
+    const copy = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
+    const out = await approve(FIXABLE, 'fix')
+    expect(out).toMatchObject({ exitCode: 0, publish: { path: copy, sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
+    expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
+  })
+
+  it('a publish copy that cannot be written: exit 2 PUBLISH_FAILED, the approval and the new page kept (#1266)', async () => {
+    const blocker = join(root, 'not-a-folder')
+    writeFileSync(blocker, 'x')
+    const base = deps()
+    const out = await approveCommand(['--run', dir, '--case', FIXABLE, '--for', 'fix', '--note', 'owner: fix it'], { ...base, env: { ...base.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', publish: { action: 'failed' } })
+    expect(readFileSync(approvalsPath(root), 'utf8')).toContain(FIXABLE)
+    expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
+  })
 })
 
 describe('approve keeps the run-local action files (SPEC-actions F3)', () => {
@@ -247,7 +266,7 @@ describe('approve --for hand-action: an open call of an earlier run (Checkpoint 
 
 describe('approve under the lock (Checkpoint D 8)', () => {
   // approveLocked re-renders the report (SPEC-actions F3), so it needs the real profile.
-  const ctxOf = async (run) => ({ runDir: dir, run, dataRoot: root, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps() })
+  const ctxOf = async (run) => ({ runDir: dir, run, dataRoot: root, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-18T05:00:00Z'), deps: deps(), env: deps().env, home: deps().home })
   const args = { run: dir, case: A, for: 'diagnose', note: 'owner: go', cluster: false }
 
   it('repeats the state check on the run.json read inside the lock', async () => {

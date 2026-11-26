@@ -4,6 +4,8 @@ import { runApply } from './apply.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
+import { PILOT_USAGE, runPilot } from '../pilot/cli.mjs'
+import { ENVS_USAGE, runEnvs } from '../envs/cli.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
@@ -23,6 +25,8 @@ export const USAGE = [
   '                                                   and the session log; print the markdown (or the JSON)',
   '  migrate [--apply]                                One-off: move today\'s verify output and output/rtt-verify into',
   '                                                   <main>/output/defect-verify/ (dry-run unless --apply; exit 2 on conflict)',
+  PILOT_USAGE,
+  ENVS_USAGE,
   'Exit: 0 ok, 1 usage/config, 2 migrate conflict or copy error, 3 Jira failure, 4 plan printed, not applied.',
   'Recording problems (stamp, trace, cost report) print a warning on stderr and never change the exit code.',
 ].join('\n')
@@ -46,8 +50,8 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb }
-const JIRA_VERBS = new Set(['list', 'apply'])
+const VERBS = { list: runList, apply: runApply, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const JIRA_VERBS = new Set(['list', 'apply', 'envs'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).
 const thrown = (verb, e) => {

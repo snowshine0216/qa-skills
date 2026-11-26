@@ -144,8 +144,9 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'one browser session at a time',
     // SPEC-hand-check F1: evidence on disk and the closed verdict list.
     'attempt-<n>.json',
-    '"startedAt"',
     '"steps"',
+    // #1267 (owner decision A): the agent has no clock; hand-resume writes the attempt times.
+    'hand-resume fills in the attempt times',
     'REPRO.md',
     'INCONCLUSIVE (host unreachable)',
     'INCONCLUSIVE (login rejected)',
@@ -172,6 +173,10 @@ describe('automation-review-hand (SPEC-hand-check "The agent")', () => {
     'documents the output field %s', (field) => {
       expect(body()).toContain(`"${field}"`)
     })
+
+  it('asks for no times: the agent has no clock (#1267, the CLI fills them from the evidence files)', () => {
+    expect(body()).not.toMatch(/startedAt|endedAt/)
+  })
 
   it('has no owner-stop rule for a scripted action any more (owner decision C)', () => {
     expect(body()).not.toMatch(/NEEDS PERMISSION|stop with BLOCKED \(owner stop\)|unless that step is marked approved/)

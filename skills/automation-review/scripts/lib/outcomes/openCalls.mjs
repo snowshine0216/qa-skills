@@ -12,6 +12,8 @@
 // Suspended (suspendedBy, owner 2026-11-19): a test-changed-only clearance on an IMAGE or ENV call
 // settles nothing; the call is neither open nor settled until a hand verdict or owner answer settles it.
 // callStatus: 'open' | 'suspended' | 'settled'. Derived only; nothing is stored for it.
+// A product-changed-only, both, neither or unknown clearance leaves a call open here; `hand` leaves
+// such a cleared call out of its selection itself (clearanceOf; hand/select.mjs splitCleared, #1263).
 // Call shape: { origin, id, runId, caseKey, job, tcId, reviewDate, class, build, spec, paths,
 //   commit, libraryVersion } (unknown = null); a Grok call also carries ledgerSettled, an areview
 //   IMAGE call its Spectre shots [{ url, facts }] (openCallsIo, T22b).
@@ -56,6 +58,9 @@ const rowIdOf = (call) => (call.origin === 'grok' ? call.id : areviewRowId(call)
 
 const testOnlyClearance = (call, outcomes) =>
   outcomes.some((o) => o.event === 'clearance' && o.value?.call === call.id && o.value?.attribution === 'test-changed-only')
+
+/** The value of the clearance Outcome on the call (one per call, ever), or null. Hand selection reads it (#1263). */
+export const clearanceOf = (call, outcomes) => outcomes.find((o) => o.event === 'clearance' && o.value?.call === call.id)?.value ?? null
 
 const clearanceSettled = (call, outcomes) => clearanceSettles('test-changed-only', call.class) !== null && testOnlyClearance(call, outcomes)
 

@@ -22,7 +22,8 @@ const input = async (over = {}) => {
   const run = JSON.parse(readText(join(dir, 'run.json')))
   const args = { run: dir, case: FIXABLE, for: 'fix', note: 'owner: fix it', cluster: false }
   const records = approvalRecords({ cases: [{ caseId: FIXABLE }], kase: { caseId: FIXABLE }, args, approvedAt: '2026-11-19T06:00:00Z' })
-  const ctx = { runDir: dir, run, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-19T06:00:00Z'), deps: pipelineDeps(root), ...over }
+  const deps = pipelineDeps(root)
+  const ctx = { runDir: dir, run, profile: (await loadProfile('reporteditor')).profile, clock: () => new Date('2026-11-19T06:00:00Z'), deps, env: deps.env, home: deps.home, ...over }
   return { ctx, run, args, scope: 'run', dataRoot: root, records }
 }
 

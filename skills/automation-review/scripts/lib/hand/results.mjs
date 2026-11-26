@@ -7,6 +7,7 @@
 //   when, jira, agentVerdict, errors, violations, notes, unresolved? (the field names a check was
 //   dispatched without, owner decision B), retryOf? + firstVerdict? (the one re-dispatch, F1) }.
 import { parseCaseKey, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
+import { TIMES_FROM, attemptsWithTimes } from './attemptTimes.mjs'
 import { auditActions } from './audit.mjs'
 
 export const MAX_REASON = 120
@@ -41,13 +42,18 @@ export const handResult = ({ request, output, validation, today }) => {
 /** The result of a selection entry BLOCKED at once (unresolved account). */
 export const blockedResult = (entry, today) => ({ ...base(entry, today), status: 'unresolved', verdict: entry.verdict })
 
-/** hand/<slug>.json after resume: the final verdict (what history and R-HAND read) and the agent's fields. */
-export const finalRecord = (result, output) => ({
+/**
+ * hand/<slug>.json after resume: the final verdict (what history and R-HAND read) and the agent's fields.
+ * The attempt times are the CLI's (#1267, attemptTimes.mjs; timesFrom 'evidence-mtime'), never the agent's.
+ * @param {Record<number, { startedAt, endedAt }>} [times] the attempt times derived at hand-resume
+ */
+export const finalRecord = (result, output, times = {}) => ({
   apiVersion: 'automation-review/v1', kind: 'HandResult',
   caseId: result.caseId, verdict: result.verdict, class: result.class, when: result.when, jira: result.jira,
   status: result.status, agentVerdict: result.agentVerdict, errors: result.errors, violations: result.violations,
   siblings: result.siblings.map((s) => s.caseId),
-  attempts: Array.isArray(output?.attempts) ? output.attempts : [],
+  attempts: Array.isArray(output?.attempts) ? attemptsWithTimes(output.attempts, times) : [],
+  ...(Object.keys(times).length > 0 ? { timesFrom: TIMES_FROM } : {}),
   actionsPerformed: Array.isArray(output?.actionsPerformed) ? output.actionsPerformed : [],
   notes: typeof output?.notes === 'string' ? output.notes : '',
   ...(result.retryOf ? { retryOf: result.retryOf, firstVerdict: result.firstVerdict } : {}),

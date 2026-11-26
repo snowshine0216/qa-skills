@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { areviewRowId, callStatus, grokCallOf, openCallsFrom, settledBy, suspendedBy, suspendedCallsFrom } from '../../lib/outcomes/openCalls.mjs'
+import { areviewRowId, callStatus, clearanceOf,grokCallOf, openCallsFrom, settledBy, suspendedBy, suspendedCallsFrom } from '../../lib/outcomes/openCalls.mjs'
 
 const KEY = 'wdio-jenkins:Menubar:TC85654'
 const SPEC = 'tests/wdio/specs/regression/reportEditor/ReportEditor_menubar.spec.js'
@@ -146,5 +146,20 @@ describe('suspended calls (owner, 2026-11-19; pure)', () => {
   it('a settled call is never listed as suspended', () => {
     const outcomes = [clearance(img.id, 'test-changed-only'), handVerdict('FAIL PRODUCT', '2026-11-15', img.id)]
     expect(suspendedCallsFrom({ areview: [img], grok: [], outcomes, corrections: [], asOf })).toEqual([])
+  })
+})
+
+describe('clearanceOf (pure, #1263)', () => {
+  const call = areview('reporteditor:2026-11-15', '2026-11-15')
+
+  it('the value of the clearance Outcome on the call, or null', () => {
+    expect(clearanceOf(call, [handVerdict('PASS', '2026-11-16', call.id), clearance(call.id, 'both')])).toEqual({ call: call.id, attribution: 'both' })
+    expect(clearanceOf(call, [clearance('other', 'both')])).toBeNull()
+    expect(clearanceOf(call, [])).toBeNull()
+  })
+
+  it('a product-changed-only or both clearance leaves a POSSIBLE PROD call open (hand selection skips it, not openCallsFrom)', () => {
+    const outcomes = [clearance(call.id, 'both'), clearance(call.id, 'product-changed-only')]
+    expect(openCallsFrom({ areview: [call], grok: [], outcomes, corrections: [], asOf: '2026-11-19' }).map((c) => c.id)).toEqual([call.id])
   })
 })
