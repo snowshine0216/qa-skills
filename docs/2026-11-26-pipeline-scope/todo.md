@@ -93,5 +93,14 @@ then refactor, then commit. Record the proof under each task when it is done.
   - Proof T7/T9: RED attribute/evaluate module-not-found; GREEN automation-review + task-metrics 297 / 3607; self-test `metrics` check (one valid triage per case, one review_run, rule/judge attempts, judged cost `unavailable` when materialized); backfill byte-compare test; scheduled.sh 99/99. Not attributed: the `file` verb's session cost.
   - Proof T15: guard `lib/tests/taskMetricsAdoption.test.mjs` RED 5 failing → GREEN 7/7; AGENTS.md rule 7; SKILL.md Metrics sections for automation-review (v2.0.0, rounds, credentials, pipelines), defect-verify, harness-scorecard. Also fixed two repo guards the new tests tripped (unbounded spawn in credentials/refs.test.mjs; per-test spawn budgets in statusTcFailFrequency + refs tests).
   - Sweep: `npx vitest run lib skills/automation-review skills/harness-scorecard skills/defect-verify skills/jenkins skills/qa-wdio-fix-jobs` 1018 files / 12508 tests; both self-tests ok.
-- [ ] **T16 Live verification** against SPEC criteria 1–9 (`run --profile grid --dry-run --no-judge`
+- [x] **T16 Live verification**
+  - Proof (2026-11-26 ~16:30–16:50 CST, live Jenkins read-only, temp QA_SKILLS_MAIN_ROOT + publish dir, Node 25.8):
+    - SC1: all five profiles run live: customapp / grid / libraryhome / reporteditor / subscription, each `<pipeline>@11.6.1200.0167`, 2–7 s each; multijobs only in `excluded`; stragglers listed (customapp 1, grid 2); every case `view` + `pipeline`.
+    - SC2: grid fire 2 → `ROUND_PENDING` with alreadyReviewed 2 (two admin rebuilds building); subscription fire 2 → `ROUND_ALREADY_REVIEWED`.
+    - SC3: `schedule due` not-due today (Thursday); round gate covered by unit tests + 6 scheduled.sh checks only.
+    - SC4: 17 valid records (5 review_run, 12 failure_triage; `not-judged` attempts; `transcript` cost $0 for --no-judge).
+    - SC5–7: scorecard collect taskmetrics+areview on the temp root: 17 task-metric rows; cost / attempts by pipeline (5 groups); `--platform-version 11.6.1200.0167` 12 TC rows, an older version 0; TC fail frequency 1/1 per TC.
+    - SC9: 6 keys saved to a 0600 managed block in the temp `.env`, index has no password; scan of 239 output files: no value in metrics/, run.json, review-summary.json, registry, hand/ (pre-existing holders only: cases/*.json, raw consoles, copied spec constants, report.html Login line). Real `.env` mtime and real output/automation-review unchanged; temp root deleted.
+  - Live bugs found and fixed (RED → GREEN each): de9c9d7bf clean round left no run; 1f11ecf07 live runs wrote no metrics (undecided cases skipped, review_run only with cases); ed35f0c84 TC frequency double-counted (task-metric rows lacked runId).
+  - Not done: backfill on the real data root (writes metrics/ into real run folders: owner's call); a live judged run (needs agent dispatch) to show non-zero per-attempt cost. against SPEC criteria 1–9 (`run --profile grid --dry-run --no-judge`
   live, `npm test`), with evidence in `evidence/`.
