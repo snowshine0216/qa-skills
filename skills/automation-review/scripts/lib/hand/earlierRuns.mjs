@@ -1,5 +1,6 @@
-// The earlier runs a hand check settled calls of (SPEC-hand-check "Output", #1265): after hand-resume re-rendered the
-// current run (finish.mjs reRender), each distinct earlier run with a call that got a verdict is re-rendered in place
+// The earlier runs a hand check settled calls of (SPEC-hand-check "Output", #1265): after hand-resume rendered the
+// current page and before its re-rendered state is saved (finish.mjs reRender, so a kill in between is redone by the
+// next hand-resume), each distinct earlier run with a call that got a verdict is re-rendered in place
 // and its publish copy refreshed (runstate/reRenderRun.mjs, the path `outcome add` uses), so its page shows the
 // verdict (actions/personVerdict.mjs reads the later run's hand-check outcome). The runs: those of `origin: earlier`
 // groups and of every sibling caseId of another run. Only handed-off, awaiting-hand and re-rendered runs; others are

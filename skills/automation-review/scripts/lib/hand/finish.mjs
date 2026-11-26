@@ -6,10 +6,14 @@
 //               and the `hand` phase (opened by `hand`, closed here; traced).
 //   reRender    hand-done → re-rendered: the page from the stored files with the hand verdicts and
 //               scope notices (renderPhase.renderStored; the earlier report.html kept under
-//               versions/ by the writer), then the publish copy, then the earlier runs whose calls
-//               the check settled, each re-rendered in place with its publish copy (earlierRuns.mjs,
-//               #1265: `rerenderedRuns`; a failure there is a warning, never the exit code), then the
-//               session end stamp (automation-review-hand). A failed render stays at hand-done (exit 1).
+//               versions/ by the writer), then the earlier runs whose calls the check settled, each
+//               re-rendered in place with its publish copy (earlierRuns.mjs, #1265: `rerenderedRuns`; a
+//               failure there is a warning, never the exit code), then the re-rendered state saved, the
+//               publish copy, and the session end stamp (automation-review-hand). The earlier runs come
+//               BEFORE the state moves to re-rendered (they read only the outcomes finishHand appended;
+//               re-rendering is idempotent): a re-rendered run is a hand-resume no-op, so a kill in between
+//               leaves the run at hand-done and the next hand-resume redoes both. A failed render stays at
+//               hand-done (exit 1).
 // The results passed in are already scrubbed of secret values.
 import { join } from 'node:path'
 import { HAND_SKILL } from '../io/stampIo.mjs'
@@ -80,11 +84,14 @@ const handSummary = (run) => ({
  */
 export const reRender = async (ctx, run) => {
   const r = await renderStored(ctx, run, { hand: run.hand })
+  if (r.renderErrors) {
+    const failed = await saveRun(ctx, r.run)
+    return { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors, state: failed.state, hand: handSummary(failed) }
+  }
+  const earlier = await reRenderEarlierRuns(ctx, run)
   const saved = await saveRun(ctx, r.run)
-  if (r.renderErrors) return { exitCode: 1, error: 'RENDER_FAILED', errors: r.renderErrors, state: saved.state, hand: handSummary(saved) }
   const p = await publishRun(ctx, saved)
   const published = await saveRun(ctx, p.run)
-  const earlier = await reRenderEarlierRuns(ctx, published)
   const warnings = [...earlier.warnings, ...(await stampEnd(ctx.stampIo, ctx.runDir, HAND_SKILL))]
   return {
     exitCode: 0, state: published.state, hand: handSummary(published), render: r.render, ...publishBody(p),

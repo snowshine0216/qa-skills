@@ -88,6 +88,24 @@ describe('hand-resume on a later run re-renders the earlier run of a settled cal
     expect(out.warnings).toEqual(expect.arrayContaining([expect.stringContaining('reporteditor:2026-11-18')]))
     expect(existsSync(join(t.dir, 'versions'))).toBe(false)
   })
+
+  // Crash safety (#1265): a re-rendered run is a hand-resume no-op, so the earlier runs are re-rendered while the
+  // current run is still hand-done; a kill before the re-rendered state is saved is redone by the next hand-resume.
+  const killAt = (state) => (run) => { if (run.state === state) throw new Error(`killed at ${state}`) }
+
+  it('a kill right after the re-rendered state is saved leaves no stale earlier page (hand-resume is then a no-op)', async () => {
+    await expect(handResumeCli(['--run', laterDir], { ...deps(), afterStateSaved: killAt('re-rendered') })).rejects.toThrow('killed')
+    expect(earlierRow('TC85654')).toContain(`FAIL PRODUCT (hand check of ${LATER})`)
+    expect(await handResumeCli(['--run', laterDir], deps())).toMatchObject({ exitCode: 0, noop: true })
+  })
+
+  it('a kill while the run is hand-done: the next hand-resume re-renders the current and the earlier page', async () => {
+    await expect(handResumeCli(['--run', laterDir], { ...deps(), afterStateSaved: killAt('hand-done') })).rejects.toThrow('killed')
+    expect(earlierRow('TC85654')).not.toContain('FAIL PRODUCT (hand check of')
+    const out = await handResumeCli(['--run', laterDir], deps())
+    expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', rerenderedRuns: [expect.objectContaining({ runId: 'reporteditor:2026-11-18' })] })
+    expect(earlierRow('TC85654')).toContain(`FAIL PRODUCT (hand check of ${LATER})`)
+  })
 })
 
 // A same-day rerun shares the publish copy areview-<profile>-<reviewDate>.html (#1265/#1266): the newest run of the
