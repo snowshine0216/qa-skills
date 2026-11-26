@@ -8,6 +8,7 @@ import { loadDotenv, requireConfig } from '../../../../lib/env.mjs';
 import { evaluateOracle } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayOracle.mjs';
 import { invalidReason } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 import { errorOkPoint, installRecorder, readPage } from './replay-page.mjs';
+import { askObservation, dropObservation, recordRequests } from './replay-seam.mjs';
 import { runStep } from './replay-steps.mjs';
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -58,14 +59,17 @@ const heldAll = (samples, key) => samples.reduce((acc, s, k) => (k === 0 ? s[key
 const longestTrue = (samples, key, dtMs) => samples.reduce(([best, run], s) => (s[key] ? [Math.max(best, run + dtMs), run + dtMs] : [best, 0]), [0, 0])[0] / 1000;
 
 // Samples once a second for the oracle's hold window; held readings must be there in every sample.
-async function hold(page, holdMs, consoleErrors, roSamples) {
+async function hold(page, holdMs, consoleErrors, roSamples, live) {
   const samples = [];
   for (let t = 0; t <= holdMs; t += 1000) {
     samples.push(await page.evaluate(readPage));
     await sleep(1000);
   }
   const last = samples[samples.length - 1];
+  const all = [...live.samples, ...samples];
+  const rec = last.rec;
   return {
+    ask: askObservation(rec, all, live.requests, live.editorAt), drops: dropObservation(rec, all, live.requests), seamLog: live.seamLog,
     xClicked: last.xClicked, removeAllClicked: last.removeAllClicked, roSamples, roAtEnd: last.ro, undoEnabled: last.undoEnabled,
     dialogs: [...new Set(samples.flatMap(s => s.dialogs))], consoleErrors: [...consoleErrors],
     gridNotInReport: heldAll(samples, 'gridNotInReport'), staleGrid: heldAll(samples, 'staleGrid'),
@@ -91,23 +95,26 @@ async function okThenPanels(page) {
   return { pressed: true, panelsGone: read.length > 0 && read.every(s => s.panelsGone), url: page.url().split('?')[0] };
 }
 
-async function replaySteps(page, plan, allowUrl, paceMs) {
+// Inside the boundary: the report's prefix, or (--allow-home) exactly the Library home Don't Save lands on.
+const inside = (url, allowUrl, allowHome) => url.startsWith(allowUrl) || (allowHome !== null && url.split(/[?#]/)[0].replace(/\/$/, '') === allowHome);
+
+async function replaySteps(page, plan, { allowUrl, allowHome, paceMs, live }) {
   const steps = [];
   const roSamples = [];
   for (const step of plan.steps) {
-    const result = await runStep(page, step);
+    const result = await runStep(page, step, live);
     await sleep(paceMs);
     const now = await page.evaluate(readPage).catch(() => null);
     steps.push({ index: step.index, type: step.type, result });
-    if (now) roSamples.push({ xSoFar: now.xClicked, removeAllSoFar: now.removeAllClicked, ro: now.ro });
-    if (!page.url().startsWith(allowUrl)) return { steps, roSamples, left: page.url().split('?')[0] };
+    if (now) { roSamples.push({ xSoFar: now.xClicked, removeAllSoFar: now.removeAllClicked, ro: now.ro }); live.samples.push(now); }
+    if (!inside(page.url(), allowUrl, allowHome)) return { steps, roSamples, left: page.url().split('?')[0] };
   }
   return { steps, roSamples, left: null };
 }
 
 // A fresh profile per session under profileRoot, so a left-over Chrome can be found (and stopped) by its
 // --user-data-dir without touching anyone else's browser.
-export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, profileRoot, thenOk = false }) {
+export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, profileRoot, thenOk = false, allowHome = null }) {
   mkdirSync(profileRoot, { recursive: true });
   const profile = mkdtempSync(join(profileRoot, 'session-'));
   const browser = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, viewport: { width: 1024, height: 768 } });
@@ -125,14 +132,15 @@ export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, pro
     const consoleErrors = [];
     page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
     page.on('pageerror', e => consoleErrors.push(String(e.message || e).slice(0, 300)));
-    const replayed = await replaySteps(page, plan, allowUrl, paceMs);
-    const observation = replayed.left ? null : await hold(page, plan.oracle.holdMs, consoleErrors, replayed.roSamples);
+    const live = { requests: recordRequests(page), samples: [], seamLog: [], editorAt: Date.now() };
+    const replayed = await replaySteps(page, plan, { allowUrl, allowHome, paceMs, live });
+    const observation = replayed.left ? null : await hold(page, plan.oracle.holdMs, consoleErrors, replayed.roSamples, live);
     await page.screenshot({ path: shot }).catch(() => null);
     if (!observation) return { at, valid: true, reproduced: false, note: `left the boundary: ${replayed.left}`, steps: replayed.steps };
     const verdict = evaluateOracle(plan.oracle, observation);
     const afterOk = thenOk && verdict.reproduced ? await okThenPanels(page) : undefined;
     if (afterOk) await page.screenshot({ path: shot.replace(/\.png$/, '-after-ok.png') }).catch(() => null);
-    return { at, valid: true, ...verdict, afterOk, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length } };
+    return { at, valid: true, ...verdict, afterOk, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length, requests: live.requests.length } };
   } finally {
     await page.evaluate(l => fetch(`${l}/api/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => null), lib).catch(() => null);
     await browser.close();

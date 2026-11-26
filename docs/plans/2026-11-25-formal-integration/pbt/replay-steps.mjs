@@ -4,6 +4,7 @@
 import { blockedLabel } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 import { fingerprintDiffs } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { buttonPoint, chipPoint, elementAt } from './replay-page.mjs';
+import { armSeam } from './replay-seam.mjs';
 
 const HOVER_MS = 400;
 const sleep = ms => new Promise(done => setTimeout(done, ms));
@@ -84,14 +85,16 @@ const EXEC = {
   forward: async page => { await page.goForward({ timeout: 30000 }); return 'forward'; },
   hoverClick: (page, s) => (s.kind === 'button' ? namedButton(page, s.name, s.times, s.gapMs) : chipX(page, s.name, s.times, s.gapMs)),
   pause: async (page, s) => { await sleep(s.ms); return `pause ${s.ms} ms`; },
+  seam: (page, s, ctx) => armSeam(page, s, ctx.seamLog),
   skip: async (page, s) => `skipped: ${s.note}`,
 };
 
-export async function runStep(page, step) {
+// ctx: { seamLog } (round 2: the seam step logs its arming and the request it hit there).
+export async function runStep(page, step, ctx = { seamLog: [] }) {
   const exec = EXEC[step.type];
   if (!exec) return `unknown step ${step.type}`;
   try {
-    return await exec(page, step);
+    return await exec(page, step, ctx);
   } catch (e) {
     return `ERR ${String(e.message || e).split('\n')[0].slice(0, 100)}`;
   }

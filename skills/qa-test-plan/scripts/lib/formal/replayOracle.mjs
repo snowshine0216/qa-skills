@@ -26,6 +26,14 @@ function undoOracle(state) {
   return { kind: 'undoArmed', objects, text: `Undo enabled after removing ${objects.join(', ')}`, holdMs: 3000 };
 }
 
+// CLICK_DROPPED's reading names the chip: "x on <name>: no request, ...". The hold covers the 10 s drop window.
+function dropOracle(state) {
+  const text = (snapshot(state, 'dropReading')?.dropped ?? [])[0] ?? '';
+  const name = /^x on (.*): no request/.exec(text)?.[1] ?? null;
+  if (!name) throw new Error('CLICK_DROPPED: no readable dropReading at the onset');
+  return { kind: 'clickDropped', name, text, holdMs: 11000 };
+}
+
 const listCell = (cell, kind, key, holdMs) => state => {
   const items = snapshot(state, cell) ?? [];
   return { kind, [key]: items, text: items.join('; '), holdMs };
@@ -42,6 +50,9 @@ const BUILDERS = {
   INV_GRID_IN_REPORT: listCell('gridNotInReport', 'gridNotInReport', 'objects', 11000),
   INV_STALE_GRID: listCell('staleGrid', 'staleGrid', 'readings', 16000),
   INV_PANELS_STAY: () => ({ kind: 'panelsGone', text: 'the editor panels vanish and stay gone', holdMs: 16000 }),
+  // Round 2 (pbt/ask.ts, pbt/dropped.ts).
+  INV_ASK: state => ({ kind: 'askMissing', text: snapshot(state, 'askReading')?.violation ?? 'Close left the editor with no save question', holdMs: 3000 }),
+  CLICK_DROPPED: dropOracle,
   INV_LOAD_spinnerClears: () => ({ kind: 'spinner', text: 'the spinner does not clear in 60 s', holdMs: 61000 }),
 };
 
@@ -79,6 +90,21 @@ function textResult(want, seen, what) {
   return result(false, seen.length ? `other ${what}: ${firstLine(seen[0]).slice(0, 120)}` : `no ${what}`);
 }
 
+// obs.ask (replay session): closePressed, saveQuestionSeen, leftEditor, changes (2xx edit requests before the Close).
+function askResult(a) {
+  if (!a || !a.closePressed) return result(false, 'no Close in the replay');
+  if (!a.changes) return result(false, 'no change before the Close');
+  if (a.saveQuestionSeen) return result(false, 'the save question came up');
+  return result(a.leftEditor === true, a.leftEditor ? 'left the editor with no save question' : 'still on the editor, no save question');
+}
+// obs.drops: one entry per replayed "x" press: sent (its request within the drop window), stillThere (chip after it).
+function dropResult(name, drops) {
+  const mine = drops.filter(d => d.name === name);
+  if (!mine.length) return result(false, `no "x" on ${name} in the replay`);
+  const lost = mine.find(d => !d.sent && d.stillThere);
+  return result(Boolean(lost), lost ? `x on ${name}: no request, still in the grid` : `x on ${name}: ${mine.map(d => (d.sent ? 'sent' : 'gone')).join(', ')}`);
+}
+
 const EVALUATORS = {
   goneStaysGone: (o, obs) => {
     const each = o.objects.map(object => goneOne(object, obs));
@@ -95,6 +121,8 @@ const EVALUATORS = {
   staleGrid: (o, obs) => result(o.readings.some(r => obs.staleGrid.includes(r)), `stale grid: ${obs.staleGrid.join('; ') || 'none'}`),
   panelsGone: (o, obs) => result(obs.panelsGone === true, obs.panelsGone ? 'panels gone' : 'panels shown'),
   spinner: (o, obs) => result(obs.spinnerSeconds >= 60, `spinner ${obs.spinnerSeconds} s`),
+  askMissing: (o, obs) => askResult(obs.ask),
+  clickDropped: (o, obs) => dropResult(o.name, obs.drops ?? []),
 };
 
 export function evaluateOracle(oracle, observation) {
