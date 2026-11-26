@@ -172,9 +172,10 @@ describe('run.mjs main guard', () => {
     const usage = jsonLine(node(['--help']).stdout).usage
     const help = sh(['--help']).stdout
     for (const text of [usage, help]) {
-      expect(text).toMatch(/run\.sh hand --run <run folder>/)
+      expect(text).toMatch(/run\.sh hand --run <run folder> \[--include-cleared\]/)
       expect(text).toMatch(/run\.sh hand-resume --run <run folder> \[--finalize\]/)
     }
+    expect(help).toMatch(/cleared by CI pass \(<passRun>, <attribution>\)/)
     expect(help).toMatch(/one request at a time/)
     expect(help).toMatch(/an action outside the script's Actions list voids the verdict/)
     expect(help).toMatch(/approve --for hand-action[^\n]*unlocks nothing for scripted actions/)

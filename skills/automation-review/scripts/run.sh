@@ -9,7 +9,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
 
   bash skills/automation-review/scripts/run.sh run --profile <id> [--date YYYY-MM-DD] [--dry-run] [--no-judge]
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
-  bash skills/automation-review/scripts/run.sh hand --run <run folder>     # hand check of a handed-off run
+  bash skills/automation-review/scripts/run.sh hand --run <run folder> [--include-cleared]     # hand check of a handed-off run
   bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
   bash skills/automation-review/scripts/run.sh pending --run <run folder>  # read-only: outputs the awaited manifest still needs
   bash skills/automation-review/scripts/run.sh known list
@@ -65,7 +65,9 @@ clearance event per (open call, first passing run) to outcomes.jsonl (attributio
 product-changed-only | both | neither; run.json clearance). Ledger missing or locked: GROK_OPEN_CALLS_UNAVAILABLE.
 known add also appends a known-promoted event. An invalid outcomes.jsonl stops run and resume (exit 1).
 Hand check: hand selects one check per cluster (this run's qa-test packets, then the oldest open POSSIBLE PROD call
-of an earlier run; every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
+of an earlier run, one check per TC; a call with a clearance is not checked, listed in run.json, the JSON line and
+HAND-REPORT as cleared by CI pass (<passRun>, <attribution>); --include-cleared checks it unless the spec changed
+(both); every runnable check, in batches of profile handCheck.maxCases (alias batchSize):
 hand prints batch 1, each hand-resume records a batch and prints the next hand/manifest-batch-<n>.json until all
 are recorded; hand-resume --finalize closes only the current batch, nothing is deferred); an unresolved account is
 BLOCKED (unresolved account) at once; an unresolved open URL is dispatched with a warning. It writes hand/secrets/<slug>.json (0600, the password) and hand/manifest.json

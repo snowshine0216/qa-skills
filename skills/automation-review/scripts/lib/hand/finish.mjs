@@ -39,7 +39,8 @@ const move = (run, to, fields, at) => {
  */
 export const finishHand = async (ctx, run, { results }) => {
   const when = latestWhen(results, run.hand.when)
-  await writeTextAtomic(join(ctx.runDir, HAND_REPORT_FILE), handReportMarkdown({ title: ctx.profile.title, runId: run.runId, when, results }))
+  const cleared = run.hand.selection?.cleared ?? []
+  await writeTextAtomic(join(ctx.runDir, HAND_REPORT_FILE), handReportMarkdown({ title: ctx.profile.title, runId: run.runId, when, results, cleared }))
   const observedAt = isoNow(ctx.clock)
   const appended = await appendOutcomes(ctx.dataRoot, handVerdictEvents(results, { runId: run.runId, observedAt }))
   if (!appended.ok) return { error: { exitCode: 1, error: 'INVALID_OUTCOMES', path: appended.path, errors: appended.errors } }

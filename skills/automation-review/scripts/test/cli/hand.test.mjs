@@ -71,7 +71,8 @@ describe('hand: selection, secrets, manifest', () => {
   it('writes the manifest and the 0600 secrets file, stops at awaiting-hand and prints the dispatch', async () => {
     const out = await hand()
     expect(out).toMatchObject({ exitCode: 0, command: 'hand', runId: RUN, state: 'awaiting-hand', spawnManifest: join(dir, 'hand', 'manifest.json'), resume: `bash skills/automation-review/scripts/run.sh hand-resume --run ${dir}` })
-    expect(out.selection).toEqual({ selected: 1, blocked: 1, batches: 1 })
+    expect(out.selection).toEqual({ selected: 1, blocked: 1, batches: 1, cleared: 0 })
+    expect(out.cleared).toBeUndefined()
     const manifest = readJson(join(dir, 'hand', 'manifest.json'))
     expect(manifest).toMatchObject({ kind: 'HandManifest', sequential: true, repeats: 3, when: '2026-11-19' })
     expect(manifest.requests.map((r) => r.caseId)).toEqual([PROD])

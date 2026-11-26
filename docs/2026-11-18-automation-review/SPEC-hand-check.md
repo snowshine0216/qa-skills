@@ -97,6 +97,24 @@ re-render (SPEC-report-render).
   (outside the cap). An unresolved open URL no longer blocks (owner decision B below).
   An earlier open call on a TC this run checks is a **sibling** of this run's check (one browser check
   per TC; it inherits the verdict). Earlier calls of other TCs group by that run's cluster, oldest first.
+  *Clarified 2026-11-26 (#1264):* one browser check per TC across earlier runs too. Before the cluster grouping, the
+  earlier calls of each TC this run does not check collapse to the TC's newest call (latest reviewDate, then the later
+  run of that day, `-2` after the first, then caseId). That call goes into its run's cluster group; the TC's older calls
+  are siblings of the check that covers it, so `hand-resume` writes one inherited `hand-verdict` per older call
+  (`settles` = that call, `inherited: true`). Earlier checks are ordered by their group's oldest call (siblings
+  included), oldest first.
+  *Clarified 2026-11-26 (#1263, owner decision A):* an earlier open POSSIBLE PROD call with **any** clearance Outcome
+  (`event: clearance`, `value.call` = the call; clearances are written only for passes after the call) is **cleared**:
+  `hand` does not dispatch it, does not read or re-resolve it (F1e), and it is not a sibling of any check. It stays
+  open for clearance and the scorecard (`openCallsFrom` is unchanged); only hand selection skips it
+  (`select.mjs splitCleared`). Each cleared call is listed in run.json `hand.selection.cleared` as `{ caseId, tcId,
+  passRun, attribution, reason }` with reason `cleared by CI pass (<passRun>, <attribution>)` (a null attribution
+  reads `unknown`), in the `hand` JSON line (`cleared`, and `selection.cleared` counts them) and after the table in
+  HAND-REPORT.md (`**Not checked (a CI pass cleared the call):**`, one `- <tcId> (<caseId>): <reason>` line each; the
+  table is unchanged). Opt-in `hand --include-cleared`: a cleared call whose attribution is `product-changed-only`,
+  `neither` or unknown is selected as before (after this run's checks, oldest first). A call whose clearance says the
+  spec changed (`both`, or `test-changed-only`, which already settles a POSSIBLE PROD call) is **never** hand-checked,
+  flag or not: the failing run's spec is no longer the contract.
 - **Approvals:** an `Approval` with `for: hand-action` on the representative's caseId approves all its
   steps needing permission (an Approval names no step). It must exist when `hand` runs (`approve` takes a
   `handed-off` run). Since owner decision C it unlocks nothing for scripted actions: the manifest audit
@@ -385,6 +403,9 @@ custom app whose body comes from `getRemoveObjectsCustomAppBody`, not `getCustom
   printed or logged (ids, the open URL and the script's copy names only).
 
 ### Clarified in F1e (2026-11-21): carried open calls are re-resolved
+
+*Clarified 2026-11-26 (#1263):* a cleared call (a clearance Outcome on it; "Selection" above) is not read or
+re-resolved unless `hand --include-cleared` keeps it, and one whose spec changed (`both`) never is.
 
 An earlier run's open POSSIBLE PROD call that `hand` reads keeps that run's judgment (decision, prose, actual, cluster) but
 not its resolution: before selection, its case is extracted again with the **current** resolver from that run's own saved
