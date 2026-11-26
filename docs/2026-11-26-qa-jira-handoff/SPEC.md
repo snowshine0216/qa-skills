@@ -20,8 +20,10 @@ the final `Status: approved`; each upload is one zip.
 2. QA owner = the issue's `QA Owner` user field, `customfield_10520` on StrategyAgile (`JIRA_QA_OWNER_FIELD`
    overrides). When it is empty, the comment is posted without a mention and the CLI says so.
 3. Every Jira call goes through `skills/jira-cli/scripts/` (repo rule): `jira-run.sh issue view --raw`,
-   `jira-run.sh issue move`, `attach-jira.sh`, and a new `comment-jira.sh` (REST POST with an ADF body, because
-   `jira issue comment add` is plain text and drops mentions). ADF comes from `lib/jira/adf.mjs`.
+   `attach-jira.sh`, and two new wrappers: `comment-jira.sh` (REST POST with an ADF body, because
+   `jira issue comment add` is plain text and drops mentions) and `transition-jira.sh` (picks the transition by its
+   destination status: StrategyAgile Feature transitions are named `1`..`6`, so `jira issue move` cannot reach
+   `Validation In Progress`; found in the 2026-11-26 live check on SANDBOX-424). ADF comes from `lib/jira/adf.mjs`.
 4. Packages are written beside the data they package and never inside it:
    - plan: `<feature-dir>/jira/<KEY>-qa-plan-<event>-<YYYYMMDD-HHMM>.zip`;
    - run: `output/qa-test-run/<folder>/jira/<KEY>-qa-run-<RUN_ID>.zip` (outside `runs/`, so `validate-run` is
@@ -60,3 +62,13 @@ closed (Done, Validated, Rejected, Closed) alone.
 - Unit tests for the pure parts (names, ADF bodies, owner lookup, package entries, ledger dedupe).
 - Orchestration tests with an injected Jira runner; CLI smoke tests in `--dry-run`.
 - `bash skills/jira-cli/tests/comment-jira.sh` with a fake curl (token only on stdin).
+
+## Live check (2026-11-26, SANDBOX-424, a throwaway Feature with the tester as QA Owner)
+
+- `frozen`: attached `SANDBOX-424-qa-plan-frozen-*.zip`, comment with a real mention; a re-run was `unchanged`.
+- `approved` before approval: refused (exit 2); after `Status: approved`: attached and commented.
+- `start`: first attempt failed on `jira issue move` (numbered transitions); after `transition-jira.sh`, moved
+  To Do → Validation In Progress with a mention; a second `start` was `unchanged`.
+- `upload`: refused while running; after `finished`, attached the run zip with `capture/` left out; a re-run was
+  `unchanged`. Read back: 3 attachments, 3 comments, status Validation In Progress.
+
