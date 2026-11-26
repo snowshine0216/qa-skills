@@ -1,6 +1,6 @@
 // ADR 0055: the local headless run of the plan's TCs, pure parts: the command and the green rule.
 import { describe, expect, it } from 'vitest'
-import { localGreen, localRunCommand } from '../../lib/approved/localRun.mjs'
+import { localGreen, localRunCommand, redactPassword } from '../../lib/approved/localRun.mjs'
 
 describe('localRunCommand', () => {
   it('runs the regression script headless from tests/wdio with the TCs, the base URL, the tester and an empty password', () => {
@@ -9,6 +9,18 @@ describe('localRunCommand', () => {
       argv: ['run', 'regression', '--', '--baseUrl=https://env.example/MicroStrategyLibrary/', '--params.credentials.username=tester_auto', '--params.credentials.password=', '--tcList=TC1,TC2'],
       env: { HEADLESS: '1' },
     })
+  })
+})
+
+describe('localRunCommand with a stored password (SPEC D7)', () => {
+  const base = { worktree: '/wt', baseUrl: 'https://env.example/L/', tester: 't', caseIds: ['TC1'] }
+  it('puts the password in the argv; absent stays empty', () => {
+    expect(localRunCommand({ ...base, password: 'Pw #1' }).argv).toContain('--params.credentials.password=Pw #1')
+    expect(localRunCommand(base).argv).toContain('--params.credentials.password=')
+  })
+  it('redacts the password from any text; an empty password changes nothing', () => {
+    expect(redactPassword('login Pw #1 failed, Pw #1', 'Pw #1')).toBe('login [redacted] failed, [redacted]')
+    expect(redactPassword('keep', '')).toBe('keep')
   })
 })
 

@@ -5,6 +5,7 @@ import { computeOne } from '../../lib/metrics/compute.mjs'
 import { FUNCTIONS } from '../../lib/metrics/functions.mjs'
 import { quantile } from '../../lib/metrics/turnaround.mjs'
 import { COST_SOURCES, fixRow, run1, sessionRow } from './costFixtures.mjs'
+import { tm } from './taskMetricFixtures.mjs'
 
 const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null, ...extra })
@@ -13,8 +14,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 128 ids: 34 Stage 1 rates and counts (14 of them the automation-review families; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 10 function totals (Feature delivery has none), 4 turnarounds, 1 run duration, 8 formal verification metrics, 14 Feature delivery (T3: rework.count and R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)', () => {
-    expect(CATALOG).toHaveLength(128)
+  it('has 132 ids: 38 Stage 1 rates and counts (18 of them the automation-review families, with the three task-metric ones and areview.tc-fail-frequency; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 10 function totals (Feature delivery has none), 4 turnarounds, 1 run duration, 8 formal verification metrics, 14 Feature delivery (T3: rework.count and R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)', () => {
+    expect(CATALOG).toHaveLength(132)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -83,10 +84,13 @@ describe('time.active-per-*:<skill> (reported active time, as the cost ratios)',
   })
 
   // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per defect.
-  it('a defect-verify stamp pays for its verify rows (cost.per-success:verify ok)', () => {
+  // SPEC D6: defect-verify is adopted, so its record pays for the verify row; a stamped session pays nothing.
+  it('a defect-verify record pays for its verify rows (cost.per-success:verify ok); a session does not', () => {
     const verify = row('verify', 'BCIN-152', '2026-11-17', { label: 'pass', eligible: true })
     const session = sessionRow('s1', [verify.id], { costUsd: 2, runs: run1('defect-verify', 'defect-verify/BCIN-152/20261117T0200Z-claude'), date: '2026-11-17' })
-    expect(run('cost.per-success:verify', [verify, session])).toMatchObject({ state: 'ok', value: 2 })
+    expect(run('cost.per-success:verify', [verify, session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    const record = tm('BCIN-152', { skill: 'defect-verify', type: 'defect_verification', costUsd: 2, date: '2026-11-17' })
+    expect(run('cost.per-success:verify', [verify, session, record])).toMatchObject({ state: 'ok', value: 2 })
   })
 })
 
@@ -103,9 +107,13 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   })
 
   it('a session spanning functions counts for none and is listed as shared across functions', () => {
-    const automation = run('cost.total:automation-review', rows)
-    expect(automation).toMatchObject({ value: 2, n: 1, sharedAcross: { sessions: 1, costUsd: 6.2 } })
     expect(run('cost.total:new-feature-test', rows).sharedAcross).toMatchObject({ sessions: 1, costUsd: 6.2 })
+  })
+
+  // SPEC D6: Automation review is adopted. Its total is the sum of task-metric records, and no session is read.
+  it('cost.total:automation-review sums its task-metric records and ignores every session row', () => {
+    expect(run('cost.total:automation-review', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
+    expect(run('cost.total:automation-review', [...rows, tm('a', { costUsd: 1.5 }), tm('b', { costUsd: 2 })])).toMatchObject({ value: 3.5, k: 2, n: 2, state: 'ok' })
   })
 
   it('the same session still counts for neither skill\'s cost.per-success', () => {
@@ -116,7 +124,7 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   })
 
   it('active time totals follow the same membership, with their own coverage', () => {
-    expect(run('time.active-total:automation-review', rows)).toMatchObject({ value: null, state: 'unavailable', reason: 'TIME_NOT_REPORTED', n: 1 })
+    expect(run('time.active-total:automation-review', rows)).toMatchObject({ value: null, state: 'unavailable', reason: 'NO_TASK_METRICS' })
     expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 1, n: 2, reasons: ['TIME_COVERAGE:1/2'] })
   })
 
@@ -129,15 +137,13 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
   })
 
-  it('a session that ran both automation-review stages counts for cost.total:automation-review; one that also fixed is shared', () => {
-    const both = timed(sessionRow('s7', [], { cls: 'shared-cross-skill', costUsd: 3, runs: [{ skill: 'automation-review', runDir: 'a' }, { skill: 'automation-review-hand', runDir: 'a' }] }), 500)
-    const mixed = timed(sessionRow('s8', [], { cls: 'shared-cross-skill', costUsd: 1.5, runs: [{ skill: 'automation-review', runDir: 'b' }, { skill: 'qa-wdio-fix-jobs', runDir: 'g' }] }), 700)
-    expect(run('cost.total:automation-review', [...rows, both, mixed])).toMatchObject({ value: 5, n: 2, sharedAcross: { sessions: 2, costUsd: 7.7 } })
-    expect(run('time.active-total:automation-review', [both])).toMatchObject({ value: 500, n: 1, state: 'ok' })
+  it('time.active-total:automation-review is the review_run record\'s elapsed time', () => {
+    const review = tm('run', { type: 'review_run', agentVerdict: null, attempts: [{ n: 1, kind: 'orchestrate', outcome: 'ok', model: 'm', elapsed_seconds: 500, llm_cost_usd: 1 }] })
+    expect(run('time.active-total:automation-review', [review])).toMatchObject({ value: 500_000, n: 1, state: 'ok' })
   })
 
   it('no session in the span: NO_SESSIONS', () => {
-    expect(run('cost.total:rtt-verify', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SESSIONS', value: null })
+    expect(run('cost.total:formal-verification', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SESSIONS', value: null })
   })
 })
 

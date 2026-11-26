@@ -1,6 +1,7 @@
 // Entry point: the only module touching the DOM, URL and network. One immutable state object;
 // every interaction derives a new state, writes the URL and re-renders from the server's data.
 import { answer, fetchAccess, loadAll, loadBreakdown, loadByModel, refresh, answerAll } from './api.js';
+import { esc } from './format.js';
 import { readOnlyNote } from './render/readOnly.js';
 import { activeDimFilters, DIM_FILTERS, filterFromState, PRESETS, stateFromSearch, urlFor, withPageReset } from './state.js';
 import { renderScorecard, GUARDRAILS } from './render/scorecard.js';
@@ -53,6 +54,7 @@ const renderAll = (filter) => {
   $('queue-count').textContent = queue.items.length ? `(${queue.items.length})` : '';
   const summary = coverage.sources.find((s) => s.sourceId === 'areview-summary');
   $('freshness').innerHTML = renderFreshness(coverage.freshness);
+  $('platform-versions').innerHTML = (results.meta?.knownPlatformVersions ?? []).map((v) => `<option value="${esc(v)}"></option>`).join('');
   $('scorecard').innerHTML = renderScorecard(results.results);
   $('tiles').innerHTML = renderTiles(GUARDRAILS, results.results);
   $('pipeline').innerHTML = renderPipeline(tcs.tcs, summary?.dayCounts ?? [], filter);
@@ -71,6 +73,7 @@ const syncControls = (filter, error) => {
   $('range-from').value = filter.from ?? current.from ?? '';
   $('range-to').value = filter.to ?? current.to ?? '';
   $('range-error').textContent = error;
+  $('platform-version').value = current.platformVersion;
   $('chips').innerHTML = renderChips(filter, activeDimFilters(current));
 };
 
@@ -200,6 +203,7 @@ const bindEvents = () => {
   document.querySelectorAll('[data-range]').forEach((b) => b.addEventListener('click', () => update({ range: b.dataset.range })));
   $('range-from').addEventListener('change', (e) => update({ range: 'custom', from: e.target.value, to: $('range-to').value }));
   $('range-to').addEventListener('change', (e) => update({ range: 'custom', from: $('range-from').value, to: e.target.value }));
+  $('platform-version').addEventListener('change', (e) => update({ platformVersion: e.target.value.trim() }));
   $('bd-metric').addEventListener('change', (e) => onBreakdownChange({ bdMetric: e.target.value }));
   $('bd-dim').addEventListener('change', (e) => onBreakdownChange({ bdDim: e.target.value }));
   $('bm-skill').addEventListener('change', (e) => onByModelChange(e.target.value));

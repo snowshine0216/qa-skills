@@ -22,6 +22,7 @@ import { recentIndicatedRuns } from '../actions/recentRunsIo.mjs'
 import { jiraConfigured } from '../handoff/policy.mjs'
 import { fileHeldIn, fileReadyIn } from '../file/readyIo.mjs'
 import { fixReadyIn, isApprovedDraft } from '../fix/readyIo.mjs'
+import { roundVerdict } from './roundGateIo.mjs'
 
 const RUN_LIMIT = 20
 const WINDOW_MS = 24 * 60 * 60 * 1000
@@ -51,7 +52,14 @@ const recentOf = (c, d, now) => {
   return (d.readRecent ?? recentIndicatedRuns)({ dataRoot: c.dataRoot, profile: c.profile, now })
 }
 
-/** c: { profile, dataRoot, settings } (schedule.mjs context); d: { now, readRecent? }. */
+// The round gate (SPEC D2): only a plain due fire (not forced, no run to resume, no hand check waiting) reads the round.
+// A pending round before schedule.roundDeadline, or one with nothing new, is not due: round-pending / round-already-reviewed.
+const roundGateFor = async (c, d, args, { gate, retry, nowMs }) => {
+  if (args.force || retry || !gate.due) return null
+  return roundVerdict(c, d, { slot: gate.slot, now: nowMs })
+}
+
+/** c: { profile, dataRoot, settings } (schedule.mjs context); d: { now, readRecent?, readRound? }. */
 export const scheduleDue = async (c, d, args) => {
   const now = d.now()
   const recent = await recentOf(c, d, now)
@@ -60,11 +68,15 @@ export const scheduleDue = async (c, d, args) => {
   const gate = due({ settings: c.settings, timeZone: c.profile.timeZone, lastRendered, now: now.getTime(), force: args.force })
   const slotForLog = logSlot(c.settings, c.profile.timeZone, now.getTime())
   const retry = handRetry(gate, c.settings, facts, slotForLog, now.getTime())
-  const isDue = gate.due || retry
+  const open = gate.due || retry ? openOf(facts, gate.slot ?? slotForLog) : null
+  // A run to resume is not held back by the round: only a fresh start asks it.
+  const round = open ? null : await roundGateFor(c, d, args, { gate, retry, nowMs: now.getTime() })
+  const held = round !== null && !round.proceed
+  const isDue = (gate.due || retry) && !held
   return {
     exitCode: 0, command: 'schedule due', profile: c.profile.id, timeZone: c.profile.timeZone, settings: c.settings,
-    due: isDue, reason: retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
-    open: isDue ? openOf(facts, gate.slot ?? slotForLog) : null, latest: facts[0] ?? null,
+    due: isDue, reason: held ? round.reason : retry ? 'hand-pending' : gate.reason, slot: gate.slot, logSlot: slotForLog, lastRendered,
+    open: isDue ? open : null, latest: facts[0] ?? null, ...(round ? { round } : {}),
     fileReady: fileReadyIn(recent, c.profile), fileHeld: fileHeldIn(recent, c.profile), fixReady: fixReadyIn(recent, c.profile),
   }
 }

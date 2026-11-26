@@ -9,8 +9,7 @@ import { join } from 'node:path'
 import { consoleFile, gatherJob } from '../adapters/wdio-jenkins/gather.mjs'
 import { mapLimit } from '../adapters/wdio-jenkins/mapLimit.mjs'
 import { GATHERED_FILE, isRunRelative } from './gatherStore.mjs'
-import { earlierRuns } from './historyAssemble.mjs'
-import { listNames } from './runFolder.mjs'
+import { listEarlierRuns } from './historyRuns.mjs'
 import { readJsonOrNull } from './runFiles.mjs'
 
 const READ_LIMIT = 8
@@ -28,10 +27,9 @@ export const savedIndex = (runs) => new Map(runs
   .reverse())
 
 const loadIndex = async ({ dataRoot, profile, runId }) => {
-  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
-  const runs = earlierRuns(await listNames(profileDir), profile.id, runId)
+  const runs = await listEarlierRuns({ dataRoot, profile, runId })
   return savedIndex(await mapLimit(runs, READ_LIMIT, async (r) => {
-    const dir = join(profileDir, r.folder)
+    const dir = r.dir
     return { runId: r.runId, dir, stored: await readJsonOrNull(join(dir, GATHERED_FILE)) }
   }))
 }

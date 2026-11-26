@@ -12,6 +12,7 @@
 import { finishFile } from '../file/finishIo.mjs'
 import { finishFix, prepareFix, settleFix } from '../fix/chainIo.mjs'
 import { fixReadyFor } from '../fix/readyIo.mjs'
+import { metricsForSettled } from '../metrics/endStep.mjs'
 import { stampFixEndAfter, stampFixStartThen } from '../fix/stampsIo.mjs'
 import { createStampIo } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
@@ -41,13 +42,15 @@ const prepare = async (d, a, dataRoot) => {
 const finish = async (d, a, dataRoot) => {
   if (!ofProfile(a.case, a.profile)) return refused(d, 'finish-fix', `${a.case} is not a case of ${a.profile}`)
   const { value: out, warnings } = await stampFixEndAfter(stampIoOf(d), dataRoot, a.case, () => finishFix(ctxOf(d, dataRoot), a.case, { sessionExit: a.sessionExit, since: a.startedAt }))
-  return print(d, withWarnings({ verb: 'finish-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, warnings))
+  const metrics = await metricsForSettled({ dataRoot, env: d.env, now: d.now }, [a.case])
+  return print(d, withWarnings({ verb: 'finish-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, [...warnings, ...metrics]))
 }
 
 const settle = async (d, a, dataRoot) => {
   if (!ofProfile(a.case, a.profile)) return refused(d, 'settle-fix', `${a.case} is not a case of ${a.profile}`)
   const { value: out, warnings } = await stampFixEndAfter(stampIoOf(d), dataRoot, a.case, () => settleFix(ctxOf(d, dataRoot), a.case, { since: a.startedAt, reason: a.reason }))
-  return print(d, withWarnings({ verb: 'settle-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, warnings))
+  const metrics = await metricsForSettled({ dataRoot, env: d.env, now: d.now }, [a.case])
+  return print(d, withWarnings({ verb: 'settle-fix', caseId: a.case, exitCode: out.exitCode, status: out.status }, [...warnings, ...metrics]))
 }
 
 const readyIdsOf = async (path, profile) => (await readDueFileReady(path, profile)).map((e) => e.caseId)

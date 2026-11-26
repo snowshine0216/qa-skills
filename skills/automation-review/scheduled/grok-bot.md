@@ -38,12 +38,15 @@ grok --permission-mode dontAsk \
 ## 2. Create one task per profile (in the bot session)
 
 There is one task per profile, one per file in `skills/automation-review/profiles/`. Today that is
-`afternoon` and `reporteditor`, and each fire runs exactly one of these commands:
+five (`reporteditor`, `grid`, `customapp`, `libraryhome`, `subscription`), and each fire runs exactly one of these commands:
 
 | Profile | The one command its task runs (cwd = the primary checkout) |
 | --- | --- |
-| `afternoon` | `bash skills/automation-review/scripts/scheduled.sh afternoon --trigger grok-bot` |
 | `reporteditor` | `bash skills/automation-review/scripts/scheduled.sh reporteditor --trigger grok-bot` |
+| `grid` | `bash skills/automation-review/scripts/scheduled.sh grid --trigger grok-bot` |
+| `customapp` | `bash skills/automation-review/scripts/scheduled.sh customapp --trigger grok-bot` |
+| `libraryhome` | `bash skills/automation-review/scripts/scheduled.sh libraryhome --trigger grok-bot` |
+| `subscription` | `bash skills/automation-review/scripts/scheduled.sh subscription --trigger grok-bot` |
 
 Call `scheduler_create` once for each:
 
@@ -57,7 +60,7 @@ scheduler_create {
 }
 ```
 
-- `PROFILE` is the profile id (`afternoon`, `reporteditor`).
+- `PROFILE` is the profile id (`reporteditor`, `grid`, `customapp`, `libraryhome`, `subscription`).
 - `RENEW_BY` is the creation time plus 5 days, as an ISO-8601 UTC instant. Recurring tasks expire after
   **7 days**, and `scheduler_list` shows the prompt but not the expiry, so the prompt carries the date
   that leaves a 48 h margin.

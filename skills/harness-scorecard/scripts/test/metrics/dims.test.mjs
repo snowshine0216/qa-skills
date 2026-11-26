@@ -1,7 +1,13 @@
 // The `feature` and `pipeline` dimensions (SPEC-by-function §6). Pure.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { breakdown, computeOne } from '../../lib/metrics/compute.mjs'
-import { NO_FEATURE, dimValues, familyOfRef, featuresOf } from '../../lib/metrics/dims.mjs'
+import * as dims from '../../lib/metrics/dims.mjs'
+import { NO_FEATURE, dimValues, featuresOf } from '../../lib/metrics/dims.mjs'
+import { KNOWN_PIPELINES, pipelineOfView, withViewPipelines } from '../../lib/metrics/pipelineViews.mjs'
+import { loadViewPipelines } from '../../lib/metrics/pipelineViewsIo.mjs'
 import { rowPredicate } from '../../lib/metrics/filters.mjs'
 
 const row = (lane, id, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-11-10', project: 'BCIN', view: null, job: null, model: null, source: { kind: 't', ref: 't', hash: null, readAt: 'x' }, facts, corrections: [], verdictOverride: null, ...extra })
@@ -31,22 +37,61 @@ describe('featuresOf (the Jira key, per lane)', () => {
   })
 })
 
-describe('familyOfRef (the report family a ref or view group names)', () => {
-  it.each([
-    ['20261116-reporteditor/review.html', '', 'ReportEditor'],
-    ['qa-runs/x.json', 'ReportEditor-Nightly', 'ReportEditor'],
-    ['20261116-afternoon/x.json', '', 'Afternoon'],
-    ['', '', 'Afternoon'],
-  ])('%j + %j → %s', (ref, group, expected) => {
-    expect(familyOfRef(ref, group)).toBe(expected)
+describe('the pipeline id of a view (SPEC D6)', () => {
+  it('the five known views map to their pipeline, whatever the profile files say', () => {
+    expect(KNOWN_PIPELINES).toEqual(['customapp', 'grid', 'libraryhome', 'reporteditor', 'subscription'])
+    expect(['CustomAppWebTest', 'Grid', 'LibraryHome', 'ReportEditor', 'SubscriptionWebTest'].map((v) => pipelineOfView(v))).toEqual(KNOWN_PIPELINES)
+  })
+  it('an unknown or missing view is null; the old ReportEditor-or-Afternoon split is gone', () => {
+    expect(pipelineOfView('Nightly')).toBeNull()
+    expect(pipelineOfView(null)).toBeNull()
+    expect(dims.familyOfRef).toBeUndefined()
+  })
+  it('profile files add views; a profile never remaps a known view', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hs-profiles-'))
+    try {
+      writeFileSync(join(dir, 'extra.json'), JSON.stringify({ id: 'extra', sources: [{ kind: 'jenkins-view', name: 'ExtraView' }, { kind: 'other', name: 'Skip' }] }))
+      writeFileSync(join(dir, 'afternoon.json'), JSON.stringify({ id: 'afternoon', sources: [{ kind: 'jenkins-view', name: 'CustomAppWebTest' }] }))
+      writeFileSync(join(dir, 'broken.json'), '{nope')
+      const map = loadViewPipelines(dir)
+      expect(pipelineOfView('ExtraView', map)).toBe('extra')
+      expect(pipelineOfView('Skip', map)).toBeNull()
+      expect(pipelineOfView('CustomAppWebTest', map)).toBe('customapp')
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+  it('the real profiles of skills/automation-review load', () => {
+    expect(pipelineOfView('Grid', loadViewPipelines())).toBe('grid')
+  })
+  it('withViewPipelines stamps facts.pipeline on rows of a profile view, leaving known views and other rows alone', () => {
+    const map = new Map([['ExtraView', 'extra']])
+    const mk = (view, facts = {}) => ({ id: 'x', lane: 'pipeline-tc', view, facts })
+    const out = withViewPipelines([mk('ExtraView'), mk('Grid'), mk('ExtraView', { pipeline: 'own' }), mk(null)], map)
+    expect(out.map((r) => r.facts.pipeline)).toEqual(['extra', undefined, 'own', undefined])
   })
 })
 
 describe('dimValues, filter and breakdown', () => {
-  it('pipeline = the report family of a pipeline TC; other lanes have none', () => {
-    expect(dimValues(row('pipeline-tc', 'a', { tc: 'T' }, { source: { ref: '20261116-reporteditor/review.html' } }), 'pipeline')).toEqual(['ReportEditor'])
-    expect(dimValues(row('pipeline-tc', 'b', { tc: 'T' }, { source: { ref: '20261116-afternoon/x.json' } }), 'pipeline')).toEqual(['Afternoon'])
-    expect(dimValues(row('defect', 'c', {}), 'pipeline')).toEqual(['—'])
+  it('pipeline = facts.pipeline, else the pipeline of the view (legacy afternoon rows land by view); anything else is —', () => {
+    expect(dimValues(row('pipeline-tc', 'a', { tc: 'T' }, { view: 'ReportEditor' }), 'pipeline')).toEqual(['reporteditor'])
+    expect(dimValues(row('pipeline-tc', 'b', { tc: 'T' }, { view: 'CustomAppWebTest', source: { ref: 'afternoon/2026-11-20/x.json' } }), 'pipeline')).toEqual(['customapp'])
+    expect(dimValues(row('task-metric', 'c', { pipeline: 'grid' }, { view: null }), 'pipeline')).toEqual(['grid'])
+    expect(dimValues(row('pipeline-tc', 'd', { tc: 'T' }, { view: 'Nightly' }), 'pipeline')).toEqual(['—'])
+    expect(dimValues(row('defect', 'e', {}), 'pipeline')).toEqual(['—'])
+  })
+
+  it('platform-version = facts.platformVersion on any row, else —; attempt = first or retry on task-metric rows only', () => {
+    expect(dimValues(row('pipeline-tc', 'a', { platformVersion: '11.6.1' }), 'platform-version')).toEqual(['11.6.1'])
+    expect(dimValues(row('defect', 'b', {}), 'platform-version')).toEqual(['—'])
+    expect(dimValues(row('task-metric', 'c', { attempt: 1 }), 'attempt')).toEqual(['first'])
+    expect(dimValues(row('task-metric', 'd', { attempt: 3 }), 'attempt')).toEqual(['retry'])
+    expect(dimValues(row('pipeline-tc', 'e', { attempt: 3 }), 'attempt')).toEqual(['—'])
+  })
+
+  it('the platformVersion and pipeline filters keep matching rows', () => {
+    const keep = rowPredicate({ platformVersion: '11.6.1', pipeline: 'grid' })
+    expect(keep(row('task-metric', 'a', { platformVersion: '11.6.1', pipeline: 'grid' }))).toBe(true)
+    expect(keep(row('task-metric', 'b', { platformVersion: '11.6.2', pipeline: 'grid' }))).toBe(false)
+    expect(keep(row('task-metric', 'c', { platformVersion: '11.6.1', pipeline: 'customapp' }))).toBe(false)
   })
 
   it('a feature filter keeps rows of that feature, including multi-feature defects', () => {

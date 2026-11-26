@@ -9,7 +9,7 @@ import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { handCommand, handResumeCli } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { earlierRunIds } from '../../lib/hand/earlierRuns.mjs'
-import { pipelineDeps } from '../cli/pipelineFixture.mjs'
+import { fakeJenkins, pipelineDeps } from '../cli/pipelineFixture.mjs'
 import { PNG, PROD, RUN, createHandRun } from './handRun.mjs'
 
 const LATER = 'reporteditor:2026-11-19'
@@ -57,7 +57,7 @@ describe('hand-resume on a later run re-renders the earlier run of a settled cal
 
   beforeEach(async () => {
     t = await createHandRun()
-    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(t.root, 'pack.json') })
+    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(t.root, 'pack.json') })
     expect(later.state).toBe('handed-off')
     laterDir = later.runDir
     expect((await handCommand(['--run', laterDir], deps())).state).toBe('awaiting-hand')
@@ -119,7 +119,7 @@ describe('hand-resume on a same-day rerun settling a call of the first run of th
 
   beforeEach(async () => {
     t = await createHandRun()
-    const rerun = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-18'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(t.root, 'pack.json') })
+    const rerun = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-18'], { ...pipelineDeps(t.root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(t.root, 'pack.json') })
     expect(rerun).toMatchObject({ state: 'handed-off', runId: RERUN })
     rerunDir = rerun.runDir
     expect((await handCommand(['--run', rerunDir], t.deps())).state).toBe('awaiting-hand')

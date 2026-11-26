@@ -32,7 +32,7 @@ import { withProfileLock } from '../runstate/lock.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
 import { gateApproval } from './approveGate.mjs'
 import { caseScope, casesDirFor } from './approveScope.mjs'
-import { APPROVE_USAGE, HANDOFF_USAGE, parseApproveArgs, parseHandoffArgs } from './approveArgs.mjs'
+import { APPROVE_USAGE, HANDOFF_USAGE, minutesOf, parseApproveArgs, parseHandoffArgs } from './approveArgs.mjs'
 import { recordAndRegenerate, recordOnly } from './approveWrite.mjs'
 import { runDefaults } from './runDeps.mjs'
 
@@ -64,7 +64,7 @@ export const approvalRecords = ({ cases, kase, args, approvedAt }) => {
   const covered = args.cluster ? cases.filter((c) => c.cluster === kase.cluster).map((c) => c.caseId).toSorted() : [kase.caseId]
   return covered.map((caseId) => ({
     apiVersion: API_VERSION, kind: 'Approval', caseId, for: args.for, note: args.note, approvedAt, by: 'owner',
-    ...(args.cluster ? { cluster: kase.cluster } : {}),
+    ...(args.cluster ? { cluster: kase.cluster } : {}), ...(minutesOf(args.minutes) > 0 ? { minutes: minutesOf(args.minutes) } : {}),
   }))
 }
 

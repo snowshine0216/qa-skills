@@ -1,6 +1,7 @@
 // Breakdown and filter dimensions (METRICS-CATALOG "By function", SPEC-by-function §6). Pure.
 // A row has one value per dimension, except `feature`: a defect on two features is in both.
 import { weekStart } from './week.mjs'
+import { KNOWN_PIPELINES, pipelineOfView } from './pipelineViews.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 export const NO_FEATURE = '(no feature key)'
@@ -33,11 +34,20 @@ export const featuresOf = (row) => {
   return keys.length ? [...new Set(keys)].sort() : [NO_FEATURE]
 }
 
-// The daily report family a ref (or its view group) names: ReportEditor, else Afternoon.
-export const familyOfRef = (ref, group = '') => (/reporteditor/i.test(`${ref} ${group}`) ? 'ReportEditor' : 'Afternoon')
+// The pipeline of a pipeline TC or a task-metric row (SPEC D6): facts.pipeline, else the pipeline of its
+// view (legacy rows land in their pipeline by view); '—' for anything else and on other lanes.
+// An automation-review fix or run row has no view: its run's profile names the pipeline when the profile is one.
+const PIPELINE_LANES = new Set(['pipeline-tc', 'task-metric', 'fix', 'areview-run'])
+const profileOf = (row) => (typeof row.facts?.runId === 'string' ? row.facts.runId.split(':')[0] : row.facts?.profile ?? null)
+const knownProfile = (row) => (KNOWN_PIPELINES.includes(profileOf(row)) ? profileOf(row) : null)
+export const pipelineOf = (row) => {
+  if (!PIPELINE_LANES.has(row.lane)) return '—'
+  return row.facts?.pipeline ?? pipelineOfView(row.view) ?? (row.lane === 'fix' || row.lane === 'areview-run' ? knownProfile(row) : null) ?? '—'
+}
 
-// The daily report family of a pipeline TC (Afternoon, ReportEditor); '—' on other lanes.
-export const pipelineOf = (row) => (row.lane === 'pipeline-tc' ? familyOfRef(row.source?.ref ?? '') : '—')
+// The platform version a row was reviewed on (facts.platformVersion), and whether a task-metric row
+// is a first attempt or a retry (SPEC D6). '—' when a row has none.
+const attemptOf = (row) => (row.lane === 'task-metric' && Number.isInteger(row.facts?.attempt) ? (row.facts.attempt > 1 ? 'retry' : 'first') : '—')
 
 // automation-review decision dimensions (SPEC-scorecard-areview §4): the first call's decidedBy
 // family (rule / llm / guardrail / owner) and its rule id; '—' on every other row.
@@ -57,5 +67,7 @@ export const dimValues = (row, dim) => {
   if (Object.hasOwn(AREVIEW_FACT_DIMS, dim)) return [areviewFact(row, dim)]
   if (dim === 'feature') return featuresOf(row)
   if (dim === 'pipeline') return [pipelineOf(row)]
+  if (dim === 'platform-version') return [row.facts?.platformVersion ?? '—']
+  if (dim === 'attempt') return [attemptOf(row)]
   return [row[dim] ?? '—']
 }

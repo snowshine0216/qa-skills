@@ -26,6 +26,7 @@ import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
 import { addErrors } from '../runstate/state.mjs'
+import { withMetricsIfHandedOff } from '../metrics/endStep.mjs'
 import { stampEndIfHandedOff, stampStartIfNewSession, withWarnings } from '../runstate/stamps.mjs'
 import { parseResumeArgs, RESUME_USAGE } from './args.mjs'
 import { runDefaults, withHome } from './runDeps.mjs'
@@ -74,7 +75,8 @@ const resumeLocked = (d, runDir, profile, finalize, dataRoot) => async () => {
   if (!step) return notResumable(runDir, run)
   const started = await stampStartIfNewSession(d.stampIo, runDir)
   const body = await step(ctx, started.length > 0 ? addErrors(run, started) : run)
-  return withWarnings(body, [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))])
+  const stamped = [...started, ...(await stampEndIfHandedOff(d.stampIo, runDir, body))]
+  return withMetricsIfHandedOff({ runDir, dataRoot, env: d.env, now: d.now }, withWarnings(body, stamped))
 }
 
 export const resumeCommand = async (argv, deps = {}) => {

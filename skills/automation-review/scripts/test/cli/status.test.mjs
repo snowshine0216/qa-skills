@@ -9,7 +9,7 @@ import { listCommand, nextStep, statusCommand } from '../../lib/cli/status.mjs'
 import { showCommand } from '../../lib/cli/show.mjs'
 import { parseViewArgs } from '../../lib/cli/viewArgs.mjs'
 import { secretValues } from '../../lib/judgment/scrub.mjs'
-import { packWithPriors, pipelineDeps } from './pipelineFixture.mjs'
+import { fakeJenkins, packWithPriors, pipelineDeps } from './pipelineFixture.mjs'
 
 let root
 const deps = () => ({ env: { QA_SKILLS_MAIN_ROOT: root } })
@@ -23,7 +23,7 @@ beforeAll(async () => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-status-')))
   const first = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: packWithPriors(root) })
   expect(first.state).toBe('handed-off')
-  const second = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root), packPath: packWithPriors(root) })
+  const second = await runCommand(['--profile', 'reporteditor'], { ...pipelineDeps(root), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: packWithPriors(root) })
   expect(second.state).toBe('awaiting-judgment')
   plantSecret()
 })
@@ -58,9 +58,9 @@ describe('status', () => {
   it('per profile: the latest run with its state, the page, and the next step (dispatch + RESUME when it waits)', async () => {
     const out = await statusCommand([], deps())
     expect(out).toMatchObject({ exitCode: 0, command: 'status' })
-    expect(out.profiles.map((p) => p.profile)).toEqual(['afternoon', 'reporteditor'])
-    expect(out.profiles[0]).toEqual({ profile: 'afternoon', latest: null, lock: null })
-    const re = out.profiles[1]
+    expect(out.profiles.map((p) => p.profile)).toEqual(['customapp', 'grid', 'libraryhome', 'reporteditor', 'subscription'])
+    expect(out.profiles[0]).toEqual({ profile: 'customapp', latest: null, lock: null })
+    const re = out.profiles[3]
     expect(re.latest).toMatchObject({
       runId: 'reporteditor:2026-11-18-2', state: 'awaiting-judgment', runDir: join(profileDir(), '2026-11-18-2'),
       spawnManifest: join(profileDir(), '2026-11-18-2', 'judgment/manifest.json'),

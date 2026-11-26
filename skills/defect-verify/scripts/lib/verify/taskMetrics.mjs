@@ -1,0 +1,57 @@
+// Pure: the qa-task-metrics/v1 record for one verified defect (SPEC D3, D5). No I/O.
+const VERDICTS = Object.freeze({ pass: 'FIXED', failed: 'NOT_FIXED', blocked: 'BLOCKED' })
+const SUPERSEDED = 'superseded'
+
+// FIXED, NOT_FIXED or BLOCKED from apply.json, else results.json; null when neither says.
+export const verdictOf = ({ apply, results } = {}) => VERDICTS[apply?.verdict] ?? VERDICTS[results?.verdict] ?? null
+
+export const harnessVersionOf = (skillMd) => {
+  const front = /^---\n([\s\S]*?)\n---/.exec(String(skillMd))?.[1] ?? ''
+  return /^version:\s*(\S+)\s*$/m.exec(front)?.[1] ?? 'unknown'
+}
+
+// One window per verify run: a repeated read-ticket open (the 2nd, 3rd ...) starts the next one.
+export const attemptWindows = ({ startedAt, endedAt, verifyOpens }) => {
+  const starts = [startedAt, ...[...verifyOpens].sort().slice(1)]
+  return starts.map((s, i) => ({ startedAt: s, endedAt: starts[i + 1] ?? endedAt }))
+}
+
+const seconds = ({ startedAt, endedAt }) => Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000))
+
+const priced = (c) => c?.transcriptFound === true && typeof c.usd === 'number'
+
+const tokenTotal = (m) => Object.values(m.tokens).reduce((s, n) => s + n, 0)
+
+// The model with the most tokens, or null.
+const mainModelOf = (costs) => {
+  const totals = costs.flatMap((c) => Object.entries(c?.models ?? {})).reduce((acc, [m, v]) => ({ ...acc, [m]: (acc[m] ?? 0) + tokenTotal(v) }), {})
+  return Object.entries(totals).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+}
+
+const attemptOf = ({ window, cost, outcome, model, available, n }) => ({
+  n, kind: 'verify', started_at: window.startedAt, ended_at: window.endedAt, outcome, model,
+  elapsed_seconds: seconds(window), llm_cost_usd: available ? cost.usd : null,
+})
+
+// windows[i] pairs with costs[i] (a costSession result). verdict is the last attempt's outcome.
+export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0 }) => {
+  const available = costs.every(priced)
+  const model = mainModelOf(costs) ?? 'unknown'
+  const attempts = windows.map((window, i) => attemptOf({
+    window, cost: costs[i], available, n: i + 1, model: mainModelOf([costs[i]]) ?? model,
+    outcome: i === windows.length - 1 ? verdict : SUPERSEDED,
+  }))
+  const env = inclusion?.target?.env ?? null
+  const build = inclusion?.target?.container ?? null
+  return {
+    schema: 'qa-task-metrics/v1', skill: 'defect-verify', task_id: key, run_id: runName, task_type: 'defect_verification',
+    model, harness_version: harnessVersion, product_area: results?.component ?? results?.area ?? 'unknown',
+    build_id: build, platform_version: null, agent_verdict: verdict, reference_verdict: null, evidence,
+    round_id: runName, attempt: attempts.length, attempts, human_intervention_minutes: humanMinutes,
+    elapsed_seconds: attempts.reduce((s, a) => s + a.elapsed_seconds, 0),
+    llm_cost_usd: available ? attempts.reduce((s, a) => s + a.llm_cost_usd, 0) : null,
+    llm_cost_source: available ? 'transcript' : 'unavailable',
+    evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
+    context: { jira_key: key, env }, recorded_at: recordedAt,
+  }
+}

@@ -41,7 +41,7 @@ const readSecrets = (secretsReal) => {
   const stat = statSync(secretsReal)
   if (!stat.isFile() || (stat.mode & 0o777) !== 0o600) return { error: 'refused: the secrets file must be a regular file with mode 0600' }
   const secrets = parse(readText(secretsReal))
-  if (typeof secrets?.user !== 'string' || typeof secrets?.password !== 'string') return { error: 'the secrets file has no user and password' }
+  if (typeof secrets?.user !== 'string' || (typeof secrets?.password !== 'string' && typeof secrets?.passwordRef !== 'string')) return { error: 'the secrets file has no user and password' }
   return { secrets }
 }
 

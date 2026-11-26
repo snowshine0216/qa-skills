@@ -1,10 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { validateProfile, expandHome, handBatchSize, isProfileId } from '../../lib/runstate/profile.mjs'
 
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../../profiles')
+const IDS = ['reporteditor', 'grid', 'customapp', 'libraryhome', 'subscription']
 const load = (id) => JSON.parse(readFileSync(join(PROFILES, `${id}.json`), 'utf8'))
 
 const set = (obj, path, value) => {
@@ -14,14 +15,37 @@ const set = (obj, path, value) => {
 }
 
 describe('committed profiles', () => {
-  it.each(['afternoon', 'reporteditor'])('%s validates', (id) => {
+  it.each(IDS)('%s validates', (id) => {
     expect(validateProfile(load(id), id)).toEqual({ ok: true, errors: [] })
   })
 
-  it('afternoon covers the three afternoon views at 13:30', () => {
-    const p = load('afternoon')
-    expect(p.sources.map((s) => s.name)).toEqual(['CustomAppWebTest', 'LibraryHome', 'SubscriptionWebTest'])
-    expect(p.schedule.at).toBe('13:30')
+  it.each([['grid', 'Grid', '11:00'], ['customapp', 'CustomAppWebTest', '13:30'], ['libraryhome', 'LibraryHome', '13:40'], ['subscription', 'SubscriptionWebTest', '13:50']])('%s covers the %s view at %s', (id, view, at) => {
+    const p = load(id)
+    expect(p.sources).toEqual([{ kind: 'jenkins-view', name: view }])
+    expect(p.title).toBe(view)
+    expect(p.pipeline).toBe(id)
+    expect(p.schedule.at).toBe(at)
+    expect(p.schedule.roundDeadline).toBe('16:00')
+  })
+
+  it.each(['customapp', 'libraryhome', 'subscription'])('%s reads the retired afternoon runs of its own view', (id) => {
+    expect(load(id).history).toEqual({ legacyProfiles: [{ id: 'afternoon', sources: [load(id).sources[0].name] }] })
+  })
+
+  it('afternoon is retired and the other two have no legacy history', () => {
+    expect(existsSync(join(PROFILES, 'afternoon.json'))).toBe(false)
+    expect(load('reporteditor').history).toBeUndefined()
+    expect(load('grid').history).toBeUndefined()
+  })
+
+  it('validates pipeline, history.legacyProfiles and schedule.roundDeadline', () => {
+    const p = load('customapp')
+    const bad = (patch) => validateProfile({ ...p, ...patch }, 'customapp').errors.join('|')
+    expect(bad({ pipeline: 'grid' })).toMatch(/pipeline/)
+    expect(bad({ history: { legacyProfiles: [{ id: 'Bad Id', sources: ['x'] }] } })).toMatch(/legacyProfiles\[0\]\.id/)
+    expect(bad({ history: { legacyProfiles: [{ id: 'afternoon', sources: [] }] } })).toMatch(/legacyProfiles\[0\]\.sources/)
+    expect(bad({ history: { legacyProfiles: 'x' } })).toMatch(/legacyProfiles/)
+    expect(bad({ schedule: { ...p.schedule, roundDeadline: '4pm' } })).toMatch(/roundDeadline/)
   })
 
   it('reporteditor covers the ReportEditor view at 10:00', () => {
@@ -30,30 +54,30 @@ describe('committed profiles', () => {
     expect(p.schedule.at).toBe('10:00')
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s runs approved fixes as draft PRs, at most 3 per fire (SPEC-actions Q4)', (id) => {
+  it.each(IDS)('%s runs approved fixes as draft PRs, at most 3 per fire (SPEC-actions Q4)', (id) => {
     expect(load(id).handoff.fix).toEqual({ mode: 'approved-draft', maxPerRun: 3 })
   })
 
   // Owner decision 2026-11-20 (SPEC-actions Q1): both profiles file into BCIN as Defect, priority Low, label
   // ai-discovered; no components, no assignee.
-  it.each(['afternoon', 'reporteditor'])('%s files into BCIN as a Low Defect labelled ai-discovered (owner decision)', (id) => {
+  it.each(IDS)('%s files into BCIN as a Low Defect labelled ai-discovered (owner decision)', (id) => {
     expect(load(id).handoff.jira).toMatchObject({ project: 'BCIN', issueType: 'Defect', labels: ['ai-discovered'], priority: 'Low' })
   })
 
   // Owner decision 2026-11-21: BCIN Defects require Regression, Release and Build Number (jira-cli custom fields).
-  it.each(['afternoon', 'reporteditor'])('%s sends Regression Yes, Release 26.12 and the case Library build as Build Number', (id) => {
+  it.each(IDS)('%s sends Regression Yes, Release 26.12 and the case Library build as Build Number', (id) => {
     const { custom, buildNumber } = load(id).handoff.jira
     expect(custom).toEqual({ regression: 'Yes', release: '26.12' })
     expect(buildNumber).toBe('build-number')
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s schedule is { at, model, tools } (the 48 h fields are gone)', (id) => {
-    expect(Object.keys(load(id).schedule)).toEqual(['at', 'model', 'tools'])
+  it.each(IDS)('%s schedule is { at, model, roundDeadline, tools } (the 48 h fields are gone) plus roundDeadline', (id) => {
+    expect(Object.keys(load(id).schedule)).toEqual(['at', 'model', 'roundDeadline', 'tools'])
   })
 
-  it.each(['afternoon', 'reporteditor'])('%s pins the session model and scopes each session to its own tools (T24, ADR 0054)', (id) => {
+  it.each(IDS)('%s pins the session model and scopes each session to its own tools (T24, ADR 0054)', (id) => {
     const { model, tools } = load(id).schedule
-    expect(model).toBe('claude-opus-5-5')
+    expect(model).toBe('claude-sonnet-5-5')
     expect(tools.review).toEqual(expect.arrayContaining(['Read', 'Agent(automation-review-judge)', 'Agent(automation-review-synth)', 'Bash(bash skills/automation-review/scripts/run.sh run *)', 'Bash(bash skills/automation-review/scripts/run.sh resume *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/judgment/**)`]))
     expect(tools.hand).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(bash skills/automation-review/scripts/run.sh hand *)', 'Bash(bash skills/automation-review/scripts/run.sh hand-resume *)', 'Bash(playwright-cli *)', 'Bash(bash skills/automation-review/scripts/hand-login.sh *)', 'Bash(bash skills/automation-review/scripts/hand-setup.sh *)', `Edit(/{dataRoot}/output/automation-review/${id}/*/hand/**)`]))
     expect(tools.review.some((t) => /hand/.test(t))).toBe(false)
@@ -61,7 +85,7 @@ describe('committed profiles', () => {
 
   // SPEC-actions "Clarified in F5" (agent writes, scheduler acts): session C reads its profile's runs and the skill,
   // and writes ticket files only; no Bash at all (run.sh file runs from scheduled.sh after the session).
-  it.each(['afternoon', 'reporteditor'])('%s gives session C (file) read and ticket-write rules only', (id) => {
+  it.each(IDS)('%s gives session C (file) read and ticket-write rules only', (id) => {
     expect(load(id).schedule.tools.file).toEqual([
       `Read(/{dataRoot}/output/automation-review/${id}/**)`,
       'Read(./skills/automation-review/**)',
@@ -71,7 +95,7 @@ describe('committed profiles', () => {
 
   // Session D reads its case's run, its worktree and the skills, and edits only the worktree's specs and page objects
   // plus, under the fix folder, context/, the plan and PR.md; the placeholders name its own case (sessionTools).
-  it.each(['afternoon', 'reporteditor'])('%s gives session D (fix) read and edit rules only, per case', (id) => {
+  it.each(IDS)('%s gives session D (fix) read and edit rules only, per case', (id) => {
     const tools = load(id).schedule.tools.fix
     expect(tools).toEqual([
       'Read(/{runDir}/**)', 'Read(/{worktree}/**)', 'Read(./skills/qa-wdio-fix-jobs/**)', 'Read(./skills/automation-review/**)',

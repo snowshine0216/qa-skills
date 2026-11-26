@@ -11,7 +11,9 @@ import { parseRunId, slug, validateCase, validateOutcome, validateRunSummary } f
 import { isSafeRepoPath } from '../io/gitIo.mjs'
 import { historyFor } from '../outcomes/history.mjs'
 import { listNames } from './runFolder.mjs'
-import { assembleEntries, callOf, callsByKey, earlierRuns, handFromOutcome, specQueries } from './historyAssemble.mjs'
+import { listEarlierRuns } from './historyRuns.mjs'
+import { keepSources } from './historySources.mjs'
+import { assembleEntries, callOf, callsByKey, handFromOutcome, specQueries } from './historyAssemble.mjs'
 import { handFromFile } from '../../../../../lib/qa-review/handResult.mjs'
 import { outcomesPath } from '../../../../../lib/qa-review/dataRoot.mjs'
 
@@ -59,8 +61,15 @@ const readHandFiles = async (io, dir, runId, warnings) => {
   return found
 }
 
-const readRun = async (io, profileDir, run, keys, warnings) => {
-  const dir = join(profileDir, run.folder)
+// A legacy slice keeps only the hand results of the calls it kept (a result with no caseId stays).
+const handOf = (run, kept, hand) => {
+  if (run.sources === null) return hand
+  const ids = new Set(kept.map((p) => p.entry.caseId))
+  return hand.filter((h) => !h.caseId || ids.has(h.caseId))
+}
+
+const readRun = async (io, run, keys, warnings) => {
+  const dir = run.dir
   const text = await io.readText(join(dir, 'review-summary.json'))
   if (text === null) return null // never rendered: no calls
   const parsed = parseJson(text)
@@ -69,7 +78,8 @@ const readRun = async (io, profileDir, run, keys, warnings) => {
   const wanted = parsed.value.cases.filter((e) => keys.has(e.caseKey))
   const files = await readCaseFiles(io.readText, dir, wanted)
   if (files.error) { warnings.push(`history: skipped ${run.runId}: ${files.error}`); return null }
-  return { ...run, calls: files.pairs.map((p) => callOf(run, p.entry, p.kase)), hand: await readHandFiles(io, dir, run.runId, warnings) }
+  const kept = keepSources(run.sources, files.pairs)
+  return { ...run, calls: kept.map((p) => callOf(run, p.entry, p.kase)), hand: handOf(run, kept, await readHandFiles(io, dir, run.runId, warnings)) }
 }
 
 const outcomeLine = (line, n, warnings) => {
@@ -116,10 +126,9 @@ export const buildHistory = async ({ cases, dataRoot, profile, runId, io = {}, o
   const fsIo = { readText: io.readText ?? defaultReadText, listNames: io.listNames ?? listNames }
   const warnings = []
   const keys = new Set(cases.map((c) => c.caseKey))
-  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const runs = []
-  for (const run of earlierRuns(await fsIo.listNames(profileDir), profile.id, runId)) {
-    const read = await readRun(fsIo, profileDir, run, keys, warnings)
+  for (const run of await listEarlierRuns({ dataRoot, profile, runId, list: fsIo.listNames })) {
+    const read = await readRun(fsIo, run, keys, warnings)
     if (read) runs.push(read)
   }
   const outcomes = await readOutcomes(fsIo, dataRoot, warnings)

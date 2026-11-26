@@ -49,7 +49,19 @@ const sourceErrors = (sources) => {
   ])
 }
 
+const legacyErrors = (history) => {
+  if (history === undefined) return []
+  const list = history?.legacyProfiles
+  if (!isObject(history) || (list !== undefined && !Array.isArray(list))) return ['history.legacyProfiles: must be an array of { id, sources }']
+  return (list ?? []).flatMap((l, i) => [
+    ...check(isProfileId(l?.id), `history.legacyProfiles[${i}].id`, 'must be a valid profile id'),
+    ...check(Array.isArray(l?.sources) && l.sources.length > 0 && l.sources.every(isText), `history.legacyProfiles[${i}].sources`, 'must be a non-empty array of view names'),
+  ])
+}
+
 const identityErrors = (p, expectedId) => [
+  ...check(p.pipeline === undefined || p.pipeline === p.id, 'pipeline', 'must equal the profile id when present'),
+  ...legacyErrors(p.history),
   ...check(isProfileId(p.id) && p.id === expectedId, 'id', `must equal the profile file name "${expectedId}"`),
   ...check(isText(p.title), 'title', 'must be a non-empty string'),
   ...check(ADAPTERS.includes(p.adapter), 'adapter', `must be one of ${ADAPTERS.join(', ')}`),
@@ -73,6 +85,7 @@ const RETIRED_SCHEDULE_FIELDS = Object.freeze(['everyHours', 'catchUpAfterHours'
 
 const scheduleErrors = (schedule) => [
   ...check(isClock(schedule?.at), 'schedule.at', 'must be HH:MM'),
+  ...check(schedule?.roundDeadline === undefined || isClock(schedule.roundDeadline), 'schedule.roundDeadline', 'must be HH:MM (optional)'),
   ...check(schedule?.days === undefined || isWeekdayList(schedule.days), 'schedule.days', `must be distinct weekdays of ${WEEKDAYS.join(', ')} (optional)`),
   ...RETIRED_SCHEDULE_FIELDS.flatMap((f) => check(schedule?.[f] === undefined, `schedule.${f}`, 'is retired: the cadence is weekday slots (schedule-settings.jsonl)')),
   ...sessionConfigErrors(schedule),

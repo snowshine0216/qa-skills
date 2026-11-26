@@ -9,6 +9,7 @@ import { firstFreeRunName, isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUT
 import { parseStepArgs, buildStepTraceRecord } from './steps.mjs'
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { reportSummary } from './costReport.mjs'
+import { writeEndMetrics } from './taskMetricsEnd.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const usageError = (message) => ({ code: 1, stdout: '', stderr: `${message}\n` })
@@ -69,7 +70,8 @@ const closeOpenSteps = async (runDir, deps) => {
   }
 }
 
-// Order: close open steps, stamp the end, then write the cost report and print its totals line.
+// Order: close open steps, stamp the end, write the cost report (print its totals line), then the task metrics.
+// deps.metrics (see taskMetricsEnd.mjs) is optional; without it no record is written.
 export const runEnd = async (args, deps) => {
   const [runDir] = args
   if (!isVerifyRunDir(runDir) || !deps.isDir(runDir)) {
@@ -78,7 +80,8 @@ export const runEnd = async (args, deps) => {
   const closed = await closeOpenSteps(runDir, deps)
   const stamped = warning(stampWarning({ runDir, phase: 'end' }, deps.writeStamp))
   const summary = await reportSummary(runDir, deps)
-  return ok(summary.stdout, closed + stamped + summary.stderr)
+  const metrics = deps.metrics ? await writeEndMetrics(runDir, deps.metrics) : ''
+  return ok(summary.stdout, closed + stamped + summary.stderr + metrics)
 }
 
 // Appends one step record. Returns '' when written, else the warning text. Never throws.

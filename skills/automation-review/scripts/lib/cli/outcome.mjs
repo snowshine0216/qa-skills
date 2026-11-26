@@ -18,12 +18,14 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { API_VERSION, parseCaseKey } from '../../../../../lib/qa-review/index.mjs'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
+import { metricsForSettled } from '../metrics/endStep.mjs'
 import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
 import { withPublish } from '../runstate/inPlaceRender.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { reRenderRunAt } from '../runstate/reRenderRun.mjs'
 import { caseRef, readCaseFile } from './knownCase.mjs'
+import { minutesOf } from './approveArgs.mjs'
 import { OUTCOME_USAGE, parseOutcomeArgs } from './outcomeArgs.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -32,7 +34,7 @@ const isoNow = (now) => now().toISOString().replace(/\.\d{3}Z$/, 'Z')
 /** Pure: the hand-verdict Outcome a person reports for one call. */
 export const handVerdictEvent = ({ caseId, caseKey, args, observedAt }) => ({
   apiVersion: API_VERSION, kind: 'Outcome', caseKey, settles: caseId, event: 'hand-verdict',
-  value: { verdict: args.verdict, when: args.when, ...(args.jira ? { jira: args.jira } : {}), ...(args.note ? { note: args.note } : {}) },
+  value: { verdict: args.verdict, when: args.when, ...(args.jira ? { jira: args.jira } : {}), ...(args.note ? { note: args.note } : {}), ...(minutesOf(args.minutes) > 0 ? { minutes: minutesOf(args.minutes) } : {}) },
   observedAt, source: { kind: 'person', ref: 'outcome add' },
 })
 
@@ -61,10 +63,11 @@ const addLocked = (d, dataRoot, kase, args) => async () => {
   const event = handVerdictEvent({ caseId: kase.caseId, caseKey: kase.caseKey, args, observedAt: isoNow(d.now) })
   const appended = await appendOutcomes(dataRoot, [event])
   if (!appended.ok) return invalid('outcome add', appended)
+  const metrics = await metricsForSettled({ dataRoot, env: d.env, now: d.now }, [kase.caseId])
   return {
     exitCode: 0, command: 'outcome add', path: appended.path, caseId: kase.caseId, event: 'hand-verdict', verdict: args.verdict,
     appended: appended.appended, ...(appended.appended === 0 ? { unchanged: true } : {}),
-    ...renderPart(await reRenderRun(d, dataRoot, kase)),
+    ...renderPart(await reRenderRun(d, dataRoot, kase)), ...(metrics.length > 0 ? { warnings: metrics } : {}),
   }
 }
 

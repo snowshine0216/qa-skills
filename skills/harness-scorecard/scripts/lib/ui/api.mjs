@@ -11,10 +11,12 @@ import { FUNCTION_ROUTES } from './functionsApi.mjs'
 import { DELIVERY_ROUTES, releaseParamError, rowsOptions } from './deliveryApi.mjs'
 import { tcSummary, unitNames, unitSummary } from './tcRows.mjs'
 import { shapeGroups } from './unitsDisplay.mjs'
+import { filterMeta } from './filterMeta.mjs'
+import { tcFailFrequency } from '../metrics/tcFailFrequency.mjs'
 import { ESCAPE_JQL_NOTE, escapeJql, testedFeatures } from './escapeJql.mjs'
 
-const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature']
-const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'origin']
+const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature', 'platformVersion', 'pipeline']
+const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'origin', 'platform-version', 'attempt']
 
 const reply = (status, body) => ({ status, body })
 const filterFrom = (params) => Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]))
@@ -25,7 +27,7 @@ const knownMetric = (id) => {
 
 const results = ({ ledger, options }) => {
   const { results: list, violations } = computeAll(ledger.rows, options)
-  return reply(200, { results: list, violations, meta: { asOf: options.asOf, rows: ledger.rows.length, filter: options.filter } })
+  return reply(200, { results: list, violations, meta: { asOf: options.asOf, rows: ledger.rows.length, filter: options.filter, ...filterMeta(ledger.rows) } })
 }
 
 const breakdownRoute = ({ ledger, options, params }) => {
@@ -74,7 +76,18 @@ const coverageRoute = (input) => {
 
 const queueRoute = ({ ledger, options }) => reply(200, { items: reviewQueue(ledger.rows, { asOf: options.asOf, jiraWrites: ledger.jiraWrites ?? [], codebook: options.codebook, tracked: options.trackedReleases }) })
 
-const ROUTES = { '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES, ...DELIVERY_ROUTES }
+// areview.tc-fail-frequency as a table (SPEC D6, T13): the same filters, a bounded `limit` (default 50).
+const DEFAULT_LIMIT = 50
+const tcFailFrequencyRoute = ({ ledger, options, params }) => {
+  const raw = params.get('limit')
+  if (raw !== null && !/^[1-9]\d*$/.test(raw)) return reply(400, { error: 'INVALID_LIMIT', limit: raw })
+  const entries = tcFailFrequency(ledger.rows, { filter: options.filter, limit: raw === null ? DEFAULT_LIMIT : Number(raw) })
+  return reply(200, { entries, meta: { asOf: options.asOf, filter: options.filter, limit: raw === null ? DEFAULT_LIMIT : Number(raw), ...filterMeta(ledger.rows) } })
+}
+
+const filtersRoute = ({ ledger }) => reply(200, filterMeta(ledger.rows))
+
+const ROUTES = { '/api/filters': filtersRoute, '/api/tc-fail-frequency': tcFailFrequencyRoute, '/api/results': results, '/api/breakdown': breakdownRoute, '/api/rows': rowsRoute, '/api/tcs': tcsRoute, '/api/coverage': coverageRoute, '/api/queue': queueRoute, ...FUNCTION_ROUTES, ...DELIVERY_ROUTES }
 
 export const apiResponse = (pathname, params, ledger, asOf) => {
   const route = ROUTES[pathname]

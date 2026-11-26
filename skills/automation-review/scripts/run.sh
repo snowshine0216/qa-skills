@@ -11,6 +11,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
   bash skills/automation-review/scripts/run.sh hand --run <run folder> [--include-cleared]     # hand check of a handed-off run
   bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh metrics backfill [--pipeline <id>] [--since YYYY-MM-DD]  # write qa-task-metrics/v1 files for existing runs
   bash skills/automation-review/scripts/run.sh pending --run <run folder>  # read-only: outputs the awaited manifest still needs
   bash skills/automation-review/scripts/run.sh known list
   bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
@@ -18,6 +19,8 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh known retire <K-dddd>
   bash skills/automation-review/scripts/run.sh known add --from-case <caseId> --reason jira|wont-fix|acceptable|baseline-refresh-suite \
       [--jira KEY] [--review-by YYYY-MM-DD] [--note "<text>"]
+  bash skills/automation-review/scripts/run.sh credentials list                   # saved test-account keys (no values)
+  bash skills/automation-review/scripts/run.sh credentials forget --key <KEY>      # drop one key from .env and the index
   bash skills/automation-review/scripts/run.sh status [--profile <id>]     # latest run per profile + next step
   bash skills/automation-review/scripts/run.sh list [--profile <id>]       # runs per profile, newest first
   bash skills/automation-review/scripts/run.sh show --case <caseId>        # one case, public view (no secrets)
@@ -37,7 +40,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 
-Profiles: skills/automation-review/profiles/<id>.json (afternoon, reporteditor).
+Profiles: skills/automation-review/profiles/<id>.json (reporteditor, grid, customapp, libraryhome, subscription).
 With cases pending after the rules, `run` writes judgment/manifest.json, stops at awaiting-judgment
 and prints SPAWN_MANIFEST: <path> and RESUME: <command> after the JSON line; dispatch the manifest,
 then run the RESUME command. resume validates the outputs: a missing or invalid one gets one repair

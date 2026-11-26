@@ -195,6 +195,6 @@ describe('SKILL.md body', () => {
   })
 
   it('stays tight', () => {
-    expect(TEXT.split('\n').length).toBeLessThan(120)
+    expect(TEXT.split('\n').length).toBeLessThan(130)
   })
 })

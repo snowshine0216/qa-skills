@@ -16,6 +16,7 @@
 //               hand-done (exit 1).
 // The results passed in are already scrubbed of secret values.
 import { join } from 'node:path'
+import { metricsWarnings } from '../metrics/endStep.mjs'
 import { HAND_SKILL } from '../io/stampIo.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
@@ -92,7 +93,7 @@ export const reRender = async (ctx, run) => {
   const saved = await saveRun(ctx, r.run)
   const p = await publishRun(ctx, saved)
   const published = await saveRun(ctx, p.run)
-  const warnings = [...earlier.warnings, ...(await stampEnd(ctx.stampIo, ctx.runDir, HAND_SKILL))]
+  const warnings = [...earlier.warnings, ...(await stampEnd(ctx.stampIo, ctx.runDir, HAND_SKILL)), ...(await metricsWarnings({ runDir: ctx.runDir, dataRoot: ctx.dataRoot, env: ctx.env, now: ctx.clock }))]
   return {
     exitCode: 0, state: published.state, hand: handSummary(published), render: r.render, ...publishBody(p),
     rerenderedRuns: earlier.rerenderedRuns, ...(warnings.length > 0 ? { warnings } : {}),

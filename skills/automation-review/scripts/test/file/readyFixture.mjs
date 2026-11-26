@@ -9,7 +9,7 @@ import { approvalsPath } from '../../lib/handoff/io.mjs'
 export const runFolder = (root, profile, date) => join(root, 'output', 'automation-review', profile, date)
 
 /** Plants run <profile>:<date> with case TC <tc>; returns its caseId. */
-export const plantFailProduct = (root, { profile = 'afternoon', date, tc = 'TC85654', approved = true, repro = true }) => {
+export const plantFailProduct = (root, { profile = 'customapp', date, tc = 'TC85654', approved = true, repro = true }) => {
   const runId = `${profile}:${date}`
   const caseId = `${runId}:wdio-jenkins:Menubar:${tc}`
   const dir = runFolder(root, profile, date)

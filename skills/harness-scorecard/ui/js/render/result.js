@@ -2,11 +2,12 @@
 // Rates show value, k/n and a CI; cost ratios (kind "ratio") are sums, so they show no CI and no k/n.
 import { ciLabel, compactCount, days, duration, esc, pct, plural, usd, whole } from '../format.js';
 import { ciStrip } from './primitives.js';
+import { TASK_METRICS, taskCell } from './taskCells.js';
 
 const SOURCE_NAMES = {
   jira: 'Jira', github: 'GitHub', 'qa-test-plan': 'qa-test-plan runs', 'qa-test-run': 'qa-test-run runs',
   'qa-wdio-fix-jobs': 'qa-wdio-fix-jobs runs', 'qa-wdio-author': 'qa-wdio-author runs',
-  usage: 'Agent session usage',
+  usage: 'Agent session usage', taskmetrics: 'skill task metrics',
 };
 
 const sourceOf = (reason) => (reason ?? '').split(':')[1] ?? '';
@@ -42,6 +43,7 @@ export const partialBadge = (r) =>
 const UNAVAILABLE_TEXT = {
   NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs',
   NO_SESSIONS: 'no session in this span', COST_NOT_REPORTED: 'no session reported its cost', TIME_NOT_REPORTED: 'time not reported yet',
+  NO_TASK_METRICS: 'No task metrics yet: the skill has not written metrics files for this period',
 };
 export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to measure';
 
@@ -115,6 +117,7 @@ export const resultCell = (r) => {
   if (r.state === 'later-stage') return `<span class="stage-tag">${esc(r.reason === 'STAGE_3' ? 'Stage 3' : r.reason)}</span>`;
   if (r.state === 'error') return errorChip(r);
   if (r.state === 'unavailable') return `<span class="note">— ${esc(unavailableText(r))}</span>`;
+  if (TASK_METRICS.has(r.metricId) && r.value !== null) return `${taskCell(r)} ${partialBadge(r)}`;
   if (r.kind === 'count') return `<b>${r.count}</b> ${partialBadge(r)}`;
   if (r.kind === 'ratio') return `<b>${esc(valueText(r))}</b> <span class="note">${esc(ratioFacts(r))}</span> ${partialBadge(r)}`;
   if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'session')} reported</span> ${partialBadge(r)}`;

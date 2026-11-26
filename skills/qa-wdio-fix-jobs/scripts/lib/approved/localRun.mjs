@@ -6,10 +6,14 @@
 //                    qa-wdio-author's local-green, kept here: the two skills share no scripts)
 import { join } from 'node:path'
 
-export const localRunCommand = ({ worktree, baseUrl, tester, caseIds }) => ({
+/** `text` with every occurrence of the password replaced by [redacted] (a run log, an argv echo); '' or none: unchanged. */
+export const redactPassword = (text, password) => (password ? String(text ?? '').split(password).join('[redacted]') : String(text ?? ''))
+
+// The password (credential store, SPEC D7) goes to the child's argv only; callers never log the command.
+export const localRunCommand = ({ worktree, baseUrl, tester, caseIds, password = '' }) => ({
   cwd: join(worktree, 'tests', 'wdio'),
   argv: ['run', 'regression', '--', `--baseUrl=${baseUrl}`, `--params.credentials.username=${tester}`,
-    '--params.credentials.password=', `--tcList=${caseIds.join(',')}`],
+    `--params.credentials.password=${password}`, `--tcList=${caseIds.join(',')}`],
   env: { HEADLESS: '1' },
 })
 

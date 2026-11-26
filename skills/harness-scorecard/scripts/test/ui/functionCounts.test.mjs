@@ -10,9 +10,11 @@ const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane,
 const receipts = ['areview-summary', 'areview-hand', 'areview-outcomes', 'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage']
   .map((sourceId) => ({ sourceId, status: 'ok', startedAt: 'a', finishedAt: '2026-11-16T00:00:00Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
 
-const tc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+// The view is the pipeline's Jenkins view, as the areview reader writes it (the ref's folder is a legacy hint only).
+const viewOfRef = (ref) => (/reporteditor/.test(ref) ? 'ReportEditor' : /afternoon/.test(ref) ? 'LibraryHome' : null)
+const tc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { origin: 'areview', tc: id, triage: 'script', hand: null, inSummary: true, jiraKeys: [], ...facts }, { job, view: viewOfRef(ref), source: source(ref) })
 // A Grok-era row (no origin): automation-review counts never read it.
-const grokTc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: 'product', inSummary: true, jiraKeys: [], ...facts }, { job, source: source(ref) })
+const grokTc = (id, date, job, ref, facts = {}) => row('pipeline-tc', `${date}:${job}:${id}`, date, { tc: id, triage: 'script', hand: 'product', inSummary: true, jiraKeys: [], ...facts }, { job, view: viewOfRef(ref), source: source(ref) })
 const defect = (key, date, labels, regression, extra = {}) => row('defect', key, date, { labels, regression, workflow: 'other', workflowBasis: null, status: 'To Do', resolution: null, created: `${date}T01:00:00.000-0400`, tcIds: [], featureKeys: [], ...extra })
 const fix = (id, date, origin, prs) => row('fix', id, date, { origin, tc: id, step: prs.length ? 'merged' : 'plan', outcome: 'green', pr: prs[0] ?? null, prs })
 const verify = (key, date, label) => row('verify', key, date, { label, labelAt: `${date}T02:00:00.000Z`, labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] })

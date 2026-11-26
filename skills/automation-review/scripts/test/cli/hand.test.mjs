@@ -13,7 +13,7 @@ import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
 import { stageRecordsOf, traceFile } from '../../lib/runstate/measure.mjs'
 import { tcVerdicts } from '../hand/handReportRows.mjs'
-import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
+import { fakeJenkins, packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
 const PROD = `${RUN}:wdio-jenkins:Menubar:TC85654`
@@ -272,7 +272,7 @@ describe('hand over two runs: an earlier open call on the same TC', () => {
     .map((n) => `${n}:${createHash('sha256').update(readFileSync(join(path, n))).digest('hex')}`).join('\n')
 
   it('checks the TC once, settles the earlier call as an inherited sibling, and rewrites only the earlier run page', async () => {
-    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
+    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(root, 'pack.json') })
     expect(later.state).toBe('handed-off')
     const first = dir
     const before = folderHash(first)

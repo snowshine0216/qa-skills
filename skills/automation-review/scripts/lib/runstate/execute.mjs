@@ -10,8 +10,11 @@
 // clearance events are appended to outcomes.jsonl (clearancePhase), so history sees them.
 import { join } from 'node:path'
 import { slug, validateCase } from '../../../../../lib/qa-review/index.mjs'
-import { coveredByOthers, extractWithConsole, gatherRun, snapshotViews, withSignals } from '../adapters/wdio-jenkins/index.mjs'
+import { extractWithConsole, gatherRun, withSignals } from '../adapters/wdio-jenkins/index.mjs'
+import { roundBuilds } from '../adapters/wdio-jenkins/roundGather.mjs'
+import { reviewRefs, roundRecord, roundSnapshots } from '../adapters/wdio-jenkins/roundJobs.mjs'
 import { clearancePhase } from './clearancePhase.mjs'
+import { credentialsPhase } from './credentialsPhase.mjs'
 import { gatherClearance } from './clearanceGather.mjs'
 import { decidePhase } from './decidePhase.mjs'
 import { GATHERED_FILE, storedGather } from './gatherStore.mjs'
@@ -22,6 +25,8 @@ import { gatherRecord, rulesReport, runReport, spectreWarnings } from './report.
 import { renderPhase } from './renderPhase.mjs'
 import { saveRun, writeJsonAtomic, writeTextAtomic } from './runFolder.mjs'
 import { loadShotRecovery } from './savedSpectre.mjs'
+import { preselectRound } from './roundPreselect.mjs'
+import { roundCounts } from './roundCounts.mjs'
 
 const isoNow = (clock) => clock().toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -31,27 +36,33 @@ const advance = (run, to, at) => {
   return next.run
 }
 
+// The round (round.mjs) is selected by `run` before the run folder exists (cli/runCommand.mjs); a caller without it
+// selects here. Only the round's failing builds are gathered; the snapshot kept is the round's jobs at their round build.
+const roundOf = async (ctx) =>
+  ctx.preselected ?? preselectRound({ profile: ctx.profile, io: ctx.io, profileDir: join(ctx.runDir, '..') })
+
 const gatherPhase = async (ctx, run) => {
   const trace = phaseTracer(ctx.runDir, ctx.runId)
   const startedAt = isoNow(ctx.clock)
   trace('gather', 'open', startedAt)
-  const snapshots = await snapshotViews(ctx.profile, ctx.io).catch((error) => ({ error }))
-  if (snapshots.error) {
-    trace('gather', 'fail', isoNow(ctx.clock), snapshots.error.message)
-    return { envError: snapshots.error.message, run: addErrors(run, [`gather: ${snapshots.error.message}`]) }
+  const pre = await roundOf(ctx)
+  if (pre.error) {
+    trace('gather', 'fail', isoNow(ctx.clock), pre.error.message)
+    return { envError: pre.error.message, run: addErrors(run, [`gather: ${pre.error.message}`]) }
   }
+  const { round } = pre
+  const { byJob, warnings: buildWarnings } = await roundBuilds(round, pre.snapshots, ctx.io)
+  const snapshots = roundSnapshots(round, pre.snapshots, byJob)
   await writeJsonAtomic(join(ctx.runDir, 'snapshot.json'), snapshots)
-  const others = ctx.others ?? { profiles: [], warnings: [] }
-  const { covered, warnings } = await coveredByOthers(ctx.profile, others.profiles, ctx.io)
   const recoverShot = ctx.dataRoot ? loadShotRecovery(ctx) : undefined // F1i: an earlier run's Spectre images
-  const raw = await gatherRun(snapshots, ctx.profile, ctx.io, ctx.runDir, covered, { runId: ctx.runId, recoverShot })
+  const raw = await gatherRun(reviewRefs(round, byJob), ctx.profile, ctx.io, ctx.runDir, { runId: ctx.runId, recoverShot })
   const gathered = { ...raw, clearance: await (ctx.gatherClearance ?? gatherClearance)(ctx, { snapshots, gathered: raw }) }
   await writeJsonAtomic(join(ctx.runDir, GATHERED_FILE), storedGather(gathered))
   const base = gatherRecord(gathered)
-  const record = { ...base, warnings: [...others.warnings, ...warnings, ...spectreWarnings(base.spectre)] }
+  const record = { ...base, warnings: [...(round.warnings ?? []), ...buildWarnings, ...spectreWarnings(base.spectre)] }
   const endedAt = isoNow(ctx.clock)
   trace('gather', 'close', endedAt)
-  const done = withFields(addPhase(run, { name: 'gather', startedAt, endedAt }), { gather: record })
+  const done = withFields(addPhase(run, { name: 'gather', startedAt, endedAt }), { gather: record, round: roundRecord(round) })
   return { snapshots, gathered, run: advance(done, 'gathered', isoNow(ctx.clock)) }
 }
 
@@ -73,7 +84,8 @@ const extractPhase = async (ctx, run, gathered) => {
   const endedAt = isoNow(ctx.clock)
   trace('extract', 'close', endedAt)
   const done = addErrors(addPhase(run, { name: 'extract', startedAt, endedAt }), invalid)
-  return { cases: valid, invalid, run: advance(done, 'extracted', isoNow(ctx.clock)) }
+  const next = advance(done, 'extracted', isoNow(ctx.clock))
+  return { cases: valid, invalid, run: await credentialsPhase(ctx, next, valid) }
 }
 
 /** decided-by-rules → awaiting-judgment (cases pending) or rendered. */
@@ -94,7 +106,7 @@ export const continueFromExtracted = async (ctx, run, { snapshots, gathered, cas
   const decided = await saveRun(ctx, d.run)
   const counts = gathered ? runReport({ snapshots, gathered, cases: d.cases, invalid }) : {}
   const report = {
-    ...counts, ...(c.report ? { clearance: c.report } : {}), rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known,
+    ...counts, ...(run.round ? { round: roundCounts(run.round) } : {}), ...(c.report ? { clearance: c.report } : {}), rules: rulesReport(d.cases, d.pending), history: d.history, known: d.known,
     duplicates: d.duplicates,
     ...(ctx.noJudge ? { noJudge: true } : {}),
   }

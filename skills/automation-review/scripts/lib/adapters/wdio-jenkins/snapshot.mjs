@@ -1,6 +1,7 @@
 // Pure: Jenkins view snapshot (`jenkins.mjs view-snapshot` output or the raw view
 // api/json body) → JobSnapshot[] per SPEC-review-contract. Timestamps stay epoch ms;
-// time-zone conversion belongs to rendering.
+// time-zone conversion belongs to rendering. lastBuild.causes, inQueue and buildable feed round.mjs.
+import { upstreamCauses } from '../../../../../jenkins/scripts/lib/view-snapshot/viewSnapshot.mjs'
 
 const RESULT_STATES = Object.freeze({
   SUCCESS: 'passed',
@@ -9,8 +10,17 @@ const RESULT_STATES = Object.freeze({
   ABORTED: 'aborted',
 })
 
+/** Pure: a Jenkins build result → the JobSnapshot state word ('not-built' when unknown). */
+export const resultState = (result) => RESULT_STATES[result] ?? 'not-built'
+
 function orNull(value) {
   return value === undefined ? null : value
+}
+
+// view-snapshot output carries `causes`; a raw api body carries `actions[].causes`.
+function causesOf(build) {
+  const causes = Array.isArray(build.causes) ? upstreamCauses([{ causes: build.causes }]) : upstreamCauses(build.actions)
+  return Object.freeze(causes.map((c) => Object.freeze(c)))
 }
 
 function toLastBuild(build) {
@@ -21,6 +31,7 @@ function toLastBuild(build) {
     timestamp: orNull(build.timestamp),
     building: build.building === true,
     result: orNull(build.result),
+    causes: causesOf(build),
   })
 }
 
@@ -70,6 +81,8 @@ function toJobSnapshot(job, source) {
     assessedBuild,
     olderCompleted: lastBuild?.building === true && assessedBuild !== null,
     notAssessedReason,
+    inQueue: job.inQueue === true,
+    buildable: orNull(job.buildable),
   })
 }
 

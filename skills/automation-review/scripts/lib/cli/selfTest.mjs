@@ -9,20 +9,47 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
+import { readTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { secretValues } from '../judgment/scrub.mjs'
 import { stageRecordsOf, traceFile } from '../runstate/measure.mjs'
 import { readCases, readJsonOrNull } from '../runstate/runFiles.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
-import { FIXTURE_NOW, fakeGit, fakeJenkins } from '../selftest/fixtureIo.mjs'
+import { FIXTURE_NOW, FIXTURE_PARENT, FIXTURE_ROUND_ID, FIXTURE_VERSION, fakeGit, fakeJenkins } from '../selftest/fixtureIo.mjs'
 import { runCommand } from './runCommand.mjs'
 
 export const SELF_TEST_PROFILE = 'reporteditor'
-export const SELF_TEST_CHECKS = Object.freeze(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets'])
+export const SELF_TEST_CHECKS = Object.freeze(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
 const TRACED = Object.freeze(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'handoff'])
 
 const check = (name, ok, detail) => ({ name, ok: Boolean(ok), ...(ok ? {} : { detail }) })
 const isInside = (root, path) => typeof path === 'string' && !isAbsolute(relative(root, path)) && !relative(root, path).startsWith('..')
 const openClose = (list) => JSON.stringify(list ?? []) === '["open","close"]'
+
+// SPEC D2: run.json carries the round of the fixture multijob (its platform version), the failing jobs were reviewed
+// at their round builds, and the multijob itself is round metadata only: never a case.
+const roundProblems = (f) => [
+  ...(f.round ? [] : ['run.json has no round']),
+  ...(f.round && f.round.roundId !== FIXTURE_ROUND_ID ? [`roundId ${f.round.roundId} (expected ${FIXTURE_ROUND_ID})`] : []),
+  ...(f.round && f.round.platformVersion !== FIXTURE_VERSION ? [`platformVersion ${f.round.platformVersion} (expected ${FIXTURE_VERSION})`] : []),
+  ...(f.round && !(f.round.reviewed?.length > 0) ? ['round.reviewed is empty'] : []),
+  ...((f.caseJobs ?? []).includes(FIXTURE_PARENT) ? [`the multijob ${FIXTURE_PARENT} is a case`] : []),
+]
+// SPEC D4: metrics/ holds a valid failure_triage record per case and one review_run, every triage attempt a `rule`
+// or `judge` one; the materialized judge has no transcript, so a judged record's cost is 'unavailable'.
+const metricsProblems = (f) => {
+  const all = f.metrics ?? []
+  const triage = all.filter((r) => r.record?.task_type === 'failure_triage')
+  return [
+    ...all.flatMap((r) => r.errors.map((e) => `${r.path}: ${e}`)),
+    ...(triage.length === f.caseCount && f.caseCount > 0 ? [] : [`${triage.length} triage records for ${f.caseCount} cases`]),
+    ...(all.filter((r) => r.record?.task_type === 'review_run').length === 1 ? [] : ['expected exactly one review_run record']),
+    ...triage.flatMap((r) => r.record.attempts.filter((a) => !['rule', 'judge', 'judge-repair'].includes(a.kind)).map((a) => `${r.record.task_id}: attempt kind ${a.kind}`)),
+    ...triage.filter((r) => r.record.attempts.some((a) => a.kind !== 'rule') && r.record.llm_cost_source !== 'unavailable').map((r) => `${r.record.task_id}: judged record has cost source ${r.record.llm_cost_source}`),
+  ]
+}
+const metricsCheck = (f) => check('metrics', metricsProblems(f).length === 0, metricsProblems(f).slice(0, 3).join('; '))
+
+const roundCheck = (f) => check('round', roundProblems(f).length === 0, roundProblems(f).join('; '))
 
 /** Pure: the checks over the collected facts, in SELF_TEST_CHECKS order. */
 export const selfTestChecks = (f) => [
@@ -36,6 +63,8 @@ export const selfTestChecks = (f) => [
   check('publish-in-temp', f.body.publish?.action === 'written' && isInside(f.root, f.body.publish.path), `publish ${JSON.stringify(f.body.publish ?? null)}`),
   check('handoff-queue', f.queue === true, 'handoff/QUEUE.md missing'),
   check('no-secrets', f.summarySecrets === 0, `${f.summarySecrets} case secret values appear in review-summary.json or a public handoff file`),
+  roundCheck(f),
+  metricsCheck(f),
 ]
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
@@ -78,12 +107,16 @@ const collectFacts = async (root, body) => {
     reportSha: html === null ? null : sha256(html),
     summarySha: summary?.rendered?.sha256 ?? null,
     summarySecrets: summaryText ? await secretHits(runDir, summaryText) : 0,
+    round: (await readJsonOrNull(join(runDir, 'run.json')))?.round ?? null,
+    caseJobs: (await readCases(runDir).catch(() => [])).map((c) => c.job),
     queue: (await readText(join(runDir, 'handoff', 'QUEUE.md'))) !== null,
+    metrics: readTaskMetrics(runDir),
+    caseCount: (await readCases(runDir).catch(() => [])).length,
   }
 }
 
 const selfTestDeps = (root, env) => ({
-  env: { ...env, QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish'), TEST_SPAWN_OUTPUT_MODE: 'materialize' },
+  env: { ...env, QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish'), TEST_SPAWN_OUTPUT_MODE: 'materialize', CLAUDE_PROJECTS_DIR: join(root, 'projects') },
   now: () => new Date(FIXTURE_NOW),
   home: root,
   makeJenkinsIo: () => fakeJenkins(),

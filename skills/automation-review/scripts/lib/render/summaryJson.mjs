@@ -12,6 +12,8 @@ const caseEntry = (card) => (kase) => ({
   caseKey: kase.caseKey,
   tcId: kase.tcId,
   job: kase.job,
+  ...(kase.view ? { view: kase.view } : {}),
+  ...(kase.pipeline ? { pipeline: kase.pipeline } : {}),
   build: kase.build.number,
   class: card.class,
   knownRef: card.knownRef ?? null,
@@ -19,6 +21,12 @@ const caseEntry = (card) => (kase) => ({
   card: card.id,
   handTo: kase.decision?.handTo ?? null,
   ...(kase.indicators ? { actions: { ticket: kase.indicators.ticket, fix: kase.indicators.fix } } : {}),
+})
+
+// SPEC D1 / D2: the pipeline and, for a run with a round, its version, id, pending jobs and stragglers (all optional).
+const roundFields = (profile, run) => ({
+  pipeline: profile.pipeline ?? profile.id,
+  ...(run.round ? { platformVersion: run.round.platformVersion, roundId: run.round.roundId, pending: run.round.pending, stragglers: run.round.stragglers } : {}),
 })
 
 /** @param {{ model, quality, times: { startedAt, endedAt }, sha256 }} input */
@@ -34,6 +42,7 @@ export const buildSummary = ({ model, quality, times, sha256 }) => {
     adapter: profile.adapter,
     reviewDate: run.reviewDate,
     timeZone: run.timeZone,
+    ...roundFields(profile, run),
     generatedAt: times.endedAt,
     sources: profile.sources.map((s) => ({ kind: s.kind, name: s.name, url: model.viewUrls[s.name] })),
     environment: model.environment,

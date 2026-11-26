@@ -13,7 +13,9 @@ const receipts = [...COST_SOURCES.keys(), 'jira'].map((sourceId) => ({ sourceId,
 const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const priced = (row, usd) => ({ ...row, facts: { ...row.facts, status: 'priced', costUsd: usd, costSource: 'priced', rateAsOf: '2026-08-26' } })
 
-const REVIEW = run1('automation-review', 'automation-review/afternoon/2026-11-21')
+// A priced session pays a function that reads sessions: qa-test-plan is New feature test's. (Automation review and
+// RTT verify are adopted skills that read task metrics, SPEC D6.)
+const REVIEW = run1('qa-test-plan', 'qa-test-plan/BCIN-2/r1')
 
 describe('hasSessionUsd', () => {
   it('reported and priced sessions have USD; tokens-only and not-covered do not', () => {
@@ -28,14 +30,14 @@ describe('hasSessionUsd', () => {
 describe('priced sessions in the cost metrics', () => {
   it('cost.total counts a priced session and names how many were priced', () => {
     const rows = [sessionRow('a', [], { costUsd: 3, runs: REVIEW, date: '2026-11-21' }), priced(sessionRow('b', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)]
-    expect(run('cost.total:automation-review', rows)).toMatchObject({ state: 'ok', value: 48, k: 2, n: 2, pricedSessions: { sessions: 1, costUsd: 45 } })
+    expect(run('cost.total:new-feature-test', rows)).toMatchObject({ state: 'ok', value: 48, k: 2, n: 2, pricedSessions: { sessions: 1, costUsd: 45 } })
   })
 
   it('cost.per-success counts a priced session as spend and says so in its notes', () => {
-    const verify = { id: 'verify:BCIN-152', lane: 'verify', date: '2026-11-17', project: 'BCIN', view: null, job: null, model: null, source, facts: { label: 'pass', eligible: true }, corrections: [], verdictOverride: null }
-    const session = priced(sessionRow('s1', [verify.id], { status: 'not-covered', runs: run1('defect-verify', 'defect-verify/BCIN-152/r1'), date: '2026-11-17' }), 7)
-    expect(run('cost.per-success:verify', [verify, session])).toMatchObject({ state: 'ok', value: 7, notes: { pricedSessions: 1 } })
-    expect(run('cost.coverage:verify', [verify, session])).toMatchObject({ k: 1, n: 1 })
+    const plan = { id: 'plan-scenario:BCIN-152:plan', lane: 'plan-scenario', date: '2026-11-17', project: 'BCIN', view: null, job: null, model: null, source, facts: { kind: 'plan', status: 'approved', key: 'BCIN-152' }, corrections: [], verdictOverride: null }
+    const session = priced(sessionRow('s1', [plan.id], { status: 'not-covered', runs: run1('qa-test-plan', 'qa-test-plan/BCIN-152/r1'), date: '2026-11-17' }), 7)
+    expect(run('cost.per-success:plan', [plan, session])).toMatchObject({ state: 'ok', value: 7, notes: { pricedSessions: 1 } })
+    expect(run('cost.coverage:plan', [plan, session])).toMatchObject({ k: 1, n: 1 })
   })
 })
 
@@ -49,7 +51,7 @@ describe('priced sessions in the usage join and the sessions list', () => {
 
   it('the Spend sessions list shows the priced cost and its source', () => {
     const session = priced(sessionRow('s1', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)
-    const [member] = costSessions(functionById('automation-review'), [session], { filter: {} }).members
+    const [member] = costSessions(functionById('new-feature-test'), [session], { filter: {} }).members
     expect(member).toMatchObject({ costUsd: 45, costSource: 'priced', costNote: null })
   })
 })

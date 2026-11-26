@@ -32,6 +32,8 @@ import { writeBatchManifests } from './batchIo.mjs'
 import { awaitHand, finishFromSelection, isoNow } from './finish.mjs'
 import { loadHandInputs } from './inputs.mjs'
 import { HAND_MANIFEST_FILE, buildHandManifest, handPaths, handResumeLine } from './manifest.mjs'
+import { credentialPaths } from '../credentials/saveRun.mjs'
+import { refsOfGroup } from '../credentials/resolveRef.mjs'
 import { removeHandSecrets, writeHandSecrets } from './secrets.mjs'
 import { publicSelection, selectHandChecks } from './select.mjs'
 import { handSetupFile, setupPin, setupText } from './setupFile.mjs'
@@ -69,7 +71,8 @@ const batchManifests = (run, runDir, { selection, inputs, hand }) => {
 const dispatch = async (ctx, run, { selection, inputs, hand }) => {
   try {
     const setups = setupFilesOf(ctx, selection.selected)
-    await writeHandSecrets(ctx.runDir, selection.selected, (g) => setupPin(setups.get(g.slug) ?? null))
+    await writeHandSecrets(ctx.runDir, selection.selected, (g) => setupPin(setups.get(g.slug) ?? null),
+      (g) => refsOfGroup(g, credentialPaths(ctx.dataRoot).envPath))
     await writeSetupFiles(ctx.runDir, setups)
     const batches = await writeBatchManifests(ctx.runDir, batchManifests(run, ctx.runDir, { selection, inputs, hand }))
     const saved = await awaitHand(ctx, run, { ...hand, batch: 1, batches, manifestSha256: batches[0].manifestSha256 })

@@ -97,27 +97,25 @@ describe('readUsage (real temp roots)', () => {
     expect(second.notes).toMatchObject({ fromCache: 1, fromLog: 0 })
   })
 
-  it('a defect-verify session also gets run-cost rows; its session-usage row keeps the reported total', async () => {
-    const runDir = 'defect-verify/BCIN-1/r1'
-    put(`${runDir}/receipts/session-claude-v1.json`, { ...stamp('defect-verify', 'claude', 'v1'), endedAt: '2026-11-15T02:00:00.000Z' })
-    put(`${runDir}/trace.jsonl`, [
-      { kind: 'stage', stage: 'verdict', lifecycle: 'open', ts: '2026-11-15T01:00:00.000Z' },
-      { kind: 'stage', stage: 'verdict', lifecycle: 'close', ts: '2026-11-15T01:30:00.000Z' },
-    ].map((r) => JSON.stringify(r)).join('\n'))
-    const usage = { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 }
-    log('v1', [
-      JSON.stringify({ type: 'assistant', timestamp: '2026-11-15T01:10:00.000Z', requestId: 'q1', message: { id: 'm1', model: 'claude-opus-4-7', usage, content: [{ type: 'text', text: 'hello' }] } }),
-      costLine(0.5, 'claude-opus-4-7'),
-    ])
+  it('stamps of adopted skills (automation-review stages, defect-verify, rtt-verify) are not priced: no session or run-cost row, no log read (SPEC D6)', async () => {
+    put('defect-verify/BCIN-1/r1/receipts/session-claude-v1.json', stamp('defect-verify', 'claude', 'v1'))
+    put('defect-verify/BCIN-2/r1/receipts/session-claude-v2.json', stamp('rtt-verify', 'claude', 'v2'))
+    put('automation-review/grid/2026-11-26/receipts/session-claude-a1.json', stamp('automation-review', 'claude', 'a1'))
+    put('automation-review/grid/2026-11-26/receipts/session-claude-a2.json', stamp('automation-review-hand', 'claude', 'a2'))
+    put('automation-review/grid/2026-11-26/handoff/fix/tc-1/receipts/session-claude-a3.json', stamp('automation-review-fix', 'claude', 'a3'))
+    put('automation-review/grid/2026-11-26/handoff/fix/tc-1/receipts/session-claude-a4.json', stamp('qa-wdio-fix-jobs', 'claude', 'a4'))
+    put('qa-test-plan/BCIN-9/receipts/session-claude-p1.json', stamp('qa-test-plan', 'claude', 'p1'))
+    ;['v1', 'v2', 'a1', 'a2', 'a3', 'a4', 'p1'].forEach((sid) => log(sid, [costLine(1)]))
     const out = await read()
-    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:v1', `run-cost:claude:v1:${runDir}`])
-    out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
-    const [session, runCost] = out.rows
-    expect(session.facts).toMatchObject({ costUsd: 0.5, costSource: 'reported' })
-    expect(runCost.facts).toMatchObject({ stepsFrom: 'trace', totals: { usd: 0.5, usdSource: 'reported' } })
-    expect(runCost.facts.totals.pricedUsd).toBeCloseTo((1000 * 15 + 100 * 75) / 1e6, 12)
-    expect(JSON.stringify(out.rows)).not.toContain('hello')
-    expect(out.notes.runCost).toEqual({ sessions: 1, rows: 1, unreconciled: [] })
+    expect(out.rows.map((r) => r.id)).toEqual(['session-usage:claude:p1', 'run-cost:claude:p1:qa-test-plan/BCIN-9'])
+    expect(out.receipts[0]).toMatchObject({ status: 'ok', itemsRead: 1 })
+    expect(out.notes).toMatchObject({ stamps: 1, sessions: 1, adoptedSkipped: 6 })
+  })
+
+  it('a direct qa-wdio-fix-jobs run is not adopted: it still gets its rows', async () => {
+    put('qa-wdio-fix-jobs/A/receipts/session-claude-d1.json', stamp('qa-wdio-fix-jobs', 'claude', 'd1'))
+    log('d1', [costLine(1)])
+    expect((await read()).rows.map((r) => r.id)).toEqual(['session-usage:claude:d1', 'run-cost:claude:d1:qa-wdio-fix-jobs/A'])
   })
 
   it('a bad stamp makes the receipt partial', async () => {

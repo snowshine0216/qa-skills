@@ -8,9 +8,11 @@ describe('parseOutcomeArgs: outcome add', () => {
   it('reads a hand verdict done by a person, with optional --jira and --note', () => {
     expect(add('--jira', 'BCIN-10526', '--note', '--reproduced on dev')).toEqual({
       ok: true, verb: 'add',
-      args: { case: CASE, event: 'hand-verdict', verdict: 'FAIL PRODUCT', when: '2026-11-18', jira: 'BCIN-10526', note: '--reproduced on dev' },
+      args: { case: CASE, event: 'hand-verdict', verdict: 'FAIL PRODUCT', when: '2026-11-18', jira: 'BCIN-10526', note: '--reproduced on dev', minutes: null },
     })
-    expect(add()).toMatchObject({ ok: true, args: { jira: null, note: null } })
+    expect(add()).toMatchObject({ ok: true, args: { jira: null, note: null, minutes: null } })
+    expect(add('--minutes', '30').args.minutes).toBe('30')
+    expect(add('--minutes', 'x').errors).toEqual(['--minutes must be a non-negative number'])
   })
 
   it.each([

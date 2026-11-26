@@ -14,6 +14,12 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 4. **Never commit secrets** — `.env`, credentials, webhook URLs
 5. **Spawn implementers for code work** — parent stays orchestrator. For each bounded code slice (a plan step, a stage, a known-cause fix), spawn an `implementer` subagent and let it write the code. Do this whenever the work is specified enough to hand off. On Grok, the child uses this session's model and thinking effort; do not pick a cheaper model. Skill `SPAWN_MANIFEST:` dispatch on Grok follows `docs/reference/grok-subagent-dispatch.md` (same inherit rule).
 6. **Engineering workflow** — Follow the [agent-skills](https://github.com/addyosmani/agent-skills) lifecycle: spec (`spec-driven-development`) → plan (`planning-and-task-breakdown`) → build (`incremental-implementation` + `test-driven-development`) → review (`code-review-and-quality`) → ship (`git-workflow-and-versioning`, and `shipping-and-launch` only on an explicit request). Small known changes start at build; bugs go through `debugging-and-error-recovery`. Read `docs/agents/implementation-plans.md` before you assign code to workers.
+7. **Task metrics contract.** A skill that does tasks (triage, verification, fixes, test runs) writes one `qa-task-metrics/v1` record per task itself, in its own end step. The record goes to `<run folder>/metrics/<task>.json` and is validated and written through `lib/task-metrics` (`validateTaskMetrics`, `writeTaskMetrics`).
+   - **What the record holds:** verdict, reference and evaluation, model, harness version (the SKILL.md `version:`), build and platform version, evidence paths, elapsed time, human minutes, the round, and every attempt with its own time and cost.
+   - **Where cost comes from:** the skill's own session transcripts (`costSession`), or `llm_cost_source: "unavailable"`. Never a guess.
+   - **Who reads it:** consumers such as the harness scorecard read these records, never the session logs, for an adopted skill.
+   - **Secrets:** no secret ever goes in a record.
+   - **Adoption:** new skills adopt the contract from the start. Each adopted skill has a `## Metrics` section in its SKILL.md and is listed in `lib/tests/taskMetricsAdoption.test.mjs`. Spec: `docs/2026-11-26-pipeline-scope/SPEC.md` D3.
 
 ## Artifact Locations
 

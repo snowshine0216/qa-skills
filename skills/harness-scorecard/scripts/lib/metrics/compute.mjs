@@ -6,6 +6,7 @@ import { rowPredicate } from './filters.mjs'
 import { sourceStatus } from './sources.mjs'
 import { applyInvariants, checkInvariants } from './invariants.mjs'
 import { dimValues } from './dims.mjs'
+import { KNOWN_PIPELINES } from './pipelineViews.mjs'
 
 const quarantineFor = (entry, sources) =>
   [...entry.requiredSources, ...entry.optionalSources].reduce((sum, id) => sum + (sources.get(id)?.quarantined ?? 0), 0)
@@ -17,10 +18,10 @@ const withoutSpan = ({ from, to, ...dims }) => dims
 // release / releaseFilter: Feature delivery results are per release, and the page's time span never
 // narrows them (SPEC-feature-delivery §6); releaseFilter keeps the dimension filters only.
 // trackedReleases: the tracked releases (L2: the default release is a tracked one), or null.
-const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null, codebook = null, release, trackedReleases = null }) => {
+const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false, extraPredicate = null, codebook = null, release, trackedReleases = null, limit = null }) => {
   const sources = sourceStatus(receipts)
   return {
-    sources, asOf, includeUnits, codebook, release, trackedReleases,
+    sources, asOf, includeUnits, codebook, release, trackedReleases, filter, limit,
     quarantinedInScope: quarantineFor(catalogEntry(id), sources),
     unitFilter: withExtra(rowPredicate(filter), extraPredicate),
     releaseFilter: withExtra(rowPredicate(withoutSpan(filter)), extraPredicate),
@@ -49,7 +50,10 @@ const withTooFew = (dim) => (group) => (dim === 'model' ? { ...group, tooFew: se
 // `mixed` and missing (—) models are their own groups; a row with two features is in both groups.
 export const breakdown = (id, rows, { dim, ...options }) => {
   const all = computeOne(id, rows, { ...options, includeUnits: true })
-  const keys = [...new Set((all.units ?? []).flatMap((u) => dimValues(u.row, dim)))]
+  const seen = (all.units ?? []).flatMap((u) => dimValues(u.row, dim))
+  // Every known pipeline is a group of a pipeline breakdown, empty ones included (SPEC criterion 6).
+  const known = dim === 'pipeline' && catalogEntry(id).dims.includes('pipeline') ? KNOWN_PIPELINES : []
+  const keys = [...new Set([...known, ...seen])]
   const groups = keys.map((key) => ({ key, result: computeOne(id, rows, { ...options, extraPredicate: (row) => dimValues(row, dim).includes(key) }) }))
   return groups.sort((a, b) => (dim === 'week' ? a.key.localeCompare(b.key) : sizeOf(b.result) - sizeOf(a.result) || a.key.localeCompare(b.key)))
     .map(withTooFew(dim))

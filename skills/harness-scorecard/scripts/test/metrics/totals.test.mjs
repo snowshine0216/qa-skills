@@ -2,14 +2,16 @@
 // §3 rule 2, §4.8): a session with run-cost rows pays each function only its runs' totals (and the
 // "(shared)" and "not recorded" parts when every run they cover is that function's); usage outside
 // every run window is never spend and is listed as outsideRunWindows. Pure.
+// The skill under test is qa-test-plan (New feature test): Automation review and RTT verify are adopted skills
+// whose totals read task metrics (SPEC D6, taskTotals.mjs, tested in taskMetricCost.test.mjs).
 import { describe, expect, it } from 'vitest'
 import { TOTAL_METRICS, totalMetricFor } from '../../lib/metrics/totals.mjs'
 import { sessionRow } from './costFixtures.mjs'
 
 const ctx = { sources: new Map([['usage', { status: 'ok' }]]) }
 const DATE = '2026-11-21'
-const HAND_A = 'automation-review/20261121T0100Z-lib#hand'
-const HAND_B = 'automation-review/20261121T0300Z-lib#hand'
+const HAND_A = 'qa-test-plan/BCIN-1/20261121T0100Z-lib#hand'
+const HAND_B = 'qa-test-plan/BCIN-2/20261121T0300Z-lib#hand'
 const FIX = 'qa-wdio-fix-jobs/20261121T0500Z-fix'
 
 const session = (sid, runs, { costUsd = 10, activeMs = 9000 } = {}) => {
@@ -34,51 +36,51 @@ const totals = (usd, aiMs) => ({ usd, usdSource: 'priced', wallMs: 99_000_000, a
 describe('a single-function session with run-cost rows', () => {
   const s = summary({ rest: 4, shared: part(1, [HAND_A, HAND_B]) })
   const rows = [
-    session('s1', [['automation-review-hand', HAND_A], ['automation-review-hand', HAND_B]]),
-    runCost('s1', HAND_A, 'automation-review-hand', totals(3, 1000), s),
-    runCost('s1', HAND_B, 'automation-review-hand', totals(2, 500), s),
+    session('s1', [['qa-test-plan', HAND_A], ['qa-test-plan', HAND_B]]),
+    runCost('s1', HAND_A, 'qa-test-plan', totals(3, 1000), s),
+    runCost('s1', HAND_B, 'qa-test-plan', totals(2, 500), s),
   ]
 
   it('pays Σ its runs + "(shared)" once, never the rest of the session, which is listed as outsideRunWindows', () => {
-    const result = TOTAL_METRICS['cost.total:automation-review'](rows, ctx)
+    const result = TOTAL_METRICS['cost.total:new-feature-test'](rows, ctx)
     expect(result).toMatchObject({ state: 'ok', value: 6, k: 1, n: 1, sharedAcross: { sessions: 0, costUsd: 0 } })
     expect(result.notes.outsideRunWindows).toEqual({ sessions: 1, costUsd: 4 })
   })
 
   it('time.active-total is Σ its runs\' AI time', () => {
-    expect(TOTAL_METRICS['time.active-total:automation-review'](rows, ctx)).toMatchObject({ state: 'ok', value: 1500, n: 1 })
+    expect(TOTAL_METRICS['time.active-total:new-feature-test'](rows, ctx)).toMatchObject({ state: 'ok', value: 1500, n: 1 })
   })
 
   it('a run with no step records is paid from the session\'s "not recorded" part, its AI time too', () => {
     const nr = summary({ rest: 1, notRecorded: part(2, [HAND_A], 300) })
-    const bare = [session('s2', [['automation-review-hand', HAND_A]]), runCost('s2', HAND_A, 'automation-review-hand', null, nr)]
-    expect(TOTAL_METRICS['cost.total:automation-review'](bare, ctx)).toMatchObject({ value: 2, k: 1, n: 1 })
-    expect(TOTAL_METRICS['time.active-total:automation-review'](bare, ctx)).toMatchObject({ state: 'ok', value: 300 })
+    const bare = [session('s2', [['qa-test-plan', HAND_A]]), runCost('s2', HAND_A, 'qa-test-plan', null, nr)]
+    expect(TOTAL_METRICS['cost.total:new-feature-test'](bare, ctx)).toMatchObject({ value: 2, k: 1, n: 1 })
+    expect(TOTAL_METRICS['time.active-total:new-feature-test'](bare, ctx)).toMatchObject({ state: 'ok', value: 300 })
   })
 
   it('a part collected before active time existed (no aiMs) leaves the time unknown, never 0', () => {
     const old = summary({ rest: 1, notRecorded: { usd: 2, tokens: null, runs: [HAND_A] } })
-    const bare = [session('s2', [['automation-review-hand', HAND_A]]), runCost('s2', HAND_A, 'automation-review-hand', null, old)]
-    expect(TOTAL_METRICS['time.active-total:automation-review'](bare, ctx)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null })
+    const bare = [session('s2', [['qa-test-plan', HAND_A]]), runCost('s2', HAND_A, 'qa-test-plan', null, old)]
+    expect(TOTAL_METRICS['time.active-total:new-feature-test'](bare, ctx)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null })
   })
 
   it('no readable transcript: the whole-session rule still applies (its reported total)', () => {
     const none = summary({ transcriptFound: false })
-    const unsplit = [session('s3', [['automation-review-hand', HAND_A]], { costUsd: 5 }), runCost('s3', HAND_A, 'automation-review-hand', null, none)]
-    expect(TOTAL_METRICS['cost.total:automation-review'](unsplit, ctx)).toMatchObject({ value: 5, n: 1 })
+    const unsplit = [session('s3', [['qa-test-plan', HAND_A]], { costUsd: 5 }), runCost('s3', HAND_A, 'qa-test-plan', null, none)]
+    expect(TOTAL_METRICS['cost.total:new-feature-test'](unsplit, ctx)).toMatchObject({ value: 5, n: 1 })
   })
 })
 
-describe('a session that spans functions (hand check + a direct qa-wdio-fix-jobs fix)', () => {
+describe('a session that spans functions (a plan run + a direct qa-wdio-fix-jobs fix)', () => {
   const s = summary({ rest: 1, shared: part(0.7, [HAND_A, FIX]) })
   const rows = [
-    session('x1', [['automation-review-hand', HAND_A], ['qa-wdio-fix-jobs', FIX]]),
-    runCost('x1', HAND_A, 'automation-review-hand', totals(3, 1000), s),
+    session('x1', [['qa-test-plan', HAND_A], ['qa-wdio-fix-jobs', FIX]]),
+    runCost('x1', HAND_A, 'qa-test-plan', totals(3, 1000), s),
     runCost('x1', FIX, 'qa-wdio-fix-jobs', totals(2.5, 800), s),
   ]
-  // A fake config with the later Automation fix function (its id borrowed from rtt-verify for the catalog).
-  const review = { id: 'automation-review', skills: ['areview', 'areviewhand', 'areviewfile'] }
-  const fix = { id: 'rtt-verify', skills: ['fixdirect'] }
+  // A fake config with a second function (its id borrowed from formal-verification for the catalog).
+  const review = { id: 'new-feature-test', skills: ['plan'] }
+  const fix = { id: 'formal-verification', skills: ['fixdirect'] }
   const functions = [review, fix]
 
   it('each function gets its own runs; the "(shared)" part between them is listed, never counted; Σ = session total', () => {
@@ -97,7 +99,7 @@ describe('a session that spans functions (hand check + a direct qa-wdio-fix-jobs
 
   // The Automation fix function (SPEC-verify-areview-cost §4.3) owns the direct fix run.
   it('with today\'s functions the fix run belongs to Automation fix; only the "(shared)" part is listed across', () => {
-    expect(TOTAL_METRICS['cost.total:automation-review'](rows, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 1, costUsd: 0.7 } })
+    expect(TOTAL_METRICS['cost.total:new-feature-test'](rows, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 1, costUsd: 0.7 } })
     expect(TOTAL_METRICS['cost.total:automation-fix'](rows, ctx)).toMatchObject({ value: 2.5, sharedAcross: { sessions: 1, costUsd: 0.7 } })
   })
 })

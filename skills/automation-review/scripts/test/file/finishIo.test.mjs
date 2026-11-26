@@ -14,7 +14,7 @@ const TICKET = { summary: 'Close is missing', description: 'The File menu lists 
 const since = '2026-11-20T05:00:00Z'
 let root
 let ctx
-const run = (caseId) => runFolder(root, 'afternoon', caseId.split(':')[1])
+const run = (caseId) => runFolder(root, 'customapp', caseId.split(':')[1])
 const result = (caseId) => JSON.parse(readFileSync(join(run(caseId), 'handoff', 'jira', `${slug(caseId)}.result.json`), 'utf8'))
 const writeTicket = (caseId) => {
   mkdirSync(join(run(caseId), 'handoff', 'jira'), { recursive: true })
@@ -24,7 +24,7 @@ const writeTicket = (caseId) => {
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-file-finish-')))
   const env = { ...fakeJira(join(root, 'fake'), { FAKE_JIRA_SEARCH: 'miss' }), QA_SKILLS_MAIN_ROOT: root }
-  const profilesDir = profilesWithJira(root, PROFILES_DIR, 'afternoon', { project: 'BCIN', issueType: 'Bug' })
+  const profilesDir = profilesWithJira(root, PROFILES_DIR, 'customapp', { project: 'BCIN', issueType: 'Bug' })
   ctx = { dataRoot: root, env, deps: { env, now: () => new Date('2026-11-20T06:00:00Z'), profilesDir } }
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))

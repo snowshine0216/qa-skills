@@ -15,12 +15,15 @@
 // pending marker, file/pending.mjs, security L10); when it fails nothing is sent.
 // Returns { status: filed | linked, key, mode, commented, evidence, reason? } or
 // { status: 'failed', kind: 'validation' | 'jira', reason, errors? }. Body files live in a temp folder.
+import { dataRootOf } from '../runstate/dataRoot.mjs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commentBody, descriptionBody, pickExisting, searchJql } from './compose.mjs'
 import { createPayload } from './createPayload.mjs'
-import { loginLine, passwordSecrets, withoutPassword } from './login.mjs'
+import { credentialPaths } from '../credentials/saveRun.mjs'
+import { storedPasswordOf } from '../credentials/resolveRef.mjs'
+import { loginLine, passwordSecrets, withStoredPassword, withoutPassword } from './login.mjs'
 import { buildNumberError, customEntries, customFieldValues, libraryVersionOf } from './customFields.mjs'
 import { readEvidence, readTicket } from './evidenceIo.mjs'
 import { linkHosts, textErrors, ticketErrors } from './ticket.mjs'
@@ -83,18 +86,19 @@ const assigneeOf = async (jira, assignee) => {
   return invalid([`handoff.jira.assignee ${assignee} matches ${found.ids.length} Jira users (needs exactly one)`])
 }
 
-const fileNew = async ({ jira, kase, fields, runDir, prepared, tmp, beforeWrite }) => {
+const fileNew = async ({ jira, kase, fields, runDir, prepared, tmp, beforeWrite, dataRoot }) => {
   const assignee = await assigneeOf(jira, fields.assignee)
   if (assignee.status === 'failed') return assignee
   const { summary, description } = prepared.bodies
   const payloadFile = join(tmp, 'create.json')
-  const login = loginLine(kase.account)
+  const account = withStoredPassword(kase.account, await storedPasswordOf(kase, credentialPaths(dataRoot ?? dataRootOf(process.env)).envPath))
+  const login = loginLine(account)
   const payload = createPayload({ fields, summary, description, custom: prepared.custom, accountId: assignee.accountId, login })
   await writeFile(payloadFile, JSON.stringify(payload), { mode: 0o600 })
   const unmarked = await marked(beforeWrite, { action: 'create' })
   if (unmarked) return unmarked
-  const created = await jira.create({ payloadFile, project: fields.project, secrets: passwordSecrets(kase.account) })
-  if (!created.ok) return jiraFailed(withoutPassword(created.reason, kase.account))
+  const created = await jira.create({ payloadFile, project: fields.project, secrets: passwordSecrets(account) })
+  if (!created.ok) return jiraFailed(withoutPassword(created.reason, account))
   const attached = await jira.attach({ key: created.key, files: shotFiles(runDir, prepared.evidence) })
   return { status: 'filed', key: created.key, mode: 'filed', commented: false, evidence: prepared.evidence, ...attachReason(attached) }
 }
