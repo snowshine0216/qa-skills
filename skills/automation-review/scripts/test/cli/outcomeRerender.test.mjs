@@ -101,6 +101,17 @@ describe('outcome add on a call of a re-rendered run', () => {
     expect(rowOf('TC85654')).toContain('<td>2026-11-20 PASS (reported by a person)</td>')
   })
 
+  it('on a call of an older same-day run: re-rendered, but the later run of the date keeps the publish copy (#1265/#1266)', async () => {
+    const rerun = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-18'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
+    expect(rerun).toMatchObject({ state: 'handed-off', runId: `${RUN}-2` })
+    const copy = sha(copyPath())
+    expect(copy).toBe(sha(join(rerun.runDir, 'report.html')))
+    const out = await report('PASS', '2026-11-20')
+    expect(out).toMatchObject({ exitCode: 0, appended: 1, render: { action: 'versioned' }, publish: { action: 'skipped', reason: `a later run of 2026-11-18 owns the publish copy (${RUN}-2)` } })
+    expect(rowOf('TC85654')).toContain('<td>2026-11-20 PASS (reported by a person)</td>')
+    expect(sha(copyPath())).toBe(copy)
+  })
+
   it('a person verdict older than the run hand check is recorded but does not change the page', async () => {
     const out = await report('PASS', '2026-11-18')
     expect(out).toMatchObject({ exitCode: 0, appended: 1 })

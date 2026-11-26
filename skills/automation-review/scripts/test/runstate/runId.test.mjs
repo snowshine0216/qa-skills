@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { reviewDateIn, allocateRun } from '../../lib/runstate/runId.mjs'
+import { reviewDateIn, allocateRun, newestRunOf } from '../../lib/runstate/runId.mjs'
 
 describe('reviewDateIn', () => {
   it('is the calendar date in the profile time zone', () => {
@@ -27,5 +27,17 @@ describe('allocateRun', () => {
 
   it('fills from the highest suffix, not a gap', () => {
     expect(allocateRun('afternoon', '2026-11-18', ['2026-11-18', '2026-11-18-3']).n).toBe(4)
+  })
+})
+
+describe('newestRunOf (#1265/#1266: the run that owns a date\'s publish copy)', () => {
+  it('is the run of the highest suffix of the date', () => {
+    expect(newestRunOf('x', '2026-11-24', ['2026-11-24', '2026-11-24-2', '2026-11-23', '2026-11-25'])).toBe('x:2026-11-24-2')
+    expect(newestRunOf('x', '2026-11-24', ['2026-11-24-3', '2026-11-24'])).toBe('x:2026-11-24-3')
+    expect(newestRunOf('x', '2026-11-24', ['2026-11-24', 'registry'])).toBe('x:2026-11-24')
+  })
+
+  it('is null when no folder of the date exists', () => {
+    expect(newestRunOf('x', '2026-11-24', ['2026-11-23', '2026-11-24-x'])).toBeNull()
   })
 })

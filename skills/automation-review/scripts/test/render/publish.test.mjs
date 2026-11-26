@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { publishCopy } from '../../lib/render/publish.mjs'
-import { DEFAULT_PUBLISH_DIR, priorName, publishDir, publishName } from '../../lib/render/publishTarget.mjs'
+import { DEFAULT_PUBLISH_DIR, laterOwnerReason, priorName, publishDir, publishName } from '../../lib/render/publishTarget.mjs'
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex')
 
@@ -25,6 +25,19 @@ describe('publishTarget (pure)', () => {
   it('names the copy areview-<profile>-<reviewDate>.html and a prior …-<sha8>.prior.html', () => {
     expect(publishName('afternoon', '2026-11-18')).toBe('areview-afternoon-2026-11-18.html')
     expect(priorName('afternoon', '2026-11-18', 'abcdef0123456789')).toBe('areview-afternoon-2026-11-18-abcdef01.prior.html')
+  })
+})
+
+describe('laterOwnerReason (pure, #1265/#1266)', () => {
+  const run = { runId: 'x:2026-11-24', reviewDate: '2026-11-24' }
+
+  it('names the later run of the same date that owns the publish copy', () => {
+    expect(laterOwnerReason(run, 'x:2026-11-24-2')).toBe('a later run of 2026-11-24 owns the publish copy (x:2026-11-24-2)')
+  })
+
+  it('is null when the run is the newest of its date, or no newest run is known', () => {
+    expect(laterOwnerReason(run, 'x:2026-11-24')).toBeNull()
+    expect(laterOwnerReason(run, null)).toBeNull()
   })
 })
 

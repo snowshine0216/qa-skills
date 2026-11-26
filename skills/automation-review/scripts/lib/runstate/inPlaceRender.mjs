@@ -9,11 +9,17 @@
 //                       publish copy is checked against report.sha256 in the run folder, never against run.json's
 //                       `publish` record, so the next publish (hand-resume, resume) passes its check without it, and
 //                       hand's manifest record stays as hand left it (#1266). A copy that fails (checksum or a throw)
-//                       is `publishFailed` (exit 2 PUBLISH_FAILED upstream), the new page kept.
+//                       is `publishFailed` (exit 2 PUBLISH_FAILED upstream), the new page kept. The copy of a date is
+//                       shared by a run and its same-day reruns: only the newest run folder of (profile, reviewDate)
+//                       publishes (runId.mjs newestRunOf); an older one is publish { action: 'skipped', reason } with
+//                       its report.html still re-rendered (#1265/#1266).
 //   withPublish         pure: a command body with the render and publish fields of a successful re-render.
+import { dirname } from 'node:path'
+import { laterOwnerReason } from '../render/publishTarget.mjs'
 import { publishRun } from './publishPhase.mjs'
 import { renderStored } from './renderPhase.mjs'
-import { saveRun } from './runFolder.mjs'
+import { listNames, saveRun } from './runFolder.mjs'
+import { newestRunOf } from './runId.mjs'
 
 const handOf = (run) => (run.state === 're-rendered' ? run.hand ?? null : null)
 
@@ -27,6 +33,12 @@ export const reRenderInPlace = async (ctx, run, save) => {
 
 const thrown = (error) => ({ failed: true, error: error.message, publish: { action: 'failed', error: error.message } })
 
+// The publish copy, or skipped when a later run folder of the same date owns it.
+const publishOwned = async (ctx, run) => {
+  const reason = laterOwnerReason(run, newestRunOf(run.profile, run.reviewDate, await listNames(dirname(ctx.runDir))))
+  return reason ? { failed: false, publish: { action: 'skipped', reason } } : publishRun(ctx, run)
+}
+
 /**
  * @param {{ runDir, profile, env, home, clock, dataRoot?, qe?, renderRun? }} ctx
  * @returns {Promise<{ render, publish, publishFailed? } | { error }>}
@@ -34,7 +46,7 @@ const thrown = (error) => ({ failed: true, error: error.message, publish: { acti
 export const reRenderPublished = async (ctx, run, save) => {
   const rendered = await reRenderInPlace(ctx, run, save)
   if (rendered.error) return rendered
-  const p = await publishRun(ctx, run).catch(thrown)
+  const p = await publishOwned(ctx, run).catch(thrown)
   const publishFailed = p.failed ? { exitCode: 2, error: 'PUBLISH_FAILED', message: p.error } : null
   return { render: rendered.render, publish: p.publish, ...(publishFailed ? { publishFailed } : {}) }
 }
