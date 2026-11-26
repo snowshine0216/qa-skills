@@ -78,9 +78,10 @@ then refactor, then commit. Record the proof under each task when it is done.
 - [x] **T13 `areview.tc-fail-frequency`** (M)
   - Acceptance: per pipeline and TC: failed rounds, rounds the job ran, the rate, the streak, the
     last class and the Jira link.
-- [ ] **T14 UI: pipeline column groups, TC frequency table, attempts column, and a platform-version
+- [x] **T14 UI: pipeline column groups, TC frequency table, attempts column, and a platform-version
   input that takes a typed version or a known one** (M)
   - Verify: Playwright at desktop and mobile sizes → `output/playwright/`
+  - Proof: scorecard 324 files / 3344; real browser (real ledger, read-only) 1440x900 + 390x844, no console errors, no mobile overflow; screenshots `output/playwright/2026-11-26-scorecard-pipeline/{desktop,mobile}-*.png`. Not shown with data: the version list (no platformVersion in the ledger yet) and cost/attempt cells (no task-metric rows yet; unit-tested). No recorded RED for the UI modules. Follow-up fix: legacy MultiJob parent rows no longer listed as TCs in the fail-frequency table (RED → GREEN).
 
   - Proof T11–T13: RED (new reader / breakdown / cost / tcFailFrequency tests failing on missing modules; 47 existing failing after the switch, ~40 rewritten to the task-metric rule); GREEN scorecard + task-metrics 332 files / 3453; self-test ok. Real ledger status (read-only): areview accuracy metrics identical to t0 with the cross-pipeline-only dedupe; adopted cost/time metrics now `SOURCE_NOT_COLLECTED:taskmetrics` until a collect with metrics files; new `areview.attempts-mean`, `retry-cost-share`, `human-minutes`; `areview.tc-fail-frequency` partial (47 TCs from legacy rows). `areview.cost-usd` = existing `cost.total:automation-review`. Also `lib/scorecard-ledger/lanes.mjs` gains `task-metric`. T14 must add UI wording for `NO_TASK_METRICS`.
 

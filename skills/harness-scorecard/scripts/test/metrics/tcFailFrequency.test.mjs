@@ -74,4 +74,12 @@ describe('areview.tc-fail-frequency metric', () => {
   it('nothing to show is unavailable', () => {
     expect(computeOne('areview.tc-fail-frequency', [], opts)).toMatchObject({ state: 'unavailable', reason: 'NOTHING_TO_MEASURE' })
   })
+  it('leaves out legacy MultiJob parent rows (R-NA-MULTIJOB, not assessed): multijobs are never analyzed (SPEC D2)', () => {
+    const rows = [
+      legacyTc('LibraryWeb_CustomApp_Multijob#job', { rule: 'R-NA-MULTIJOB', triage: 'not-assessed' }),
+      legacyTc('TC7_01'),
+    ]
+    const tcs = tcFailFrequency(rows).map((r) => r.tcId)
+    expect(tcs).toEqual(['TC7_01'])
+  })
 })

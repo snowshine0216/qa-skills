@@ -18,7 +18,10 @@ import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
 
 const pipelineOf = (row) => dimValues(row, 'pipeline')[0]
 const isTask = (row, type) => row.lane === 'task-metric' && row.facts?.skill === 'automation-review' && row.facts.taskType === type
-const isLegacy = (row) => row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN && row.facts.inSummary !== false && typeof row.facts.tc === 'string'
+// MultiJob parents are never analyzed (SPEC D2): a legacy row the R-NA-MULTIJOB rule left NOT ASSESSED is not a TC.
+const isMultiJobParent = (row) => row.facts.rule === 'R-NA-MULTIJOB' && row.facts.triage === 'not-assessed'
+const isLegacy = (row) => row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN && row.facts.inSummary !== false
+  && typeof row.facts.tc === 'string' && !isMultiJobParent(row)
 
 // A round: { id, date, version }. Newest first by date, then id.
 const roundOf = (row) => (row.lane === 'task-metric'
