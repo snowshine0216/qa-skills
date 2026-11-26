@@ -7,7 +7,7 @@ const no = (key, category = 'missing-repro') => ({ key, testable: false, categor
 
 describe('BLOCKER_CATEGORIES', () => {
   it('is the fixed list', () => {
-    expect(BLOCKER_CATEGORIES).toEqual(['fix-not-in-env', 'inclusion-unknown', 'missing-repro', 'missing-env-or-data', 'missing-credentials', 'unsupported-surface', 'other'])
+    expect(BLOCKER_CATEGORIES).toEqual(['env-not-configured', 'fix-not-in-env', 'inclusion-unknown', 'missing-repro', 'missing-env-or-data', 'missing-credentials', 'unsupported-surface', 'other'])
   })
 })
 

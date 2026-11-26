@@ -1,6 +1,7 @@
 ## Unreleased
 
 ### Added
+- defect-verify knows which repro envs it supports. `run.sh envs` lists them: k3s labs tec-l-1183620, tec-l-1219758 and tec-l-1430177, and EKS MCI dev envs osk33, o2fz9, pq2sm and u6btx. It shows each one's `QA_ENV_<SLOT>` status, and the unsupported envs with the reason. `run.sh envs <KEY>` reads a ticket's description and comments and says which `--env` to pass to build-inclusion. The pilot adds the blocker category `env-not-configured`. See `skills/defect-verify/references/environments.md`.
 - defect-verify pilot mode: `run.sh pilot sample [--count N] [--seed S]` draws a seeded random sample (default 5) from the RTT Ready For Validation queue (filter 30581) into `output/defect-verify/_pilot/<ts>-<runtime>/sample.json`. The agent assesses each defect read-only (ticket, linked PRs, build-inclusion, accounts), and `run.sh pilot check <PILOT_DIR>` validates `assessments.json` (testable, blocker category, reason, evidence) and writes `summary.json`. Pilot mode runs no browser cases and makes no Jira writes.
 
 ### Changed
