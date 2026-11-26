@@ -2,8 +2,8 @@
 
 Owner approval 2026-11-25 ("approve with the backtest"; scope in
 [the handoff](../../../handoffs/2026-11-25-formal-integration.md#owner-approval-bombadil-backtest-2026-11-25-in-chat-approve-with-the-backtest)).
-All scripts read credentials from `ENV_FILE` (default `./.env`, main checkout) and print none. The lab host's TLS
-chain is signed by a CA in the macOS system store: run them with `node --use-system-ca` (Node 23.8+; checked 2026-11-25,
+All scripts read credentials from `ENV_FILE` (default `./.env`, or the primary checkout's `.env` from a linked worktree) and print none. The lab host's TLS
+chain is signed by a CA in the macOS system store: run them with `node --use-system-ca` (or `NODE_OPTIONS=--use-system-ca`) (Node 23.8+; checked 2026-11-25,
 HTTP 200). Do not turn TLS checks off for the process (`NODE_TLS_REJECT_UNAUTHORIZED=0`), which the first runs did.
 The Playwright scripts still pass `ignoreHTTPSErrors: true`; Chrome trusts the same store, so it can go after one
 live check.

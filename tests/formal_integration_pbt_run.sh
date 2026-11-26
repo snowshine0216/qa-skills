@@ -95,6 +95,10 @@ OUT=$(run APP="$APP" MODE=consume bash "$SCRIPT" "$TMP/out6" "$TMP/prof" "$RPT" 
 [ "$RC" = 2 ] && ok "unknown MODE" || nok "unknown MODE (got $RC: $OUT)"
 OUT=$(run APP="$APP" USER_VAR=T32_MISSING bash "$SCRIPT" "$TMP/out7" "$TMP/prof" "$RPT" 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "T32_MISSING" && ok "account variable not in ENV_FILE (named, not printed)" || nok "missing account variable (got $RC: $OUT)"
+# ENV_FILE unset: the runner falls back to the primary checkout's .env (a linked worktree has none); it then names
+# the missing account variable instead of asking for ENV_FILE.
+OUT=$(env -i PATH="$PATH" HOME="$HOME" DRY_RUN=1 LIB_VAR=T32_LIB USER_VAR=T32_USER PASS_VAR=T32_PASS PROJECT="$PRJ" APP="$APP" bash "$SCRIPT" "$TMP/out8" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 2 ] && ! echo "$OUT" | grep -q "set ENV_FILE" && echo "$OUT" | grep -q "T32_LIB\|T32_USER" && ok "ENV_FILE defaults to the primary checkout .env" || nok "ENV_FILE default (got $RC: $OUT)"
 
 echo ""
 echo "6. A debugging port already in use (an orphan Chrome held 9343 through runs r1-r6): exit 2"
