@@ -230,3 +230,23 @@ describe('verify.mjs comment --dry-run', () => {
     expect(readFileSync(join(runDir, 'trace.jsonl'), 'utf8')).toBe(trace)
   })
 })
+
+describe('verify.mjs comment --posted (record-only, subprocess)', () => {
+  it('records the MCP-posted comment: exit 0, receipt written, comment step closed', { timeout: NODE_TIMEOUT_MS + 5000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-comment-rec-'))
+    const runDir = join(root, 'output', 'defect-verify', 'BCIN-1', '20261126T0900Z-claude')
+    mkdirSync(runDir, { recursive: true })
+    const records = [...APPROVED, stage('comment', 'open', '03:00')]
+    writeFileSync(join(runDir, 'trace.jsonl'), records.map((r) => JSON.stringify({ schema_version: 1, ...r })).join('\n') + '\n')
+    const payload = join(root, 'draft.json')
+    writeFileSync(payload, JSON.stringify({ html: '<p>Verified</p>' }))
+    const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'comment', 'BCIN-1', '--run-dir', runDir, '--posted', '12345', '--payload', payload], {
+      cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+      env: { PATH: process.env.PATH, HOME: root, QA_SKILLS_MAIN_ROOT: root },
+    })
+    expect(r.status).toBe(0)
+    expect(JSON.parse(readFileSync(join(runDir, 'comment-receipt.json'), 'utf8'))).toMatchObject({ issue: 'BCIN-1', commentId: '12345', format: 'html-mcp', payload: 'comment.json' })
+    const comment = readFileSync(join(runDir, 'trace.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.stage === 'comment')
+    expect(comment.map((x) => x.lifecycle)).toEqual(['open', 'close'])
+  })
+})

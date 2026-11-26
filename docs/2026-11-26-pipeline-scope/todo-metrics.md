@@ -186,17 +186,27 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - **Comment path (coordinator decision):** SKILL.md posts the rich HTML comment through the Atlassian MCP tool, which no script can call. So `comment --posted <id>` is a record-only mode, the default: after the gated `step comment open` and the MCP post, it saves `comment-receipt.json` and closes the step. `comment --payload <ADF>` posts through jira-cli `comment-jira.sh` as an alternative. The owner's HTML comment format is unchanged.
     - Gap facts `trace_complete` and `stages_missing` are added, and `end` warns about each artifact without its stage.
 
-- [ ] **T12 Effort at the gates and SKILL.md 3.3.0** (S) · deps: T5, T11
+- [x] **T12 Effort at the gates and SKILL.md 3.3.0** (S) · deps: T5, T11
   - V5 and V6: the effort calls at `approve-cases` and `approve-verdict` (once on the batch record in batch mode), the batch subagent prompt with literal step lines, the `run.sh comment` step, and the Metrics section.
   - Acceptance:
     - the guard is green, and SKILL.md names the effort CLI and the stage list
     - the record carries `gate_wall_seconds` and the reported minutes (fixture)
   - Verify: `npx vitest run skills/defect-verify lib/tests`
   - Files: `skills/defect-verify/SKILL.md`, `taskMetricsEnd.mjs`, tests
+  - Proof:
+    - Code (implementer subagent): `runEffort.mjs`. Run records take the gate minutes and `gate_wall_seconds`; `verify_batch` takes the `--round batch` minutes (not the gate wall time, which would count the first run's gates twice).
+    - RED: 7 failing tests, and 1 test file could not import its module.
+    - Coordinator: rewrote SKILL.md to 3.3.0. It covers the order gate, the effort calls at both gates, the comment record-only flow with the REST alternative, a SKIPPED run still running `end`, batch mode (approve-cases recorded in every run folder, batch effort once with `--round batch`, literal step lines in the subagent prompt), and a new Metrics section.
+    - Coordinator: added defect-verify to the guard's `RECORDS_EFFORT`.
+    - GREEN: `npx vitest run skills/defect-verify lib/task-metrics lib/run-trace lib/tests` passes, 174 files and 2541 tests (1 skipped: automation-review's effort check).
 
 ### Checkpoint C
-- [ ] A temp copy of BCIN-10936 → the record has 9 steps, the facts are filled, and the totals match `cost_report`.
-- [ ] A batch fixture sums to the session total.
+- [x] A temp copy of BCIN-10936 through the real `verify.mjs end` → `evidence/metrics/c-bcin-10936-record.json`:
+  - verdict FIXED, harness 3.3.0, 4 cases planned, approved and passed, 5 screenshots, label applied, transition closed;
+  - `trace_complete` 1, `stages_missing` 0;
+  - `gate_wall_seconds` 966, equal to the cost report's "gate wait 16m 6s".
+  - **Gap:** steps and cost are absent (`unavailable`) because the session transcript is gone. Steps priced from a real transcript are covered by the `endBatch` subprocess test and the 9-stage fixture.
+- [x] A batch fixture sums to the session total (`taskMetricsEnd` and `endBatch` tests, pilot tests).
 - [ ] Review with the owner.
 
 ## Phase 4: qa-test-plan (`plan-metrics`)

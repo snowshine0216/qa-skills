@@ -61,4 +61,13 @@ describe('buildBatchRecord', () => {
     expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null, model: 'unknown' })
     expect(validateTaskMetrics(record)).toEqual([])
   })
+  it('holds the batch-round owner minutes and their per-activity context keys', () => {
+    const record = buildBatchRecord({ ...base, cost: { transcriptFound: false, reason: 'x' }, humanMinutes: 5, effortContext: { human_minutes_approve_cases: 5 } })
+    expect(record.human_intervention_minutes).toBe(5)
+    expect(record.context).toMatchObject({ batch_size: 3, human_minutes_approve_cases: 5 })
+    expect(validateTaskMetrics(record)).toEqual([])
+  })
+  it('defaults to 0 owner minutes', () => {
+    expect(buildBatchRecord({ ...base, cost: { transcriptFound: false, reason: 'x' } }).human_intervention_minutes).toBe(0)
+  })
 })

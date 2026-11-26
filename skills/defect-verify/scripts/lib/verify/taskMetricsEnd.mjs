@@ -4,7 +4,9 @@
 // that build-inclusion stopped (AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD) is recorded as SKIPPED (V3).
 //   deps: readTrace, loadSession (loadSessionUsage), readJson(path) (throws if absent), readText(path), isFile(path),
 //         listDir(path), writeTaskMetrics(runDir, record), now(), skillMdPath,
-//         sessionPeers({ runDir, sessionId }) -> other run dirs stamped by the same session (optional; [] = single run)
+//         sessionPeers({ runDir, sessionId }) -> other run dirs stamped by the same session (optional; [] = single run),
+//         readEffort(runDir) -> { entries, errors } (lib/task-metrics; optional; absent = no owner minutes)
+// The owner's gate minutes (runEffort.mjs, V5): a run record sums its folder's log; the batch round goes to verify_batch.
 // A single run prices the session usage inside its stamp window; a batch run (peers present) prices its
 // own share (runShare.mjs), never the whole session window.
 import { join } from 'node:path'
@@ -16,6 +18,7 @@ import { runStepsOf } from './runSteps.mjs'
 import { stageFactsOf } from './stageFacts.mjs'
 import { artifactGaps, renderGapWarning, traceGaps } from './traceGaps.mjs'
 import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
+import { batchEffortOf, readRunEffort, runEffortOf } from './runEffort.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
 const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
@@ -51,16 +54,19 @@ const restCost = async ({ session, runs }, deps) => {
   return { transcriptFound: true, ...costSessionUsage(usage) }
 }
 
-// Rewritten by every batch run's end, so it does not matter which end runs last.
+// Rewritten by every batch run's end, so it does not matter which end runs last. → effort warning text.
 const writeBatchRecord = async ({ runs, session, nowIso, harnessVersion }, deps) => {
   const first = firstRunOf(runs)
+  const { entries, warning } = readRunEffort(first, deps)
+  const effort = batchEffortOf(entries)
   const record = buildBatchRecord({
     sessionId: session.sessionId, runDirs: runs.map((r) => r.id).sort(), firstRunName: parseRunDir(first).run,
     window: { startedAt: session.startedAt ?? nowIso, endedAt: session.endedAt ?? nowIso },
     cost: await restCost({ session, runs }, deps), harnessVersion, recordedAt: nowIso,
-    evidence: deps.isFile(join(first, 'trace.jsonl')) ? ['trace.jsonl'] : [],
+    evidence: deps.isFile(join(first, 'trace.jsonl')) ? ['trace.jsonl'] : [], humanMinutes: effort.minutes, effortContext: effort.context,
   })
   deps.writeTaskMetrics(first, record)
+  return warning
 }
 
 // The usage this run's record prices (runUsage.mjs). Single run: the session inside its stamp window.
@@ -92,25 +98,29 @@ const recordOf = async (runDir, deps) => {
   const { run, runs } = await runUsageFor({ runDir, trace, windows, session, nowMs: now.getTime() }, deps)
   const harnessVersion = harnessVersionOf(tryOr(() => deps.readText(deps.skillMdPath), ''))
   const screenshots = screenshotsOf(runDir, deps)
+  const { entries, warning } = readRunEffort(runDir, deps)
+  const effort = runEffortOf({ entries, trace })
   return {
-    batch: runs ? { runs, session, nowIso, harnessVersion } : null,
+    warning, batch: runs ? { runs, session, nowIso, harnessVersion } : null,
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
-      costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }),
-      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...(skipReason ? { skip_reason: skipReason } : {}) },
+      costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
+      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps),
     }),
   }
 }
 
-// → warning text ('' when written).
+const uniqueLines = (...texts) => [...new Set(texts.join('').split('\n').filter(Boolean))].map((l) => `${l}\n`).join('')
+
+// → warning text ('' when written cleanly; an effort-log warning never stops the record).
 export const writeEndMetrics = async (runDir, deps) => {
   try {
-    const { record, skip, batch } = await recordOf(runDir, deps)
+    const { record, skip, batch, warning } = await recordOf(runDir, deps)
     if (skip) return `defect-verify warning: task metrics not written: ${skip}\n`
     deps.writeTaskMetrics(runDir, record)
-    if (batch) await writeBatchRecord(batch, deps)
-    return ''
+    const batchWarning = batch ? await writeBatchRecord(batch, deps) : ''
+    return uniqueLines(warning, batchWarning)
   } catch (err) {
     return `defect-verify warning: task metrics not written: ${err instanceof Error ? err.message : String(err)}\n`
   }

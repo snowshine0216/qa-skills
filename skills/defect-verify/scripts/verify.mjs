@@ -13,7 +13,7 @@ import { parseCommentResponse } from './lib/verify/comment.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
 import { sessionPeers } from './lib/verify/sessionPeers.mjs'
-import { writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
+import { readEffort, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
 
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
 
@@ -74,6 +74,7 @@ const runFolderDeps = (env) => ({
     isFile: (path) => existsSync(path) && statSync(path).isFile(),
     listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
     sessionPeers,
+    readEffort,
     writeTaskMetrics,
     now: () => new Date(),
     skillMdPath: join(dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md'),
