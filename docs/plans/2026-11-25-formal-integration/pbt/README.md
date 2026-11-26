@@ -38,6 +38,7 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `askRules.ts`, `ask.ts` | Round 2: INV_ASK (pure reading; in-page `askReading`, state in sessionStorage) |
 | `dropRules.ts`, `dropped.ts` | Round 2: CLICK_DROPPED (pure reading; in-page `dropReading`) |
 | `replay-seam.mjs` | Round 2: the replay re-arms a seam (Playwright route on its own page) and reads INV_ASK / CLICK_DROPPED |
+| `replay-reduce.mjs` | Round 3: the live side of `--reduce` (one session per ddmin candidate, the gate and control, `reduce.json`) |
 
 ## Safety of the feature actions (review fix, 2026-11-25)
 
@@ -219,10 +220,50 @@ FOCUS=chipX,slowTemplateUpdate,rapidBurst APP=<report-mode app> ... run.sh <out>
 node --use-system-ca replay-window.mjs <trace.json> INV_ASK --start <direct /edit path> --out <dir> --at <i> --allow-home
 ```
 
-Reduced windows: when a run window is too noisy to replay (100 ms bursts, state built over minutes), the round-2
-verdicts replayed the class's own steps as a minimal trace (`output/formal-backtest/r2-reduced/reduce.mjs`, kept
-with the evidence: chip "x" by name, the run's OK and Close clicks, a `t33Seam` step), with a control that drops the
-trigger. Say so next to any verdict that uses one.
+Reduced windows (round 2, superseded): the round-2 verdicts replayed hand-built minimal traces
+(`output/formal-backtest/r2-reduced/reduce.mjs`, kept with the evidence, not in the repo). Under the evidence rule
+below they are labelled "hand-reduced" and carry no CONFIRMED label; use `--reduce` instead.
+
+## Automatic reduction: `replay-window.mjs --reduce` (round 3)
+
+Owner decision 2026-11-26: **a confirmation may rest on a shortened replay only when the shortening is a mechanical
+subsequence of the recorded run window, never a hand choice.**
+
+```bash
+ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS \
+  node --use-system-ca replay-window.mjs <run>/trace.json <property> --start <direct /edit path> --out <dir> \
+  --reduce [--reduce-budget 30] [--window 16] [--at i] [--pace-ms 3000] [--allow-home] [--dry-run]
+```
+
+- **Window.** The last `--window` (default 16 with `--reduce`) non-Wait actions up to the anchor, which is a rule
+  per property, not a pick: the "x" of a "stayed" reading; for INV_ASK the last Close at or before the onset (the
+  reading comes a state later); for CLICK_DROPPED the last "x" on the named chip at least 10 s before the onset. A seam
+  still armed when the window starts (`netState.armed`) is carried in as the first step (its last `t33Seam` arming).
+  `--at` chooses which violation (class) to replay; `--onset` (a hand-set window end) makes the label "hand window".
+  The trace must be a recorded run: a window state without the browser's `resources` (a hand-built trace) is refused.
+- **Pre-pass** (`reduceUnits.mjs prePass`): drops Waits, steps with no replay, scrolls that changed neither the window
+  scroll nor the clickable points, and clicks with an empty fingerprint. Its result is replayed once; if it does not
+  reproduce, the whole window is replayed once. If neither reproduces, nothing is reduced (ddmin needs a reproducing
+  start) and the gate runs on the window.
+- **ddmin** (`ddmin.mjs`, 1-minimal): one fresh session per candidate, the same oracle. Candidates keep the window
+  order and are subsequences only; a seam step is bound to the next action after it (dropped with it, kept before
+  it). Tested candidates are cached. Invalid sessions (login failure, session cap, app missing, editor not loaded) are
+  retried (3 at most per candidate), never counted as pass or fail and not charged to the budget. The budget
+  (`--reduce-budget`, default 30) counts the valid reduction sessions, pre-pass and window included; when it runs out
+  the smallest reproducing candidate so far is kept and `oneMinimal` is false.
+- **Gate and control** (`reduceFlow.mjs gateReduction`): the final subsequence gets the usual gate (3 valid fresh
+  sessions, 2 of 3). When it confirms, the control (the final minus the trigger) gets the same gate and should be
+  NOT_CONFIRMED. The trigger comes from ddmin's results (`reduceRecord.mjs triggerUnit`): a unit is necessary when
+  the final without it was tested and did not reproduce; the trigger is the last necessary unit that is not the
+  oracle's own action (the Close for INV_ASK, the "x" on the named chip for CLICK_DROPPED, "stayed" and Undo),
+  because dropping that action only makes the oracle unreadable. Fallbacks, in order: the last necessary unit; the
+  last unit that is not the oracle's action (necessity untested); the last unit.
+- **Labels:** `CONFIRMED (window)` when the final is the whole window, `CONFIRMED (auto-reduced)` for a pre-pass or
+  ddmin result, `... (hand window)` with `--onset`; the same suffixes for NOT_CONFIRMED and INCONCLUSIVE.
+- **Output:** `reduce.json` (`formal-reduce/v1`: window, pre-pass, units, every candidate with its positions (indexes
+  into `plan.steps`), state indexes, result and sessions; the ddmin outcome; the final subsequence; trigger, gate,
+  control, label), `reduce-sessions.jsonl` (every session in full as it ends), `cand-<n>-<attempt>.png`,
+  `gate-session-<k>.png`, `control-session-<k>.png`. `--dry-run` writes `plan.json` with the pre-pass and units.
 
 ## Offline checks
 

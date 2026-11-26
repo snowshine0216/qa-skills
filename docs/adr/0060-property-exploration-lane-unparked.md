@@ -34,7 +34,10 @@ the boundary). Every other violation class stayed a lead (0 of 3, or not replaye
    rate of *new* confirmed findings from the nightly rotation (integration-plan T3.7).
 3. **Every finding goes through the replay gate** (`pbt/replay-window.mjs`, 2 of 3 valid fresh sessions). A confirmed
    finding is a defect *candidate* for human triage, and a new plan lens or BG row; nothing is filed or sent to
-   developers automatically. Unconfirmed violations stay leads.
+   developers automatically. Unconfirmed violations stay leads. A confirmation may rest on a shortened replay only
+   when the shortening is mechanical (owner, 2026-11-26): `replay-window.mjs --reduce` takes a subsequence of the
+   recorded run window (pre-pass, then ddmin), gates it with a control, and labels it CONFIRMED (auto-reduced);
+   hand-built windows never carry a CONFIRMED label.
 4. **The ADR 0057 hard rules stay**, extended by the backtest practice: credentials only in `.env` (never argv, custom
    action arguments, logs or traces); copied fixtures only, never Save or Save As; `--allow-url` boundary; destructive
    and account-changing controls blocked, also for feature-target clicks (the element actually on top is checked); one
