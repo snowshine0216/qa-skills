@@ -23,9 +23,16 @@ const commands = {
     const r = await getJson(base, session, 'api/searches/results?type=3&limit=300&getAncestors=true' + name);
     return r.result.map((o) => [o.id, o.subtype, o.name, (o.ancestors || []).map((a) => a.name).join('/')].join('\t'));
   },
+  // Every report in the lane's profile (search, so a recreated My Reports folder cannot hide the copies; seen
+  // 2026-11-26 after a host outage) plus the predefined My Reports folder, with dateModified: the per-run diff.
   inventory: async ({ base, session }) => {
-    const r = await getJson(base, session, 'api/folders/preDefined/' + MY_REPORTS);
-    return r.map((o) => [o.id, o.type, o.name, o.dateModified].join(' ')).sort();
+    const env = readEnv();
+    const user = env[(process.env.LANE_PREFIX || 'QA_FORMAL_BACKTEST') + '_USER'];
+    const found = await getJson(base, session, 'api/searches/results?type=3&limit=500&getAncestors=true&name=RPT_FORMAL&pattern=4');
+    const mine = found.result.filter((o) => (o.ancestors || []).some((a) => a.name.endsWith('(' + user + ')')));
+    const predefined = await getJson(base, session, 'api/folders/preDefined/' + MY_REPORTS);
+    const rows = [...mine, ...predefined].map((o) => [o.id, o.type, o.name, o.dateModified].join(' '));
+    return [...new Set(rows)].sort();
   },
   folder: async ({ base, session }) => {
     const items = await getJson(base, session, 'api/folders/preDefined/' + PROFILE);
