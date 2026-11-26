@@ -48,7 +48,9 @@ Gate: T2.4. Adopt by default only if the model plan finds at least as many real 
 | T3.6 Known-bug backtest (the ADR 0057 gate) | 10–30 min per fixture on the current build, aimed at the 8 Will Not Fix BCIN-6386 defects still present (10867 F2, 10868/10888 Close path + failure injection, 10869 F1, 10870 F1 + undo, 10886 F3, 10911 F7, 10935 bursts) | ≥ 1 replay-confirmed finding → revisit ADR 0057 |
 | T3.7 Beyond the plan | Nightly rotation over fixtures and neighbouring surfaces (consumption, prompts, dashboard editor) with generic + model properties; confirmed findings → defect triage → a new plan lens or BG row | Findings per week and their replay rate on the scorecard |
 
-Gate: T3.6. Without a confirmed finding, close the lane and keep only the fixtures for manual runs.
+Gate: T3.6. Without a confirmed finding, close the lane and keep only the fixtures for manual runs. **Passed
+2026-11-25** (BCIN-10869 3/3, BCIN-10870 2/3; [backtest-results.md](backtest-results.md)); the lane is un-parked by
+[ADR 0060](../../adr/0060-property-exploration-lane-unparked.md), outside qa-test-run until T3.7 measures new findings.
 
 ## Order
 

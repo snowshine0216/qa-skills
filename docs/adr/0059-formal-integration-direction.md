@@ -50,3 +50,5 @@ The R6 pilot ([r6-results.md](../plans/2026-11-24-formal-coverage-scorecard/r6-r
   [integration-plan.md](../plans/2026-11-25-formal-integration/integration-plan.md).
 - Shared-environment needs (a dedicated non-shared lane account, a persistent report-mode application, fixture
   reports) need owner approval before the Bombadil backtest.
+- 2026-11-26: the T3.6 gate passed (BCIN-10869 and BCIN-10870 replay-confirmed); the lane is un-parked by
+  [ADR 0060](0060-property-exploration-lane-unparked.md), still outside qa-test-run.
