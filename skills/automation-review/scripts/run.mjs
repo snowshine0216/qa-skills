@@ -11,6 +11,7 @@ import { RESUME_USAGE, RUN_USAGE } from './lib/cli/args.mjs'
 import { resumeCommand } from './lib/cli/resumeCommand.mjs'
 import { knownCommand } from './lib/cli/known.mjs'
 import { KNOWN_USAGE } from './lib/cli/knownArgs.mjs'
+import { credentialsCommand, CREDENTIALS_USAGE } from './lib/cli/credentials.mjs'
 import { selfTestCommand } from './lib/cli/selfTest.mjs'
 import { listCommand, statusCommand } from './lib/cli/status.mjs'
 import { showCommand } from './lib/cli/show.mjs'
@@ -35,7 +36,7 @@ import { PENDING_USAGE } from './lib/cli/pendingArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${PENDING_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${FIX_USAGE} | ${FIX_RESUME_USAGE} | ${FIX_RECORD_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${PENDING_USAGE} | ${KNOWN_USAGE} | ${CREDENTIALS_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${FIX_USAGE} | ${FIX_RESUME_USAGE} | ${FIX_RECORD_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -54,6 +55,7 @@ const COMMANDS = Object.freeze({
   run: (args, deps) => runCommand(args, deps),
   resume: (args, deps) => resumeCommand(args, deps),
   known: (args, deps) => knownCommand(args, deps),
+  credentials: (args, deps) => credentialsCommand(args, deps),
   '--self-test': (args, deps) => selfTestCommand(args, deps),
   status: (args, deps) => statusCommand(args, deps),
   list: (args, deps) => listCommand(args, deps),

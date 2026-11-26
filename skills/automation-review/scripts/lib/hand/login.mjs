@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolvePasswordSync } from '../credentials/resolveRef.mjs'
 
 export const LOGIN_USAGE = 'hand-login.sh <hand/secrets/<slug>.json> <element ref> [--session <name>]'
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
@@ -66,6 +67,15 @@ export const secretForms = (password) => {
 /** Pure: `text` with every form of the password replaced by ***. */
 export const redact = (text, password) => secretForms(password).reduce((acc, form) => acc.split(form).join('***'), String(text ?? ''))
 
+// D7: a record holds `passwordRef: 'env:<KEY>'` when the credential store has the key, else `password`.
+const passwordOf = (record) => {
+  if (typeof record?.passwordRef === 'string') {
+    const password = resolvePasswordSync(record.passwordRef)
+    return password === '' ? { error: 'the credential store has no value for the secrets file key' } : { password }
+  }
+  return typeof record?.password === 'string' ? { password: record.password } : { error: 'the secrets file has no password field' }
+}
+
 const readPassword = (file) => {
   let real
   try {
@@ -78,7 +88,7 @@ const readPassword = (file) => {
   if (!stat.isFile() || (stat.mode & 0o777) !== 0o600) return { error: 'refused: the secrets file must be a regular file with mode 0600' }
   try {
     const record = JSON.parse(readFileSync(real, 'utf8'))
-    return typeof record?.password === 'string' ? { password: record.password } : { error: 'the secrets file has no password field' }
+    return passwordOf(record)
   } catch {
     return { error: 'the secrets file is not JSON' }
   }

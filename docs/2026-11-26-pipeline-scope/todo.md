@@ -43,17 +43,19 @@ then refactor, then commit. Record the proof under each task when it is done.
 - [ ] **T6 `schedule due` and the round deadline** (S)
   - Acceptance: a pending round before the deadline gives `round-pending` and is skipped; after the
     deadline it is reviewed.
-- [ ] **T10 Five profiles, `afternoon` retired, `legacyProfiles` history** (M)
+- [x] **T10 Five profiles, `afternoon` retired, `legacyProfiles` history** (M)
   - Acceptance: `schedule.model` is `claude-sonnet-5-5`; history, R-DUP, clearance, open calls and
     the hand check of earlier calls find `afternoon` calls by source view; the self-test profile is
     updated; `grok-bot.md` lists five tasks.
+  - Proof: RED 82 failures / 15 files after removing afternoon.json; GREEN automation-review + qa-review + schedule 300 files / 3895; legacyHistory.test.mjs 5 tests (view filter, ordering, R-DUP and 30-day window across the boundary, legacy re-render folder); tests/automation_review_scheduled.sh 93/93. No clean RED for the legacy tests (code first).
 
-- [ ] **T10b Credential store in `.env` (D7)** (M)
+- [x] **T10b Credential store in `.env` (D7)** (M)
   - Acceptance: a managed block, an atomic 0600 write under a lock, `AREVIEW_CRED_<HOST>_<USER>_PASS`
     keys, a value-free index, rotation updates the value, lines outside the block are never touched;
     `hand-login.sh` / `hand-setup.sh` take `env:` key refs; the fix `localRun` uses the case key;
     `credentials list|forget`; a grep test proves no value leaves the block.
   - Verify: `npx vitest run skills/automation-review skills/qa-wdio-fix-jobs`; `bash tests/automation_review_scheduled.sh`
+  - Proof: combined run lib/credential-store + automation-review + qa-wdio-fix-jobs + qa-review + schedule 4220/4220; scheduled.sh 93/93. No captured RED. Not wired into execute yet (T5). Open: raw `evidence/_consoles/*.txt` and `report.html` Login line still hold a password (pinned by noLeak.test.mjs) — owner decision.
 
 ## Phase 3: Metrics writers
 - [ ] **T7 automation-review writes `failure_triage`, `review_run` and `script_fix` records** (L)

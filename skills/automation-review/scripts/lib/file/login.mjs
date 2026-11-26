@@ -50,3 +50,9 @@ export const withLoginParagraph = (adf, line) => {
   const slot = at === -1 ? adf.content.length : at
   return { ...adf, content: [...adf.content.slice(0, slot), paragraph, ...adf.content.slice(slot)] }
 }
+
+/** D7: the account with a password from the credential store when its own is not resolved (stored: string | null). */
+export const withStoredPassword = (account, stored) => {
+  if (!account || textOf(account.password) !== null || typeof stored !== 'string' || stored === '') return account
+  return { ...account, password: { value: stored, source: 'derived:account.ciPassword', secret: true } }
+}
