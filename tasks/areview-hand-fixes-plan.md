@@ -23,4 +23,4 @@ Slices A, B, C, D run in parallel (isolated worktrees, one owner each); SKILL.md
 - [x] B2 #1265
 - [x] C #1267
 - [x] D #1268
-- [x] E SKILL.md, full suite (review pending)
+- [x] E SKILL.md, full suite, review (code-reviewer: 2 required + 4 optional findings, all fixed; final: 319 files / 3945 tests green, --self-test ok)
