@@ -1,9 +1,21 @@
 // Admin REST session for the formal-integration backtest infrastructure (T3.5) on tec-l-1183620.
-// Credentials come only from the main checkout .env (ENV_FILE, default ./.env); nothing is printed or written.
+// Credentials come only from the main checkout .env (ENV_FILE; default ./.env, or the primary checkout's .env when run
+// from a linked worktree); nothing is printed or written.
 import fs from 'node:fs';
+import path from 'node:path';
 
-export function readEnv(path = process.env.ENV_FILE || '.env') {
-  const lines = fs.readFileSync(path, 'utf8').split('\n').filter((l) => /^[A-Z0-9_]+=/.test(l));
+// ./.env, else the primary checkout's: a linked worktree's .git file names <main>/.git/worktrees/<name>.
+function defaultEnvPath(cwd = process.cwd()) {
+  if (fs.existsSync(path.join(cwd, '.env'))) return path.join(cwd, '.env');
+  const gitFile = path.join(cwd, '.git');
+  if (!fs.existsSync(gitFile) || fs.statSync(gitFile).isDirectory()) return '.env';
+  const gitdir = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(gitFile, 'utf8'))?.[1]?.trim() || '';
+  const main = gitdir.split(path.sep + '.git' + path.sep + 'worktrees' + path.sep)[0];
+  return main ? path.join(main, '.env') : '.env';
+}
+
+export function readEnv(file = process.env.ENV_FILE || defaultEnvPath()) {
+  const lines = fs.readFileSync(file, 'utf8').split('\n').filter((l) => /^[A-Z0-9_]+=/.test(l));
   return Object.fromEntries(lines.map((l) => {
     const i = l.indexOf('=');
     return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, '')];

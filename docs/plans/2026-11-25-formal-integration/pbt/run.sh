@@ -5,7 +5,7 @@
 #   MODE=grid: the default application (no /app/config/<app>), ABLE_TO_FAIL on: INV_GONE_STAYS_GONE and
 #              INV_RFR_RESETS_UNDO must break (T3.2 acceptance: within 90 s).
 # Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit, default 10m]
-# Env: ENV_FILE (required; the only source of credentials), USER_VAR and PASS_VAR (required: the NAMES of the
+# Env: ENV_FILE (default: the primary checkout .env; the only source of credentials), USER_VAR and PASS_VAR (required: the NAMES of the
 #      account variables in ENV_FILE), APP (32-hex app id, report mode), LIB_VAR (name of the Library URL variable,
 #      default QA_ENV_TEC_L_1183620_LIBRARY_URL), PROJECT (default MicroStrategy Tutorial), CLOSE_DONT_SAVE (0|1),
 #      CHROME, PORT (default 9343), BOMBADIL, DRY_RUN=1 (check inputs, print the URLs, make the run copy; no login,
@@ -21,6 +21,12 @@ OUT="$1"; PROFILES="$2"; ID="$3"; LIMIT="${4:-10m}"
 MODE="${MODE:-report}"; PROJECT="${PROJECT:-B7CA92F04B9FAE8D941C3E9B7E0CD754}"; PORT="${PORT:-9343}"
 LIB_VAR="${LIB_VAR:-QA_ENV_TEC_L_1183620_LIBRARY_URL}"
 ENV_FILE="${ENV_FILE:-}"; USER_VAR="${USER_VAR:-}"; PASS_VAR="${PASS_VAR:-}"; APP="${APP:-}"
+# A linked worktree has no .env: default to the primary checkout's (lib/run-trace/mainRoot.sh).
+if [ -z "$ENV_FILE" ]; then
+  # shellcheck disable=SC1091
+  source "$HERE/../../../../lib/run-trace/mainRoot.sh"
+  ENV_FILE="$(qa_skills_main_repo_root "$HERE" 2>/dev/null)/.env"
+fi
 hex32() { [[ "$1" =~ ^[0-9A-Fa-f]{32}$ ]]; }
 varname() { [[ "$1" =~ ^[A-Z0-9_]+$ ]]; }
 inenv() { grep -qE "^$1=." "$ENV_FILE"; }
