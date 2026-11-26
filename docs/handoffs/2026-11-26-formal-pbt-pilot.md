@@ -26,7 +26,7 @@ Formal tab and rounds 1–4). Direction: [ADR 0059](../adr/0059-formal-integrati
 |---|---|---|---|
 | BCIN-10869 analytical-engine refusal, panels gone after OK | yes (F1, F2; INV_PANELS_STAY live since round 2) | CONFIRMED (window), 3/3 | T3.6 C3 (window size 3 chosen then); round-4 auto-reduced attempt 1/3 |
 | BCIN-10870 Undo enabled after removing a derived metric | yes (F5) | **CONFIRMED (auto-reduced)**, 2/3 | round 4: rule anchor, ddmin 19 → 1 step |
-| BCIN-10868 refused removal, then Close asks nothing | yes (F2, INV_ASK) | not confirmed | raw and from-load windows 0/3 (rounds 3–4) |
+| BCIN-10868 refused removal, then Close asks nothing | yes (F2, INV_ASK) | **CONFIRMED (auto-reduced)**, 2/3 | round 5: inert-Close pre-pass, from-load window 82 → 6 steps; control does not isolate a trigger (budget stop) |
 | BCIN-10888 failed update, OK, x, Close asks nothing | yes (F4 r4 run: shape 5 times) | not confirmed | from-load 44-step window 0/3 |
 | BCIN-10935 click dropped during a held update | yes (F4, CLICK_DROPPED) | not confirmed | from-load 208-step window, 0/2 valid |
 | BCIN-10867, 10911 | no | – | – |
@@ -82,7 +82,7 @@ USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS node docs/plan
 
 ### Remaining work, in order (owner to pick)
 
-1. **Inert-step pre-pass** (`reduceUnits.mjs`): drop steps the run shows had no effect (a Close that stayed on the
+1. ~~**Inert-step pre-pass**~~ done in round 5 (`inertSteps.mjs`, Close rule only; see backtest-results round 5). Was: (`reduceUnits.mjs`): drop steps the run shows had no effect (a Close that stayed on the
    page, a click on a non-target). Purpose: make the 10868/10888 from-load windows replayable, i.e. find out whether
    their failures are replay tooling or real flakiness.
 2. **Replicated ddmin candidates** (e.g. 2 sessions per candidate, accept on 2/2 or on 1 + a later gate). Purpose:
