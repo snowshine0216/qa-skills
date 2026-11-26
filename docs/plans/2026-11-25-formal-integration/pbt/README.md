@@ -190,9 +190,10 @@ to the server, no request is crafted. Each arming, each ignored arming and each 
 `netState` snapshot of every state, so the trace shows them. Generators `seamFail` / `seamSlow` (weight 12) arm when
 nothing is armed; FOCUS names `failTemplateUpdate`, `slowTemplateUpdate`.
 
-**The properties.** `INV_ASK` (`askRules.ts`, `ask.ts`): a change is a 2xx template update or manipulation sent 5 s
-or more after the editor session began (P6: Resume alone already makes Close ask); Undo, Redo, Re-Execute and
-Re-Prompt make the state unknown. A title-bar Close after a change that leaves the editor with no save question is a
+**The properties.** `INV_ASK` (`askRules.ts`, `ask.ts`): a change is a 2xx template update sent 5 s or more after
+the editor session began; manipulations alone (page-by pick, sort, Resume, Undo, Re-Execute) do not count, and a new
+page (Reload: a fresh instance) starts a fresh session (both fixed after run r2-F4-10888 read a page-by pick and
+changes from before a Reload); Undo, Redo, Re-Execute and Re-Prompt make the state unknown. A title-bar Close after a change that leaves the editor with no save question is a
 violation. `CLICK_DROPPED` (`dropRules.ts`, `dropped.ts`): a trusted chip "x" press made while nothing was busy,
 with no request of its own (its template update in report mode, any edit request in grid mode) within 10 s and the
 chip still in the grid then. Synthetic and busy presses are counted apart in `dropReading.stats` and never break

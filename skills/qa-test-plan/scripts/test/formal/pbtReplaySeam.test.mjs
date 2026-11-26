@@ -11,7 +11,7 @@ const r = (at, method, path, status = 200) => ({ at, method, path, status });
 const sample = (t, url, o = {}) => ({ t, url, saveQuestion: false, chips: [], ...o });
 
 describe('askObservation', () => {
-  const requests = [r(1000, 'POST', MANIP), r(8000, 'PUT', PUT), r(8100, 'POST', MANIP), r(9000, 'PUT', PUT, 500)];
+  const requests = [r(1000, 'PUT', PUT), r(8000, 'PUT', PUT), r(8100, 'POST', MANIP), r(8200, 'PUT', PUT), r(9000, 'PUT', PUT, 500)];
 
   it('counts the changes after the editor settled and before the Close, and reads what followed the Close', () => {
     const rec = { close: [10000], xAt: [] };

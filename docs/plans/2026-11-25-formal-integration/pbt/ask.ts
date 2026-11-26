@@ -35,8 +35,9 @@ const install = (d: Document, w: Window) => d.addEventListener("click", (ev) => 
 export type AskReading = { violation: string | null; changes: number; uncertain: string | null; close: Close | null };
 export const askReading = extract((s) => safely<AskReading>({ violation: null, changes: 0, uncertain: null, close: null }, () => {
   const w = s.window as unknown as Window & { __t33AskInstalled?: boolean };
-  if (!w.__t33AskInstalled) { install(s.document, s.window); w.__t33AskInstalled = true; }
-  const view = { now: Date.now(), onEdit: onEdit(s.window), saveDialog: saveQuestions(s.document).length > 0, requests: netOf(s.window).requests };
+  const newPage = !w.__t33AskInstalled;
+  if (newPage) { install(s.document, s.window); w.__t33AskInstalled = true; }
+  const view = { now: Date.now(), onEdit: onEdit(s.window), saveDialog: saveQuestions(s.document).length > 0, newPage, requests: netOf(s.window).requests };
   const [next, violation] = askState(read(s.window), view);
   write(s.window, next);
   return { violation, changes: next.changeIds.length, uncertain: next.uncertain, close: next.close };

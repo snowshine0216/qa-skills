@@ -1,15 +1,17 @@
 // Pure reading for INV_ASK (T3.3, catalog F2/F4/F8; model: an unsaved change makes Close ask the save question;
 // BCIN-10868 and BCIN-10888 break it: Close after an accepted removal gives no prompt and the removal is lost).
-// A change is a 2xx template update (PUT api/model/reports/<id>) or manipulation (POST .../manipulations) the page
-// sent at least OPEN_SETTLE_MS after the editor session began (entering through consumption's Edit fires one at
-// once). Base probe P6: Resume alone already makes Close ask, and it is a manipulation, so it counts. Undo/Redo,
-// Re-Execute and Re-Prompt make the state unknown (onUncertain): no reading until the next editor session.
+// A change is a 2xx template update (PUT api/model/reports/<id>: a report-mode removal or add) the page sent at least
+// OPEN_SETTLE_MS after the editor session began. Manipulations alone do not count: a page-by pick, a sort, Resume,
+// Undo and Re-Execute all go through POST .../manipulations, and whether each marks the report unsaved is not known
+// (run r2-F4-10888 read a page-by pick as a change). A new page on the editor (a Reload opens a fresh instance)
+// starts a fresh session (that run carried 8 and 10 changes across a Reload). Undo/Redo, Re-Execute and Re-Prompt
+// make the state unknown (onUncertain): no reading until the next editor session.
 // No imports, no DOM: ask.ts runs these in the page (state in sessionStorage); vitest tests them.
 
 type Req = { id: number; at: number; method: string; path: string; status: number | null };
 export type Close = { at: number; dirty: boolean; asked: boolean };
 export type Ask = { session: number | null; changeIds: number[]; uncertain: string | null; close: Close | null };
-export type AskView = { now: number; onEdit: boolean; saveDialog: boolean; requests: Req[] };
+export type AskView = { now: number; onEdit: boolean; saveDialog: boolean; newPage: boolean; requests: Req[] };
 
 export const OPEN_SETTLE_MS = 5000;
 // A Close with no save question and no navigation for this long did nothing (blocked, or a missed click).
@@ -19,7 +21,7 @@ const KEEP_IDS = 60;
 export const freshAsk = (): Ask => ({ session: null, changeIds: [], uncertain: null, close: null });
 
 const isChange = (r: Req) => r.status !== null && r.status >= 200 && r.status < 300
-  && ((r.method === "PUT" && /\/api\/model\/reports\/<id>$/.test(r.path)) || (r.method === "POST" && /\/manipulations$/.test(r.path)));
+  && r.method === "PUT" && /\/api\/model\/reports\/<id>$/.test(r.path);
 
 const counted = (ask: Ask, requests: Req[], session: number): number[] => {
   const fresh = requests.filter((r) => r.at >= session + OPEN_SETTLE_MS && isChange(r) && !ask.changeIds.includes(r.id)).map((r) => r.id);
@@ -45,6 +47,7 @@ export const askState = (ask: Ask, v: AskView): [Ask, string | null] => {
     const missed = c !== null && c.dirty && !c.asked && !v.saveDialog;
     return [freshAsk(), missed ? `Close left the editor with no save question after ${ask.changeIds.length} unsaved changes` : null];
   }
+  if (v.newPage) return [{ ...freshAsk(), session: v.now }, null];
   const session = ask.session ?? v.now;
   return [{ ...ask, session, changeIds: counted(ask, v.requests, session), close: nextClose(ask.close, v) }, null];
 };

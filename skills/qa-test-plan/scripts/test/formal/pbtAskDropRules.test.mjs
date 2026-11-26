@@ -8,23 +8,33 @@ import { DROP_MS, dropStep } from '../../../../../docs/plans/2026-11-25-formal-i
 const PUT = '/MicroStrategyLibrary/api/model/reports/<id>';
 const MANIP = '/MicroStrategyLibrary/api/documents/<id>/instances/<id>/manipulations';
 const req = (id, at, method, path, status = 200) => ({ id, at, method, path, seam: null, status });
-const view = (o) => ({ now: 0, onEdit: true, saveDialog: false, requests: [], ...o });
+const view = (o) => ({ now: 0, onEdit: true, saveDialog: false, newPage: false, requests: [], ...o });
 
-// An editor session that started at t=0 and made one accepted removal at t=10 s (report-mode x: PUT + manipulations).
+// An editor session that started at t=0 and made two accepted removals (report-mode x: PUT + manipulations).
 const changed = () => {
   const [a] = askState(freshAsk(), view({ now: 0 }));
-  const [b] = askState(a, view({ now: 12000, requests: [req(1, 10000, 'PUT', PUT), req(2, 10500, 'POST', MANIP)] }));
+  const [b] = askState(a, view({ now: 12000, requests: [req(1, 10000, 'PUT', PUT), req(2, 10500, 'POST', MANIP), req(3, 11000, 'PUT', PUT)] }));
   return b;
 };
 
 describe('askState: INV_ASK', () => {
-  it('counts 2xx template updates and manipulations as changes, once each, but not the opening ones', () => {
+  it('counts 2xx template updates as changes, once each, but not the opening ones', () => {
     const [a] = askState(freshAsk(), view({ now: 1000 }));
-    const opening = req(1, 1000 + OPEN_SETTLE_MS - 1, 'POST', MANIP);
-    const [b] = askState(a, view({ now: 9000, requests: [opening, req(2, 8000, 'PUT', PUT), req(3, 8100, 'PUT', PUT, 500), req(4, 8200, 'POST', MANIP, null)] }));
+    const opening = req(1, 1000 + OPEN_SETTLE_MS - 1, 'PUT', PUT);
+    const [b] = askState(a, view({ now: 9000, requests: [opening, req(2, 8000, 'PUT', PUT), req(3, 8100, 'PUT', PUT, 500), req(4, 8200, 'PUT', PUT, null)] }));
     expect(b.changeIds).toEqual([2]);
-    const [c] = askState(b, view({ now: 9500, requests: [opening, req(2, 8000, 'PUT', PUT), req(4, 8200, 'POST', MANIP, 200)] }));
+    const [c] = askState(b, view({ now: 9500, requests: [opening, req(2, 8000, 'PUT', PUT), req(4, 8200, 'PUT', PUT, 200)] }));
     expect(c.changeIds).toEqual([2, 4]);
+  });
+
+  it('a manipulation alone is not a change (run r2-F4-10888: a page-by pick and Resume go through manipulations)', () => {
+    const [a] = askState(freshAsk(), view({ now: 0 }));
+    expect(askState(a, view({ now: 9000, requests: [req(1, 8000, 'POST', MANIP)] }))[0].changeIds).toEqual([]);
+  });
+
+  it('a new page on the editor (a Reload: a fresh instance) starts a fresh session; the old changes are gone', () => {
+    const [after] = askState(changed(), view({ now: 30000, newPage: true, requests: [req(1, 29000, 'GET', PUT)] }));
+    expect(after).toEqual({ ...freshAsk(), session: 30000 });
   });
 
   it('able to fail: a change, then Close, then the editor left with no save question (the BCIN-10868/10888 symptom)', () => {

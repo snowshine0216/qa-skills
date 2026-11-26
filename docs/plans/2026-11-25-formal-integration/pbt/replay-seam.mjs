@@ -41,7 +41,8 @@ export async function armSeam(page, { kind, mode, holdMs }, seamLog) {
 
 const OPEN_SETTLE_MS = 5000;
 const DROP_MS = 10000;
-const isChange = r => r.status >= 200 && r.status < 300 && ((r.method === 'PUT' && /\/api\/model\/reports\/<id>$/.test(r.path)) || (r.method === 'POST' && /\/manipulations$/.test(r.path)));
+// The spec's askRules.ts reading: only a 2xx template update is a change.
+const isChange = r => r.status >= 200 && r.status < 300 && r.method === 'PUT' && /\/api\/model\/reports\/<id>$/.test(r.path);
 
 // The INV_ASK observation: a title-bar Close pressed, the changes made before it (after the editor settled), whether
 // the save question came up, and whether the editor was left. samples: [{ t, url, saveQuestion }] after each step.
