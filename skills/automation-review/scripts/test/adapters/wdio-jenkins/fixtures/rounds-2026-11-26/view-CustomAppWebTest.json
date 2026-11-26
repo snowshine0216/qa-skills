@@ -1,0 +1,536 @@
+{
+ "jobs": [
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "E2E-Tanzu-CustomApp",
+   "url": "http://jenkins.example/job/E2E-Tanzu-CustomApp/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {}
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2222,
+    "result": "SUCCESS",
+    "timestamp": 1795650610153,
+    "url": "http://jenkins.example/job/E2E-Tanzu-CustomApp/2222/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2222,
+    "result": "SUCCESS",
+    "timestamp": 1795650610153,
+    "url": "http://jenkins.example/job/E2E-Tanzu-CustomApp/2222/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_ClientTelemetryTest",
+   "url": "http://jenkins.example/job/LibraryWeb_ClientTelemetryTest/",
+   "buildable": false,
+   "color": "disabled",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 22
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 318,
+    "result": "SUCCESS",
+    "timestamp": 1744776144804,
+    "url": "http://jenkins.example/job/LibraryWeb_ClientTelemetryTest/318/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 318,
+    "result": "SUCCESS",
+    "timestamp": 1744776144804,
+    "url": "http://jenkins.example/job/LibraryWeb_ClientTelemetryTest/318/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_Bookmark_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Bookmark_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2376,
+    "result": "SUCCESS",
+    "timestamp": 1795646290204,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Bookmark_Pipeline/2376/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2376,
+    "result": "SUCCESS",
+    "timestamp": 1795646290204,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Bookmark_Pipeline/2376/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_BotAsHome",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_BotAsHome/",
+   "buildable": false,
+   "color": "disabled",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 325
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 1216,
+    "result": "SUCCESS",
+    "timestamp": 1755496086659,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_BotAsHome/1216/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 1216,
+    "result": "SUCCESS",
+    "timestamp": 1755496086659,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_BotAsHome/1216/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_CustomizedEmail_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_CustomizedEmail_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2420,
+    "result": "SUCCESS",
+    "timestamp": 1795646290185,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_CustomizedEmail_Pipeline/2420/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2420,
+    "result": "SUCCESS",
+    "timestamp": 1795646290185,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_CustomizedEmail_Pipeline/2420/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_GranularControl_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_GranularControl_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2201,
+    "result": "SUCCESS",
+    "timestamp": 1795646290236,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_GranularControl_Pipeline/2201/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2201,
+    "result": "SUCCESS",
+    "timestamp": 1795646290236,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_GranularControl_Pipeline/2201/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_Multijob",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Multijob/",
+   "buildable": true,
+   "color": "red",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "TanzuEnvPrepare",
+        "upstreamBuild": 2903
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 891,
+    "result": "FAILURE",
+    "timestamp": 1795646258059,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Multijob/891/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 891,
+    "result": "FAILURE",
+    "timestamp": 1795646258059,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Multijob/891/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_PinPanel_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_PinPanel_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2107,
+    "result": "SUCCESS",
+    "timestamp": 1795646290268,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_PinPanel_Pipeline/2107/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2107,
+    "result": "SUCCESS",
+    "timestamp": 1795646290268,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_PinPanel_Pipeline/2107/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2470,
+    "result": "SUCCESS",
+    "timestamp": 1795646290107,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Pipeline/2470/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2470,
+    "result": "SUCCESS",
+    "timestamp": 1795646290107,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_Pipeline/2470/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_ReportEditor_RemoveObjects_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_ReportEditor_RemoveObjects_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 5,
+    "result": "SUCCESS",
+    "timestamp": 1795646290538,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_ReportEditor_RemoveObjects_Pipeline/5/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 5,
+    "result": "SUCCESS",
+    "timestamp": 1795646290538,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_ReportEditor_RemoveObjects_Pipeline/5/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_SwitchAppAndWorkspace",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_SwitchAppAndWorkspace/",
+   "buildable": true,
+   "color": "red",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 1585,
+    "result": "FAILURE",
+    "timestamp": 1795646290406,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_SwitchAppAndWorkspace/1585/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 1585,
+    "result": "FAILURE",
+    "timestamp": 1795646290406,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_SwitchAppAndWorkspace/1585/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomApp_VizSettings",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomApp_VizSettings/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {}
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2,
+    "result": "SUCCESS",
+    "timestamp": 1794710591701,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_VizSettings/2/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2,
+    "result": "SUCCESS",
+    "timestamp": 1794710591701,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomApp_VizSettings/2/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomAppNotification_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomAppNotification_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2290,
+    "result": "SUCCESS",
+    "timestamp": 1795646290129,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomAppNotification_Pipeline/2290/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2290,
+    "result": "SUCCESS",
+    "timestamp": 1795646290129,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomAppNotification_Pipeline/2290/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_CustomPalettes_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_CustomPalettes_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2414,
+    "result": "SUCCESS",
+    "timestamp": 1795646290157,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomPalettes_Pipeline/2414/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2414,
+    "result": "SUCCESS",
+    "timestamp": 1795646290157,
+    "url": "http://jenkins.example/job/LibraryWeb_CustomPalettes_Pipeline/2414/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_PPTAddsin_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_Pipeline/",
+   "buildable": false,
+   "color": "disabled",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_Cutomapp_Multijob",
+        "upstreamBuild": 383
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 147,
+    "result": "SUCCESS",
+    "timestamp": 1696900236408,
+    "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_Pipeline/147/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 147,
+    "result": "SUCCESS",
+    "timestamp": 1696900236408,
+    "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_Pipeline/147/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_PPTAddsin_WDIO_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_WDIO_Pipeline/",
+   "buildable": true,
+   "color": "blue",
+   "lastBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "actions": [
+     {
+      "causes": [
+       {
+        "upstreamProject": "LibraryWeb_CustomApp_Multijob",
+        "upstreamBuild": 891
+       }
+      ]
+     }
+    ],
+    "building": false,
+    "number": 2120,
+    "result": "SUCCESS",
+    "timestamp": 1795646290323,
+    "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_WDIO_Pipeline/2120/"
+   },
+   "lastCompletedBuild": {
+    "_class": "org.jenkinsci.plugins.workflow.job.WorkflowRun",
+    "number": 2120,
+    "result": "SUCCESS",
+    "timestamp": 1795646290323,
+    "url": "http://jenkins.example/job/LibraryWeb_PPTAddsin_WDIO_Pipeline/2120/"
+   },
+   "inQueue": false
+  },
+  {
+   "_class": "org.jenkinsci.plugins.workflow.job.WorkflowJob",
+   "name": "LibraryWeb_ShareWithACL_Pipeline",
+   "url": "http://jenkins.example/job/LibraryWeb_ShareWithACL_Pipeline/",
+   "buildable": true,
+   "color": "notbuilt",
+   "lastBuild": null,
+   "lastCompletedBuild": null,
+   "inQueue": false
+  }
+ ]
+}

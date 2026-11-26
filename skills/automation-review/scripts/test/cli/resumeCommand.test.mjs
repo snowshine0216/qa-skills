@@ -8,7 +8,7 @@ import { resumeCommand } from '../../lib/cli/resumeCommand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { stubOutput, stubSynthOutput } from '../../lib/judgment/materialize.mjs'
 import { countPlaceholders } from '../../lib/render/selfCheck.mjs'
-import { pipelineDeps, runDirOf } from './pipelineFixture.mjs'
+import { fakeJenkins, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 let root
 let dir
@@ -376,7 +376,7 @@ describe('resume: synthesis (L5)', () => {
     await finishSynthesis()
     const notes = readJson(join(dir, 'review-summary.json')).patternNotes
     expect(notes.length).toBeGreaterThan(0)
-    const next = await runCommand(['--profile', 'reporteditor'], deps())
+    const next = await runCommand(['--profile', 'reporteditor'], { ...deps(), makeJenkinsIo: () => fakeJenkins({ round: 2 }) })
     expect(next.state).toBe('awaiting-judgment')
     const dir2 = next.runDir
     readJson(join(dir2, 'judgment/manifest.json')).requests.forEach((r) => {

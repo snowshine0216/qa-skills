@@ -8,7 +8,7 @@ import { fileReadyFor } from '../../lib/file/readyIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFailProduct, runFolder } from './readyFixture.mjs'
 
-const committed = JSON.parse(readFileSync(join(PROFILES_DIR, 'afternoon.json'), 'utf8'))
+const committed = JSON.parse(readFileSync(join(PROFILES_DIR, 'customapp.json'), 'utf8'))
 const withJira = { ...committed, handoff: { ...committed.handoff, jira: { project: 'BCIN', issueType: 'Bug' } } }
 const NOW = new Date('2026-11-20T06:00:00Z')
 
@@ -20,7 +20,7 @@ describe('fileReadyFor', () => {
   it('an approved FAIL PRODUCT with handoff.jira configured is ready, with its run, case and evidence', async () => {
     const caseId = plantFailProduct(root, { date: '2026-11-18' })
     expect(await fileReadyFor({ dataRoot: root, profile: withJira, now: NOW })).toEqual([
-      { runId: 'afternoon:2026-11-18', runDir: runFolder(root, 'afternoon', '2026-11-18'), caseId, tcId: 'TC85654', evidence: expect.stringMatching(/^hand\/.+\/REPRO\.md$/) },
+      { runId: 'customapp:2026-11-18', runDir: runFolder(root, 'customapp', '2026-11-18'), caseId, tcId: 'TC85654', evidence: expect.stringMatching(/^hand\/.+\/REPRO\.md$/) },
     ])
   })
 

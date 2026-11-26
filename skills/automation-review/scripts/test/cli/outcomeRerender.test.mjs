@@ -13,7 +13,7 @@ import { outcomeCommand } from '../../lib/cli/outcome.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { loadProfile } from '../../lib/runstate/loadProfile.mjs'
 import { publishRun } from '../../lib/runstate/publishPhase.mjs'
-import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
+import { fakeJenkins, packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
 const PROD = `${RUN}:wdio-jenkins:Menubar:TC85654`
@@ -102,7 +102,7 @@ describe('outcome add on a call of a re-rendered run', () => {
   })
 
   it('on a call of an older same-day run: re-rendered, but the later run of the date keeps the publish copy (#1265/#1266)', async () => {
-    const rerun = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-18'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
+    const rerun = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-18'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(root, 'pack.json') })
     expect(rerun).toMatchObject({ state: 'handed-off', runId: `${RUN}-2` })
     const copy = sha(copyPath())
     expect(copy).toBe(sha(join(rerun.runDir, 'report.html')))

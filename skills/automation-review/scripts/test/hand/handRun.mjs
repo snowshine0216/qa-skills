@@ -90,7 +90,7 @@ export const createHandRun = async () => {
 export const profilesWithBatchSize = (root, size) => {
   const dir = join(root, 'profiles')
   mkdirSync(dir, { recursive: true })
-  for (const id of ['afternoon', 'reporteditor']) {
+  for (const id of ['customapp', 'reporteditor']) {
     const profile = readJson(join(PROFILES_DIR, `${id}.json`))
     writeFileSync(join(dir, `${id}.json`), JSON.stringify(id === 'reporteditor' ? { ...profile, handCheck: { ...profile.handCheck, maxCases: size } } : profile))
   }

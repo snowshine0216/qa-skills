@@ -11,6 +11,8 @@ import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
+import { costSession, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
+import { projectsDirOf } from '../../../lib/run-trace/usage/sessionFiles.mjs'
 
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
 
@@ -59,6 +61,19 @@ const runFolderDeps = (env) => ({
   writeFile: (path, text) => writeFileSync(path, text),
   readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
   random: Math.random,
+  metrics: {
+    readTrace,
+    loadSession: (runDir) => loadSessionUsage({ runDir, env }),
+    readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
+    readText: (path) => readFileSync(path, 'utf8'),
+    isFile: (path) => existsSync(path) && statSync(path).isFile(),
+    listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
+    costSession,
+    writeTaskMetrics,
+    now: () => new Date(),
+    skillMdPath: join(dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md'),
+    projectsDir: projectsDirOf(env),
+  },
 })
 
 if (isMainModule(import.meta.url)) {

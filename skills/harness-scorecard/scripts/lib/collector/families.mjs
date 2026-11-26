@@ -22,6 +22,8 @@ const FAMILY = {
   'formal-base': 'formal-base-',
   // T6: the causation rows of customer-defect-analysis (one receipt, not per release; never a delivery-<origin>@ kind).
   'delivery-causation': 'delivery-causation',
+  // The taskmetrics source (SPEC D6): one receipt, one row kind.
+  taskmetrics: 'taskmetrics',
 }
 
 const KIND_TO_RECEIPT = [
@@ -42,6 +44,7 @@ const KIND_TO_RECEIPT = [
   [/^formal-pbt-/, 'formal-pbt'],
   [/^formal-base-/, 'formal-base'],
   [/^delivery-causation$/, 'delivery-causation'],
+  [/^taskmetrics$/, 'taskmetrics'],
 ]
 
 export const receiptOfKind = (kind) => {
@@ -60,6 +63,7 @@ export const RECEIPT_IDS = Object.freeze({
   areview: AREVIEW_RECEIPTS,
   formal: ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base'],
   delivery: ['delivery-causation'],
+  taskmetrics: ['taskmetrics'],
 })
 
 // The collect source that writes a row of this source kind, or null.

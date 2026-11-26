@@ -1,6 +1,7 @@
 {
-  "id": "afternoon",
-  "title": "Afternoon",
+  "id": "grid",
+  "title": "Grid",
+  "pipeline": "grid",
   "adapter": "wdio-jenkins",
   "timeZone": "Asia/Shanghai",
   "ci": "web_dossier_ci",
@@ -10,15 +11,7 @@
   "sources": [
     {
       "kind": "jenkins-view",
-      "name": "CustomAppWebTest"
-    },
-    {
-      "kind": "jenkins-view",
-      "name": "LibraryHome"
-    },
-    {
-      "kind": "jenkins-view",
-      "name": "SubscriptionWebTest"
+      "name": "Grid"
     }
   ],
   "testRepo": {
@@ -57,12 +50,13 @@
     "copy": true
   },
   "schedule": {
-    "at": "13:30",
-    "model": "claude-opus-5-5",
+    "at": "11:00",
+    "model": "claude-sonnet-5-5",
+    "roundDeadline": "16:00",
     "tools": {
       "review": [
         "Read",
-        "Edit(/{dataRoot}/output/automation-review/afternoon/*/judgment/**)",
+        "Edit(/{dataRoot}/output/automation-review/grid/*/judgment/**)",
         "Agent(automation-review-judge)",
         "Agent(automation-review-synth)",
         "Bash(bash skills/automation-review/scripts/run.sh run *)",
@@ -71,7 +65,7 @@
       ],
       "hand": [
         "Read",
-        "Edit(/{dataRoot}/output/automation-review/afternoon/*/hand/**)",
+        "Edit(/{dataRoot}/output/automation-review/grid/*/hand/**)",
         "Agent(automation-review-hand)",
         "Skill",
         "Bash(bash skills/automation-review/scripts/run.sh hand *)",
@@ -82,9 +76,9 @@
         "Bash(bash skills/automation-review/scripts/hand-setup.sh *)"
       ],
       "file": [
-        "Read(/{dataRoot}/output/automation-review/afternoon/**)",
+        "Read(/{dataRoot}/output/automation-review/grid/**)",
         "Read(./skills/automation-review/**)",
-        "Edit(/{dataRoot}/output/automation-review/afternoon/*/handoff/jira/*.ticket.json)"
+        "Edit(/{dataRoot}/output/automation-review/grid/*/handoff/jira/*.ticket.json)"
       ],
       "fix": [
         "Read(/{runDir}/**)",

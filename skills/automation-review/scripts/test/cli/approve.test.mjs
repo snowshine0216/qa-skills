@@ -13,7 +13,7 @@ import { handCommand } from '../../lib/cli/hand.mjs'
 import { runCommand } from '../../lib/cli/runCommand.mjs'
 import { approvalsPath } from '../../lib/handoff/io.mjs'
 import { loadProfile } from '../../lib/runstate/loadProfile.mjs'
-import { packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
+import { fakeJenkins, packWithPriors, pipelineDeps, runDirOf } from './pipelineFixture.mjs'
 
 const RUN = 'reporteditor:2026-11-18'
 const JOB = 'LibraryWeb_Report_DerivedElements'
@@ -238,7 +238,7 @@ describe('approve: refusals (nothing written)', () => {
 
 describe('approve --for hand-action: an open call of an earlier run (Checkpoint D 7)', () => {
   const laterRun = async () => {
-    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), packPath: join(root, 'pack.json') })
+    const later = await runCommand(['--profile', 'reporteditor', '--date', '2026-11-19'], { ...pipelineDeps(root, { TEST_SPAWN_OUTPUT_MODE: 'materialize' }), makeJenkinsIo: () => fakeJenkins({ round: 2 }), packPath: join(root, 'pack.json') })
     expect(later.state).toBe('handed-off')
     return later.runDir
   }

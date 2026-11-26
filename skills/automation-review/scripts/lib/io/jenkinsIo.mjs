@@ -1,11 +1,13 @@
 // Jenkins I/O boundary: spawns `node skills/jenkins/scripts/jenkins.mjs --ci <ci> <verb> …`.
 // The profile proxy goes into the CHILD env only (process.env is never touched).
 // Read-only verbs: view-snapshot, console, status. Never curl.
+// Build parameters can hold passwords: parentBuild keeps MSTR_PLATFORM_VERSION and drops every other one.
 import { execFile } from 'node:child_process'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { redactConsoleText } from '../adapters/wdio-jenkins/excerpt.mjs'
+import { upstreamCauses } from '../../../../jenkins/scripts/lib/view-snapshot/viewSnapshot.mjs'
 
 export const CONSOLE_CAP_BYTES = 20 * 1024 * 1024
 export const CONSOLE_TAIL_BYTES = 5 * 1024 * 1024
@@ -36,6 +38,38 @@ export const capConsole = (text, { cap = CONSOLE_CAP_BYTES, tail = CONSOLE_TAIL_
   const omitted = buf.length - byteLength(head) - byteLength(end)
   return `${head}\n----- automation-review: console truncated, ${omitted} bytes omitted -----\n${end}`
 }
+
+export const PARENT_BUILD_TREE = 'number,building,timestamp,result,actions[parameters[name,value]]'
+export const recentBuildsTree = (limit) =>
+  `builds[number,building,result,timestamp,actions[causes[upstreamProject,upstreamBuild]]]{0,${limit}}`
+
+const orNull = (value) => (value === undefined ? null : value)
+
+// Only this parameter's value leaves the boundary; '' (an unset version) is null.
+const platformVersionOf = (actions) => {
+  const params = (Array.isArray(actions) ? actions : []).flatMap((a) => (Array.isArray(a?.parameters) ? a.parameters : []))
+  const value = params.find((p) => p?.name === 'MSTR_PLATFORM_VERSION')?.value
+  return typeof value === 'string' && value !== '' ? value : null
+}
+
+/** Pure: a parent build body → `{ number, building, timestamp, result, platformVersion }` and nothing else. */
+export const toParentBuild = (b) => ({
+  number: orNull(b?.number),
+  building: b?.building === true,
+  timestamp: orNull(b?.timestamp),
+  result: orNull(b?.result),
+  platformVersion: platformVersionOf(b?.actions),
+})
+
+/** Pure: a job `builds[...]` body → `[{ number, building, result, timestamp, causes }]`. */
+export const toRecentBuilds = (body) =>
+  (Array.isArray(body?.builds) ? body.builds : []).map((b) => ({
+    number: orNull(b?.number),
+    building: b?.building === true,
+    result: orNull(b?.result),
+    timestamp: orNull(b?.timestamp),
+    causes: upstreamCauses(b?.actions),
+  }))
 
 const defaultRun = (args, options) => promisify(execFile)(process.execPath, [JENKINS_SCRIPT, ...args], options)
 
@@ -91,5 +125,9 @@ export const createJenkinsIo = ({ ci, proxy, env = process.env, run = defaultRun
       const b = await call('status', ['--job', job, '--build', String(n)], `status ${job}#${n}`)
       return { number: b.number, url: b.url, result: b.result, timestamp: b.timestamp }
     },
+    parentBuild: async (job, n) =>
+      toParentBuild(await call('status', ['--job', job, '--build', String(n), '--tree', PARENT_BUILD_TREE], `status ${job}#${n}`)),
+    recentBuilds: async (job, limit = 10) =>
+      toRecentBuilds(await call('status', ['--job', job, '--tree', recentBuildsTree(limit)], `status ${job} builds`)),
   })
 }

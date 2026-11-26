@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { costSession, readTaskMetrics, validateTaskMetrics, writeTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
+import { runEnd } from '../../lib/verify/runVerbs.mjs'
+import { writeEndMetrics } from '../../lib/verify/taskMetricsEnd.mjs'
+
+const T = (s) => `2026-11-21T${s}.000Z`
+const setup = () => {
+  const runDir = join(mkdtempSync(join(tmpdir(), 'dv-')), 'output', 'defect-verify', 'BCVE-1', '20261121T1000Z-claude')
+  mkdirSync(join(runDir, 'screenshots'), { recursive: true })
+  writeFileSync(join(runDir, 'trace.jsonl'), '')
+  writeFileSync(join(runDir, 'screenshots', '01-a.png'), 'x')
+  writeFileSync(join(runDir, 'apply.json'), JSON.stringify({ verdict: 'failed' }))
+  writeFileSync(join(runDir, 'inclusion.json'), JSON.stringify({ target: { env: 'tec-l-1', container: '11.6.1' } }))
+  return runDir
+}
+const metricsDeps = (over = {}) => ({
+  readTrace: () => [{ kind: 'stage', stage: 'read-ticket', lifecycle: 'open', ts: T('10:00:30') }],
+  loadSession: () => ({ sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00') }),
+  readJson: (p) => JSON.parse(readFileSync(p, 'utf8')),
+  readText: () => '---\nversion: 3.2.0\n---\n',
+  isFile: (p) => existsSync(p) && statSync(p).isFile(),
+  listDir: (p) => (existsSync(p) ? readdirSync(p) : []),
+  costSession: () => ({ transcriptFound: true, usd: 0.4, models: { 'claude-opus-5-5': { tokens: { input: 5, output: 5, cacheRead: 0, cacheCreation: 0 }, usd: 0.4 } } }),
+  writeTaskMetrics, now: () => new Date(T('10:05:10')), skillMdPath: 'SKILL.md', projectsDir: '/nowhere', ...over,
+})
+
+describe('runEnd writes a task-metrics record', () => {
+  it('end in a temp RUN_DIR yields a valid defect_verification record', async () => {
+    const runDir = setup()
+    const deps = {
+      isDir: () => true, now: () => new Date(T('10:05:10')), env: {}, writeStamp: () => ({ code: 0 }),
+      appendTrace: async () => ({ written: true, errors: [] }), readTrace: () => [],
+      loadSession: () => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'), main: { measured: false, reason: 'x' }, subagents: [] }),
+      writeFile: (p, t) => writeFileSync(p, t), metrics: metricsDeps(),
+    }
+    const res = await runEnd([runDir], deps)
+    expect(res.code).toBe(0)
+    expect(res.stderr).toBe('')
+    const [{ record, errors }] = readTaskMetrics(runDir)
+    expect(errors).toEqual([])
+    expect(record).toMatchObject({ task_id: 'BCVE-1', agent_verdict: 'NOT_FIXED', elapsed_seconds: 300, llm_cost_usd: 0.4, model: 'claude-opus-5-5', harness_version: '3.2.0' })
+    expect(record.evidence).toContain('screenshots/01-a.png')
+    expect(validateTaskMetrics(record, { runDir })).toEqual([])
+  })
+  it('a metrics failure is a warning, end still exits 0', async () => {
+    const runDir = setup()
+    const warn = await writeEndMetrics(runDir, metricsDeps({ writeTaskMetrics: () => { throw new Error('disk full') } }))
+    expect(warn).toMatch(/task metrics not written: disk full/)
+  })
+  it('no verdict means a warning and no record', async () => {
+    const runDir = setup()
+    const warn = await writeEndMetrics(runDir, metricsDeps({ readJson: () => { throw new Error('absent') } }))
+    expect(warn).toMatch(/no verdict/)
+    expect(readTaskMetrics(runDir)).toEqual([])
+  })
+  it('is unavailable without a session id', async () => {
+    const runDir = setup()
+    await writeEndMetrics(runDir, metricsDeps({ loadSession: () => ({ sessionId: null }), costSession }))
+    expect(readTaskMetrics(runDir)[0].record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+  })
+})

@@ -3,30 +3,27 @@
 import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { COST_SOURCES, TOKENS, covered, fixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
+import { attempt, tm } from './taskMetricFixtures.mjs'
 
-const ctx = { sources: new Map([...COST_SOURCES, ...['areview-summary', 'areview-hand'].map((id) => [id, { status: 'ok' }])]), asOf: '2026-11-30' }
+const ctx = { sources: new Map([...COST_SOURCES, ...['areview-summary', 'areview-hand', 'taskmetrics'].map((id) => [id, { status: 'ok' }])]), asOf: '2026-11-30' }
 const run = (id, rows) => METRIC_FUNCTIONS[id](rows, ctx)
 const C = (sid) => `session-usage:claude:${sid}`
 const X = (sid) => `session-usage:codex:${sid}`
 
-describe('per-skill view: a row shared by two skills\' sessions', () => {
-  // Settle's facts.usage looks at every session on the row, so both rows read covered: false.
-  const p1 = pipelineRow('TC1_01', { triage: 'possible-prod', hand: 'product', usage: notCovered([C('t1'), X('r1')]) })
-  const p2 = pipelineRow('TC2_01', { triage: 'script', hand: 'inconclusive', usage: notCovered([C('t1'), X('r1')]) })
-  const day = 'automation-review/afternoon/2026-11-17'
-  const t1 = sessionRow('t1', [p1.id, p2.id], { costUsd: 3, tokens: TOKENS(100, 0, 0, 0), runs: run1('automation-review-hand', day), date: '2026-11-17' })
-  const r1 = sessionRow('r1', [p1.id, p2.id], { runtime: 'codex', status: 'tokens-only', tokens: TOKENS(50, 0, 0, 0), runs: run1('automation-review', day), date: '2026-11-17' })
-  const rows = [p1, p2, t1, r1]
+describe('per-skill view: one record shared by the review and the hand check (adopted skill, SPEC D6)', () => {
+  // A triage record whose attempts are a judge (review) and a hand check (hand): each function pays only its own attempts.
+  const rec = (key, tcId, hand) => tm(key, { tcId, attempts: [attempt(1, 'judge', 2, 10), ...(hand ? [attempt(2, 'hand', 3, 30)] : [])] })
+  const p1 = pipelineRow('TC1_01', { triage: 'possible-prod', hand: 'product' })
+  const p2 = pipelineRow('TC2_01', { triage: 'script', hand: 'inconclusive' })
+  const rows = [p1, p2, rec('a', 'TC1_01', true), rec('b', 'TC2_01', false)]
 
-  it('hand-check cost and coverage ignore a review session on the same row', () => {
-    expect(run('cost.coverage:areviewhand', rows)).toMatchObject({ state: 'ok', k: 2, n: 2, value: 1 })
-    expect(run('cost.per-success:areviewhand', rows)).toMatchObject({ state: 'ok', value: 3, spendUsd: 3, successes: 1, runs: 1, sessions: 1, coverage: 1 })
+  it('hand-check cost counts only the hand attempts', () => {
+    expect(run('cost.per-run:areviewhand', rows)).toMatchObject({ state: 'ok', value: 3, spendUsd: 3, runs: 1 })
   })
 
-  it('review cost and coverage see only the review session: tokens yes, USD not reported', () => {
-    expect(run('cost.coverage:areview', rows)).toMatchObject({ k: 0, n: 2, value: 0 })
-    expect(run('cost.per-success:areview', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sessionsLeftOut: { notReported: 1, incomplete: 0 } } })
-    expect(run('tokens.per-success:areview', rows)).toMatchObject({ value: 25, tokens: 50, successes: 2, runs: 1, sessions: 1 })
+  it('review cost counts only the attempts that are not hand attempts', () => {
+    expect(run('cost.per-run:areview', rows)).toMatchObject({ state: 'ok', value: 4, spendUsd: 4, runs: 1 })
+    expect(run('tokens.per-success:areview', rows)).toMatchObject({ state: 'unavailable', reason: 'TOKENS_NOT_REPORTED' })
   })
 
   it('a session that stamped this skill and another is still on the row for this skill: the row is not covered', () => {
@@ -86,9 +83,11 @@ describe('legacy skill names in carried-forward session rows', () => {
   const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
   const verify = { id: 'verify:BCIN-152', lane: 'verify', date: '2026-11-17', project: 'BCIN', view: null, job: null, model: null, source, facts: { label: 'pass', eligible: true }, corrections: [], verdictOverride: null }
 
-  it('a session row whose run says rtt-verify counts as verify spend, not another skill', () => {
+  // SPEC D6: defect-verify (and its old name rtt-verify) is adopted, so a stored session row pays nothing for it.
+  it('a session row whose run says rtt-verify pays no verify spend: the cost reads task-metric records only', () => {
     const session = sessionRow('s1', [verify.id], { costUsd: 2, runs: run1('rtt-verify', 'rtt-verify/BCIN-152/20261117T0200Z-claude'), date: '2026-11-17' })
-    const result = METRIC_FUNCTIONS['cost.per-success:verify']([verify, session], verifyCtx)
-    expect(result).toMatchObject({ state: 'ok', value: 2, spendUsd: 2, sessions: 1 })
+    expect(METRIC_FUNCTIONS['cost.per-success:verify']([verify, session], verifyCtx)).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    const record = tm('BCIN-152', { skill: 'defect-verify', type: 'defect_verification', costUsd: 2, date: '2026-11-17' })
+    expect(METRIC_FUNCTIONS['cost.per-success:verify']([verify, session, record], verifyCtx)).toMatchObject({ state: 'ok', value: 2, spendUsd: 2 })
   })
 })

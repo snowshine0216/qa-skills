@@ -170,6 +170,23 @@ Use when the human asks for a pilot, a sample, or "how many RTT defects could th
 
 4. **Report.** Write `<PILOT_DIR>/pilot-report.md` yourself: the tally, a table of key / summary / testable / category / reason, and what would unblock each category. Show it to the human. Offer to run the normal [verify flow](#verify-one-defect) on the testable ones; it's a separate run, with its own gates.
 
+## Metrics
+
+`end` writes one `qa-task-metrics/v1` record per verified key to `<RUN_DIR>/metrics/<key>.json`,
+through `lib/task-metrics` (AGENTS.md rule 7).
+
+- **What it holds:**
+  - `task_type: defect_verification`;
+  - `agent_verdict`: FIXED, NOT_FIXED or BLOCKED, taken from `apply.json`, else `results.json`;
+  - `reference_verdict: null` (the scorecard settles verdicts through Jira);
+  - `build_id`, from the inclusion target;
+  - `round_id` = the run id;
+  - one `verify` attempt per `read-ticket` open, each with its own time and cost.
+- **Cost:** `costSession` reads this session's own transcripts. Without a transcript the record
+  carries `llm_cost_source: "unavailable"` and a null cost.
+- **If writing fails:** a failed write is a warning, and `end` still exits 0.
+- **Reader:** the harness scorecard reads this record for verify cost and time.
+
 ## Environment Variables
 
 | Variable | Required | Description |

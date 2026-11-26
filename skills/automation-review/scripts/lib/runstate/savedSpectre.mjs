@@ -13,8 +13,8 @@ import { mapLimit } from '../adapters/wdio-jenkins/mapLimit.mjs'
 import { runPageFile, shotFile } from '../adapters/wdio-jenkins/spectreGather.mjs'
 import { daysBetween } from '../rules/dates.mjs'
 import { GATHERED_FILE, isRunRelative } from './gatherStore.mjs'
-import { earlierRuns } from './historyAssemble.mjs'
-import { listNames, writeTextAtomic } from './runFolder.mjs'
+import { listEarlierRuns } from './historyRuns.mjs'
+import { writeTextAtomic } from './runFolder.mjs'
 import { readJsonOrNull } from './runFiles.mjs'
 
 export const SAVED_WINDOW_DAYS = 30
@@ -34,11 +34,10 @@ export const spectreIndex = (runs) => new Map(runs
   .reverse())
 
 const loadIndex = async ({ dataRoot, profile, runId }, windowDays) => {
-  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const today = parseRunId(runId).reviewDate
-  const recent = earlierRuns(await listNames(profileDir), profile.id, runId).filter((r) => daysBetween(r.reviewDate, today) <= windowDays)
+  const recent = (await listEarlierRuns({ dataRoot, profile, runId })).filter((r) => daysBetween(r.reviewDate, today) <= windowDays)
   return spectreIndex(await mapLimit(recent, READ_LIMIT, async (r) => {
-    const dir = join(profileDir, r.folder)
+    const dir = r.dir
     return { runId: r.runId, dir, stored: await readJsonOrNull(join(dir, GATHERED_FILE)) }
   }))
 }

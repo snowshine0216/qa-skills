@@ -1,15 +1,25 @@
 import { describe, it, expect } from 'vitest'
-import { parseResumeArgs, parseRunArgs } from '../../lib/cli/args.mjs'
+import { RUN_USAGE, parseResumeArgs, parseRunArgs } from '../../lib/cli/args.mjs'
 
 describe('parseRunArgs', () => {
   it('reads --profile, --date, --dry-run and --no-judge', () => {
     expect(parseRunArgs(['--profile', 'reporteditor', '--date', '2026-11-18', '--dry-run', '--no-judge'])).toEqual({
-      ok: true, args: { profile: 'reporteditor', date: '2026-11-18', dryRun: true, noJudge: true },
+      ok: true, args: { profile: 'reporteditor', date: '2026-11-18', platformVersion: null, allowPending: false, dryRun: true, noJudge: true },
     })
   })
 
+  it('reads --platform-version <v> and --allow-pending (SPEC D2)', () => {
+    expect(parseRunArgs(['--profile', 'grid', '--platform-version', '11.6.1200.0162', '--allow-pending']).args)
+      .toEqual({ profile: 'grid', date: null, platformVersion: '11.6.1200.0162', allowPending: true, dryRun: false, noJudge: false })
+    expect(parseRunArgs(['--profile', 'grid', '--platform-version']).errors.join()).toMatch(/--platform-version needs a value/)
+  })
+
+  it('the usage says a manual run never waits and what --allow-pending is for', () => {
+    expect(RUN_USAGE).toContain('[--platform-version <v>] [--allow-pending]')
+  })
+
   it('defaults date to null, dryRun and noJudge to false', () => {
-    expect(parseRunArgs(['--profile', 'afternoon']).args).toEqual({ profile: 'afternoon', date: null, dryRun: false, noJudge: false })
+    expect(parseRunArgs(['--profile', 'afternoon']).args).toEqual({ profile: 'afternoon', date: null, platformVersion: null, allowPending: false, dryRun: false, noJudge: false })
   })
 
   it.each([

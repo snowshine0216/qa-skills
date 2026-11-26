@@ -19,17 +19,17 @@ let caseId
 const NOW = new Date('2026-11-20T06:00:00Z')
 const since = '2026-11-20T05:00:00Z'
 const verbs = () => fixVerbs(join(root, 'fake'))
-const result = () => JSON.parse(readFileSync(join(runFolder(root, 'afternoon', '2026-11-18'), 'handoff', 'fix', `${slug(caseId)}.result.json`), 'utf8'))
+const result = () => JSON.parse(readFileSync(join(runFolder(root, 'customapp', '2026-11-18'), 'handoff', 'fix', `${slug(caseId)}.result.json`), 'utf8'))
 const withEnv = (extra) => ({ ...ctx, env: { ...ctx.env, ...extra }, deps: { ...ctx.deps, env: { ...ctx.env, ...extra } } })
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-fix-chain-')))
   caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
-  const plan = join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId), 'work', 'fix_plan.json')
+  const plan = join(fixDirOf(runFolder(root, 'customapp', '2026-11-18'), caseId), 'work', 'fix_plan.json')
   mkdirSync(join(plan, '..'), { recursive: true })
   writeFileSync(plan, JSON.stringify({ authorization: { spec_paths: ['tests/wdio/specs/library/home.spec.js'] }, proposals: [] }))
   const env = {
-    ...fakeGh(join(root, 'fake'), { FAKE_GH_HEAD: 'areview/afternoon/LibraryHome-TC76714' }),
+    ...fakeGh(join(root, 'fake'), { FAKE_GH_HEAD: 'areview/customapp/LibraryHome-TC76714' }),
     ...fakeFixRunSh(join(root, 'fake')), QA_SKILLS_MAIN_ROOT: root,
   }
   ctx = { dataRoot: root, env, deps: { env, now: () => NOW, profilesDir: PROFILES_DIR } }
@@ -73,21 +73,21 @@ describe('prepareFix and settleFix', () => {
     expect(result()).toMatchObject({ status: 'failed', reason: 'worktree: git failed: no origin' })
     const other = plantFixable(root, { date: '2026-11-18', tc: 'TC2', approvedAt: '2026-11-19T10:00:00Z' })
     expect(await prepareFix(ctx, other)).toMatchObject({ exitCode: 0 })
-    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), other), 'work', 'case.public.json'), 'utf8'))
+    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'customapp', '2026-11-18'), other), 'work', 'case.public.json'), 'utf8'))
     expect(view).toMatchObject({ caseId: other, job: 'LibraryHome' })
   })
 
   it('the public case view\'s hand is the newest hand result of the TC (verdict, when, notes), not the stale case file\'s', async () => {
-    const later = runFolder(root, 'afternoon', '2026-11-19')
+    const later = runFolder(root, 'customapp', '2026-11-19')
     const laterCase = caseId.replace('2026-11-18', '2026-11-19')
     mkdirSync(join(later, 'hand'), { recursive: true })
-    writeFileSync(join(later, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'afternoon:2026-11-19', hand: { results: [
+    writeFileSync(join(later, 'run.json'), JSON.stringify({ apiVersion: 'automation-review/v1', runId: 'customapp:2026-11-19', hand: { results: [
       { caseId: laterCase, slug: slug(laterCase), siblings: [{ caseId }], verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', status: 'checked' },
     ] } }))
     writeFileSync(join(later, 'hand', `${slug(laterCase)}.json`), JSON.stringify({ kind: 'HandResult', caseId: laterCase, verdict: 'FAIL SCRIPT' }))
     expect(await prepareFix(ctx, caseId)).toMatchObject({ exitCode: 0 })
-    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId), 'work', 'case.public.json'), 'utf8'))
-    expect(view.hand).toMatchObject({ verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', source: 'hand-check', runId: 'afternoon:2026-11-19' })
+    const view = JSON.parse(readFileSync(join(fixDirOf(runFolder(root, 'customapp', '2026-11-18'), caseId), 'work', 'case.public.json'), 'utf8'))
+    expect(view.hand).toMatchObject({ verdict: 'FAIL SCRIPT', when: '2026-11-19', notes: 'the close button moved', source: 'hand-check', runId: 'customapp:2026-11-19' })
   })
 
   it('settleFix records failed only when no result is newer than the session start', async () => {

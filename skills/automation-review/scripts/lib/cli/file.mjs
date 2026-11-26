@@ -30,6 +30,7 @@ import { createJiraIo } from '../file/jiraIo.mjs'
 import { readPending, unsettledAttempt, unsettledReason, writePending } from '../file/pending.mjs'
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
+import { metricsForSettled } from '../metrics/endStep.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
 import { FILE_SKILL } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
@@ -64,6 +65,7 @@ const recordOutcome = async (ctx, gated, attempt, observedAt) => {
   if (attempt.status === 'failed') return {}
   const event = jiraLinkedEvent({ ...attempt, kase: gated.kase, approval: gated.approval.approvedAt, observedAt, ref: sessionRef(ctx.env) })
   const appended = await appendOutcomes(ctx.dataRoot, [event]).catch((error) => ({ ok: false, errors: [error.message.split('\n')[0]] }))
+  if (appended.ok) await metricsForSettled({ dataRoot: ctx.dataRoot, env: ctx.env, now: ctx.clock }, [gated.kase.caseId])
   return appended.ok ? { url: event.value.url } : { notRecorded: `outcome not recorded (${appended.errors[0]})` }
 }
 

@@ -17,8 +17,9 @@ import { join } from 'node:path'
 import { isResolved, isValidTcId, parseRunId, slug, validateCase, validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
 import { mapLimit } from '../adapters/wdio-jenkins/mapLimit.mjs'
 import { daysBetween } from '../rules/dates.mjs'
-import { earlierRuns, specPathsOf } from '../runstate/historyAssemble.mjs'
-import { listNames } from '../runstate/runFolder.mjs'
+import { specPathsOf } from '../runstate/historyAssemble.mjs'
+import { listEarlierRuns } from '../runstate/historyRuns.mjs'
+import { viewOf } from '../runstate/historySources.mjs'
 import { readOutcomes } from './events.mjs'
 import { shotEntriesOf, shotRefOf, shotRowFacts } from './spectreBaseline.mjs'
 import { GROK_UNAVAILABLE, readGrokLedger } from './grokLedger.mjs'
@@ -82,15 +83,15 @@ const shotsOf = async (kase, dir, readPage) => {
 const callFrom = (readJson, readPage, warnings) => async ({ run, dir, entry }) => {
   const kase = await readJson(join(dir, 'cases', `${slug(entry.caseId)}.json`))
   if (kase.error) warnings.push(`open calls: case file of ${entry.caseId} unreadable (${kase.error}); its facts are unknown`)
+  if (run.sources !== null && !run.sources.includes(viewOf(entry, kase.value ?? null))) return null // outside the legacy slice
   const call = callOf(run, entry, kase.value ?? null)
   return entry.class === 'IMAGE' ? { ...call, shots: await shotsOf(kase.value ?? null, dir, readPage) } : call
 }
 
 const areviewCalls = async ({ dataRoot, profile, runId, asOf, readJson, readPage, warnings }) => {
-  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
-  const runs = earlierRuns(await listNames(profileDir), profile.id, runId).filter((r) => daysBetween(r.reviewDate, asOf) <= OPEN_CALL_MAX_DAYS)
-  const entries = (await mapLimit(runs, READ_LIMIT, (r) => runEntries(readJson, join(profileDir, r.folder), r, warnings))).flat()
-  return mapLimit(entries, READ_LIMIT, callFrom(readJson, readPage, warnings))
+  const runs = (await listEarlierRuns({ dataRoot, profile, runId })).filter((r) => daysBetween(r.reviewDate, asOf) <= OPEN_CALL_MAX_DAYS)
+  const entries = (await mapLimit(runs, READ_LIMIT, (r) => runEntries(readJson, r.dir, r, warnings))).flat()
+  return (await mapLimit(entries, READ_LIMIT, callFrom(readJson, readPage, warnings))).filter(Boolean)
 }
 
 const sinceOf = (asOf) => new Date(Date.parse(`${asOf}T00:00:00Z`) - OPEN_CALL_MAX_DAYS * 86_400_000).toISOString().slice(0, 10)

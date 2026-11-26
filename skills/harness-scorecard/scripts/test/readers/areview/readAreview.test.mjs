@@ -47,6 +47,12 @@ describe('readAreview over the example run', () => {
     expect(rowOf(out, CASE.job).facts).toMatchObject({ triage: 'not-assessed', fieldsComplete: false })
   })
 
+  it('facts.platformVersion is the case file\'s server.libraryVersion (SPEC D6); null when the field is unresolved', () => {
+    const out = readAreview({ dataRoot: root, readAt: READ_AT })
+    expect(rowOf(out, CASE.prod).facts.platformVersion).toBe('11.6.1200.00940')
+    out.rows.forEach((r) => expect(r.facts).toHaveProperty('platformVersion'))
+  })
+
   it('no secret value or secret field reaches a row (the example cases carry a password)', () => {
     const raw = readFileSync(join(runDir(root), 'cases', 'afternoon_2026-11-20_wdio-jenkins_LibraryHomePage_WDIO_TC99187_04.json'), 'utf8')
     expect(raw).toContain('dummy-pass')

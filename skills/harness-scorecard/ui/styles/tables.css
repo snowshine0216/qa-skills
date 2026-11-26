@@ -65,3 +65,10 @@ th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button 
   gap: var(--s2) var(--s3);
   margin: var(--s2) 0 var(--s3);
 }
+
+/* Pipeline column group (SPEC D6): All pipelines plus one column per pipeline; scrolls sideways. */
+.table-scroll table.pipeline-columns { min-width: 64rem; }
+.pipeline-columns th.col-all, .pipeline-columns td.col-all { background: var(--surface-2, var(--surface)); border-right: 2px solid var(--line); }
+.pipeline-columns tbody th { min-width: 14rem; }
+.tc-fail-table th.num, .tc-fail-table td.num { text-align: right; }
+@media (max-width: 640px) { .pipeline-columns tbody th { position: sticky; left: 0; background: var(--surface); } }

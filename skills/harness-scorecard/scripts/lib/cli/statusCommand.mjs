@@ -11,12 +11,14 @@ import { isIsoDate } from '../ledger/schema.mjs'
 import { traceOf } from '../metrics/trace.mjs'
 import { readCodebook } from './codebookFile.mjs'
 import { readSampleLines } from '../ledger/deliverySamplesFile.mjs'
+import { withViewPipelines } from '../metrics/pipelineViews.mjs'
+import { loadViewPipelines } from '../metrics/pipelineViewsIo.mjs'
 import { sampleRows } from '../delivery/sampleRows.mjs'
 
 const OPTIONS = {
   from: { type: 'string' }, to: { type: 'string' }, project: { type: 'string' }, view: { type: 'string' },
   job: { type: 'string' }, model: { type: 'string' }, metric: { type: 'string' }, trace: { type: 'boolean' },
-  breakdown: { type: 'string' }, 'as-of': { type: 'string' },
+  breakdown: { type: 'string' }, 'as-of': { type: 'string' }, 'platform-version': { type: 'string' }, pipeline: { type: 'string' }, limit: { type: 'string' },
 }
 
 const todayInShanghai = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date())
@@ -28,16 +30,26 @@ export const loadLedger = (paths) => {
   const store = openStore(paths.store)
   try {
     const { corrections, invalidLines } = readCorrections(paths.corrections)
-    const rows = [...store.latestRows(), ...sampleRows(readSampleLines(paths.dir))]
+    const rows = withViewPipelines([...store.latestRows(), ...sampleRows(readSampleLines(paths.dir))], loadViewPipelines())
     return { rows: applyCorrections(rows, corrections), receipts: store.receipts(), correctionsInvalid: invalidLines }
   } finally {
     store.close()
   }
 }
 
-const filterFrom = (values) =>
-  Object.fromEntries(['from', 'to', 'project', 'view', 'job', 'model'].filter((k) => values[k] !== undefined).map((k) => [k, values[k]]))
+// `--platform-version` is the filter key platformVersion (SPEC D6).
+const filterFrom = (values) => ({
+  ...Object.fromEntries(['from', 'to', 'project', 'view', 'job', 'model', 'pipeline'].filter((k) => values[k] !== undefined).map((k) => [k, values[k]])),
+  ...(values['platform-version'] !== undefined ? { platformVersion: values['platform-version'] } : {}),
+})
 
+const DEFAULT_LIMIT = 50
+const limitOf = (text) => {
+  if (text === undefined) return { limit: DEFAULT_LIMIT }
+  return /^[1-9]\d*$/.test(text) ? { limit: Number(text) } : { error: 'INVALID_LIMIT', limit: text }
+}
+
+// `limit` caps the entries of a view metric (areview.tc-fail-frequency); other metrics ignore it.
 const single = (id, ledger, options, values) => {
   catalogEntry(id)
   const result = computeOne(id, ledger.rows, { ...options, includeUnits: Boolean(values.trace) })
@@ -58,7 +70,9 @@ export const statusCommand = (paths, args) => {
   if (values['as-of'] !== undefined && !isIsoDate(values['as-of'])) return { exitCode: 1, error: 'INVALID_AS_OF', asOf: values['as-of'] }
   const options = { receipts: ledger.receipts, filter, asOf: values['as-of'] ?? todayInShanghai(), codebook: readCodebook() }
   const meta = { store: paths.store, filter, asOf: options.asOf, rows: ledger.rows.length, correctionsInvalidLines: ledger.correctionsInvalid }
-  if (values.metric) return { ...meta, ...single(values.metric, ledger, options, values) }
+  const limit = limitOf(values.limit)
+  if (limit.error) return { exitCode: 1, error: limit.error, limit: limit.limit }
+  if (values.metric) return { ...meta, ...single(values.metric, ledger, { ...options, limit: limit.limit }, values) }
   const { results, violations } = computeAll(ledger.rows, options)
   return { exitCode: 0, ...meta, results, violations }
 }

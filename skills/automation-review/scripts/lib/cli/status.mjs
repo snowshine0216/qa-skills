@@ -1,5 +1,5 @@
 // Read-only views of the data root (SPEC-review-run "Commands"):
-//   status [--profile p]  per profile: the latest run (state, counts, page, the next step: the
+//   status [--profile p]  per profile: the latest run (state, counts, round, page, the next step: the
 //                         manifest to dispatch and the RESUME command when it waits) and the lock holder
 //   list [--profile p]    per profile: its runs newest first (state, counts, page)
 // They read run.json, review-summary.json (public) and the lock holder file; nothing is written
@@ -16,6 +16,7 @@ import { SYNTH_REPAIR_MANIFEST_FILE } from '../judgment/synthRepair.mjs'
 import { PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { holderPath } from '../runstate/lock.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { roundCounts } from '../runstate/roundCounts.mjs'
 import { listNames } from '../runstate/runFolder.mjs'
 import { runFoldersNewestFirst } from './knownCandidates.mjs'
 import { parseViewArgs, VIEW_USAGE } from './viewArgs.mjs'
@@ -55,6 +56,9 @@ const runView = async (profileDir, folder) => {
   const report = join(runDir, 'report.html')
   return {
     runId: run.runId, state: run.state, reviewDate: run.reviewDate, runDir,
+    // SPEC D2: the round's platform version on every run (null for a run without a round); status adds the counts.
+    platformVersion: run.round?.platformVersion ?? null, roundId: run.round?.roundId ?? null,
+    ...(run.round ? { round: roundCounts(run.round) } : {}),
     counts: summary?.counts ?? null, cases: Array.isArray(summary?.cases) ? summary.cases.length : null,
     page: { report: existsSync(report) ? report : null, published: PUBLISHED.includes(run.publish?.action) ? run.publish.path : null },
     warnings: Array.isArray(run.errors) ? run.errors.length : 0,

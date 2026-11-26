@@ -8,7 +8,7 @@ import { recentIndicatedRuns } from '../../lib/actions/recentRunsIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFailProduct } from '../file/readyFixture.mjs'
 
-const profile = JSON.parse(readFileSync(join(PROFILES_DIR, 'afternoon.json'), 'utf8'))
+const profile = JSON.parse(readFileSync(join(PROFILES_DIR, 'customapp.json'), 'utf8'))
 const NOW = new Date('2026-11-20T06:00:00Z')
 
 let root
@@ -21,7 +21,7 @@ describe('recentIndicatedRuns', () => {
     const calls = []
     const readRegistries = (dataRoot) => { calls.push(dataRoot); return readActionRegistries(dataRoot) }
     const out = await recentIndicatedRuns({ dataRoot: root, profile, now: NOW, readRegistries })
-    expect(out.runs.map((r) => r.runId)).toEqual(['afternoon:2026-11-18', 'afternoon:2026-11-17', 'afternoon:2026-11-16'])
+    expect(out.runs.map((r) => r.runId)).toEqual(['customapp:2026-11-18', 'customapp:2026-11-17', 'customapp:2026-11-16'])
     expect(out.runs.every((r) => r.approvals.length === 3)).toBe(true)
     expect(calls).toEqual([root])
   })

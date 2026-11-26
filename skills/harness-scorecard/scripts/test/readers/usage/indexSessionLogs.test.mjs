@@ -48,39 +48,17 @@ describe('readUsage with scheduled session logs (real temp roots)', () => {
   })
   afterEach(() => { rmSync(tmp, { recursive: true, force: true }) })
 
-  it('one session-usage row per session; C and D get one run-cost row each; every row valid', async () => {
+  // SPEC D6: automation-review is an adopted skill, so every session of these stages is left to the task metrics:
+  // the stamped A and B sessions are not read, and the scheduled C and D sessions create no usage row.
+  it('no session-usage or run-cost row is written for any of the four automation-review sessions', async () => {
     const out = await read()
-    const sessionRows = out.rows.filter((r) => r.lane === 'session-usage').map((r) => r.id)
-    expect(sessionRows).toEqual(['session-usage:claude:sa', 'session-usage:claude:sb', 'session-usage:claude:sc', 'session-usage:claude:sd'])
-    expect(out.rows.map((r) => r.id)).toEqual(expect.arrayContaining([`run-cost:claude:sc:${RUN}#file`, `run-cost:claude:sd:${RUN}/handoff/fix/${SLUG}`]))
-    expect(new Set(out.rows.map((r) => r.id)).size).toBe(out.rows.length)
-    out.rows.forEach((r) => expect(validateRow(r)).toEqual({ ok: true, errors: [] }))
-    expect(JSON.stringify(out.rows)).not.toContain(SECRET)
+    expect(out.rows).toEqual([])
+    expect(out.notes.adoptedSkipped).toBe(2)
+    expect(JSON.stringify(out)).not.toContain(SECRET)
   })
 
-  it('A (no transcript) takes the -p total; B keeps its own complete report; C and D are paid from their JSON', async () => {
-    const out = await read()
-    const facts = (id) => out.rows.find((r) => r.id === `session-usage:claude:${id}`).facts
-    expect(facts('sa')).toMatchObject({ status: 'reported', costUsd: 3, costSource: 'reported-session-json', scheduled: { letter: 'A', runId: 'afternoon:2026-11-19' }, runs: [{ skill: 'automation-review', runDir: RUN }] })
-    expect(facts('sb')).toMatchObject({ status: 'reported', costUsd: 3, costSource: 'reported', scheduled: { letter: 'B' } })
-    expect(facts('sc')).toMatchObject({ costUsd: 3, runs: [{ skill: 'automation-review-file', runDir: RUN }] })
-    expect(facts('sd')).toMatchObject({ costUsd: 0.75, runs: [{ skill: 'automation-review-fix', runDir: `${RUN}/handoff/fix/${SLUG}` }] })
-  })
-
-  it('notes count the files and list what did not join', async () => {
+  it('the scheduled session files are still joined and counted in the notes', async () => {
     const { notes } = await read()
-    expect(notes.sessionLogs).toEqual({
-      files: 5, joined: 4, merged: ['session-usage:claude:sa', 'session-usage:claude:sb'],
-      created: ['session-usage:claude:sc', `run-cost:claude:sc:${RUN}#file`, 'session-usage:claude:sd', `run-cost:claude:sd:${RUN}/handoff/fix/${SLUG}`],
-      unmatched: [{ file: 'stray.json', reason: 'NAME' }],
-    })
-  })
-
-  it('no automation-review logs → rows exactly as before', async () => {
-    rmSync(join(outputRoot, 'automation-review', 'logs'), { recursive: true })
-    const out = await read()
-    expect(out.rows.filter((r) => r.lane === 'session-usage').map((r) => r.id)).toEqual(['session-usage:claude:sa', 'session-usage:claude:sb'])
-    expect(out.rows.find((r) => r.id === 'session-usage:claude:sa').facts).not.toHaveProperty('scheduled')
-    expect(out.notes.sessionLogs).toEqual({ files: 0, joined: 0, merged: [], created: [], unmatched: [] })
+    expect(notes.sessionLogs).toMatchObject({ files: 5, joined: 4, unmatched: [{ file: 'stray.json', reason: 'NAME' }] })
   })
 })

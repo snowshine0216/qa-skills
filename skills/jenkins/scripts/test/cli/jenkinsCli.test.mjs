@@ -184,7 +184,11 @@ describe('jenkins.mjs CLI against a local fake Jenkins', () => {
           url: `${fake.baseUrl}/job/Running_Job/`,
           color: 'red_anime',
           buildable: true,
-          lastBuild: { number: 12, url: `${fake.baseUrl}/job/Running_Job/12/`, result: null, timestamp: 1700, building: true },
+          inQueue: false,
+          lastBuild: {
+            number: 12, url: `${fake.baseUrl}/job/Running_Job/12/`, result: null, timestamp: 1700, building: true,
+            causes: [{ upstreamProject: 'Multi', upstreamBuild: 3 }],
+          },
           lastCompletedBuild: { number: 11, url: `${fake.baseUrl}/job/Running_Job/11/`, result: 'FAILURE', timestamp: 1600 },
         },
         {
@@ -192,6 +196,7 @@ describe('jenkins.mjs CLI against a local fake Jenkins', () => {
           url: `${fake.baseUrl}/job/New_Job/`,
           color: 'notbuilt',
           buildable: true,
+          inQueue: true,
           lastBuild: null,
           lastCompletedBuild: null,
         },
@@ -201,10 +206,26 @@ describe('jenkins.mjs CLI against a local fake Jenkins', () => {
     expect(gets).toEqual([{
       method: 'GET',
       view: 'Report Editor',
-      tree: 'jobs[name,url,color,buildable,lastBuild[number,url,result,timestamp,building],lastCompletedBuild[number,url,result,timestamp]]',
+      tree: 'jobs[name,url,color,buildable,inQueue,lastBuild[number,url,result,timestamp,building,actions[causes[upstreamProject,upstreamBuild]]],lastCompletedBuild[number,url,result,timestamp]]',
     }])
     const posts = await fetch(`${fake.baseUrl}/__test/posts`).then((res) => res.json())
     expect(posts).toEqual([])
+  })
+
+  it('status --build with --tree GETs that build with the tree query', { timeout: 45000 }, async () => {
+    const tree = 'number,building,timestamp,result,actions[parameters[name,value]]'
+    const result = runJenkins(fake, ['status', '--job', 'Multi', '--build', '5', '--tree', tree])
+    expect(result.status, describeSpawn(result)).toBe(0)
+    expect(parseStdout(result)).toMatchObject({ number: 5, building: false })
+    const gets = await fetch(`${fake.baseUrl}/__test/build-gets`).then((res) => res.json())
+    expect(gets).toEqual([{ job: 'Multi', build: '5', tree }])
+  })
+
+  it('status --build without --tree GETs the full build (no tree query)', { timeout: 45000 }, async () => {
+    const result = runJenkins(fake, ['status', '--job', 'Multi', '--build', '5'])
+    expect(result.status, describeSpawn(result)).toBe(0)
+    const gets = await fetch(`${fake.baseUrl}/__test/build-gets`).then((res) => res.json())
+    expect(gets).toEqual([{ job: 'Multi', build: '5', tree: null }])
   })
 
   it('view-snapshot without --view is usage exit 1', { timeout: 45000 }, () => {

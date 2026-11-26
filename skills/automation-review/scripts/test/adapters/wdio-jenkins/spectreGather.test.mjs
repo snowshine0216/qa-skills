@@ -219,13 +219,15 @@ describe('gatherSpectre: bounded concurrency', () => {
   })
 })
 
+const refsOf = (snaps) => snaps.map((s) => ({ job: s.job, source: s.source, parent: null, build: s.assessedBuild }))
+
 describe('gatherRun wiring', () => {
   it('runs the Spectre step when io.spectre and a runId are given', async () => {
     const snapshots = [{ kind: 'JobSnapshot', source: 'LibraryHome', job: 'Reset_WDIO', url: 'http://j.test/job/Reset_WDIO/', state: 'failed',
       lastBuild: null, assessedBuild: { number: 72, url: 'http://j.test/job/Reset_WDIO/72/', timestamp: 1, result: 'FAILURE' }, olderCompleted: false, notAssessedReason: null }]
     const spectre = fakeSpectre({ [`${S}/4975`]: fixture('spectre-run-4975.html') })
     const io = { jenkins: { console: async () => fixture('reset-72.console.txt') }, fs: createFsIo(), spectre }
-    const { raws } = await gatherRun(snapshots, { sources: [] }, io, runDir(), new Map(), { runId: RUN_ID })
+    const { raws } = await gatherRun(refsOf(snapshots), { sources: [] }, io, runDir(), { runId: RUN_ID })
     expect(raws[0].spectre).toHaveLength(2)
   })
 
@@ -234,7 +236,7 @@ describe('gatherRun wiring', () => {
       lastBuild: null, assessedBuild: { number: 72, url: 'http://j.test/job/Reset_WDIO/72/', timestamp: 1, result: 'FAILURE' }, olderCompleted: false, notAssessedReason: null }]
     const asked = []
     const io = { jenkins: { console: async () => fixture('reset-72.console.txt') }, fs: createFsIo(), spectre: fakeSpectre({}) }
-    await gatherRun(snapshots, { sources: [] }, io, runDir(), new Map(), { runId: RUN_ID, recoverShot: async (shot) => { asked.push(shot.k); return null } })
+    await gatherRun(refsOf(snapshots), { sources: [] }, io, runDir(), { runId: RUN_ID, recoverShot: async (shot) => { asked.push(shot.k); return null } })
     expect(asked).toEqual([0, 1])
   })
 })

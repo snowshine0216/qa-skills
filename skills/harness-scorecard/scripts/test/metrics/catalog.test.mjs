@@ -7,11 +7,11 @@ describe('metric catalog registry', () => {
     const ids = CATALOG.map((e) => e.id)
     expect(new Set(ids).size).toBe(ids.length)
     CATALOG.forEach((entry) => {
-      expect(['rate', 'count', 'ratio', 'total', 'duration']).toContain(entry.kind)
+      expect(['rate', 'count', 'ratio', 'total', 'duration', 'view']).toContain(entry.kind)
       expect([1, 2, 3]).toContain(entry.stage)
       ;[...entry.requiredSources, ...entry.optionalSources].forEach((s) => expect(SOURCES).toContain(s))
-      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'layer', 'rule', 'origin', 'kind', 'ai-tested']).toContain(d))
-      if (entry.kind !== 'count') expect(['higher', 'lower']).toContain(entry.better)
+      entry.dims.forEach((d) => expect(['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'platform-version', 'attempt', 'layer', 'rule', 'origin', 'kind', 'ai-tested']).toContain(d))
+      if (!['count', 'view'].includes(entry.kind)) expect(['higher', 'lower']).toContain(entry.better)
     })
   })
 
@@ -40,6 +40,8 @@ describe('metric catalog registry', () => {
       'areviewhand.product-recall-observed',
       // Grok fallback adapted (SPEC-verify-areview-cost §4.2, D6).
       'areview.fallback',
+      // Task-metric metrics and the TC frequency view (SPEC D6, T12-T13). areview.cost-usd is cost.total:automation-review.
+      'areview.attempts-mean', 'areview.retry-cost-share', 'areview.human-minutes', 'areview.tc-fail-frequency',
       // Formal verification (SPEC-scorecard-formal-tab §2).
       'formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail',
       'formal.pbt.runs', 'formal.pbt.replayed', 'formal.cost.model-share', 'formal.base.backlog-open',
@@ -95,7 +97,24 @@ describe('metric catalog registry', () => {
   })
 
   it('every areview.* rate breaks down by layer and rule (SPEC-scorecard-areview §4), and so do the areview cost ids that reuse areview.coverage; no other entry does', () => {
-    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe(e.id.startsWith('areview.') || /^(cost|tokens|time)\.[a-z-]+:areview$/.test(e.id)))
+    const taskMetric = ['areview.attempts-mean', 'areview.retry-cost-share', 'areview.human-minutes', 'areview.tc-fail-frequency'] // read task-metric rows: no decision layer or rule
+    CATALOG.forEach((e) => expect(e.dims.includes('layer') && e.dims.includes('rule')).toBe((e.id.startsWith('areview.') && !taskMetric.includes(e.id)) || /^(cost|tokens|time)\.[a-z-]+:areview$/.test(e.id)))
+  })
+
+  it('the task-metric metrics read the taskmetrics source and break down by pipeline, platform version and attempt', () => {
+    expect(SOURCES).toContain('taskmetrics')
+    ;['areview.attempts-mean', 'areview.retry-cost-share', 'areview.human-minutes'].forEach((id) =>
+      expect(catalogEntry(id)).toMatchObject({ stage: 1, requiredSources: ['taskmetrics'], optionalSources: [] }))
+    expect(catalogEntry('areview.attempts-mean')).toMatchObject({ kind: 'ratio', better: 'lower' })
+    expect(catalogEntry('areview.human-minutes')).toMatchObject({ kind: 'total', better: 'lower' })
+    expect(catalogEntry('areview.tc-fail-frequency')).toMatchObject({ kind: 'view', better: null, requiredSources: ['areview-summary'], optionalSources: ['taskmetrics'], dims: ['pipeline', 'platform-version'] })
+  })
+
+  it('every areview.* metric breaks down by pipeline and platform version', () => {
+    CATALOG.filter((e) => (/^(areview|areviewhand)\./.test(e.id) || /:(areview|areviewhand|areviewfile|fixareview)$/.test(e.id)) && !e.id.startsWith('duration.')).forEach((e) =>
+      expect(e.dims, e.id).toEqual(expect.arrayContaining(['pipeline', 'platform-version'])))
+    // The run wall time reads areview-run rows, which have no platform version: pipeline only (from the profile).
+    expect(catalogEntry('duration.per-run:areview').dims).toContain('pipeline')
   })
 
   it('catalogEntry throws on an unknown id', () => {

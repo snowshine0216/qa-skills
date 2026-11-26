@@ -23,9 +23,13 @@ const entryOf = (runId, out) => {
   return { entry: { runId, render: out.render, publish: out.publish }, warnings }
 }
 
-const sameProfile = (ctx) => async (id) => (id === ctx.profile.id
-  ? { ok: true, profile: ctx.profile }
-  : { ok: false, error: `run of profile ${id}, not ${ctx.profile.id}` })
+// The profile's own runs, and those of its history.legacyProfiles (a retired profile has no file: the current
+// profile stands in, under the legacy id, so the run is re-rendered in its own folder as that profile's run).
+const sameProfile = (ctx) => async (id) => {
+  if (id === ctx.profile.id) return { ok: true, profile: ctx.profile }
+  const legacy = (ctx.profile.history?.legacyProfiles ?? []).some((l) => l.id === id)
+  return legacy ? { ok: true, profile: { ...ctx.profile, id } } : { ok: false, error: `run of profile ${id}, not ${ctx.profile.id}` }
+}
 
 /**
  * @param {{ dataRoot, profile, clock, env, home, qe?, renderRun? }} ctx the hand-resume context (lock held)

@@ -10,6 +10,7 @@ import { readGitHub } from '../readers/github/index.mjs'
 import { readUsage } from '../readers/usage/index.mjs'
 import { readAreview } from '../readers/areview/index.mjs'
 import { readFormal } from '../readers/formal/index.mjs'
+import { readTaskMetricRows } from '../readers/taskmetrics/index.mjs'
 import { readDelivery } from '../readers/delivery/index.mjs'
 import { deliveryPlan } from '../readers/delivery/plan.mjs'
 import { testedFeatures } from '../metrics/escapeRate.mjs'
@@ -18,7 +19,7 @@ import { RECEIPT_IDS } from './families.mjs'
 
 // The retired Grok bots are not a source any more (SPEC-verify-areview-cost §4.2, D6).
 // `delivery` runs last, after `skills`: aiTested needs the plan and run lanes.
-export const ALL_SOURCES = Object.freeze(['fixjobs', 'skills', 'jira', 'github', 'usage', 'areview', 'formal', 'delivery'])
+export const ALL_SOURCES = Object.freeze(['fixjobs', 'skills', 'jira', 'github', 'usage', 'areview', 'formal', 'taskmetrics', 'delivery'])
 const EMPTY = { rows: [], quarantine: [], receipts: [], notes: {} }
 
 // receiptIds: the receipts a failure stands for; delivery names one per release it meant to read.
@@ -78,13 +79,15 @@ export const runReaders = async (ctx) => {
   // Formal records (SPEC-scorecard-formal-tab §1): plan and PBT output, and the base registry and
   // backlogs of the primary checkout's qa-test-plan skill.
   const formal = on('formal') ? await guarded('formal', () => readFormal(formalInputs(ctx, output)), ctx.readAt) : EMPTY
+  // Task-metrics files (qa-task-metrics/v1) under the primary checkout's output/ (SPEC D6).
+  const taskmetrics = on('taskmetrics') ? await guarded('taskmetrics', () => readTaskMetricRows({ mainRoot: ctx.paths.root, readAt: ctx.readAt }), ctx.readAt) : EMPTY
   const delivery = on('delivery') ? await runDelivery(ctx, skills.rows ?? []) : EMPTY
-  const parts = [fixjobs, skills, jira, github, usage, areview, formal, delivery]
+  const parts = [fixjobs, skills, jira, github, usage, areview, formal, taskmetrics, delivery]
   return {
     rows: parts.flatMap((p) => p.rows ?? []),
     quarantine: parts.flatMap((p) => p.quarantine ?? []),
     receipts: parts.flatMap((p) => p.receipts ?? []),
-    notes: { fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes, areview: areview.notes, formal: formal.notes, delivery: delivery.notes },
+    notes: { fixjobs: fixjobs.notes, skills: skills.notes, jira: jira.notes, github: github.notes, usage: usage.notes, areview: areview.notes, formal: formal.notes, taskmetrics: taskmetrics.notes, delivery: delivery.notes },
     runs: skills.notes?.runs ?? null,
     seenObservations: jira.seenKeys ?? [],
     prs: github.prs ?? [],

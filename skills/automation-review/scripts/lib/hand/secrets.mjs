@@ -15,34 +15,43 @@ import { usesSetup } from './unresolved.mjs'
 export const SECRETS_DIR = 'hand/secrets'
 
 // The setup account when hand-setup runs for the check and both its fields are resolved, else {}.
-const setupAccountOf = (kase, packet) => {
+const setupAccountOf = (kase, packet, refs) => {
   const account = kase.setupAccount
   if (!usesSetup(kase, packet) || !isResolved(account?.user) || !isResolved(account?.password)) return {}
-  return { setupAccount: { user: String(account.user.value), password: String(account.password.value) } }
+  const user = String(account.user.value)
+  return { setupAccount: refs.setup ? { user, passwordRef: refs.setup } : { user, password: String(account.password.value) } }
+}
+
+const passwordPart = (kase, refs) => {
+  if (refs.password) return { passwordRef: refs.password }
+  return { password: isResolved(kase.account.password) ? String(kase.account.password.value) : '' }
 }
 
 /**
  * Pure: what the agent needs to log in (an empty password stays ''), plus hand-setup's setup account and,
  * for a check with a setup file, its pin (security audit H1: setupFile.mjs setupPin).
  */
-export const secretRecord = (kase, packet, setupFile = null) => ({
+export const secretRecord = (kase, packet, setupFile = null, refs = {}) => ({
   caseId: kase.caseId,
   user: display(kase.account.user),
-  password: isResolved(kase.account.password) ? String(kase.account.password.value) : '',
-  ...setupAccountOf(kase, packet),
+  ...passwordPart(kase, refs),
+  ...setupAccountOf(kase, packet, refs),
   ...(setupFile ? { setupFile } : {}),
 })
 
 /**
+ * D7: a password the credential store holds is written as `passwordRef: 'env:<KEY>'`, never the value.
  * @param {(group) => object | null} [pinOf] the setup file pin of a group (null: none)
+ * @param {(group) => Promise<{ password?: string, setup?: string }>} [refsOf] the store refs of a group
  * @returns {Promise<string[]>} the run-relative secrets files written
  */
-export const writeHandSecrets = async (runDir, groups, pinOf = () => null) => {
+export const writeHandSecrets = async (runDir, groups, pinOf = () => null, refsOf = async () => ({})) => {
   const dir = join(runDir, SECRETS_DIR)
   await mkdir(dir, { recursive: true, mode: 0o700 })
   await chmod(dir, 0o700)
   const paths = groups.map((g) => handPaths(g.slug).secrets)
-  await Promise.all(groups.map((g, i) => writeJsonAtomic(join(runDir, paths[i]), secretRecord(g.kase, g.packet, pinOf(g)))))
+  const refs = await Promise.all(groups.map((g) => refsOf(g)))
+  await Promise.all(groups.map((g, i) => writeJsonAtomic(join(runDir, paths[i]), secretRecord(g.kase, g.packet, pinOf(g), refs[i]))))
   return paths
 }
 

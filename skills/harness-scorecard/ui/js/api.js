@@ -1,5 +1,6 @@
 // The only module that talks to the server. Throws an Error with the server's message on failure.
-const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature'];
+import { uniqueIds } from './render/fnPipelineConfig.js';
+const FILTER_KEYS = ['from', 'to', 'project', 'view', 'job', 'model', 'feature', 'platformVersion'];
 
 const query = (filter, extra = {}) => {
   const params = new URLSearchParams();
@@ -43,10 +44,27 @@ export const loadByModel = async (filter, ids) => {
 // Function tabs (SPEC-by-function): every number is computed by the server.
 export const loadFunctions = (filter) => getJson(`/api/functions${query(filter)}`);
 
+const TC_FAIL_LIMIT = 500;
+
+// "All pipelines" values (/api/results) and one breakdown by pipeline per metric (SPEC D6).
+// → { results, groups: { [metricId]: [{ key, result }] }, pipelines } for fnPipelineColumns.js.
+export const loadPipelineColumns = async (filter, ids) => {
+  const [all, filters, ...splits] = await Promise.all([
+    getJson(`/api/results${query(filter)}`), getJson('/api/filters'),
+    ...ids.map((metric) => loadBreakdown(filter, { metric, dim: 'pipeline' }).catch(() => ({ groups: [] }))),
+  ]);
+  const wanted = new Set(ids);
+  return { results: (all.results ?? []).filter((r) => wanted.has(r.metricId)), groups: Object.fromEntries(ids.map((id, i) => [id, splits[i].groups])), pipelines: filters.knownPipelines ?? [] };
+};
+
 const EXTRAS = {
   'automation-review': async (filter) => {
-    const [pipelines, untagged, aiDefects] = await Promise.all(['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
-    return { pipelines, untagged, aiDefects };
+    const [pipelines, untagged, aiDefects, tcFail, columns] = await Promise.all([
+      ...['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)),
+      getJson(`/api/tc-fail-frequency${query(filter, { limit: TC_FAIL_LIMIT })}`),
+      loadPipelineColumns(filter, uniqueIds),
+    ]);
+    return { pipelines, untagged, aiDefects, tcFail, columns };
   },
   'rtt-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
   'new-feature-test': async (filter) => {

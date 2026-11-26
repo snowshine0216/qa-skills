@@ -1,6 +1,7 @@
 // End to end with the T8 scheduled-session fixtures (SPEC-verify-areview-cost §4.4, §4.8): a session D
 // whose case is unknown lies on the review run folder. Its run gets its own key (`#fix`), its cost lands
 // in the Automation fix function's Spend once, and never in Automation review's. Pure.
+// Both functions now read task metrics (SPEC D6, T11), so these session rows pay neither.
 import { describe, expect, it } from 'vitest'
 import { settle } from '../../../lib/collector/settle/index.mjs'
 import { FUNCTIONS, runSkillsOf } from '../../../lib/metrics/functions.mjs'
@@ -14,7 +15,7 @@ const READ_AT = '2026-11-22T02:00:00.000Z'
 const RUN = 'automation-review/afternoon/2026-11-19'
 const T = { A: '2026-11-19T09:57:53Z', D: '2026-11-19T10:40:00Z' }
 const END = { A: '2026-11-19T10:01:35Z', D: '2026-11-19T10:55:00Z' }
-const ctx = { sources: new Map([['usage', { status: 'ok' }]]) }
+const ctx = { sources: new Map([['usage', { status: 'ok' }], ['taskmetrics', { status: 'ok' }]]) }
 const fn = (id) => FUNCTIONS.find((f) => f.id === id)
 const spend = (id, rows) => totalMetricFor('cost.total', fn(id))(rows, ctx)
 
@@ -40,14 +41,13 @@ describe('a scheduled session D with no identifiable case', () => {
     expect(fixRuns.map((r) => r.runKey)).toEqual([`${RUN}#fix`])
   })
 
-  it('pays no fix episode: it is unmatched, and its cost is Automation fix spend, counted once', () => {
+  it('pays no fix episode: it is unmatched', () => {
     expect(rows.find((r) => r.id === 'session-usage:claude:sd').facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
-    expect(spend('automation-fix', rows)).toMatchObject({ value: 0.5, n: 1, k: 1 })
   })
 
-  it('never reaches Automation review spend, which keeps the analyze session alone', () => {
-    const review = spend('automation-review', rows)
-    expect(review).toMatchObject({ value: 3, n: 1 })
-    expect(review.sharedAcross.sessions).toBe(0)
+  // SPEC D6: automation-review is adopted, so these stored session rows pay nothing; its spend is read from task metrics only.
+  it('Automation review and Automation fix spend never read these sessions (adopted skill: task metrics only)', () => {
+    expect(spend('automation-review', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    expect(spend('automation-fix', rows)).toMatchObject({ state: 'unavailable' })
   })
 })

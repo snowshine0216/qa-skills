@@ -6,10 +6,10 @@ export const PRESETS = Object.freeze([
   { id: 'custom', label: 'Custom' },
 ]);
 
-export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'feature']);
+export const DIM_FILTERS = Object.freeze(['project', 'view', 'job', 'model', 'feature', 'platformVersion']);
 
 export const DEFAULT_STATE = Object.freeze({
-  range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '',
+  range: 'all', from: '', to: '', project: '', view: '', job: '', model: '', feature: '', platformVersion: '',
   bdMetric: 'areview.coverage', bdDim: 'view', bmSkill: 'areview', ddQuery: '',
   // Per-table filters and sorts (SPEC-nft-authentic §4.8): render/tableFilters.js and tableSort.js;
   // per-table pages (SPEC-data-accuracy §4.6): tableState.js.

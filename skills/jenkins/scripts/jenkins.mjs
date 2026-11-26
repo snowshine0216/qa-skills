@@ -354,10 +354,11 @@ async function main() {
       console.log(JSON.stringify(data, null, 2))
       return
     }
+    // --tree also narrows a single-build read (e.g. one parameter for a round's version).
     const buildPath = opts.last
       ? `/job/${encodeURIComponent(opts.job)}/lastBuild/api/json`
       : `/job/${encodeURIComponent(opts.job)}/${opts.build}/api/json`
-    const data = await requestJson(url, auth, buildPath)
+    const data = await requestJson(url, auth, opts.tree ? `${buildPath}?tree=${opts.tree}` : buildPath)
     console.log(JSON.stringify(data, null, 2))
     return
   }

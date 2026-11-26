@@ -20,6 +20,9 @@ import { formalStoryVisual } from './formalStory.js';
 import { formalWalkListVisual } from './formalWalkList.js';
 import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell, unitsLink } from './result.js';
+import { COST_COLUMN_METRICS, REVIEW_COLUMN_METRICS } from './fnPipelineConfig.js';
+import { pipelineColumnsTable } from './fnPipelineColumns.js';
+import { tcFailSection } from './fnTcFail.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
 const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
@@ -64,7 +67,12 @@ const section = (fn, byId, extras, tables) => (s, i) => `
   </section>`;
 
 const BREAKDOWN = {
-  'automation-review': (extras) => (extras.pipelines ? pipelineSection(extras.pipelines) : ''),
+  'automation-review': (extras, tables) => [
+    pipelineColumnsTable({ id: 'h-review-pipelines', title: 'Review metrics by pipeline', caption: 'The All pipelines value, then one column per pipeline, under the page filters.', ids: REVIEW_COLUMN_METRICS, data: extras.columns }),
+    pipelineColumnsTable({ id: 'h-cost-pipelines', title: 'Cost, attempts and retries by pipeline', caption: 'Attempts per triaged case and the share of triage cost spent on retries come from the skill\'s task metrics.', ids: COST_COLUMN_METRICS, data: extras.columns }),
+    tcFailSection(extras.tcFail, tables),
+    extras.pipelines ? pipelineSection(extras.pipelines) : '',
+  ].join(''),
   'automation-fix': () => '',
   'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),

@@ -1,4 +1,4 @@
-// `collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery] [--release <r>] [--refresh]` — read
+// `collect [--sources fixjobs,skills,jira,github,usage,areview,formal,taskmetrics,delivery] [--release <r>] [--refresh]` — read
 // every source, settle the rows in memory, then write them to the ledger in one transaction.
 // `--release` reads one tracked release of the delivery source (refused, RELEASE_NEEDS_DELIVERY, when the sources leave delivery out); `--refresh` reads frozen releases too. `--root` (the retired Grok bots' qa-runs
 // folder) is still accepted so old invocations keep working; nothing reads it.

@@ -15,7 +15,7 @@ let fixDir
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-fix-stamps-')))
   caseId = plantFixable(root, { date: '2026-11-18' })
-  fixDir = fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId)
+  fixDir = fixDirOf(runFolder(root, 'customapp', '2026-11-18'), caseId)
 })
 afterEach(() => rmSync(root, { recursive: true, force: true }))
 
@@ -40,7 +40,7 @@ describe('stampFixStart', () => {
   })
 
   it('a folder it cannot create is a warning and no stamp call', async () => {
-    writeFileSync(join(runFolder(root, 'afternoon', '2026-11-18'), 'handoff'), 'a file, not a folder')
+    writeFileSync(join(runFolder(root, 'customapp', '2026-11-18'), 'handoff'), 'a file, not a folder')
     const { calls, stampIo } = recorder()
     expect(await stampFixStart(stampIo, root, caseId)).toEqual([expect.stringMatching(/^stamp start: /)])
     expect(calls).toEqual([])

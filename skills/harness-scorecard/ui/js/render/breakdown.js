@@ -7,7 +7,7 @@ import { TOO_FEW_TEXT } from './byModel.js';
 const FILTERABLE = new Set(['project', 'view', 'job', 'model']);
 export const DIM_LABELS = Object.freeze({
   project: 'Jira project', view: 'Jenkins view', job: 'Jenkins job', model: 'Model', week: 'Week starting',
-  feature: 'Feature (Jira key)', pipeline: 'Pipeline', origin: 'Fix origin',
+  feature: 'Feature (Jira key)', pipeline: 'Pipeline', origin: 'Fix origin', 'platform-version': 'Platform version', attempt: 'Attempt',
 });
 
 const option = (id) => `<option value="${esc(id)}">${esc(id)}</option>`;

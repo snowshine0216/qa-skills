@@ -1,0 +1,87 @@
+// readTaskMetrics: output/**/metrics/*.json → `task-metric` rows (SPEC D6). Real temp main root, read-only.
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { readTaskMetricRows } from '../../../lib/readers/taskmetrics/index.mjs'
+import { ownerExample } from '../../../../../../lib/task-metrics/tests/fixtures.mjs'
+import { validateRow } from '../../../lib/ledger/schema.mjs'
+
+const READ_AT = '2026-11-26T05:00:00.000Z'
+const put = (root, rel, value) => {
+  const abs = join(root, 'output', ...rel.split('/'))
+  mkdirSync(dirname(abs), { recursive: true })
+  writeFileSync(abs, typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`)
+}
+
+describe('readTaskMetricRows', () => {
+  let root
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'hs-taskmetrics-')) })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  it('a valid file becomes one task-metric row that the ledger schema accepts', () => {
+    put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', ownerExample())
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.rows).toHaveLength(1)
+    const [row] = out.rows
+    expect(validateRow(row)).toEqual({ ok: true, errors: [] })
+    expect(row).toMatchObject({
+      lane: 'task-metric', date: '2026-11-26', project: null, view: 'Grid', job: 'AGGrid_Format', model: 'claude-sonnet-5-5',
+      source: { kind: 'taskmetrics', ref: 'automation-review/grid/2026-11-26/metrics/t1.json' },
+    })
+    expect(row.id.startsWith('task-metric:automation-review:grid%3A2026-11-26:')).toBe(true)
+    expect(row.facts).toMatchObject({
+      skill: 'automation-review', taskType: 'failure_triage', pipeline: 'grid', platformVersion: '11.6.1200.0167', roundId: 'grid@11.6.1200.0167', runId: 'grid:2026-11-26',
+      attempt: 2, costUsd: 0.82, costSource: 'transcript', elapsedSeconds: 240, humanMinutes: 0, agentVerdict: 'IMAGE', referenceVerdict: null,
+      tcId: 'TC88963_1', build: 400, parentBuild: 'AGGrid_MultiJob_Perbuild#252',
+    })
+    expect(row.facts.attempts).toEqual([
+      { n: 1, kind: 'judge', outcome: 'invalid-output', model: 'claude-sonnet-5-5', elapsed_seconds: 130, llm_cost_usd: 0.31 },
+      { n: 2, kind: 'judge-repair', outcome: 'IMAGE', model: 'claude-sonnet-5-5', elapsed_seconds: 110, llm_cost_usd: 0.51 },
+    ])
+  })
+
+  it('pipeline falls back to product_area, view and job to null, without context', () => {
+    const { context: _context, ...bare } = ownerExample()
+    put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', bare)
+    const [row] = readTaskMetricRows({ mainRoot: root, readAt: READ_AT }).rows
+    expect(row).toMatchObject({ view: null, job: null })
+    expect(row.facts).toMatchObject({ pipeline: 'grid', tcId: null, build: null, parentBuild: null })
+  })
+
+  it('an invalid or unparseable file is a warning and a quarantine entry on the receipt, never a row', () => {
+    put(root, 'automation-review/grid/2026-11-26/metrics/ok.json', ownerExample())
+    put(root, 'automation-review/grid/2026-11-26/metrics/bad.json', { ...ownerExample(), schema: 'nope' })
+    put(root, 'defect-verify/BCIN-1/run1/metrics/junk.json', '{not json')
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.rows).toHaveLength(1)
+    expect(out.warnings.map((w) => w.ref).sort()).toEqual(['automation-review/grid/2026-11-26/metrics/bad.json', 'defect-verify/BCIN-1/run1/metrics/junk.json'])
+    expect(out.receipts).toHaveLength(1)
+    expect(out.receipts[0]).toMatchObject({ sourceId: 'taskmetrics', status: 'partial', itemsRead: 3 })
+    expect(out.receipts[0].quarantined.map((q) => [q.ref, q.reason])).toEqual([
+      ['automation-review/grid/2026-11-26/metrics/bad.json', 'INVALID_TASK_METRICS'],
+      ['defect-verify/BCIN-1/run1/metrics/junk.json', 'INVALID_TASK_METRICS'],
+    ])
+  })
+
+  it('never reads metrics/versions/ and does not follow symlinks', () => {
+    put(root, 'automation-review/grid/2026-11-26/metrics/versions/old.json', ownerExample())
+    mkdirSync(join(root, 'elsewhere', 'metrics'), { recursive: true })
+    writeFileSync(join(root, 'elsewhere', 'metrics', 'x.json'), JSON.stringify(ownerExample()))
+    symlinkSync(join(root, 'elsewhere'), join(root, 'output', 'linked'))
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.rows).toEqual([])
+    expect(out.receipts[0]).toMatchObject({ status: 'ok', itemsRead: 0 })
+  })
+
+  it('a main root with no output folder reports the source unavailable', () => {
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.rows).toEqual([])
+    expect(out.receipts[0]).toMatchObject({ sourceId: 'taskmetrics', status: 'unavailable' })
+  })
+
+  it('does not descend past the depth bound', () => {
+    put(root, 'a/b/c/d/e/f/g/h/metrics/t.json', ownerExample())
+    expect(readTaskMetricRows({ mainRoot: root, readAt: READ_AT }).receipts[0].itemsRead).toBe(0)
+  })
+})

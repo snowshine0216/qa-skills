@@ -4,14 +4,16 @@
 // The Grok bots' sources and metrics are removed (SPEC-verify-areview-cost §4.2, D6): each one has its
 // automation-review form (areview.*, areviewhand.*, turnaround.hand-verdict:areview).
 import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
+import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from './taskCost.mjs'
 
 export const SOURCES = Object.freeze([
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
   'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
-  'formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base',
+  'formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base', 'taskmetrics',
 ])
 
-const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline']
+// `platform-version` (facts.platformVersion) is a dimension of every metric on pipeline rows (SPEC D6).
+const TC_DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 'platform-version']
 const LANE_DIMS = ['project', 'model', 'week', 'feature']
 const AREVIEW = ['areview-summary', 'areview-hand']
 // Later evidence for automation-review calls: fixes of either origin (SPEC-verify-areview-cost §4.2) and Jira.
@@ -20,6 +22,10 @@ const AREVIEW_EVIDENCE = ['qa-wdio-fix-jobs', 'areview-fix', 'jira']
 const AREVIEW_DIMS = [...TC_DIMS, 'layer', 'rule']
 const ar = (id, title, kind, better, requiredSources, optionalSources = []) =>
   entry(id, title, kind, better, requiredSources, optionalSources, { dims: AREVIEW_DIMS })
+
+// Metrics over task-metric rows: break down by pipeline, platform version and attempt as well.
+const TASK_DIMS = [...TC_DIMS, 'attempt']
+const tmEntry = (id, title, kind, better) => entry(id, title, kind, better, ['taskmetrics'], [], { dims: TASK_DIMS })
 
 const entry = (id, title, kind, better, requiredSources, optionalSources = [], { stage = 1, dims = TC_DIMS } = {}) =>
   Object.freeze({ id, title, kind, better, stage, requiredSources, optionalSources, dims })
@@ -60,6 +66,11 @@ const STAGE_1 = [
   ar('areview.image-precision', 'IMAGE calls that were only a baseline change', 'rate', 'higher', [...AREVIEW, 'areview-outcomes'], AREVIEW_EVIDENCE),
   ar('areview.field-completeness', 'Possible-prod cards complete enough to reproduce', 'rate', 'higher', ['areview-summary']),
   ar('areview.rule-share', 'Assessed TCs decided by a rule (no LLM)', 'rate', 'higher', ['areview-summary']),
+  // Task-metric metrics (SPEC D6, taskFamily.mjs): read the `taskmetrics` source only. areview.cost-usd is
+  // not a metric of its own: cost.total:automation-review is the same sum.
+  tmEntry('areview.attempts-mean', 'Attempts per triaged case (mean)', 'ratio', 'lower'),
+  tmEntry('areview.retry-cost-share', 'Share of triage cost spent on retries (attempts after the first)', 'ratio', 'lower'),
+  tmEntry('areview.human-minutes', 'Minutes people spent on automation-review records', 'total', 'lower'),
   entry('areviewhand.conclusive', 'Conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'Product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.
@@ -81,6 +92,8 @@ const STAGE_1 = [
   entry('verify.fallback', 'Verify: AI fell back to a human (block ÷ pass + fail + block)', 'rate', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.precision', 'Verify: passes not reopened in 30 days', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.coverage', 'Verify: eligible defects verified', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
+  // SPEC D6 (T13): failed rounds per (pipeline, TC). A view, not a rate: tcFailFrequency.mjs.
+  entry('areview.tc-fail-frequency', 'TCs by failed rounds, per pipeline', 'view', null, ['areview-summary'], ['taskmetrics'], { dims: ['pipeline', 'platform-version'] }),
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
 ]
 
@@ -101,17 +114,29 @@ const FORMAL = [
 // Each cost metric needs its success metric's sources plus the usage receipts. A skill with no
 // success metric yet (success null) needs only the usage receipts, with the lane dimensions.
 const NO_SUCCESS = Object.freeze({ requiredSources: [], optionalSources: [], dims: LANE_DIMS })
+// An adopted skill (readers/usage/adopted.mjs) reads the `taskmetrics` source, not `usage` (SPEC D6); its entries
+// also break down by attempt.
 const costEntries = () => COST_SKILLS.flatMap((skill) => {
   const success = skill.success === null ? NO_SUCCESS : STAGE_1.find((e) => e.id === skill.success)
+  const adopted = Object.hasOwn(TASK_SOURCES, skill.key)
+  const needs = [...success.requiredSources, adopted ? 'taskmetrics' : 'usage']
+  const dims = adopted ? [...new Set([...success.dims, 'pipeline', 'platform-version', 'attempt'])] : success.dims
   return Object.entries(COST_METRICS).map(([metric, m]) => entry(costMetricId(metric, skill.key), `${skill.label}: ${m.title}`, m.kind, m.better,
-    [...success.requiredSources, 'usage'], success.optionalSources, { stage: 2, dims: success.dims }))
+    needs, success.optionalSources, { stage: 2, dims }))
 })
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
 const FUNCTION_IDS = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification']
+// A function that reads task metrics needs the `taskmetrics` source; Automation fix reads its direct sessions
+// too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
+const totalSources = (fn) => {
+  if (fn === 'automation-fix') return [['usage'], ['taskmetrics']]
+  return Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []]
+}
+const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
-  entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
-  entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ['usage'], [], { stage: 2, dims: LANE_DIMS }),
+  entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
+  entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
 ])
 const turnaroundEntries = () => [
   entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),
@@ -120,7 +145,7 @@ const turnaroundEntries = () => [
   entry('turnaround.verify', 'Defect resolved → AI verify label (days)', 'duration', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('turnaround.author-merge', 'qa-wdio-author: run → PR merged (days)', 'duration', 'lower', ['github'], [], { dims: LANE_DIMS }),
   // SPEC-scorecard-areview §4 (T21): wall time per completed automation-review run, p50 / p90, per phase.
-  entry('duration.per-run:areview', 'Wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: LANE_DIMS }),
+  entry('duration.per-run:areview', 'Wall time per run (p50 / p90), per phase', 'duration', 'lower', ['areview-summary'], [], { dims: [...LANE_DIMS, 'pipeline'] }),
 ]
 
 // Feature delivery (SPEC-feature-delivery §5): one release per result. Its receipt is per release

@@ -1,6 +1,7 @@
 // Builds a metric Result with an explicit state (SPEC-ledger-core "State rules"). Pure.
 // Units: [{ hit: true | false | null, corrected: boolean }], null = pending.
 import { wilson } from '../../../../../lib/stats/wilson.mjs'
+import { dedupeCaseUnits } from './caseDedupe.mjs'
 
 const empty = (entry, state, extra) => ({
   metricId: entry.id, kind: entry.kind, state, value: null, k: null, n: null, pending: null,
@@ -42,7 +43,8 @@ const unitView = (u) => ({
   ...(u.settlement ? { settlement: u.settlement } : {}),
 })
 
-const narrowed = (units, ctx) => (ctx.unitFilter ? units.filter((u) => ctx.unitFilter(u.row)) : units)
+// A case two pipelines reviewed counts once (caseDedupe.mjs).
+const narrowed = (units, ctx) => dedupeCaseUnits(ctx.unitFilter ? units.filter((u) => ctx.unitFilter(u.row)) : units)
 
 // ctx.unitFilter (row → boolean) narrows units AFTER joins; ctx.includeUnits attaches them for trace/breakdown.
 // leftOut (SPEC-data-accuracy §4.5): units the metric saw but does not count, each with its reason.

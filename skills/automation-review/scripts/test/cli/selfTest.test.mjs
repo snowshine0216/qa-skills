@@ -11,6 +11,8 @@ import { SELF_TEST_CHECKS, selfTestChecks } from '../../lib/cli/selfTest.mjs'
 
 const RUN_SH = join(dirname(fileURLToPath(import.meta.url)), '../../run.sh')
 
+const triageFile = (kind, source) => ({ path: `m/${kind}.json`, errors: [], record: { task_type: 'failure_triage', task_id: kind, llm_cost_source: source, attempts: [{ kind }] } })
+
 const goodFacts = () => ({
   body: { exitCode: 0, state: 'handed-off', materialized: { requests: 3, synth: 1 }, publish: { action: 'written', path: '/t/root/publish/a.html' } },
   root: '/t/root',
@@ -20,8 +22,12 @@ const goodFacts = () => ({
   summarySha: 'a'.repeat(64),
   phases: { gather: ['open', 'close'], extract: ['open', 'close'], rules: ['open', 'close'], judge: ['open', 'close'], synth: ['open', 'close'], render: ['open', 'close'], handoff: ['open', 'close'] },
   queue: true,
+  round: { roundId: 'reporteditor@11.6.1200.0167', platformVersion: '11.6.1200.0167', reviewed: [{ job: 'A', build: 1 }] },
+  caseJobs: ['A'],
   stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: '2026-11-18T05:00:09Z' }],
   summarySecrets: 0,
+  caseCount: 2,
+  metrics: [triageFile('rule', 'reported'), triageFile('judge', 'unavailable'), { path: 'm/run.json', errors: [], record: { task_type: 'review_run', attempts: [{ kind: 'review' }] } }],
 })
 
 describe('selfTestChecks (pure)', () => {
@@ -32,7 +38,25 @@ describe('selfTestChecks (pure)', () => {
   })
 
   it('names the checks: handed-off first, the handoff queue before no-secrets (T15)', () => {
-    expect(SELF_TEST_CHECKS).toEqual(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets'])
+    expect(SELF_TEST_CHECKS).toEqual(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
+  })
+
+  it('the metrics check (SPEC D4): a valid triage record per case, one review_run, rule or judge attempts, judged cost unavailable', () => {
+    const run = (over) => selfTestChecks({ ...goodFacts(), ...over }).find((c) => c.name === 'metrics')
+    expect(run({}).ok).toBe(true)
+    expect(run({ metrics: [] }).detail).toMatch(/0 triage records for 2 cases/)
+    expect(run({ metrics: [{ ...triageFile('judge', 'unavailable'), errors: ['bad'] }, triageFile('rule', 'reported'), goodFacts().metrics[2]] }).ok).toBe(false)
+    expect(run({ metrics: [triageFile('hand', 'unavailable'), triageFile('rule', 'reported'), goodFacts().metrics[2]] }).detail).toMatch(/attempt kind hand/)
+    expect(run({ metrics: [triageFile('judge', 'transcript'), triageFile('rule', 'reported'), goodFacts().metrics[2]] }).detail).toMatch(/cost source transcript/)
+  })
+
+  it('the round check (SPEC D2): the fixture version in run.json round, a reviewed list, and the multijob is not a case', () => {
+    const round = (facts) => selfTestChecks(facts).find((c) => c.name === 'round')
+    expect(round(goodFacts()).ok).toBe(true)
+    expect(round({ ...goodFacts(), round: null }).ok).toBe(false)
+    expect(round({ ...goodFacts(), round: { ...goodFacts().round, platformVersion: '1.0' } }).detail).toContain('platformVersion')
+    expect(round({ ...goodFacts(), round: { ...goodFacts().round, reviewed: [] } }).ok).toBe(false)
+    expect(round({ ...goodFacts(), caseJobs: ['A', 'ReportEditor_MultiJob_Perbuild'] }).detail).toContain('multijob')
   })
 
   it('names what failed: not handed off, invalid summary, a phase without close, no end stamp, a publish outside the temp root, no queue', () => {

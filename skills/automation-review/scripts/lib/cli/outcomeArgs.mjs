@@ -1,16 +1,16 @@
 // Pure argv parsing for `outcome` (SPEC-outcomes "Who records what"):
-//   outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"]
+//   outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"] [--minutes N]
 //   outcome list [--tc <tcId>]
 // Only hand-verdict is recorded by a person: clearance is written by review runs and
 // known-promoted by `known add --from-case` (one writer per truth).
 import { isHandVerdict, isKnownRef, isValidTcId, runIdOfCaseId } from '../../../../../lib/qa-review/index.mjs'
 import { isCalendarDate } from '../../../../../lib/qa-review/ids.mjs'
-import { requiredErrors, walk } from './approveArgs.mjs'
+import { minutesErrors, requiredErrors, walk } from './approveArgs.mjs'
 
-export const OUTCOME_USAGE = 'run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"] | run.sh outcome list [--tc <tcId>]'
+export const OUTCOME_USAGE = 'run.sh outcome add --case <caseId> --event hand-verdict --verdict "<Test Bot verdict>" --when YYYY-MM-DD [--jira KEY] [--note "<words>"] [--minutes N] | run.sh outcome list [--tc <tcId>]'
 
 const ADD_SPEC = Object.freeze({
-  values: { '--case': 'case', '--event': 'event', '--verdict': 'verdict', '--when': 'when', '--jira': 'jira', '--note': 'note' },
+  values: { '--case': 'case', '--event': 'event', '--verdict': 'verdict', '--when': 'when', '--jira': 'jira', '--note': 'note', '--minutes': 'minutes' },
   flags: {},
   required: ['case', 'event', 'verdict', 'when'],
 })
@@ -24,11 +24,12 @@ const addValueErrors = (a) => [
   ...(set(a.verdict) && !isHandVerdict(a.verdict) ? ['--verdict must be PASS, FAIL PRODUCT, FAIL SCRIPT, or BLOCKED / INCONCLUSIVE / SKIPPED_KNOWN (<reason>)'] : []),
   ...(set(a.when) && !isCalendarDate(a.when) ? ['--when must be YYYY-MM-DD'] : []),
   ...(set(a.jira) && !isKnownRef(a.jira) ? ['--jira must be a Jira key (BCIN-10526)'] : []),
+  ...minutesErrors(a.minutes),
   ...(set(a.note) && a.note.trim() === '' ? ['--note must be the words of the person who did the check (not empty)'] : []),
 ]
 
 const parseAdd = (rest) => {
-  const s = walk(ADD_SPEC, rest, { args: { case: null, event: null, verdict: null, when: null, jira: null, note: null }, errors: [] })
+  const s = walk(ADD_SPEC, rest, { args: { case: null, event: null, verdict: null, when: null, jira: null, note: null, minutes: null }, errors: [] })
   const errors = [...s.errors, ...requiredErrors(ADD_SPEC, s.args), ...addValueErrors(s.args)]
   return errors.length > 0 ? { ok: false, errors } : { ok: true, verb: 'add', args: s.args }
 }

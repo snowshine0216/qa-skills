@@ -14,7 +14,7 @@
 //     A call decided as already checked (R-HAND: hand FAIL PRODUCT in the window; R-DUP: a duplicate of a checked
 //     failure, SPEC-duplicates-and-login D1) is not checked again: skipped with a note.
 //   - approvals.jsonl (hand-action approvals; invalid → the caller stops with exit 1).
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { runIdOfCaseId, slug } from '../../../../../lib/qa-review/index.mjs'
 import { readApprovals } from '../handoff/io.mjs'
 import { buildPacket } from '../handoff/packets.mjs'
@@ -32,8 +32,12 @@ export const QA_TEST_GATE = Object.freeze({ target: 'qa-test', required: [], sat
 
 const isReady = (p) => p?.kind === 'HandoffPacket' && p.target === 'qa-test' && p.gate.required.every((g) => p.gate.satisfied.includes(g))
 
-/** The folder of a caseId's run (a sibling of `runDir` in the profile folder). */
-export const runFolderOf = (runDir, caseId) => join(dirname(runDir), runIdOfCaseId(caseId).split(':')[1])
+/** The folder of a caseId's run: a sibling of `runDir`, or in the legacy profile's own folder (runId `afternoon:<folder>`). */
+export const runFolderOf = (runDir, caseId) => {
+  const [profileId, folder] = runIdOfCaseId(caseId).split(':')
+  const own = dirname(runDir)
+  return join(basename(own) === profileId ? own : join(dirname(own), profileId), folder)
+}
 
 /** The case file of any caseId of this profile. */
 export const caseFileOf = (runDir, caseId) => join(runFolderOf(runDir, caseId), 'cases', `${slug(caseId)}.json`)

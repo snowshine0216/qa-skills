@@ -22,6 +22,7 @@ import { fixBranchOf, fixDirOf } from '../../../../../lib/qa-review/fixLayout.mj
 import { createGhIo } from '../fix/ghIo.mjs'
 import { readPlanFacts } from '../fix/planIo.mjs'
 import { fixPolicyOf } from '../handoff/policy.mjs'
+import { withMetrics } from '../metrics/endStep.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
@@ -96,7 +97,8 @@ export const fixRecordLocked = (ctx, args) => async () => {
   await writeJsonAtomic(join(ctx.runDir, rel), recorded.result)
   const body = { exitCode: recorded.exitCode ?? 0, ...(recorded.failure ? { error: recorded.failure } : {}), caseId: args.case, ...recorded.body, resultPath: rel, state: run.state }
   const rendered = await reRenderPublished(ctx, run, false).catch((error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } }))
-  return rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : withPublish(body, rendered)
+  const done = rendered.error ? { ...body, ...rendered.error, exitCode: 1 } : withPublish(body, rendered)
+  return withMetrics(ctx, done)
 }
 
 export const fixRecordCommand = async (argv, deps = {}) => {

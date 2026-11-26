@@ -20,6 +20,7 @@ import { finishFix, settleFix } from '../fix/chainIo.mjs'
 import { fixPlanPath } from '../fix/manifest.mjs'
 import { planSince, readFixSession } from '../fix/sessionIo.mjs'
 import { stampFixEndAfter } from '../fix/stampsIo.mjs'
+import { withMetrics } from '../metrics/endStep.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { publishBody, publishRun } from '../runstate/publishPhase.mjs'
@@ -85,7 +86,7 @@ const resumeCase = async (d, opened, args) => {
     return refused('OUTPUTS_MISSING', `no work/fix_plan.json written since run.sh fix (${session.startedAt}): dispatch the manifest first, or close with --finalize`, { manifest: session.manifest })
   }
   const { value, warnings } = await stampFixEndAfter(d.stampIo, opened.dataRoot, caseId, () => runEnding(d, opened, caseId, { planned, since: session.startedAt }))
-  return withWarnings(value, warnings)
+  return withMetrics({ runDir: opened.runDir, dataRoot: opened.dataRoot, env: d.env, now: d.now }, withWarnings(value, warnings))
 }
 
 export const fixResumeCommand = async (argv, deps = {}) => {

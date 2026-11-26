@@ -1,0 +1,145 @@
+{
+ "LibraryWeb_CustomApp_Multijob": {
+  "number": 891,
+  "building": false,
+  "timestamp": 1795646258059,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "TanzuEnvPrepare": {
+  "number": 2903,
+  "building": true,
+  "timestamp": 1795645940464,
+  "result": null,
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryWeb_Cutomapp_Multijob": {
+  "error": "404 /job/LibraryWeb_Cutomapp_Multijob/38"
+ },
+ "AGGrid_MultiJob_Perbuild": {
+  "number": 252,
+  "building": false,
+  "timestamp": 1795646117696,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "AGGrid_FitTo": {
+  "number": 392,
+  "building": false,
+  "timestamp": 1795646132785,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "AGGrid_KeepOutlineState": {
+  "number": 379,
+  "building": false,
+  "timestamp": 1795646132832,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "upgrade_grid_auto_mcp_daily": {
+  "number": 196,
+  "building": false,
+  "timestamp": 1795645697595,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "Xiong_Daily_Trigger": {
+  "number": 162,
+  "building": false,
+  "timestamp": 1795630200512,
+  "result": "SUCCESS",
+  "platformVersion": ""
+ },
+ "CompoundGrid_MultiJob_Perbuild": {
+  "number": 421,
+  "building": false,
+  "timestamp": 1795661344751,
+  "result": "SUCCESS",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "E2E_MultiJob_Perbuild": {
+  "number": 408,
+  "building": false,
+  "timestamp": 1795663791174,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "Dashboard_MultiJob_Perbuild": {
+  "number": 68,
+  "building": false,
+  "timestamp": 1795454520435,
+  "result": "SUCCESS",
+  "platformVersion": ""
+ },
+ "NormalGrid_MultiJob_Perbuild": {
+  "number": 410,
+  "building": false,
+  "timestamp": 1795657917600,
+  "result": "SUCCESS",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryHome_54nav_MultiJob": {
+  "number": 77,
+  "building": false,
+  "timestamp": 1795646488059,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "CT-Web-Tanzu-Prepare": {
+  "number": 2845,
+  "building": true,
+  "timestamp": 1795646181754,
+  "result": null,
+  "platformVersion": "11.6.1200.0167"
+ },
+ "Dashboard_Authoring_MultiJob": {
+  "number": 894,
+  "building": false,
+  "timestamp": 1795646258076,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "CT-Web-Tanzu-Prepare-FeaturesFromHQ": {
+  "number": 2070,
+  "building": false,
+  "timestamp": 1795646427949,
+  "result": "SUCCESS",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryHome_yfwtn_MultiJob": {
+  "number": 79,
+  "building": false,
+  "timestamp": 1795646763970,
+  "result": "SUCCESS",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryHome_u6btx_MultiJob": {
+  "number": 80,
+  "building": false,
+  "timestamp": 1795646258101,
+  "result": "SUCCESS",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryWeb_Report_MultiJob": {
+  "number": 922,
+  "building": false,
+  "timestamp": 1795646412892,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ },
+ "LibraryWeb_Subscription_MultiJob": {
+  "number": 894,
+  "building": true,
+  "timestamp": 1795646258067,
+  "result": null,
+  "platformVersion": "11.6.1200.0167"
+ },
+ "Tanzu_Report_Env_Upgrade": {
+  "number": 1755,
+  "building": false,
+  "timestamp": 1795646060636,
+  "result": "FAILURE",
+  "platformVersion": "11.6.1200.0167"
+ }
+}

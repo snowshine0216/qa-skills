@@ -26,6 +26,8 @@ import { writeFile } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { credentialKey, hostOf } from '../../../../../lib/credential-store/keys.mjs'
+import { readCredential } from '../../../../../lib/credential-store/storeIo.mjs'
 import { testSeamsOn } from '../../../../../lib/qa-review/testSeams.mjs'
 import { parseFailedBuild } from '../extract/parseFailedBuild.mjs'
 import { isMain, runCli } from './cli.mjs'
@@ -34,7 +36,7 @@ import { REQUIRED_LOCAL_RUNS } from './draftGate.mjs'
 import { provisionDriver } from './driverCacheIo.mjs'
 import { allowListOf } from './egressProxy.mjs'
 import { readJsonOrNull, writeJson } from './gateIo.mjs'
-import { localGreen, localRunCommand } from './localRun.mjs'
+import { localGreen, localRunCommand, redactPassword } from './localRun.mjs'
 import { isolatedGit, repoIsolation } from './repoIsolation.mjs'
 import { runnerEnv } from './runnerEnv.mjs'
 import { REAL_CHROME, runSandboxed, sandboxAvailable, sandboxPaths } from './sandboxIo.mjs'
@@ -59,10 +61,10 @@ const candidateError = (candidate, head) => (candidate?.status === 'candidate' &
   ? null : `work/candidate.json is not the candidate at HEAD ${head} (run candidate first)`)
 
 /** One sandboxed run of the batch (exported for the owner's live trial of the same path). */
-export const runOnce = async ({ c, env, command, n, caseIds, sandbox }) => {
+export const runOnce = async ({ c, env, command, n, caseIds, sandbox, password = '' }) => {
   const result = await runSandboxed({ runner: runnerOf(env), argv: command.argv, cwd: command.cwd, env: runnerEnv(env), timeoutMs: timeoutOf(env), ...sandbox })
-  const output = `${result.output}${result.timedOut ? '\n(timed out)\n' : ''}`
-  await writeFile(join(c.fixDir, 'work', 'sandbox.sb'), result.profile)
+  const output = redactPassword(`${result.output}${result.timedOut ? '\n(timed out)\n' : ''}`, password)
+  await writeFile(join(c.fixDir, 'work', 'sandbox.sb'), redactPassword(result.profile, password))
   await writeJson(join(c.fixDir, 'work', 'egress.json'), { allow: sandbox.allow, decisions: result.decisions })
   const log = join('work', `local-run-${n}.log`)
   await writeFile(join(c.fixDir, log), output)
@@ -117,16 +119,22 @@ const preflight = async (c) => {
   return facts ? { head, facts, record } : { error: `no base URL / tester in the case's console ${c.console}` }
 }
 
+// D7: the tester's password from the credential store (.env managed block of the main checkout); '' when absent.
+const storedPassword = async (c, facts, env) => (await readCredential({
+  envPath: join(c.dataRoot, '.env'), key: credentialKey({ host: hostOf(facts.baseUrl), user: facts.testerUsername }),
+})) ?? ''
+
 export const localRun = withCase(async (c, env) => {
   if (!sandboxAvailable()) return refused('no OS sandbox (macOS sandbox-exec) on this machine: the local run never runs unsandboxed')
   const ready = await preflight(c)
   if (ready.error) return refused(ready.error)
   const caseIds = ((await readJsonOrNull(c.files.plan))?.authorization?.selected_cases ?? []).map((s) => s?.id).filter(Boolean)
-  const command = localRunCommand({ worktree: c.worktree, baseUrl: ready.facts.baseUrl, tester: ready.facts.testerUsername, caseIds })
+  const password = await storedPassword(c, ready.facts, env)
+  const command = localRunCommand({ worktree: c.worktree, baseUrl: ready.facts.baseUrl, tester: ready.facts.testerUsername, caseIds, password })
   const browser = await browserOf(c, env)
   const sandbox = await sandboxOf(c, ready.facts.baseUrl, browser.stage)
   const runs = await runBatch({
-    once: (n) => runOnce({ c, env, command, n, caseIds, sandbox }),
+    once: (n) => runOnce({ c, env, command, n, caseIds, sandbox, password }),
     integrity: () => integrityError(c, ready.record),
   })
   const green = runs.length === REQUIRED_LOCAL_RUNS && runs.every((r) => r.green)
