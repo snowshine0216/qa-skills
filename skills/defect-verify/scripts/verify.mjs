@@ -63,7 +63,7 @@ const runFolderDeps = (env) => ({
   random: Math.random,
   metrics: {
     readTrace,
-    loadSession: (runDir) => loadSessionUsage({ runDir, env }),
+    loadSession: (runDir, opts = {}) => loadSessionUsage({ runDir, env, names: opts.names }),
     readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
     readText: (path) => readFileSync(path, 'utf8'),
     isFile: (path) => existsSync(path) && statSync(path).isFile(),

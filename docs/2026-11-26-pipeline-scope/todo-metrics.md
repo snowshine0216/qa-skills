@@ -156,13 +156,20 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - Not recorded: `env_slot` and `env_status`. `run.sh envs` prints them and never saves them, and `context.env` keeps `inclusion.target.env`.
     - Read-only check on BCIN-10936: 4 cases planned, approved and passed; 5 screenshots; label applied; transition closed. Its cost is unavailable because the transcript is gone.
 
-- [ ] **T10 `SKIPPED` and pilot `defect_assessment` records** (M) · deps: T9
+- [x] **T10 `SKIPPED` and pilot `defect_assessment` records** (M) · deps: T9
   - V3: a skipped run writes a record. `pilot check` writes one record per sampled key plus a `verify_batch` record for the orchestrator.
   - Acceptance:
     - inclusion `AWAIT_ENV_UPGRADE` → `agent_verdict: SKIPPED`, with `skip_reason`
     - pilot: N assessment records + 1 batch record = the session total
   - Verify: `npx vitest run skills/defect-verify`
   - Files: `taskMetrics.mjs`, `taskMetricsEnd.mjs`, `lib/pilot/cli.mjs`, `lib/pilot/metrics.mjs` (new), tests
+  - Proof (implementer subagent; reviewed and re-run by the coordinator):
+    - RED: 12 failing tests, and 2 test files could not import their modules.
+    - GREEN: `npx vitest run skills/defect-verify lib/task-metrics lib/run-trace lib/tests` passes, 169 files and 2464 tests (2 skipped).
+    - `pilot sample` and `pilot check` now stamp the session, so pilot cost can be priced.
+    - Subagents are matched to keys by whole token through a new `namedInFirstMessage` (lib/run-trace/usage/assistantUsage.mjs), which returns only the matched keys.
+    - Pilot modules are `pilotMetrics.mjs` and `pilotMetricsEnd.mjs`, not the planned `metrics.mjs`.
+    - SKILL.md documentation of SKIPPED and pilot records is deferred to T12, together with the version bump.
 
 - [ ] **T11 Step order gate, `run.sh comment`, gap warnings** (M) · deps: T9
   - V4.

@@ -1,13 +1,14 @@
 // The metrics part of `end` (SPEC D5, SPEC-verify-metrics V1/V2): gather run files, price the run's
 // usage once (runUsage.mjs) into attempts and steps (runSteps.mjs), add the stage facts (stageFacts.mjs),
-// write one defect_verification record. Never throws: problems are warning text.
+// write one defect_verification record. Never throws: problems are warning text. A run with no verdict
+// that build-inclusion stopped (AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD) is recorded as SKIPPED (V3).
 //   deps: readTrace, loadSession (loadSessionUsage), readJson(path) (throws if absent), readText(path), isFile(path),
 //         listDir(path), writeTaskMetrics(runDir, record), now(), skillMdPath,
 //         sessionPeers({ runDir, sessionId }) -> other run dirs stamped by the same session (optional; [] = single run)
 // A single run prices the session usage inside its stamp window; a batch run (peers present) prices its
 // own share (runShare.mjs), never the whole session window.
 import { join } from 'node:path'
-import { attemptWindows, buildDefectRecord, harnessVersionOf, verdictOf } from './taskMetrics.mjs'
+import { attemptWindows, buildDefectRecord, harnessVersionOf, outcomeOf } from './taskMetrics.mjs'
 import { parseRunDir } from './runDir.mjs'
 import { runShareUsage, stepWindowsOf } from './runShare.mjs'
 import { attemptCostsOf, singleRunUsage } from './runUsage.mjs'
@@ -81,8 +82,9 @@ const recordOf = async (runDir, deps) => {
   const trace = await deps.readTrace(runDir)
   const session = await deps.loadSession(runDir)
   const files = readArtifacts(runDir, deps)
-  const verdict = verdictOf(files)
-  if (verdict === null) return { skip: 'no verdict recorded (apply.json or results.json)' }
+  const outcome = outcomeOf(files)
+  if (outcome === null) return { skip: 'no verdict recorded (apply.json or results.json)' }
+  const { verdict, skipReason } = outcome
   const now = deps.now()
   const nowIso = now.toISOString()
   const windows = attemptWindowsOf(trace, session, nowIso)
@@ -94,7 +96,8 @@ const recordOf = async (runDir, deps) => {
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }),
-      facts: stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), evidence: evidenceOf(runDir, screenshots, deps),
+      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...(skipReason ? { skip_reason: skipReason } : {}) },
+      evidence: evidenceOf(runDir, screenshots, deps),
     }),
   }
 }

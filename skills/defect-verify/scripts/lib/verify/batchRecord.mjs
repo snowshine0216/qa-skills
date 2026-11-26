@@ -7,7 +7,8 @@ import { basename, dirname } from 'node:path'
 import { partitionMain } from './runShare.mjs'
 
 const tokenTotal = (m) => Object.values(m.tokens ?? {}).reduce((s, n) => s + n, 0)
-const mainModelOf = (cost) => Object.entries(cost?.models ?? {}).sort((a, b) => tokenTotal(b[1]) - tokenTotal(a[1]))[0]?.[0] ?? null
+/** The model with the most tokens in a costSessionUsage result, or null. */
+export const mainModelOf = (cost) => Object.entries(cost?.models ?? {}).sort((a, b) => tokenTotal(b[1]) - tokenTotal(a[1]))[0]?.[0] ?? null
 const priced = (cost) => cost?.transcriptFound === true && typeof cost.usd === 'number'
 const relativeRun = (runDir) => `${basename(dirname(runDir))}/${basename(runDir)}`
 

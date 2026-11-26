@@ -215,3 +215,80 @@ describe('writeEndMetrics in a batch (one session stamps several run folders)', 
     expect(batchRecord).toEqual(afterFirstEnd)
   })
 })
+
+describe('writeEndMetrics for a run skipped at build-inclusion (SPEC-verify-metrics V3)', () => {
+  const pair = (name, open, close) => [{ kind: 'stage', stage: name, lifecycle: 'open', ts: T(open) }, { kind: 'stage', stage: name, lifecycle: 'close', ts: T(close) }]
+  const trace = [...pair('read-ticket', '10:00:30', '10:01:30'), ...pair('build-inclusion', '10:01:30', '10:04:00')]
+  const skippedRun = (nextAction) => {
+    const runDir = join(mkdtempSync(join(tmpdir(), 'dv-skip-')), 'output', 'defect-verify', 'BCFR-6572', '20261125T0240Z-claude')
+    mkdirSync(runDir, { recursive: true })
+    writeFileSync(join(runDir, 'trace.jsonl'), trace.map((r) => JSON.stringify(r)).join('\n') + '\n')
+    writeFileSync(join(runDir, 'inclusion.json'), JSON.stringify({ nextAction, target: { env: 'PQ2SM', container: null }, prs: [{ url: 'u' }] }))
+    return runDir
+  }
+  const deps = metricsDeps({ readTrace: () => trace })
+
+  for (const nextAction of ['AWAIT_ENV_UPGRADE', 'WAITING_FOR_BUILD']) {
+    it(`inclusion ${nextAction} with no verdict writes a valid SKIPPED record with the stages that ran`, async () => {
+      const runDir = skippedRun(nextAction)
+      expect(await writeEndMetrics(runDir, deps)).toBe('')
+      const [{ record, errors }] = readTaskMetrics(runDir)
+      expect(errors).toEqual([])
+      expect(validateTaskMetrics(record, { runDir })).toEqual([])
+      expect(record).toMatchObject({ task_id: 'BCFR-6572', task_type: 'defect_verification', agent_verdict: 'SKIPPED', llm_cost_usd: 0.4, llm_cost_source: 'transcript' })
+      expect(record.attempts.at(-1).outcome).toBe('SKIPPED')
+      expect(record.context).toMatchObject({ skip_reason: nextAction, inclusion_next_action: nextAction, linked_prs: 1, cases_planned: null })
+      expect(record.steps.map((s) => s.name).filter((n) => n !== '(between steps)')).toEqual(['read-ticket', 'build-inclusion'])
+      expect(record.evidence).toEqual(expect.arrayContaining(['trace.jsonl', 'inclusion.json']))
+    })
+  }
+
+  it('inclusion UNKNOWN with no verdict keeps the warning and writes nothing', async () => {
+    const runDir = skippedRun('UNKNOWN')
+    expect(await writeEndMetrics(runDir, deps)).toMatch(/task metrics not written: no verdict/)
+    expect(readTaskMetrics(runDir)).toEqual([])
+  })
+
+  it('a verdict wins over a skip nextAction, and a verdict record has no skip_reason', async () => {
+    const runDir = skippedRun('AWAIT_ENV_UPGRADE')
+    writeFileSync(join(runDir, 'results.json'), JSON.stringify({ verdict: 'blocked' }))
+    await writeEndMetrics(runDir, deps)
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.agent_verdict).toBe('BLOCKED')
+    expect(record.context).not.toHaveProperty('skip_reason')
+  })
+
+  it('in a batch a skipped run keeps its own share, and run records + batch record = the session', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-skip-batch-'))
+    const dirOf = (key) => join(root, 'output', 'defect-verify', key, '20261121T1000Z-claude')
+    const [a, b] = [dirOf('BCVE-1'), dirOf('BCVE-2')]
+    ;[a, b].forEach((d) => mkdirSync(d, { recursive: true }))
+    writeFileSync(join(a, 'inclusion.json'), JSON.stringify({ nextAction: 'WAITING_FOR_BUILD' }))
+    writeFileSync(join(b, 'results.json'), JSON.stringify({ verdict: 'pass' }))
+    const stage = (name, lifecycle, s) => ({ kind: 'stage', stage: name, lifecycle, ts: T(s) })
+    const traces = {
+      [a]: [stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:10:00')],
+      [b]: [stage('read-ticket', 'open', '10:10:00'), stage('read-ticket', 'close', '10:20:00')],
+    }
+    const main = [entry('10:05:00', 1000), entry('10:15:00', 2000), entry('10:45:00', 4000)]
+    const sub = [entry('10:07:00', 5000)]
+    const batchDeps = metricsDeps({
+      readTrace: (dir) => traces[dir] ?? [],
+      loadSession: (dir) => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('11:00:00'),
+        main: { measured: true, usage: main }, subagents: [{ namesThisRun: dir === b, namesOtherRun: dir !== b, usage: sub }] }),
+      sessionPeers: ({ runDir }) => [a, b].filter((d) => d !== runDir),
+      now: () => new Date(T('11:00:10')),
+    })
+    expect(await writeEndMetrics(a, batchDeps)).toBe('')
+    expect(await writeEndMetrics(b, batchDeps)).toBe('')
+    const recordsA = readTaskMetrics(a).map((x) => x.record)
+    const ra = recordsA.find((r) => r.task_type === 'defect_verification')
+    const batchRecord = recordsA.find((r) => r.task_type === 'verify_batch')
+    const rb = readTaskMetrics(b)[0].record
+    const usd = (m, s = []) => costSessionUsage({ main: m, subagents: s.length ? [{ id: 'x', usage: s }] : [] }).usd
+    expect(ra).toMatchObject({ agent_verdict: 'SKIPPED', context: expect.objectContaining({ skip_reason: 'WAITING_FOR_BUILD' }) })
+    expect(ra.llm_cost_usd).toBeCloseTo(usd([main[0]]), 12)
+    expect(rb.llm_cost_usd).toBeCloseTo(usd([main[1]], sub), 12)
+    expect(ra.llm_cost_usd + rb.llm_cost_usd + batchRecord.llm_cost_usd).toBeCloseTo(usd(main, sub), 12)
+  })
+})

@@ -4,6 +4,9 @@ import { isAbsolute, sep } from 'node:path'
 import { VERIFY_OUTPUT } from '../verify/runDir.mjs'
 
 export const PILOT_SEGMENT = '_pilot'
+export const SAMPLE_FILE = 'sample.json'
+export const ASSESSMENTS_FILE = 'assessments.json'
+export const SUMMARY_FILE = 'summary.json'
 export const PILOT_OUTPUT = Object.freeze([...VERIFY_OUTPUT, PILOT_SEGMENT])
 
 const RUNTIME = /^[a-z]+$/

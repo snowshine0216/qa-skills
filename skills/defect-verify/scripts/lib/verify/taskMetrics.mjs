@@ -5,6 +5,18 @@ const SUPERSEDED = 'superseded'
 // FIXED, NOT_FIXED or BLOCKED from apply.json, else results.json; null when neither says.
 export const verdictOf = ({ apply, results } = {}) => VERDICTS[apply?.verdict] ?? VERDICTS[results?.verdict] ?? null
 
+// SPEC-verify-metrics V3: a run stopped because the fix is not in the env yet is SKIPPED, not lost.
+export const SKIPPED = 'SKIPPED'
+const SKIP_ACTIONS = new Set(['AWAIT_ENV_UPGRADE', 'WAITING_FOR_BUILD'])
+
+/** The run's verdict, else SKIPPED with the inclusion nextAction that stopped it; null when neither. */
+export const outcomeOf = (files = {}) => {
+  const verdict = verdictOf(files)
+  if (verdict !== null) return { verdict, skipReason: null }
+  const next = files.inclusion?.nextAction
+  return SKIP_ACTIONS.has(next) ? { verdict: SKIPPED, skipReason: next } : null
+}
+
 export const harnessVersionOf = (skillMd) => {
   const front = /^---\n([\s\S]*?)\n---/.exec(String(skillMd))?.[1] ?? ''
   return /^version:\s*(\S+)\s*$/m.exec(front)?.[1] ?? 'unknown'

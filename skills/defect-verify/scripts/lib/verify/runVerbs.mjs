@@ -17,7 +17,7 @@ const warning = (text) => (text ? `defect-verify warning: ${text}\n` : '')
 
 const describe = (err) => (err instanceof Error ? err.message : String(err))
 
-const stampWarning = (req, writeStamp) => {
+export const stampWarning = (req, writeStamp) => {
   try {
     const res = writeStamp(req)
     return res?.code === 0 ? '' : `${req.phase} stamp not written: ${String(res?.stderr ?? '').trim() || 'unknown error'}`

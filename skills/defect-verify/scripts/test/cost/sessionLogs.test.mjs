@@ -105,6 +105,29 @@ describe('loadSessionUsage for a Claude session', () => {
   })
 })
 
+describe('loadSessionUsage with names (pilot: which sampled key each subagent was given)', () => {
+  const setupPilot = () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET orchestrator'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user('SECRET assess BCFR-7 only'), assistant('2026-11-21T10:01:30.000Z', 'b', 7)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-y.jsonl'), [user('SECRET compare BCFR-7 and BCVE-12'), assistant('2026-11-21T10:01:40.000Z', 'c', 9)])
+  }
+
+  it('gives each subagent the names its first user message holds, and never the message text', () => {
+    setupPilot()
+    const res = loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: projects }, names: ['BCFR-7', 'BCVE-12', 'BCDA-1'] })
+    const byOutput = Object.fromEntries(res.subagents.map((s) => [s.usage[0].output, s]))
+    expect(byOutput[7].names).toEqual(['BCFR-7'])
+    expect(byOutput[9].names).toEqual(['BCFR-7', 'BCVE-12'])
+    expect(JSON.stringify(res)).not.toContain('SECRET')
+  })
+
+  it('without names a subagent has no names field', () => {
+    setupPilot()
+    expect(load().subagents.every((s) => !('names' in s))).toBe(true)
+  })
+})
+
 describe('loadSessionUsage for other runtimes', () => {
   it('codex -> not measured with the runtime in the reason', () => {
     stamp('codex', 'thread-1')
