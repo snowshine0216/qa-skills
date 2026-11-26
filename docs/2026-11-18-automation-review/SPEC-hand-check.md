@@ -74,6 +74,19 @@ from there (the agent never reads it; Checkpoint D fixes), and `hand-resume` del
 inherited). One `hand-verdict` outcome per checked TC (siblings carry `inherited: true`). Then the
 re-render (SPEC-report-render).
 
+**Clarified 2026-11-26 (#1265):** after the current run is re-rendered and published, `hand-resume`
+re-renders each distinct earlier run whose calls got a verdict (the runs of `origin: earlier` groups
+and of siblings of another run), in place with its publish copy, as `outcome add` does
+(`runstate/reRenderRun.mjs`; only `handed-off`, `awaiting-hand` and `re-rendered` runs, state,
+`run.json` and `hand/` kept, the previous page in `versions/`). The page reads the later run's
+`hand-verdict` outcome (source `hand-check`, ref naming the later run) like a person's verdict
+(`actions/personVerdict.mjs`: conclusive and as new or newer, or inconclusive and strictly newer)
+and shows `<when> <verdict> (hand check of <runId>)`; the action gate reads it too. The JSON line
+carries `rerenderedRuns: [{ runId, render, publish }]` (`{ runId, note }` for a skipped run,
+`{ runId, error, errors }` for a failed one). A render or publish failure of an earlier run is a
+warning and never changes the current run's exit code. The profile lock `hand-resume` holds covers
+them (same profile).
+
 ## Clarified in T17/T18 (2026-11-19)
 
 - **Commands and states:** `run.sh hand --run <dir>` takes a `handed-off` run (anything else is exit 1;

@@ -19,10 +19,10 @@ import { fileURLToPath } from 'node:url'
 import { API_VERSION, parseCaseKey } from '../../../../../lib/qa-review/index.mjs'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
-import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'
+import { withPublish } from '../runstate/inPlaceRender.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
-import { readJsonOrNull } from '../runstate/runFiles.mjs'
+import { reRenderRunAt } from '../runstate/reRenderRun.mjs'
 import { caseRef, readCaseFile } from './knownCase.mjs'
 import { OUTCOME_USAGE, parseOutcomeArgs } from './outcomeArgs.mjs'
 
@@ -36,25 +36,17 @@ export const handVerdictEvent = ({ caseId, caseKey, args, observedAt }) => ({
   observedAt, source: { kind: 'person', ref: 'outcome add' },
 })
 
-const RENDER_STATES = Object.freeze(['handed-off', 'awaiting-hand', 're-rendered'])
-
-// The report of the call's run, re-rendered in place with the outcome just recorded; { skipped } for a run that has no
-// page to refresh yet (or none at all).
-const reRenderUnsafe = async (d, dataRoot, kase) => {
+// The report of the call's run, re-rendered in place with the outcome just recorded, then its publish copy
+// (runstate/reRenderRun.mjs); { skipped } for a run that has no page to refresh yet (or none at all).
+const reRenderRun = (d, dataRoot, kase) => {
   const ref = caseRef(kase.caseId)
   const runDir = join(dataRoot, 'output', 'automation-review', ref.profile, ref.folder)
-  const run = await readJsonOrNull(join(runDir, 'run.json'))
-  if (!RENDER_STATES.includes(run?.state)) return { skipped: `run ${run?.runId ?? ref.folder} is ${run?.state ?? 'missing'}: report not re-rendered` }
-  const loaded = await loadProfile(run.profile, d.profilesDir)
-  if (!loaded.ok) return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: loaded.errors ?? [loaded.error] } }
-  const ctx = { runDir, run, profile: loaded.profile, clock: d.now, dataRoot, env: d.env, home: d.home, qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun }
-  return reRenderPublished(ctx, run, false)
+  const base = {
+    dataRoot, clock: d.now, env: d.env, home: d.home, qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun,
+    profileOf: (id) => loadProfile(id, d.profilesDir),
+  }
+  return reRenderRunAt(base, runDir)
 }
-
-const renderFailed = (error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } })
-
-// Any throw after the outcome is appended (the profile, the case ref, the render) is RENDER_FAILED; the outcome is kept.
-const reRenderRun = (d, dataRoot, kase) => reRenderUnsafe(d, dataRoot, kase).catch(renderFailed)
 
 const renderPart = (rendered) => {
   if (rendered.error) return rendered.error
