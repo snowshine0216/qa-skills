@@ -34,6 +34,8 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 
 - [x] ADR 0060: lane un-parked (supersedes ADR 0057), outside qa-test-run until T3.7 measures new findings
 - [x] T1.1 decision rows pasted into the pilot briefing (check-briefing ok)
-- [ ] Error-dialog OK inside the boundary; INV_PANELS_STAY live (verify on F1 / BCIN-10869)
-- [ ] Network seams (failTemplateUpdate, slowTemplateUpdate), INV_ASK, CLICK_DROPPED, Close path boundary
-- [ ] Backtest round 2 for BCIN-10868, 10888, 10935 with the replay gate; backtest-results.md "round 2"
+- [x] Error-dialog OK inside the boundary; INV_PANELS_STAY live (F1: 58 OKs, none left; 2 panel-loss episodes; replay inconclusive, outage)
+- [x] Network seams (failTemplateUpdate, slowTemplateUpdate), INV_ASK, CLICK_DROPPED, Close path boundary (direct /edit + exact Library home, Back only)
+- [x] Backtest round 2: 10868, 10888, 10935 CONFIRMED 3/3 by hand-reduced replays (controls hold); raw-window replay of 10868 0/3
+- [ ] Automated window reduction (ddmin over the recorded window) in replay-window.mjs, so reductions are mechanical; commit/test the scratch `r2-reduced/reduce.mjs` logic
+- [ ] T3.7 nightly rotation (ADR 0060 measurement: new confirmed findings per week)

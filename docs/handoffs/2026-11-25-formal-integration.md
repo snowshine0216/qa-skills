@@ -79,9 +79,31 @@ dump_graph 34, run_feature 51, run_tlc 21, formal_integration_pbt_run 25; `pbt/c
 
 **Owner decisions (2026-11-26, in chat: yes to all four):** (1) ADR 0057 revisited → [ADR 0060](../adr/0060-property-exploration-lane-unparked.md)
 (lane un-parked, still outside qa-test-run); (2) the spec may press the error dialog's OK inside the boundary; (3) build
-the network seams for 10868/10888/10935 (round 2, in progress: implementer slice, see todo); (4) the decision rows are
+the network seams for 10868/10888/10935 (done in round 2, below); (4) the decision rows are
 in the pilot briefing (`## Assumption decision table`, backup `briefing.md.orig-20261126`, check-briefing ok). PR only
 when asked.
+
+## Round 2 (2026-11-26) result
+
+[backtest-results.md](../plans/2026-11-25-formal-integration/backtest-results.md) "2026-11-26 round 2". Built: the
+error-dialog OK rule (pressed unless the session-timeout dialog or an earlier OK left the boundary), one-shot in-page
+seams on the page's own `PUT api/model/reports/<id>` (`failTemplateUpdate` HTTP 500 / network failure,
+`slowTemplateUpdate` 3/5/8 s), INV_ASK and CLICK_DROPPED, the Close path (direct `/edit` start; the boundary adds the
+exact Library home with only Back offered; the T3.6 save-question selector never matched and is fixed), seam re-arming
+in the replay tool.
+- F1: 58 error OKs pressed, none left the boundary; INV_PANELS_STAY broke in 2 episodes (Bombadil now sees the
+  BCIN-10869 symptom itself); its replay was cut by a lab outage (01:50–02:12Z, local proxy), inconclusive.
+- BCIN-10868, BCIN-10888, BCIN-10935: each CONFIRMED 3/3 with its control holding, **by reduced replays built by hand**
+  from the run's class (scratch `output/formal-backtest/r2-reduced/reduce.mjs`, not committed or tested); the raw
+  run-window replay of 10868 was 0/3. The 10868 refusal was BCIN-10869's engine error, not the view-filter message.
+  No new defect. Live ~2 h 05 min; every batch logged out, fixtures unchanged (by id and dateModified), 0 password hits.
+- After the outage the lane's predefined My Reports resolves to a new empty folder; `lane-fixture.mjs inventory` now
+  lists the RPT_FORMAL copies by search.
+- Checks (merged): vitest 468 files / 4,676 tests; bash run_trace 29, dump_graph 34, run_feature 51, run_tlc 21,
+  formal_integration_pbt_run 29; `pbt/check.sh` ok.
+
+Next: automated window reduction in `replay-window.mjs` (so a reduced replay is a mechanical subsequence of the run,
+not a hand choice), then T3.7.
 
 ## Active work
 
