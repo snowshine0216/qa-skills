@@ -1,7 +1,9 @@
 // Hand check verbs (SPEC-hand-check; the skill's agent dispatch is the orchestrator's):
-//   hand --run <dir>                  a handed-off run → hand/manifest.json + hand/secrets (state
+//   hand --run <dir> [--include-cleared]  a handed-off run → hand/manifest.json + hand/secrets (state
 //                                     awaiting-hand; SPAWN_MANIFEST + RESUME), or re-rendered at
-//                                     once when nothing can be dispatched (lib/hand/start.mjs)
+//                                     once when nothing can be dispatched (lib/hand/start.mjs);
+//                                     --include-cleared also checks earlier calls a CI pass cleared
+//                                     whose spec did not change (#1263, ctx.includeCleared)
 //   hand-resume --run <dir> [--finalize]  awaiting-hand or hand-done → re-rendered
 //                                     (lib/hand/resume.mjs); a re-rendered run is a no-op
 // Both take the profile lock (held → exit 2). Under it, `hand` first checks that the run's hand/ folder
@@ -89,7 +91,7 @@ export const handCommand = async (argv, deps = {}) => {
   const d = runDefaults(deps)
   const parsed = parseHandArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'hand', error: 'USAGE', errors: parsed.errors, usage: HAND_USAGE }
-  return locked('hand', d, parsed.args, withPatterns)
+  return locked('hand', d, parsed.args, withPatterns, { includeCleared: parsed.args.includeCleared })
 }
 
 export const handResumeCli = async (argv, deps = {}) => {

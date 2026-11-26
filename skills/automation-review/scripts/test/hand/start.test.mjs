@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { handCommand } from '../../lib/cli/hand.mjs'
+import { clearanceEvent } from '../../lib/outcomes/clearance.mjs'
 import { outcomesPath } from '../../lib/outcomes/events.mjs'
+import { SPEC, caseAt, summaryOf, writeOutcomes, writeRun } from '../runstate/historyFixtures.mjs'
 import { stageRecordsOf, traceFile } from '../../lib/runstate/measure.mjs'
 import { OPEN, PLANTED, PROD, PROD_SLUG, createHandRun, readJson, readText } from './handRun.mjs'
 
@@ -103,6 +106,60 @@ describe('hand: the script\'s REST setup (SPEC-hand-check F1 shape (b))', () => 
     expect(await t.resume()).toMatchObject({ exitCode: 0, state: 're-rendered' })
     expect(existsSync(t.secretsDir)).toBe(false)
     expect(leaks([...publicFiles(), outcomesPath(t.root), join(t.dir, 'review-summary.json')])).toEqual([])
+  })
+})
+
+// #1263 owner decision A: an earlier open call a CI pass cleared is not dispatched; run.json, the JSON
+// line and HAND-REPORT list it with the reason. --include-cleared checks it unless its spec changed.
+describe('hand: earlier calls a CI pass cleared (#1263)', () => {
+  const EARLIER = 'reporteditor:2026-11-15'
+  const PASS_RUN = 'reporteditor:2026-11-17'
+  const decision = { class: 'POSSIBLE PROD', knownRef: null, decidedBy: 'rule:R-X', prior: null, rulesFired: ['R-X'], llm: null, guardrails: [], handTo: null, couldBeProduct: true, doubt: null, versions: { pack: '0a1b2c3d', judge: null, synth: null, model: null }, decidedAt: '2026-11-15T02:00:00Z' }
+  const clearanceFor = (kase, specChanged) => clearanceEvent({
+    call: { origin: 'areview', id: kase.caseId, runId: EARLIER, caseKey: kase.caseKey, job: kase.job, tcId: kase.tcId, class: 'POSSIBLE PROD', build: 12, commit: 'a'.repeat(40), libraryVersion: '11.6.1200.01281' },
+    pass: { job: kase.job, build: 13, commit: 'b'.repeat(40), libraryVersion: '11.6.1200.01300' },
+    specChanged, runId: PASS_RUN, observedAt: '2026-11-17T02:00:00Z',
+  })
+  const reason = (attribution) => `cleared by CI pass (${PASS_RUN}, ${attribution})`
+  const earlierCleared = () => {
+    // The product-changed-only call has the account of this run's PROD case, so it can be dispatched.
+    const product = { ...caseAt({ runId: EARLIER, tcId: 'BCIN-1_01', commit: 'a'.repeat(40), decision }), account: readJson(t.caseFile(PROD)).account }
+    const both = caseAt({ runId: EARLIER, tcId: 'BCIN-2_01', commit: 'a'.repeat(40), decision })
+    writeRun(t.root, '2026-11-15', { summary: summaryOf(EARLIER, [product, both].map((kase) => ({ kase, cls: 'POSSIBLE PROD', decidedBy: 'rule:R-X' }))), cases: [product, both] })
+    writeOutcomes(t.root, [clearanceFor(product, []), clearanceFor(both, [SPEC])])
+    return { product, both }
+  }
+  const handWith = (args) => handCommand(['--run', t.dir, ...args], t.deps())
+
+  it('dispatches none of them and lists both, with the reason, in the JSON line and run.json', async () => {
+    const { product, both } = earlierCleared()
+    const out = await handWith([])
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', selection: { selected: 1, blocked: 1, batches: 1, cleared: 2 } })
+    const listed = [
+      { caseId: product.caseId, tcId: 'BCIN-1_01', passRun: PASS_RUN, attribution: 'product-changed-only', reason: reason('product-changed-only') },
+      { caseId: both.caseId, tcId: 'BCIN-2_01', passRun: PASS_RUN, attribution: 'both', reason: reason('both') },
+    ]
+    expect(out.cleared).toEqual(listed)
+    expect(t.runJson().hand.selection.cleared).toEqual(listed)
+    expect(readJson(t.manifestPath).requests.map((r) => r.caseId)).toEqual([PROD])
+  })
+
+  it('--include-cleared dispatches the product-changed-only call after this run\'s check; the both call never', async () => {
+    const { product, both } = earlierCleared()
+    const out = await handWith(['--include-cleared'])
+    expect(out).toMatchObject({ exitCode: 0, selection: { selected: 2, blocked: 1, cleared: 1 } })
+    expect(t.runJson().hand.selection.selected.map((s) => s.caseId)).toEqual([PROD, product.caseId])
+    expect(out.cleared.map((c) => c.caseId)).toEqual([both.caseId])
+  })
+
+  it('HAND-REPORT lists the cleared calls after the table', async () => {
+    const { product, both } = earlierCleared()
+    t.editCase(PROD, (k) => ({ ...k, account: { ...k.account, user: { unresolved: 'need the spec user' } } }))
+    expect(await handWith([])).toMatchObject({ exitCode: 0, state: 're-rendered', selection: { selected: 0, cleared: 2 } })
+    const report = readText(join(t.dir, 'hand', 'HAND-REPORT.md'))
+    expect(report).toContain('**Not checked (a CI pass cleared the call):**')
+    expect(report).toContain(`- BCIN-1_01 (${product.caseId}): ${reason('product-changed-only')}`)
+    expect(report).toContain(`- BCIN-2_01 (${both.caseId}): ${reason('both')}`)
   })
 })
 

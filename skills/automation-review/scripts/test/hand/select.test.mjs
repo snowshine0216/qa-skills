@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { publicSelection, selectHandChecks } from '../../lib/hand/select.mjs'
+import { publicSelection, selectHandChecks, splitCleared } from '../../lib/hand/select.mjs'
 import { qaItem, unresolvedAccount } from './fixtures.mjs'
 
 const RUN = 'synth:2026-11-18'
@@ -144,5 +144,61 @@ describe('publicSelection', () => {
     expect(pub.selected[1]).toEqual({ caseId: `${RUN}:wdio-jenkins:Cluster_WDIO:TC3003`, tcId: 'TC3003', slug: expect.any(String), origin: 'run', siblings: [], unresolved: ['openUrl'], warnings: [URL_WARNING] })
     expect(pub.blocked[0]).toMatchObject({ tcId: 'TC2002', verdict: 'BLOCKED (unresolved account)' })
     expect(JSON.stringify(pub)).not.toContain('Sup3r-Secret-pw')
+  })
+})
+
+// #1263 owner decision A (2026-11-26): a cleared call (any clearance Outcome on it) is not hand-checked.
+describe('splitCleared: earlier calls a CI pass cleared (#1263, owner decision A)', () => {
+  const PASS_RUN = 'synth:2026-11-17'
+  const callOf = (item) => ({ origin: 'areview', id: item.kase.caseId, tcId: item.kase.tcId, class: 'POSSIBLE PROD' })
+  const clearance = (item, attribution) => ({ event: 'clearance', value: { call: item.kase.caseId, passRun: PASS_RUN, attribution } })
+  const cleared = (item, attribution) => ({ caseId: item.kase.caseId, tcId: item.kase.tcId, passRun: PASS_RUN, attribution, reason: `cleared by CI pass (${PASS_RUN}, ${attribution ?? 'unknown'})` })
+  const prod = qaItem({ tcId: 'TC3003', runId: OLD })
+  const both = qaItem({ tcId: 'TC4004', runId: OLD, cluster: 'B_WDIO#1:bbbb1111' })
+  const unknown = qaItem({ tcId: 'TC5005', runId: OLD, cluster: 'C_WDIO#1:cccc1111' })
+  const open = qaItem({ tcId: 'TC6006', runId: OLDER, cluster: 'D_WDIO#1:dddd1111' })
+  const calls = [prod, both, unknown, open].map(callOf)
+  const outcomes = [clearance(prod, 'product-changed-only'), clearance(both, 'both'), clearance(unknown, null), { event: 'hand-verdict', settles: open.kase.caseId, value: { verdict: 'INCONCLUSIVE (x)' } }]
+
+  it('by default every call with a clearance is left out and listed with its reason', () => {
+    const out = splitCleared({ calls, outcomes })
+    expect(out.calls.map((c) => c.id)).toEqual([open.kase.caseId])
+    expect(out.cleared).toEqual([cleared(prod, 'product-changed-only'), cleared(both, 'both'), cleared(unknown, null)])
+  })
+
+  it('--include-cleared keeps a product-changed-only or unknown clearance; a spec change (both) is never checked', () => {
+    const out = splitCleared({ calls, outcomes, includeCleared: true })
+    expect(out.calls.map((c) => c.id)).toEqual([prod.kase.caseId, unknown.kase.caseId, open.kase.caseId])
+    expect(out.cleared).toEqual([cleared(both, 'both')])
+  })
+
+  it('a test-changed-only clearance is never checked either (the failing spec is no longer the contract)', () => {
+    const out = splitCleared({ calls: [callOf(prod)], outcomes: [clearance(prod, 'test-changed-only')], includeCleared: true })
+    expect(out).toEqual({ calls: [], cleared: [cleared(prod, 'test-changed-only')] })
+  })
+
+  it('a cleared call is neither checked nor a sibling of this run\'s check on the same TC', () => {
+    const now = qaItem({ tcId: 'TC3003' })
+    const split = splitCleared({ calls: [callOf(prod)], outcomes })
+    const earlier = [prod].filter((i) => split.calls.some((c) => c.id === i.kase.caseId))
+    const out = selectHandChecks({ current: [now], earlier, cleared: split.cleared })
+    expect(out.selected[0].siblings).toEqual([])
+    expect(out.cleared.map((c) => c.caseId)).toEqual([prod.kase.caseId])
+  })
+
+  it('with --include-cleared a kept call is checked after this run\'s checks, oldest first', () => {
+    const now = qaItem({ tcId: 'TC1001_01' })
+    const { calls: kept } = splitCleared({ calls, outcomes, includeCleared: true })
+    const earlier = [prod, unknown, open].filter((i) => kept.some((c) => c.id === i.kase.caseId))
+    const out = selectHandChecks({ current: [now], earlier })
+    expect(out.selected.map((g) => g.tcId)).toEqual(['TC1001_01', 'TC6006', 'TC3003', 'TC5005'])
+  })
+
+  it('the selection and its public form carry the cleared calls', () => {
+    const list = [cleared(both, 'both')]
+    const out = selectHandChecks({ current: [], earlier: [], cleared: list })
+    expect(out.cleared).toEqual(list)
+    expect(publicSelection(out).cleared).toEqual(list)
+    expect(publicSelection(selectHandChecks({ current: [], earlier: [] })).cleared).toEqual([])
   })
 })
