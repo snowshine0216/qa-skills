@@ -21,7 +21,7 @@ const since = '2026-11-20T05:00:00Z'
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), 'ar-chain-stamps-')))
   caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
-  fixDir = fixDirOf(runFolder(root, 'afternoon', '2026-11-18'), caseId)
+  fixDir = fixDirOf(runFolder(root, 'customapp', '2026-11-18'), caseId)
   mkdirSync(join(root, 'fake'), { recursive: true })
   writeFileSync(join(root, 'fake', 'run.sh'), FAKE_RUN_SH)
   chmodSync(join(root, 'fake', 'run.sh'), 0o755)
@@ -36,7 +36,7 @@ const deps = (stampIo, extra = {}) => ({
   env: { ...extra, QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_TEST_SEAMS: '1', AUTOMATION_REVIEW_TEST_FIX_RUN_SH: join(root, 'fake', 'run.sh'), FAKE_DIR: join(root, 'fake') },
   now: () => new Date('2026-11-20T06:00:00Z'), write: (s) => out.push(s), writeErr: () => {}, stampIo,
 })
-const call = (argv, stampIo = okStamp, extra) => scheduledMain([...argv, '--profile', 'afternoon'], deps(stampIo, extra))
+const call = (argv, stampIo = okStamp, extra) => scheduledMain([...argv, '--profile', 'customapp'], deps(stampIo, extra))
 const line = () => JSON.parse(out.at(-1))
 
 describe('prepare-fix', () => {

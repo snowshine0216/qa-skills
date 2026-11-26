@@ -20,7 +20,7 @@ const writeRun = (dir, runId, profile, date) => {
 }
 
 /** Plants run <profile>:<date> (once) with a fixable SCRIPT case of TC <tc>; returns its caseId. */
-export const plantFixable = (root, { profile = 'afternoon', date, tc = 'TC76714', job = 'LibraryHome', approvedAt = null }) => {
+export const plantFixable = (root, { profile = 'customapp', date, tc = 'TC76714', job = 'LibraryHome', approvedAt = null }) => {
   const runId = `${profile}:${date}`
   const caseId = `${runId}:wdio-jenkins:${job}:${tc}`
   const dir = runFolder(root, profile, date)

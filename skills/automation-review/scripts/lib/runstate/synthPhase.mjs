@@ -38,7 +38,7 @@ export const prepareSynthPhase = async (ctx, run) => {
   const preparedAt = isoNow(ctx.clock)
   phaseTracer(ctx.runDir, run.runId)('synth', 'open', preparedAt)
   const prepared = await prepareSynthesis({
-    runDir: ctx.runDir, runId: run.runId, profileId: run.profile, ...(ctx.synthAgentPath ? { agentPath: ctx.synthAgentPath } : {}),
+    runDir: ctx.runDir, runId: run.runId, profileId: run.profile, legacy: ctx.profile?.history?.legacyProfiles ?? [], ...(ctx.synthAgentPath ? { agentPath: ctx.synthAgentPath } : {}),
   })
   const synthesis = { preparedAt, manifest: SYNTH_MANIFEST_FILE, input: SYNTH_INPUT_FILE, decisions: prepared.decisions, previousRunId: prepared.previousRunId, versions: prepared.versions }
   const recorded = withFields(run, { synthesis, versions: { ...run.versions, synth: prepared.versions.synth } })

@@ -9,7 +9,7 @@ import { fixReadyFor } from '../../lib/fix/readyIo.mjs'
 import { PROFILES_DIR } from '../../lib/runstate/loadProfile.mjs'
 import { plantFixable, runFolder } from './readyFixture.mjs'
 
-const committed = JSON.parse(readFileSync(join(PROFILES_DIR, 'afternoon.json'), 'utf8'))
+const committed = JSON.parse(readFileSync(join(PROFILES_DIR, 'customapp.json'), 'utf8'))
 const planOnly = { ...committed, handoff: { ...committed.handoff, fix: { mode: 'plan-only', maxPerRun: 3 } } }
 const NOW = new Date('2026-11-20T06:00:00Z')
 
@@ -21,7 +21,7 @@ describe('fixReadyFor', () => {
   it('an approved SCRIPT case in an approved-draft profile is ready, with its run, case and approval', async () => {
     const caseId = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-19T09:00:00Z' })
     expect(await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).toEqual([
-      { runId: 'afternoon:2026-11-18', runDir: runFolder(root, 'afternoon', '2026-11-18'), caseId, tcId: 'TC76714', job: 'LibraryHome', approvedAt: '2026-11-19T09:00:00Z' },
+      { runId: 'customapp:2026-11-18', runDir: runFolder(root, 'customapp', '2026-11-18'), caseId, tcId: 'TC76714', job: 'LibraryHome', approvedAt: '2026-11-19T09:00:00Z' },
     ])
   })
 
@@ -52,7 +52,7 @@ describe('fixReadyFor across runs', () => {
   it('R1 failed after the approval, R2 approved by the same approval → not ready', async () => {
     const r1 = plantFixable(root, { date: '2026-11-17', approvedAt: '2026-11-17T09:00:00Z' })
     plantFixable(root, { date: '2026-11-18' })
-    const result = join(runFolder(root, 'afternoon', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
+    const result = join(runFolder(root, 'customapp', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
     mkdirSync(dirname(result), { recursive: true })
     writeFileSync(result, JSON.stringify({ status: 'failed', reason: 'local headless run 2 red', at: '2026-11-17T10:00:00Z' }))
     expect(await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).toEqual([])
@@ -61,7 +61,7 @@ describe('fixReadyFor across runs', () => {
   it('approving again after the failure makes it ready again', async () => {
     const r1 = plantFixable(root, { date: '2026-11-17', approvedAt: '2026-11-17T09:00:00Z' })
     const r2 = plantFixable(root, { date: '2026-11-18', approvedAt: '2026-11-18T09:00:00Z' })
-    const result = join(runFolder(root, 'afternoon', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
+    const result = join(runFolder(root, 'customapp', '2026-11-17'), 'handoff', 'fix', `${slug(r1)}.result.json`)
     mkdirSync(dirname(result), { recursive: true })
     writeFileSync(result, JSON.stringify({ status: 'failed', reason: 'red', at: '2026-11-17T10:00:00Z' }))
     expect((await fixReadyFor({ dataRoot: root, profile: committed, now: NOW })).map((e) => e.caseId)).toEqual([r2])

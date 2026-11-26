@@ -1,6 +1,7 @@
 {
   "id": "reporteditor",
   "title": "ReportEditor",
+  "pipeline": "reporteditor",
   "adapter": "wdio-jenkins",
   "timeZone": "Asia/Shanghai",
   "ci": "web_dossier_ci",
@@ -50,7 +51,8 @@
   },
   "schedule": {
     "at": "10:00",
-    "model": "claude-opus-5-5",
+    "model": "claude-sonnet-5-5",
+    "roundDeadline": "16:00",
     "tools": {
       "review": [
         "Read",

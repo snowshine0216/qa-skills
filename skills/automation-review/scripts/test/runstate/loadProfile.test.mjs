@@ -6,8 +6,8 @@ import { PROFILES_DIR, loadOtherProfiles, schedulerProfilesDir } from '../../lib
 
 describe('loadOtherProfiles', () => {
   it('loads every committed profile except the current one', async () => {
-    const { profiles, warnings } = await loadOtherProfiles('afternoon')
-    expect(profiles.map((p) => p.id)).toEqual(['reporteditor'])
+    const { profiles, warnings } = await loadOtherProfiles('customapp')
+    expect(profiles.map((p) => p.id)).toEqual(['grid', 'libraryhome', 'reporteditor', 'subscription'])
     expect(warnings).toEqual([])
   })
 
@@ -15,7 +15,7 @@ describe('loadOtherProfiles', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ar-profiles-'))
     writeFileSync(join(dir, 'broken.json'), '{ not json')
     writeFileSync(join(dir, 'notes.txt'), 'ignored')
-    const { profiles, warnings } = await loadOtherProfiles('afternoon', dir)
+    const { profiles, warnings } = await loadOtherProfiles('customapp', dir)
     expect(profiles).toEqual([])
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toMatch(/^coverage: profile broken skipped/)

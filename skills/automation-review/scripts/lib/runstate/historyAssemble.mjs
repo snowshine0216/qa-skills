@@ -11,10 +11,10 @@ export const MAX_RUNS = 60
 const SPEC_EVIDENCE = /^evidence\/_spec\/[^/]+\/(.+)$/
 
 const valueOf = (field) => (isResolved(field) ? field.value : null)
-const runOrder = (a, b) => (a.reviewDate < b.reviewDate ? 1 : a.reviewDate > b.reviewDate ? -1 : b.n - a.n)
+export const runOrder = (a, b) => (a.reviewDate < b.reviewDate ? 1 : a.reviewDate > b.reviewDate ? -1 : b.n - a.n)
 
 /** Earlier run folders of `profileId` than `runId`, latest first (at most MAX_RUNS). */
-export const earlierRuns = (names, profileId, runId) => {
+export const earlierRuns = (names, profileId, runId, { limit = MAX_RUNS } = {}) => {
   const current = parseRunId(runId)
   return names
     .map((folder) => ({ folder, parsed: parseRunId(`${profileId}:${folder}`) }))
@@ -22,7 +22,7 @@ export const earlierRuns = (names, profileId, runId) => {
     .map((r) => ({ folder: r.folder, runId: `${profileId}:${r.folder}`, reviewDate: r.parsed.reviewDate, n: r.parsed.n }))
     .filter((r) => runOrder(r, current) > 0)
     .toSorted(runOrder)
-    .slice(0, MAX_RUNS)
+    .slice(0, limit)
 }
 
 /** One earlier call from a summary entry and its case file (null fields when the file is missing). */
