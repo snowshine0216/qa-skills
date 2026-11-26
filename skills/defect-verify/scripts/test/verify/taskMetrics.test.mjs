@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest'
+import { validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
+import { attemptWindows, buildDefectRecord, harnessVersionOf, verdictOf } from '../../lib/verify/taskMetrics.mjs'
+
+const T = (hhmmss) => `2026-11-21T${hhmmss}.000Z`
+const cost = (usd, model = 'claude-opus-5-5', tokens = 10) => ({ transcriptFound: true, usd, models: { [model]: { tokens: { input: tokens, output: 0, cacheRead: 0, cacheCreation: 0 }, usd } } })
+const base = (over = {}) => ({
+  key: 'BCVE-1', runName: '20261121T1000Z-claude', verdict: 'FIXED', harnessVersion: '3.2.0',
+  inclusion: { target: { env: 'tec-l-1', container: '11.6.1' } },
+  windows: [{ startedAt: T('10:00:00'), endedAt: T('10:10:00') }], costs: [cost(0.5)],
+  evidence: ['trace.jsonl'], recordedAt: T('10:10:05'), ...over,
+})
+
+describe('verdictOf', () => {
+  it('maps apply verdicts and falls back to results.json', () => {
+    expect(verdictOf({ apply: { verdict: 'pass' } })).toBe('FIXED')
+    expect(verdictOf({ apply: { verdict: 'failed' } })).toBe('NOT_FIXED')
+    expect(verdictOf({ apply: { verdict: 'blocked' } })).toBe('BLOCKED')
+    expect(verdictOf({ results: { verdict: 'failed' } })).toBe('NOT_FIXED')
+    expect(verdictOf({})).toBeNull()
+  })
+})
+
+describe('harnessVersionOf', () => {
+  it('reads version from frontmatter', () => {
+    expect(harnessVersionOf('---\nname: x\nversion: 3.2.0\n---\nbody version: 9')).toBe('3.2.0')
+    expect(harnessVersionOf('no frontmatter')).toBe('unknown')
+  })
+})
+
+describe('attemptWindows', () => {
+  it('one window without repeats, split at the later verify opens otherwise', () => {
+    const w = { startedAt: T('10:00:00'), endedAt: T('10:10:00') }
+    expect(attemptWindows({ ...w, verifyOpens: [T('10:02:00')] })).toEqual([w])
+    expect(attemptWindows({ ...w, verifyOpens: [T('10:02:00'), T('10:06:00')] })).toEqual([
+      { startedAt: T('10:00:00'), endedAt: T('10:06:00') },
+      { startedAt: T('10:06:00'), endedAt: T('10:10:00') },
+    ])
+  })
+})
+
+describe('buildDefectRecord', () => {
+  it('builds a valid record', () => {
+    const r = buildDefectRecord(base())
+    expect(validateTaskMetrics(r)).toEqual([])
+    expect(r).toMatchObject({
+      skill: 'defect-verify', task_id: 'BCVE-1', run_id: '20261121T1000Z-claude', task_type: 'defect_verification',
+      model: 'claude-opus-5-5', agent_verdict: 'FIXED', reference_verdict: null, round_id: '20261121T1000Z-claude',
+      attempt: 1, elapsed_seconds: 600, llm_cost_usd: 0.5, llm_cost_source: 'transcript', build_id: '11.6.1', platform_version: null,
+      product_area: 'unknown', human_intervention_minutes: 0, context: { jira_key: 'BCVE-1', env: 'tec-l-1' },
+      evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
+    })
+    expect(r.attempts[0]).toMatchObject({ kind: 'verify', outcome: 'FIXED', elapsed_seconds: 600 })
+  })
+  it('sums several attempts', () => {
+    const r = buildDefectRecord(base({
+      windows: [{ startedAt: T('10:00:00'), endedAt: T('10:06:00') }, { startedAt: T('10:06:00'), endedAt: T('10:10:00') }],
+      costs: [cost(0.25), cost(0.5)],
+    }))
+    expect(validateTaskMetrics(r)).toEqual([])
+    expect(r.attempt).toBe(2)
+    expect(r.llm_cost_usd).toBeCloseTo(0.75)
+    expect(r.attempts.map((a) => a.outcome)).toEqual(['superseded', 'FIXED'])
+  })
+  it('is unavailable when no transcript was found', () => {
+    const r = buildDefectRecord(base({ costs: [{ transcriptFound: false, reason: 'NO_TRANSCRIPT' }] }))
+    expect(validateTaskMetrics(r)).toEqual([])
+    expect(r).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null, model: 'unknown' })
+  })
+})

@@ -64,7 +64,8 @@ then refactor, then commit. Record the proof under each task when it is done.
   - Acceptance: attempts come from the judge, judge-repair, rule, hand, hand-retry, fix and
     re-review rounds; the cost attribution sums to the run total; evaluation is updated on settling
     events; `--minutes` on `outcome add` and `approve`; the self-test asserts the files.
-- [ ] **T8 defect-verify writes `defect_verification` records** (M)
+- [x] **T8 defect-verify writes `defect_verification` records** (M)
+  - Proof: defect-verify + task-metrics 34 files / 377. Verdict from apply.json, else results.json (none → warning, no record); one `verify` attempt per read-ticket open, each costed by `costSession` over its window; cost report unchanged (still its own sessionLogs). platform_version null (no platform build in this skill).
 - [ ] **T9 `metrics backfill`** (M)
   - Acceptance: it covers existing runs, legacy ones included; `unavailable` where no transcript is
     left; nothing else in the run changes.
