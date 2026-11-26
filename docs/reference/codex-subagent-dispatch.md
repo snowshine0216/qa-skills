@@ -41,6 +41,11 @@ For every request in `manifest.requests`:
    overwrite it with a chat response.
 6. Re-run the script with its documented `--resume`, `--post`, or
    `--llm-output` option only after all required outputs exist.
+   For automation-review, that means `bash skills/automation-review/scripts/run.sh pending --run <run folder>`
+   reports `summary.ready: true`: a plain exists-check passes too early in repair and retry rounds, and
+   `pending` compares each output's mtime with the dispatch time. A sequential (hand) manifest is
+   dispatched one request at a time, each waited for (`written-since-dispatch`) before the next; a
+   restarted batch skips requests already `written-since-dispatch`.
 
 The existing `SUBAGENT_RUNTIME` setting remains a Copilot/Claude dispatch
 setting. Do not set it to `codex` and do not add a Codex shell-out: Codex uses

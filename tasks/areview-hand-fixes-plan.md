@@ -17,10 +17,10 @@ Owner decisions (2026-11-26): #1263 option A (skip cleared calls, `hand --includ
 Slices A, B, C, D run in parallel (isolated worktrees, one owner each); SKILL.md is edited only in E.
 
 ## Todo
-- [ ] A1 #1264
-- [ ] A2 #1263
-- [ ] B1 #1266
-- [ ] B2 #1265
-- [ ] C #1267
-- [ ] D #1268
-- [ ] E SKILL.md, full suite, review
+- [x] A1 #1264
+- [x] A2 #1263
+- [x] B1 #1266
+- [x] B2 #1265
+- [x] C #1267
+- [x] D #1268
+- [x] E SKILL.md, full suite (review pending)
