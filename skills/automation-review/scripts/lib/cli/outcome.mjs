@@ -7,19 +7,22 @@
 //     R-HAND reads it through the run history on the next run. The run of that call is then re-rendered in place
 //     (handed-off, awaiting-hand or re-rendered; state, run.json and hand/ kept): a person's verdict as new as or
 //     newer than the run's hand check shows in the Hand check column and drives the actions (actions/personVerdict.mjs).
-//     A failed re-render is exit 1 RENDER_FAILED (the outcome kept).
+//     A failed re-render is exit 1 RENDER_FAILED (the outcome kept). After it the publish copy is refreshed from the
+//     new page (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }); a failed copy is exit 2
+//     PUBLISH_FAILED (the outcome and the new page kept).
 //   outcome list [--tc <tcId>]
 //     Read-only: the events of outcomes.jsonl (one TC's with --tc).
-// Exit 0 ok · 1 usage / validation · 2 environment (lock held).
+// Exit 0 ok · 1 usage / validation · 2 environment (lock held, PUBLISH_FAILED).
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { API_VERSION, parseCaseKey } from '../../../../../lib/qa-review/index.mjs'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { appendOutcomes, readOutcomes } from '../outcomes/events.mjs'
+import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'
 import { withProfileLock } from '../runstate/lock.mjs'
 import { loadProfile, PROFILES_DIR } from '../runstate/loadProfile.mjs'
 import { readJsonOrNull } from '../runstate/runFiles.mjs'
-import { reRenderInPlace } from './approveWrite.mjs'
 import { caseRef, readCaseFile } from './knownCase.mjs'
 import { OUTCOME_USAGE, parseOutcomeArgs } from './outcomeArgs.mjs'
 
@@ -44,8 +47,8 @@ const reRenderUnsafe = async (d, dataRoot, kase) => {
   if (!RENDER_STATES.includes(run?.state)) return { skipped: `run ${run?.runId ?? ref.folder} is ${run?.state ?? 'missing'}: report not re-rendered` }
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { error: { exitCode: 1, error: 'RENDER_FAILED', errors: loaded.errors ?? [loaded.error] } }
-  const ctx = { runDir, run, profile: loaded.profile, clock: d.now, dataRoot, env: d.env, qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun }
-  return reRenderInPlace(ctx, run, false)
+  const ctx = { runDir, run, profile: loaded.profile, clock: d.now, dataRoot, env: d.env, home: d.home, qe: d.env?.AUTOMATION_REVIEW_QE || undefined, renderRun: d.renderRun }
+  return reRenderPublished(ctx, run, false)
 }
 
 const renderFailed = (error) => ({ error: { exitCode: 1, error: 'RENDER_FAILED', errors: [error.message] } })
@@ -55,7 +58,7 @@ const reRenderRun = (d, dataRoot, kase) => reRenderUnsafe(d, dataRoot, kase).cat
 
 const renderPart = (rendered) => {
   if (rendered.error) return rendered.error
-  return rendered.skipped ? { note: rendered.skipped } : { render: rendered.render }
+  return rendered.skipped ? { note: rendered.skipped } : withPublish({}, rendered)
 }
 
 const invalid = (command, r) => ({ exitCode: 1, command, error: 'INVALID_OUTCOMES', path: r.path, errors: r.errors })
@@ -91,7 +94,7 @@ const list = async (dataRoot, args) => {
 }
 
 export const outcomeCommand = async (argv, deps = {}) => {
-  const d = { env: process.env, now: () => new Date(), profilesDir: PROFILES_DIR, ...deps }
+  const d = { env: process.env, now: () => new Date(), home: homedir(), profilesDir: PROFILES_DIR, ...deps }
   const parsed = parseOutcomeArgs(argv)
   if (!parsed.ok) return { exitCode: 1, command: 'outcome', error: 'USAGE', errors: parsed.errors, usage: OUTCOME_USAGE }
   const dataRoot = resolveMainRepoRoot({ cwd: HERE, env: d.env })

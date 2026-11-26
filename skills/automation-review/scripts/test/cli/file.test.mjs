@@ -3,6 +3,7 @@
 // jira-cli wrappers run; Jira is never reached).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
@@ -138,6 +139,14 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     expect(rowOf('TC85654')).toContain('BCIN-777')
     expect(readText(join(dir, 'run.json'))).toBe(run)
     expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === PROD).actions.ticket).toMatchObject({ state: 'filed', ref: 'BCIN-777' })
+  })
+
+  it('refreshes the publish copy from the re-rendered page (#1266)', async () => {
+    const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
+    const copy = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
+    const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed', publish: { path: copy, sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
+    expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
   })
 
   // Reviewer #5: the ticket exists once Jira said so; a failed outcome append must not make the case ready again.
