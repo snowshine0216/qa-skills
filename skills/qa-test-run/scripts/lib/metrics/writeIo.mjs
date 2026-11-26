@@ -3,19 +3,19 @@
 // the previous file kept in metrics/versions/). Never throws: every problem is a { warning }.
 // The record is written only at finish or pause (the run state in test-results.md).
 //   sessions: the run's own stamps (receipts/session-*.json, skill qa-test-run) in time order; a Claude
-//   session's transcript usage is clipped to its stamp window (clip.mjs). Other runtimes, or no
-//   transcript, give usage null, which makes the record cost unavailable.
+//   session's transcript usage is clipped to its stamp window (lib/task-metrics clipUsage.mjs). Other
+//   runtimes, or no transcript, give usage null, which makes the record cost unavailable.
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readRun } from '../../../../../lib/qa-plans/readRun.mjs'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
+import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { effortOf } from '../../../../../lib/task-metrics/effort.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
 import { ownSessionsOf, readSessionUsage } from '../../../../../lib/task-metrics/ownCostIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { writeTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { buildTestRunRecord } from './record.mjs'
-import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from './clip.mjs'
 import { gateWallSecondsOf } from './gateClock.mjs'
 import { runFactsOf } from './resultsCounts.mjs'
 
