@@ -4,17 +4,19 @@ Spec: [`SPEC.md`](SPEC.md) · Plan: [`plan.md`](plan.md). Every code task is TDD
 then refactor, then commit. Record the proof under each task when it is done.
 
 ## Phase 0
-- [ ] **T0 Baseline**: save today's `status --metric` cost and areview outputs and the five live view
+- [x] **T0 Baseline** (evidence/t0-status.json; fixtures in skills/automation-review/scripts/test/adapters/wdio-jenkins/fixtures/rounds-2026-11-26/): save today's `status --metric` cost and areview outputs and the five live view
   snapshots (secrets removed) to `docs/2026-11-26-pipeline-scope/evidence/`.
 
 ## Phase 1: Foundation
-- [ ] **T1 `lib/task-metrics` contract** (M)
+- [x] **T1 `lib/task-metrics` contract** (M)
+  - Proof: RED 6 files "Cannot find module"; GREEN `npx vitest run lib/task-metrics` 9 files / 120 tests. Secret = `secret: true` field, credential key name (`lib/credentialExposure.mjs`), or a `[REDACTED]` mark from `lib/redaction.mjs` (hosts/IPs masked by it are not secrets). Evidence existence is checked by `writeTaskMetrics`.
   - Acceptance: schema v1 with `round_id`, `attempt` and `attempts[]`; the validator rejects unknown
     keys, negative numbers, paths outside the run folder, secrets, `attempt ≠ attempts.length`, and
     totals that differ from the attempt sums; an atomic writer with `versions/`. The owner's example
     (plus the new fields) validates.
   - Verify: `npx vitest run lib/task-metrics`
-- [ ] **T2 Move the pure transcript costing to `lib/task-metrics/cost.mjs`** (M)
+- [x] **T2 Move the pure transcript costing to `lib/task-metrics/cost.mjs`** (M)
+  - Proof: scorecard + lib/run-trace 386/4610 before, 395/4730 after; `run.sh status` identical to t0 (all 64 cost/token/time metrics, 2685 rows); 16 real sessions (259 subagent transcripts) price identically old vs new.
   - Acceptance: per-session and per-subagent cost; the scorecard re-imports it; the moved tests pass;
     the T0 cost numbers are unchanged.
   - Verify: `npx vitest run lib/task-metrics skills/harness-scorecard`
