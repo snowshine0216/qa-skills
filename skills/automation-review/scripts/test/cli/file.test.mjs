@@ -149,6 +149,16 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
   })
 
+  it('a publish copy that cannot be written: exit 2 PUBLISH_FAILED, the ticket result and the outcome kept (#1266)', async () => {
+    const blocker = join(root, 'not-a-folder')
+    writeFileSync(blocker, 'x')
+    const d = deps({ FAKE_JIRA_SEARCH: 'miss' })
+    const out = await fileCommand(['--run', dir, '--case', PROD], { ...d, env: { ...d.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', status: 'filed', publish: { action: 'failed' } })
+    expect(readJson(resultFile())).toMatchObject({ status: 'filed' })
+    expect(linked()).toHaveLength(1)
+  })
+
   // Reviewer #5: the ticket exists once Jira said so; a failed outcome append must not make the case ready again.
   it('the outcome cannot be appended: the result still says filed with the key, the case is settled (never filed twice)', async () => {
     writeFileSync(outcomesPath(root), '')

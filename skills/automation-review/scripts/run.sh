@@ -50,7 +50,9 @@ pending (read-only, any time): the manifest the run awaits outputs for (judge, r
 hand batch or its retry round), when it was dispatched (dispatchedAtSource: the time run.json records, else the
 manifest mtime) and per request output_file + status missing | written-since-dispatch | stale (older than the
 dispatch, e.g. an invalid first output); a missing or stale judge output also names its input bytes and images.
-summary.ready is true when nothing is missing or stale: run RESUME then (agents may still be running before).
+summary.ready is true when nothing is missing or stale: run RESUME then, or once every dispatched agent has
+returned (resume turns missing judge / synth outputs into their repair round; hand-resume --finalize dispatches
+a missing hand output once more, then closes the batch).
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
 After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md

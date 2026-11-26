@@ -169,6 +169,16 @@ describe('approve re-renders the report (SPEC-actions F3: every writer re-render
     expect(out).toMatchObject({ exitCode: 0, publish: { path: copy, sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
     expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
   })
+
+  it('a publish copy that cannot be written: exit 2 PUBLISH_FAILED, the approval and the new page kept (#1266)', async () => {
+    const blocker = join(root, 'not-a-folder')
+    writeFileSync(blocker, 'x')
+    const base = deps()
+    const out = await approveCommand(['--run', dir, '--case', FIXABLE, '--for', 'fix', '--note', 'owner: fix it'], { ...base, env: { ...base.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', publish: { action: 'failed' } })
+    expect(readFileSync(approvalsPath(root), 'utf8')).toContain(FIXABLE)
+    expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
+  })
 })
 
 describe('approve keeps the run-local action files (SPEC-actions F3)', () => {
