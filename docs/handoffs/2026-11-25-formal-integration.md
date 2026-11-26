@@ -93,7 +93,7 @@ exact Library home with only Back offered; the T3.6 save-question selector never
 in the replay tool.
 - F1: 58 error OKs pressed, none left the boundary; INV_PANELS_STAY broke in 2 episodes (Bombadil now sees the
   BCIN-10869 symptom itself); its replay was cut by a lab outage (01:50–02:12Z, local proxy), inconclusive.
-- BCIN-10868, BCIN-10888, BCIN-10935: each CONFIRMED 3/3 with its control holding, **by reduced replays built by hand**
+- (Superseded by round 3: not confirmed under the evidence rule.) BCIN-10868, BCIN-10888, BCIN-10935: each CONFIRMED 3/3 with its control holding, **by reduced replays built by hand**
   from the run's class (scratch `output/formal-backtest/r2-reduced/reduce.mjs`, not committed or tested); the raw
   run-window replay of 10868 was 0/3. The 10868 refusal was BCIN-10869's engine error, not the view-filter message.
   No new defect. Live ~2 h 05 min; every batch logged out, fixtures unchanged (by id and dateModified), 0 password hits.
@@ -104,6 +104,18 @@ in the replay tool.
 
 Next: automated window reduction in `replay-window.mjs` (so a reduced replay is a mechanical subsequence of the run,
 not a hand choice), then T3.7.
+
+## Round 3 (2026-11-26): automated reduction and the evidence rule
+
+Owner: a confirmation may rest on a shortened replay only if the shortening is mechanical. Built
+`replay-window.mjs --reduce` (pre-pass, ddmin, 2-of-3 gate with a control, labels CONFIRMED (window) / (auto-reduced) /
+(hand window)). Live (05:21–06:37Z, 23 valid sessions): the raw run windows of BCIN-10868 and BCIN-10935 did not
+reproduce in fresh sessions (the run's earlier page state is not rebuilt by a 16–24 step window), so ddmin had no
+reproducing start; no raw BCIN-10888 window has the seam/x/OK/x/Close shape. Positive control CONFIRMED (window) 3/3,
+negative NOT_CONFIRMED. **Evidence now:** BCIN-10869 CONFIRMED (window); BCIN-10870 CONFIRMED (hand window, end set
+by --onset); 10868/10888/10935 not confirmed (round-2 hand reductions superseded). The ADR 0060 gate still rests on
+BCIN-10869. Next (round 4): anchor rules for INV_RFR_RESETS_UNDO / INV_PANELS_STAY, windows from the last page load,
+a new F4 run for 10888 with the fixed OK rule.
 
 ## Active work
 
