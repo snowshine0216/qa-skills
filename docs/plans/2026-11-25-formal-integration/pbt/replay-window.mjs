@@ -13,28 +13,34 @@
 // Env (not with --dry-run): ENV_FILE (the only source of credentials), USER_VAR / PASS_VAR (the NAMES of the
 // account variables), LIB_VAR (default QA_ENV_TEC_L_1183620_LIBRARY_URL). Nothing secret goes on argv or into out.
 // Writes <out>/plan.json, and without --dry-run <out>/replay.json (sessions, verdict) and session-<n>.png.
+// --reduce [--reduce-budget 30] (round 3): reduce the run window automatically (replay-reduce.mjs: pre-pass, ddmin,
+//   then the gate and a control on the result); the window defaults to 16 and the trace must be a recorded run.
+//   Writes <out>/reduce.json and <out>/reduce-sessions.jsonl instead of replay.json.
 // After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { notRecorded } from '../../../../skills/qa-test-plan/scripts/lib/formal/reduceRecord.mjs';
+import { bindUnits, prePass } from '../../../../skills/qa-test-plan/scripts/lib/formal/reduceUnits.mjs';
 import { parseTraceText, replayPlan } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 
-const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--allow-home] [--dry-run]';
-const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot' };
-const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs']);
+const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--allow-home] [--reduce] [--reduce-budget 30] [--dry-run]';
+const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot', '--reduce-budget': 'reduceBudget' };
+const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs', 'reduceBudget']);
 
 function parseArgs(argv) {
-  const opts = { window: 8, runs: 3, paceMs: 3000, dryRun: false, positional: [] };
+  const opts = { runs: 3, paceMs: 3000, reduceBudget: 30, dryRun: false, positional: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--then-ok') opts.thenOk = true;
     else if (a === '--allow-home') opts.allowHome = true;
+    else if (a === '--reduce') opts.reduce = true;
     else if (FLAGS[a]) { const key = FLAGS[a]; const v = argv[++i]; opts[key] = NUMERIC.has(key) ? Number(v) : v; }
     else opts.positional.push(a);
   }
-  return opts;
+  return { ...opts, window: opts.window ?? (opts.reduce ? 16 : 8) };
 }
 
 // The boundary: the start URL without its editor tail (run.sh's --allow-url is "<.../objectId>*").
@@ -45,19 +51,35 @@ function fail(message) {
   process.exit(2);
 }
 
-async function liveSessions(plan, opts) {
+// One fresh session per call: run(plan, shotName).
+async function sessionRunner(opts) {
   const { libraryUrl, runSession } = await import('./replay-session.mjs');
   const lib = libraryUrl();
   const start = opts.start.startsWith('/') ? lib + opts.start : opts.start;
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(start);
+  const profileRoot = opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles');
+  const run = (plan, shot) => runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, shot), profileRoot, thenOk: opts.thenOk && !opts.reduce, allowHome: opts.allowHome ? `${lib}/app` : null });
+  return { start, allowUrl, run };
+}
+
+async function liveSessions(plan, opts) {
+  const { start, allowUrl, run } = await sessionRunner(opts);
   const sessions = [];
   while (needAnotherSession(sessions, opts.runs)) {
     const n = sessions.length + 1;
-    const s = await runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, `session-${n}.png`), profileRoot: opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles'), thenOk: opts.thenOk, allowHome: opts.allowHome ? `${lib}/app` : null });
+    const s = await run(plan, `session-${n}.png`);
     sessions.push({ n, ...s });
     process.stdout.write(`[replay] session ${n}: ${s.valid ? (s.reproduced ? 'reproduced' : 'not reproduced') : `invalid (${s.invalidReason})`}: ${s.note}\n`);
   }
   return { start, allowUrl, sessions };
+}
+
+// --reduce: only from a recorded run; the pre-pass and the units ddmin will start from (the dry run stops here).
+function reducePreview(plan, states, opts) {
+  const missing = notRecorded(states, plan.carriedSeam ?? plan.from, plan.to);
+  if (missing.length) fail(`--reduce: not a recorded run (no browser resources in state ${missing.slice(0, 5).join(', ')}): reductions start from a recorded Bombadil run window, never a hand-built one`);
+  const pre = prePass(plan.steps);
+  return { budget: opts.reduceBudget, prePass: pre, units: bindUnits(plan.steps, pre.kept) };
 }
 
 async function main() {
@@ -65,14 +87,24 @@ async function main() {
   const [tracePath, property] = opts.positional;
   if (!tracePath || !property || !opts.start || !opts.out) fail(USAGE);
   let plan;
+  let states;
   try {
-    plan = replayPlan(parseTraceText(readFileSync(tracePath, 'utf8')), property, { window: opts.window, onset: opts.onset, at: opts.at });
+    states = parseTraceText(readFileSync(tracePath, 'utf8'));
+    plan = replayPlan(states, property, { window: opts.window, onset: opts.onset, at: opts.at });
   } catch (e) { fail(e.message); }
+  const reduce = opts.reduce ? reducePreview(plan, states, opts) : undefined;
   mkdirSync(opts.out, { recursive: true });
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(opts.start);
-  writeFileSync(join(opts.out, 'plan.json'), `${JSON.stringify({ trace: tracePath, ...plan, allowUrl }, null, 2)}\n`);
+  writeFileSync(join(opts.out, 'plan.json'), `${JSON.stringify({ trace: tracePath, ...plan, allowUrl, reduce }, null, 2)}\n`);
   process.stdout.write(`[replay] ${property}: onset ${plan.onset}, window ${plan.from}-${plan.to}, ${plan.steps.length} steps; oracle: ${plan.oracle.text}\n`);
+  if (reduce) process.stdout.write(`[replay] pre-pass drops ${reduce.prePass.dropped.length} of ${plan.steps.length} steps; ${reduce.units.length} units; budget ${reduce.budget} sessions\n`);
   if (opts.dryRun) return;
+  if (opts.reduce) {
+    const { reduceLive } = await import('./replay-reduce.mjs');
+    const runner = await sessionRunner(opts);
+    await reduceLive({ trace: tracePath, plan, opts, runner });
+    return;
+  }
   const startedAt = new Date();
   const live = await liveSessions(plan, opts);
   const verdict = replayVerdict(live.sessions, opts.runs);

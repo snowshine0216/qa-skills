@@ -1,6 +1,16 @@
 // reduceRecord: the control's trigger step (from ddmin's necessity results) and the evidence labels.
 import { describe, expect, it } from 'vitest';
-import { oracleActs, reductionLabel, triggerUnit } from '../../lib/formal/reduceRecord.mjs';
+import { notRecorded, oracleActs, reductionLabel, triggerUnit } from '../../lib/formal/reduceRecord.mjs';
+
+describe('notRecorded', () => {
+  const recorded = i => ({ index: i, metadata: { state: { url: 'https://h/edit', resources: { dom_nodes: 1 } } } });
+  const handMade = i => ({ index: i, metadata: { state: { url: 'u' } } });
+
+  it('lists the window states with no browser resources: a hand-built trace, not a recorded Bombadil run', () => {
+    expect(notRecorded([recorded(0), recorded(1), recorded(2)], 1, 2)).toEqual([]);
+    expect(notRecorded([recorded(0), handMade(1), recorded(2)], 1, 2)).toEqual([1]);
+  });
+});
 
 const x = (index, name) => ({ index, type: 'chipX', name });
 const ok = index => ({ index, type: 'click', fingerprint: { tag: 'button', textContent: 'OK' } });

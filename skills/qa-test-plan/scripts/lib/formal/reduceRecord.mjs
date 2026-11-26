@@ -40,6 +40,12 @@ export function triggerUnit({ final, history, units, steps, oracle }) {
   return { unit, positions, stateIndexes: positions.map(p => steps[p].index), rule };
 }
 
+// A recorded Bombadil run has the browser's resource counters in every state; a hand-built trace (the round-2
+// scratch reducer wrote `state: { url }` only) does not. --reduce refuses a window with any such state.
+export function notRecorded(states, from, to) {
+  return states.slice(from, to + 1).filter(s => !s?.metadata?.state?.resources).map(s => s.index);
+}
+
 // CONFIRMED (window): the run window itself; (auto-reduced): a mechanical reduction of it; (hand window): the
 // window end was set by hand (--onset), so the result can never carry either evidence label.
 export function reductionLabel(verdict, { reduced, handWindow = false }) {
