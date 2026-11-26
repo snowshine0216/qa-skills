@@ -2,7 +2,8 @@
 // CLI boundary for automation-review: parse the verb, call the command, print one JSON line.
 // A run that stops for judgment (or `hand`, for the hand check, or `fix`, for an approved fix) also
 // prints `SPAWN_MANIFEST: <abs path>` and `RESUME: <command>` after the JSON line; the orchestrator
-// dispatches the manifest (the hand manifest one request at a time), then runs the RESUME command.
+// dispatches the manifest (the hand manifest one request at a time), then runs the RESUME command;
+// `pending --run <dir>` (read-only) shows which of the manifest's outputs are still missing or stale.
 // Exit codes: 0 ok · 1 usage / validation · 2 environment (network, lock).
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { runCommand } from './lib/cli/runCommand.mjs'
@@ -29,10 +30,12 @@ import { FIX_RECORD_USAGE } from './lib/cli/fixRecordArgs.mjs'
 import { fixCommand } from './lib/cli/fix.mjs'
 import { fixResumeCommand } from './lib/cli/fixResume.mjs'
 import { FIX_RESUME_USAGE, FIX_USAGE } from './lib/cli/fixArgs.mjs'
+import { pendingCommand } from './lib/cli/pending.mjs'
+import { PENDING_USAGE } from './lib/cli/pendingArgs.mjs'
 
 export const API_VERSION = 'automation-review/v1'
 
-const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${FIX_USAGE} | ${FIX_RESUME_USAGE} | ${FIX_RECORD_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
+const USAGE = `${RUN_USAGE} | ${RESUME_USAGE} | ${HAND_USAGE} | ${HAND_RESUME_USAGE} | ${PENDING_USAGE} | ${KNOWN_USAGE} | ${VIEW_USAGE} | ${APPROVE_USAGE} | ${HANDOFF_USAGE} | ${OUTCOME_USAGE} | ${FILE_USAGE} | ${FIX_USAGE} | ${FIX_RESUME_USAGE} | ${FIX_RECORD_USAGE} | ${SCHEDULE_USAGE} | run.sh --self-test | run.sh --help`
 
 /** Pure: the stdout lines for a command result. */
 export const outputLines = (body) => [
@@ -60,6 +63,7 @@ const COMMANDS = Object.freeze({
   outcome: (args, deps) => outcomeCommand(args, deps),
   hand: (args, deps) => handCommand(args, deps),
   'hand-resume': (args, deps) => handResumeCli(args, deps),
+  pending: (args) => pendingCommand(args),
   schedule: (args, deps) => scheduleCommand(args, deps),
   file: (args, deps) => fileCommand(args, deps),
   fix: (args, deps) => fixCommand(args, deps),

@@ -11,6 +11,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
   bash skills/automation-review/scripts/run.sh hand --run <run folder>     # hand check of a handed-off run
   bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
+  bash skills/automation-review/scripts/run.sh pending --run <run folder>  # read-only: outputs the awaited manifest still needs
   bash skills/automation-review/scripts/run.sh known list
   bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
   bash skills/automation-review/scripts/run.sh known activate <K-dddd> [--from-case <caseId> | --any-failure]
@@ -45,6 +46,11 @@ judgment/synth-manifest.json (one synthesizer request) and stops at awaiting-syn
 and resume again to render. A missing or invalid synth output gets one repair round
 (judgment/repair/synth-manifest.json); still invalid renders "Pattern notes unavailable". --finalize closes an unfinished repair or synthesis round without dispatch.
 --no-judge renders at once, pending cases as NOT ASSESSED, with no synthesis.
+pending (read-only, any time): the manifest the run awaits outputs for (judge, repair, synth, synth repair, the
+hand batch or its retry round), when it was dispatched (dispatchedAtSource: the time run.json records, else the
+manifest mtime) and per request output_file + status missing | written-since-dispatch | stale (older than the
+dispatch, e.g. an invalid first output); a missing or stale judge output also names its input bytes and images.
+summary.ready is true when nothing is missing or stale: run RESUME then (agents may still be running before).
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
 After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
