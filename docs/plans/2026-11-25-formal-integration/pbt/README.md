@@ -263,6 +263,10 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   oracle's own action (the Close for INV_ASK, the "x" on the named chip for CLICK_DROPPED, "stayed" and Undo),
   because dropping that action only makes the oracle unreadable. Fallbacks, in order: the last necessary unit; the
   last unit that is not the oracle's action (necessity untested); the last unit.
+- **Invalid sessions (round 5).** When a candidate stays invalid after its retries, ddmin stops and, as at the budget,
+  the smallest reproducing candidate so far is kept (`ddmin.stoppedBy: "invalid sessions"`). The live runner sweeps
+  the lane (`replay-sweep.mjs`: `close-lane-sessions.mjs`, then a 60 s pause) after every invalid session and every
+  10 sessions: each session leaves about 2 connections the logout does not free.
 - **Labels:** `CONFIRMED (window)` when the final is the whole window, `CONFIRMED (auto-reduced)` for a pre-pass or
   ddmin result, `... (hand window)` with `--onset`; the same suffixes for NOT_CONFIRMED and INCONCLUSIVE.
 - **Output:** `reduce.json` (`formal-reduce/v1`: window, pre-pass, units, every candidate with its positions (indexes

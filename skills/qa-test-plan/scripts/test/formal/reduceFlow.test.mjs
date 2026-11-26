@@ -66,6 +66,21 @@ describe('reduceWindow', () => {
     expect(r.reduced).toBe(false);
   });
 
+  it('when ddmin stops on invalid sessions, keeps the smallest reproducing candidate so far (not the base)', async () => {
+    let valid = 0;
+    // Valid and faithful for the base and the first ddmin candidates, then the host fails every session.
+    const failing = async steps => { if (valid >= 8) return { valid: false, invalidReason: 'editor did not load' }; valid += 1; return needsSeamYearClose(steps); };
+    const r = await reduceWindow({ plan, budget: 30, maxInvalid: 1, test: failing });
+    expect(r.status).toBe('invalid sessions');
+    const reproducing = r.candidates.filter(c => c.phase === 'ddmin' && c.result === 'reproduced');
+    expect(reproducing.length).toBeGreaterThan(0);
+    const smallest = reproducing.reduce((a, b) => (b.positions.length < a.positions.length ? b : a));
+    expect(r.final.positions).toEqual(smallest.positions);
+    expect(r.final.positions.length).toBeLessThan(r.base.positions.length);
+    expect(r.ddmin).toMatchObject({ oneMinimal: false, budgetExhausted: false, stoppedBy: 'invalid sessions' });
+    expect(r.reduced).toBe(true);
+  });
+
   it('stops at the session budget (base included) with a partial result, not 1-minimal', async () => {
     const r = await reduceWindow({ plan, budget: 2, test: needsSeamYearClose });
     expect(r.sessions.valid).toBe(2);

@@ -19,7 +19,8 @@
 // --from-load (round 4): the window starts at the first state after the last page load (Reload, Back, a navigation)
 //   before the anchor instead of the last --window actions, so the replay rebuilds the run's page state.
 // Window ends are rules (lib/formal/replayAnchors.mjs); a property whose rule finds nothing exits 2 ("no anchor").
-// After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own).
+// After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own). With --reduce
+// the runner also sweeps the lane between sessions (replay-sweep.mjs: after an invalid session, every 10 sessions).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -63,7 +64,8 @@ async function sessionRunner(opts) {
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(start);
   const profileRoot = opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles');
   const run = (plan, shot) => runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, shot), profileRoot, thenOk: opts.thenOk && !opts.reduce, allowHome: opts.allowHome ? `${lib}/app` : null });
-  return { start, allowUrl, run };
+  const { sweepLane } = await import('./replay-sweep.mjs');
+  return { start, allowUrl, run, sweep: opts.reduce ? sweepLane : undefined };
 }
 
 async function liveSessions(plan, opts) {

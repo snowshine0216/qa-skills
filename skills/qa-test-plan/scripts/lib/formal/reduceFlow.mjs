@@ -3,7 +3,9 @@
 // (pbt/replay-reduce.mjs). Order: the pre-pass result is replayed once; if it does not reproduce, the whole window
 // is; ddmin starts from whichever reproduced (it needs a reproducing start) and runs to 1-minimality or the budget.
 // An invalid session (login failure, session cap, app missing, ...) is retried, never counted as a pass or fail and
-// not charged to the budget; a candidate with maxInvalid invalid retries in a row stops the reduction.
+// not charged to the budget; a candidate with maxInvalid invalid retries in a row stops the reduction. Like the
+// budget, that stop keeps the smallest reproducing candidate so far (round 5: BCIN-10868 had reproduced 14 of 56
+// steps when the host began failing every session, and the flow had gated the 56).
 import { ddminNext } from './ddmin.mjs';
 import { reductionLabel, triggerUnit } from './reduceRecord.mjs';
 import { bindUnits, prePass, unitPositions } from './reduceUnits.mjs';
@@ -33,6 +35,12 @@ async function chooseBase(steps, pre, all, run) {
   return { tried, base: null, invalid: false };
 }
 
+// ddmin's current subset (the smallest reproducing candidate so far) when it must stop before 1-minimality.
+function stoppedEarly(size, history) {
+  const at = ddminNext(size, history, { budget: history.length });
+  return { final: at.final, oneMinimal: false, budgetExhausted: false, stoppedBy: 'invalid sessions', tested: at.tested };
+}
+
 async function runDdmin(units, budget, run) {
   const tried = [];
   for (;;) {
@@ -40,7 +48,7 @@ async function runDdmin(units, budget, run) {
     const next = ddminNext(units.length, history, { budget });
     if (next.done) return { tried, history, ddmin: { final: next.final, oneMinimal: next.oneMinimal, budgetExhausted: next.budgetExhausted, tested: next.tested }, invalid: false };
     const c = { units: next.candidate, ...(await run(unitPositions(units, next.candidate), 'ddmin')) };
-    if (c.result === 'invalid') return { tried: [...tried, c], history, ddmin: null, invalid: true };
+    if (c.result === 'invalid') return { tried: [...tried, c], history, ddmin: stoppedEarly(units.length, history), invalid: true };
     tried.push(c);
   }
 }
