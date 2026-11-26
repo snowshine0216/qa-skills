@@ -18,7 +18,7 @@ export {
 } from "@antithesishq/bombadil/browser/defaults/properties";
 import { always, eventually, now } from "@antithesishq/bombadil";
 import type { ActionGenerator } from "@antithesishq/bombadil/actions";
-import { actions, weighted, type ActionTemplate } from "@antithesishq/bombadil/browser";
+import { actions, extract, weighted, type ActionTemplate } from "@antithesishq/bombadil/browser";
 import { inputs, reload, scroll, waitOnce } from "@antithesishq/bombadil/browser/defaults/actions";
 import * as C from "./config.ts";
 import { busy, errorDialog, loading, notRendered, okAllowed, onLoginPage, promptOpen, safeClicks, safeTarget, saveDialog, stuck } from "./safety.ts";
@@ -29,6 +29,10 @@ import { syntheticBursts, syntheticHover, syntheticX } from "./synthetic.ts";
 import { gridNotInReport, panelsGone, staleGrid } from "./oracles.ts";
 // T3.4: the modelObs snapshot per state, behind config.ts MODEL_OBS (modelObs.ts).
 export { OBS_recorded } from "./modelObs.ts";
+// Round 2 (2026-11-26): INV_ASK (ask.ts) and CLICK_DROPPED (dropped.ts); the network seams (net.ts).
+export { INV_ASK } from "./ask.ts";
+export { CLICK_DROPPED } from "./dropped.ts";
+import { netState, seamFail, seamSlow } from "./net.ts";
 
 // Holds, or stops failing within `seconds` (R6's INV_LOAD form).
 const settles = (ok: () => boolean, seconds: number) => always(now(() => !ok()).implies(eventually(ok).within(seconds, "seconds")));
@@ -77,6 +81,7 @@ const GENERATORS = {
   removeAllHover: clicksOn("removeAll", false), removeAll: clicksOn("removeAll"),
   dragOut, retrieval: buttonsNamed(["Pause Data Retrieval", "Resume Data Retrieval"]), undoRedo: buttonsNamed(["Undo", "Redo"]),
   addWanted: doubleClicksOn("addWanted"), add: doubleClicksOn("add"), folder: doubleClicksOn("folder"),
+  seamFail, seamSlow,
   close: onlyIf(() => C.CLOSE_DONT_SAVE, clicksOn("close", null)),
   dontSave: onlyIf(() => C.CLOSE_DONT_SAVE && saveDialog.current, clicksOn("dontSave", null)),
 };
@@ -86,12 +91,12 @@ type Weights = { [K in keyof typeof GENERATORS]: number };
 const REPORT_MODE: Weights = {
   clicks: 60, inputs: 10, scroll: 15, waitOnce: 30, reload: 2, keepWaiting: 5,
   xHover: 60, chipHover: 40, xReady: 250, syntheticX: 20, bursts: 12, menuHover: 15, menuReady: 60, removeAllHover: 30, removeAll: 150,
-  dragOut: 15, retrieval: 25, undoRedo: 30, addWanted: 60, add: 15, folder: 8, close: 3, dontSave: 150,
+  dragOut: 15, retrieval: 25, undoRedo: 30, addWanted: 60, add: 15, folder: 8, seamFail: 12, seamSlow: 12, close: 3, dontSave: 150,
 };
 // Grid-mode able-to-fail: only "x" removals and neutral actions; nothing that resets the tracker.
 const GRID_ABLE_TO_FAIL: Weights = {
   ...REPORT_MODE, inputs: 0, reload: 0, menuHover: 0, menuReady: 0, removeAllHover: 0, removeAll: 0, dragOut: 0,
-  retrieval: 0, undoRedo: 0, addWanted: 0, add: 0, folder: 0, close: 0, dontSave: 0,
+  retrieval: 0, undoRedo: 0, addWanted: 0, add: 0, folder: 0, seamFail: 0, seamSlow: 0, close: 0, dontSave: 0,
   clicks: 40, xHover: 120, chipHover: 80, xReady: 400, syntheticX: 60, bursts: 20,
 };
 // The catalog's action names (fixtures/catalog.json bombadil.actions) and the feature generators behind each.
@@ -100,6 +105,7 @@ const FOCUS_GROUPS: { [name: string]: (keyof typeof GENERATORS)[] } = {
   chipX: ["xHover", "chipHover", "xReady", "syntheticX"], undoRedo: ["undoRedo"], addBack: ["addWanted", "add", "folder"],
   removeAll: ["menuHover", "menuReady", "removeAllHover", "removeAll"], closeDontSave: ["close", "dontSave"],
   dragOut: ["dragOut"], rapidBurst: ["bursts"], pauseResume: ["retrieval"],
+  failTemplateUpdate: ["seamFail"], slowTemplateUpdate: ["seamSlow"],
 };
 const GENERIC: (keyof typeof GENERATORS)[] = ["clicks", "inputs", "scroll", "waitOnce", "reload", "keepWaiting"];
 const focused = (w: Weights): Weights => {
@@ -115,7 +121,7 @@ const reading = () => {
   const o = okState.current;
   return o.phase === "reading" && (panelsGone.current || (o.sinceMs !== null && o.sinceMs < C.OK_GRACE_MS));
 };
-export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading());
+export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current);
 
 // Real-input bursts (BCIN-10935): right after a ready "x", Undo, Redo, Pause/Resume or Remove All click, the same
 // click again, up to BURST_MAX in a row. Exported on its own so busy does not gate it: Bombadil weighs every
@@ -142,6 +148,12 @@ export const recoverFromError = actions((): ActionTemplate[] => {
   const ok = errorDialog.current !== null ? okClick() : [];
   return ok.length ? ok : ["Reload"];
 });
+// CLOSE_DONT_SAVE after a direct /edit start: Don't Save lands on the Library home (/app, round-2 probe), which
+// run.sh puts inside the boundary (exact path only). There, only Back is offered: it reopens the editor (probe).
+const atHome = extract((s) => /\/app\/?$/.test(s.window.location.pathname));
+export const backFromHome = actions(() => (atHome.current ? ["Back"] : []));
+// Holds in every state; it makes Bombadil record the seam snapshot (net.ts netState) in every state.
+export const SEAMS_recorded = always(() => netState.current === undefined || typeof netState.current === "object");
 export const waitWhileBusy = actions(() => (busy.current || notRendered.current !== false ? ["Wait"] : []));
 // Busy for STUCK_SECONDS without a break: Escape (code 27) or a shown Cancel, never while a prompt is open (D6).
 // Without it the 08:25Z run waited 35 s in a stuck dialog until an error dialog and a Reload ended the session.

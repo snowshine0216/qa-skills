@@ -22,12 +22,15 @@ const productOracles: Formula[] = [
   spec.INV_ERR_noServerErrorDialog,
 ];
 const runGuards: Formula[] = [spec.INV_SESSION_kept, spec.INV_BUSY_clears];
+// Round 2 (2026-11-26): the catalog's INV_ASK and CLICK_DROPPED, and the per-state seam snapshot.
+const round2: Formula[] = [spec.INV_ASK, spec.CLICK_DROPPED, spec.SEAMS_recorded];
 const generators: ActionGenerator<ActionTemplate>[] = [
   spec.explore,
   spec.burstRepeat,
   spec.recoverFromError,
   spec.waitWhileBusy,
   spec.escapeStuck,
+  spec.backFromHome,
 ];
 
-export const checked = [topOfTarget, topOfBurst, safetyRule].length + modelRules.length + productOracles.length + runGuards.length + generators.length;
+export const checked = [topOfTarget, topOfBurst, safetyRule].length + modelRules.length + productOracles.length + runGuards.length + round2.length + generators.length;

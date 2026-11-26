@@ -1,0 +1,50 @@
+// Pure reading for INV_ASK (T3.3, catalog F2/F4/F8; model: an unsaved change makes Close ask the save question;
+// BCIN-10868 and BCIN-10888 break it: Close after an accepted removal gives no prompt and the removal is lost).
+// A change is a 2xx template update (PUT api/model/reports/<id>) or manipulation (POST .../manipulations) the page
+// sent at least OPEN_SETTLE_MS after the editor session began (entering through consumption's Edit fires one at
+// once). Base probe P6: Resume alone already makes Close ask, and it is a manipulation, so it counts. Undo/Redo,
+// Re-Execute and Re-Prompt make the state unknown (onUncertain): no reading until the next editor session.
+// No imports, no DOM: ask.ts runs these in the page (state in sessionStorage); vitest tests them.
+
+type Req = { id: number; at: number; method: string; path: string; status: number | null };
+export type Close = { at: number; dirty: boolean; asked: boolean };
+export type Ask = { session: number | null; changeIds: number[]; uncertain: string | null; close: Close | null };
+export type AskView = { now: number; onEdit: boolean; saveDialog: boolean; requests: Req[] };
+
+export const OPEN_SETTLE_MS = 5000;
+// A Close with no save question and no navigation for this long did nothing (blocked, or a missed click).
+export const ASK_GIVE_UP_MS = 15000;
+const KEEP_IDS = 60;
+
+export const freshAsk = (): Ask => ({ session: null, changeIds: [], uncertain: null, close: null });
+
+const isChange = (r: Req) => r.status !== null && r.status >= 200 && r.status < 300
+  && ((r.method === "PUT" && /\/api\/model\/reports\/<id>$/.test(r.path)) || (r.method === "POST" && /\/manipulations$/.test(r.path)));
+
+const counted = (ask: Ask, requests: Req[], session: number): number[] => {
+  const fresh = requests.filter((r) => r.at >= session + OPEN_SETTLE_MS && isChange(r) && !ask.changeIds.includes(r.id)).map((r) => r.id);
+  return [...ask.changeIds, ...fresh].slice(-KEEP_IDS);
+};
+
+// The title-bar Close was pressed on the editor (ask.ts listener).
+export const onClose = (ask: Ask, at: number): Ask =>
+  ({ ...ask, close: { at, dirty: ask.changeIds.length > 0 && ask.uncertain === null, asked: false } });
+export const onUncertain = (ask: Ask, label: string): Ask => ({ ...ask, uncertain: ask.uncertain ?? label });
+
+const nextClose = (close: Close | null, v: AskView): Close | null => {
+  if (!close) return null;
+  if (v.saveDialog) return { ...close, asked: true };
+  if (close.asked) return null; // the question came and went (Cancel), still on the editor
+  return v.now - close.at > ASK_GIVE_UP_MS ? null : close;
+};
+
+// One state: [the next Ask, the violation or null]. Leaving the editor ends the session (and reads a pending Close).
+export const askState = (ask: Ask, v: AskView): [Ask, string | null] => {
+  if (!v.onEdit) {
+    const c = ask.close;
+    const missed = c !== null && c.dirty && !c.asked && !v.saveDialog;
+    return [freshAsk(), missed ? `Close left the editor with no save question after ${ask.changeIds.length} unsaved changes` : null];
+  }
+  const session = ask.session ?? v.now;
+  return [{ ...ask, session, changeIds: counted(ask, v.requests, session), close: nextClose(ask.close, v) }, null];
+};

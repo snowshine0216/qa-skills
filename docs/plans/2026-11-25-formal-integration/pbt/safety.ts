@@ -7,7 +7,7 @@ import { extract, getFingerprint, type ActionTemplate, type Fingerprint } from "
 import { ABLE_TO_FAIL, CLOSE_DONT_SAVE, STUCK_SECONDS } from "./config.ts";
 import { okState } from "./errorOk.ts";
 import { errorOkAllowed } from "./okRules.ts";
-import { centreOf, errorDialogs, safely, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
+import { centreOf, errorDialogs, safely, saveQuestions, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
 
 export const onLoginPage = extract((s) => s.window.location.pathname.includes("/auth/"));
 
@@ -24,15 +24,14 @@ export const loading = extract((s) => safely(false, () => spinning(s.document)))
 export const promptOpen = extract((s) => safely(false, () => shownEls(s.document, ".mstrPromptEditor, [class*=PromptEditor]").length > 0));
 
 // The save question (base sources S19; probes P2 and P3 saw "Do you want to save your report?" with Don't Save,
-// Save and Cancel). The text is JUSTIFIED by those probes; the dialog markup is UNVERIFIED (observe-dom TODO(ask)).
-export const saveDialog = extract((s) => safely(false, () =>
-  shownEls(s.document, "[role=dialog], [role=alertdialog], .ant-modal").some((n) => /do you want to save/i.test(n.innerText || ""))));
+// Save and Cancel). Text and markup JUSTIFIED (page.ts saveQuestions, round-2 probe).
+export const saveDialog = extract((s) => safely(false, () => saveQuestions(s.document).length > 0));
 
 // Busy (D6 + R6): a spinner, the execution overlay ("Cancel" / "Run in Background"), or a progress toast. The first
 // live run (2026-11-25 08:25Z, grid, F4) had it true in 1,442 of 2,161 states, and every stretch was a real load:
 // "Loading Data..." after the removals (11 s), and Edit Drill Map > Browse stuck on "Loading..." (35 s, until the
 // error dialog). So the selectors stay; the stuck case gets an escape (stuck below) and the trap is blocked.
-const busyNow = (d: Document): boolean => {
+export const busyNow = (d: Document): boolean => {
   const executing = shownEls(d, "[data-feature-id=content-execution-cancel], button, [role=button]")
     .some((n) => n.matches("[data-feature-id=content-execution-cancel]") || /^run in background$/i.test((n.innerText || "").trim()));
   const toast = shownEls(d, ".ant-message, .ant-notification, [role=status], [role=alert], [class*=toast i]")

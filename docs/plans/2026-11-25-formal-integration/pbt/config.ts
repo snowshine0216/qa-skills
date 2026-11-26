@@ -12,6 +12,10 @@ export const ABLE_TO_FAIL = false;
 // Close and Don't Save land on the Library home (base probe P3), outside --allow-url, which ends the run. Turn it on
 // only when the run enters through consumption -> Edit inside the boundary, where Don't Save returns to
 // consumption (P3).
+// Round 2 (2026-11-26 probe): under the report-mode application consumption's Edit drops /app/config/<app> and the
+// editor is then in grid mode (Region stayed in Report Objects), so report mode needs the direct /edit start. With
+// CLOSE_DONT_SAVE there, run.sh adds the exact Library home path (/app) to the boundary, and spec.ts offers only
+// Back on it, which reopens the editor.
 export const CLOSE_DONT_SAVE = false;
 
 // MODEL_OBS: true records a "modelObs" snapshot per state (modelObs.ts: observe-dom.js, the formal-observed/v1
@@ -20,7 +24,8 @@ export const MODEL_OBS = false;
 
 // FOCUS: the catalog's action focus (fixtures/catalog.json bombadil.actions). Empty: every feature action. Otherwise
 // only the feature generators of the named groups (spec.ts FOCUS_GROUPS); the D6 generic actions always stay.
-// run.sh refuses a name with no generator (failTemplateUpdate, slowTemplateUpdate and createBlankReport have none).
+// run.sh refuses a name with no generator (createBlankReport has none; failTemplateUpdate and slowTemplateUpdate are
+// the round-2 network seams, net.ts).
 export const FOCUS: string[] = [];
 
 // How long a product oracle's bad reading may last before it counts (seconds).
