@@ -11,6 +11,7 @@ import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
+import { sessionPeers } from './lib/verify/sessionPeers.mjs'
 import { costSession, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
 import { projectsDirOf } from '../../../lib/run-trace/usage/sessionFiles.mjs'
 
@@ -69,6 +70,7 @@ const runFolderDeps = (env) => ({
     isFile: (path) => existsSync(path) && statSync(path).isFile(),
     listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
     costSession,
+    sessionPeers,
     writeTaskMetrics,
     now: () => new Date(),
     skillMdPath: join(dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md'),

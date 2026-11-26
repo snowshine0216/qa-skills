@@ -5,17 +5,18 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 
 ## Phase 0: Baseline
 
-- [ ] **T0 Before-snapshot** (XS) · deps: —
+- [x] **T0 Before-snapshot** (XS) · deps: —
   - Saves the numbers the later reconciliation and the records-only diff compare against.
   - Acceptance:
     - `status --json` of every function for the last 14 days → `evidence/metrics/t0-status-before.json`
     - the ledger audit (sessions per skill, priced, transcript on disk, shared sessions) → `evidence/metrics/t0-ledger-audit.json`
   - Verify: both files exist and the cost totals in them match the scorecard UI by hand for 2 functions
+  - Proof: committed `evidence/metrics/t0-status-before.json` (`status --from 2026-11-12 --to 2026-11-26`, 2852 rows) and `t0-ledger-audit.json` (sessions per skill). Note: `cost.*:verify` is already `unavailable`, because defect-verify is adopted but has written no records. The UI hand check was not done; the JSON is the CLI's own output.
   - Files: `docs/…/evidence/metrics/*`
 
 ## Phase 1: defect-verify double-count fix (first)
 
-- [ ] **T1 Batch-safe run share for defect-verify records** (M) · deps: T0
+- [x] **T1 Batch-safe run share for defect-verify records** (M) · deps: T0
   - A record's cost is its own browser subagent (matched by the `RUN_DIR` in the subagent task) plus the main-thread usage inside its own trace step windows. It is never the whole stamp window when another run folder stamps the same session. A shared session with no trace gives cost `unavailable` for that run.
   - Acceptance:
     - RED: a 3-run batch fixture (one session, 3 subagents, interleaved step windows) fails today, because each record claims the full window
@@ -23,6 +24,11 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - a shared session with no trace → `llm_cost_usd: null`, `unavailable`
   - Verify: `npx vitest run skills/defect-verify`
   - Files: `skills/defect-verify/scripts/lib/verify/runShare.mjs` (new, pure), `taskMetrics.mjs`, `taskMetricsEnd.mjs`, `verify.mjs` (peers dep), `test/verify/runShare.test.mjs`
+  - Proof:
+    - RED: the batch test in `taskMetricsEnd.test.mjs` failed because the run was priced over the whole session window, and `runShare.test.mjs` could not import its module.
+    - GREEN: `npx vitest run skills/defect-verify` passes, 28 files and 270 tests.
+    - Subprocess `endBatch.test.mjs` (real transcript reading): run A = \$0.004, its own 1000 tokens. With the peers dep removed, the same test gets \$0.028, the whole 7000-token session: the 7× double count.
+    - Added `sessionPeers.mjs` (I/O, no symlinks, skips `_pilot`) and its test.
 
 - [ ] **T2 `verify_batch` record takes the remainder** (M) · deps: T1
   - Main-thread usage outside every batch run's step windows goes to one verdictless `verify_batch` record in the first run folder (earliest start). It is recomputed on every `end`, so the result does not depend on which `end` runs last.

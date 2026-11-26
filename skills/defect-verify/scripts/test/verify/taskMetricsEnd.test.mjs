@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 import { costSession, readTaskMetrics, validateTaskMetrics, writeTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { runEnd } from '../../lib/verify/runVerbs.mjs'
 import { writeEndMetrics } from '../../lib/verify/taskMetricsEnd.mjs'
@@ -60,5 +61,50 @@ describe('runEnd writes a task-metrics record', () => {
     const runDir = setup()
     await writeEndMetrics(runDir, metricsDeps({ loadSession: () => ({ sessionId: null }), costSession }))
     expect(readTaskMetrics(runDir)[0].record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+  })
+})
+
+describe('writeEndMetrics in a batch (one session stamps several run folders)', () => {
+  const OPUS = 'claude-opus-5-5'
+  const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
+  const stage = (stageName, lifecycle, s) => ({ kind: 'stage', stage: stageName, lifecycle, ts: T(s) })
+  const runIn = (root, key) => {
+    const dir = join(root, 'output', 'defect-verify', key, '20261121T1000Z-claude')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'results.json'), JSON.stringify({ verdict: 'pass' }))
+    return dir
+  }
+  const main = [entry('10:05:00', 1000), entry('10:15:00', 2000), entry('10:45:00', 4000)]
+  const sub = [entry('10:07:00', 5000)]
+  const batch = () => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-batch-'))
+    const a = runIn(root, 'BCVE-1')
+    const b = runIn(root, 'BCVE-2')
+    const traces = {
+      [a]: [stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:10:00')],
+      [b]: [stage('read-ticket', 'open', '10:10:00'), stage('read-ticket', 'close', '10:20:00')],
+    }
+    const deps = metricsDeps({
+      readTrace: (dir) => traces[dir] ?? [],
+      loadSession: (dir) => ({ runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('11:00:00'),
+        main: { measured: true, usage: main }, subagents: [{ namesThisRun: dir === a, namesOtherRun: dir !== a, usage: sub }] }),
+      sessionPeers: ({ runDir }) => [a, b].filter((d) => d !== runDir),
+      costSession: () => { throw new Error('a batch run must not be priced over the whole session window') },
+      now: () => new Date(T('11:00:10')),
+    })
+    return { a, b, deps }
+  }
+  const usd = (m, s = []) => costSessionUsage({ main: m, subagents: s.length ? [{ id: 'x', usage: s }] : [] }).usd
+
+  it('each record holds only its own share; the records do not add up to more than the session', async () => {
+    const { a, b, deps } = batch()
+    expect(await writeEndMetrics(a, deps)).toBe('')
+    expect(await writeEndMetrics(b, deps)).toBe('')
+    const ra = readTaskMetrics(a)[0].record
+    const rb = readTaskMetrics(b)[0].record
+    expect(ra.llm_cost_usd).toBeCloseTo(usd([main[0]], sub), 12)
+    expect(rb.llm_cost_usd).toBeCloseTo(usd([main[1]]), 12)
+    expect(ra.llm_cost_usd + rb.llm_cost_usd).toBeLessThan(usd(main, sub))
+    expect(validateTaskMetrics(ra, { runDir: a })).toEqual([])
   })
 })
