@@ -152,8 +152,8 @@ describe('harness-scorecard CLI', () => {
       const result = run(['read', 'formal', '--dry-run'], { QA_SKILLS_MAIN_ROOT: fixture })
       expect(result.status).toBe(0)
       const body = JSON.parse(result.stdout)
-      expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'formal', rows: { formal: 35 }, quarantine: { total: 0 } })
-      expect(body.kinds).toEqual({ 'tlc-run': 4, coverage: 1, result: 6, 'pbt-run': 5, surface: 1, 'backlog-item': 16, plan: 2 })
+      expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'formal', rows: { formal: 41 }, quarantine: { total: 0 } })
+      expect(body.kinds).toEqual({ 'tlc-run': 4, coverage: 1, result: 6, 'pbt-run': 5, surface: 1, 'backlog-item': 16, plan: 2, arrow: 3, compare: 1, walks: 1, model: 1 })
       expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['formal-tlc', 'ok'], ['formal-plans', 'ok'], ['formal-pbt', 'ok'], ['formal-base', 'ok']])
       expect(existsSync(join(fixture, 'output', 'harness-scorecard'))).toBe(false)
     } finally {

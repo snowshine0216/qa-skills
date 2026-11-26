@@ -1,0 +1,33 @@
+{
+  "schema": "formal-walks/v1",
+  "at": "2026-11-25T12:00:00Z",
+  "module": "BCIN6386Formal",
+  "target": "cases",
+  "maxSteps": 12,
+  "graphStates": 214772,
+  "targetArrows": 2,
+  "coveredArrows": 2,
+  "walks": [
+    {
+      "id": "W1",
+      "fixture": [{ "path": "ext.setting", "value": "\"grid\"" }],
+      "start": "Report closed",
+      "steps": [
+        { "step": "you open the editor URL", "to": "Editor paused, setting remove-from-grid", "arrow": false, "newArrow": false, "case": null },
+        { "step": "you resume data retrieval", "to": "Editor live, setting remove-from-grid", "arrow": false, "newArrow": false, "case": null },
+        { "step": "you click \"x\" on a grid object", "to": "Object gone from the grid, still in report", "arrow": true, "newArrow": true, "case": "TC-01" }
+      ]
+    },
+    {
+      "id": "W2",
+      "fixture": [{ "path": "ext.setting", "value": "\"report\"" }],
+      "start": "Report closed",
+      "steps": [
+        { "step": "you open the editor URL", "to": "Editor paused, setting remove-from-report", "arrow": false, "newArrow": false, "case": null },
+        { "step": "[ResumeRetrieval]", "to": "Editor live, setting remove-from-report", "arrow": false, "newArrow": false, "case": null },
+        { "step": "you click \"x\" on a grid object", "to": "Object gone from the report", "arrow": true, "newArrow": true, "case": "TC-07" }
+      ]
+    }
+  ],
+  "uncovered": []
+}

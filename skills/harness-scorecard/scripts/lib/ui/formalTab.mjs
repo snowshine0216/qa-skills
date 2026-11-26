@@ -1,11 +1,13 @@
 // The Formal verification tab's data (SPEC-scorecard-formal-tab §3). Pure: ledger rows + the page filter →
-// { plans, runs, planRuns, sideBySide, surfaces }. Every number comes from the formal rows and the plan
+// { plans, runs, planRuns, sideBySide, surfaces }; each plan carries its heatmap, rule board, stories and walks
+// (formalModel.mjs, SPEC formal-integration S3). Every number comes from the formal rows and the plan
 // runs' run-cost rows; nothing is computed in the browser. Unknown stays null ("not recorded").
 // Surfaces are the base's current state, so the span does not narrow them.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { ableToFailOf, baseRulesBySurface, passesReplayGate } from '../metrics/formal.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
 import { planCostOf, planRunCosts } from './formalCosts.mjs'
+import { planModelOf } from './formalModel.mjs'
 
 const PLACES = ['question', 'alignment', 'case', 'backlog', 'none']
 const formalOf = (rows, kind) => rows.filter((r) => r.lane === 'formal' && r.facts?.kind === kind)
@@ -20,7 +22,7 @@ const funnelOf = (check, coverage, results) => ({
   went: Object.fromEntries(PLACES.map((p) => [p, results.filter((r) => (r.facts.placements ?? []).includes(p)).length])),
 })
 
-const planCard = (rows, bases) => (planRow) => {
+const planCard = (rows, bases, allRows) => (planRow) => {
   const { folder } = planRow.facts
   const runs = byFolder(formalOf(rows, 'tlc-run'), folder)
   const coverage = newest(byFolder(formalOf(rows, 'coverage'), folder), 'at')
@@ -30,6 +32,7 @@ const planCard = (rows, bases) => (planRow) => {
     folder, key: planRow.facts.key,
     funnel: funnelOf(check, coverage, byFolder(formalOf(rows, 'result'), folder)),
     tlc: { runs: runs.length, machineMs: runs.length ? sumOrNull(runs.map((r) => r.facts.wallMs)) : null, coverageMs: coverage?.facts.wallMs ?? null, ableToFail },
+    model: planModelOf({ rows, allRows, folder, check, bases }),
   }
 }
 
@@ -64,7 +67,7 @@ export const formalTab = (rows, { filter = {} } = {}) => {
   const planRuns = planRunCosts(inSpan.filter((r) => r.lane === 'run-cost' && r.facts?.skill === 'qa-test-plan'), (f) => minutes.get(f) ?? null)
   const sessions = inSpan.filter((r) => r.lane === 'session-usage')
   return {
-    plans: plans.filter((p) => p.facts.hasModel).map(planCard(inSpan, baseRulesBySurface(formalOf(rows, 'surface')))),
+    plans: plans.filter((p) => p.facts.hasModel).map(planCard(inSpan, baseRulesBySurface(formalOf(rows, 'surface')), rows)),
     runs: formalOf(inSpan, 'pbt-run').sort((a, b) => String(a.facts.startedAt ?? '').localeCompare(String(b.facts.startedAt ?? ''))).map(pbtRun),
     planRuns,
     sideBySide: sideBySide(plans, planCostOf(planRuns, sessions)),

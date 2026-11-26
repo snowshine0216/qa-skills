@@ -36,11 +36,91 @@ They serve every surface. Each finds the base from the feature module's `EXTENDS
 |---|---|
 | `run-feature.sh` | checks a feature module, or a base alone, with the statechart skill, and writes the run's record `<out>/run.json` (`formal-tlc-run/v1`: counts from `tlc.out`, rules from `report.md`, and `featureRulesBroken`, the broken rules that are not `INVARIANT`s of the surface's base cfg) whatever statechart's exit, which it keeps. A module in `<feature-dir>/model/` also appends a pointer to `<feature-dir>/formal/runs.jsonl`; `--feature-dir <dir>` and `--purpose check\|able-to-fail\|base` set them for a copy outside `model/` (tests: `bash tests/qa_test_plan_run_feature.sh`) |
 | `dump-graph.sh` | dumps a feature module's full TLC state graph (no rules checked) for the coverage check (tests: `bash tests/qa_test_plan_dump_graph.sh`) |
-| `out-dir.sh` | the default output folder for both: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
+| `run-trace.sh` | spike (S2): runs TLC on a generated trace or witness module that `EXTENDS <Feature>Obs.tla` (beside the feature module), with the feature cfg's constants only; `scripts/check-trace.mjs` and `scripts/trace-from-counterexample.mjs` call it. Findings: `docs/plans/2026-11-25-formal-integration/trace-validation-spike.md` (tests: `bash tests/qa_test_plan_run_trace.sh`) |
+| `run-tlc.sh` | runs TLC once on a feature module with a cfg as written (one worker, no `-continue`); `scripts/assumption-sweep.mjs` calls it per run of an assumption sweep ([report-editor README](report-editor/README.md#assumption-switches)) (tests: `bash tests/qa_test_plan_run_tlc.sh`) |
+| `report-editor/observe-dom.js` | spike (S2): reads what the report editor shows (grid, Report Objects; undo, retrieval, ask and consume UNVERIFIED) for an observed trace, in a Bombadil extract or Playwright `page.evaluate` |
+| `out-dir.sh` | the default output folder for the runners: the primary checkout's `output/qa-test-plan/models/<module>/<UTC stamp>-<cfg>/` |
 | `resolve-base.sh` | `EXTENDS` → registry entry (`scripts/resolve-base.mjs`). An unknown base exits 2; a `candidate` base warns on stderr |
 
 `QA_MODELS_REGISTRY` points the tools at another registry file (tests and backtests). `check-model-coverage.mjs`
 and `freeze-draft.mjs` resolve the base the same way.
+
+Browser exploration of the report editor (Bombadil, not a model tool): the T3.2 spec in
+`docs/plans/2026-11-25-formal-integration/pbt/` reaches the BCIN-6386 controls and carries the model rules
+INV_GONE_STAYS_GONE, INV_RFR_RESETS_UNDO and INV_GRID_IN_REPORT as properties. `run.sh` runs it (`MODE=grid` is the
+able-to-fail); `check.sh` type-checks and load-checks it offline (tests: `bash tests/formal_integration_pbt_run.sh`).
+See its `README.md`.
+
+## Model walks
+
+`node skills/qa-test-plan/scripts/model-walks.mjs <feature-dir> [--all] [--max-steps n]` dumps the feature module's
+full state graph (as the coverage check does) and turns it into a few short test walks from the start states that
+together take every arrow `model/coverage.md` maps to a case (`--all`: every base × feature arrow). Each walk keeps
+taking the nearest remaining arrow until the next one would pass `--max-steps` (default 12; a walk's first leg may
+pass it, and walks.md says so). It writes `model/walks.md` (a case → walks table, then each walk as numbered steps
+with its set-up, the variables where its start state differs from the other start states) and `formal/walks.json`
+(`formal-walks/v1`, read by the scorecard), and prints a one-line JSON summary. Exit 0 when every target arrow is
+covered, 1 when some stay uncovered (listed in both files), 2 on a usage or layout error (it needs a feature folder,
+and `model/coverage.md` unless `--all`). Tests: `npx vitest run skills/qa-test-plan/scripts/test/model-walks.test.mjs`.
+
+## AC map
+
+`node skills/qa-test-plan/scripts/check-ac-map.mjs <feature-dir>` checks `model/ac-map.md`, which maps every
+acceptance criterion in the sources to the model. The file holds a `| AC | Text (short) | Maps to | Note |` table,
+one row per AC id (`AC<n>` or `AC<n><letter>`: AC4b and AC4c are their own rows), and optionally a line
+`Source: <source>, AC1..AC10` that declares the range. "Maps to" is one or more of: an `INV_*` rule, a `REACH_*`
+target, a feature action (`YouClickXOnAChip`), any operator the module or its base defines, with plan cases (`TC-n`)
+only as a secondary reference; or `not modelled: <reason>` (the reason is required). Problems, one each:
+
+- an AC id the feature module, `briefing.md` or `test-plan.md` mentions (`AC1–3`, `AC8-9` and `AC1..AC10` expand)
+  that has no row, and a number of the declared range that has no row;
+- a name the module and its base do not define; an `INV_`/`REACH_` name that is defined but not an `INVARIANT` of
+  the feature cfg (a rule nobody checks); a TC id the plan does not have; a row that names only TC ids;
+- an empty `not modelled:` reason, an empty "Maps to", a bad AC id, a repeated AC.
+
+It prints `{ok, acs, notModelled, casesChecked, problems}` on one line. Exit 0 ok, 1 problems, 2 usage or layout
+(no feature module, a bare model folder, or no `model/ac-map.md`). `check-model-coverage.mjs` adds the same problems
+(and `acMapChecked: true`) when `model/ac-map.md` exists, and is unchanged when it does not. The logic is
+`scripts/lib/model/acMap.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/check-ac-map.test.mjs
+skills/qa-test-plan/scripts/test/model/acMap.test.mjs`.
+
+## Backtest fixture catalog
+
+`node skills/qa-test-plan/scripts/check-fixture-catalog.mjs [catalog.json] [--no-resolve]` checks the Bombadil
+known-bug backtest fixtures (`formal-fixture-catalog/v1`, default
+`docs/plans/2026-11-25-formal-integration/fixtures/catalog.json`, readable form `catalog.md` beside it). It requires:
+- ids F1..F8, each once;
+- `BCIN-<n>` target keys, each with its trigger, and every `requiredDefects` key targeted;
+- unique copy names `RPT_FORMAL_<Fn>_<slug>`;
+- on every fixture: a source, build steps, a grid definition whose objects are in Report Objects, and Bombadil
+  actions and properties from the T3.2/T3.3 vocabulary;
+- an inventory record that the inventory's own `mergeObjects` accepts, with `object_id` null until the copy is built;
+- for F8, exactly one attribute and one metric, mapped to the model units A and M.
+
+It then resolves every inventory source on (folder_path, name) and object_id through the `strategy-object-inventory`
+query verb (read-only). It prints one JSON line. Exit codes: 0 when the catalog is valid and every source resolves,
+1 on problems or an unresolved source, 2 on a usage error or an unreadable file. The logic lives in
+`scripts/lib/formal/fixture{Catalog,Parts,Sources}.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/fixture*`
+and `checkFixtureCatalogCli.test.mjs`.
+
+## Replay gate (Bombadil violations)
+
+`skills/qa-test-plan/scripts/lib/formal/replay{Window,Oracle,Verdict}.mjs` (pure) plan the 2-of-3 replay of a
+Bombadil violation: from a `bombadil trace --json` file and a property they take the action window (the last 8
+non-Wait actions before the onset; a "stayed" tracker reading is moved back to the "x" that started its 10 s timer),
+turn it into human-paced steps (chip "x" by name, hover-only for a hover click that hit an overlay, the spec's
+custom action as a real hover-then-click, Wait as a pause), and read the oracle from the violated property's cell
+(tracker, errorDialog, consoleErrors, ...). The live runner is
+`docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs` (Playwright; usage and controls in that folder's
+README). Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/replay*`.
+
+## Assumption sweep
+
+`node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs TLC on
+every combination of a feature module's assumption switches (`\* SWITCH Q<n>: ...` + `CONSTANT <Name>`) and writes
+the decision table `model/decisions.md` and `formal/decisions.json` (`formal-decisions/v1`); `<feature-dir>
+--briefing` prints, per question, the rows to paste into `briefing.md` from that record. The convention and
+the run details: [report-editor README](report-editor/README.md#assumption-switches).
 
 ## Checking the registry
 

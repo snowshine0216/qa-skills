@@ -115,6 +115,18 @@ describe('check-model-coverage.mjs: Results table, able-to-fail and coverage.jso
     expect(runTlc(dir).status).toBe(0);
   }, 250000);
 
+  // model/ac-map.md is optional; when it is there, its problems join the list (check-ac-map.test.mjs has the rest).
+  it.skipIf(!hasTlc)('adds the problems of model/ac-map.md when it exists', () => {
+    const dir = copy('ac-map');
+    writeFileSync(join(dir, 'model/ac-map.md'), ['Source: fixture spec §1, AC1..AC2', '',
+      '| AC | Text (short) | Maps to | Note |', '|---|---|---|---|', '| AC1 | the DE editor opens | YouOpenTheDEEditor | |', ''].join('\n'));
+    const result = runTlc(dir);
+    expect(result.status).toBe(1);
+    expect(JSON.parse(result.stdout)).toMatchObject({
+      acMapChecked: true, problems: ['AC2 is in the declared range AC1..AC2 (line 1) but has no row'],
+    });
+  }, 125000);
+
   it.skipIf(!hasTlc)('fails when no able-to-fail run broke a feature rule', () => {
     const dir = copy('results-no-atf');
     edit(join(dir, 'formal/runs.jsonl'), text => text.split('\n').filter(line => !line.includes('"able-to-fail"')).join('\n'));

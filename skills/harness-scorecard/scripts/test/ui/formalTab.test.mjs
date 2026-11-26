@@ -47,6 +47,34 @@ describe('formalTab', () => {
     expect(tab.plans[0].tlc).toEqual({ runs: 3, machineMs: 81000 + 52000 + 107000, coverageMs: 18400, ableToFail: { hit: true, code: 'broke-feature-rule', rules: ['INV_RemoveFromReportGone', 'INV_XRemovesOnlyFromGrid'] } })
   })
 
+  it('each model plan: the heatmap over its coverage.md arrows, the old plan read at freeze and final', () => {
+    const { heatmap } = tab.plans[0].model
+    expect(heatmap.compare).toEqual({ against: 'BCIN-6386', at: '2026-11-25T06:10:00Z', unmatched: 0 })
+    expect(heatmap.tiles).toEqual({
+      frozen: { arrows: 3, model: 2, old: 1, both: 1, neither: 1 },
+      final: { arrows: 3, model: 2, old: 2, both: 1, neither: 0 },
+    })
+    expect(heatmap.rows.map((r) => r.from)).toEqual(['Editor live, setting remove-from-grid', 'Editor live, setting remove-from-report'])
+  })
+
+  it('each model plan: the rule board from the latest check run, the newest run of each cfg, the Results table and the rule comments', () => {
+    const { rules } = tab.plans[0].model
+    expect(rules.map((r) => [r.name, r.kind, r.result.code])).toEqual([
+      ['INV_XRemovesOnlyFromGrid', 'feature', 'breaks'], ['INV_RemoveFromReportGone', 'feature', 'holds'], ['INV_UndoRestores', 'feature', 'holds'],
+      ['INV_NoXWithoutPrivilege', 'feature', 'holds'], ['INV_GridMatchesReport', 'feature', 'holds'],
+      ['REACH_ReportModeX', 'reach', 'breaks'], ['REACH_SettingChangedMidEdit', 'reach', 'breaks'],
+    ])
+    expect(rules[0]).toMatchObject({ plain: 'with the setting on remove-from-grid, "x" leaves Report Objects as they were.', wentTo: 'Q4', result: { steps: 7 } })
+    expect(rules[1].result).toEqual({ code: 'holds', states: 214772, cfg: 'BCIN6386Formal.cfg' })
+    expect(rules.find((r) => r.name === 'REACH_SettingChangedMidEdit').wentTo).toBe('Align 6')
+  })
+
+  it('each model plan: one story per broken feature rule and reach target, and the walks summary', () => {
+    const { stories, walks } = tab.plans[0].model
+    expect(stories.map((s) => [s.name, s.steps, s.path.length])).toEqual([['INV_XRemovesOnlyFromGrid', 7, 7], ['REACH_ReportModeX', 5, 5], ['REACH_SettingChangedMidEdit', 9, 9]])
+    expect(walks).toMatchObject({ walks: 2, steps: 6, targetArrows: 2, coveredArrows: 2 })
+  })
+
   it('PBT runs oldest first, the D6 history marked as surface runs', () => {
     expect(tab.runs.map((r) => [r.run, r.featureKey, r.surfaceRun])).toEqual([
       ['20261124T010941Z-RPT_BOMBADIL_M1_20261124', null, true], ['20261124T011813Z-RPT_BOMBADIL_M2_20261124', null, true],

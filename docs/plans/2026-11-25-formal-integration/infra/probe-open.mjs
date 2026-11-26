@@ -1,0 +1,24 @@
+// T3.5 debug: log in as the lane, open one URL, report the units shown and API errors. Usage: node probe-open.mjs <path> <png>
+import { chromium } from 'playwright';
+import { readEnv } from './rest.mjs';
+const env = readEnv();
+const LIB = env.QA_ENV_TEC_L_1183620_LIBRARY_URL.replace(/\/$/, '');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const [url, OUT] = process.argv.slice(2);
+const b = await chromium.launch({ channel: 'chrome', headless: true });
+const p = await (await b.newContext({ viewport: { width: 1440, height: 900 }, ignoreHTTPSErrors: true })).newPage();
+const resp = [];
+p.on('response', (r) => { if (r.status() >= 400 && /api\//.test(r.url())) resp.push(r.status() + ' ' + r.request().method() + ' ' + r.url().replace(/^https?:\/\/[^/]+/, '').slice(0, 120)); });
+await p.goto(LIB + '/auth/ui/loginPage');
+await p.locator('#loginForm input[name=username]').fill(env.QA_FORMAL_BACKTEST_USER);
+await p.locator('#loginForm input[name=password]').fill(env.QA_FORMAL_BACKTEST_PASS);
+await p.locator('#loginButton').click({ noWaitAfter: true });
+await p.waitForURL((u) => !String(u).includes('/auth/'), { timeout: 60000 });
+await sleep(5000);
+const home = p.url().replace(/^https?:\/\/[^/]+/, '');
+await p.goto(LIB + url, { timeout: 90000 });
+for (let i = 0; i < 60 && !(await p.locator('.object-card-item-unit').count()); i++) await sleep(1000);
+await sleep(3000);
+await p.screenshot({ path: OUT });
+console.log(JSON.stringify({ home, now: p.url().replace(/^https?:\/\/[^/]+/, ''), units: await p.locator('.object-card-item-unit').count(), errors: resp.slice(0, 15) }));
+await b.close();
