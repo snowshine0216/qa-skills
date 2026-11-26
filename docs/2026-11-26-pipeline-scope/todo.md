@@ -1,0 +1,82 @@
+# Todo: pipeline scope + task-metrics contract
+
+Spec: [`SPEC.md`](SPEC.md) · Plan: [`plan.md`](plan.md). Every code task is TDD: RED, then GREEN,
+then refactor, then commit. Record the proof under each task when it is done.
+
+## Phase 0
+- [ ] **T0 Baseline**: save today's `status --metric` cost and areview outputs and the five live view
+  snapshots (secrets removed) to `docs/2026-11-26-pipeline-scope/evidence/`.
+
+## Phase 1: Foundation
+- [ ] **T1 `lib/task-metrics` contract** (M)
+  - Acceptance: schema v1 with `round_id`, `attempt` and `attempts[]`; the validator rejects unknown
+    keys, negative numbers, paths outside the run folder, secrets, `attempt ≠ attempts.length`, and
+    totals that differ from the attempt sums; an atomic writer with `versions/`. The owner's example
+    (plus the new fields) validates.
+  - Verify: `npx vitest run lib/task-metrics`
+- [ ] **T2 Move the pure transcript costing to `lib/task-metrics/cost.mjs`** (M)
+  - Acceptance: per-session and per-subagent cost; the scorecard re-imports it; the moved tests pass;
+    the T0 cost numbers are unchanged.
+  - Verify: `npx vitest run lib/task-metrics skills/harness-scorecard`
+- [ ] **T3 Jenkins reads: `inQueue`, lastBuild causes, and a parent's `MSTR_PLATFORM_VERSION`** (S)
+  - Acceptance: `view-snapshot` gains `inQueue` and causes; a parent `status` read returns only
+    `MSTR_PLATFORM_VERSION` (a test asserts no other parameter key leaves `jenkinsIo`); a child's
+    last-10 builds by cause; existing callers are unaffected.
+  - Verify: `npx vitest run skills/jenkins`
+
+## Phase 2: Rounds and profiles
+- [ ] **T4 `round.mjs`** (M)
+  - Acceptance: on the five fixtures, every view's round is `@11.6.1200.0167` with the probe's
+    parents (ReportEditor #922 + #894; Grid #252, #410 and #421); Dashboard#68 (empty version) is a
+    straggler; jobs started by hand, disabled jobs and multijobs are excluded; pending is detected;
+    a requested older version picks children by cause; versions compare numerically.
+- [ ] **T5 Gather and run use the round** (M)
+  - Acceptance: only the round's child builds are reviewed, and multijobs never become cases;
+    builds already reviewed are skipped (`ROUND_ALREADY_REVIEWED`); a same-version multijob re-run
+    adds `re-run` attempts; the platform version and `pending[]` appear in run.json, the summary,
+    the report, `status` and `list`; `view` and `pipeline` are on every case; `--platform-version`
+    and `--allow-pending` work.
+- [ ] **T6 `schedule due` and the round deadline** (S)
+  - Acceptance: a pending round before the deadline gives `round-pending` and is skipped; after the
+    deadline it is reviewed.
+- [ ] **T10 Five profiles, `afternoon` retired, `legacyProfiles` history** (M)
+  - Acceptance: `schedule.model` is `claude-sonnet-5-5`; history, R-DUP, clearance, open calls and
+    the hand check of earlier calls find `afternoon` calls by source view; the self-test profile is
+    updated; `grok-bot.md` lists five tasks.
+
+- [ ] **T10b Credential store in `.env` (D7)** (M)
+  - Acceptance: a managed block, an atomic 0600 write under a lock, `AREVIEW_CRED_<HOST>_<USER>_PASS`
+    keys, a value-free index, rotation updates the value, lines outside the block are never touched;
+    `hand-login.sh` / `hand-setup.sh` take `env:` key refs; the fix `localRun` uses the case key;
+    `credentials list|forget`; a grep test proves no value leaves the block.
+  - Verify: `npx vitest run skills/automation-review skills/qa-wdio-fix-jobs`; `bash tests/automation_review_scheduled.sh`
+
+## Phase 3: Metrics writers
+- [ ] **T7 automation-review writes `failure_triage`, `review_run` and `script_fix` records** (L)
+  - Acceptance: attempts come from the judge, judge-repair, rule, hand, hand-retry, fix and
+    re-review rounds; the cost attribution sums to the run total; evaluation is updated on settling
+    events; `--minutes` on `outcome add` and `approve`; the self-test asserts the files.
+- [ ] **T8 defect-verify writes `defect_verification` records** (M)
+- [ ] **T9 `metrics backfill`** (M)
+  - Acceptance: it covers existing runs, legacy ones included; `unavailable` where no transcript is
+    left; nothing else in the run changes.
+
+## Phase 4: Scorecard
+- [ ] **T11 The `taskmetrics` collect source; adopted skills are not priced from transcripts** (M)
+- [ ] **T12 Real `pipeline` dimension, an All-plus-per-pipeline breakdown for every areview metric
+  and for cost, the `attempt` dimension, and the `platform-version` dimension and filter (CLI and
+  `/api`)** (M)
+- [ ] **T13 `areview.tc-fail-frequency`** (M)
+  - Acceptance: per pipeline and TC: failed rounds, rounds the job ran, the rate, the streak, the
+    last class and the Jira link.
+- [ ] **T14 UI: pipeline column groups, TC frequency table, attempts column, and a platform-version
+  input that takes a typed version or a known one** (M)
+  - Verify: Playwright at desktop and mobile sizes → `output/playwright/`
+
+## Phase 5: Docs, guard, verify
+- [ ] **T15 Docs and the adoption guard**
+  - Acceptance: SKILL.md for automation-review (version 2.0.0, Metrics section), harness-scorecard and
+    defect-verify; the AGENTS.md "Task metrics contract" rule; METRICS-CATALOG; the
+    `lib/tests/taskMetricsAdoption.test.mjs` guard.
+- [ ] **T16 Live verification** against SPEC criteria 1–9 (`run --profile grid --dry-run --no-judge`
+  live, `npm test`), with evidence in `evidence/`.
