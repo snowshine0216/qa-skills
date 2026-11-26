@@ -55,7 +55,7 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 
 ## Phase 2: Contract extensions (`lib/task-metrics`)
 
-- [ ] **T3 Optional `steps` with `phase` and `status`** (S) · deps: T2
+- [x] **T3 Optional `steps` with `phase` and `status`** (S) · deps: T2
   - Validator support for `steps` (C1).
   - Acceptance:
     - bad group, negative value, unknown key and bad status are rejected
@@ -63,6 +63,11 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
     - every existing fixture still validates
   - Verify: `npx vitest run lib/task-metrics`
   - Files: `schema.mjs`, `checks.mjs`, `validate.mjs`, `tests/steps.test.mjs`
+  - Proof:
+    - RED: 8 failing (the steps tests and the schema keys).
+    - GREEN: `npx vitest run lib/task-metrics` passes, 128 tests.
+    - The automation-review, defect-verify and scorecard reader suites and the adoption guard are still green.
+    - The rules are in a new `stepRules.mjs`; `checks.mjs` needed no change.
 
 - [ ] **T4 `backfill` source, attempt `cost_source`, `shared_session`** (S) · deps: T3
   - C1 cost-source rules.
