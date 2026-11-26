@@ -54,6 +54,53 @@ describe('selectHandChecks: order, every runnable check (batches, not a cap: 202
   })
 })
 
+describe('selectHandChecks: one check per TC across earlier runs (#1264)', () => {
+  const SAME_DAY_2 = 'synth:2026-11-15-2'
+
+  it('two earlier runs with an open call on the same TC: one check (the newest call), the older call its sibling', () => {
+    const older = qaItem({ tcId: 'TC3003', runId: OLDER, cluster: 'Old_WDIO#1:cccc3333' })
+    const newer = qaItem({ tcId: 'TC3003', runId: OLD, cluster: 'Old_WDIO#2:cccc4444' })
+    const out = selectHandChecks({ current: [], earlier: [older, newer] })
+    expect(idsOf(out.selected)).toEqual([newer.kase.caseId])
+    expect(out.selected[0]).toMatchObject({ origin: 'earlier', runId: OLD })
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([older.kase.caseId])
+  })
+
+  it('on the same review date the later run (-2) is the newest call', () => {
+    const first = qaItem({ tcId: 'TC3003', runId: OLD })
+    const second = qaItem({ tcId: 'TC3003', runId: SAME_DAY_2 })
+    const out = selectHandChecks({ current: [], earlier: [second, first] })
+    expect(idsOf(out.selected)).toEqual([second.kase.caseId])
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([first.kase.caseId])
+  })
+
+  it('orders earlier checks by the group\'s oldest call, siblings included', () => {
+    const tc3Old = qaItem({ tcId: 'TC3003', runId: 'synth:2026-11-10', cluster: 'A_WDIO#1:aaaa1111' })
+    const tc3New = qaItem({ tcId: 'TC3003', runId: OLD, cluster: 'A_WDIO#1:aaaa1111' })
+    const tc4 = qaItem({ tcId: 'TC4004', runId: OLDER, cluster: 'B_WDIO#1:bbbb1111' })
+    const out = selectHandChecks({ current: [], earlier: [tc4, tc3New, tc3Old] })
+    expect(idsOf(out.selected)).toEqual([tc3New.kase.caseId, tc4.kase.caseId])
+  })
+
+  it('a cluster of an earlier run keeps its other TCs as siblings next to a TC\'s older calls', () => {
+    const a = qaItem({ tcId: 'TC1001_01', runId: OLD })
+    const b = qaItem({ tcId: 'TC1001_02', runId: OLD })
+    const bOlder = qaItem({ tcId: 'TC1001_02', runId: OLDER })
+    const out = selectHandChecks({ current: [], earlier: [bOlder, b, a] })
+    expect(idsOf(out.selected)).toEqual([a.kase.caseId])
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([b.kase.caseId, bOlder.kase.caseId])
+  })
+
+  it('mixed: earlier calls on a TC this run checks stay siblings of this run\'s check', () => {
+    const now = qaItem({ tcId: 'TC1001_01' })
+    const old = qaItem({ tcId: 'TC1001_01', runId: OLD })
+    const older = qaItem({ tcId: 'TC1001_01', runId: OLDER })
+    const out = selectHandChecks({ current: [now], earlier: [old, older] })
+    expect(idsOf(out.selected)).toEqual([now.kase.caseId])
+    expect(out.selected[0].siblings.map((s) => s.caseId)).toEqual([older.kase.caseId, old.kase.caseId])
+  })
+})
+
 describe('selectHandChecks: an unresolved open URL warns and goes ahead (owner decision B)', () => {
   it('dispatches a cluster whose cases lack the open URL, with a warning, in the order of the others', () => {
     const url = qaItem({ tcId: 'TC1001_01', openUrl: false })

@@ -97,6 +97,12 @@ re-render (SPEC-report-render).
   (outside the cap). An unresolved open URL no longer blocks (owner decision B below).
   An earlier open call on a TC this run checks is a **sibling** of this run's check (one browser check
   per TC; it inherits the verdict). Earlier calls of other TCs group by that run's cluster, oldest first.
+  *Clarified 2026-11-26 (#1264):* one browser check per TC across earlier runs too. Before the cluster grouping, the
+  earlier calls of each TC this run does not check collapse to the TC's newest call (latest reviewDate, then the later
+  run of that day, `-2` after the first, then caseId). That call goes into its run's cluster group; the TC's older calls
+  are siblings of the check that covers it, so `hand-resume` writes one inherited `hand-verdict` per older call
+  (`settles` = that call, `inherited: true`). Earlier checks are ordered by their group's oldest call (siblings
+  included), oldest first.
 - **Approvals:** an `Approval` with `for: hand-action` on the representative's caseId approves all its
   steps needing permission (an Approval names no step). It must exist when `hand` runs (`approve` takes a
   `handed-off` run). Since owner decision C it unlocks nothing for scripted actions: the manifest audit
