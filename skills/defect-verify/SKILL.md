@@ -2,7 +2,7 @@
 name: defect-verify
 disable-model-invocation: true
 description: Human-invoked verify queue for Ready For Validation defects. Pilot mode samples RTT defects (filter 30581) and records, read-only, whether each one is testable and why not. Lists the current user's defects, proves the fix is in the test env (build-inclusion), confirms it with strategy-test, records every step's time, tokens and cost, then, after human approval, posts the comment and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked.
-version: 3.1.0
+version: 3.2.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -68,7 +68,7 @@ Shell state may not survive between tool calls: pass the literal `RUN_DIR` print
 
 ## Verify one defect
 
-1. **Read the ticket** (`read-ticket`) with `jira-cli`: description, every comment, linked issues, and every linked PR. Ask for the test env slot (`--env`) if the ticket and the human do not name one.
+1. **Read the ticket** (`read-ticket`) with `jira-cli`: description, every comment, linked issues, and every linked PR. Find the env with `bash skills/defect-verify/scripts/run.sh envs <KEY>`. It lists the repro hosts the ticket names, and for each one the `--env` slot to pass (`ready`), the `QA_ENV_*` keys still missing (`slot-missing`), or why the env is out of scope (`unsupported`, `unknown`). See [references/environments.md](references/environments.md). If the ticket names no env, ask the human for the slot.
 2. **Prove the fix is in the env** (`build-inclusion`). Run `build-inclusion check --key <KEY> --pr <url> … --env <SLOT> --json`, save the JSON to `<RUN_DIR>/inclusion.json`, and act on `nextAction` exactly as [strategy-test issue-confirmation](../strategy-test/workflows/issue-confirmation.md) step 1a says:
 
    | nextAction | Outcome |
@@ -140,17 +140,18 @@ Use when the human asks for a pilot, a sample, or "how many RTT defects could th
    `sample.json` records the JQL, the seed, the population keys and the sample. The same `--seed` against the same queue replays the same sample. Tell the human the seed.
 2. **Assess each sampled defect** (read-only; for 5 defects, one subagent per defect in parallel is fine. Each subagent returns its entry and may save it as `<PILOT_DIR>/assess/<KEY>.json`, but never writes `assessments.json`):
    - read the ticket with `jira-cli`: description, comments, linked issues and PRs;
-   - run `build-inclusion check … --json` for its env slot (never `--allow-upgrade`, never `INSTALL_APP`);
+   - resolve its env with `run.sh envs <KEY>`, then run `build-inclusion check … --env <slot> --json` against the `ready` slot (never `--allow-upgrade`, never `INSTALL_APP`);
    - decide whether the repro steps, env, data and accounts are enough to write the case list. Run `bin/strategy-test-account-gate` for the slot's account when credentials exist.
 
    Mark it `testable: true` only when every check below passes. Otherwise use the first category that applies:
 
    | category | when |
    |---|---|
+   | `env-not-configured` | the repro env is supported (`run.sh envs <KEY>` says `slot-missing`) but its `QA_ENV_<SLOT>` keys aren't in `.env`; name them in `reason` |
    | `fix-not-in-env` | inclusion `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` or `INSTALL_APP` |
    | `inclusion-unknown` | inclusion `UNKNOWN`, or no linked PR to check |
    | `missing-repro` | no steps, expected result or object/dashboard to open |
-   | `missing-env-or-data` | no env named or the named env/project/object is not reachable |
+   | `missing-env-or-data` | no env named, the env is `unsupported`/`unknown`, or the named project/object is not reachable |
    | `missing-credentials` | no `QA_LIBRARY_<SLOT>_*` account, or the account gate refuses it |
    | `unsupported-surface` | a surface strategy-test can't drive (native mobile, Workstation desktop, a third-party tool) |
    | `other` | anything else, named in `reason` |

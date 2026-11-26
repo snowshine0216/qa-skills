@@ -1,6 +1,7 @@
 // Pure validation and tally of a pilot's assessments.json against its sample.
 
 export const BLOCKER_CATEGORIES = Object.freeze([
+  'env-not-configured',
   'fix-not-in-env', 'inclusion-unknown', 'missing-repro', 'missing-env-or-data',
   'missing-credentials', 'unsupported-surface', 'other',
 ])
