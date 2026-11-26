@@ -5,6 +5,7 @@
 import { oracleFor } from './replayOracle.mjs';
 
 const MAX_PAUSE_MS = 10000;
+const DROP_MS = 10000;
 const FP_FIELDS = [['tag', 'tag'], ['id', 'id'], ['role', 'role'], ['testId', 'test_id'], ['accessibleName', 'accessible_name'],
   ['textContent', 'text_content'], ['structuralPath', 'structural_path']];
 const COMPARED = ['tag', 'id', 'role', 'testId', 'accessibleName', 'textContent'];
@@ -39,14 +40,43 @@ const stayedName = state => {
   return m ? m[1] : null;
 };
 
-// A "stayed" reading is a timer that ran out GONE_STAYED_MS after the click: the window ends at that click, the
-// start of the contiguous stretch where the tracker watched the object. Any other reading keeps the onset.
-export function anchorIndex(states, property, onset) {
-  const name = property === 'INV_GONE_STAYS_GONE' ? stayedName(states[onset]) : null;
+function stayedAnchor(states, onset) {
+  const name = stayedName(states[onset]);
   if (!name) return onset;
   let i = onset;
   while (i > 1 && watching(states[i - 1], name)) i -= 1;
   return i;
+}
+
+// The last state index in 1..end that passes `test(state, i)`, or null.
+const lastBefore = (states, end, test) => {
+  for (let i = end; i > 0; i -= 1) if (test(states[i], i)) return i;
+  return null;
+};
+const isClose = state => {
+  const fp = actionOf(state)?.Click?.fingerprint ?? {};
+  return (fp.accessibleName ?? fp.accessible_name) === 'Close';
+};
+// INV_ASK is read in the state after the Close (the page is already leaving): the window ends at that Close.
+const askAnchor = (states, onset) => lastBefore(states, onset, isClose) ?? onset;
+// CLICK_DROPPED is read DROP_MS after the press: the window ends at the last "x" on the named chip that old.
+function dropAnchor(states, onset) {
+  const name = /^x on (.*): no request/.exec((snapshot(states[onset], 'dropReading')?.dropped ?? [])[0] ?? '')?.[1];
+  if (!name) return onset;
+  const latest = millis(states[onset]) - DROP_MS;
+  const pressOn = (state, i) => {
+    const step = stepOf(states[i - 1], state);
+    return millis(state) <= latest && step.name === name && (step.type === 'chipX' || (step.type === 'hoverClick' && step.kind === 'x'));
+  };
+  return lastBefore(states, onset, pressOn) ?? onset;
+}
+
+// The window end is a rule per property, never a hand pick: a "stayed" reading is a timer that ran out
+// GONE_STAYED_MS after the click, so the window ends at that click (the start of the stretch where the tracker
+// watched the object); INV_ASK and CLICK_DROPPED as above. Any other reading keeps the onset.
+const ANCHORS = { INV_GONE_STAYS_GONE: stayedAnchor, INV_ASK: askAnchor, CLICK_DROPPED: dropAnchor };
+export function anchorIndex(states, property, onset) {
+  return ANCHORS[property] ? ANCHORS[property](states, onset) : onset;
 }
 
 function camelFingerprint(fp = {}) {
@@ -88,6 +118,11 @@ const SIMPLE = {
   MouseDrag: (index, a) => ({ index, type: 'drag', from: a.from, to: a.to, steps: a.steps }),
 };
 const NAMED = { Reload: 'reload', Back: 'back', Forward: 'forward' };
+const SCROLLS = new Set(['ScrollUp', 'ScrollDown']);
+// A scroll had no effect when neither the window scroll nor the clickable points changed (both recorded).
+const VIEW = ['window', 'clickablePoints'];
+const sameView = (prev, state) => VIEW.every(name => snapshot(prev, name) !== undefined
+  && JSON.stringify(snapshot(prev, name)) === JSON.stringify(snapshot(state, name)));
 
 export function stepOf(prev, state) {
   const index = state.index;
@@ -98,6 +133,7 @@ export function stepOf(prev, state) {
   const [kind] = Object.keys(action);
   if (kind === 'Click') return clickStep(index, prev, action.Click);
   if (kind === 'Custom') return customStep(index, action.Custom);
+  if (SCROLLS.has(kind)) return { ...SIMPLE[kind](index, action[kind]), noEffect: sameView(prev, state) };
   if (SIMPLE[kind]) return SIMPLE[kind](index, action[kind]);
   return { index, type: 'skip', note: `${kind} has no replay` };
 }
@@ -118,6 +154,15 @@ export function replayPlan(states, property, { window = 8, onset: given, at } = 
   if (onset === null) throw new Error(`${property} is never violated in this trace`);
   const anchor = Number.isInteger(given) ? given : anchorIndex(states, property, onset);
   const { from, to } = windowRange(states, anchor, window);
-  const steps = foldPauses(states.slice(from, to + 1).map((state, k) => stepOf(states[from + k - 1], state)));
-  return { property, onset, anchor, from, to, window, steps, oracle: oracleFor(states, property, onset) };
+  const carried = carriedSeam(states, from);
+  const own = foldPauses(states.slice(from, to + 1).map((state, k) => stepOf(states[from + k - 1], state)));
+  const steps = carried === null ? own : [{ ...stepOf(states[carried - 1], states[carried]), carried: true }, ...own];
+  return { property, onset, anchor, from, to, window, carriedSeam: carried, steps, oracle: oracleFor(states, property, onset) };
+}
+
+// Round 3: a seam armed before the window and still armed when it starts is part of the page state the window
+// starts in, so its arming (the last t33Seam before the window) is carried in as the first step. Else null.
+function carriedSeam(states, from) {
+  if (!snapshot(states[from - 1], 'netState')?.armed) return null;
+  return lastBefore(states, from - 1, state => actionOf(state)?.Custom?.name === 't33Seam');
 }
