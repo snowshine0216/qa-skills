@@ -90,6 +90,17 @@ bash skills/jira-cli/scripts/attach-jira.sh ABC-1 shot-1.png shot-2.png
 `{"key":…,"attached":[file names]}`; the token goes to curl on stdin and is never printed. Tests:
 `bash skills/jira-cli/tests/attach-jira.sh` (fake curl).
 
+### REST comment with mentions (scripts)
+
+```bash
+bash skills/jira-cli/scripts/comment-jira.sh ABC-1 payload.json
+```
+
+`comment-jira.sh` posts one comment (`POST /rest/api/3/issue/<key>/comment`) from `{"body": <ADF doc>}` (build it with
+`lib/jira/adf.mjs`). Use it when a script must mention someone: `issue comment add` is plain text. It prints
+`{"key":…,"id":…}`; the token goes to curl on stdin and is never printed. Tests: `bash skills/jira-cli/tests/comment-jira.sh`
+(fake curl).
+
 ### REST create (scripts)
 
 ```bash
