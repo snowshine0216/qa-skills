@@ -17,6 +17,7 @@ bash skills/automation-review/scripts/run.sh resume --run <dir>                 
 bash skills/automation-review/scripts/run.sh scheduled --profile <p>     # what the scheduled session runs: run → dispatch → resume to handed-off
 bash skills/automation-review/scripts/run.sh hand   --run <dir>          # hand-check manifest (SPEC-hand-check); hand-resume afterwards
 bash skills/automation-review/scripts/run.sh status [--profile <p>] | list | show --case <caseId>
+bash skills/automation-review/scripts/run.sh pending --run <dir>        # read-only: which outputs the awaited manifest still needs
 bash skills/automation-review/scripts/run.sh known  seed --from <file> | list | activate <id> | add --from-case <caseId> --reason … [--jira K] [--review-by D] | retire <id>
 bash skills/automation-review/scripts/run.sh approve --run <dir> --case <caseId> --for diagnose|jira|hand-action --note "<owner words>" [--cluster]
 bash skills/automation-review/scripts/run.sh handoff status --run <dir>   # handoff/QUEUE.md (read-only)
@@ -28,6 +29,20 @@ bash skills/automation-review/scripts/run.sh --self-test
 Output: one JSON line per command (`apiVersion: automation-review/v1`), plus `SPAWN_MANIFEST: <path>`
 and `RESUME: <command>` lines when a dispatch is needed. Exit codes: 0 ok (including "stopped for
 dispatch"), 1 usage or validation, 2 environment (network, git, lock held).
+
+Clarified 2026-11-26 (#1268): `pending --run <dir>` is a read-only poll for the orchestrator (an Agent call may
+return before its agent has written). It prints the run's state and the manifest the state awaits outputs for
+(awaiting-judgment: `judgment/manifest.json`; awaiting-repair: `judgment/repair/manifest.json`; awaiting-synthesis:
+`judgment/synth-manifest.json`, or `judgment/repair/synth-manifest.json` inside the repair round; awaiting-hand: the
+current batch's manifest, or its retry manifest in the retry round; none in any other state), the dispatch time
+(`dispatchedAtSource`: run.json `judgment.preparedAt`, `judgment.repair.preparedAt`, `synthesis.preparedAt`,
+`synthesis.repair.preparedAt` or `hand.startedAt` for hand batch 1; else the manifest's mtime, for hand batch n > 1
+and retry rounds, which record none) and, per request, `label`, `caseId` / `cluster`, `output_file` and `status`:
+`missing` (no file), `written-since-dispatch` (mtime at or after the dispatch) or `stale` (older: an invalid first
+output still in place). A judge request whose output is missing or stale also names its frozen input (`bytes`,
+`images`), to set a missing output against the prompt size. `summary { total, missing, written, stale, ready }`;
+`ready` = nothing missing or stale. It takes no lock, writes nothing and judges no output's validity (resume does).
+Exit 0, or 1 for USAGE, NOT_A_RUN and INVALID_RUN_FILES (the awaited manifest unreadable).
 
 ## Profiles (`skills/automation-review/profiles/<id>.json`, committed, no secrets)
 
