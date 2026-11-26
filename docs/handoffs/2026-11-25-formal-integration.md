@@ -77,10 +77,11 @@ all cluster nodes, delete docs, failed-create hint) by the coordinator, test-fir
 Final checks: vitest 464 files, all pass after the replay CLI budget fix (4,636 + the fixed test); bash run_trace 29,
 dump_graph 34, run_feature 51, run_tlc 21, formal_integration_pbt_run 25; `pbt/check.sh` ok.
 
-**Owner decisions needed:** (1) revisit ADR 0057 (the gate passed on two known Will Not Fix defects, none new); (2)
-whether the spec may press the error dialog's OK when it stays inside the boundary (makes INV_PANELS_STAY live); (3)
-whether to build the network seams for 10868/10888/10935 (T3.3) before T3.7; (4) the T1.1 decision rows for the briefing
-(`assumption-sweep.mjs <dir> --briefing`). PR only when asked.
+**Owner decisions (2026-11-26, in chat: yes to all four):** (1) ADR 0057 revisited → [ADR 0060](../adr/0060-property-exploration-lane-unparked.md)
+(lane un-parked, still outside qa-test-run); (2) the spec may press the error dialog's OK inside the boundary; (3) build
+the network seams for 10868/10888/10935 (round 2, in progress: implementer slice, see todo); (4) the decision rows are
+in the pilot briefing (`## Assumption decision table`, backup `briefing.md.orig-20261126`, check-briefing ok). PR only
+when asked.
 
 ## Active work
 

@@ -29,3 +29,11 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 - [x] T3.6 known-bug backtest: **gate passed** (BCIN-10869 CONFIRMED 3/3, BCIN-10870 2/3) → revisit ADR 0057 (owner decision)
 - [ ] T3.3 remaining: network-failure/delay seams (10868, 10888, 10935), INV_ASK, CLICK_DROPPED, error-dialog OK inside the boundary (INV_PANELS_STAY)
 - [ ] Review fixes: #1 (spec) done by the backtest slice; #2–#7 done by the coordinator
+
+## Round 2 (owner decisions 2026-11-26)
+
+- [x] ADR 0060: lane un-parked (supersedes ADR 0057), outside qa-test-run until T3.7 measures new findings
+- [x] T1.1 decision rows pasted into the pilot briefing (check-briefing ok)
+- [ ] Error-dialog OK inside the boundary; INV_PANELS_STAY live (verify on F1 / BCIN-10869)
+- [ ] Network seams (failTemplateUpdate, slowTemplateUpdate), INV_ASK, CLICK_DROPPED, Close path boundary
+- [ ] Backtest round 2 for BCIN-10868, 10888, 10935 with the replay gate; backtest-results.md "round 2"
