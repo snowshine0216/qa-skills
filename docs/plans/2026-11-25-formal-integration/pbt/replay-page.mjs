@@ -2,9 +2,14 @@
 // self-contained). Selectors are the spec's (page.ts, safety.ts, oracles.ts); their status is the same there.
 
 // Init script: records every "x" press (chip name, and with its time in xAt), Remove All press and title-bar Close
-// press (time), capture phase, like tracker.ts and ask.ts.
+// press (time), capture phase, like tracker.ts and ask.ts. The timed lists (xAt, close) are kept in sessionStorage
+// too, so a Close that loads a new page (the Library home) is still known on the next page.
 export function installRecorder() {
-  const rec = { x: [], xAt: [], removeAll: 0, close: [] };
+  const KEY = '__replayRecTimes';
+  let kept = { xAt: [], close: [] };
+  try { kept = { ...kept, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch { /* first page */ }
+  const rec = { x: [], xAt: kept.xAt, removeAll: 0, close: kept.close };
+  const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ xAt: rec.xAt, close: rec.close })); } catch { /* storage off */ } };
   Object.defineProperty(window, '__replayRec', { value: rec, configurable: true });
   document.addEventListener('click', (ev) => {
     const el = ev.target;
@@ -19,10 +24,11 @@ export function installRecorder() {
       }
       rec.x.push(name);
       rec.xAt.push({ name, at: Date.now() });
+      keep();
       return;
     }
     const b = el.closest('[role=button], button');
-    if (b && (b.getAttribute('aria-label') || '').trim() === 'Close' && b.getBoundingClientRect().top < 45) rec.close.push(Date.now());
+    if (b && (b.getAttribute('aria-label') || '').trim() === 'Close' && b.getBoundingClientRect().top < 45) { rec.close.push(Date.now()); keep(); }
     const text = [el, el.parentElement].map((n) => ((n && n.innerText) || '').trim()).find((t) => /^(remove all|clear all)$/i.test(t));
     if (text) rec.removeAll += 1;
   }, true);
