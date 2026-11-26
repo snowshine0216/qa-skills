@@ -74,6 +74,18 @@ OUT=$(run APP="$APP" NEW=1 bash "$SCRIPT" "$TMP/out13" "$TMP/prof" "$RPT" 2>&1);
 echo "$OUT" | grep -qx "allow-url: $LIB/app/config/$APP/$PRJ/$RPT\*" && ok "blank-report boundary" || nok "blank-report boundary: $OUT"
 
 echo ""
+echo "4e. Round 2: the network seams are focus names; CLOSE_DONT_SAVE after a direct /edit start adds the exact Library home"
+OUT=$(run APP="$APP" FOCUS=chipX,failTemplateUpdate,slowTemplateUpdate bash "$SCRIPT" "$TMP/out14" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && grep -q '^export const FOCUS: string\[\] = \["chipX", "failTemplateUpdate", "slowTemplateUpdate"\];' "$TMP/out14/spec/config.ts" \
+  && ok "seam focus names accepted" || nok "seam focus names (got $RC: $OUT)"
+echo "$OUT" | grep -q "^allow-url: .*/app\$" && nok "no home without CLOSE_DONT_SAVE" || ok "no home without CLOSE_DONT_SAVE"
+OUT=$(run APP="$APP" CLOSE_DONT_SAVE=1 bash "$SCRIPT" "$TMP/out15" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && echo "$OUT" | grep -qx "allow-url: $LIB/app/config/$APP/$PRJ/$RPT\*" && echo "$OUT" | grep -qx "allow-url: $LIB/app" \
+  && ok "CLOSE_DONT_SAVE: report prefix and the exact home path" || nok "CLOSE_DONT_SAVE boundary (got $RC: $OUT)"
+OUT=$(run APP="$APP" FOCUS=createBlankReport bash "$SCRIPT" "$TMP/out16" "$TMP/prof" "$RPT" 2>&1); RC=$?
+[ "$RC" = 2 ] && ok "createBlankReport still refused" || nok "createBlankReport (got $RC: $OUT)"
+
+echo ""
 echo "5. Refused inputs: exit 2"
 OUT=$(run bash "$SCRIPT" "$TMP/out4" "$TMP/prof" "$RPT" 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "APP" && ok "report mode without APP" || nok "report mode without APP (got $RC: $OUT)"

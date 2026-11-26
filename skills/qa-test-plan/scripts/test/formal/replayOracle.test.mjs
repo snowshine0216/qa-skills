@@ -44,6 +44,13 @@ describe('oracleFor', () => {
     expect(oracleFor([st([snap('loading', true)])], 'INV_LOAD_spinnerClears', 0)).toMatchObject({ kind: 'spinner' });
   });
 
+  it('reads the round-2 properties: INV_ASK from askReading, CLICK_DROPPED from dropReading (the chip named)', () => {
+    const ask = oracleFor([st([snap('askReading', { violation: 'Close left the editor with no save question after 2 unsaved changes' })])], 'INV_ASK', 0);
+    expect(ask).toMatchObject({ kind: 'askMissing', text: 'Close left the editor with no save question after 2 unsaved changes' });
+    const drop = oracleFor([st([snap('dropReading', { dropped: ['x on Category: no request, still in the grid 10 s later'], stats: {} })])], 'CLICK_DROPPED', 0);
+    expect(drop).toMatchObject({ kind: 'clickDropped', name: 'Category', holdMs: 11000 });
+  });
+
   it('refuses the run guards: losing the session or a stuck page is a run problem, not a finding', () => {
     expect(() => oracleFor([st([])], 'INV_SESSION_kept', 0)).toThrow(/run guard/);
     expect(() => oracleFor([st([])], 'INV_BUSY_clears', 0)).toThrow(/run guard/);
@@ -102,6 +109,24 @@ describe('evaluateOracle, the other kinds', () => {
     expect(other.note).toMatch(/other/);
     const c = { kind: 'consoleError', text: 'Invariant Violation: Expected drag drop context' };
     expect(evaluateOracle(c, obs({ consoleErrors: ['Invariant Violation: Expected drag drop context at https://h/a.js:1:2'] })).reproduced).toBe(true);
+  });
+
+  it('askMissing: a replayed Close after a change, no save question, and the editor left', () => {
+    const o = { kind: 'askMissing' };
+    const ask = a => obs({ ask: { closePressed: true, saveQuestionSeen: false, leftEditor: true, changes: 2, ...a } });
+    expect(evaluateOracle(o, ask({})).reproduced).toBe(true);
+    expect(evaluateOracle(o, ask({ saveQuestionSeen: true })).reproduced).toBe(false);
+    expect(evaluateOracle(o, ask({ closePressed: false })).note).toMatch(/no Close/);
+    expect(evaluateOracle(o, ask({ changes: 0 })).reproduced).toBe(false);
+    expect(evaluateOracle(o, ask({ leftEditor: false })).reproduced).toBe(false);
+  });
+
+  it('clickDropped: a replayed x on the chip that sent nothing and left it in the grid', () => {
+    const o = { kind: 'clickDropped', name: 'Category' };
+    expect(evaluateOracle(o, obs({ drops: [{ name: 'Category', sent: false, stillThere: true }] })).reproduced).toBe(true);
+    expect(evaluateOracle(o, obs({ drops: [{ name: 'Category', sent: true, stillThere: true }] })).reproduced).toBe(false);
+    expect(evaluateOracle(o, obs({ drops: [{ name: 'Region', sent: false, stillThere: true }] })).note).toMatch(/no "x" on Category/);
+    expect(evaluateOracle(o, obs({})).reproduced).toBe(false);
   });
 
   it('gridNotInReport, staleGrid, panelsGone, spinner: the held reading', () => {

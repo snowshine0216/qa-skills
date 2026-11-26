@@ -5,7 +5,7 @@
 // target whose control is not on top at its point (elementFromPoint) is offered as a "hover" click, which leaves
 // the mouse over the chip; once a later state shows the control on top it is offered "ready", with a high weight.
 import { extract, getFingerprint, type Fingerprint } from "@antithesishq/bombadil/browser";
-import { CHIP, centreOf, nameOf, onTop, removedNames, safely, shownEls, textOf, topAt, type Pt } from "./page.ts";
+import { CHIP, centreOf, nameOf, onTop, removedNames, safely, saveQuestions, shownEls, textOf, topAt, type Pt } from "./page.ts";
 import { RECENT_REMOVAL_MS } from "./config.ts";
 
 export type Kind = "x" | "chip" | "menu" | "removeAll" | "button" | "add" | "addWanted" | "folder" | "drag" | "close" | "dontSave";
@@ -91,11 +91,10 @@ const dragTargets = (d: Document, w: Window) => {
 const closeTargets = (d: Document, w: Window) =>
   shownEls(d, "[role=button], button").filter((e) => nameOf(e) === "Close" && e.getBoundingClientRect().top < 45)
     .flatMap((e) => gated(d, w, "close", "Close", e));
-// "Don't Save" inside the "Do you want to save your report?" dialog. Text JUSTIFIED (base probes P2/P3); markup
-// UNVERIFIED. Save and Save As are never targets.
+// "Don't Save" inside the "Do you want to save your report?" dialog. Text and markup JUSTIFIED (page.ts
+// saveQuestions, round-2 probe). Save and Save As are never targets.
 const dontSaveTargets = (d: Document, w: Window) =>
-  shownEls(d, "[role=dialog], [role=alertdialog], .ant-modal").filter((n) => /do you want to save/i.test(n.innerText || ""))
-    .flatMap((n) => shownEls(n, "button, [role=button]"))
+  saveQuestions(d).flatMap((n) => shownEls(n, "button, [role=button]"))
     .filter((e) => /^don['’]?t save$/i.test(textOf(e)) || /^don['’]?t save$/i.test(nameOf(e)))
     .flatMap((e) => gated(d, w, "dontSave", "Don't Save", e));
 

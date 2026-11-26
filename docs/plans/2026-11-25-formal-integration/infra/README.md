@@ -33,6 +33,7 @@ Not done: assigning the existing `ViewEditDashboardReportDocument` role to the u
 | `report-def.mjs <id>...` | read-only: a report's definition through the modeling service (`RAW=<n>` prints the raw JSON) |
 | `build-f8.mjs <app> <id> <out>` | reduces the F8 copy to Category + Revenue with the report-mode "x" and saves it in place |
 | `probe-open.mjs <path> <png>` | debug: log in, open one URL, report units and API errors |
+| `probe-close-path.mjs <start path> <chip> <out>` | round 2 (2026-11-26): consumption → Edit (or a direct `/edit` start), one chip "x", title-bar Close, Don't Save, Back; records each URL, report vs grid mode, the save question's markup and the page's API requests (ids masked). Presses only Edit, the chip "x", Close and Don't Save; `PROFILE_ROOT` holds its Chrome profile |
 
 ## Evidence
 
@@ -45,5 +46,10 @@ Not done: assigning the existing `ViewEditDashboardReportDocument` role to the u
   source had a Text prompt), F8 reduced and saved (201) and verified over REST. Ids, layouts and deviations from the
   catalog: [../fixtures/built.json](../fixtures/built.json); inventory records written with `strategy-object-inventory
   record` (7 rows, `created_by_run: formal-integration-T3.5`). F7 is the never-saved blank-report URL.
+- Round 2 (2026-11-26): the predefined My Reports folder (`api/folders/preDefined/20`, used by `lane-fixture.mjs
+  inventory`) now answers an empty list and `lane-fixture.mjs folder` names another folder id (`8B6C…`) than
+  built.json (`3962…`), while all 7 copies are still in `.../formal-backtest-1)/My Reports` (search) and read by id
+  with their 2026-11-25 `dateModified`. Round 2 therefore checked the inventory by id (name, dateModified, version of
+  each built.json fixture, plus the name search) before and after every batch.
 - Library session trap: navigating to an editor URL right after login gave "Session Timed Out" on 6 of 7 fixtures;
   waiting ~8 s on Library home first fixed it (all 6 loaded).

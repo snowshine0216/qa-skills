@@ -96,6 +96,13 @@ describe('stepOf', () => {
     expect(viaArgs).toMatchObject({ kind: 'button', name: 'Undo', times: 1 });
   });
 
+  it('maps the round-2 seam action to a seam step, so the replay re-arms the same seam at the same step', () => {
+    const step = stepOf(prev, st(1, { Custom: { name: 't33Seam', arguments: ['slowTemplateUpdate', 'hold', 5000] } }));
+    expect(step).toEqual({ index: 1, type: 'seam', kind: 'slowTemplateUpdate', mode: 'hold', holdMs: 5000 });
+    expect(stepOf(prev, st(1, { Custom: { name: 't33Seam', args: ['failTemplateUpdate', 'network', 0] } })))
+      .toMatchObject({ type: 'seam', kind: 'failTemplateUpdate', mode: 'network' });
+  });
+
   it('turns a Wait into a pause as long as the run waited, capped at 10 s', () => {
     expect(stepOf(st(0, null, { t: 0 }), st(1, 'Wait', { t: 400 }))).toEqual({ index: 1, type: 'pause', ms: 400 });
     expect(stepOf(st(0, null, { t: 0 }), st(1, 'Wait', { t: 60000 })).ms).toBe(10000);

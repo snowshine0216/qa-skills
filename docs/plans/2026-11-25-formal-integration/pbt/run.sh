@@ -11,6 +11,7 @@
 #      CHROME, PORT (default 9343), BOMBADIL, DRY_RUN=1 (check inputs, print the URLs, make the run copy; no login,
 #      no browser), MODEL_OBS (0|1, the modelObs snapshot for T3.4), FOCUS (comma list of catalog actions), NEW (0|1:
 #      <reportId> is the Blank Report template, start on a new report: F7). Nothing secret goes on argv or output.
+#      FOCUS also takes the round-2 network seams failTemplateUpdate and slowTemplateUpdate (net.ts).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$HERE/variant.sh"
@@ -39,7 +40,7 @@ case "${MODEL_OBS:-0}" in 0) MOBS=false ;; 1) MOBS=true ;; *) die "MODEL_OBS mus
 case "${NEW:-0}" in 0 | 1) ;; *) die "NEW must be 0 or 1" ;; esac
 # FOCUS: catalog action names with a generator (spec.ts FOCUS_GROUPS).
 FOCUS="${FOCUS:-}"
-FOCUS_NAMES=" chipX undoRedo addBack removeAll closeDontSave dragOut rapidBurst pauseResume "
+FOCUS_NAMES=" chipX undoRedo addBack removeAll closeDontSave dragOut rapidBurst pauseResume failTemplateUpdate slowTemplateUpdate "
 if [ -n "$FOCUS" ]; then
   IFS=',' read -r -a FOCUS_LIST <<<"$FOCUS"
   for f in "${FOCUS_LIST[@]}"; do
@@ -58,6 +59,10 @@ if [ "${NEW:-0}" = 1 ]; then START="$URL/edit?isNew=true"; else START="$URL/K53-
 echo "mode: $MODE  able-to-fail: $ATF  close-dont-save: $CDS  model-obs: $MOBS  focus: ${FOCUS:-all}  limit: $LIMIT"
 echo "start: $START"
 echo "allow-url: $URL*"
+# CLOSE_DONT_SAVE after a direct /edit start: Don't Save lands on the Library home ($LIB/app, round-2 probe). The
+# exact path joins the boundary (no wildcard: nothing else in the Library), and the spec offers only Back there.
+ALLOW_ARGS=(--allow-url "$URL*")
+if [ "$CDS" = true ]; then ALLOW_ARGS+=(--allow-url "$LIB/app"); echo "allow-url: $LIB/app"; fi
 mkdir -p "$OUT" || die "cannot create $OUT"
 make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
 [ "${DRY_RUN:-0}" = 1 ] && exit 0
@@ -75,6 +80,6 @@ if ! grep -q '"editor":true' "$OUT/login.json"; then
 fi
 echo "[t32] explore $(date -u +%FT%TZ)"
 (cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
-  --instrument-javascript inline --allow-url "$URL*" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
+  --instrument-javascript inline "${ALLOW_ARGS[@]}" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
 echo "[t32] exit $? $(date -u +%FT%TZ)"
 kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"

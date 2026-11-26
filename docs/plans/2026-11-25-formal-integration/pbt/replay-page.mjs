@@ -1,9 +1,15 @@
 // In-page functions for the replay (replay-session.mjs passes them to page.evaluate / addInitScript, so each is
 // self-contained). Selectors are the spec's (page.ts, safety.ts, oracles.ts); their status is the same there.
 
-// Init script: records every "x" press (chip name) and Remove All press, capture phase, like tracker.ts.
+// Init script: records every "x" press (chip name, and with its time in xAt), Remove All press and title-bar Close
+// press (time), capture phase, like tracker.ts and ask.ts. The timed lists (xAt, close) are kept in sessionStorage
+// too, so a Close that loads a new page (the Library home) is still known on the next page.
 export function installRecorder() {
-  const rec = { x: [], removeAll: 0 };
+  const KEY = '__replayRecTimes';
+  let kept = { xAt: [], close: [] };
+  try { kept = { ...kept, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') }; } catch { /* first page */ }
+  const rec = { x: [], xAt: kept.xAt, removeAll: 0, close: kept.close };
+  const keep = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ xAt: rec.xAt, close: rec.close })); } catch { /* storage off */ } };
   Object.defineProperty(window, '__replayRec', { value: rec, configurable: true });
   document.addEventListener('click', (ev) => {
     const el = ev.target;
@@ -17,8 +23,12 @@ export function installRecorder() {
         zone.forEach((c) => rec.x.push((c.textContent || '').trim()));
       }
       rec.x.push(name);
+      rec.xAt.push({ name, at: Date.now() });
+      keep();
       return;
     }
+    const b = el.closest('[role=button], button');
+    if (b && (b.getAttribute('aria-label') || '').trim() === 'Close' && b.getBoundingClientRect().top < 45) { rec.close.push(Date.now()); keep(); }
     const text = [el, el.parentElement].map((n) => ((n && n.innerText) || '').trim()).find((t) => /^(remove all|clear all)$/i.test(t));
     if (text) rec.removeAll += 1;
   }, true);
@@ -49,9 +59,12 @@ export function readPage() {
     .filter((n) => n !== 'Metric Names' && !headers.some((h) => h === n || h.startsWith(n + ' '))).map((n) => 'no header for chip ' + n);
   const toolbar = !!document.querySelector('[data-feature-id=report-authoring-toolbar-undo]');
   const panels = chips.length > 0 || shown('.reportObjectsContainer, .objectBrowserContainer').length > 0;
-  const rec = window.__replayRec || { x: [], removeAll: 0 };
+  const rec = window.__replayRec || { x: [], xAt: [], removeAll: 0, close: [] };
+  // The save question (pbt/page.ts saveQuestions): a position:fixed mstrmojo modal, so judged by its box.
+  const saveQuestion = Array.from(document.querySelectorAll('.mstrmojo-ConfirmSave-Editor, [role=dialog], .ant-modal'))
+    .some((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && /do you want to save/i.test(n.innerText || ''); });
   return {
-    url: location.href, chips, ro, undoEnabled, dialogs, spinning, staleGrid: stale,
+    t: Date.now(), url: location.href, chips, saveQuestion, rec: { xAt: rec.xAt.slice(), close: rec.close.slice() }, ro, undoEnabled, dialogs, spinning, staleGrid: stale,
     gridNotInReport: ro ? chips.filter((n) => n !== 'Metric Names' && !ro.includes(n)) : [],
     panelsGone: toolbar && !spinning && !panels, xClicked: rec.x.slice(), removeAllClicked: rec.removeAll,
   };

@@ -5,14 +5,15 @@ import { clicks } from "@antithesishq/bombadil/browser/defaults/actions";
 import { isAction } from "@antithesishq/bombadil/actions";
 import { extract, getFingerprint, type ActionTemplate, type Fingerprint } from "@antithesishq/bombadil/browser";
 import { ABLE_TO_FAIL, CLOSE_DONT_SAVE, STUCK_SECONDS } from "./config.ts";
-import { centreOf, safely, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
+import { okState } from "./errorOk.ts";
+import { errorOkAllowed } from "./okRules.ts";
+import { centreOf, errorDialogs, safely, saveQuestions, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
 
 export const onLoginPage = extract((s) => s.window.location.pathname.includes("/auth/"));
 
 // INV_ERR (D6): a visible dialog naming a server or engine error. JUSTIFIED (D6, R6: 9 onsets).
 export const errorDialog = extract((s) => safely<string | null>(null, () => {
-  const dialogs = shownEls(s.document, "[role=dialog], [role=alertdialog], .ant-modal, .mstrd-ErrorBox, .mstrd-ErrorDialog");
-  const hit = dialogs.map((n) => n.innerText || "").find((t) => /(error|failed|exception|iServerCode|-21\d{8})/i.test(t));
+  const hit = errorDialogs(s.document).map((n) => n.innerText || "")[0];
   return hit ? hit.slice(0, 300) : null;
 }));
 
@@ -23,15 +24,14 @@ export const loading = extract((s) => safely(false, () => spinning(s.document)))
 export const promptOpen = extract((s) => safely(false, () => shownEls(s.document, ".mstrPromptEditor, [class*=PromptEditor]").length > 0));
 
 // The save question (base sources S19; probes P2 and P3 saw "Do you want to save your report?" with Don't Save,
-// Save and Cancel). The text is JUSTIFIED by those probes; the dialog markup is UNVERIFIED (observe-dom TODO(ask)).
-export const saveDialog = extract((s) => safely(false, () =>
-  shownEls(s.document, "[role=dialog], [role=alertdialog], .ant-modal").some((n) => /do you want to save/i.test(n.innerText || ""))));
+// Save and Cancel). Text and markup JUSTIFIED (page.ts saveQuestions, round-2 probe).
+export const saveDialog = extract((s) => safely(false, () => saveQuestions(s.document).length > 0));
 
 // Busy (D6 + R6): a spinner, the execution overlay ("Cancel" / "Run in Background"), or a progress toast. The first
 // live run (2026-11-25 08:25Z, grid, F4) had it true in 1,442 of 2,161 states, and every stretch was a real load:
 // "Loading Data..." after the removals (11 s), and Edit Drill Map > Browse stuck on "Loading..." (35 s, until the
 // error dialog). So the selectors stay; the stuck case gets an escape (stuck below) and the trap is blocked.
-const busyNow = (d: Document): boolean => {
+export const busyNow = (d: Document): boolean => {
   const executing = shownEls(d, "[data-feature-id=content-execution-cancel], button, [role=button]")
     .some((n) => n.matches("[data-feature-id=content-execution-cancel]") || /^run in background$/i.test((n.innerText || "").trim()));
   const toast = shownEls(d, ".ant-message, .ant-notification, [role=status], [role=alert], [class*=toast i]")
@@ -79,9 +79,11 @@ const texts = (f: Fingerprint) => [f.textContent || "", f.accessibleName || ""];
 const allowed = (f: Fingerprint) => texts(f).some((t) => ALLOW.test(t));
 // "Don't Save" is the one "save" ever clicked: only while the save question is up, and only with CLOSE_DONT_SAVE.
 export const dontSaveAllowed = (f: Fingerprint) => CLOSE_DONT_SAVE && saveDialog.current && texts(f).some((t) => DONT_SAVE.test(t));
-// While a server-error dialog is up its OK goes to the Library home (outside the boundary): block it, and recover
-// with Reload instead (spec.ts recoverFromError). The INV_ERR violation still counts.
-const errorOk = (f: Fingerprint) => errorDialog.current !== null && /^ok$/i.test((f.textContent || f.accessibleName || "").trim());
+// An error dialog's OK (owner decision a, 2026-11-26): allowed while the page stays inside the boundary (T3.6: it
+// stayed on /edit); blocked for the session-timeout dialog and after an earlier OK that left (R6: Library home).
+// okRules.ts decides; errorOk.ts records the presses. Blocked, the recovery is Reload (spec.ts recoverFromError).
+export const okAllowed = () => errorOkAllowed(errorDialog.current, okState.current.presses).allow;
+const errorOk = (f: Fingerprint) => errorDialog.current !== null && /^ok$/i.test((f.textContent || f.accessibleName || "").trim()) && !okAllowed();
 const blocked = (f: Fingerprint) =>
   (BLOCK.test(label(f)) && !allowed(f) && !dontSaveAllowed(f)) || (promptOpen.current && PROMPT_EXIT.test(label(f))) || errorOk(f)
   || texts(f).some((t) => KNOWN_TRAP.test(t));

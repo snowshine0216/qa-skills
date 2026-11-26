@@ -71,6 +71,21 @@ export const undoEnabled = (d: Document): boolean | null => {
 export const isPaused = (d: Document): boolean => namedButton(d, "Resume Data Retrieval") !== null;
 export const onEdit = (w: Window): boolean => w.location.pathname.endsWith("/edit");
 
+// INV_ERR (D6): a visible dialog naming a server or engine error. JUSTIFIED (D6, R6: 9 onsets; T3.6: 7 runs).
+export const ERROR_TEXT = /(error|failed|exception|iServerCode|-21\d{8})/i;
+export const errorDialogs = (d: Document): HTMLElement[] =>
+  shownEls(d, "[role=dialog], [role=alertdialog], .ant-modal, .mstrd-ErrorBox, .mstrd-ErrorDialog").filter((n) => ERROR_TEXT.test(n.innerText || ""));
+
+// The save question "Do you want to save your report?" (Don't Save / Save / Cancel). JUSTIFIED by the round-2 probe
+// (2026-11-26, r2-probe-direct-report): an mstrmojo editor `.mstrmojo-ConfirmSave-Editor.modal`, not a role=dialog,
+// with Don't Save a `div.mstrmojo-Button.nosave[role=button]`. The T3.6 selectors (role=dialog, .ant-modal) never
+// matched it, so CLOSE_DONT_SAVE could not reach Don't Save before round 2.
+export const SAVE_QUESTION = ".mstrmojo-ConfirmSave-Editor, [role=dialog], [role=alertdialog], .ant-modal";
+// Laid out, by its box: a position:fixed modal has offsetParent null, so shownEls would miss it.
+const laidOut = (e: Element) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+export const saveQuestions = (d: Document): HTMLElement[] =>
+  (Array.from(d.querySelectorAll(SAVE_QUESTION)) as HTMLElement[]).filter((n) => laidOut(n) && /do you want to save/i.test(n.innerText || ""));
+
 // D6 selector with its icon-spinner fix: only a spinning indicator counts.
 export const SPINNING = ".ant-spin-spinning, [aria-busy=true], [class*=spinner i]:not([class*=nested i]):not(.icon-spinner), .mstrd-LoadingIcon";
 export const spinning = (d: Document): boolean => shownEls(d, SPINNING).length > 0;

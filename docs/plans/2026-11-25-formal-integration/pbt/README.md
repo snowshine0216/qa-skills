@@ -33,6 +33,11 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `observe-extract.ts` | The S2 `modelObs` spike, kept as it was; the wired form is `modelObs.ts` |
 | `modelObs.ts` | The `modelObs` snapshot per state behind `MODEL_OBS` (T3.4) |
 | `replay-window.mjs`, `replay-session.mjs`, `replay-steps.mjs`, `replay-page.mjs` | The replay gate (T3.5): plan, Playwright session, step executors, in-page readers |
+| `okRules.ts`, `errorOk.ts` | Round 2: when the error dialog's OK may be pressed (pure), and its in-page record (`okState`) |
+| `seamRules.ts`, `net.ts` | Round 2: the network seams and the page's request log (pure rules; in-page wrappers, the `t33Seam` custom action, `netState`) |
+| `askRules.ts`, `ask.ts` | Round 2: INV_ASK (pure reading; in-page `askReading`, state in sessionStorage) |
+| `dropRules.ts`, `dropped.ts` | Round 2: CLICK_DROPPED (pure reading; in-page `dropReading`) |
+| `replay-seam.mjs` | Round 2: the replay re-arms a seam (Playwright route on its own page) and reads INV_ASK / CLICK_DROPPED |
 
 ## Safety of the feature actions (review fix, 2026-11-25)
 
@@ -75,12 +80,12 @@ These facts come from the published types (`@antithesishq/bombadil@0.8.0`) and t
 - EDITOR ⋮ icon (2,886 states).
 - Undo, Redo, Pause and Resume Data Retrieval (clicked 76, 66, 5 and 60 times).
 - Title-bar Close (y 19.5), the EDITOR tab, and the D6 error, spinner and busy selectors.
-- The save-question text (base probes P2/P3).
+- The save-question text (base probes P2/P3) and, since round 2, its markup (`.mstrmojo-ConfirmSave-Editor`, Don't
+  Save a `div.mstrmojo-Button.nosave[role=button]`; `infra/probe-close-path.mjs`, 2026-11-26).
 
 **UNVERIFIED** (treat what they report as leads):
 - How a disabled Undo looks.
 - That the ⋮ click opens a popover, and the "Remove All" item in it. No pilot trace ever showed it.
-- The save dialog's markup and its "Don't Save" button.
 - Whether a CDP drag starts react-dnd. The tracker counts `dragStarts` and `drops`.
 - Whether the editor acts on synthetic events. The tracker counts `xSynthetic` apart from `xTrusted`.
 - The grid header selector used by the stale-grid oracle.
@@ -92,8 +97,8 @@ These facts come from the published types (`@antithesishq/bombadil@0.8.0`) and t
 `ABLE_TO_FAIL` (set by `MODE=grid`) runs under the default application, where "x" removes from the grid only. The
 weights drop every action that resets the tracker, so INV_GONE_STAYS_GONE ("stayed") and INV_RFR_RESETS_UNDO must
 break. The T3.2 acceptance is a break within 90 s. `CLOSE_DONT_SAVE=1` allows the title-bar Close and "Don't Save"
-in the save dialog. Leave it off after a direct `/edit` start: Close lands on the Library home (P3), which is outside
-`--allow-url` and ends the run. Save and Save As are blocked in every mode.
+in the save dialog; see [Round 2](#round-2-2026-11-26-error-ok-network-seams-close-path) for the boundary it needs.
+Save and Save As are blocked in every mode.
 
 Credentials come only from `ENV_FILE`. `USER_VAR` and `PASS_VAR` give the *names* of the account variables:
 
@@ -117,9 +122,9 @@ More switches (T3.4, T3.6):
   copy). Convert with `bombadil-observed.mjs <trace.json> <observe.json> <out.jsonl>` and check with
   `check-trace.mjs <feature-dir> <out.jsonl>`. For F8 the unit map is `../fixtures/observe-F8.json`.
 - `FOCUS=chipX,removeAll,...` keeps only the named catalog action groups among the feature generators (spec.ts
-  `FOCUS_GROUPS`: chipX, undoRedo, addBack, removeAll, closeDontSave, dragOut, rapidBurst, pauseResume); the generic
-  D6 actions stay. run.sh refuses a name with no generator: `failTemplateUpdate`, `slowTemplateUpdate` (network
-  seams) and `createBlankReport` are not built.
+  `FOCUS_GROUPS`: chipX, undoRedo, addBack, removeAll, closeDontSave, dragOut, rapidBurst, pauseResume, and since
+  round 2 the network seams failTemplateUpdate and slowTemplateUpdate); the generic D6 actions stay. run.sh refuses
+  a name with no generator (`createBlankReport` is not built).
 - `NEW=1` (F7): `<reportId>` is the Blank Report template (`05B202B9999F4C1AB960DA6208CADF3D`); the start is
   `<app URL>/<template>/edit?isNew=true` and the boundary the template's path.
 
@@ -153,8 +158,71 @@ pkill -f -- "--user-data-dir=<profile-root>"
   or an editor that did not load make a session invalid; up to 3 extra sessions replace invalid ones.
 - **Oracle needs the action:** "Year still in REPORT OBJECTS after x" counts only when the replay pressed the "x" of
   Year (the page records every "x" press); Undo enabled counts only after a replayed removal of a named object.
+- **Round 2:** a `t33Seam` step re-arms the same seam at the same step (`replay-seam.mjs`: a one-shot Playwright
+  route on the session's own page; it needs a Node that strips types, 22.18+ / 23.6+). `--allow-home` keeps the
+  Library home inside the boundary. The INV_ASK oracle needs a replayed Close after a 2xx change, no save question,
+  and the editor left; the CLICK_DROPPED oracle a replayed "x" on the named chip with no request of its own in 10 s
+  and the chip still there.
 - **`--then-ok`** (BCIN-10869): after a reproduced error dialog the session presses its OK and holds 15 s;
   `afterOk.panelsGone` per session and `afterOkVerdict` (same 2-of-N rule) say whether the editor panels vanished.
+
+## Round 2 (2026-11-26): error OK, network seams, Close path
+
+Owner decisions of 2026-11-26: (a) the spec may press an error dialog's OK when that stays inside the boundary;
+(b) build the network seams for BCIN-10868, BCIN-10888 and BCIN-10935. Results:
+[backtest-results.md](../backtest-results.md#2026-11-26-round-2) (BCIN-10868, BCIN-10888 and BCIN-10935 replay-confirmed
+3/3 from reduced windows; INV_PANELS_STAY broke live on F1).
+
+**The OK rule** (`okRules.ts`, `errorOk.ts`, `safety.ts okAllowed`, `spec.ts recoverFromError`). While a server or
+engine error dialog is up, `recoverFromError` presses its OK (and the default clicks may too) unless the dialog is
+the session-timeout one, or an earlier OK in this run left the boundary: an OK press is recorded in sessionStorage
+with its path, and a state on another path within 10 s marks it "left" (R6: the OK went to Library home). A reload
+of the same path is not leaving. After an OK, nothing but Wait is offered while the panels are gone (or for 4 s), up
+to `OK_READING_MS` (18 s), so INV_PANELS_STAY (15 s) is read; then Reload recovers if the panels are still gone.
+Blocked OK: Reload, as before.
+
+**The seams** (`seamRules.ts`, `net.ts`). `netState` wraps the page's own `fetch` and `XMLHttpRequest` once per page
+and logs every API request (method, masked path, status). The custom action `t33Seam(kind, mode, holdMs)` arms a
+one-shot seam on the page's next template update, `PUT api/model/reports/<id>` (a report-mode "x" sends it, then
+`POST .../manipulations`; probe 2026-11-26): `failTemplateUpdate` with `http500` (an injected 500 JSON answer) or
+`network` (a `TypeError: Failed to fetch`, the BCIN-10888 symptom), and `slowTemplateUpdate` with a 3, 5 or 8 s hold
+before the real request goes out (BCIN-10935). A seam only fails or delays a request the page made; nothing is sent
+to the server, no request is crafted. Each arming, each ignored arming and each hit (with the request) is in the
+`netState` snapshot of every state, so the trace shows them. Generators `seamFail` / `seamSlow` (weight 12) arm when
+nothing is armed; FOCUS names `failTemplateUpdate`, `slowTemplateUpdate`.
+
+**The properties.** `INV_ASK` (`askRules.ts`, `ask.ts`): a change is a 2xx template update sent 5 s or more after
+the editor session began; manipulations alone (page-by pick, sort, Resume, Undo, Re-Execute) do not count, and a new
+page (Reload: a fresh instance) starts a fresh session (both fixed after run r2-F4-10888 read a page-by pick and
+changes from before a Reload); Undo, Redo, Re-Execute and Re-Prompt make the state unknown. A title-bar Close after a change that leaves the editor with no save question is a
+violation. `CLICK_DROPPED` (`dropRules.ts`, `dropped.ts`): a trusted chip "x" press made while nothing was busy,
+with no request of its own (its template update in report mode, any edit request in grid mode) within 10 s and the
+chip still in the grid then. Synthetic and busy presses are counted apart in `dropReading.stats` and never break
+it. Able to fail: the unit tests feed each property the defect's reading (`pbtAskDropRules.test.mjs`).
+
+**The Close boundary.** Probe `infra/probe-close-path.mjs` (2026-11-26, F4): under the report-mode application,
+consumption's Edit still drops `/app/config/<app>` (R6) and the editor it opens is in **grid mode** (Region stayed in
+Report Objects after "x"), so the consumption start cannot test the report-mode defects. After a direct `/edit`
+start the title-bar Close shows the save question (an mstrmojo `ConfirmSave` editor: the T3.6 selectors never matched
+it, so before round 2 the spec could not have pressed Don't Save) and Don't Save lands on the Library home
+`/MicroStrategyLibrary/app`; Back from there reopens the editor. So `CLOSE_DONT_SAVE=1` with a direct start adds the
+exact home path to `--allow-url` (run.sh; no wildcard, nothing else of the Library), and on the home page the spec
+offers only Back (`backFromHome`). The home page itself fires `DELETE api/dossierPersonalView` calls that answer
+500 (the product's own, 18 in the probe): expect `noHttpErrorCodes` there.
+
+```bash
+# BCIN-10888 aim (F4): failure seam + Close
+CLOSE_DONT_SAVE=1 FOCUS=chipX,failTemplateUpdate,closeDontSave APP=<report-mode app> ... run.sh <out> <profiles> <F4> 10m
+# BCIN-10935 aim (F4): slow seam + bursts
+FOCUS=chipX,slowTemplateUpdate,rapidBurst APP=<report-mode app> ... run.sh <out> <profiles> <F4> 10m
+# Replay a class whose window holds a seam (re-armed at the same step) or a Close (home allowed)
+node --use-system-ca replay-window.mjs <trace.json> INV_ASK --start <direct /edit path> --out <dir> --at <i> --allow-home
+```
+
+Reduced windows: when a run window is too noisy to replay (100 ms bursts, state built over minutes), the round-2
+verdicts replayed the class's own steps as a minimal trace (`output/formal-backtest/r2-reduced/reduce.mjs`, kept
+with the evidence: chip "x" by name, the run's OK and Close clicks, a `t33Seam` step), with a control that drops the
+trigger. Say so next to any verdict that uses one.
 
 ## Offline checks
 
