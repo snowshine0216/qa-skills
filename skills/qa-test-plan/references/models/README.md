@@ -114,6 +114,13 @@ custom action as a real hover-then-click, Wait as a pause), and read the oracle 
 `docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs` (Playwright; usage and controls in that folder's
 README). Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/replay*`.
 
+Automatic reduction (`replay-window.mjs --reduce`, owner rule 2026-11-26: a confirmation may rest on a shortened
+replay only when the shortening is mechanical): `reduceUnits.mjs` (pre-pass; a seam bound to the next action),
+`ddmin.mjs` (the 1-minimal delta-debugging planner, cached and budgeted), `reduceRecord.mjs` (the control's trigger
+from ddmin's necessity results; labels CONFIRMED (window) / (auto-reduced) / (hand window)) and `reduceFlow.mjs`
+(the flow with injected session runners), all pure; window anchors for INV_ASK and CLICK_DROPPED and the carried
+seam are in `replayWindow.mjs`. Tests: `npx vitest run skills/qa-test-plan/scripts/test/formal/{ddmin,reduce*}`.
+
 ## Assumption sweep
 
 `node skills/qa-test-plan/scripts/assumption-sweep.mjs <feature-dir> [--only Q4,Q5] [--max-runs 16]` runs TLC on

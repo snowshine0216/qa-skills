@@ -155,3 +155,56 @@ describe('replayPlan', () => {
     expect(() => replayPlan(states, 'INV_RFR_RESETS_UNDO', {})).toThrow(/never violated/);
   });
 });
+
+// Round 3 (automatic reduction): the window must start from the run itself, so these anchors are rules, not hand picks.
+describe('replayPlan round-3 anchors and carried state', () => {
+  const close = { Click: { fingerprint: { tag: 'div', role: 'button', accessible_name: 'Close' }, point: { x: 1007.5, y: 19.5 } } };
+  const undo = { Click: { fingerprint: { tag: 'span', role: 'button', accessible_name: 'Undo' }, point: { x: 28, y: 60 } } };
+  const ask = { name: 'askReading', value: { violation: 'Close left the editor with no save question after 1 unsaved changes' } };
+
+  it('INV_ASK: the window ends at the last Close at or before the onset (the reading comes a state later)', () => {
+    const states = [st(0, null), st(1, click(5, 5)), st(2, close), st(3, undo, { snapshots: [ask], violations: [violation('INV_ASK')] })];
+    const plan = replayPlan(states, 'INV_ASK', { window: 8 });
+    expect(plan.anchor).toBe(2);
+    expect(plan.steps.map(s => s.index)).toEqual([1, 2]);
+  });
+
+  it('CLICK_DROPPED: the window ends at the last "x" on the named chip at least 10 s before the onset', () => {
+    const drop = { name: 'dropReading', value: { dropped: ['x on Year: no request, still in the grid 10 s later'], stats: {} } };
+    const ready = targets([xTarget('Year', 10, 20)]);
+    const states = [
+      st(0, null, { snapshots: [ready] }), st(1, click(10, 20), { t: 100, snapshots: [ready] }), st(2, click(10, 20), { t: 200 }),
+      st(3, click(7, 7), { t: 5000, snapshots: [ready] }), st(4, click(10, 20), { t: 9000 }),
+      st(5, 'Wait', { t: 10300, snapshots: [drop], violations: [violation('CLICK_DROPPED')] }),
+    ];
+    expect(replayPlan(states, 'CLICK_DROPPED', { window: 8 }).anchor).toBe(2);
+  });
+
+  it('carries a seam armed before the window and still armed at its start in as the first step', () => {
+    const armed = v => ({ name: 'netState', value: { armed: v, log: [] } });
+    const states = [
+      st(0, null, { snapshots: [armed(null)] }),
+      st(1, { Custom: { name: 't33Seam', arguments: ['slowTemplateUpdate', 'hold', 5000] } }, { snapshots: [armed({ kind: 'slowTemplateUpdate' })] }),
+      st(2, click(1, 1), { snapshots: [armed({ kind: 'slowTemplateUpdate' })] }),
+      st(3, click(2, 2), { snapshots: [armed({ kind: 'slowTemplateUpdate' })] }),
+      st(4, 'Wait', { snapshots: [ask], violations: [violation('INV_ASK')] }),
+    ];
+    const plan = replayPlan(states, 'INV_ASK', { window: 1, onset: 3 });
+    expect(plan.carriedSeam).toBe(1);
+    expect(plan.steps).toEqual([
+      { index: 1, type: 'seam', kind: 'slowTemplateUpdate', mode: 'hold', holdMs: 5000, carried: true },
+      expect.objectContaining({ index: 3, type: 'click' }),
+    ]);
+    expect(replayPlan(states, 'INV_ASK', { window: 8, onset: 3 }).carriedSeam).toBeNull();
+  });
+
+  it('marks a scroll that changed neither the window scroll nor the clickable points as having no effect', () => {
+    const view = (y, pts) => [{ name: 'window', value: { scroll: { x: 0, y } } }, { name: 'clickablePoints', value: pts }];
+    const prev = st(0, null, { snapshots: view(0, [{ point: { x: 1, y: 1 } }]) });
+    const scrollDown = { ScrollDown: { origin: { x: 1, y: 1 }, distance: 50 } };
+    expect(stepOf(prev, st(1, scrollDown, { snapshots: view(0, [{ point: { x: 1, y: 1 } }]) })).noEffect).toBe(true);
+    expect(stepOf(prev, st(1, scrollDown, { snapshots: view(50, [{ point: { x: 1, y: 1 } }]) })).noEffect).toBe(false);
+    expect(stepOf(prev, st(1, scrollDown, { snapshots: view(0, []) })).noEffect).toBe(false);
+    expect(stepOf(st(0, null), st(1, scrollDown)).noEffect).toBe(false);
+  });
+});
