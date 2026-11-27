@@ -2,7 +2,7 @@
 # [FOCUS] copies the spec modules (not *.check.ts) and sets the run switches in the copy's config.ts. Switch values:
 # true | false (MODEL_OBS defaults to false); FOCUS is a comma list of catalog action names (default empty). The
 # copy gets observe-dom.js next to modelObs.ts, whose import is rewritten to it (the run copy lives elsewhere).
-OBSERVE_DOM_REL="../../../../skills/qa-test-plan/references/models/report-editor/observe-dom.js"
+OBSERVE_DOM_REL="../../../../qa-test-plan/references/models/report-editor/observe-dom.js"
 
 # chipX,undoRedo -> ["chipX", "undoRedo"]
 focus_literal() {

@@ -21,7 +21,7 @@ X4 profile move + save fence ─ X4b REST edge
 
 X1–X3 run in parallel (separate files, no shared state). X4 and X4b can run beside them. The pilot
 (`docs/plans/2026-11-25-formal-integration/pbt`) must keep passing `tests/formal_integration_pbt_run.sh` and
-`pbt/check.sh` after X4.
+`skills/qa-test-explore/profiles/report-editor/spec/check.sh` after X4.
 
 ## Risks
 

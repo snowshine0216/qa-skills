@@ -1,9 +1,9 @@
-// pbt/seamRules.ts (round 2, owner decision b): the one-shot network seams on the page's own template-update request
+// spec/seamRules.ts (round 2, owner decision b): the one-shot network seams on the page's own template-update request
 // (PUT api/model/reports/<id>, seen for a report-mode "x" on 2026-11-26) and the request log the properties read.
 import { describe, expect, it } from 'vitest';
 import {
   arm, editRequests, emptyNet, isTemplateUpdate, maskPath, onRequest, onResponse, seamOf,
-} from '../../../../../docs/plans/2026-11-25-formal-integration/pbt/seamRules.ts';
+} from '../../profiles/report-editor/spec/seamRules.ts';
 
 const ID = '2077EB09EB4C62C849138E958B2DCC89';
 const PUT_URL = `https://h.example/MicroStrategyLibrary/api/model/reports/${ID}?showExpressionAs=tree`;

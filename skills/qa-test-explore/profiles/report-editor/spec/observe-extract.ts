@@ -12,7 +12,7 @@
 // - observeReportEditor's undo, retrieval, ask and consume readings are UNVERIFIED (see observe-dom.js).
 import { always } from "@antithesishq/bombadil";
 import { extract } from "@antithesishq/bombadil/browser";
-import { observeReportEditor } from "../../../../skills/qa-test-plan/references/models/report-editor/observe-dom.js";
+import { observeReportEditor } from "../../../../qa-test-plan/references/models/report-editor/observe-dom.js";
 
 // The default visibility check (getClientRects) needs the real browser layout, which an extractor has.
 const modelObs = extract((s) => observeReportEditor(s.document, s.window.location));

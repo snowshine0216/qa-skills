@@ -7,7 +7,7 @@
 import { always } from "@antithesishq/bombadil";
 import { extract } from "@antithesishq/bombadil/browser";
 import { MODEL_OBS } from "./config.ts";
-import { observeReportEditor } from "../../../../skills/qa-test-plan/references/models/report-editor/observe-dom.js";
+import { observeReportEditor } from "../../../../qa-test-plan/references/models/report-editor/observe-dom.js";
 
 type Obs = { [field: string]: string | boolean | string[] } | null;
 

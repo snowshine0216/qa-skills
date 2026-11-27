@@ -1,9 +1,9 @@
-// pbt/askRules.ts (INV_ASK: an unsaved change makes Close ask the save question; BCIN-10868, BCIN-10888) and
-// pbt/dropRules.ts (CLICK_DROPPED: a chip "x" that sends no request and leaves no change; BCIN-10935). Each test
+// spec/askRules.ts (INV_ASK: an unsaved change makes Close ask the save question; BCIN-10868, BCIN-10888) and
+// spec/dropRules.ts (CLICK_DROPPED: a chip "x" that sends no request and leaves no change; BCIN-10935). Each test
 // group includes the able-to-fail case: the reading the defect produces breaks the property.
 import { describe, expect, it } from 'vitest';
-import { askState, freshAsk, OPEN_SETTLE_MS, onClose, onUncertain } from '../../../../../docs/plans/2026-11-25-formal-integration/pbt/askRules.ts';
-import { DROP_MS, dropStep } from '../../../../../docs/plans/2026-11-25-formal-integration/pbt/dropRules.ts';
+import { askState, freshAsk, OPEN_SETTLE_MS, onClose, onUncertain } from '../../profiles/report-editor/spec/askRules.ts';
+import { DROP_MS, dropStep } from '../../profiles/report-editor/spec/dropRules.ts';
 
 const PUT = '/MicroStrategyLibrary/api/model/reports/<id>';
 const MANIP = '/MicroStrategyLibrary/api/documents/<id>/instances/<id>/manipulations';

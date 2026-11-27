@@ -8,7 +8,7 @@
 import { actionOf, millis, snapshot } from './traceStep.mjs';
 
 export const CLOSE_SETTLE_MS = 5000;
-const TITLE_BAR_MAX_Y = 45; // pbt/ask.ts titleClose
+const TITLE_BAR_MAX_Y = 45; // report-editor spec/ask.ts titleClose
 const LOADS = new Set(['Reload', 'Back', 'Forward']);
 
 const nameOf = fp => fp?.accessibleName ?? fp?.accessible_name ?? null;

@@ -14,7 +14,9 @@
 #      FOCUS also takes the round-2 network seams failTemplateUpdate and slowTemplateUpdate (net.ts).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$HERE/variant.sh"
+# The spec modules live in the qa-test-explore skill's report-editor profile (moved there in X4).
+SPEC_DIR="$(cd "$HERE/../../../../skills/qa-test-explore/profiles/report-editor/spec" && pwd)"
+. "$SPEC_DIR/variant.sh"
 die() { echo "[t32] $1" >&2; exit 2; }
 [ $# -ge 3 ] || die "Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit]"
 OUT="$1"; PROFILES="$2"; ID="$3"; LIMIT="${4:-10m}"
@@ -70,7 +72,7 @@ echo "allow-url: $URL*"
 ALLOW_ARGS=(--allow-url "$URL*")
 if [ "$CDS" = true ]; then ALLOW_ARGS+=(--allow-url "$LIB/app"); echo "allow-url: $LIB/app"; fi
 mkdir -p "$OUT" || die "cannot create $OUT"
-make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
+make_run_copy "$SPEC_DIR" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
 [ "${DRY_RUN:-0}" = 1 ] && exit 0
 
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"

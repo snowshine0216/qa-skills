@@ -2,7 +2,7 @@
 // error dialog's OK while the page stays inside --allow-url (it did in the T3.6 backtest; in R6 it went to Library
 // home). Guards: the session-timeout dialog stays blocked, and so does every OK after one that left the boundary.
 // After an OK, a reading window keeps Reload back so INV_PANELS_STAY (BCIN-10869: panels gone after OK) is read.
-// No imports, no DOM: errorOk.ts runs these in the page; vitest tests them (skills/qa-test-plan test formal).
+// No imports, no DOM: errorOk.ts runs these in the page; vitest tests them (skills/qa-test-explore/scripts/test/pbtOkRules.test.mjs).
 
 export type OkPress = { at: number; path: string; left: boolean };
 export type OkDecision = { allow: boolean; reason: string };

@@ -1,9 +1,9 @@
-// pbt/okRules.ts (round 2, owner decision a): when the spec may press an error dialog's OK, when an OK counts as
+// spec/okRules.ts (round 2, owner decision a): when the spec may press an error dialog's OK, when an OK counts as
 // having left the boundary, and the reading window after an OK that keeps Reload back until INV_PANELS_STAY is read.
 import { describe, expect, it } from 'vitest';
 import {
   afterOkPhase, errorOkAllowed, LEFT_WITHIN_MS, markPath, pressedOk,
-} from '../../../../../docs/plans/2026-11-25-formal-integration/pbt/okRules.ts';
+} from '../../profiles/report-editor/spec/okRules.ts';
 
 const ENGINE = 'Server Error The analytical engine failed to process this report.';
 const EDIT = '/MicroStrategyLibrary/app/config/A/P/R/K53--K46/edit';

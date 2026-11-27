@@ -50,7 +50,7 @@ const BUILDERS = {
   INV_GRID_IN_REPORT: listCell('gridNotInReport', 'gridNotInReport', 'objects', 11000),
   INV_STALE_GRID: listCell('staleGrid', 'staleGrid', 'readings', 16000),
   INV_PANELS_STAY: () => ({ kind: 'panelsGone', text: 'the editor panels vanish and stay gone', holdMs: 16000 }),
-  // Round 2 (pbt/ask.ts, pbt/dropped.ts).
+  // Round 2 (report-editor spec/ask.ts, report-editor spec/dropped.ts).
   INV_ASK: state => ({ kind: 'askMissing', text: snapshot(state, 'askReading')?.violation ?? 'Close left the editor with no save question', holdMs: 3000 }),
   CLICK_DROPPED: dropOracle,
   INV_LOAD_spinnerClears: () => ({ kind: 'spinner', text: 'the spinner does not clear in 60 s', holdMs: 61000 }),

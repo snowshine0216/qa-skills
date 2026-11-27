@@ -4,6 +4,11 @@ This folder holds the R6 pilot spec ([r6-pbt/spec.ts](../../2026-11-24-formal-co
 left as it was), changed so Bombadil can reach the BCIN-6386 controls. It also adds the model rules and the product
 oracles as properties.
 
+**Moved (qa-test-explore X4, 2026-11-27):** the spec modules (`*.ts`), `variant.sh` and `check.sh` now live in
+[`skills/qa-test-explore/profiles/report-editor/spec/`](../../../../skills/qa-test-explore/profiles/report-editor/spec/).
+The runner, the login helper and the replay tools stay here: `run.sh` sources `variant.sh` from there and copies the
+spec from there; `replay-seam.mjs` imports `seamRules.ts` from there. The file names below refer to that folder.
+
 ## Live runs (dedicated lane, tec-l-1183620, fixture F4, grid able-to-fail, 90 s)
 
 Outputs are in `output/formal-backtest/` in the main checkout.
@@ -306,7 +311,7 @@ node --use-system-ca replay-window.mjs <run>/trace.json INV_ASK --at <i> --allow
 
 ## Offline checks
 
-`bash check.sh` runs `tsc --noEmit` (strict) against the 0.8.0 types, which it installs into
+`bash skills/qa-test-explore/profiles/report-editor/spec/check.sh` runs `tsc --noEmit` (strict) against the 0.8.0 types, which it installs into
 `${TMPDIR}/bombadil-types-0.8.0`, outside the repo. It then runs Bombadil's own load (bundle and evaluate) for
 the default, able-to-fail and close-dont-save settings, pointed at a closed local port, with no browser.
 `bash tests/formal_integration_pbt_run.sh` tests the runner's dry run.
