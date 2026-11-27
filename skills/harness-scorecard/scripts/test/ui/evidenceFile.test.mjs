@@ -39,7 +39,7 @@ describe('checkEvidencePath (pure)', () => {
       .forEach((p) => expect(rejected(p)).toEqual({ status: 403, code: 'FILE_NOT_ALLOWED' }))
   })
 
-  // SPEC-unit-details §2.7: an RTT verify run's results, screenshots and session receipt. Its network
+  // SPEC-unit-details §2.7: a Defect verify run's results, screenshots and session receipt. Its network
   // logs (*.txt) and any other JSON are never served.
   it('defect-verify/: markdown, images and session receipts only', () => {
     ;['defect-verify/BCED-8036/20261118T0604Z-claude/results.md', 'defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png',

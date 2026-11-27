@@ -49,7 +49,7 @@ describe('metric catalog registry', () => {
     const cost = ['fixareview', 'fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
     // By function (SPEC-by-function): totals per function and the turnarounds.
-    const byFunction = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
+    const byFunction = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification'].flatMap((fn) => [`cost.total:${fn}`, `time.active-total:${fn}`])
     const turnaround = ['turnaround.hand-verdict:areview', 'turnaround.fix-merge', 'turnaround.verify', 'turnaround.author-merge', 'duration.per-run:areview']
     // Feature delivery (SPEC-feature-delivery §5, T2): lead time, one stage time per stage, loop-backs.
     // T3: rework.count and regression.during-test (R1). T4: rework.time, rework.by-fixer, moss.wasted. T5: moss.close-reason. T6: R2 and customer.by-feature. T7: attribution.checked.

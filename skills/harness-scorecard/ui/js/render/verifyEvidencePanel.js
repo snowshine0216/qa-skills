@@ -1,4 +1,4 @@
-// Evidence for one RTT verify (SPEC-unit-details §2.7). Pure: the verify bundle from
+// Evidence for one Defect verify (SPEC-unit-details §2.7). Pure: the verify bundle from
 // GET /api/evidence-bundle → the #evidence-dialog content. Header (Jira state, label, why), then
 // each strategy-test run folder: its results headline, results file, screenshots and the session
 // with its reported cost. Every string is escaped; files open in the viewer.
@@ -16,7 +16,7 @@ const facts = (h) => [
 ].filter(Boolean).join(' · ');
 
 const header = (h) => `<header class="dialog-head">
-    <div><p class="eyebrow">Evidence · RTT verify</p>
+    <div><p class="eyebrow">Evidence · Defect verify</p>
       <h2 id="evidence-title">${jiraLink(h.key)} ${esc(h.title ?? '')}</h2>
       <p class="note">${facts(h)}</p>
       ${h.why ? `<p class="evidence-why">${esc(h.why)}</p>` : ''}</div>

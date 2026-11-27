@@ -1,18 +1,20 @@
 // `pilot sample` / `pilot check`: the read-only sampling mode. Jira and filesystem I/O arrive through deps:
 //   listIssues(where) -> issues   mainRoot()   listDir(path)   makeDir(path)   writeJson(path, v)   readJson(path)
-//   now() -> Date   random() -> [0, 1)   env (runtime name)
-// Pilot mode never writes to Jira and never runs a browser case.
+//   now() -> Date   random() -> [0, 1)   env (runtime name)   writeStamp({ runDir, phase }) -> { code, stderr }
+//   metrics (optional): pilotMetricsEnd.mjs deps; without it check writes no task-metrics records.
+// sample stamps the session start and check its end (a failed stamp is a warning), so check can price
+// the pilot session into task-metrics records. Pilot mode never writes to Jira and never runs a browser case.
 import { join } from 'node:path'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
 import { splitOrderBy, summarizeIssue } from '../verify/query.mjs'
 import { firstFreeRunName } from '../verify/runDir.mjs'
 import { DEFAULT_COUNT, PILOT_FILTER_ID, PILOT_JQL, parseSeed, randomSeed, sampleIssues } from './sample.mjs'
-import { PILOT_OUTPUT, isPilotDir, pilotFolderName } from './pilotDir.mjs'
+import { ASSESSMENTS_FILE, PILOT_OUTPUT, SAMPLE_FILE, SUMMARY_FILE, isPilotDir, pilotFolderName } from './pilotDir.mjs'
 import { summarizeAssessments, validateAssessments } from './assessments.mjs'
+import { writePilotMetrics } from './pilotMetricsEnd.mjs'
+import { stampWarning } from '../verify/runVerbs.mjs'
 
-export const SAMPLE_FILE = 'sample.json'
-export const ASSESSMENTS_FILE = 'assessments.json'
-export const SUMMARY_FILE = 'summary.json'
+export { ASSESSMENTS_FILE, SAMPLE_FILE, SUMMARY_FILE }
 
 export const PILOT_USAGE = [
   '  pilot sample [--count N] [--seed S] [--json]     Seeded random sample (default 5) of the RTT Ready For Validation',
@@ -20,9 +22,14 @@ export const PILOT_USAGE = [
   `  pilot check <PILOT_DIR>                          Validate ${ASSESSMENTS_FILE} against the sample, write ${SUMMARY_FILE}`,
 ].join('\n')
 
-const ok = (stdout) => ({ code: 0, stdout, stderr: '' })
+const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const fail = (code, stderr) => ({ code, stdout: '', stderr })
 const describe = (err) => (err instanceof Error ? err.message : String(err))
+
+const stamp = (runDir, phase, deps) => {
+  const text = stampWarning({ runDir, phase }, deps.writeStamp)
+  return text ? `defect-verify warning: ${text}\n` : ''
+}
 
 const FLAGS = new Set(['--count', '--seed'])
 
@@ -79,8 +86,9 @@ const runSample = async (args, deps) => {
   const record = sampleRecord({ population, picked: sampleIssues(population, { count: opts.count, seed }), count: opts.count, seed, now })
   const dir = makePilotDir(now, deps)
   deps.writeJson(join(dir, SAMPLE_FILE), record)
+  const stamped = stamp(dir, 'start', deps)
   const body = opts.json ? `${JSON.stringify(record, null, 2)}\n` : renderSample(record)
-  return ok(`PILOT_DIR=${dir}\n${body}`)
+  return ok(`PILOT_DIR=${dir}\n${body}`, stamped)
 }
 
 const readOrError = (path, deps) => {
@@ -109,7 +117,9 @@ const runCheck = async (args, deps) => {
   if (errors.length) return fail(1, `pilot check: ${ASSESSMENTS_FILE} has ${errors.length} problem(s):\n${errors.map((e) => `  ${e}`).join('\n')}\n`)
   const summary = { seed: sample.value.seed, populationSize: sample.value.populationSize, ...summarizeAssessments(keys, assessed.value) }
   deps.writeJson(join(dir, SUMMARY_FILE), summary)
-  return ok(renderSummary(summary))
+  const stamped = stamp(dir, 'end', deps)
+  const metrics = deps.metrics ? await writePilotMetrics(dir, summary.rows, deps.metrics) : ''
+  return ok(renderSummary(summary), stamped + metrics)
 }
 
 const SUBVERBS = { sample: runSample, check: runCheck }

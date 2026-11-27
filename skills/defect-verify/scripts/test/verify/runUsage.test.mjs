@@ -1,0 +1,71 @@
+import { describe, it, expect } from 'vitest'
+import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
+import { attemptCostsOf, singleRunUsage } from '../../lib/verify/runUsage.mjs'
+import { runShareUsage } from '../../lib/verify/runShare.mjs'
+
+const T = (s) => `2026-11-21T${s}.000Z`
+const ms = (s) => Date.parse(T(s))
+const OPUS = 'claude-opus-5-5'
+const entry = (s, input) => ({ ts: T(s), model: OPUS, input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
+const usdOf = (main, sub = []) => costSessionUsage({ main, subagents: sub.length ? [{ id: 's', usage: sub }] : [] }).usd
+
+const main = [entry('09:59:00', 1000), entry('10:05:00', 2000), entry('10:10:00', 3000), entry('10:11:00', 4000)]
+const sub = [entry('10:06:00', 5000), entry('10:12:00', 6000)]
+const session = {
+  sessionId: 's1',
+  main: { measured: true, usage: main, active: [{ ts: T('09:59:00'), ms: 1000 }, { ts: T('10:05:00'), ms: 2000 }] },
+  subagents: [{ namesThisRun: true, namesOtherRun: false, usage: sub, active: [{ ts: T('10:06:00'), ms: 3000 }, { ts: T('10:12:00'), ms: 4000 }] }],
+}
+
+describe('singleRunUsage (no session peers)', () => {
+  it('clips main and subagent usage and active time to the stamp window, bounds included', () => {
+    const run = singleRunUsage({ session, from: T('10:00:00'), to: T('10:10:00') })
+    expect(run.main.map((e) => e.input)).toEqual([2000, 3000])
+    expect(run.mainActive).toEqual([{ ts: T('10:05:00'), ms: 2000 }])
+    expect(run.subagents).toHaveLength(1)
+    expect(run.subagents[0].usage.map((e) => e.input)).toEqual([5000])
+    expect(run.subagents[0].active).toEqual([{ ts: T('10:06:00'), ms: 3000 }])
+  })
+  it('is a reason when the session has no id or was not measured', () => {
+    expect(singleRunUsage({ session: { sessionId: null }, from: T('10:00:00'), to: T('10:10:00') })).toEqual({ reason: 'NO_SESSION' })
+    expect(singleRunUsage({ session: { sessionId: 's1', main: { measured: false, reason: 'codex session' }, subagents: [] }, from: T('10:00:00'), to: T('10:10:00') }))
+      .toEqual({ reason: 'codex session' })
+  })
+  it('leaves active time null when the session carries none', () => {
+    const plain = { sessionId: 's1', main: { measured: true, usage: main }, subagents: [{ usage: sub }] }
+    const run = singleRunUsage({ session: plain, from: T('10:00:00'), to: T('10:10:00') })
+    expect(run.mainActive).toBeNull()
+    expect(run.subagents[0].active).toBeNull()
+  })
+})
+
+describe('runShareUsage (a batch run)', () => {
+  const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:05:30') }] }, { id: 'B', windows: [{ start: ms('10:09:00'), end: ms('10:20:00') }] }]
+  it('holds the main entries the run owns and the subagents that name it', () => {
+    const run = runShareUsage({ session, selfId: 'A', runs })
+    expect(run.main.map((e) => e.input)).toEqual([2000])
+    expect(run.mainActive).toEqual([{ ts: T('10:05:00'), ms: 2000 }])
+    expect(run.subagents.map((s) => s.usage.length)).toEqual([2])
+  })
+  it('is a reason for a run with no trace, or an unmeasured session', () => {
+    expect(runShareUsage({ session, selfId: 'C', runs: [...runs, { id: 'C', windows: [] }] })).toEqual({ reason: 'SHARED_SESSION_NO_TRACE' })
+    expect(runShareUsage({ session: { main: { measured: false, reason: 'x' }, subagents: [] }, selfId: 'A', runs })).toEqual({ reason: 'x' })
+  })
+})
+
+describe('attemptCostsOf', () => {
+  it('splits one run usage over attempt windows; the attempts sum to the whole usage', () => {
+    const run = singleRunUsage({ session, from: T('09:00:00'), to: T('11:00:00') })
+    const windows = [{ startedAt: T('09:00:00'), endedAt: T('10:08:00') }, { startedAt: T('10:08:00'), endedAt: T('11:00:00') }]
+    const [first, second] = attemptCostsOf({ run, windows })
+    expect(first.transcriptFound).toBe(true)
+    expect(first.usd).toBeCloseTo(usdOf(main.slice(0, 2), sub.slice(0, 1)), 12)
+    expect(second.usd).toBeCloseTo(usdOf(main.slice(2), sub.slice(1)), 12)
+    expect(first.usd + second.usd).toBeCloseTo(usdOf(main, sub), 12)
+  })
+  it('a reason makes every attempt unavailable', () => {
+    expect(attemptCostsOf({ run: { reason: 'NO_SESSION' }, windows: [{}, {}] })).toEqual([
+      { transcriptFound: false, reason: 'NO_SESSION' }, { transcriptFound: false, reason: 'NO_SESSION' },
+    ])
+  })
+})

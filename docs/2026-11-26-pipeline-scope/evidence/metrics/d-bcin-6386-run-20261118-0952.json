@@ -1,0 +1,67 @@
+{
+  "schema": "qa-task-metrics/v1",
+  "skill": "qa-test-run",
+  "task_id": "test_run:20261118-0952",
+  "run_id": "20261118-0952",
+  "task_type": "test_run",
+  "model": "unknown",
+  "harness_version": "0.2.0",
+  "product_area": "unknown",
+  "build_id": "Library About \"Version 11.6.1200.01285 (December 2026)\", web 11.6.1200.00554J, iServer 11.6.1200.00494 (run 1: 01129 / 00452)",
+  "platform_version": null,
+  "agent_verdict": "finished",
+  "reference_verdict": null,
+  "evidence": [
+    "test-results.md",
+    "receipts/"
+  ],
+  "round_id": "BCIN-6386@run-20261118-0952",
+  "attempt": 1,
+  "attempts": [
+    {
+      "n": 1,
+      "kind": "session",
+      "started_at": "2026-11-18T01:53:11.079Z",
+      "ended_at": "2026-11-18T05:33:54.667Z",
+      "outcome": "finished",
+      "model": "unknown",
+      "elapsed_seconds": 13244,
+      "llm_cost_usd": null,
+      "cost_source": "unavailable"
+    }
+  ],
+  "human_intervention_minutes": 0,
+  "elapsed_seconds": 13244,
+  "llm_cost_usd": null,
+  "llm_cost_source": "unavailable",
+  "evaluation": {
+    "outcome_correct": null,
+    "evidence_sufficient": null,
+    "failure_category": null
+  },
+  "steps": [
+    {
+      "name": "coordinator",
+      "group": "agent",
+      "llm_cost_usd": null,
+      "tokens": null,
+      "ai_seconds": null,
+      "wall_seconds": 13244,
+      "machine_seconds": null
+    }
+  ],
+  "context": {
+    "jira_key": "BCIN-6386",
+    "cases_pass": 15,
+    "cases_fail": 13,
+    "cases_blocked": 0,
+    "cases_not_run": 26,
+    "cases_total": 54,
+    "defect_candidates": 4,
+    "automation_candidates": 9,
+    "lane_count": 0,
+    "session_count": 1,
+    "gate_wall_seconds": null
+  },
+  "recorded_at": "2026-11-26T12:47:13.121Z"
+}

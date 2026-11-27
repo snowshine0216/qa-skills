@@ -3,13 +3,15 @@
 //   writeStamp({ runDir, phase }) -> { code, stderr }   appendTrace(runDir, record) -> { written, errors }
 //   end also uses readTrace, loadSession and writeFile (see costReport.mjs).
 // Recording (stamps, trace) never fails a run: problems become stderr warnings with exit 0.
+// The one exception is the order gate (stepGate.mjs): a gated open is refused with exit 2.
 import { join } from 'node:path'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
 import { firstFreeRunName, isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUTPUT } from './runDir.mjs'
 import { parseStepArgs, buildStepTraceRecord } from './steps.mjs'
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { reportSummary } from './costReport.mjs'
-import { writeEndMetrics } from './taskMetricsEnd.mjs'
+import { endGapWarnings, writeEndMetrics } from './taskMetricsEnd.mjs'
+import { gateOf, missingGate, refusalLine } from './stepGate.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const usageError = (message) => ({ code: 1, stdout: '', stderr: `${message}\n` })
@@ -17,7 +19,7 @@ const warning = (text) => (text ? `defect-verify warning: ${text}\n` : '')
 
 const describe = (err) => (err instanceof Error ? err.message : String(err))
 
-const stampWarning = (req, writeStamp) => {
+export const stampWarning = (req, writeStamp) => {
   try {
     const res = writeStamp(req)
     return res?.code === 0 ? '' : `${req.phase} stamp not written: ${String(res?.stderr ?? '').trim() || 'unknown error'}`
@@ -81,7 +83,8 @@ export const runEnd = async (args, deps) => {
   const stamped = warning(stampWarning({ runDir, phase: 'end' }, deps.writeStamp))
   const summary = await reportSummary(runDir, deps)
   const metrics = deps.metrics ? await writeEndMetrics(runDir, deps.metrics) : ''
-  return ok(summary.stdout, closed + stamped + summary.stderr + metrics)
+  const gaps = deps.metrics ? await endGapWarnings(runDir, deps.metrics) : ''
+  return ok(summary.stdout, closed + stamped + summary.stderr + metrics + gaps)
 }
 
 // Appends one step record. Returns '' when written, else the warning text. Never throws.
@@ -95,9 +98,25 @@ export const recordStep = async (step, deps) => {
   }
 }
 
+const refused = (stderr) => ({ code: 2, stdout: '', stderr })
+
+// null when step `name` may write in runDir, else the exit-2 result naming the missing gate.
+// An unreadable trace cannot prove the gate, so it refuses too.
+export const gateRefusal = async (runDir, name, deps) => {
+  if (gateOf(name) === null) return null
+  try {
+    const gate = missingGate(await deps.readTrace(runDir), name)
+    return gate === null ? null : refused(refusalLine(name, gate))
+  } catch (err) {
+    return refused(refusalLine(name, `${gateOf(name)} (trace unreadable: ${describe(err)})`))
+  }
+}
+
 export const runStep = async (args, deps) => {
   const { step, error } = parseStepArgs(args)
   if (error) return usageError(`step: ${error}`)
+  const refusal = step.action === 'open' ? await gateRefusal(step.runDir, step.name, deps) : null
+  if (refusal) return refusal
   return ok('', warning(await recordStep(step, deps)))
 }
 

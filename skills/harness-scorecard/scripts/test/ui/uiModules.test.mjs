@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { filterFromState, searchFromState, stateFromSearch, DEFAULT_STATE } from '../../../ui/js/state.js'
@@ -192,5 +192,14 @@ describe('Data coverage: label conflicts (SPEC-stage-3 §1)', () => {
   it('shows nothing about conflicts when there are none or the field is absent', () => {
     expect(renderCoverage({ sources, labelConflicts: [] })).not.toContain('Label conflicts')
     expect(renderCoverage({ sources })).not.toContain('Label conflicts')
+  })
+})
+
+// T25: RTT verify was renamed Defect verify; no page string, label or comment in ui/ keeps the old name.
+describe('the Defect verify rename', () => {
+  const UI = fileURLToPath(new URL('../../../ui/', import.meta.url))
+  const files = readdirSync(UI, { recursive: true }).filter((f) => /\.(html|js|css)$/.test(f))
+  it.each(files)('%s does not say RTT verify', (file) => {
+    expect(readFileSync(`${UI}${file}`, 'utf8')).not.toMatch(/RTT verify|Verify \(RTT\)/)
   })
 })

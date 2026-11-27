@@ -6,6 +6,8 @@ import { resultCell } from '../../../ui/js/render/result.js'
 import { DIM_LABELS } from '../../../ui/js/render/breakdown.js'
 import { attempt, tm } from '../metrics/taskMetricFixtures.mjs'
 import { DIM_FILTERS, searchFromState, stateFromSearch, urlFor } from '../../../ui/js/state.js'
+import { TAB_ALIASES } from '../../../ui/js/render/fnConfig.js'
+import { FUNCTION_ALIASES } from '../../lib/metrics/functions.mjs'
 
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source: source(), facts, corrections: [], verdictOverride: null, ...extra })
@@ -27,10 +29,22 @@ const fn = (id) => functions.find((f) => f.id === id)
 
 describe('tabs', () => {
   it('seven tabs (Formal verification, then Feature delivery last), one selected; an unknown hash opens Overview', () => {
-    expect(renderTabs('rtt-verify').match(/role="tab"/g)).toHaveLength(7)
-    expect(renderTabs('rtt-verify')).toContain('id="tab-rtt-verify" aria-selected="true"')
+    expect(renderTabs('defect-verify').match(/role="tab"/g)).toHaveLength(7)
+    expect(renderTabs('defect-verify')).toContain('id="tab-defect-verify" aria-selected="true"')
     expect(tabFromHash('#nope')).toBe('overview')
     expect(tabFromHash('#new-feature-test')).toBe('new-feature-test')
+  })
+
+  // T25: RTT verify was renamed Defect verify; a saved link to the old tab still opens it.
+  it('the verify tab is Defect verify, and the old #rtt-verify hash opens it', () => {
+    expect(renderTabs('defect-verify')).toContain('href="#defect-verify" id="tab-defect-verify" aria-selected="true" aria-controls="fn-panel" class="tab">Defect verify</a>')
+    expect(tabFromHash('#defect-verify')).toBe('defect-verify')
+    expect(tabFromHash('#rtt-verify')).toBe('defect-verify')
+    expect(renderTabs(tabFromHash('#rtt-verify'))).toContain('id="tab-defect-verify" aria-selected="true"')
+  })
+
+  it('the client tab aliases mirror the server function aliases', () => {
+    expect(TAB_ALIASES).toEqual(FUNCTION_ALIASES)
   })
 })
 
@@ -68,21 +82,21 @@ describe('function panels', () => {
     expect(html).not.toMatch(/<h3>areview/)
   })
 
-  it('RTT verify lists the AI-verified defects; New feature test has the by-feature table with a filter button', () => {
-    expect(functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })).toContain('Held 30 days')
+  it('Defect verify lists the AI-verified defects; New feature test has the by-feature table with a filter button', () => {
+    expect(functionPanel(fn('defect-verify'), { verified: get('/api/verified') })).toContain('Held 30 days')
     const nf = functionPanel(fn('new-feature-test'), { features: get('/api/features') })
     expect(nf).toContain('data-filter-dim="feature" data-filter-value="BCIN-1140"')
     expect(nf).toContain('Approved contract TCs automated in the merged PR')
   })
 
   it('before the tab lists load, the panel still renders its sections', () => {
-    expect(functionPanel(fn('rtt-verify'))).toContain('Cost · time · model')
+    expect(functionPanel(fn('defect-verify'))).toContain('Cost · time · model')
   })
 
-  // SPEC-verify-areview-cost §4.1: Cost by step on the RTT verify tab only.
-  it('RTT verify shows Cost by step after the cost block; a tab with no costSteps does not', () => {
-    const html = functionPanel(fn('rtt-verify'))
-    expect(html).toContain('id="h-rtt-verify-cost-steps">Cost by step')
+  // SPEC-verify-areview-cost §4.1: Cost by step on the Defect verify tab only.
+  it('Defect verify shows Cost by step after the cost block; a tab with no costSteps does not', () => {
+    const html = functionPanel(fn('defect-verify'))
+    expect(html).toContain('id="h-defect-verify-cost-steps">Cost by step')
     expect(html.indexOf('Cost by step')).toBeGreaterThan(html.indexOf('Cost · time · model'))
     expect(functionPanel({ ...fn('new-feature-test'), costSteps: undefined })).not.toContain('Cost by step')
   })
@@ -90,7 +104,7 @@ describe('function panels', () => {
   it('Overview: one card per function with spend, active time and a turnaround (Feature delivery: none, it has no skills)', () => {
     const html = overviewCards(functions)
     expect(html.match(/class="fn-card"/g)).toHaveLength(6)
-    expect(html).toContain('href="#rtt-verify"')
+    expect(html).toContain('href="#defect-verify"')
   })
 })
 
@@ -110,7 +124,7 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
 
   it('the verified list shows a failed verify as still reproducing and a block as blocked (SPEC-verify-labels)', () => {
     const defect = (key, result, outcome) => ({ key, resolved: null, verified: '2026-11-20', result, labelName: null, outcome, featureKeys: [] })
-    const html = functionPanel(fn('rtt-verify'), { verified: { defects: [defect('BCIN-3', 'fail', 'still-reproduces'), defect('BCIN-2', 'block', 'fell-back')] } })
+    const html = functionPanel(fn('defect-verify'), { verified: { defects: [defect('BCIN-3', 'fail', 'still-reproduces'), defect('BCIN-2', 'block', 'fell-back')] } })
     expect(html).toContain('AI verify failed')
     expect(html).toContain('Still reproduces')
     expect(html).toContain('AI verify blocked')
@@ -118,13 +132,13 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   })
 
   it('each tab shows the same counts at the top, before its sections', () => {
-    const html = functionPanel(fn('rtt-verify'))
+    const html = functionPanel(fn('defect-verify'))
     expect(html.indexOf('class="fn-counts"')).toBeGreaterThan(-1)
-    expect(html.indexOf('class="fn-counts"')).toBeLessThan(html.indexOf('h-rtt-verify-0'))
+    expect(html.indexOf('class="fn-counts"')).toBeLessThan(html.indexOf('h-defect-verify-0'))
   })
 
   it('defect keys are Jira links that open in a new tab', () => {
-    const verified = functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })
+    const verified = functionPanel(fn('defect-verify'), { verified: get('/api/verified') })
     expect(verified).toContain(`<a class="mono jira-link" href="${JIRA}BCIN-1" target="_blank" rel="noopener noreferrer">BCIN-1</a>`)
     const automation = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
     expect(automation).toContain(`href="${JIRA}BCIN-10818"`)
@@ -198,8 +212,8 @@ describe('result cells for the new kinds', () => {
     expect(resultCell(fn('automation-review').totals.time)).toContain('4.1 h')
     expect(resultCell(fn('new-feature-test').turnaround[0])).toContain('2 d')
     expect(resultCell(fn('formal-verification').totals.cost)).toContain('no session in this span')
-    // RTT verify reads task metrics (SPEC D6); the reason NO_TASK_METRICS has no wording in ui/ yet (T14).
-    expect(fn('rtt-verify').totals.cost).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    // Defect verify reads task metrics (SPEC D6); the reason NO_TASK_METRICS has no wording in ui/ yet (T14).
+    expect(fn('defect-verify').totals.cost).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })
 })
 
@@ -212,6 +226,6 @@ describe('feature filter state', () => {
 
   it('a filter change keeps the custom span, the feature and the open tab in the URL', () => {
     const state = stateFromSearch('?range=custom&from=2026-11-01&to=2026-11-10&feature=BCIN-1140')
-    expect(urlFor('/', state, '#rtt-verify')).toBe('/?range=custom&from=2026-11-01&to=2026-11-10&feature=BCIN-1140#rtt-verify')
+    expect(urlFor('/', state, '#defect-verify')).toBe('/?range=custom&from=2026-11-01&to=2026-11-10&feature=BCIN-1140#defect-verify')
   })
 })

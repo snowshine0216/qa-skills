@@ -1,7 +1,7 @@
 ---
 name: qa-test-plan
 description: Draft or continue a feature QA plan through its human-approved skeleton and detailed stages.
-version: 0.1.0
+version: 0.2.0
 command: echo "doc-only skill — follow the planning instructions in SKILL.md"
 disable-model-invocation: true
 ---
@@ -19,7 +19,7 @@ Every plan lives in exactly one place: `<main-root>/output/qa-test-plan/<KEY>/`,
 
 Then run `node lib/run-receipt/stamp.mjs --skill qa-test-plan --run-dir <feature-dir> --phase start`. When you stop for the owner, run it again with `--phase end`. Stamps are best effort: ignore a failed stamp; it never blocks the plan.
 
-**Stage trace:** when a step starts, run `node skills/qa-test-plan/scripts/stage.mjs --run-dir <feature-dir> --stage <name> --open`; when it ends, run it again with `--close` (or `--fail`, or `--skip` for a step you skip). The steps: `sources` (skeleton steps 1–4), `draft` (5), `model-author`, `model-run` and `coverage` (6; reopen them as often as you return), `freeze` (7), `questions` (8), `briefing` (9), `owner-review` (open it at every stop for the owner, close it when the owner answers), and `detailed` (the detailed stage). At each stop, ask the owner how many minutes the review actually took; record the answer in Context and close the gate with `--close --minutes <n>`. Like stamps, a failed stage call never blocks the plan.
+**Stage trace:** when a step starts, run `node skills/qa-test-plan/scripts/stage.mjs --run-dir <feature-dir> --stage <name> --open`; when it ends, run it again with `--close` (or `--fail`, or `--skip` for a step you skip). The steps: `sources` (skeleton steps 1–4), `draft` (5), `model-author`, `model-run` and `coverage` (6; reopen them as often as you return), `pbt` (the agent's PBT work: driving Bombadil, triage, replay), `freeze` (7), `questions` (8), `briefing` (9), `owner-review` (open it at every stop for the owner, close it when the owner answers), and `detailed` (the detailed stage). At each stop, ask the owner how many minutes the review actually took and what they decided; record both in Context and close the gate with `--close --minutes <n> --decision <approved|changes-requested|rejected>` (rejected needs `--reason <text>`; never put a secret in the reason). The close also records the minutes in the effort log (activity plan-review, round r<k>) and writes the round's metrics record (see Metrics), both best effort. Like stamps, a failed stage call never blocks the plan.
 
 ## Helper loading
 
@@ -77,6 +77,10 @@ Two gates send the feature folder to the feature's Jira issue (the plan header's
 - **Approved**, at `Status: approved`: `node skills/qa-test-plan/scripts/jira-update.mjs <feature-dir> --event approved`. It attaches the approved package and comments.
 
 Run it against the canonical folder (sync a clone first). Each prints one JSON line; tell the owner the attached file name. The zip leaves out `jira/`, `receipts/`, `trace.jsonl`, dotfiles and `.env` files. `uploads.jsonl` beside the zips stops a second upload of unchanged content (so a re-run in a later session is safe), and a re-run after a failed comment retries only the comment. `--dry-run` shows the plan without any Jira call. Exit 2 means refused and nothing was sent: the gate is closed, the package is over 100 MB, or a file looks like it holds a secret (the result names the file; remove the secret, then re-run). Exit 1 is a Jira failure: report the reason and keep planning. A Jira failure never blocks the plan.
+
+## Metrics
+
+Each closed owner-review round has one `qa-task-metrics/v1` `plan_round` record at `<feature-dir>/metrics/`. Round 1 is all work up to the first owner-review close; each later round runs from the previous close to the next, so the detailed stage, which opens after a close, starts a new round. The owner-review close writes the just-closed round's record; `node skills/qa-test-plan/scripts/metrics.mjs <feature-dir> [--round <n>] [--dry-run]` rewrites the record of every closed round (or only round n; `--dry-run` prints the records and writes nothing). Older versions stay in `metrics/versions/`. Its attempts are the stamped sessions inside the round, and its steps are per stage, with TLA+ (`model-author`, `model-run`, `coverage`, plus the TLC and coverage machine seconds) and PBT (the `pbt` stage, plus the summary machine seconds of this feature's runs) shown separately. Owner minutes and the decision come from the close; the close appends the minutes to the effort log (`metrics/human-effort.jsonl`, the same log `lib/task-metrics/cli/effort.mjs` writes; see Stage trace), and the gate clock (`context.gate_wall_seconds`) is the closed owner-review time in `trace.jsonl`. A session without a readable transcript makes the cost unavailable, never a guess. The write never blocks the plan. The harness scorecard reads only these records, never the session logs.
 
 ## Closing a plan
 

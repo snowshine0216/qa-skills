@@ -5,16 +5,22 @@ export const TABS = Object.freeze([
   { id: 'overview', name: 'Overview' },
   { id: 'automation-review', name: 'Automation review' },
   { id: 'automation-fix', name: 'Automation fix' },
-  { id: 'rtt-verify', name: 'RTT verify' },
+  { id: 'defect-verify', name: 'Defect verify' },
   { id: 'new-feature-test', name: 'New feature test' },
   { id: 'formal-verification', name: 'Formal verification' },
   { id: 'feature-delivery', name: 'Feature delivery' },
 ]);
 
+// T25: the verify tab was renamed (rtt-verify → defect-verify); a saved #rtt-verify link still opens it.
+// The client's one alias map: it mirrors FUNCTION_ALIASES in scripts/lib/metrics/functions.mjs (a test
+// keeps them equal; the browser cannot import server modules).
+export const TAB_ALIASES = Object.freeze({ 'rtt-verify': 'defect-verify' });
+export const canonicalTabId = (id) => (Object.hasOwn(TAB_ALIASES, id) ? TAB_ALIASES[id] : id);
+
 export const INTRO = Object.freeze({
   'automation-review': 'Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.',
   'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
-  'rtt-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
+  'defect-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
   'feature-delivery': 'Delivery of every feature in a release (dev, QA and fixes), not only the ones the AI tested: how long it took, stage by stage, and how often it came back from validation.',
   'formal-verification': 'Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.',
@@ -29,7 +35,7 @@ export const SECTIONS = Object.freeze({
   'automation-fix': [
     { title: 'Fixes', who: 'automation-review fix folders and direct qa-wdio-fix-jobs runs · settled by the PR and 14 days of daily runs', ids: ['fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized'], lists: ['fixes'] },
   ],
-  'rtt-verify': [
+  'defect-verify': [
     { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/defect-verify)', ids: ['verify.precision', 'verify.fallback', 'verify.coverage'] },
   ],
   'new-feature-test': [
@@ -53,7 +59,7 @@ export const SECTIONS = Object.freeze({
 export const HEADLINE = Object.freeze({
   'automation-review': ['areview.prod-precision', 'areviewhand.conclusive', 'defect.precision'],
   'automation-fix': ['fix.success', 'fix.precision', 'fix.unauthorized'],
-  'rtt-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
+  'defect-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
   'formal-verification': ['formal.tla.plans', 'formal.pbt.runs', 'formal.cost.model-share', 'formal.base.backlog-open'],
 });

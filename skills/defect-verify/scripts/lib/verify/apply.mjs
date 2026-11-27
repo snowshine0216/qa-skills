@@ -3,10 +3,12 @@
 //   env   runJira(args)   fetchTransitions(key, env) -> transitions[]   now()
 //   appendTrace(runDir, record)   writeJson(path, value)
 // Only a pass reads the transitions; a transition problem exits 3 before any Jira write.
+// A confirmed apply with --run-dir is refused (exit 2, nothing written, no Jira call) until the run's
+// approve-verdict step closed ok (stepGate.mjs); it also reads the trace through deps.readTrace.
 import { join } from 'node:path'
 import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
 import { pickCloseTransition } from './transition.mjs'
-import { applyRecorder } from './runVerbs.mjs'
+import { applyRecorder, gateRefusal } from './runVerbs.mjs'
 import { isVerifyRunDir } from './runDir.mjs'
 
 const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
@@ -78,6 +80,15 @@ const runConfirmed = async (plan, runDir, deps) => {
   return { res: result(0, 'Applied:\n' + renderPlan(plan) + '\n', opened + closed) }
 }
 
+const BAD_RUN_DIR = 'defect-verify: refused: apply --confirmed --run-dir needs a run folder below output/defect-verify/ to check approve-verdict\n'
+
+// null when a confirmed apply may go on; only --confirmed with --run-dir is gated.
+const applyGate = async ({ confirmed, runDir }, deps) => {
+  if (!confirmed || runDir === undefined) return null
+  if (!isVerifyRunDir(runDir)) return result(2, '', BAD_RUN_DIR)
+  return gateRefusal(runDir, 'apply', deps)
+}
+
 const PLAN_HEADER = 'Plan (not applied; re-run with --confirmed after the human approves):\n'
 
 export const runApply = async (args, deps) => {
@@ -92,6 +103,8 @@ export const runApply = async (args, deps) => {
   } catch (e) {
     return result(1, '', e.message + '\n')
   }
+  const refusal = await applyGate(req, deps)
+  if (refusal) return refusal
   let transition
   try {
     transition = await resolveTransition(req.key, req.verdict, deps)

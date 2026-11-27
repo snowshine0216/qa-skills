@@ -19,7 +19,7 @@ const ROWS = Object.freeze([
   { skill: 'qa-test-plan', role: 'plans', success: 'plan.approved', precision: 'plan.coverage.precision', recall: 'plan.coverage.recall', cost: 'plan' },
   { skill: 'qa-test-run', role: 'execution', success: { note: '—' }, precision: 'run.detection.precision', recall: 'run.detection.recall-observed', cost: 'run' },
   { skill: 'qa-wdio-author', role: 'automation PRs', success: 'author.merged', precision: 'author.first-ci-green', recall: 'author.contract-coverage', cost: 'author' },
-  { skill: 'Verify (RTT)', role: 'ai-verify-*', success: 'verify.decided', precision: 'verify.precision', recall: 'verify.coverage' },
+  { skill: 'Defect verify', role: 'ai-verify-*', success: 'verify.decided', precision: 'verify.precision', recall: 'verify.coverage' },
 ]);
 
 // A secondary rate: compact (no CI strip) when it has a value, else the state text every cell uses.

@@ -1,0 +1,3475 @@
+{
+  "apiVersion": "harness-scorecard/v1",
+  "exitCode": 0,
+  "store": "/Users/xuyin/Documents/Repository/qa-skills/output/harness-scorecard/ledger.sqlite",
+  "filter": {
+    "from": "2026-11-12",
+    "to": "2026-11-26"
+  },
+  "asOf": "2026-11-26",
+  "rows": 2852,
+  "correctionsInvalidLines": [],
+  "results": [
+    {
+      "metricId": "areview.coverage",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 88,
+      "n": 88,
+      "pending": 0,
+      "ci": {
+        "lower": 0.9581729327028545,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 31,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 88,
+      "suspended": 0
+    },
+    {
+      "metricId": "areview.prod-precision",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.25806451612903225,
+      "k": 8,
+      "n": 31,
+      "pending": 0,
+      "ci": {
+        "lower": 0.13701705836780642,
+        "upper": 0.4324613595393014
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 31
+    },
+    {
+      "metricId": "areview.unchecked-prod",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0,
+      "k": 0,
+      "n": 31,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.11025539700802303
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 31
+    },
+    {
+      "metricId": "areview.prod-recall-observed",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 7,
+      "n": 7,
+      "pending": 0,
+      "ci": {
+        "lower": 0.6456695613241317,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 7
+    },
+    {
+      "metricId": "areview.misclassified",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0,
+      "k": 0,
+      "n": 7,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.35433043867586833
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 7
+    },
+    {
+      "metricId": "areview.fallback",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.14545454545454545,
+      "k": 8,
+      "n": 55,
+      "pending": 0,
+      "ci": {
+        "lower": 0.07559289109069546,
+        "upper": 0.26160913038404787
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 55,
+      "suspended": 0
+    },
+    {
+      "metricId": "areview.script-precision",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 4,
+      "n": 4,
+      "pending": 5,
+      "ci": {
+        "lower": 0.5101091596030786,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 9
+    },
+    {
+      "metricId": "areview.image-precision",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 33,
+      "n": 33,
+      "pending": 0,
+      "ci": {
+        "lower": 0.8957300009841286,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 31,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 33,
+      "suspended": 0
+    },
+    {
+      "metricId": "areview.field-completeness",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.7105263157894737,
+      "k": 27,
+      "n": 38,
+      "pending": 0,
+      "ci": {
+        "lower": 0.5524286219521687,
+        "upper": 0.8299672224516298
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 38
+    },
+    {
+      "metricId": "areview.rule-share",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.10227272727272728,
+      "k": 9,
+      "n": 88,
+      "pending": 0,
+      "ci": {
+        "lower": 0.05474450034574525,
+        "upper": 0.183072485004257
+      },
+      "count": null,
+      "corrected": 31,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 88
+    },
+    {
+      "metricId": "areview.attempts-mean",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 1.8789808917197452,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 157,
+      "runs": 157,
+      "settled": 157
+    },
+    {
+      "metricId": "areview.retry-cost-share",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:87/157"
+      ],
+      "value": 0.5332314399477612,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 157,
+      "runs": 87,
+      "settled": 157,
+      "coverage": {
+        "k": 87,
+        "n": 157
+      },
+      "retryUsd": 6.771135700000001,
+      "totalUsd": 12.698305449999994
+    },
+    {
+      "metricId": "areview.human-minutes",
+      "kind": "total",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 0,
+      "k": 165,
+      "n": 165,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165
+    },
+    {
+      "metricId": "areviewhand.conclusive",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.7714285714285715,
+      "k": 27,
+      "n": 35,
+      "pending": 0,
+      "ci": {
+        "lower": 0.6098268297026581,
+        "upper": 0.8793412022723046
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 35
+    },
+    {
+      "metricId": "areviewhand.product-precision",
+      "kind": "rate",
+      "state": "unavailable",
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": 10,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": "NOTHING_TO_MEASURE",
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 10
+    },
+    {
+      "metricId": "areviewhand.product-recall-observed",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 10,
+      "n": 10,
+      "pending": 0,
+      "ci": {
+        "lower": 0.7224671969739421,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 10
+    },
+    {
+      "metricId": "areviewhand.blocked-by-scope",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0,
+      "k": 0,
+      "n": 35,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.0989009937303319
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 35
+    },
+    {
+      "metricId": "defect.precision",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.6842105263157895,
+      "k": 26,
+      "n": 38,
+      "pending": 0,
+      "ci": {
+        "lower": 0.5254423998209402,
+        "upper": 0.8091539640323836
+      },
+      "count": null,
+      "corrected": 3,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 38
+    },
+    {
+      "metricId": "defect.count",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 38,
+      "corrected": 3,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 38
+    },
+    {
+      "metricId": "defect.discovery-coverage",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.8636363636363636,
+      "k": 19,
+      "n": 22,
+      "pending": 0,
+      "ci": {
+        "lower": 0.6666501265111675,
+        "upper": 0.9525099632305449
+      },
+      "count": null,
+      "corrected": 5,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 22
+    },
+    {
+      "metricId": "fix.success",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0,
+      "k": 0,
+      "n": 3,
+      "pending": 46,
+      "ci": {
+        "lower": 0,
+        "upper": 0.5614970356393196
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 49,
+      "proposalOnly": 0
+    },
+    {
+      "metricId": "fix.precision",
+      "kind": "rate",
+      "state": "unavailable",
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": 3,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": "NOTHING_TO_MEASURE",
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "fix.false-fix",
+      "kind": "rate",
+      "state": "unavailable",
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": 3,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": "NOTHING_TO_MEASURE",
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "fix.unauthorized",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0,
+      "k": 0,
+      "n": 4,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.4898908403969213
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 4
+    },
+    {
+      "metricId": "plan.approved",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 2,
+      "n": 2,
+      "pending": 1,
+      "ci": {
+        "lower": 0.3423802239546494,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "plan.coverage.precision",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0.875,
+      "k": 56,
+      "n": 64,
+      "pending": 27,
+      "ci": {
+        "lower": 0.7722543808249782,
+        "upper": 0.9352775736983887
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 91
+    },
+    {
+      "metricId": "plan.coverage.recall",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0.4057971014492754,
+      "k": 56,
+      "n": 138,
+      "pending": 0,
+      "ci": {
+        "lower": 0.3274975091915189,
+        "upper": 0.48919924361219547
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 138
+    },
+    {
+      "metricId": "run.detection.precision",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.6274509803921569,
+      "k": 32,
+      "n": 51,
+      "pending": 0,
+      "ci": {
+        "lower": 0.49025213361206255,
+        "upper": 0.7467948061518562
+      },
+      "count": null,
+      "corrected": 7,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 51
+    },
+    {
+      "metricId": "run.detection.recall-observed",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.9545454545454546,
+      "k": 21,
+      "n": 22,
+      "pending": 0,
+      "ci": {
+        "lower": 0.7820195397089796,
+        "upper": 0.991930572468161
+      },
+      "count": null,
+      "corrected": 3,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 22
+    },
+    {
+      "metricId": "author.merged",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 3,
+      "n": 3,
+      "pending": 0,
+      "ci": {
+        "lower": 0.43850296436068037,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "author.first-ci-green",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.6666666666666666,
+      "k": 2,
+      "n": 3,
+      "pending": 0,
+      "ci": {
+        "lower": 0.2076595988078242,
+        "upper": 0.9385080559790691
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "author.contract-coverage",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 28,
+      "n": 28,
+      "pending": 0,
+      "ci": {
+        "lower": 0.8793566935605293,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 28
+    },
+    {
+      "metricId": "verify.decided",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.9642857142857143,
+      "k": 27,
+      "n": 28,
+      "pending": 0,
+      "ci": {
+        "lower": 0.8228780209422653,
+        "upper": 0.9936674802210836
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 28
+    },
+    {
+      "metricId": "verify.fallback",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.03571428571428571,
+      "k": 1,
+      "n": 28,
+      "pending": 0,
+      "ci": {
+        "lower": 0.0063325197789164955,
+        "upper": 0.17712197905773489
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 28
+    },
+    {
+      "metricId": "verify.precision",
+      "kind": "rate",
+      "state": "unavailable",
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": 26,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": "NOTHING_TO_MEASURE",
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 26
+    },
+    {
+      "metricId": "verify.coverage",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.85,
+      "k": 17,
+      "n": 20,
+      "pending": 0,
+      "ci": {
+        "lower": 0.6395811333571357,
+        "upper": 0.9476312545132735
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 20
+    },
+    {
+      "metricId": "areview.tc-fail-frequency",
+      "kind": "view",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 79,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 79
+    },
+    {
+      "metricId": "escape.rate",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0,
+      "k": 0,
+      "n": 35,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.0989009937303319
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 35
+    },
+    {
+      "metricId": "escape.recall",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.9545454545454546,
+      "k": 21,
+      "n": 22,
+      "pending": 0,
+      "ci": {
+        "lower": 0.7820195397089796,
+        "upper": 0.991930572468161
+      },
+      "count": null,
+      "corrected": 2,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 22
+    },
+    {
+      "metricId": "escape.by-step",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 2,
+      "corrected": 2,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 2,
+      "byStep": {
+        "plan": 0,
+        "run": 2,
+        "misclassified": 0,
+        "filing": 0,
+        "out-of-reach": 0,
+        "not-given": 0
+      }
+    },
+    {
+      "metricId": "escape.by-code",
+      "kind": "count",
+      "state": "unavailable",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": "NO_CODEBOOK",
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.coverage:fixareview",
+      "kind": "rate",
+      "state": "partial",
+      "value": 0,
+      "k": 0,
+      "n": 2,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.6576197760453506
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 2
+    },
+    {
+      "metricId": "cost.per-success:fixareview",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_COVERED_SUCCESS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 2,
+      "spendUsd": 0,
+      "successes": 0,
+      "runs": 2,
+      "sessions": null,
+      "settled": 2,
+      "coverage": 0
+    },
+    {
+      "metricId": "tokens.per-success:fixareview",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "TOKENS_NOT_REPORTED",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 2
+    },
+    {
+      "metricId": "cost.per-run:fixareview",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1",
+        "COST_COVERAGE:0/2"
+      ],
+      "value": 0,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 2,
+      "spendUsd": 0,
+      "successes": null,
+      "runs": 2,
+      "sessions": null,
+      "settled": 2,
+      "coverage": 0
+    },
+    {
+      "metricId": "time.active-per-success:fixareview",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_COVERED_SUCCESS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 2,
+      "activeMs": 4676000,
+      "successes": 0,
+      "runs": 2,
+      "sessions": null,
+      "settled": 2,
+      "coverage": 0
+    },
+    {
+      "metricId": "time.active-per-run:fixareview",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "value": 2338000,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 2,
+      "activeMs": 4676000,
+      "successes": null,
+      "runs": 2,
+      "sessions": null,
+      "settled": 2,
+      "coverage": 0
+    },
+    {
+      "metricId": "cost.coverage:fixdirect",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 1,
+      "n": 1,
+      "pending": 46,
+      "ci": {
+        "lower": 0.2065493117918027,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 47,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-success:fixdirect",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_ELIGIBLE_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 0,
+      "spendUsd": 0,
+      "successes": 0,
+      "runs": 0,
+      "sessions": 0,
+      "settled": 1,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 4,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "tokens.per-success:fixdirect",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_ELIGIBLE_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 0,
+      "tokens": 0,
+      "successes": 0,
+      "runs": 0,
+      "sessions": 0,
+      "settled": 1,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 4,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-run:fixdirect",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_ELIGIBLE_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 0,
+      "spendUsd": 0,
+      "successes": 0,
+      "runs": 0,
+      "sessions": 0,
+      "settled": 1,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 4,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-success:fixdirect",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_ELIGIBLE_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 0,
+      "activeMs": 0,
+      "successes": 0,
+      "runs": 0,
+      "sessions": 0,
+      "settled": 1,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 4,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-run:fixdirect",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_ELIGIBLE_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 0,
+      "activeMs": 0,
+      "successes": 0,
+      "runs": 0,
+      "sessions": 0,
+      "settled": 1,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "fix.success",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 46,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 4,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.coverage:plan",
+      "kind": "rate",
+      "state": "partial",
+      "value": 1,
+      "k": 2,
+      "n": 2,
+      "pending": 1,
+      "ci": {
+        "lower": 0.3423802239546494,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "lastGood": null,
+      "unitCount": 3,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-success:plan",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "value": 11.896361099999998,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "spendUsd": 23.792722199999996,
+      "successes": 2,
+      "runs": 2,
+      "sessions": 4,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 4,
+        "sessionsLeftOut": {
+          "pending": 2,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "tokens.per-success:plan",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "value": 23951737,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "tokens": 47903474,
+      "successes": 2,
+      "runs": 2,
+      "sessions": 4,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 4,
+        "sessionsLeftOut": {
+          "pending": 2,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-run:plan",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "value": 11.896361099999998,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "spendUsd": 23.792722199999996,
+      "successes": 2,
+      "runs": 2,
+      "sessions": 4,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 4,
+        "sessionsLeftOut": {
+          "pending": 2,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-success:plan",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "value": 2425098.5,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "activeMs": 4850197,
+      "successes": 2,
+      "runs": 2,
+      "sessions": 4,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 4,
+        "sessionsLeftOut": {
+          "pending": 2,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-run:plan",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-test-plan",
+        "QUARANTINED:1"
+      ],
+      "value": 2425098.5,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "activeMs": 4850197,
+      "successes": 2,
+      "runs": 2,
+      "sessions": 4,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "plan.approved",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 0,
+        "pendingRuns": 1,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 4,
+        "sessionsLeftOut": {
+          "pending": 2,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.coverage:author",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 2,
+      "n": 2,
+      "pending": 0,
+      "ci": {
+        "lower": 0.3423802239546494,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 2,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-success:author",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 65.60446145000007,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "spendUsd": 131.20892290000015,
+      "successes": 2,
+      "runs": 3,
+      "sessions": 3,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "tokens.per-success:author",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 143096373,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "tokens": 286192746,
+      "successes": 2,
+      "runs": 3,
+      "sessions": 3,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-run:author",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 43.73630763333338,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "spendUsd": 131.20892290000015,
+      "successes": 2,
+      "runs": 3,
+      "sessions": 3,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-success:author",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 41380364,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "activeMs": 82760728,
+      "successes": 2,
+      "runs": 3,
+      "sessions": 3,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-run:author",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 27586909.333333332,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 0,
+      "unitCount": 2,
+      "activeMs": 82760728,
+      "successes": 2,
+      "runs": 3,
+      "sessions": 3,
+      "settled": 2,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "author.merged",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 1,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 0,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.coverage:run",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 47,
+      "n": 47,
+      "pending": 0,
+      "ci": {
+        "lower": 0.9244423947340892,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 6,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 47,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-success:run",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 12.766392081551714,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 6,
+      "unitCount": 47,
+      "spendUsd": 370.2253703649997,
+      "successes": 29,
+      "runs": 3,
+      "sessions": 7,
+      "settled": 47,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 1,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "tokens.per-success:run",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 45049009.06896552,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 6,
+      "unitCount": 47,
+      "tokens": 1306421263,
+      "successes": 29,
+      "runs": 3,
+      "sessions": 7,
+      "settled": 47,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 1,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.per-run:run",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 123.40845678833324,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 6,
+      "unitCount": 47,
+      "spendUsd": 370.2253703649997,
+      "successes": 29,
+      "runs": 3,
+      "sessions": 7,
+      "settled": 47,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 1,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-success:run",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 6395284.275862069,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 6,
+      "unitCount": 47,
+      "activeMs": 185463244,
+      "successes": 29,
+      "runs": 3,
+      "sessions": 7,
+      "settled": 47,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 1,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "time.active-per-run:run",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 61821081.333333336,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "lastGood": null,
+      "corrected": 6,
+      "unitCount": 47,
+      "activeMs": 185463244,
+      "successes": 29,
+      "runs": 3,
+      "sessions": 7,
+      "settled": 47,
+      "coverage": 1,
+      "notes": {
+        "successMetric": "run.detection.precision",
+        "receiptsSince": "2026-11-16",
+        "beforeReceipts": 4,
+        "pendingRuns": 0,
+        "sharedCrossSkill": {
+          "sessions": 0,
+          "costUsd": 0,
+          "sessionIds": []
+        },
+        "pricedSessions": 1,
+        "sessionsLeftOut": {
+          "pending": 0,
+          "beforeReceipts": 0,
+          "otherSkill": 0,
+          "incomplete": 0,
+          "notReported": 0
+        }
+      }
+    },
+    {
+      "metricId": "cost.coverage:verify",
+      "kind": "rate",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.per-success:verify",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "tokens.per-success:verify",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.per-run:verify",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "time.active-per-success:verify",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "time.active-per-run:verify",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.coverage:areview",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.5515151515151515,
+      "k": 91,
+      "n": 165,
+      "pending": 0,
+      "ci": {
+        "lower": 0.4753166766910684,
+        "upper": 0.6253694943041246
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 165
+    },
+    {
+      "metricId": "cost.per-success:areview",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:91/165"
+      ],
+      "value": 0.16704242670454547,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "spendUsd": 14.699733550000001,
+      "successes": 88,
+      "runs": 8,
+      "sessions": null,
+      "settled": 165,
+      "coverage": 0.5515151515151515
+    },
+    {
+      "metricId": "tokens.per-success:areview",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "TOKENS_NOT_REPORTED",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165
+    },
+    {
+      "metricId": "cost.per-run:areview",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:91/165"
+      ],
+      "value": 1.8374666937500002,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "spendUsd": 14.699733550000001,
+      "successes": null,
+      "runs": 8,
+      "sessions": null,
+      "settled": 165,
+      "coverage": 0.5515151515151515
+    },
+    {
+      "metricId": "time.active-per-success:areview",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 306931.8181818182,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "activeMs": 27010000,
+      "successes": 88,
+      "runs": 8,
+      "sessions": null,
+      "settled": 165,
+      "coverage": 0.5515151515151515
+    },
+    {
+      "metricId": "time.active-per-run:areview",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 3376250,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "activeMs": 27010000,
+      "successes": null,
+      "runs": 8,
+      "sessions": null,
+      "settled": 165,
+      "coverage": 0.5515151515151515
+    },
+    {
+      "metricId": "cost.coverage:areviewhand",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.3448275862068966,
+      "k": 20,
+      "n": 58,
+      "pending": 0,
+      "ci": {
+        "lower": 0.23561089257705328,
+        "upper": 0.4733222353662768
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 58
+    },
+    {
+      "metricId": "cost.per-success:areviewhand",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:20/58"
+      ],
+      "value": 0.22541522962962984,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 58,
+      "spendUsd": 6.0862112000000055,
+      "successes": 27,
+      "runs": 8,
+      "sessions": null,
+      "settled": 58,
+      "coverage": 0.3448275862068966
+    },
+    {
+      "metricId": "tokens.per-success:areviewhand",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "TOKENS_NOT_REPORTED",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 58
+    },
+    {
+      "metricId": "cost.per-run:areviewhand",
+      "kind": "ratio",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:20/58"
+      ],
+      "value": 0.7607764000000007,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 58,
+      "spendUsd": 6.0862112000000055,
+      "successes": null,
+      "runs": 8,
+      "sessions": null,
+      "settled": 58,
+      "coverage": 0.3448275862068966
+    },
+    {
+      "metricId": "time.active-per-success:areviewhand",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 989407.4074074074,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 58,
+      "activeMs": 26714000,
+      "successes": 27,
+      "runs": 8,
+      "sessions": null,
+      "settled": 58,
+      "coverage": 0.3448275862068966
+    },
+    {
+      "metricId": "time.active-per-run:areviewhand",
+      "kind": "ratio",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 3339250,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 58,
+      "activeMs": 26714000,
+      "successes": null,
+      "runs": 8,
+      "sessions": null,
+      "settled": 58,
+      "coverage": 0.3448275862068966
+    },
+    {
+      "metricId": "cost.coverage:areviewfile",
+      "kind": "rate",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.per-success:areviewfile",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "tokens.per-success:areviewfile",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.per-run:areviewfile",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "time.active-per-success:areviewfile",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "time.active-per-run:areviewfile",
+      "kind": "ratio",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.total:automation-review",
+      "kind": "total",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:91/165"
+      ],
+      "value": 20.785944750000006,
+      "k": 91,
+      "n": 165,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "notes": {
+        "source": "taskmetrics",
+        "records": 165
+      },
+      "sharedAcross": {
+        "sessions": 0,
+        "costUsd": 0,
+        "sessionIds": []
+      }
+    },
+    {
+      "metricId": "time.active-total:automation-review",
+      "kind": "total",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 27010000,
+      "k": 165,
+      "n": 165,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 165,
+      "notes": {
+        "source": "taskmetrics",
+        "records": 165
+      },
+      "sharedAcross": {
+        "sessions": 0,
+        "activeMs": 0,
+        "sessionIds": []
+      }
+    },
+    {
+      "metricId": "cost.total:automation-fix",
+      "kind": "total",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "COST_COVERAGE:3/6"
+      ],
+      "value": 84.3786284,
+      "k": 3,
+      "n": 6,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 6,
+      "sharedAcross": {
+        "sessions": 0,
+        "costUsd": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 3,
+          "costUsd": 34.7870476
+        },
+        "splitSessions": 3,
+        "taskRecords": 2
+      },
+      "pricedSessions": {
+        "sessions": 3,
+        "costUsd": 84.3786284
+      }
+    },
+    {
+      "metricId": "time.active-total:automation-fix",
+      "kind": "total",
+      "state": "partial",
+      "reason": null,
+      "reasons": [],
+      "value": 25671751,
+      "k": 5,
+      "n": 6,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 6,
+      "sharedAcross": {
+        "sessions": 0,
+        "activeMs": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 3,
+          "costUsd": 34.7870476
+        },
+        "splitSessions": 3,
+        "taskRecords": 2
+      }
+    },
+    {
+      "metricId": "cost.total:rtt-verify",
+      "kind": "total",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "time.active-total:rtt-verify",
+      "kind": "total",
+      "state": "unavailable",
+      "reason": "NO_TASK_METRICS",
+      "reasons": [],
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0
+    },
+    {
+      "metricId": "cost.total:new-feature-test",
+      "kind": "total",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 536.8535230649999,
+      "k": 16,
+      "n": 16,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 16,
+      "sharedAcross": {
+        "sessions": 0,
+        "costUsd": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 6,
+          "costUsd": 14.568551000000001
+        },
+        "splitSessions": 6
+      },
+      "pricedSessions": {
+        "sessions": 7,
+        "costUsd": 54.02989720000001
+      }
+    },
+    {
+      "metricId": "time.active-total:new-feature-test",
+      "kind": "total",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 274555120,
+      "k": 16,
+      "n": 16,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 16,
+      "sharedAcross": {
+        "sessions": 0,
+        "activeMs": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 6,
+          "costUsd": 14.568551000000001
+        },
+        "splitSessions": 6
+      }
+    },
+    {
+      "metricId": "cost.total:formal-verification",
+      "kind": "total",
+      "state": "unavailable",
+      "reason": "NO_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0,
+      "sharedAcross": {
+        "sessions": 0,
+        "costUsd": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 0,
+          "costUsd": 0
+        },
+        "splitSessions": 0
+      },
+      "pricedSessions": {
+        "sessions": 0,
+        "costUsd": 0
+      }
+    },
+    {
+      "metricId": "time.active-total:formal-verification",
+      "kind": "total",
+      "state": "unavailable",
+      "reason": "NO_SESSIONS",
+      "reasons": [],
+      "value": null,
+      "k": 0,
+      "n": 0,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 0,
+      "sharedAcross": {
+        "sessions": 0,
+        "activeMs": 0,
+        "sessionIds": []
+      },
+      "notes": {
+        "outsideRunWindows": {
+          "sessions": 0,
+          "costUsd": 0
+        },
+        "splitSessions": 0
+      }
+    },
+    {
+      "metricId": "turnaround.hand-verdict:areview",
+      "kind": "duration",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 0,
+      "median": 0,
+      "p75": 3,
+      "n": 36,
+      "unit": "d",
+      "tooFew": false,
+      "k": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 36,
+      "notes": {
+        "dropped": {
+          "missingDate": 0,
+          "reversed": 0
+        }
+      }
+    },
+    {
+      "metricId": "turnaround.fix-merge",
+      "kind": "duration",
+      "state": "partial",
+      "reason": null,
+      "reasons": [
+        "SOURCE_PARTIAL:qa-wdio-fix-jobs",
+        "QUARANTINED:1"
+      ],
+      "value": 0,
+      "median": 0,
+      "p75": 0.5,
+      "n": 3,
+      "unit": "d",
+      "tooFew": true,
+      "k": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 3,
+      "notes": {
+        "dropped": {
+          "missingDate": 0,
+          "reversed": 0
+        }
+      }
+    },
+    {
+      "metricId": "turnaround.verify",
+      "kind": "duration",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 0,
+      "median": 0,
+      "p75": 1,
+      "n": 23,
+      "unit": "d",
+      "tooFew": false,
+      "k": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 23,
+      "notes": {
+        "dropped": {
+          "missingDate": 0,
+          "reversed": 5
+        }
+      }
+    },
+    {
+      "metricId": "turnaround.author-merge",
+      "kind": "duration",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 1,
+      "median": 1,
+      "p75": 1.5,
+      "n": 3,
+      "unit": "d",
+      "tooFew": true,
+      "k": null,
+      "pending": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 3,
+      "notes": {
+        "dropped": {
+          "missingDate": 0,
+          "reversed": 0
+        }
+      }
+    },
+    {
+      "metricId": "duration.per-run:areview",
+      "kind": "duration",
+      "state": "ok",
+      "reason": null,
+      "reasons": [],
+      "value": 3116000,
+      "median": 3116000,
+      "p50": 3116000,
+      "p90": 9561099.999999998,
+      "n": 8,
+      "unit": "ms",
+      "tooFew": false,
+      "pending": 0,
+      "phases": {
+        "extract": {
+          "p50": 0,
+          "p90": 1000,
+          "n": 8
+        },
+        "gather": {
+          "p50": 49000,
+          "p90": 60800,
+          "n": 8
+        },
+        "hand": {
+          "p50": 2340500,
+          "p90": 6588400,
+          "n": 8
+        },
+        "handoff": {
+          "p50": 0,
+          "p90": 0,
+          "n": 8
+        },
+        "judge": {
+          "p50": 90500,
+          "p90": 667800,
+          "n": 8
+        },
+        "render": {
+          "p50": 0,
+          "p90": 299.99999999999983,
+          "n": 8
+        },
+        "rules": {
+          "p50": 0,
+          "p90": 0,
+          "n": 8
+        },
+        "synth": {
+          "p50": 31000,
+          "p90": 35800,
+          "n": 8
+        }
+      },
+      "k": null,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "lastGood": null,
+      "unitCount": 8,
+      "notes": {
+        "dropped": {
+          "missingTime": 0
+        }
+      }
+    },
+    {
+      "metricId": "formal.tla.plans",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 1,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 1
+    },
+    {
+      "metricId": "formal.tla.arrow-coverage",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.5166666666666667,
+      "k": 62,
+      "n": 120,
+      "pending": 0,
+      "ci": {
+        "lower": 0.42813580344928737,
+        "upper": 0.6041635576542835
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 120
+    },
+    {
+      "metricId": "formal.tla.results-placed",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 9,
+      "n": 9,
+      "pending": 0,
+      "ci": {
+        "lower": 0.700854948272956,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 9
+    },
+    {
+      "metricId": "formal.tla.able-to-fail",
+      "kind": "rate",
+      "state": "ok",
+      "value": 1,
+      "k": 1,
+      "n": 1,
+      "pending": 0,
+      "ci": {
+        "lower": 0.2065493117918027,
+        "upper": 1
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 1
+    },
+    {
+      "metricId": "formal.pbt.runs",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 5,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 5
+    },
+    {
+      "metricId": "formal.pbt.replayed",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0,
+      "k": 0,
+      "n": 3,
+      "pending": 0,
+      "ci": {
+        "lower": 0,
+        "upper": 0.5614970356393196
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 3
+    },
+    {
+      "metricId": "formal.cost.model-share",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.1724573250182196,
+      "k": 2,
+      "n": 2,
+      "pending": 0,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 2,
+      "share": {
+        "part": 2.0050764,
+        "whole": 11.6265076,
+        "unit": "usd"
+      }
+    },
+    {
+      "metricId": "formal.base.backlog-open",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": null,
+      "n": null,
+      "pending": null,
+      "ci": null,
+      "count": 17,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 17,
+      "bySurface": {
+        "report-editor": 17
+      }
+    },
+    {
+      "metricId": "delivery.lead-time",
+      "kind": "duration",
+      "state": "ok",
+      "value": 14.440875202546296,
+      "k": null,
+      "n": 48,
+      "pending": 4,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 52,
+      "median": 14.440875202546296,
+      "p75": 26.170992138310186,
+      "unit": "d",
+      "tooFew": false,
+      "release": "26.12"
+    },
+    {
+      "metricId": "delivery.stage-time.dev",
+      "kind": "duration",
+      "state": "ok",
+      "value": 8.020156886574075,
+      "k": null,
+      "n": 50,
+      "pending": 0,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 50,
+      "median": 8.020156886574075,
+      "p75": 21.11078800925926,
+      "unit": "d",
+      "tooFew": false,
+      "release": "26.12"
+    },
+    {
+      "metricId": "delivery.stage-time.wait",
+      "kind": "duration",
+      "state": "ok",
+      "value": 1.6551342361111112,
+      "k": null,
+      "n": 51,
+      "pending": 1,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 52,
+      "median": 1.6551342361111112,
+      "p75": 3.4018304918981483,
+      "unit": "d",
+      "tooFew": false,
+      "release": "26.12"
+    },
+    {
+      "metricId": "delivery.stage-time.validation",
+      "kind": "duration",
+      "state": "ok",
+      "value": 4.5901660416666665,
+      "k": null,
+      "n": 49,
+      "pending": 4,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 53,
+      "median": 4.5901660416666665,
+      "p75": 6.072198923611111,
+      "unit": "d",
+      "tooFew": false,
+      "release": "26.12"
+    },
+    {
+      "metricId": "delivery.loop-backs",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": 5,
+      "n": 56,
+      "pending": 0,
+      "ci": null,
+      "count": 5,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 56,
+      "release": "26.12"
+    },
+    {
+      "metricId": "rework.count",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": 472,
+      "n": 472,
+      "pending": 72,
+      "ci": null,
+      "count": 472,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 544,
+      "byFeature": {
+        "BCDA-12088": 3,
+        "BCDA-12116": 2,
+        "BCDA-12143": 11,
+        "BCDA-12220": 9,
+        "BCDA-3066": 6,
+        "BCDA-49": 11,
+        "BCED-5995": 24,
+        "BCED-6653": 8,
+        "BCED-6657": 6,
+        "BCED-7677": 1,
+        "BCED-7698": 17,
+        "BCED-7734": 3,
+        "BCED-87": 20,
+        "BCFR-6213": 33,
+        "BCFR-6397": 112,
+        "BCFR-6746": 6,
+        "BCIN-10040": 0,
+        "BCIN-1007": 18,
+        "BCIN-10482": 5,
+        "BCIN-10512": 8,
+        "BCIN-10713": 10,
+        "BCIN-1140": 4,
+        "BCIN-1213": 34,
+        "BCIN-6386": 6,
+        "BCIN-6965": 0,
+        "BCIN-8036": 39,
+        "BCSA-4438": 3,
+        "BCSA-5893": 2,
+        "BCSA-5895": 1,
+        "BCSA-5915": 10,
+        "BCSA-5921": 0,
+        "BCVE-10211": 1,
+        "BCVE-10546": 16,
+        "BCVE-10892": 4,
+        "BCVE-11350": 8,
+        "BCVE-11440": 0,
+        "BCVE-11442": 1,
+        "BCVE-7428": 2,
+        "BCVE-7568": 2,
+        "BCVE-7767": 8,
+        "BCVE-9644": 0,
+        "BI-1614": 0,
+        "BICP-10": 0,
+        "BICP-16": 0,
+        "BICP-19": 0,
+        "BICP-50": 8,
+        "BICP-7": 6,
+        "BICP-8": 1,
+        "SEC-1555": 0,
+        "SEC-1598": 0,
+        "SEC-1612": 0,
+        "SEC-1613": 0,
+        "SEC-1614": 1,
+        "SEC-1621": 0,
+        "SEC-1622": 2,
+        "SEC-1634": 0
+      },
+      "release": "26.12"
+    },
+    {
+      "metricId": "regression.during-test",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.027950310559006212,
+      "k": 18,
+      "n": 644,
+      "pending": 0,
+      "ci": {
+        "lower": 0.017751795789983853,
+        "upper": 0.04374698347939933
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 644,
+      "release": "26.12"
+    },
+    {
+      "metricId": "rework.time",
+      "kind": "duration",
+      "state": "ok",
+      "value": 1.9296495196759258,
+      "k": null,
+      "n": 472,
+      "pending": 72,
+      "ci": null,
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 544,
+      "median": 1.9296495196759258,
+      "p75": 3.9953424623842593,
+      "unit": "d",
+      "tooFew": false,
+      "release": "26.12"
+    },
+    {
+      "metricId": "rework.by-fixer",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": 472,
+      "n": 472,
+      "pending": 72,
+      "ci": null,
+      "count": 472,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 544,
+      "byClass": [
+        {
+          "code": "moss",
+          "label": "MOSS",
+          "count": 51
+        },
+        {
+          "code": "hand-moss-closed",
+          "label": "by hand, MOSS PR closed",
+          "count": 19
+        },
+        {
+          "code": "hand-no-moss",
+          "label": "by hand, no MOSS PR",
+          "count": 253
+        },
+        {
+          "code": "both",
+          "label": "both",
+          "count": 4
+        },
+        {
+          "code": "no-pr",
+          "label": "no PR found",
+          "count": 145
+        }
+      ],
+      "release": "26.12"
+    },
+    {
+      "metricId": "moss.wasted",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.1,
+      "k": 10,
+      "n": 100,
+      "pending": 12,
+      "ci": {
+        "lower": 0.0552291368050726,
+        "upper": 0.17436566221012445
+      },
+      "count": 10,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 112,
+      "release": "26.12"
+    },
+    {
+      "metricId": "moss.close-reason",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": 31,
+      "n": 31,
+      "pending": 1,
+      "ci": null,
+      "count": 31,
+      "corrected": 10,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 32,
+      "byCode": [
+        {
+          "code": "wrong-fix",
+          "label": "wrong fix",
+          "count": 0
+        },
+        {
+          "code": "incomplete",
+          "label": "incomplete",
+          "count": 0
+        },
+        {
+          "code": "replaced",
+          "label": "replaced",
+          "count": 14
+        },
+        {
+          "code": "defect-not-valid",
+          "label": "defect not valid",
+          "count": 7
+        },
+        {
+          "code": "other",
+          "label": "other",
+          "count": 10
+        }
+      ],
+      "release": "26.12"
+    },
+    {
+      "metricId": "regression.after-delivery",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.038461538461538464,
+      "k": 2,
+      "n": 52,
+      "pending": 4,
+      "ci": {
+        "lower": 0.010611710905727038,
+        "upper": 0.12981189260300013
+      },
+      "count": null,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 56,
+      "regressions": 2,
+      "byFeature": {
+        "BCDA-12088": 0,
+        "BCDA-12116": 0,
+        "BCDA-12143": 0,
+        "BCDA-12220": 1,
+        "BCDA-3066": 0,
+        "BCDA-49": 0,
+        "BCED-5995": 0,
+        "BCED-6653": 0,
+        "BCED-6657": 0,
+        "BCED-7677": 0,
+        "BCED-7698": 0,
+        "BCED-7734": 0,
+        "BCED-87": 0,
+        "BCFR-6213": 0,
+        "BCFR-6746": 0,
+        "BCIN-10040": 0,
+        "BCIN-1007": 0,
+        "BCIN-10482": 0,
+        "BCIN-10512": 0,
+        "BCIN-10713": 0,
+        "BCIN-1140": 0,
+        "BCIN-1213": 0,
+        "BCIN-6386": 0,
+        "BCIN-6965": 0,
+        "BCIN-8036": 0,
+        "BCSA-4438": 0,
+        "BCSA-5893": 0,
+        "BCSA-5895": 0,
+        "BCSA-5915": 0,
+        "BCSA-5921": 0,
+        "BCVE-10211": 0,
+        "BCVE-10546": 0,
+        "BCVE-10892": 0,
+        "BCVE-11350": 0,
+        "BCVE-11440": 0,
+        "BCVE-11442": 0,
+        "BCVE-7428": 0,
+        "BCVE-7568": 0,
+        "BCVE-7767": 0,
+        "BCVE-9644": 0,
+        "BI-1614": 0,
+        "BICP-10": 0,
+        "BICP-19": 0,
+        "BICP-50": 1,
+        "BICP-7": 0,
+        "BICP-8": 0,
+        "SEC-1555": 0,
+        "SEC-1598": 0,
+        "SEC-1613": 0,
+        "SEC-1614": 0,
+        "SEC-1621": 0,
+        "SEC-1622": 0
+      },
+      "release": "26.12"
+    },
+    {
+      "metricId": "customer.by-feature",
+      "kind": "count",
+      "state": "ok",
+      "value": null,
+      "k": 3,
+      "n": 153,
+      "pending": 0,
+      "ci": null,
+      "count": 3,
+      "corrected": 0,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 153,
+      "notMapped": 150,
+      "byFeature": {
+        "BCDA-12088": 0,
+        "BCDA-12116": 0,
+        "BCDA-12143": 0,
+        "BCDA-12220": 0,
+        "BCDA-3066": 0,
+        "BCDA-49": 0,
+        "BCED-5995": 0,
+        "BCED-6653": 0,
+        "BCED-6657": 0,
+        "BCED-7677": 0,
+        "BCED-7698": 0,
+        "BCED-7734": 0,
+        "BCED-87": 0,
+        "BCFR-6213": 0,
+        "BCFR-6397": 1,
+        "BCFR-6746": 0,
+        "BCIN-10040": 0,
+        "BCIN-1007": 0,
+        "BCIN-10482": 0,
+        "BCIN-10512": 0,
+        "BCIN-10713": 0,
+        "BCIN-1140": 0,
+        "BCIN-1213": 0,
+        "BCIN-6386": 0,
+        "BCIN-6965": 0,
+        "BCIN-8036": 0,
+        "BCSA-4438": 0,
+        "BCSA-5893": 0,
+        "BCSA-5895": 0,
+        "BCSA-5915": 0,
+        "BCSA-5921": 0,
+        "BCVE-10211": 0,
+        "BCVE-10546": 0,
+        "BCVE-10892": 1,
+        "BCVE-11350": 0,
+        "BCVE-11440": 0,
+        "BCVE-11442": 0,
+        "BCVE-7428": 0,
+        "BCVE-7568": 1,
+        "BCVE-7767": 0,
+        "BCVE-9644": 0,
+        "BI-1614": 0,
+        "BICP-10": 0,
+        "BICP-16": 0,
+        "BICP-19": 0,
+        "BICP-50": 0,
+        "BICP-7": 0,
+        "BICP-8": 0,
+        "SEC-1555": 0,
+        "SEC-1598": 0,
+        "SEC-1612": 0,
+        "SEC-1613": 0,
+        "SEC-1614": 0,
+        "SEC-1621": 0,
+        "SEC-1622": 0,
+        "SEC-1634": 0
+      },
+      "byMethod": {
+        "causation": 0,
+        "jira": 3,
+        "blame": 0
+      },
+      "release": "26.12"
+    },
+    {
+      "metricId": "attribution.checked",
+      "kind": "rate",
+      "state": "ok",
+      "value": 0.5,
+      "k": 2,
+      "n": 4,
+      "pending": 0,
+      "ci": {
+        "lower": 0.15003898774401986,
+        "upper": 0.8499610122559802
+      },
+      "count": null,
+      "corrected": 4,
+      "reason": null,
+      "reasons": [],
+      "lastGood": null,
+      "unitCount": 4,
+      "byMethod": {
+        "causation": {
+          "k": 0,
+          "n": 0
+        },
+        "jira": {
+          "k": 2,
+          "n": 4
+        },
+        "blame": {
+          "k": 0,
+          "n": 0
+        }
+      },
+      "latestSample": {
+        "at": "2026-11-25T00:54:03.222Z",
+        "answered": 4,
+        "total": 4
+      },
+      "release": "26.12"
+    }
+  ],
+  "violations": []
+}

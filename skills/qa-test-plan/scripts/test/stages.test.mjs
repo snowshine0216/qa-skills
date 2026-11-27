@@ -14,13 +14,17 @@ const namedSteps = (paragraph) => [...paragraph.matchAll(/`([a-z][a-z-]*)`/g)].m
 describe('QA_TEST_PLAN_STAGES', () => {
   it('lists the planning steps in skeleton order, then the owner gate and the detailed stage', () => {
     expect(QA_TEST_PLAN_STAGES).toEqual([
-      'sources', 'draft', 'model-author', 'model-run', 'coverage', 'freeze', 'questions', 'briefing', 'owner-review', 'detailed',
+      'sources', 'draft', 'model-author', 'model-run', 'coverage', 'pbt', 'freeze', 'questions', 'briefing', 'owner-review', 'detailed',
     ])
   })
 
   it('is frozen, and so is the gate list', () => {
     expect(Object.isFrozen(QA_TEST_PLAN_STAGES)).toBe(true)
     expect(Object.isFrozen(QA_TEST_PLAN_GATE_STAGES)).toBe(true)
+  })
+
+  it('keeps pbt out of the gates: its time is the agent\'s', () => {
+    expect(QA_TEST_PLAN_GATE_STAGES).not.toContain('pbt')
   })
 
   it('has one gate, the owner review, and it is in the step list', () => {

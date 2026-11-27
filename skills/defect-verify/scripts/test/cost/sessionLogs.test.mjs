@@ -55,6 +55,21 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(res.subagents).toHaveLength(2)
   })
 
+  it('returns the active intervals of the main log and of each subagent log (ai time per step)', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [
+      JSON.stringify({ type: 'user', timestamp: '2026-11-21T10:00:00.000Z', message: { role: 'user', content: 'go' } }),
+      assistant('2026-11-21T10:00:30.000Z', 'a', 853),
+    ])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [
+      JSON.stringify({ type: 'user', timestamp: '2026-11-21T10:01:00.000Z', message: { role: 'user', content: `RUN_DIR=${runDir}` } }),
+      assistant('2026-11-21T10:01:20.000Z', 'b', 7),
+    ])
+    const res = load()
+    expect(res.main.active).toEqual([{ ts: '2026-11-21T10:00:30.000Z', ms: 30000 }])
+    expect(res.subagents[0].active).toEqual([{ ts: '2026-11-21T10:01:20.000Z', ms: 20000 }])
+  })
+
   it('keeps no message text', () => {
     stamp('claude', 'sess-1')
     writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET PROMPT'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
@@ -87,6 +102,29 @@ describe('loadSessionUsage for a Claude session', () => {
       JSON.stringify({ schema: 1, skill: 'defect-verify', runtime: 'claude', sessionId: 'sess-2', startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T11:00:00Z' }),
     )
     expect(load()).toMatchObject({ runtime: 'claude', sessionId: 'sess-2', startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T11:00:00Z' })
+  })
+})
+
+describe('loadSessionUsage with names (pilot: which sampled key each subagent was given)', () => {
+  const setupPilot = () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET orchestrator'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user('SECRET assess BCFR-7 only'), assistant('2026-11-21T10:01:30.000Z', 'b', 7)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-y.jsonl'), [user('SECRET compare BCFR-7 and BCVE-12'), assistant('2026-11-21T10:01:40.000Z', 'c', 9)])
+  }
+
+  it('gives each subagent the names its first user message holds, and never the message text', () => {
+    setupPilot()
+    const res = loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: projects }, names: ['BCFR-7', 'BCVE-12', 'BCDA-1'] })
+    const byOutput = Object.fromEntries(res.subagents.map((s) => [s.usage[0].output, s]))
+    expect(byOutput[7].names).toEqual(['BCFR-7'])
+    expect(byOutput[9].names).toEqual(['BCFR-7', 'BCVE-12'])
+    expect(JSON.stringify(res)).not.toContain('SECRET')
+  })
+
+  it('without names a subagent has no names field', () => {
+    setupPilot()
+    expect(load().subagents.every((s) => !('names' in s))).toBe(true)
   })
 })
 

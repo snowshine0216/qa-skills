@@ -3,6 +3,7 @@
 import { reviewQueue } from '../queue/reviewQueue.mjs'
 import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { catalogEntry } from '../metrics/catalog.mjs'
+import { canonicalMetricId } from '../metrics/functions.mjs'
 import { rowPredicate, validateFilter } from '../metrics/filters.mjs'
 import { latestReceipts } from '../metrics/sources.mjs'
 import { labelConflicts } from '../metrics/escape.mjs'
@@ -21,6 +22,9 @@ const DIMS = ['project', 'view', 'job', 'model', 'week', 'feature', 'pipeline', 
 const reply = (status, body) => ({ status, body })
 const filterFrom = (params) => Object.fromEntries(FILTER_KEYS.filter((k) => params.get(k)).map((k) => [k, params.get(k)]))
 
+// The metric named in the query; an old function id (cost.total:rtt-verify) reads as its new one.
+const metricParam = (params) => canonicalMetricId(params.get('metric'))
+
 const knownMetric = (id) => {
   try { catalogEntry(id); return true } catch { return false }
 }
@@ -31,7 +35,7 @@ const results = ({ ledger, options }) => {
 }
 
 const breakdownRoute = ({ ledger, options, params }) => {
-  const metric = params.get('metric')
+  const metric = metricParam(params)
   const dim = params.get('dim') ?? 'project'
   if (!knownMetric(metric)) return reply(400, { error: 'UNKNOWN_METRIC', metric })
   if (!DIMS.includes(dim)) return reply(400, { error: 'UNKNOWN_DIMENSION', dim })
@@ -39,7 +43,7 @@ const breakdownRoute = ({ ledger, options, params }) => {
 }
 
 const rowsRoute = ({ ledger, options, params }) => {
-  const metric = params.get('metric')
+  const metric = metricParam(params)
   if (!knownMetric(metric)) return reply(400, { error: 'UNKNOWN_METRIC', metric })
   const result = computeOne(metric, ledger.rows, { ...rowsOptions(metric, options, ledger), includeUnits: true })
   const units = result.units ?? []

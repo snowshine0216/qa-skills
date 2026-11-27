@@ -11,7 +11,7 @@ export const COST_SKILLS = Object.freeze([
   { key: 'plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', label: 'qa-test-run', success: 'run.detection.precision' },
-  { key: 'verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
+  { key: 'verify', label: 'Defect verify (strategy-test)', success: 'verify.decided' },
   { key: 'areview', label: 'automation-review', success: 'areview.coverage' },
   { key: 'areviewhand', label: 'automation-review hand check', success: 'areviewhand.conclusive' },
   { key: 'areviewfile', label: 'automation-review file', success: null },

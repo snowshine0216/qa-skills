@@ -27,7 +27,7 @@ export const FUNCTIONS = Object.freeze([
     turnaround: ['turnaround.fix-merge'],
   },
   {
-    id: 'rtt-verify', name: 'RTT verify', skills: ['verify'],
+    id: 'defect-verify', name: 'Defect verify', skills: ['verify'],
     metrics: ['verify.precision', 'verify.fallback', 'verify.coverage'],
     workflow: null,
     turnaround: ['turnaround.verify'],
@@ -77,4 +77,16 @@ export const runSkillsOf = (fn) => new Set(COST_SKILLS.filter((s) => fn.skills.i
 // The stamp skills whose run-cost rows a function's Cost by step reads: its own, or costStepSkills.
 export const costStepSkillsOf = (fn) => (fn.costStepSkills ? new Set(fn.costStepSkills) : runSkillsOf(fn))
 
-export const functionById = (id) => FUNCTIONS.find((f) => f.id === id) ?? null
+// T24: RTT verify was renamed Defect verify. An id from outside (the query, a metric id built from the
+// function id, a saved link) may still say rtt-verify; it reads as defect-verify. The one alias map.
+export const FUNCTION_ALIASES = Object.freeze({ 'rtt-verify': 'defect-verify' })
+export const canonicalFunctionId = (id) => (Object.hasOwn(FUNCTION_ALIASES, id) ? FUNCTION_ALIASES[id] : id)
+
+// The metric ids built from a function id: cost.total:<function> and time.active-total:<function>.
+const FUNCTION_METRIC = /^(cost\.total|time\.active-total):(.+)$/
+export const canonicalMetricId = (id) => {
+  const match = typeof id === 'string' ? FUNCTION_METRIC.exec(id) : null
+  return match ? `${match[1]}:${canonicalFunctionId(match[2])}` : id
+}
+
+export const functionById = (id) => FUNCTIONS.find((f) => f.id === canonicalFunctionId(id)) ?? null

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// RTT verify → Cost by step and the per-run cost panel (SPEC-verify-areview-cost §4.1, §3 rule 3).
+// Defect verify → Cost by step and the per-run cost panel (SPEC-verify-areview-cost §4.1, §3 rule 3).
 // The table and the panel render for real into jsdom; the controller opens a run's panel in the
 // evidence dialog from the template beside its row. No mocks: the data is already on the page.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
@@ -32,7 +32,7 @@ const costSteps = {
     { runtime: 'claude', sessionId: 'old1', runs: 3, notRecordedRuns: 3, total: 7.96, usdSource: 'reported', reportedUsd: 7.96, runsSum: 0, shared: null, restOfSession: null, notRecorded: 7.96, wholeSessionUnsplit: true, reconciles: true, rateAsOf: null },
   ],
 }
-const fn = { id: 'rtt-verify', costSteps }
+const fn = { id: 'defect-verify', costSteps }
 
 const render = () => { document.body.innerHTML = `<main>${costStepsSection(fn, {})}</main><dialog id="evidence-dialog"></dialog>` }
 const rowsOf = (selector) => [...document.querySelectorAll(`${selector} tbody tr`)]
@@ -43,7 +43,7 @@ describe('Cost by step table (jsdom)', () => {
 
   it('one row per step with runs, tokens, USD, AI time, wall and gate wait; priced values say so with the rate date', () => {
     render()
-    expect(document.querySelector('#h-rtt-verify-cost-steps').textContent).toBe('Cost by step')
+    expect(document.querySelector('#h-defect-verify-cost-steps').textContent).toBe('Cost by step')
     const heads = [...document.querySelectorAll('.cost-steps-table thead th')].map((th) => th.textContent)
     expect(heads).toEqual(['Step', 'Runs', 'Tokens', 'USD', 'AI time', 'Wall', 'Gate wait'])
     const [build, gate] = rowsOf('.cost-steps-table')
@@ -79,7 +79,7 @@ describe('Cost by step table (jsdom)', () => {
     expect(runs[0].querySelector('[data-run-cost]').dataset.runCost).toBe(`claude:s1|${RUN_A}`)
   })
   it('nothing in span → a note, no table', () => {
-    document.body.innerHTML = costStepsSection({ id: 'rtt-verify', costSteps: { steps: [], runs: [], sessions: [], rateAsOf: null } }, {})
+    document.body.innerHTML = costStepsSection({ id: 'defect-verify', costSteps: { steps: [], runs: [], sessions: [], rateAsOf: null } }, {})
     expect(document.querySelector('.cost-steps-table')).toBeNull()
     expect(document.body.textContent).toContain('No run in this span.')
   })
@@ -116,7 +116,7 @@ describe('per-run cost panel (jsdom)', () => {
   it('one run in two sessions opens each session\'s own panel (panels are keyed by session and run)', () => {
     const again = { ...costSteps.runs[0], sessionId: 's2', totals: { ...costSteps.runs[0].totals, usd: 0.3 } }
     const two = { ...costSteps, runs: [costSteps.runs[0], again], sessions: [...costSteps.sessions, { ...costSteps.sessions[0], sessionId: 's2', total: 0.3 }] }
-    document.body.innerHTML = `<main>${costStepsSection({ id: 'rtt-verify', costSteps: two }, {})}</main><dialog id="evidence-dialog"></dialog>`
+    document.body.innerHTML = `<main>${costStepsSection({ id: 'defect-verify', costSteps: two }, {})}</main><dialog id="evidence-dialog"></dialog>`
     document.querySelector(`[data-run-cost="claude:s2|${RUN_A}"]`).click()
     const dialog = document.getElementById('evidence-dialog')
     expect(dialog.querySelector('.dialog-head').textContent).toContain('s2')

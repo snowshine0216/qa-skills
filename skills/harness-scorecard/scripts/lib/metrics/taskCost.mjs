@@ -30,7 +30,7 @@ export const TASK_SOURCES = Object.freeze({
 export const FUNCTION_TASK_SOURCES = Object.freeze({
   'automation-review': { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'all', elapsed: 'review_run' },
   'automation-fix': TASK_SOURCES.fixareview,
-  'rtt-verify': TASK_SOURCES.verify,
+  'defect-verify': TASK_SOURCES.verify,
 })
 
 const sum = (values) => values.reduce((total, v) => total + v, 0)

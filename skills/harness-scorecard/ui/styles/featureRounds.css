@@ -1,0 +1,74 @@
+/* New feature test → Cost by feature → round (SPEC-plan-run-metrics M5). The frame, bars, legend and toggle pill
+   come from formal.css (fv-*); TLA+ steps reuse its fv-model-* orange family. Here: the PBT, AI, machine and
+   muted fills, the hatched "cost unavailable" bar, and the chosen-row / chosen-measure switches (no script).
+   Okabe-Ito hues, no green or red, so no colour reads as pass or fail. */
+:root {
+  --fr-pbt: #56b4e9;
+  --fr-ai: #cc79a7;
+  --fr-machine: #f0e442;
+  --fr-muted: #5b626c;
+  --fr-hatch: #8b929c;
+}
+
+:root[data-theme="light"] {
+  --fr-pbt: #2b7bba;
+  --fr-ai: #a8457f;
+  --fr-machine: #7a6d00;
+  --fr-muted: #a3a9b1;
+  --fr-hatch: #636a73;
+}
+
+.fr-pbt { fill: var(--fr-pbt); background-color: var(--fr-pbt); }
+.fr-ai { fill: var(--fr-ai); background-color: var(--fr-ai); }
+.fr-machine { fill: var(--fr-machine); background-color: var(--fr-machine); }
+.fr-muted { fill: var(--fr-muted); background-color: var(--fr-muted); }
+
+/* Cost unavailable: an empty bar with diagonal hatching and a dashed edge, never a $0 bar. */
+.fr-bar-unavailable, .fv-swatch.fr-swatch-unavailable {
+  background: repeating-linear-gradient(135deg, var(--fr-hatch) 0 1px, transparent 1px 5px);
+  border: 1px dashed var(--fr-hatch);
+  box-sizing: border-box;
+}
+.fv-bar.fr-bar-unavailable rect.fr-hatch { fill: transparent; stroke: none; }
+.fr-unavailable .fv-value b { font-weight: 500; font-style: italic; color: var(--mute); }
+
+/* The feature table: a chosen row (its radio) expands its detail row. */
+.fr-table tbody.fr-feature + tbody.fr-feature { border-top: 1px solid var(--line); }
+.fr-key { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.fr-pick { accent-color: var(--accent); margin: 0; }
+.fr-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fr-feature.no-key .fr-key { font-family: inherit; font-style: italic; }
+.fr-detail { display: none; }
+.fr-feature:has(.fr-pick:checked) .fr-detail { display: table-row; }
+.fr-feature:has(.fr-pick:checked) .fr-row { background: var(--accent-soft); }
+.fr-detail > td { padding: var(--s3) var(--s4); background: var(--surface); }
+/* The detail cell spans the whole (scrolling) table; its content stays pinned to the visible part of the scroll box.
+   The table's scroll box is an inline-size container, so 100cqi is its visible width (less the cell padding);
+   the vw cap is the fallback where container units are not supported. */
+.fr-section .table-scroll { container-type: inline-size; }
+.fr-detail-inner { position: sticky; left: 0; box-sizing: border-box; min-width: 0; width: calc(100cqi - 2 * var(--s4)); max-width: min(100%, calc(100vw - 4rem)); }
+.fr-detail h4 { margin: 0 0 var(--s2); font-size: 12px; font-weight: 600; }
+.fr-detail h4 small { color: var(--mute); font-weight: 400; }
+
+/* Rounds: label | bar | value; the value carries the folder, skill version and any unstamped note. */
+.fr-round .fv-row { grid-template-columns: minmax(8rem, 14rem) minmax(6rem, 1fr) minmax(12rem, 22rem); }
+.fr-round .fv-value small { display: inline-block; }
+.fr-round .fv-value small.fr-unstamped { display: block; color: var(--accent-ink); }
+.fr-time { display: grid; gap: 2px; margin-top: var(--s3); padding-top: var(--s2); border-top: 1px dashed var(--line); }
+
+/* Measure toggle: USD shows by default; the chosen measure replaces it where :has() is supported. */
+.fr-measure { display: none; }
+.fr-measure-usd { display: block; }
+.fr-section:has(.fr-toggle input:not([value="usd"]):checked) .fr-measure-usd { display: none; }
+.fr-section:has(.fr-toggle input[value="tokens"]:checked) .fr-measure-tokens,
+.fr-section:has(.fr-toggle input[value="ai"]:checked) .fr-measure-ai,
+.fr-section:has(.fr-toggle input[value="machine"]:checked) .fr-measure-machine { display: block; }
+
+@media (max-width: 720px) {
+  /* Label, bar and value each on their own line: the value text sits under its bar, the bar keeps the full width. */
+  .fr-round .fv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .fr-round .fv-row .fv-label, .fr-round .fv-row .fv-value { grid-column: 1; text-align: left; }
+  .fr-round + .fr-round { border-top: 1px solid var(--line); padding-top: 4px; }
+  .fr-detail > td { padding: var(--s2); }
+  .fr-detail-inner { width: calc(100cqi - 2 * var(--s2)); max-width: min(100%, calc(100vw - 3rem)); }
+}

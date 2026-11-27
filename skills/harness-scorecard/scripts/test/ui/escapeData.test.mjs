@@ -121,6 +121,6 @@ describe('/api/functions carries the escapes block on New feature test only', ()
   it('New feature test has it, filtered by the span; other functions do not', () => {
     expect(fn('new-feature-test').escapes.counts).toEqual({ candidates: 1, confirmed: 1, customer: 1, rejected: 1 })
     expect(fn('automation-review').escapes).toBeUndefined()
-    expect(fn('rtt-verify').escapes).toBeUndefined()
+    expect(fn('defect-verify').escapes).toBeUndefined()
   })
 })

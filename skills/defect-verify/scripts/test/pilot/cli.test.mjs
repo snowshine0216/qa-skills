@@ -1,12 +1,13 @@
 import { describe, it, expect } from 'vitest'
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runPilot } from '../../lib/pilot/cli.mjs'
 import { runVerify } from '../../lib/verify/cli.mjs'
 import { PILOT_JQL } from '../../lib/pilot/sample.mjs'
+import { readTaskMetrics, writeTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 
 const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 const PILOT_DIR = '/main/output/defect-verify/_pilot/20261125T0310Z-claude'
@@ -15,9 +16,10 @@ const issue = (key) => ({ key, fields: { summary: `${key} s`, status: { name: 'R
 
 const fakeDeps = (over = {}) => {
   const files = {}
-  const log = { queries: [], dirs: [], files }
+  const log = { queries: [], dirs: [], files, stamps: [] }
   return {
     log,
+    writeStamp: (req) => { log.stamps.push(req); return { code: 0 } },
     env: { CLAUDE_CODE_SESSION_ID: 's' },
     now: () => new Date('2026-11-25T03:10:30Z'),
     random: () => 0.5,
@@ -140,10 +142,105 @@ describe('run.sh pilot (subprocess)', () => {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'sample.json'), JSON.stringify({ seed: 1, populationSize: 2, sample: [{ key: 'A-1' }, { key: 'B-2' }] }))
     writeFileSync(join(dir, 'assessments.json'), JSON.stringify(assess(['A-1', 'B-2'])))
-    const res = spawnSync('bash', ['scripts/run.sh', 'pilot', 'check', dir], { cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_MAIN_ROOT: root } })
+    const res = spawnSync('bash', ['scripts/run.sh', 'pilot', 'check', dir], { cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_MAIN_ROOT: root, CLAUDE_PROJECTS_DIR: join(root, 'projects') } })
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('1/2 testable')
     expect(existsSync(join(dir, 'summary.json'))).toBe(true)
     expect(JSON.parse(readFileSync(join(dir, 'summary.json'), 'utf8')).notTestable).toBe(1)
+  })
+})
+
+describe('pilot session stamps (SPEC-verify-metrics V3)', () => {
+  it('sample stamps the start in the new pilot folder; a failed stamp is a warning, never fatal', async () => {
+    const d = fakeDeps()
+    await sampled(d)
+    expect(d.log.stamps).toEqual([{ runDir: PILOT_DIR, phase: 'start' }])
+    const bad = fakeDeps({ writeStamp: () => ({ code: 2, stderr: 'session id missing' }) })
+    const res = (await sampled(bad)).res
+    expect(res.code).toBe(0)
+    expect(res.stderr).toMatch(/start stamp not written: session id missing/)
+  })
+  it('check stamps the end after summary.json, before the metrics; a throwing stamp is a warning', async () => {
+    const order = []
+    const d = fakeDeps({ writeStamp: (req) => { order.push(`stamp:${req.phase}`); return { code: 0 } } })
+    const { sample } = await sampled(d)
+    d.log.files[`${PILOT_DIR}/assessments.json`] = assess(sample.sample.map((s) => s.key))
+    const metrics = { loadSession: () => { order.push('metrics'); return { sessionId: null, main: { measured: false, reason: 'x' }, subagents: [] } }, isFile: () => false, readText: () => '', skillMdPath: 'S', writeTaskMetrics: () => ({}), now: () => new Date() }
+    order.length = 0
+    expect((await runPilot(['check', PILOT_DIR], { ...d, metrics })).code).toBe(0)
+    expect(order).toEqual(['stamp:end', 'metrics'])
+    const thrower = fakeDeps({ writeStamp: () => { throw new Error('boom') } })
+    const s2 = (await sampled(thrower)).sample
+    thrower.log.files[`${PILOT_DIR}/assessments.json`] = assess(s2.sample.map((s) => s.key))
+    const res = await runPilot(['check', PILOT_DIR], thrower)
+    expect(res.code).toBe(0)
+    expect(res.stderr).toMatch(/end stamp not written: boom/)
+  })
+})
+
+describe('pilot check writes task-metrics records', () => {
+  const T = (s) => `2026-11-25T${s}.000Z`
+  const entry = (s, input) => ({ ts: T(s), model: 'claude-opus-5-5', input, output: 0, cacheRead: 0, cacheCreation: 0, cacheCreation5m: 0, cacheCreation1h: 0 })
+  const realPilot = (session) => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'dv-pilotc-')), 'output', 'defect-verify', '_pilot', '20261125T1000Z-claude')
+    mkdirSync(dir, { recursive: true })
+    const files = {
+      [join(dir, 'sample.json')]: { seed: 1, populationSize: 2, sample: [{ key: 'A-1' }, { key: 'B-2' }] },
+      [join(dir, 'assessments.json')]: assess(['A-1', 'B-2']),
+    }
+    Object.entries(files).forEach(([p, v]) => writeFileSync(p, JSON.stringify(v)))
+    const metrics = { loadSession: () => session, isFile: (p) => existsSync(p) && statSync(p).isFile(), readText: () => '---\nversion: 3.2.0\n---\n', skillMdPath: 'S', writeTaskMetrics, now: () => new Date(T('10:41:00')) }
+    const d = fakeDeps({ readJson: (p) => JSON.parse(readFileSync(p, 'utf8')), writeJson: (p, v) => writeFileSync(p, JSON.stringify(v)), metrics })
+    return { dir, d }
+  }
+  it('a measured session: 2 defect_assessment records + 1 verify_batch record, all valid', async () => {
+    const { dir, d } = realPilot({ runtime: 'claude', sessionId: 's', startedAt: T('10:00:00'), endedAt: T('10:40:00'),
+      main: { measured: true, usage: [entry('10:01:00', 100)] }, subagents: [{ names: ['A-1'], usage: [entry('10:02:00', 200)] }] })
+    const res = await runPilot(['check', dir], d)
+    expect(res).toMatchObject({ code: 0, stderr: '' })
+    const read = readTaskMetrics(dir)
+    expect(read.map((x) => x.errors)).toEqual([[], [], []])
+    expect(read.map((x) => x.record.task_type).sort()).toEqual(['defect_assessment', 'defect_assessment', 'verify_batch'])
+  })
+  it('an unmeasured session still writes every record, unavailable', async () => {
+    const { dir, d } = realPilot({ runtime: 'codex', sessionId: 't', main: { measured: false, reason: 'codex' }, subagents: [] })
+    expect((await runPilot(['check', dir], d)).code).toBe(0)
+    const read = readTaskMetrics(dir)
+    expect(read).toHaveLength(3)
+    expect(read.every((x) => x.record.llm_cost_source === 'unavailable' && x.errors.length === 0)).toBe(true)
+  })
+})
+
+describe('verify.mjs pilot check (subprocess, real transcript reading)', () => {
+  const SESSION = '11111111-2222-3333-4444-555555555555'
+  const T = (s) => `2026-11-25T${s}.000Z`
+  const assistant = (n, s, input) => JSON.stringify({ type: 'assistant', timestamp: T(s), requestId: `r${n}`, message: { id: `m${n}`, model: 'claude-opus-5-5', usage: { input_tokens: input, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } } })
+  const user = (text) => JSON.stringify({ type: 'user', message: { role: 'user', content: text } })
+  it('writes one record per sampled key and the batch record from the session transcripts', { timeout: NODE_TIMEOUT_MS + 5000 }, () => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-pilot-e2e-'))
+    const projects = join(root, 'projects')
+    const subs = join(projects, 'proj', SESSION, 'subagents')
+    mkdirSync(subs, { recursive: true })
+    writeFileSync(join(projects, 'proj', `${SESSION}.jsonl`), [user('pilot'), assistant(1, '10:01:00', 1000)].join('\n') + '\n')
+    writeFileSync(join(subs, 'agent-a.jsonl'), [user('Assess A-1 read-only'), assistant(2, '10:02:00', 2000)].join('\n') + '\n')
+    writeFileSync(join(subs, 'agent-b.jsonl'), [user('Assess B-2 read-only'), assistant(3, '10:03:00', 3000)].join('\n') + '\n')
+    writeFileSync(join(subs, 'agent-c.jsonl'), [user('look around'), assistant(4, '10:04:00', 4000)].join('\n') + '\n')
+    const dir = join(root, 'output', 'defect-verify', '_pilot', '20261125T1000Z-claude')
+    mkdirSync(join(dir, 'receipts'), { recursive: true })
+    writeFileSync(join(dir, 'receipts', `session-claude-${SESSION}.json`), JSON.stringify({ schema: 1, skill: 'defect-verify', runtime: 'claude', sessionId: SESSION, startedAt: T('10:00:00'), endedAt: null }))
+    writeFileSync(join(dir, 'sample.json'), JSON.stringify({ seed: 1, populationSize: 2, sample: [{ key: 'A-1' }, { key: 'B-2' }] }))
+    writeFileSync(join(dir, 'assessments.json'), JSON.stringify(assess(['A-1', 'B-2'])))
+    const env = { PATH: process.env.PATH, HOME: root, CLAUDE_PROJECTS_DIR: projects, QA_SKILLS_MAIN_ROOT: root, CLAUDE_CODE_SESSION_ID: SESSION }
+    const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'pilot', 'check', dir], { cwd: SKILL_ROOT, env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
+    expect(r.stderr).toBe('')
+    expect(r.status).toBe(0)
+    const records = readTaskMetrics(dir)
+    expect(records.map((x) => x.errors)).toEqual([[], [], []])
+    const byId = Object.fromEntries(records.map((x) => [x.record.task_id, x.record]))
+    expect(byId['defect_assessment:A-1'].llm_cost_source).toBe('transcript')
+    const sum = Object.values(byId).reduce((s, rec) => s + rec.llm_cost_usd, 0)
+    const all = byId['defect_assessment:A-1'].llm_cost_usd * 5
+    expect(sum).toBeCloseTo(all, 12)
+    expect(byId[`verify_batch:${SESSION}`].context).toMatchObject({ batch_runs: 'A-1;B-2', batch_size: 2 })
   })
 })

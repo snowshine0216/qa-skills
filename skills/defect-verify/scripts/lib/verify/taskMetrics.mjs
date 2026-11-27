@@ -5,6 +5,18 @@ const SUPERSEDED = 'superseded'
 // FIXED, NOT_FIXED or BLOCKED from apply.json, else results.json; null when neither says.
 export const verdictOf = ({ apply, results } = {}) => VERDICTS[apply?.verdict] ?? VERDICTS[results?.verdict] ?? null
 
+// SPEC-verify-metrics V3: a run stopped because the fix is not in the env yet is SKIPPED, not lost.
+export const SKIPPED = 'SKIPPED'
+const SKIP_ACTIONS = new Set(['AWAIT_ENV_UPGRADE', 'WAITING_FOR_BUILD'])
+
+/** The run's verdict, else SKIPPED with the inclusion nextAction that stopped it; null when neither. */
+export const outcomeOf = (files = {}) => {
+  const verdict = verdictOf(files)
+  if (verdict !== null) return { verdict, skipReason: null }
+  const next = files.inclusion?.nextAction
+  return SKIP_ACTIONS.has(next) ? { verdict: SKIPPED, skipReason: next } : null
+}
+
 export const harnessVersionOf = (skillMd) => {
   const front = /^---\n([\s\S]*?)\n---/.exec(String(skillMd))?.[1] ?? ''
   return /^version:\s*(\S+)\s*$/m.exec(front)?.[1] ?? 'unknown'
@@ -33,8 +45,16 @@ const attemptOf = ({ window, cost, outcome, model, available, n }) => ({
   elapsed_seconds: seconds(window), llm_cost_usd: available ? cost.usd : null,
 })
 
-// windows[i] pairs with costs[i] (a costSession result). verdict is the last attempt's outcome.
-export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0 }) => {
+// A priced record's step costs sum to its total (runSteps.mjs prices the same usage); an unavailable
+// record keeps its steps with null cost (lib/task-metrics stepRules).
+const stepsPart = (steps, available) => {
+  if (!Array.isArray(steps) || steps.length === 0) return {}
+  return { steps: available ? steps : steps.map((s) => ({ ...s, llm_cost_usd: null })) }
+}
+
+// windows[i] pairs with costs[i] (a costSession-shaped result). verdict is the last attempt's outcome.
+// facts: flat stage facts (stageFacts.mjs) merged into context; steps: runSteps.mjs output or null.
+export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {} }) => {
   const available = costs.every(priced)
   const model = mainModelOf(costs) ?? 'unknown'
   const attempts = windows.map((window, i) => attemptOf({
@@ -52,6 +72,6 @@ export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclu
     llm_cost_usd: available ? attempts.reduce((s, a) => s + a.llm_cost_usd, 0) : null,
     llm_cost_source: available ? 'transcript' : 'unavailable',
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
-    context: { jira_key: key, env }, recorded_at: recordedAt,
+    ...stepsPart(steps, available), context: { jira_key: key, env, ...facts }, recorded_at: recordedAt,
   }
 }

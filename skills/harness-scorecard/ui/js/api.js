@@ -66,7 +66,7 @@ const EXTRAS = {
     ]);
     return { pipelines, untagged, aiDefects, tcFail, columns };
   },
-  'rtt-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
+  'defect-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
   'new-feature-test': async (filter) => {
     const [features, aiDefects] = await Promise.all(['features', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)));
     return { features, aiDefects };

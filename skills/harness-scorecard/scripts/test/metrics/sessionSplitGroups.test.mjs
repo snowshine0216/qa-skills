@@ -19,11 +19,11 @@ const splitFor = (rows, id) => splitSession({ runRows: rows, own: runSkillsOf(fu
 
 describe('splitSession: two overlap groups (V1+V2, AR+FIX)', () => {
   const out = build(twoOverlaps())
-  const verify = splitFor(out.rows, 'rtt-verify')
+  const verify = splitFor(out.rows, 'defect-verify')
   const review = splitFor(out.rows, 'automation-review')
   const fix = splitFor(out.rows, 'automation-fix')
 
-  it('RTT verify pays its own overlap ($1) on top of its two runs ($2 own lines)', () => {
+  it('Defect verify pays its own overlap ($1) on top of its two runs ($2 own lines)', () => {
     expect(verify.costUsd).toBe(3)
     expect(verify.paidParts).toEqual([expect.objectContaining({ id: `${V1} + ${V2}`, usd: 1 })])
   })
@@ -47,7 +47,7 @@ describe('splitSession: two overlap groups (V1+V2, AR+FIX)', () => {
 describe('splitSession: not-recorded usage per run', () => {
   it('pays each not-recorded run\'s own usage to its function only', () => {
     const out = build({ runs: [run(V1, 0, 30), run(AR, 100, 130, 'automation-review')], main: [entry(5), entry(105), entry(115)], stepSources: { [V1]: {}, [AR]: {} } })
-    expect(splitFor(out.rows, 'rtt-verify')).toMatchObject({ costUsd: 1, across: { listed: false, costUsd: 0 } })
+    expect(splitFor(out.rows, 'defect-verify')).toMatchObject({ costUsd: 1, across: { listed: false, costUsd: 0 } })
     expect(splitFor(out.rows, 'automation-review')).toMatchObject({ costUsd: 2, across: { listed: false, costUsd: 0 } })
   })
 })
@@ -58,6 +58,6 @@ describe('splitSession: ledger rows written before overlap groups', () => {
   const row = (runKey, skill, totals) => ({ id: `run-cost:claude:s1:${runKey}`, lane: 'run-cost', facts: { skill, runKey, sessionId: 's1', totals, session: legacy } })
   it('the whole shared part and the whole not-recorded part each read as one group', () => {
     const rows = [row('a', 'defect-verify', { usd: 1, usdSource: 'priced', wallMs: 1 }), row('b', 'defect-verify', null)]
-    expect(splitFor(rows, 'rtt-verify')).toMatchObject({ costUsd: 4, paidParts: [{ id: 'a + b', usd: 1 }, { id: 'b', usd: 2 }] })
+    expect(splitFor(rows, 'defect-verify')).toMatchObject({ costUsd: 4, paidParts: [{ id: 'a + b', usd: 1 }, { id: 'b', usd: 2 }] })
   })
 })

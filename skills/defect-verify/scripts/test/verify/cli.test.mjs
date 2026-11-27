@@ -146,6 +146,10 @@ describe('runVerify apply', () => {
 
 describe('runVerify apply --run-dir', () => {
   const RUN_DIR = '/main/output/defect-verify/BCIN-1/20261121T0905Z-claude'
+  const APPROVED = [
+    { kind: 'stage', stage: 'approve-verdict', lifecycle: 'open', ts: '2026-11-21T09:04:00.000Z' },
+    { kind: 'stage', stage: 'approve-verdict', lifecycle: 'close', ts: '2026-11-21T09:05:00.000Z' },
+  ]
   const traced = (over = {}) => {
     const traces = []
     const written = []
@@ -155,6 +159,7 @@ describe('runVerify apply --run-dir', () => {
       now: () => new Date('2026-11-21T09:05:30.000Z'),
       appendTrace: async (runDir, record) => { traces.push({ runDir, record }); return { written: true, errors: [] } },
       writeJson: (path, value) => { written.push({ path, value }) },
+      readTrace: () => APPROVED,
       ...over,
     })
   }
@@ -242,6 +247,26 @@ describe('runVerify apply --run-dir', () => {
     expect(res.code).toBe(4)
     expect(d.traces).toEqual([])
   })
+  it('a confirmed apply is refused with exit 2 before any Jira call until approve-verdict closed ok', async () => {
+    const d = traced({ readTrace: () => [APPROVED[0]] })
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--confirmed', '--run-dir', RUN_DIR], d)
+    expect(res.code).toBe(2)
+    expect(res.stderr).toMatch(/approve-verdict/)
+    expect(d.fetched).toEqual([])
+    expect(d.calls).toEqual([])
+    expect(d.traces).toEqual([])
+    expect(d.written).toEqual([])
+  })
+  it('a confirmed apply with a --run-dir outside output/defect-verify is refused with exit 2', async () => {
+    const d = traced()
+    const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed', '--run-dir', '/tmp/elsewhere'], d)
+    expect(res.code).toBe(2)
+    expect(d.calls).toEqual([])
+  })
+  it('the plan printout (no --confirmed) does not need the gate', async () => {
+    const d = traced({ readTrace: () => [] })
+    expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)).code).toBe(4)
+  })
   it('a failed recording only warns; apply still succeeds', async () => {
     const d = traced({ appendTrace: async () => { throw new Error('disk gone') } })
     const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed', '--run-dir', RUN_DIR], d)
@@ -270,7 +295,12 @@ describe('runVerify usage', () => {
   })
   it('the usage text documents exit 2 for a migrate conflict or copy error', async () => {
     const { stderr } = await runVerify(['nope'], deps())
-    expect(stderr).toMatch(/Exit: 0 ok, 1 usage\/config, 2 migrate conflict or copy error, 3 Jira failure/)
+    expect(stderr).toMatch(/Exit: 0 ok, 1 usage\/config, 2 migrate conflict or copy error, or refused: a gate step is not closed, 3 Jira failure/)
+  })
+  it('the usage text documents exit 2 for a refused gate and the comment verb', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --payload <file> [--dry-run]')
+    expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]')
   })
   it('routes report to the report verb', async () => {
     const res = await runVerify(['report', '/tmp/not-a-run'], deps())

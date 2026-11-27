@@ -162,6 +162,58 @@ describe('runStep', () => {
   })
 })
 
+describe('runStep order gate (SPEC-verify-metrics V4)', () => {
+  const stage = (name, lifecycle, s) => ({ kind: 'stage', stage: name, lifecycle, ts: `2026-11-21T09:${s}.000Z` })
+  const closedOk = (name) => [stage(name, 'open', '00:00'), stage(name, 'close', '00:30')]
+  const gated = (trace) => fakeDeps({ readTrace: () => trace })
+
+  for (const [name, gate] of [['comment', 'approve-verdict'], ['apply', 'approve-verdict'], ['browser-confirm', 'approve-cases']]) {
+    it(`refuses ${name} open with exit 2 and appends nothing until ${gate} closed ok`, async () => {
+      const d = gated([stage(gate, 'open', '00:00')])
+      const res = await runStep([RUN_DIR, name, 'open'], d)
+      expect(res.code).toBe(2)
+      expect(res.stderr.trim().split('\n')).toHaveLength(1)
+      expect(res.stderr).toContain(gate)
+      expect(d.log.traces).toEqual([])
+    })
+    it(`opens ${name} once ${gate} closed ok`, async () => {
+      const d = gated(closedOk(gate))
+      const res = await runStep([RUN_DIR, name, 'open'], d)
+      expect(res).toEqual({ code: 0, stdout: '', stderr: '' })
+      expect(d.log.traces).toHaveLength(1)
+    })
+  }
+  it('closing a gated step is never refused', async () => {
+    const d = gated([])
+    expect((await runStep([RUN_DIR, 'comment', 'close', '--status', 'failed'], d)).code).toBe(0)
+    expect(d.log.traces).toHaveLength(1)
+  })
+  it('ungated opens do not read the trace', async () => {
+    const d = fakeDeps({ readTrace: () => { throw new Error('must not read') } })
+    expect((await runStep([RUN_DIR, 'approve-verdict', 'open'], d)).code).toBe(0)
+  })
+  it('an unreadable trace refuses a gated open', async () => {
+    const d = fakeDeps({ readTrace: () => { throw new Error('EACCES') } })
+    const res = await runStep([RUN_DIR, 'apply', 'open'], d)
+    expect(res.code).toBe(2)
+    expect(d.log.traces).toEqual([])
+  })
+  it('a CONFIRM_IN_UI-shaped flow passes the gate end to end', async () => {
+    const traces = []
+    const d = fakeDeps({
+      readTrace: () => traces.map((t) => t.record),
+      appendTrace: async (runDir, record) => { traces.push({ runDir, record }); return { written: true, errors: [] } },
+    })
+    const flow = ['case-list', 'approve-cases', 'browser-confirm', 'verdict', 'approve-verdict', 'comment', 'apply']
+    const codes = []
+    for (const name of flow) {
+      codes.push((await runStep([RUN_DIR, name, 'open'], d)).code, (await runStep([RUN_DIR, name, 'close'], d)).code)
+    }
+    expect(codes.every((c) => c === 0)).toBe(true)
+    expect(traces).toHaveLength(flow.length * 2)
+  })
+})
+
 describe('recordStep', () => {
   it('returns a warning string instead of throwing', async () => {
     const warning = await recordStep(

@@ -1,10 +1,27 @@
 // A valid qa-task-metrics/v1 record → one `task-metric` ledger row (SPEC D6). Pure.
+// date is the Asia/Shanghai day the run started (earliest parsable attempts[].started_at), else recorded_at's day,
+// so a record rewritten later stays on its run day.
 // facts.pipeline = context.pipeline, else product_area. Only plain values leave: attempts keep
-// their numbers and names, never their timestamps.
+// their numbers and names, never their timestamps. Steps keep their plain numbers (null stays null); context is a
+// shallow copy of the validator-checked flat scalars, so a view reads cases_*, *_machine_seconds etc. directly.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { shanghaiDay } from '../usage/sessionRows.mjs'
 
+const startedMs = (a) => Date.parse(a?.started_at)
+const runDayOf = (r) => {
+  const starts = (r.attempts ?? []).map(startedMs).filter(Number.isFinite)
+  return shanghaiDay(starts.length > 0 ? Math.min(...starts) : r.recorded_at)
+}
+
 const attemptOf = (a) => ({ n: a.n, kind: a.kind, outcome: a.outcome, model: a.model, elapsed_seconds: a.elapsed_seconds, llm_cost_usd: a.llm_cost_usd })
+
+const stepOf = (s) => ({
+  name: s.name, group: s.group, phase: s.phase ?? null, status: s.status ?? null, llm_cost_usd: s.llm_cost_usd,
+  tokens: s.tokens, ai_seconds: s.ai_seconds, wall_seconds: s.wall_seconds, machine_seconds: s.machine_seconds,
+})
+
+const DECISIONS = Object.freeze(['approved', 'changes-requested', 'rejected'])
+const decisionOf = (r) => (r.task_type === 'plan_round' && DECISIONS.includes(r.reference_verdict) ? r.reference_verdict : null)
 
 const factsOf = (r) => {
   const c = r.context ?? {}
@@ -14,12 +31,14 @@ const factsOf = (r) => {
     costUsd: r.llm_cost_usd, costSource: r.llm_cost_source, elapsedSeconds: r.elapsed_seconds, humanMinutes: r.human_intervention_minutes,
     agentVerdict: r.agent_verdict, referenceVerdict: r.reference_verdict, evaluation: r.evaluation,
     tcId: c.tc_id ?? null, build: c.build ?? null, parentBuild: c.parent_build ?? null,
+    harnessVersion: r.harness_version, jiraKey: c.jira_key ?? null, gateWallSeconds: c.gate_wall_seconds ?? null, decision: decisionOf(r),
+    steps: Array.isArray(r.steps) ? r.steps.map(stepOf) : null, context: r.context ? { ...r.context } : null,
   }
 }
 
 /** record: a validated record; ref: its path under output/ (POSIX); hash: the file's sha256. */
 export const taskMetricRow = ({ record, ref, hash, readAt }) => ({
   id: rowId('task-metric', record.skill, record.run_id, record.task_id), lane: 'task-metric',
-  date: shanghaiDay(record.recorded_at), project: null, view: record.context?.view ?? null, job: record.context?.job ?? null, model: record.model,
+  date: runDayOf(record), project: null, view: record.context?.view ?? null, job: record.context?.job ?? null, model: record.model,
   facts: factsOf(record), source: { kind: 'taskmetrics', ref, hash, readAt },
 })

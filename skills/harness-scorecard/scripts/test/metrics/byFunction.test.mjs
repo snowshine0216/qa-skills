@@ -27,7 +27,7 @@ describe('catalog', () => {
       fn.metrics.forEach((id) => expect(ids.has(id)).toBe(true))
       fn.skills.forEach((key) => expect(ids.has(`cost.per-success:${key}`)).toBe(true))
     })
-    expect(FUNCTIONS.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification', 'feature-delivery'])
+    expect(FUNCTIONS.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification', 'feature-delivery'])
   })
 
   it('New feature test shows the escape metrics (SPEC-stage-3 §2)', () => {
@@ -83,7 +83,7 @@ describe('time.active-per-*:<skill> (reported active time, as the cost ratios)',
     expect(run('time.active-per-run:fixdirect', [...fixes, ...noCost])).toMatchObject({ state: 'ok', reasons: [], coverage: 1 })
   })
 
-  // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per defect.
+  // Defect verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per defect.
   // SPEC D6: defect-verify is adopted, so its record pays for the verify row; a stamped session pays nothing.
   it('a defect-verify record pays for its verify rows (cost.per-success:verify ok); a session does not', () => {
     const verify = row('verify', 'BCIN-152', '2026-11-17', { label: 'pass', eligible: true })

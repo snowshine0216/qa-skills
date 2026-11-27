@@ -5,9 +5,11 @@ import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
 import { deliveryCard, deliveryPanel } from './deliveryTab.js';
 import { aiDefectList } from './fnDefects.js';
+import { defectVerifySection } from './fnDefectVerify.js';
 import { escapeSection } from './fnEscapes.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
+import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
+import { featureRoundsSection } from './fnFeatureRounds.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
 import { formalBaseVisual } from './formalBase.js';
@@ -74,8 +76,10 @@ const BREAKDOWN = {
     extras.pipelines ? pipelineSection(extras.pipelines) : '',
   ].join(''),
   'automation-fix': () => '',
-  'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
-  'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
+  // The AI-verified defects list, then Cost by defect → run → stage (SPEC-verify-metrics verify-view) from /api/functions.
+  'defect-verify': (extras, tables, fn) => `${extras.verified ? verifiedSection(extras.verified, tables) : ''}${defectVerifySection(fn.defectVerify)}`,
+  // The by-feature table, then Cost by feature → round (SPEC-plan-run-metrics M5) from /api/functions.
+  'new-feature-test': (extras, tables, fn) => `${extras.features ? featureSection(extras.features, tables) : ''}${featureRoundsSection(fn.featureRounds, tables)}`,
   'formal-verification': () => '',
 };
 
@@ -94,7 +98,7 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${ownCost(fn) ? '' : costBlock(fn)}
   ${fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''}
-  ${BREAKDOWN[fn.id](extras, tables)}`;
+  ${BREAKDOWN[fn.id](extras, tables, fn)}`;
 };
 
 // A card line: the rate and its k/n only; any other state keeps the full cell's wording.
@@ -126,4 +130,8 @@ export const overviewCards = (functions) => `<div class="fn-grid">${functions.ma
 export const renderTabs = (active) => TABS.map((t) =>
   `<a role="tab" href="#${t.id}" id="tab-${t.id}" aria-selected="${t.id === active}" aria-controls="fn-panel" class="tab">${esc(t.name)}</a>`).join('');
 
-export const tabFromHash = (hash) => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview');
+// An old tab id in the hash (a saved #rtt-verify link) opens its renamed tab (fnConfig.js TAB_ALIASES).
+export const tabFromHash = (hash) => {
+  const id = typeof hash === 'string' && hash.startsWith('#') ? canonicalTabId(hash.slice(1)) : '';
+  return TABS.some((t) => t.id === id) ? id : 'overview';
+};

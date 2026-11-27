@@ -9,10 +9,11 @@ import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
+import { parseCommentResponse } from './lib/verify/comment.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
-import { costSession, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
-import { projectsDirOf } from '../../../lib/run-trace/usage/sessionFiles.mjs'
+import { sessionPeers } from './lib/verify/sessionPeers.mjs'
+import { readEffort, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
 
 const JIRA_SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), '../../jira-cli/scripts')
 
@@ -28,7 +29,9 @@ const jiraDeps = (env) => {
   const runJira = async (args) => {
     await runBounded('bash', [resolve(JIRA_SCRIPTS, 'jira-run.sh'), ...args], opts)
   }
-  return { listIssues, runJira, fetchTransitions }
+  const postComment = async (key, payloadPath) =>
+    parseCommentResponse(await runBounded('bash', [resolve(JIRA_SCRIPTS, 'comment-jira.sh'), key, payloadPath], opts))
+  return { listIssues, runJira, fetchTransitions, postComment }
 }
 
 const parseJsonLine = (line) => {
@@ -60,19 +63,21 @@ const runFolderDeps = (env) => ({
   loadSession: (runDir) => loadSessionUsage({ runDir, env }),
   writeFile: (path, text) => writeFileSync(path, text),
   readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
+  readText: (path) => readFileSync(path, 'utf8'),
+  isFile: (path) => existsSync(path) && statSync(path).isFile(),
   random: Math.random,
   metrics: {
     readTrace,
-    loadSession: (runDir) => loadSessionUsage({ runDir, env }),
+    loadSession: (runDir, opts = {}) => loadSessionUsage({ runDir, env, names: opts.names }),
     readJson: (path) => JSON.parse(readFileSync(path, 'utf8')),
     readText: (path) => readFileSync(path, 'utf8'),
     isFile: (path) => existsSync(path) && statSync(path).isFile(),
     listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
-    costSession,
+    sessionPeers,
+    readEffort,
     writeTaskMetrics,
     now: () => new Date(),
     skillMdPath: join(dirname(fileURLToPath(import.meta.url)), '..', 'SKILL.md'),
-    projectsDir: projectsDirOf(env),
   },
 })
 

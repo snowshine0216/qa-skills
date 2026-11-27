@@ -2,11 +2,14 @@
 //
 // Finds the run's session from its stamp (<RUN_DIR>/receipts/session-*.json) and,
 // for Claude Code, reads the main and subagent transcripts that
-// lib/run-trace/usage/sessionFiles.mjs locates. Lines are reduced to usage numbers
-// and run-folder booleans right away; no message text is returned.
+// lib/run-trace/usage/sessionFiles.mjs locates. Lines are reduced to usage numbers,
+// active intervals ({ ts, ms }, activeIntervals.mjs) and run-folder booleans right
+// away; no message text is returned. With `names` (e.g. a pilot's sampled keys) each subagent also
+// gets `names`: the given strings its first user message holds as whole tokens, nothing else.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseAssistantUsage, namesRunDir, namesAnyRunDir } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
+import { parseAssistantUsage, namesRunDir, namesAnyRunDir, namedInFirstMessage } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
+import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
 
 const STAMP_FILE = /^session-.+\.json$/
@@ -37,23 +40,26 @@ const readStamp = (runDir) => {
   return stamps.reduce((best, s) => (best && startedAtOf(best) >= startedAtOf(s) ? best : s), null)
 }
 
-const subagentOf = ({ transcript }, runDir) => {
+const subagentOf = ({ transcript }, runDir, names) => {
   const lines = readLines(transcript)
   const namesThisRun = namesRunDir(lines, runDir)
-  return { namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines) }
+  return {
+    namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines),
+    ...(Array.isArray(names) ? { names: namedInFirstMessage(lines, names) } : {}),
+  }
 }
 
-const claudeUsage = ({ runDir, sessionId, projectsDir }) => {
+const claudeUsage = ({ runDir, sessionId, projectsDir, names }) => {
   if (!isSafeSessionId(sessionId)) return { main: notMeasured('stamp session id is not usable'), subagents: [] }
   const session = locateSession({ projectsDir, sessionId })
   if (!session) return { main: notMeasured(`no Claude session log found for session ${sessionId}`), subagents: [] }
-  const usage = parseAssistantUsage(readLines(session.mainLog))
-  return { main: { measured: true, usage }, subagents: session.subagents.map((s) => subagentOf(s, runDir)) }
+  const lines = readLines(session.mainLog)
+  return { main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines) }, subagents: session.subagents.map((s) => subagentOf(s, runDir, names)) }
 }
 
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
 
-export const loadSessionUsage = ({ runDir, env }) => {
+export const loadSessionUsage = ({ runDir, env, names }) => {
   const stamp = readStamp(runDir)
   if (!stamp) return { runtime: 'unknown', sessionId: null, main: notMeasured('no session stamp in receipts/'), subagents: [] }
   const { runtime } = stamp
@@ -62,5 +68,5 @@ export const loadSessionUsage = ({ runDir, env }) => {
   if (runtime !== 'claude') {
     return { runtime, sessionId, ...times, main: notMeasured(`${runtime} session: no token log reader for this runtime`), subagents: [] }
   }
-  return { runtime, sessionId, ...times, ...claudeUsage({ runDir, sessionId, projectsDir: projectsDirOf(env) }) }
+  return { runtime, sessionId, ...times, ...claudeUsage({ runDir, sessionId, projectsDir: projectsDirOf(env), names }) }
 }

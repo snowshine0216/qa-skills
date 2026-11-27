@@ -1,0 +1,96 @@
+{
+  "schema": "qa-task-metrics/v1",
+  "skill": "qa-test-plan",
+  "task_id": "plan_round:BCIN-6386-formal:r2",
+  "run_id": "BCIN-6386-formal",
+  "task_type": "plan_round",
+  "model": "unknown",
+  "harness_version": "0.2.0",
+  "product_area": "unknown",
+  "build_id": null,
+  "platform_version": null,
+  "agent_verdict": "skeleton",
+  "reference_verdict": "changes-requested",
+  "evidence": [
+    "trace.jsonl",
+    "test-plan.md",
+    "briefing.md",
+    "formal/runs.jsonl",
+    "formal/coverage.json",
+    "metrics/human-effort.jsonl",
+    "receipts/"
+  ],
+  "round_id": "BCIN-6386@plan-r2",
+  "attempt": 1,
+  "attempts": [
+    {
+      "n": 1,
+      "kind": "session",
+      "started_at": "2026-11-25T01:36:23.294Z",
+      "ended_at": "2026-11-25T01:36:23.402Z",
+      "outcome": "stopped",
+      "model": "unknown",
+      "elapsed_seconds": 0,
+      "llm_cost_usd": null,
+      "cost_source": "unavailable"
+    }
+  ],
+  "human_intervention_minutes": 3,
+  "elapsed_seconds": 0,
+  "llm_cost_usd": null,
+  "llm_cost_source": "unavailable",
+  "evaluation": {
+    "outcome_correct": null,
+    "evidence_sufficient": null,
+    "failure_category": null
+  },
+  "steps": [
+    {
+      "name": "owner-review",
+      "group": "gate",
+      "llm_cost_usd": null,
+      "tokens": 0,
+      "ai_seconds": 0,
+      "wall_seconds": 2,
+      "machine_seconds": null,
+      "status": "ok"
+    },
+    {
+      "name": "coverage",
+      "group": "tla",
+      "llm_cost_usd": null,
+      "tokens": 0,
+      "ai_seconds": 0,
+      "wall_seconds": null,
+      "machine_seconds": 28,
+      "status": "ok"
+    },
+    {
+      "name": "pbt",
+      "group": "pbt",
+      "llm_cost_usd": null,
+      "tokens": 0,
+      "ai_seconds": 0,
+      "wall_seconds": null,
+      "machine_seconds": 598,
+      "status": "ok"
+    }
+  ],
+  "context": {
+    "jira_key": "BCIN-6386",
+    "folder": "BCIN-6386-formal",
+    "stage": "skeleton",
+    "gate_wall_seconds": 2,
+    "decision_reason": "checkpoint D drill on a temp copy",
+    "cases": 26,
+    "questions": null,
+    "has_model": 1,
+    "tla_machine_seconds": 28,
+    "pbt_machine_seconds": 598,
+    "pbt_runs": 1,
+    "session_count": 1,
+    "owner_minutes_reported": 1,
+    "unstamped_activity": 2
+  },
+  "recorded_at": "2026-11-26T12:50:46.099Z"
+}

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { compactCount, usd } from '../../../ui/js/format.js'
 import { resultCell } from '../../../ui/js/render/result.js'
-import { costRow, cellHtml, sharedSessions, renderSharedSessions, COST_SKILL_KEYS, SUCCESS_METRIC } from '../../../ui/js/render/cost.js'
+import { costRow, cellHtml, sharedSessions, renderSharedSessions, COST_SKILL_KEYS, SUCCESS_METRIC, skillLabel } from '../../../ui/js/render/cost.js'
 import { renderScorecard } from '../../../ui/js/render/scorecard.js'
 import { COST_SKILLS } from '../../lib/metrics/costSkills.mjs'
 
@@ -163,5 +163,10 @@ describe('UI skill table matches the metric catalog', () => {
     expect(COST_SKILL_KEYS).toEqual(expect.arrayContaining(COST_SKILLS.map((s) => s.key)))
     expect(COST_SKILL_KEYS).toHaveLength(COST_SKILLS.length)
     COST_SKILLS.forEach((s) => expect(SUCCESS_METRIC[s.key]).toBe(s.success))
+  })
+  // T25: RTT verify was renamed; the verify skill reads Defect verify in the client as on the server.
+  it('labels the verify skill Defect verify, as costSkills.mjs does', () => {
+    expect(skillLabel('verify')).toBe(COST_SKILLS.find((s) => s.key === 'verify').label)
+    expect(skillLabel('verify')).toBe('Defect verify (strategy-test)')
   })
 })

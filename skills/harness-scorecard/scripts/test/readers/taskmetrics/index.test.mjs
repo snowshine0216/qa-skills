@@ -41,6 +41,12 @@ describe('readTaskMetricRows', () => {
     ])
   })
 
+  it('a record rewritten later keeps the day its run started, not the day it was written', () => {
+    put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', { ...ownerExample(), recorded_at: '2026-12-03T09:00:00+08:00' })
+    const [row] = readTaskMetricRows({ mainRoot: root, readAt: READ_AT }).rows
+    expect(row.date).toBe('2026-11-26')
+  })
+
   it('pipeline falls back to product_area, view and job to null, without context', () => {
     const { context: _context, ...bare } = ownerExample()
     put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', bare)
