@@ -146,6 +146,8 @@ Compare `requested_model` (the group), `provider` and `served_model` (what answe
 
 Claude Magpie.app's Code tab runs Claude Code in its own config folder (the launcher's `CLAUDE_CONFIG_DIR`, normally `~/.claude-magpie-desktop`), so on its own it sees none of your skills or plugins. `cc-magpie desktop sync` links `skills`, `agents`, `rules`, `CLAUDE.md` and the shared `plugins/` files there to `~/.claude`, and copies only `enabledPlugins` and `extraKnownMarketplaces` into that folder's `settings.json`, keeping the `env` and `modelSettings` Magpie writes. It prints one line per item (`linked`, `ok`, `skipped`, `conflict`), never writes inside `~/.claude`, and never replaces a real file or folder: it names it as a conflict and exits 1. Restart Claude Magpie.app afterwards.
 
+Run it again after you enable or disable a plugin in `~/.claude` (the enabled list is copied, not linked), or when Magpie recreates the Desktop folder. A run with nothing to do reports every item `ok` and changes nothing.
+
 ## When something goes wrong
 
 - **The gateway is down.** `cc-magpie gateway status`, then `cc-magpie gateway logs`. With autostart installed, launchd restarts it within about 30 seconds. `Magpie pilot gateway preflight failed` means the pilot's Claude proxy no longer matches the one in `~/.claude/settings.json`; fix the pilot's Claude provider proxy and it starts again.
