@@ -13,7 +13,6 @@ import { stageFactsOf } from '../../../../defect-verify/scripts/lib/verify/stage
 import { traceGaps } from '../../../../defect-verify/scripts/lib/verify/traceGaps.mjs'
 import { buildBatchRecord } from '../../../../defect-verify/scripts/lib/verify/batchRecord.mjs'
 import { assessmentRecords } from '../../../../defect-verify/scripts/lib/pilot/pilotMetrics.mjs'
-import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 import { taskMetricRow } from '../../lib/readers/taskmetrics/rows.mjs'
 
 const OPUS = 'claude-opus-5-5'
@@ -67,10 +66,15 @@ const RUN_C = verifyRecord({
 })
 const RUN_D = verifyRecord({ key: 'BCIN-4', runName: '20261123T0100Z-codex', day: '23', trace: fullTrace('23'), session: null, files: FULL_FILES })
 
+// The priced batch session, written out: one main-thread message of 5000 opus input tokens at the rate table's
+// $0.02. The batch builder reads only transcriptFound, usd and the per-model tokens.
+const BATCH_TOKENS = Object.freeze({ input: 5000, output: 0, cacheRead: 0, cacheCreation: 0 })
+const BATCH_COST = Object.freeze({ transcriptFound: true, usd: 0.02, tokens: BATCH_TOKENS, models: { [OPUS]: { tokens: BATCH_TOKENS, usd: 0.02 } } })
+
 const BATCH = buildBatchRecord({
   sessionId: 's-25', runDirs: ['/m/output/defect-verify/BCIN-1/20261125T0100Z-claude', '/m/output/defect-verify/BCIN-2/20261125T0130Z-claude'],
   firstRunName: '20261125T0100Z-claude', window: { startedAt: T('25', '00:59:00'), endedAt: T('25', '01:15:00') },
-  cost: { transcriptFound: true, ...costSessionUsage({ main: [entry(T('25', '00:59:10'), 5000)], subagents: [] }) },
+  cost: BATCH_COST,
   harnessVersion: '3.3.0', recordedAt: T('25', '03:00:00'), evidence: [], humanMinutes: 3,
 })
 

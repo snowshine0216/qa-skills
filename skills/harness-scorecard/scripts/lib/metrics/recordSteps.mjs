@@ -2,9 +2,8 @@
 // (SPEC-records-only, T38). Pure. A record is traced when it carries at least one step other than the
 // backfill's '(not recorded)' (a run whose cost had no per-step split). A step's view keeps its numbers in ms;
 // a gate step's wall time is its gate wait (the record has no other gate figure per step). Unknown stays null.
-import { NOT_RECORDED } from '../backfill/steps.mjs'
-
-export { NOT_RECORDED }
+// The backfill (backfill/steps.mjs) writes this name; it is defined here so no metric imports the backfill tool.
+export const NOT_RECORDED = '(not recorded)'
 
 const GATE_GROUP = 'gate'
 const msOf = (seconds) => (Number.isFinite(seconds) ? seconds * 1000 : null)

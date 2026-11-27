@@ -33,7 +33,7 @@ const isStaged = (cs) => cs.steps.some((s) => s.kind === 'stage');
 const STAGE_CAPTION = ' Each stage row is the subtotal of the steps listed under it.';
 
 const stepsTable = (cs) => `<div class="table-scroll"><table class="cost-table cost-steps-table">
-    <caption class="note">Every run in this span, per ${isStaged(cs) ? 'stage and ' : ''}step. Tokens include cache reads and writes. AI time is model and tool time from the session transcript, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval.${isStaged(cs) ? STAGE_CAPTION : ''}</caption>
+    <caption class="note">Every run in this span, per ${isStaged(cs) ? 'stage and ' : ''}step. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval.${isStaged(cs) ? STAGE_CAPTION : ''}</caption>
     <thead><tr><th scope="col">${isStaged(cs) ? 'Stage · step' : 'Step'}</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
     <tbody>${cs.steps.map(stepRow(cs.rateAsOf)).join('')}</tbody></table></div>`;
 

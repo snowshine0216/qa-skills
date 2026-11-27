@@ -9,7 +9,6 @@ import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
 
 const REASONS = Object.freeze({
   STEPS_NOT_RECORDED: 'This run predates step records: its folder has no trace.jsonl or cost_report.json.',
-  NO_TRANSCRIPT: 'This run has a trace, but its session transcript could not be read, so its steps have no usage.',
   NO_RUN_COST: 'The collect has not split this session into runs yet.',
 });
 

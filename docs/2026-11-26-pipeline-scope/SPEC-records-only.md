@@ -42,7 +42,10 @@ cost, time and human-effort number comes from `task-metric` rows. A guard test k
   - names `costSession` or `sessionFiles`;
   - imports `lib/task-metrics/costIo` or `transcript`, or `lib/run-trace/usage/sessionFiles`.
 
-  The only exception is `scripts/backfill-task-metrics.mjs`, which reads the ledger, not logs, and must not match.
+  The only exception is the one-time backfill tool. Besides the ledger it prices history from transcripts
+  (design-backfill.md decision 2), so the guard exempts by name the files that need it: `scripts/backfill-task-metrics.mjs`
+  and `scripts/lib/backfill/{inventory,planRecords,skillRecords}.mjs`. No module outside the backfill tool may import it.
+  (Revised 2026-11-27 at T42; this spec first said the backfill reads only the ledger.)
 - **Docs:** `METRICS-CATALOG.md`, the harness-scorecard SKILL.md collect line and AGENTS.md rule 7 are updated.
 
 ## Testing
