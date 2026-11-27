@@ -59,7 +59,7 @@ const VERIFIED_COLUMNS = [
 export const verifiedSection = (body, tables) => `
   <section class="section" aria-labelledby="h-defect-verified">
     <div class="section-head"><h2 id="h-defect-verified">AI-verified defects <span class="muted">(${body.defects.length})</span></h2>
-      <p>Every defect the AI verified in this span. A pass counts toward precision once it is 30 days old; a block is a fallback.</p></div>
+      <p>Every defect the AI verified in this span. A pass counts toward precision once it is 30 days old.</p></div>
     ${dataTable({ id: 'verified', labelledBy: 'h-defect-verified', tableClass: 'verified-table', columns: VERIFIED_COLUMNS, filterColumns: DEFECT_FILTERS, rows: body.defects.map(withFeature('featureKeys')), view: tableView(tables, 'verified'), rowHtml: verifiedRow, empty: 'No AI-verified defect in this span.', defaultSort: newestUpdateFirst })}
   </section>`;
 

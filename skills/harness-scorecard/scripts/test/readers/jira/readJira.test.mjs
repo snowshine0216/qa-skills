@@ -97,7 +97,7 @@ describe('readJira', () => {
     expect(owned[0]).toContain(`cf[10520] in (${CONSUMPTION_QA_OWNERS.accounts.join(', ')})`)
     expect(owned[0]).toContain('customfield_10520')
     expect(scenario.calls().some((c) => c.includes('currentUser()'))).toBe(false)
-    expect(out.receipts[0].ownerScope).toEqual({ kind: 'team', name: 'QA consumption team', owners: CONSUMPTION_QA_OWNERS.accounts.length })
+    expect(out.receipts[0].ownerScope).toEqual({ kind: 'team', name: 'QA consumption team', owners: CONSUMPTION_QA_OWNERS.accounts.length, accounts: [...CONSUMPTION_QA_OWNERS.accounts] })
   }, BUDGET)
 
   it('an empty roster reads only your ownership (currentUser) and says "you"', async () => {

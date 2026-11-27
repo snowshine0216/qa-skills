@@ -39,12 +39,34 @@ describe('coverageScope', () => {
 
   it('the latest jira receipt names the scope the eligible population was read for', () => {
     expect(coverageScope([jira({ kind: 'you', name: null, owners: 0 }), jira({ kind: 'team', name: 'QA consumption team', owners: 13 })]))
-      .toEqual({ kind: 'team', label: 'QA consumption team (13 owners)' })
+      .toMatchObject({ kind: 'team', label: 'QA consumption team (13 owners)' })
     expect(coverageScope([jira({ kind: 'you', name: null, owners: 0 })])).toEqual({ kind: 'you', label: 'you only' })
   })
 
   it('a receipt written before the scope was recorded read only yours', () => {
     expect(coverageScope([{ sourceId: 'jira', status: 'ok' }])).toEqual({ kind: 'you', label: 'you only' })
     expect(coverageScope([])).toBe(null)
+  })
+})
+
+describe('coverageScope: the team\'s QA owners (expandable scope)', () => {
+  const jira = (ownerScope) => ({ sourceId: 'jira', status: 'ok', ownerScope })
+  const scope = { kind: 'team', name: 'QA consumption team', owners: 3, accounts: ['acc-1', 'acc-2', 'acc-3'] }
+  const rows = [
+    { id: 'verify:BCIN-1', lane: 'verify', date: '2026-11-01', facts: { eligible: true, label: 'pass', qaOwner: { accountId: 'acc-1', displayName: 'Ada' } } },
+    { id: 'verify:BCIN-2', lane: 'verify', date: '2026-11-01', facts: { eligible: true, label: null, qaOwner: { accountId: 'acc-2', displayName: 'Bob' } } },
+  ]
+
+  it('lists every roster owner by name with eligible and verified counts; an owner seen nowhere reads by id with 0', () => {
+    expect(coverageScope([jira(scope)], rows).members).toEqual([
+      { accountId: 'acc-1', owner: 'Ada', eligible: 1, verified: 1 },
+      { accountId: 'acc-2', owner: 'Bob', eligible: 1, verified: 0 },
+      { accountId: 'acc-3', owner: 'acc-3', eligible: 0, verified: 0 },
+    ])
+  })
+
+  it('a receipt with no account list (older) has no members; you-only scope has none', () => {
+    expect(coverageScope([jira({ kind: 'team', name: 'T', owners: 2 })], rows).members).toEqual([])
+    expect(coverageScope([jira({ kind: 'you', name: null, owners: 0 })], rows).members).toBeUndefined()
   })
 })

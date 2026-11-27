@@ -8,9 +8,16 @@ import { jiraLink } from './jira.js';
 
 const TABLE_ID = 'verify-owners';
 
-/** fn → the scope line under the coverage tile ('' when Jira was never read). */
-export const verifyScopeNote = (fn) => (fn.verifyCoverage?.scope
-  ? `<p class="note verify-scope">Scope: ${esc(fn.verifyCoverage.scope.label)}</p>` : '');
+const memberItem = (m) => `<li><span${m.owner === m.accountId ? ' class="mono"' : ''}>${esc(m.owner)}</span> <span class="note">${esc(m.eligible)} eligible · ${esc(m.verified)} verified</span></li>`;
+
+/** fn → the scope line under the coverage tile ('' when Jira was never read); a team scope expands into its QA owners. */
+export const verifyScopeNote = (fn) => {
+  const scope = fn.verifyCoverage?.scope;
+  if (!scope) return '';
+  const label = `Scope: ${esc(scope.label)}`;
+  if (!scope.members?.length) return `<p class="note verify-scope">${label}</p>`;
+  return `<details class="verify-scope"><summary>${label}</summary><ul class="verify-scope-members">${scope.members.map(memberItem).join('')}</ul></details>`;
+};
 
 const COLUMNS = [
   { key: 'owner', label: 'QA owner' }, { key: 'eligible', label: 'Eligible', cls: 'num' }, { key: 'verified', label: 'Verified', cls: 'num' },

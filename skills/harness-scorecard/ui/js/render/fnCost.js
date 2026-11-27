@@ -47,7 +47,7 @@ const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
     <tbody>${fn.skills.map(skillRow(fn)).join('')}</tbody>
   </table></div>`;
 
-const turnaroundList = (fn) => `<ul class="turnaround" aria-label="Turnaround">${fn.turnaround.map((t) =>
+const turnaroundList = (fn) => `<ul class="turnaround${isTicketed(fn) ? ' turnaround-mini' : ''}" aria-label="Turnaround">${fn.turnaround.map((t) =>
   `<li><span>${esc(TURNAROUND_LABELS[t.metricId] ?? t.metricId)}</span><span>${resultCell(t)}</span></li>`).join('')}</ul>`;
 
 // ── Records behind the Spend (SPEC-unit-details §2.4, SPEC-records-only T39) ──

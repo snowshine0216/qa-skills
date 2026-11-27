@@ -36,11 +36,22 @@ export const coverageByOwner = (rows, { filter = {} } = {}) => {
 
 const YOU = Object.freeze({ kind: 'you', label: 'you only' })
 
-/** receipts → { kind: 'team' | 'you', label } of the latest jira read, or null when Jira was never read. */
-export const coverageScope = (receipts = []) => {
+// One roster member: its name from any verify row that names it (else its account id) and its eligible / verified counts.
+const memberOf = (verifyRows) => (accountId) => {
+  const own = verifyRows.filter((r) => r.facts?.qaOwner?.accountId === accountId)
+  const named = own.map((r) => r.facts.qaOwner.displayName).find(Boolean)
+  const eligible = own.filter((r) => r.facts.eligible === true)
+  return { accountId, owner: named ?? accountId, eligible: eligible.length, verified: eligible.filter((r) => r.facts.label).length }
+}
+
+/** receipts, rows → { kind: 'team' | 'you', label, members? } of the latest jira read, or null when Jira was never read.
+ * A team scope lists every roster member (receipt accounts; [] for a receipt written before they were kept). */
+export const coverageScope = (receipts = [], rows = [], { filter = {} } = {}) => {
   const jira = latestReceipts(receipts).find((r) => r.sourceId === 'jira')
   if (!jira) return null
   const scope = jira.ownerScope
   if (scope?.kind !== 'team') return YOU
-  return { kind: 'team', label: `${scope.name ?? 'QA team'} (${scope.owners} owners)` }
+  const keep = rowPredicate(filter)
+  const verifyRows = rows.filter((r) => r.lane === 'verify' && keep(r))
+  return { kind: 'team', label: `${scope.name ?? 'QA team'} (${scope.owners} owners)`, members: (scope.accounts ?? []).map(memberOf(verifyRows)) }
 }

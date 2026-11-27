@@ -36,7 +36,7 @@ describe('/api/functions → defect-verify coverage by QA owner', () => {
   it('carries the scope of the latest Jira read and one row per QA owner of the eligible defects', () => {
     const team = receipts.map((r) => (r.sourceId === 'jira' ? { ...r, ownerScope: { kind: 'team', name: 'QA consumption team', owners: 13 } } : r))
     const dv = apiResponse('/api/functions', new URLSearchParams(), { rows, receipts: team }, AS_OF).body.functions.find((f) => f.id === 'defect-verify')
-    expect(dv.verifyCoverage.scope).toEqual({ kind: 'team', label: 'QA consumption team (13 owners)' })
+    expect(dv.verifyCoverage.scope).toEqual({ kind: 'team', label: 'QA consumption team (13 owners)', members: [] })
     expect(dv.verifyCoverage.owners).toEqual([
       { owner: 'no QA owner recorded', accountId: null, eligible: 2, verified: 2, coverage: 1, keys: ['BCIN-1', 'BCIN-2'], verifiedKeys: ['BCIN-1', 'BCIN-2'] },
     ])

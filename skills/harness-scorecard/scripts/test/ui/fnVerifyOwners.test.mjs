@@ -19,7 +19,15 @@ const dvFn = (receipts) => apiResponse('/api/functions', new URLSearchParams(), 
 describe('coverage tile scope (B2)', () => {
   it('names the QA consumption team when the eligible population was read for the roster', () => {
     const html = functionPanel(dvFn([jira({ kind: 'team', name: 'QA consumption team', owners: 13 })]))
-    expect(html).toContain('<p class="note verify-scope">Scope: QA consumption team (13 owners)</p>')
+    expect(html).toContain('Scope: QA consumption team (13 owners)')
+  })
+
+  it('the team scope expands into its QA owners, each with eligible / verified counts', () => {
+    const html = functionPanel(dvFn([jira({ kind: 'team', name: 'QA consumption team', owners: 2, accounts: ['acc-1', 'acc-2'] })]))
+    const scope = html.slice(html.indexOf('<details class="verify-scope"'), html.indexOf('</details>', html.indexOf('<details class="verify-scope"')))
+    expect(scope).toContain('<summary>Scope: QA consumption team (2 owners)</summary>')
+    expect(scope).toContain('Ada &lt;b&gt;Lovelace&lt;/b&gt;')
+    expect(scope).toMatch(/acc-2[\s\S]*0 eligible/)
   })
 
   it('says "you only" otherwise', () => {

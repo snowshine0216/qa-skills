@@ -58,7 +58,7 @@ const functionBlock = (fn, rows, options) => ({
   // and the coverage tile's scope and QA owner drilldown (SPEC defect-verify-auto-mode B2, B3, verifyOwners.mjs).
   ...(fn.id === 'defect-verify' ? {
     defectVerify: defectVerify(rows, options),
-    verifyCoverage: { scope: coverageScope(options.receipts), owners: coverageByOwner(rows, options) },
+    verifyCoverage: { scope: coverageScope(options.receipts, rows, options), owners: coverageByOwner(rows, options) },
   } : {}),
   // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
   ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),

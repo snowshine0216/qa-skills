@@ -98,3 +98,13 @@ describe('C8: Defect verify tab order', () => {
     expect(html.match(/id="h-defect-drilldown"/g)).toHaveLength(1)
   })
 })
+
+// Owner 2026-11-27: Turnaround is mini on the Defect verify tab, like the totals strip.
+describe('defect verify tab: compact turnaround', () => {
+  it('the turnaround list carries turnaround-mini', async () => {
+    const { functionPanel } = await import('../../../ui/js/render/fnPanel.js')
+    const { apiResponse } = await import('../../lib/ui/api.mjs')
+    const fn = apiResponse('/api/functions', new URLSearchParams(), { rows: [], receipts: [] }, '2026-11-30').body.functions.find((f) => f.id === 'defect-verify')
+    expect(functionPanel(fn)).toContain('class="turnaround turnaround-mini"')
+  })
+})

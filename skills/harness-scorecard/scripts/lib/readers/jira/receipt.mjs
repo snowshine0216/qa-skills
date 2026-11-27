@@ -4,9 +4,10 @@
 export const SOURCE_ID = 'jira'
 
 // ownerScope (SPEC defect-verify-auto-mode B2): whose QA ownership the eligible population was read for,
-// { kind: 'team' | 'you', name, owners } (ownerScopeOf), or null when no ownership was read.
+// { kind: 'team' | 'you', name, owners, accounts? } (ownerScopeOf), or null when no ownership was read. accounts: the
+// roster's account ids (no names), so the scope can list every QA owner, those with no eligible defect too.
 export const ownerScopeOf = (owners) => (owners?.accounts?.length
-  ? { kind: 'team', name: owners.name ?? null, owners: owners.accounts.length }
+  ? { kind: 'team', name: owners.name ?? null, owners: owners.accounts.length, accounts: [...owners.accounts] }
   : { kind: 'you', name: null, owners: 0 })
 
 export const jiraReceipt = ({ startedAt, finishedAt, itemsRead = 0, quarantine = [], warnings = [], error = null, calls = 0, ownerScope = null }) => ({
