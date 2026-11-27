@@ -118,7 +118,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - The regular profile on `3425` is unaffected.
   - Files: `cli/commands/gateway.mjs`, `tests/gateway.test.mjs`.
 
-- [ ] **11. `gateway install|uninstall`.** Dependencies: 10. Size M.
+- [x] **11. `gateway install|uninstall`.** Done 2026-11-27: install starts and serves (clean env, Code Mode kept); a killed launcher came back in ~15s; a forced preflight failure respawned throttled (5 runs in ~75s, exit 2 logged) and recovered after restore; uninstall removed only its plist and job. Not verified: logout/login (needs a real session restart). Evidence `task11-*.txt`. Dependencies: 10. Size M.
   - Acceptance:
     - Pure `renderLaunchAgentPlist({ node, repo, home })` sets the label `com.qa-skills.magpie-pilot`, `RunAtLoad`, `KeepAlive`, `ThrottleInterval`, and log paths.
     - `install` writes the plist to `~/Library/LaunchAgents/` and runs `launchctl bootstrap gui/<uid>`.
