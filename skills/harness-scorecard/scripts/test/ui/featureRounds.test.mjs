@@ -130,6 +130,22 @@ describe('featureRounds: totals', () => {
     expect(view.all.totals.usd).toBeNull()
   })
 
+  it('pricedUsd: a partly priced feature carries the priced rounds\' USD as a lower bound, k / n per column; totals stay null', () => {
+    const unavailable = run('20261120-1000', 'BCIN-1', { costUsd: null, costSource: 'unavailable' })
+    const view = featureRounds([...rows, unavailable], options)
+    const expected = { usd: { sum: 11.25, k: 3, n: 4 }, planUsd: { sum: 5.25, k: 2, n: 2 }, runUsd: { sum: 6, k: 1, n: 2 }, authorUsd: { sum: 0, k: 0, n: 0 } }
+    expect(view.features[0].pricedUsd).toEqual(expected)
+    expect(view.all.pricedUsd).toEqual(expected)
+    expect(view.features[0].totals.usd).toBeNull()
+  })
+
+  it('pricedUsd: all rounds priced → sum equals the total; no round priced → sum 0 with k 0', () => {
+    expect(featureRounds(rows, options).features[0].pricedUsd.usd).toEqual({ sum: 11.25, k: 3, n: 3 })
+    const none = featureRounds([plan('BCIN-2', 1, { costUsd: null })], options)
+    expect(none.features[0].pricedUsd.usd).toEqual({ sum: 0, k: 0, n: 1 })
+    expect(featureRounds([], options).all.pricedUsd.usd).toEqual({ sum: 0, k: 0, n: 0 })
+  })
+
   it('a record with steps null: step-derived USD, tokens, AI and machine time are null, the round USD is kept', () => {
     const [round] = featureRounds([plan('BCIN-1', 1, { steps: null })], options).features[0].rounds
     expect(round.steps).toBeNull()

@@ -4,10 +4,12 @@
 // The plan's stage-trace entry point (SPEC-plan-stage-trace): the shared lib/run-trace/cli/stage.mjs,
 // limited to the qa-test-plan steps (lib/stages.mjs). Best effort: exit 2 with one JSON line on stderr.
 // After an owner-review --close with --minutes it also appends one plan-review entry to the effort log
-// (round r<k>, lib/reviewEffort.mjs). After every successful owner-review --close (and after that effort
-// entry) it writes the just-closed round's plan_round record (metrics.mjs recordPlanMetrics, round = the
-// number of closed rounds now; deps.writePlanMetrics and deps.env replace the writer and its env in
-// tests). Both are best effort: each failure or warning is one {"warning"} line on stderr, still exit 0.
+// (round r<k>, lib/reviewEffort.mjs). After every successful owner-review --close, --fail or --skip (and
+// after that effort entry) it writes the just-closed round's plan_round record (metrics.mjs
+// recordPlanMetrics, round = the number of closed rounds now; a --fail / --skip round without an
+// owner-decision step gets decision failed / skipped, lib/metrics/rounds.mjs; the shared CLI takes
+// --minutes and --decision with --close only; deps.writePlanMetrics and deps.env replace the writer and
+// its env in tests). Both are best effort: each failure or warning is one {"warning"} line on stderr, still exit 0.
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,7 +25,7 @@ import { recordPlanMetrics } from './metrics.mjs';
 const REVIEW_STAGE = 'owner-review';
 const PEEK = Object.freeze({
   'run-dir': { type: 'string' }, stage: { type: 'string' }, minutes: { type: 'string' },
-  decision: { type: 'string' }, close: { type: 'boolean' },
+  decision: { type: 'string' }, close: { type: 'boolean' }, fail: { type: 'boolean' }, skip: { type: 'boolean' },
 });
 
 // Lenient read of the few flags the wrapper acts on; the shared CLI does the strict validation.
@@ -72,13 +74,15 @@ const roundWarnings = (values, deps) => {
   }
 };
 
-const isReviewClose = (values) => values.stage === REVIEW_STAGE && values.close === true;
+// Every lifecycle that ends the gate ends the round (lib/metrics/rounds.mjs).
+const ROUND_ENDS = Object.freeze(['close', 'fail', 'skip']);
+const isReviewEnd = (values) => values.stage === REVIEW_STAGE && ROUND_ENDS.some((flag) => values[flag] === true);
 
 export const main = (argv, deps = {}) => {
   const values = peek(argv);
   if (values.decision !== undefined && values.stage !== REVIEW_STAGE) return failure(`--decision goes with --stage ${REVIEW_STAGE} only`);
   const result = stageMain(argv, { ...deps, stages: QA_TEST_PLAN_STAGES });
-  if (result.code !== 0 || !isReviewClose(values)) return result;
+  if (result.code !== 0 || !isReviewEnd(values)) return result;
   return warned(result, [...effortWarnings(values, deps), ...roundWarnings(values, deps)]);
 };
 

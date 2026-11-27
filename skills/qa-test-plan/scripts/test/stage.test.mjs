@@ -196,11 +196,51 @@ describe('qa-test-plan stage.mjs main: the plan_round write hook on an owner-rev
     expect(readTaskMetrics(dir)).toEqual([])
   })
 
+  it('writes the just-closed round on an owner-review --fail, decision failed, no warning', () => {
+    open()
+    expect(run(['--stage', 'owner-review', '--fail'])).toEqual({ code: 0, stdout: join(dir, 'trace.jsonl'), stderr: '' })
+    expect(readTaskMetrics(dir)).toEqual([expect.objectContaining({
+      errors: [], record: expect.objectContaining({ task_id: 'plan_round:BCIN-1-formal:r1', reference_verdict: 'failed' }),
+    })])
+  })
+
+  it('writes the just-closed round on an owner-review --skip, decision skipped, round r2 after a close', () => {
+    open()
+    run(['--stage', 'owner-review', '--close', '--decision', 'changes-requested'])
+    run(['--stage', 'owner-review', '--open'], { now: '2026-11-24T01:30:00.000Z' })
+    expect(run(['--stage', 'owner-review', '--skip'], { now: '2026-11-24T01:40:00.000Z' }).stderr).toBe('')
+    const verdicts = Object.fromEntries(readTaskMetrics(dir).map(({ record }) => [record.task_id, record.reference_verdict]))
+    expect(verdicts).toEqual({ 'plan_round:BCIN-1-formal:r1': 'changes-requested', 'plan_round:BCIN-1-formal:r2': 'skipped' })
+  })
+
+  it('a failing writer on --fail / --skip is one warning line and exit 0', () => {
+    const writePlanMetrics = () => { throw new Error('disk full') }
+    for (const flag of ['--fail', '--skip']) {
+      open()
+      const result = run(['--stage', 'owner-review', flag], { writePlanMetrics })
+      expect(result.code).toBe(0)
+      expect(JSON.parse(result.stderr).warning).toMatch(/plan_round record.*disk full/)
+    }
+  })
+
+  it('refuses --minutes with --fail like the shared CLI, writing no effort entry and no record', () => {
+    const calls = []
+    const writePlanMetrics = (args) => { calls.push(args); return { written: [], warnings: [] } }
+    open()
+    const result = run(['--stage', 'owner-review', '--fail', '--minutes', '5'], { writePlanMetrics })
+    expect(result.code).toBe(2)
+    expect(JSON.parse(result.stderr).error).toMatch(/--minutes goes with --close only/)
+    expect(calls).toEqual([])
+    expect(readEffort(dir).entries).toEqual([])
+  })
+
   it('does not run for another stage, an open, or a refused close', () => {
     const calls = []
     const writePlanMetrics = (args) => { calls.push(args); return { written: [], warnings: [] } }
     run(['--stage', 'draft', '--open'], { writePlanMetrics, now: T1 })
     run(['--stage', 'draft', '--close'], { writePlanMetrics })
+    run(['--stage', 'draft', '--fail'], { writePlanMetrics })
+    run(['--stage', 'draft', '--skip'], { writePlanMetrics })
     open()
     run(['--stage', 'owner-review', '--open'], { writePlanMetrics })
     expect(run(['--stage', 'owner-review', '--close', '--decision', 'rejected'], { writePlanMetrics }).code).toBe(2)

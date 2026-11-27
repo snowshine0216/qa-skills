@@ -2,7 +2,7 @@
 // featureRounds block: one row per feature, sortable by USD (the generic data-sort buttons; main.js owns the
 // state), the no-feature row last. Choosing a row (its radio) expands it into the round bars
 // (fnFeatureRoundsBars.js); featureRounds.css shows the chosen row and measure, no script. Unknown reads
-// "not recorded", never 0. A table fallback lists every round's steps.
+// "not recorded", never 0; a partly priced USD reads "$X+ (k of n priced)". A table fallback lists every round's steps.
 import { esc, usd, whole } from '../format.js';
 import { NOT_RECORDED, figure, isNum, legend, minutes } from './formalSvg.js';
 import { MEASURES, measureBlocks, secs, timeBlock } from './fnFeatureRoundsBars.js';
@@ -29,7 +29,15 @@ const headCell = (sort) => ([key, label]) => {
   return `<th scope="col" class="num" aria-sort="${state}"><button type="button" class="sort-button" data-sort-table="${TABLE_ID}" data-sort-column="${key}">${esc(label)}${ARROW[state]}</button></th>`;
 };
 
-const totalCells = (f) => COLUMNS.slice(2, -1).map(([key, , , fmt]) => `<td class="num">${shown(f.totals[key], fmt)}</td>`).join('');
+// A USD total with some rounds unpriced reads "$X+ (k of n priced)": X is the priced rounds' USD (pricedUsd, the API's
+// lower bound). All priced reads "$X"; none priced reads "not recorded". Step-derived columns keep the strict rule.
+const lowerBound = (p) => `${esc(usd(p.sum))}+ <span class="note">(${p.k} of ${p.n} priced)</span>`;
+const totalCell = (f, key, fmt) => {
+  const priced = f.pricedUsd?.[key];
+  if (!isNum(f.totals[key]) && priced?.k > 0) return lowerBound(priced);
+  return shown(f.totals[key], fmt);
+};
+const totalCells = (f) => COLUMNS.slice(2, -1).map(([key, , , fmt]) => `<td class="num">${totalCell(f, key, fmt)}</td>`).join('');
 const keyCell = (f, i) => `<th scope="row" class="mono"><label class="fr-key"><input type="radio" class="fr-pick" name="fr-feature" id="fr-pick-${i}" aria-controls="fr-detail-${i}" aria-label="Show the rounds of ${esc(featureLabel(f))}"> ${esc(featureLabel(f))}</label></th>`;
 
 // The detail sits in a sticky wrapper (featureRounds.css) so it stays inside the scroll viewport on a narrow screen.

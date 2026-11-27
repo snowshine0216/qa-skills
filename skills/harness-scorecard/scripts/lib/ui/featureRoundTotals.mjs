@@ -45,3 +45,15 @@ export const roundTotals = (facts) => {
 const knownSum = (values) => values.reduce((sum, v) => sum + (v ?? 0), 0)
 const sumOf = (key) => (key === 'unstampedActivity' ? knownSum : sumOrNull)
 export const sumTotals = (list) => Object.fromEntries(TOTAL_KEYS.map((key) => [key, sumOf(key)(list.map((t) => t[key]))]))
+
+// The lower bound beside the strict totals (owner decision T27a): for usd and each skill column, the USD of the
+// rounds that are priced, with k priced of the n rounds that land in that column. totals keep their null rule;
+// k < n means pricedUsd.sum is a lower bound, k = n means it equals the total, k = 0 means nothing is known.
+const pricedOf = (rounds) => {
+  const priced = rounds.filter((r) => r.usd !== null)
+  return { sum: priced.reduce((sum, r) => sum + r.usd, 0), k: priced.length, n: rounds.length }
+}
+export const pricedUsd = (rounds) => ({
+  usd: pricedOf(rounds),
+  ...Object.fromEntries(Object.entries(SKILL_COLUMNS).map(([skill, column]) => [column, pricedOf(rounds.filter((r) => r.skill === skill))])),
+})

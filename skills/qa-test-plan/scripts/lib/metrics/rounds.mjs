@@ -11,7 +11,10 @@
 // round, else 'skeleton'. `decision`/`reason` come from the `decision` field and
 // the reason of the first owner-decision step record (lib/run-trace/cli/stage.mjs)
 // that follows the gate close record (ts >= its closedAt) before the next stage
-// record in trace order; null/null when absent. `minutes` is parsed
+// record in trace order. Without that step, a gate closed with fail / skip gives
+// decision 'failed' / 'skipped' (reason null): the owner gave no verdict, and the
+// closing lifecycle is the only fact; an explicit owner-decision step still wins,
+// as the owner's own word. A plain close without one gives null/null. `minutes` is parsed
 // from the gate close reason "owner-minutes:<n>", else null (never 0 for
 // unknown). `stageWindows` are the stage windows overlapping the round, clipped
 // to it, including the gate window. Times compare by Date.parse.
@@ -21,6 +24,7 @@ import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mj
 const GATE = 'owner-review'
 const CLOSING = new Set(['close', 'fail', 'skip'])
 const MINUTES = /^owner-minutes:(\d+(?:\.\d+)?)$/
+const LIFECYCLE_DECISION = Object.freeze({ fail: 'failed', skip: 'skipped' })
 
 const ms = (iso) => Date.parse(iso)
 const isStageRecord = (r) => r?.kind === 'stage' && typeof r.stage === 'string' && typeof r.ts === 'string'
@@ -39,7 +43,8 @@ const decisionAfter = (records, closeAt, closedAt) => {
   const stop = rest.findIndex(isStageRecord)
   const scope = stop === -1 ? rest : rest.slice(0, stop)
   const step = scope.find((r) => isDecision(r) && typeof r.ts === 'string' && ms(r.ts) >= ms(closedAt))
-  return step ? { decision: step.decision ?? null, reason: step.reason ?? null } : { decision: null, reason: null }
+  if (step) return { decision: step.decision ?? null, reason: step.reason ?? null }
+  return { decision: LIFECYCLE_DECISION[records[closeAt]?.lifecycle] ?? null, reason: null }
 }
 
 const overlaps = (start, end) => (w) =>

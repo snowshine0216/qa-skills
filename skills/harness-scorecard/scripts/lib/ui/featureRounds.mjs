@@ -5,11 +5,12 @@
 // The dims do not know a task-metric row's feature, so a page feature filter is applied here, by that key.
 // Rounds inside a feature: plan rounds by folder then n, then test runs by runId, then author runs by runId.
 // Totals and the null rule: featureRoundTotals.mjs. k counts the rounds with a known USD, n all rounds.
+// pricedUsd: the priced rounds' USD per column with its own k / n, the lower bound a partly priced total shows.
 // Features sort by USD descending, null USD after the priced ones, the no-feature row last.
 import { firstJiraKey, isJiraKey } from '../jiraKey.mjs'
 import { NO_FEATURE } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
-import { ROUND_SKILLS, roundTotals, sumTotals } from './featureRoundTotals.mjs'
+import { ROUND_SKILLS, pricedUsd, roundTotals, sumTotals } from './featureRoundTotals.mjs'
 
 const PLAN_ROUND = /@plan-r(\d+)$/
 const planRoundN = (roundId) => {
@@ -42,7 +43,7 @@ const featureOf = (key, rounds) => {
   const sorted = [...rounds].sort(roundOrder)
   return {
     key, folders: [...new Set(sorted.map((r) => r.folder).filter(Boolean))].sort(),
-    totals: sumTotals(sorted.map((r) => r.totals)), k: pricedCount(sorted), n: sorted.length, rounds: sorted.map(strip),
+    totals: sumTotals(sorted.map((r) => r.totals)), pricedUsd: pricedUsd(sorted), k: pricedCount(sorted), n: sorted.length, rounds: sorted.map(strip),
   }
 }
 
@@ -63,5 +64,5 @@ export const featureRounds = (rows, options = {}) => {
   const features = [...groupByKey(selected(rows, filter))].map(([key, rounds]) => featureOf(key, rounds))
     .filter(featureFilter(feature)).sort(featureOrder)
   const all = features.flatMap((f) => f.rounds)
-  return { features, all: { totals: sumTotals(all.map((r) => r.totals)), k: pricedCount(all), n: all.length } }
+  return { features, all: { totals: sumTotals(all.map((r) => r.totals)), pricedUsd: pricedUsd(all), k: pricedCount(all), n: all.length } }
 }

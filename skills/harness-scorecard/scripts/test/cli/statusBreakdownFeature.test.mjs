@@ -17,7 +17,7 @@ import { featureRoundRows } from '../ui/featureRoundsFixtures.mjs'
 const RUN_SH = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'), 'run.sh')
 const AS_OF = '2026-11-30'
 const apiTotals = (paths, query = '') => apiResponse('/api/functions', new URLSearchParams(query), loadLedger(paths), AS_OF)
-  .body.functions.find((f) => f.id === 'new-feature-test').featureRounds.features.map(({ key, totals }) => ({ key, totals }))
+  .body.functions.find((f) => f.id === 'new-feature-test').featureRounds.features.map(({ key, totals, pricedUsd }) => ({ key, totals, pricedUsd }))
 
 describe('status --breakdown feature', () => {
   let root
@@ -31,12 +31,13 @@ describe('status --breakdown feature', () => {
   })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
-  it('prints { breakdown: [{ key, totals }] } with the numbers the API gives', () => {
+  it('prints { breakdown: [{ key, totals, pricedUsd }] } with the numbers the API gives', () => {
     const out = statusCommand(paths, ['--breakdown', 'feature', '--as-of', AS_OF])
     expect(out.exitCode).toBe(0)
     expect(out.breakdown).toEqual(apiTotals(paths))
     expect(out.breakdown.map((g) => [g.key, g.totals.usd, g.totals.planUsd, g.totals.tlaUsd])).toEqual([['BCIN-6386', 15.25, 11.25, 1.25], ['BCIN-1140', null, null, null]])
     expect(out.breakdown.map((g) => [g.key, g.totals.planGateSeconds, g.totals.runGateSeconds])).toEqual([['BCIN-6386', 60, null], ['BCIN-1140', 60, 0]])
+    expect(out.breakdown.map((g) => [g.key, g.pricedUsd.usd])).toEqual([['BCIN-6386', { sum: 15.25, k: 2, n: 2 }], ['BCIN-1140', { sum: 0, k: 0, n: 1 }]])
     expect(out.results).toBeUndefined()
   })
 
