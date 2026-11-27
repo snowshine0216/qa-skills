@@ -5,6 +5,8 @@
 //   sessions: the run's own stamps (receipts/session-*.json, skill qa-test-run) in time order; a Claude
 //   session's transcript usage is clipped to its stamp window (lib/task-metrics clipUsage.mjs). Other
 //   runtimes, or no transcript, give usage null, which makes the record cost unavailable.
+//   activity: the ts of every trace.jsonl record plus the `at` of every qa-test-run effort entry; one outside
+//   every stamp window makes the record cost unavailable (record.mjs, unstamped.mjs).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readRun } from '../../../../../lib/qa-plans/readRun.mjs'
@@ -51,12 +53,15 @@ const sessionsOf = ({ runDir, nowIso, projectsDir }) => sessionsInOrder(ownSessi
     return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: usageOf({ stamp, window, projectsDir }) }
   })
 
-const gateSecondsOf = (runDir) => (existsSync(join(runDir, 'trace.jsonl')) ? gateWallSecondsOf(readTraceFile(runDir).records) : null)
+const traceRecordsOf = (runDir) => (existsSync(join(runDir, 'trace.jsonl')) ? readTraceFile(runDir).records : null)
 
 const effortFor = (runDir) => {
   const { entries, errors } = readEffort(runDir)
-  return { effort: effortOf(entries.filter((e) => e.skill === SKILL)), errors }
+  const own = entries.filter((e) => e.skill === SKILL)
+  return { effort: effortOf(own), errors, effortActivity: own.map((e) => e.at) }
 }
+
+const traceActivityOf = (records) => (records ?? []).map((r) => r?.ts)
 
 /** → { record, state, effortErrors } for the run, or { state } when the run is not finished or paused. */
 export const gatherTestRun = async ({ runDir, jiraKey, runId, now, projectsDir, skillMdPath }) => {
@@ -64,12 +69,14 @@ export const gatherTestRun = async ({ runDir, jiraKey, runId, now, projectsDir, 
   const state = facts?.state ?? null
   if (!VERDICT_STATES.includes(state)) return { state }
   const nowIso = now.toISOString()
-  const { effort, errors } = effortFor(runDir)
+  const { effort, errors, effortActivity } = effortFor(runDir)
+  const traceRecords = traceRecordsOf(runDir)
   const record = buildTestRunRecord({
     runId, jiraKey, recordedAt: nowIso, facts, effort,
     harnessVersion: harnessVersionOf(readTextOr(skillMdPath, '')),
     sessions: sessionsOf({ runDir, nowIso, projectsDir }),
-    gateWallSeconds: gateSecondsOf(runDir),
+    gateWallSeconds: traceRecords ? gateWallSecondsOf(traceRecords) : null,
+    activity: [...traceActivityOf(traceRecords), ...effortActivity],
     evidence: EVIDENCE.filter((rel) => existsSync(join(runDir, rel))),
   })
   return { state, record, effortErrors: errors }

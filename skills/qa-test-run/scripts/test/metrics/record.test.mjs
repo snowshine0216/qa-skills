@@ -102,6 +102,7 @@ describe('buildTestRunRecord: a run resumed in two sessions', () => {
     expect(record.context).toEqual({
       jira_key: 'BCIN-7001', cases_pass: 5, cases_fail: 1, cases_blocked: 1, cases_not_run: 0, cases_total: 7,
       defect_candidates: 1, automation_candidates: 2, lane_count: 2, session_count: 2, gate_wall_seconds: 150,
+      unstamped_activity: 0,
     })
   })
 
@@ -221,5 +222,43 @@ describe('buildTestRunRecord: unknown facts', () => {
     expect(record.build_id).toBeNull()
     expect(record.context).toMatchObject({ cases_pass: null, cases_total: null, defect_candidates: null, gate_wall_seconds: null })
     expect(validateTaskMetrics(record)).toEqual([])
+  })
+})
+
+describe('buildTestRunRecord: agent activity outside every stamped session', () => {
+  it('changes nothing but the count when every activity timestamp is inside a stamp', () => {
+    const inside = buildTestRunRecord({ ...base, activity: [T('10:00:00'), T('10:15:00'), '2026-11-26T20:10:00+08:00'] })
+    expect(inside).toEqual(buildTestRunRecord(base))
+    expect(inside.llm_cost_source).toBe('transcript')
+    expect(inside.context.unstamped_activity).toBe(0)
+  })
+
+  it('makes the record unavailable, with null attempt and step costs, still valid', () => {
+    const record = buildTestRunRecord({ ...base, activity: [T('10:15:00'), T('11:00:00')] })
+    expect(validateTaskMetrics(record)).toEqual([])
+    expect(record.llm_cost_source).toBe('unavailable')
+    expect(record.llm_cost_usd).toBeNull()
+    expect(record.attempts.map((a) => a.llm_cost_usd)).toEqual([null, null])
+    expect(record.steps.every((s) => s.llm_cost_usd === null)).toBe(true)
+    expect(record.steps[1].tokens).toBe(4750)
+    expect(record.context.unstamped_activity).toBe(1)
+  })
+
+  it('ignores activity values that are not timestamps', () => {
+    const record = buildTestRunRecord({ ...base, activity: [null, 42, 'not a time'] })
+    expect(record.llm_cost_source).toBe('transcript')
+    expect(record.context.unstamped_activity).toBe(0)
+  })
+
+  it('gives one unstamped, unavailable attempt spanning the activity when there is no session', () => {
+    const record = buildTestRunRecord({ ...base, sessions: [], activity: [T('09:10:00'), T('09:00:00'), T('09:20:00')] })
+    expect(validateTaskMetrics(record)).toEqual([])
+    expect(record).toMatchObject({ llm_cost_usd: null, llm_cost_source: 'unavailable', attempt: 1, elapsed_seconds: 1200, model: 'unknown' })
+    expect(record.attempts).toEqual([{
+      n: 1, kind: 'unstamped', started_at: T('09:00:00'), ended_at: T('09:20:00'), outcome: 'finished',
+      model: 'unknown', elapsed_seconds: 1200, llm_cost_usd: null, cost_source: 'unavailable',
+    }])
+    expect(record.steps.map((s) => [s.name, s.llm_cost_usd, s.tokens, s.ai_seconds])).toEqual([['coordinator', null, null, null]])
+    expect(record.context).toMatchObject({ session_count: 0, unstamped_activity: 3 })
   })
 })

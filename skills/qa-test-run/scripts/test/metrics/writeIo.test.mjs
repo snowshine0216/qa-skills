@@ -89,6 +89,27 @@ describe('metrics.mjs writes one test_run record per RUN_ID', () => {
     expect(one.record.evidence).toEqual(['test-results.md', 'trace.jsonl', 'metrics/human-effort.jsonl', 'receipts/'])
   })
 
+  it('makes the record unavailable when an owner effort entry falls outside the only stamp window', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {
+    const { runDir, env } = setup('finished.md')
+    const stage = (lifecycle, s) => JSON.stringify({ schema_version: 1, kind: 'stage', stage: 'owner-wait', lifecycle, ts: T(s) })
+    writeFileSync(join(runDir, 'trace.jsonl'), lines(stage('open', '09:05:00'), stage('close', '09:07:30')))
+    const before = run([runDir, '--dry-run'], env)
+    expect(before.status).toBe(0)
+    expect(JSON.parse(before.stdout).record).toMatchObject({ llm_cost_source: 'transcript', context: { unstamped_activity: 0 } })
+    mkdirSync(join(runDir, 'metrics'), { recursive: true })
+    const effort = (at, skill) => JSON.stringify({ schema: 'qa-human-effort/v1', at: T(at), skill, activity: 'candidate-review', minutes: 4, round: '20261126-0900', note: null })
+    writeFileSync(join(runDir, 'metrics', 'human-effort.jsonl'), lines(effort('09:45:00', 'qa-test-run'), effort('09:50:00', 'qa-test-plan')))
+    const r = run([runDir], env)
+    expect(r.status).toBe(0)
+    const [one] = readTaskMetrics(runDir)
+    expect(one.errors).toEqual([])
+    expect(validateTaskMetrics(one.record, { runDir })).toEqual([])
+    expect(one.record).toMatchObject({ llm_cost_usd: null, llm_cost_source: 'unavailable', human_intervention_minutes: 4 })
+    expect(one.record.attempts.every((a) => a.llm_cost_usd === null)).toBe(true)
+    expect(one.record.steps.every((s) => s.llm_cost_usd === null)).toBe(true)
+    expect(one.record.context.unstamped_activity).toBe(1)
+  })
+
   it('--dry-run prints the record and writes nothing', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {
     const { runDir, env } = setup()
     const r = run([runDir, '--dry-run'], env)

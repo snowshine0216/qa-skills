@@ -4,11 +4,15 @@
 // this run's stamp window by the caller. Each session is one attempt; the steps are `coordinator` (every
 // main thread) plus laneStepsOf (every subagent). Attempts and steps price the same entries with costRow,
 // so both sum to the record cost. One unmeasured or unpriced session makes the record unavailable.
+// activity: ISO timestamps of agent work; one outside every session window makes the record unavailable
+// (unstamped.mjs, context.unstamped_activity counts them). With no session at all, that activity becomes one
+// `unstamped` attempt, and the steps' tokens and AI time are unknown.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext } from '../../../../../lib/task-metrics/effort.mjs'
 import { laneStepsOf, usageStepOf } from './lanes.mjs'
+import { unstampedAttempt, unstampedCount } from './unstamped.mjs'
 
 export const COORDINATOR_STEP = 'coordinator'
 const VERDICTS = Object.freeze(['finished', 'paused'])
@@ -38,9 +42,18 @@ const attemptOf = ({ session, n, outcome, rates }) => {
   }
 }
 
-const attemptsOf = (sessions, state, rates) => sessions.map((session, i) => attemptOf({
-  session, n: i + 1, rates, outcome: i === sessions.length - 1 && VERDICTS.includes(state) ? state : STOPPED,
+const outcomeOf = (last, state) => (last && VERDICTS.includes(state) ? state : STOPPED)
+
+const sessionAttemptsOf = (sessions, state, rates) => sessions.map((session, i) => attemptOf({
+  session, n: i + 1, rates, outcome: outcomeOf(i === sessions.length - 1, state),
 }))
+
+// No stamped session: the activity, if any, is one unavailable `unstamped` attempt.
+const attemptsOf = ({ sessions, state, rates, activity }) => {
+  if (sessions.length > 0) return sessionAttemptsOf(sessions, state, rates)
+  const unstamped = unstampedAttempt(activity, outcomeOf(true, state))
+  return unstamped ? [unstamped] : []
+}
 
 // On an unavailable record every attempt cost is null (attemptRules); each attempt keeps its own cost_source.
 const maskAttempts = (attempts, unavailable) => (unavailable ? attempts.map((a) => ({ ...a, llm_cost_usd: null })) : attempts)
@@ -58,18 +71,19 @@ const stepsOf = ({ sessions, elapsed, unavailable, rates }) => {
     entries: usages.flatMap((u) => u.main), activeLists: usages.map((u) => u.active ?? null),
   })
   const lanes = laneStepsOf({ subagents: usages.flatMap((u) => u.subagents), rates })
-  return [coordinator, ...lanes].map(masked({ unavailable, partial: usages.length < sessions.length }))
+  const partial = usages.length < sessions.length || sessions.length === 0
+  return [coordinator, ...lanes].map(masked({ unavailable, partial }))
 }
 
 // Count keys carry a cases_ prefix: a bare `pass` key is refused as a credential key name (lib/credentialExposure.mjs).
 const COUNT_KEYS = Object.freeze(['pass', 'fail', 'blocked', 'not_run', 'total'])
 const countsContext = (counts) => Object.fromEntries(COUNT_KEYS.map((k) => [`cases_${k}`, nullish(counts?.[k])]))
 
-const contextOf = ({ jiraKey, facts, steps, laneCount, sessions, gateWallSeconds, effort }) => ({
+const contextOf = ({ jiraKey, facts, steps, laneCount, sessions, gateWallSeconds, effort, unstamped }) => ({
   jira_key: jiraKey, ...countsContext(facts?.counts),
   defect_candidates: nullish(facts?.defect_candidates), automation_candidates: nullish(facts?.automation_candidates),
   lane_count: laneCount ?? steps.filter((s) => s.group === 'lane').length,
-  session_count: sessions.length, gate_wall_seconds: nullish(gateWallSeconds),
+  session_count: sessions.length, gate_wall_seconds: nullish(gateWallSeconds), unstamped_activity: unstamped,
   ...effortContext(effort.byActivity),
 })
 
@@ -81,12 +95,13 @@ const recordModelOf = (sessions) => {
 /** → one qa-task-metrics/v1 test_run record (see the header for the session shape). */
 export const buildTestRunRecord = ({
   runId, jiraKey, harnessVersion, recordedAt, sessions, facts, effort, gateWallSeconds = null,
-  laneCount = null, evidence, rates = LLM_RATE_AUTHORITY,
+  laneCount = null, evidence, rates = LLM_RATE_AUTHORITY, activity = [],
 }) => {
   const human = effort ?? NO_EFFORT
   const state = nullish(facts?.state)
-  const measured = attemptsOf(sessions, state, rates)
-  const source = costSourceOf(measured)
+  const unstamped = unstampedCount(sessions, activity)
+  const measured = attemptsOf({ sessions, state, rates, activity })
+  const source = unstamped > 0 ? 'unavailable' : costSourceOf(measured)
   const unavailable = source === 'unavailable'
   const attempts = maskAttempts(measured, unavailable)
   const elapsed = sum(attempts.map((a) => a.elapsed_seconds))
@@ -99,7 +114,7 @@ export const buildTestRunRecord = ({
     human_intervention_minutes: human.minutes, elapsed_seconds: elapsed,
     llm_cost_usd: unavailable ? null : sum(attempts.map((a) => a.llm_cost_usd)), llm_cost_source: source,
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
-    steps, context: contextOf({ jiraKey, facts, steps, laneCount, sessions, gateWallSeconds, effort: human }),
+    steps, context: contextOf({ jiraKey, facts, steps, laneCount, sessions, gateWallSeconds, effort: human, unstamped }),
     recorded_at: recordedAt,
   }
 }
