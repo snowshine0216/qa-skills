@@ -16,15 +16,19 @@ const modelChips = (models) => (models.length
 
 export const functionModels = (fn) => [...new Set(fn.skills.flatMap((s) => s.models.map((m) => m.model)).filter((m) => m && m !== '—'))].sort();
 
+// The records' elapsed time (end − start of the attempts), waiting included: never AI time (T43B).
+const wallCell = (time) => (Number.isFinite(time?.wallMs) ? esc(duration(time.wallMs)) : '<span class="note">—</span>');
+
 const totalsStrip = (fn) => `<div class="stat-row">
     ${spendStat(fn)}
     ${stat('AI active time', resultCell(fn.totals.time), 'model + tool time, not waiting')}
+    ${stat('Wall time', wallCell(fn.totals.time), 'elapsed time of the records, waiting included')}
     ${stat('Turnaround', fn.turnaround[0] ? resultCell(fn.turnaround[0]) : '—', TURNAROUND_LABELS[fn.turnaround[0]?.metricId] ?? '')}
     ${stat('Models', modelChips(functionModels(fn)))}
   </div>`;
 
 const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'];
-const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'Active time / success', 'Active time / run'];
+const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'AI time / success', 'AI time / run'];
 
 const skillRow = (s) => `<tr>
     <th scope="row"><b>${esc(s.label)}</b><br><span class="note">${s.success ? `success = ${esc(s.success)}` : 'no success metric yet: cost per run only'}</span></th>
@@ -56,8 +60,8 @@ const recordRow = (r) => `<tr>
     <td><span class="note">${attemptsNote(r)}</span><br><span class="mono note evidence-path">${esc(r.path ?? '—')}</span>${r.path ? ` ${copyButton(r.path, 'Copy path')}` : ''}</td>
   </tr>`;
 const recordTable = (records) => `<div class="table-scroll"><table class="cost-table cost-sessions-table">
-    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function and where that cost came from.</caption>
-    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Time</th><th scope="col">Attempts · record</th></tr></thead>
+    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
     <tbody>${records.map(recordRow).join('')}</tbody></table></div>`;
 
 // records: /api/functions → records (null on a release-scoped function).

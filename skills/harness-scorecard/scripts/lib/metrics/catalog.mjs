@@ -133,8 +133,8 @@ const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'n
 const totalSources = () => [['taskmetrics'], []]
 const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
-  entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
-  entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
+  entry(`cost.total:${fn}`, `${fn}: USD of its task-metric records`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
+  entry(`time.active-total:${fn}`, `${fn}: AI time of its task-metric records (step ai_seconds)`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
 ])
 const turnaroundEntries = () => [
   entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),

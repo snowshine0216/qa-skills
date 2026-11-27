@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { computeOne } from '../../lib/metrics/compute.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from '../../lib/metrics/taskCost.mjs'
-import { attempt, receipt, tm } from './taskMetricFixtures.mjs'
+import { attempt, receipt, step, tm } from './taskMetricFixtures.mjs'
 import { fixRow, run1, sessionRow } from './costFixtures.mjs'
 
 const ids = ['github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'areview-fix', 'jira', 'usage', 'taskmetrics']
@@ -13,8 +13,9 @@ const opts = { receipts: ids.map((id) => receipt(id)), asOf: '2026-11-30' }
 const run = (id, rows) => computeOne(id, rows, opts)
 
 // A record of one of the four skills: run_id is its run folder (fix-jobs, plan) or run name (run, author).
+// T43B: its one step's ai_seconds equals the elapsed seconds, so AI time and wall time agree here.
 const rec = (skill, type, key, { runId = key, costUsd = 1, elapsed = 10, attempts } = {}) =>
-  tm(key, { skill, type, runId, view: null, job: null, pipeline: null, agentVerdict: null, attempts: attempts ?? [attempt(1, 'session', costUsd, elapsed)] })
+  tm(key, { skill, type, runId, view: null, job: null, pipeline: null, agentVerdict: null, attempts: attempts ?? [attempt(1, 'session', costUsd, elapsed)], steps: [step('session', { ai: elapsed })] })
 
 describe('the four skills\' descriptors', () => {
   it('each reads every task type of its skill, all attempts, time from the attempts', () => {
@@ -42,10 +43,10 @@ describe('cost keys of the four skills read records', () => {
 
   it('a shared_session record counts once and adds no run: its usd-0 link record and the host run share one run id', () => {
     const link = rec('qa-wdio-fix-jobs', 'wdio_fix_run', 'wdio_fix:F1', { runId: 'F1', costUsd: 0, elapsed: 600 })
-    const shared = rec('qa-wdio-fix-jobs', 'shared_session', 'shared_session:claude:s1', { runId: 'F1', attempts: [attempt(1, 'shared', 40, 0)] })
+    const shared = rec('qa-wdio-fix-jobs', 'shared_session', 'shared_session:claude:s1', { runId: 'F1', elapsed: 0, attempts: [attempt(1, 'shared', 40, 0)] })
     const other = rec('qa-wdio-fix-jobs', 'wdio_fix_run', 'wdio_fix:F2', { runId: 'F2', costUsd: 0 })
     expect(run('cost.per-run:fixdirect', [link, shared, other])).toMatchObject({ state: 'ok', value: 20, spendUsd: 40, runs: 2, coverage: 1 })
-    expect(run('time.active-per-run:fixdirect', [link, shared, other])).toMatchObject({ activeMs: 610_000, runs: 2 })
+    expect(run('time.active-per-run:fixdirect', [link, shared, other])).toMatchObject({ activeMs: 610_000, wallMs: 610_000, runs: 2 })
   })
 
   it('a record with no known cost lowers coverage, never adds 0', () => {
@@ -74,11 +75,11 @@ describe('function totals read records only', () => {
   const plan = rec('qa-test-plan', 'plan_round', 'BCIN-1', { costUsd: 3, elapsed: 100 })
   const testRun = rec('qa-test-run', 'test_run', 'R1', { costUsd: 5, elapsed: 200 })
   const author = rec('qa-wdio-author', 'wdio_author_run', 'A1', { costUsd: 0, elapsed: 300 })
-  const authorShared = rec('qa-wdio-author', 'shared_session', 'shared_session:claude:a', { runId: 'A1', attempts: [attempt(1, 'shared', 2, 0)] })
+  const authorShared = rec('qa-wdio-author', 'shared_session', 'shared_session:claude:a', { runId: 'A1', elapsed: 0, attempts: [attempt(1, 'shared', 2, 0)] })
 
   it('cost.total:new-feature-test = plan + run + author records, each record once', () => {
     expect(run('cost.total:new-feature-test', [plan, testRun, author, authorShared])).toMatchObject({ state: 'ok', value: 10, k: 4, n: 4 })
-    expect(run('time.active-total:new-feature-test', [plan, testRun, author, authorShared])).toMatchObject({ state: 'ok', value: 600_000, n: 4 })
+    expect(run('time.active-total:new-feature-test', [plan, testRun, author, authorShared])).toMatchObject({ state: 'ok', value: 600_000, wallMs: 600_000, n: 4 })
   })
 
   it('cost.total:automation-fix = script_fix records of automation-review + qa-wdio-fix-jobs records, no session part', () => {

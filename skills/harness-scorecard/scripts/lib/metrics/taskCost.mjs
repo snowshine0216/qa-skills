@@ -6,7 +6,13 @@
 //             its retry), 'file' (kind starts with `file`), 'review' (every attempt that is neither)
 //   elapsed   'attempts' = the time of those attempts; 'review_run' = the review_run record's own elapsed time
 // A record counts for a descriptor when it is of its skill and types and has at least one paying attempt.
-// A cost share is unknown (null), never 0, when one of its attempts has no cost.
+// A cost share is unknown (null), never 0, when one of its attempts has no cost. elapsed is the wall time.
+// AI time and tokens come from the record's steps (T43B): steps carry no attempt, so they belong to a share only
+// when it pays every attempt of its record (`whole`, the rule Cost by step uses); a share of some attempts (the
+// automation-review hand / file / review split) has unknown AI time and tokens. A whole share's AI time is the sum of
+// its steps' finite ai_seconds (tokens likewise), and unknown (null) when no step has one: it lowers coverage, never adds 0.
+import { stepTotal } from './recordSteps.mjs'
+
 const HAND = /^hand/
 const FILE = /^file/
 const KINDS = Object.freeze({
@@ -58,7 +64,12 @@ const elapsedOf = (source, row, paying) => {
 const shareOf = (source, row) => {
   const paying = payingAttempts(source, row)
   const known = paying.every((a) => Number.isFinite(a.llm_cost_usd))
-  return { row, runId: row.facts.runId, costUsd: known ? sum(paying.map((a) => a.llm_cost_usd)) : null, elapsedSeconds: elapsedOf(source, row, paying), paying: paying.length }
+  const whole = paying.length === row.facts.attempts.length
+  const steps = whole ? row.facts.steps : null
+  return {
+    row, runId: row.facts.runId, costUsd: known ? sum(paying.map((a) => a.llm_cost_usd)) : null, elapsedSeconds: elapsedOf(source, row, paying),
+    aiSeconds: stepTotal(steps, 'ai_seconds'), tokens: stepTotal(steps, 'tokens'), paying: paying.length, whole,
+  }
 }
 
 const isOf = (source) => (row) => row.lane === 'task-metric' && row.facts?.skill === source.skill
@@ -68,12 +79,18 @@ const isOf = (source) => (row) => row.lane === 'task-metric' && row.facts?.skill
 export const taskShares = (source, rows, keep = () => true) =>
   rows.filter(isOf(source)).filter(keep).map((row) => shareOf(source, row)).filter((s) => s.paying > 0)
 
-/** shares → the totals the cost and time metrics divide. */
+// The known part of a share field: its sum and how many shares know it.
+const knownPart = (shares, field) => {
+  const known = shares.filter((s) => s[field] !== null)
+  return { amount: sum(known.map((s) => s[field])), coverage: { k: known.length, n: shares.length } }
+}
+
+/** shares → the totals the cost, time and token metrics divide; each unknown lowers its own coverage. */
 export const taskTotals = (shares) => {
-  const costed = shares.filter((s) => s.costUsd !== null)
+  const [cost, ai, tokens] = ['costUsd', 'aiSeconds', 'tokens'].map((field) => knownPart(shares, field))
   return {
-    shares, runs: new Set(shares.map((s) => s.runId)).size, costUsd: sum(costed.map((s) => s.costUsd)),
-    elapsedSeconds: sum(shares.map((s) => s.elapsedSeconds)), costCoverage: { k: costed.length, n: shares.length },
+    shares, runs: new Set(shares.map((s) => s.runId)).size, elapsedSeconds: sum(shares.map((s) => s.elapsedSeconds)),
+    costUsd: cost.amount, costCoverage: cost.coverage, aiSeconds: ai.amount, timeCoverage: ai.coverage, tokens: tokens.amount, tokenCoverage: tokens.coverage,
   }
 }
 

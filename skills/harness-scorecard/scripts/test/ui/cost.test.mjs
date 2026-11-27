@@ -30,10 +30,12 @@ describe('cost formatting', () => {
 })
 
 describe('resultCell renders ratio results without CI or k/n', () => {
-  it('a USD ratio shows dollars and its spend, successes, runs and sessions', () => {
+  // T43B: records have no sessions, so the facts no longer end in "· N sessions".
+  it('a USD ratio shows dollars and its spend, successes and runs, no sessions', () => {
     const html = resultCell(ratio('cost.per-success:fixdirect', { state: 'partial', reasons: ['COST_COVERAGE:3/6'] }))
     expect(html).toContain('$4.50')
-    expect(html).toContain('$9.00 spent · 2 successes · 3 runs · 2 sessions')
+    expect(html).toContain('$9.00 spent · 2 successes · 3 runs</span>')
+    expect(html).not.toContain('session')
     expect(html).toContain('Cost reported for 3 of 6 runs')
     expect(html).not.toContain('95% CI')
     expect(html).not.toContain('class="ci"')
@@ -73,7 +75,7 @@ describe('costRow: the three cost cells of one skill', () => {
   it('a partial skill shows cost, coverage with k/n, tokens and a partial badge with the coverage', () => {
     const row = costRow(byIdOf(full), 'fixdirect')
     expect(row.cost).toMatchObject({ kind: 'value', text: '$4.50', partial: expect.stringContaining('Cost reported for 3 of 6 runs') })
-    expect(row.cost.title).toContain('$9.00 spent · 2 successes · 3 runs · 2 sessions')
+    expect(row.cost.title).toBe('$9.00 spent · 2 successes · 3 runs · $3.00 per run')
     expect(row.cost.title).toContain('$3.00 per run')
     expect(row.coverage).toMatchObject({ kind: 'value', text: '50%', note: '3 / 6' })
     expect(row.tokens).toMatchObject({ kind: 'value', text: '4.0k' })
@@ -99,6 +101,7 @@ describe('costRow: the three cost cells of one skill', () => {
       ratio('tokens.per-success:run', { value: 1500, tokens: 3000, spendUsd: undefined }), rate('cost.coverage:run', { value: 0, k: 0, n: 2, pending: 0 }),
     ]), 'run')
     expect(row.cost).toMatchObject({ kind: 'empty', note: 'not reported' })
+    expect(row.cost.title).toBe('Records carry tokens but no USD (Codex does not report cost). See Tokens / success.')
     expect(row.tokens).toMatchObject({ kind: 'value', text: '1.5k' })
   })
   it('a skill with only pending runs since receipts says how many are pending', () => {
@@ -149,6 +152,12 @@ describe('page wiring', () => {
   it('at phone width the cost columns collapse into the secondary line', () => {
     const css = read('../../../ui/styles/cost.css')
     expect(css).toMatch(/@media \(max-width: 560px\) \{[^@]*\.scorecard \.cost-col \{ display: none; \}[^@]*\.cost-inline \{ display: grid;/)
+  })
+  // T43B: the footer names the task-metric records, not the session receipts of Stage 2.
+  it('the page footer says cost, time and model come from the task-metric records', () => {
+    const footer = read('../../../ui/index.html').match(/<footer class="page-footer">([\s\S]*?)<\/footer>/)[1].replace(/\s+/g, ' ')
+    expect(footer).toContain('Cost, time and model come from the task-metric records')
+    expect(footer).not.toMatch(/session|receipt/i)
   })
   it('the page loads the cost styles and has a By model section with a skill picker', () => {
     const html = read('../../../ui/index.html')

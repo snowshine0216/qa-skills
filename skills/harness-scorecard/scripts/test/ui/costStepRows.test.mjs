@@ -52,6 +52,13 @@ describe('stagedStepRows', () => {
     expect(rows.find((r) => r.kind === 'stage' && r.stage === 'hand check')).toMatchObject({ runs: 1, usd: 2.5, tokens: 2500 })
   })
 
+  it('a stage header with one unknown-cost record sums the known ones and counts records (k of n), never 0', () => {
+    const extra = [...runs, run('automation-review', 'automation-review/r3', '2026-11-23T01:00:00Z', [step('judge', 1, { usd: null })])]
+    const analyze = stagedStepRows(extra, { stageOf, stages: STAGES }).find((r) => r.kind === 'stage' && r.stage === 'analyze')
+    expect(analyze.usd).toBeCloseTo(1.65, 12)
+    expect(analyze.usdCoverage).toEqual({ k: 2, n: 3 })
+  })
+
   it('a stage outside the configured list follows them; an unknown amount nulls its stage sum, never 0', () => {
     const extra = [...runs, run('other-skill', 'x/r9', '2026-11-20T00:00:00Z', [step('work', 1, { usd: null })])]
     const out = stagedStepRows(extra, { stageOf, stages: STAGES })

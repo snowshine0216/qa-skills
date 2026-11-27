@@ -9,6 +9,14 @@ const GATE_GROUP = 'gate'
 const msOf = (seconds) => (Number.isFinite(seconds) ? seconds * 1000 : null)
 const numberOrNull = (v) => (Number.isFinite(v) ? v : null)
 
+const sum = (values) => values.reduce((total, v) => total + v, 0)
+
+/** facts.steps, a step field ('ai_seconds', 'tokens') → the sum of its finite values; null when no step has one (unknown, never 0). */
+export const stepTotal = (steps, field) => {
+  const known = (Array.isArray(steps) ? steps : []).map((s) => s[field]).filter(Number.isFinite)
+  return known.length ? sum(known) : null
+}
+
 /** facts.steps → true when one step is a recorded step, not '(not recorded)'. */
 export const isTraced = (steps) => Array.isArray(steps) && steps.some((s) => s.name !== NOT_RECORDED)
 

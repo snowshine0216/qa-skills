@@ -5,7 +5,7 @@ import { computeOne } from '../../lib/metrics/compute.mjs'
 import { FUNCTIONS } from '../../lib/metrics/functions.mjs'
 import { quantile } from '../../lib/metrics/turnaround.mjs'
 import { COST_SOURCES, fixRow, run1, sessionRow } from './costFixtures.mjs'
-import { attempt, tm } from './taskMetricFixtures.mjs'
+import { attempt, step, tm } from './taskMetricFixtures.mjs'
 
 const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null, ...extra })
@@ -60,14 +60,14 @@ describe('verify.fallback', () => {
   })
 })
 
-describe('time.active-per-*:<skill> (elapsed time of the records, as the cost ratios)', () => {
+describe('time.active-per-*:<skill> (step AI time of the records, as the cost ratios; elapsed as wallMs)', () => {
   const fixes = [fixRow('T1'), fixRow('T2', { outcome: 'refailed' })]
-  // T37: fixdirect reads qa-wdio-fix-jobs records; their time is the attempts' elapsed seconds.
-  const fixRecord = (runId, seconds, usd = 1) => tm(`wdio_fix:${runId}`, { skill: 'qa-wdio-fix-jobs', type: 'wdio_fix_run', runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)] })
+  // T37: fixdirect reads qa-wdio-fix-jobs records. T43B: AI time is their steps' ai_seconds, wall time the attempts' elapsed seconds.
+  const fixRecord = (runId, seconds, usd = 1) => tm(`wdio_fix:${runId}`, { skill: 'qa-wdio-fix-jobs', type: 'wdio_fix_run', runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)], steps: [step('work', { ai: seconds })] })
 
-  it('Σ elapsed ms ÷ successes and ÷ runs over the records', () => {
+  it('Σ step AI ms ÷ successes and ÷ runs over the records', () => {
     const records = [fixRecord('a', 600), fixRecord('b', 300)]
-    expect(run('time.active-per-success:fixdirect', [...fixes, ...records])).toMatchObject({ value: 900000, activeMs: 900000, successes: 1 })
+    expect(run('time.active-per-success:fixdirect', [...fixes, ...records])).toMatchObject({ value: 900000, activeMs: 900000, wallMs: 900000, successes: 1 })
     expect(run('time.active-per-run:fixdirect', [...fixes, ...records])).toMatchObject({ value: 450000, runs: 2 })
   })
 
@@ -91,7 +91,7 @@ describe('time.active-per-*:<skill> (elapsed time of the records, as the cost ra
 
 describe('cost.total:<function> and time.active-total:<function>', () => {
   // T37: New feature test reads plan, run and author records; sessions pay no function.
-  const record = (skill, type, runId, usd, seconds) => tm(`${type}:${runId}`, { skill, type, runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)] })
+  const record = (skill, type, runId, usd, seconds) => tm(`${type}:${runId}`, { skill, type, runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)], steps: [step('work', { ai: seconds })] })
   const testRun = record('qa-test-run', 'test_run', 'r', 4, 1)
   const planUnknown = record('qa-test-plan', 'plan_round', 'q', null, 0)
   const review = tm('f', { costUsd: 6.2 })
@@ -121,9 +121,9 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(run('cost.total:new-feature-test', [plan, shared, planRecord])).toMatchObject({ value: 1, n: 1, state: 'ok' })
   })
 
-  it('active time totals count every record\'s elapsed time, with no coverage reason', () => {
+  it('AI time totals count every record\'s step AI time; every record timed gives no coverage reason', () => {
     expect(run('time.active-total:automation-review', [session])).toMatchObject({ value: null, state: 'unavailable', reason: 'NO_TASK_METRICS' })
-    expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 2, n: 2, reasons: [] })
+    expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, wallMs: 1000, k: 2, n: 2, reasons: [] })
   })
 
   // SPEC-verify-areview-cost §4.2 (D3): review metrics only; the Grok bots and the fixes leave the tab.
@@ -135,9 +135,9 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(FUNCTIONS.find((f) => f.id === 'automation-review').turnaround).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
   })
 
-  it('time.active-total:automation-review is the review_run record\'s elapsed time', () => {
-    const review = tm('run', { type: 'review_run', agentVerdict: null, attempts: [{ n: 1, kind: 'orchestrate', outcome: 'ok', model: 'm', elapsed_seconds: 500, llm_cost_usd: 1 }] })
-    expect(run('time.active-total:automation-review', [review])).toMatchObject({ value: 500_000, n: 1, state: 'ok' })
+  it('time.active-total:automation-review: AI time from the review_run record\'s steps, wall time its elapsed time', () => {
+    const review = tm('run', { type: 'review_run', agentVerdict: null, attempts: [{ n: 1, kind: 'orchestrate', outcome: 'ok', model: 'm', elapsed_seconds: 500, llm_cost_usd: 1 }], steps: [step('orchestrate', { ai: 500 })] })
+    expect(run('time.active-total:automation-review', [review])).toMatchObject({ value: 500_000, wallMs: 500_000, n: 1, state: 'ok' })
   })
 
   // T41: Formal verification has no skill keys, so no records of its own: its totals read taskmetrics, like every

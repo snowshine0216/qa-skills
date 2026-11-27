@@ -39,9 +39,10 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
     expect(r.successes).toBe(1)
   })
 
-  it('elapsed time of areview is the review_run record; a hand record counts its hand attempts', () => {
-    expect(run('time.active-per-run:areview', rows).activeMs).toBe(600 * 1000)
-    expect(run('time.active-per-run:areviewhand', rows).activeMs).toBe(35 * 1000)
+  // T43B: the elapsed figure is the wall time (wallMs); AI time comes from record steps (taskCostMetrics.test.mjs).
+  it('wall time of areview is the review_run record; a hand record counts its hand attempts', () => {
+    expect(run('time.active-per-run:areview', rows).wallMs).toBe(600 * 1000)
+    expect(run('time.active-per-run:areviewhand', rows).wallMs).toBe(35 * 1000)
   })
 
   it('an unavailable cost never counts as 0: coverage drops and the value excludes it', () => {

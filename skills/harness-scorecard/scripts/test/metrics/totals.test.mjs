@@ -4,8 +4,9 @@
 // a stored one pays no function. Formal verification has no skill keys, so its totals are NO_SKILL_KEYS.
 import { describe, expect, it } from 'vitest'
 import { TOTAL_IDS, TOTAL_METRICS } from '../../lib/metrics/totals.mjs'
+import { catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { sessionRow } from './costFixtures.mjs'
-import { attempt, tm } from './taskMetricFixtures.mjs'
+import { attempt, step, tm } from './taskMetricFixtures.mjs'
 
 const DATE = '2026-11-21'
 const HAND_A = 'qa-test-plan/BCIN-1/20261121T0100Z-lib'
@@ -40,6 +41,26 @@ describe('function totals from records', () => {
     const rows = [...sessionRows, record('qa-test-plan', 'plan_round', 'BCIN-1', 3)]
     expect(TOTAL_METRICS['cost.total:formal-verification'](rows, ctx)).toMatchObject({ state: 'unavailable', reason: 'NO_SKILL_KEYS', value: null })
     expect(TOTAL_METRICS['time.active-total:formal-verification'](rows, ctx)).toMatchObject({ state: 'unavailable', reason: 'NO_SKILL_KEYS', value: null })
+  })
+
+  // T43B (owner decision 1): AI time is the steps' ai_seconds; the elapsed sum is the wall time (wallMs).
+  it('time.active-total is the known step AI time with TIME_COVERAGE k/n; wallMs is the elapsed sum', () => {
+    const timed = (runId, seconds, ai) => tm(`plan_round:${runId}`, { skill: 'qa-test-plan', type: 'plan_round', runId, agentVerdict: null, date: DATE,
+      attempts: [attempt(1, 'session', 1, seconds)], steps: [step('sources', { ai })] })
+    const rows = [timed('BCIN-1', 500, 120), timed('BCIN-2', 300, null)]
+    expect(TOTAL_METRICS['time.active-total:new-feature-test'](rows, ctx)).toMatchObject({
+      state: 'partial', value: 120_000, wallMs: 800_000, k: 1, n: 2, reasons: ['TIME_COVERAGE:1/2'],
+    })
+  })
+
+  it('no record with step AI time: TIME_NOT_REPORTED, with the wall time still carried', () => {
+    const rows = [record('qa-test-plan', 'plan_round', 'BCIN-1', 3)]
+    expect(TOTAL_METRICS['time.active-total:new-feature-test'](rows, ctx)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null, wallMs: 10_000, k: 0, n: 1 })
+  })
+
+  it('the total titles name records and AI time, never sessions (T43B)', () => {
+    expect(catalogEntry('cost.total:new-feature-test').title).toBe('new-feature-test: USD of its task-metric records')
+    expect(catalogEntry('time.active-total:new-feature-test').title).toBe('new-feature-test: AI time of its task-metric records (step ai_seconds)')
   })
 
   it('every function but Feature delivery has a cost and a time total', () => {

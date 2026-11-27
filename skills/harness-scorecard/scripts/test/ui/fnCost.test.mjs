@@ -25,6 +25,12 @@ describe('recordsBlock', () => {
     expect(html).toContain(PATH)
     expect(html).toContain(`data-copy="${PATH}"`)
   })
+  // T43B: the record's elapsed seconds are its wall time, so the column says so.
+  it('the time column is the record\'s wall time', () => {
+    const html = recordsBlock([record()])
+    expect(html).toContain('<th scope="col">Wall time</th>')
+    expect(html).toContain('60 min')
+  })
   it('a record with no cost says why instead of a number', () => {
     const html = recordsBlock([record({ costUsd: null, costSource: 'unavailable', costNote: 'no cost in the record: an attempt has no llm_cost_usd' })])
     expect(html).toContain('no cost in the record: an attempt has no llm_cost_usd')
@@ -54,6 +60,26 @@ describe('costBlock skill table', () => {
     const html = costBlock(fn)
     expect(html).toContain('no success metric yet')
     expect(html).not.toContain('success = null')
+  })
+})
+
+// T43B (owner decision 1): AI time is the records' step AI time; the elapsed sum is shown as Wall time beside it.
+describe('costBlock time tiles', () => {
+  const cost = { metricId: 'cost.total:new-feature-test', kind: 'total', state: 'partial', reasons: ['COST_COVERAGE:2/3'], value: 6, k: 2, n: 3 }
+  const time = (patch = {}) => ({ metricId: 'time.active-total:new-feature-test', kind: 'total', state: 'ok', reasons: [], value: 3_600_000, wallMs: 18_000_000, k: 3, n: 3, ...patch })
+  const html = (t) => costBlock({ id: 'new-feature-test', totals: { cost, time: t }, turnaround: [], records: null, skills: [] })
+  it('an AI time tile (model + tool time) and a Wall time tile with the records\' elapsed time', () => {
+    const out = html(time())
+    expect(out).toContain('model + tool time, not waiting')
+    expect(out).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value">5\.0 h<\/span>/)
+    expect(out).toContain('2 of 3 records reported')
+  })
+  it('the Wall time tile still shows when no record reports AI time', () => {
+    const out = html(time({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null, k: 0 }))
+    expect(out).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value">5\.0 h<\/span>/)
+  })
+  it('no wall figure → a dash, never 0', () => {
+    expect(html(time({ wallMs: undefined }))).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value"><span class="note">—<\/span><\/span>/)
   })
 })
 

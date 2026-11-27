@@ -18,7 +18,7 @@ const msOf = (seconds) => (Number.isFinite(seconds) ? seconds * 1000 : null)
 // stamp skills → [{ runSkill, source }] for every cost key whose run skill is one of them.
 const sourcesOf = (skills) => COST_SKILLS.filter((s) => skills.has(s.runSkill) && TASK_SOURCES[s.key]).map((s) => ({ runSkill: s.runSkill, source: TASK_SOURCES[s.key] }))
 
-const isWhole = (share) => share.paying === share.row.facts.attempts.length
+const isWhole = (share) => share.whole
 
 const notRecordedStep = (share) => ({
   name: NOT_RECORDED, status: null, group: 'unrecorded', phase: null, usd: share.costUsd,

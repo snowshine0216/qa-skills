@@ -17,7 +17,7 @@ const METRICS = [
   ['authorMerged', 'Author merged', 'author.merged'], ['contractCoverage', 'Contract coverage', 'author.contract-coverage'],
 ];
 const ESCAPE_METRICS = [['escapeRecall', 'Escape recall', 'escape.recall'], ['customerEscapes', 'Customer escapes', 'escape.rate']];
-const COST_METRICS = [['activeTime', 'Active time', 'time.active-total:new-feature-test']];
+const COST_METRICS = [['activeTime', 'AI time', 'time.active-total:new-feature-test']];
 // [column key, header, cost field] (SPEC-unit-details §2.8): per-skill cost and the total.
 const COST_CELLS = [['planCost', 'Plan cost', 'qa-test-plan'], ['runCost', 'Run cost', 'qa-test-run'], ['authorCost', 'Author cost', 'qa-wdio-author'], ['totalCost', 'Total cost', 'total']];
 const costOf = (f, field) => (field === 'total' ? f.cost?.total : f.cost?.skills?.[field]) ?? null;
@@ -44,13 +44,13 @@ const leakedCell = (f) => (f.leakedKeys?.length
   : count(f.leaked, 'tone-text-fail'));
 const models = (f) => `<td>${f.models.length ? f.models.map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join(' ') : '<span class="note">—</span>'}</td>`;
 
-// A cost cell: reported USD, the session coverage when not every session reported, and "shared"
-// when a session also paid for another feature (its full cost is shown in each).
-const SHARED_TITLE = 'A session here also paid for another feature; its full cost is shown in each feature, and once in All features.';
+// A cost cell: reported USD, the record coverage when not every record has a cost, and "shared"
+// when a record (a shared session) also paid for another feature (its full cost is shown in each).
+const SHARED_TITLE = 'A record here (a shared session) also paid for another feature; its full cost is shown in each feature, and once in All features.';
 const costCell = (c) => {
   if (!c || !c.n) return '<td class="num"><span class="muted">—</span></td>';
   const amount = c.usd === null ? '<span class="note">not reported</span>' : esc(usd(c.usd));
-  const coverage = c.k < c.n ? `<br><span class="note">${esc(c.k)} / ${esc(c.n)} sessions</span>` : '';
+  const coverage = c.k < c.n ? `<br><span class="note">${esc(c.k)} / ${esc(c.n)} records</span>` : '';
   const shared = c.shared ? ` <span class="stage-tag" title="${esc(SHARED_TITLE)}">shared</span>` : '';
   return `<td class="num">${amount}${shared}${coverage}</td>`;
 };
@@ -60,7 +60,7 @@ const featureRow = (f) => `<tr class="${isKey(f) ? '' : 'no-key'}">${keyCell(f)}
     ${planCell(f)}${METRICS.slice(1).map(metricCell(f)).join('')}${count(f.aiFoundReal)}${leakedCell(f)}
     ${ESCAPE_METRICS.map(metricCell(f)).join('')}${costCells(f)}${COST_METRICS.map(metricCell(f)).join('')}${models(f)}</tr>`;
 
-// The All features row: cost only, each session once (equals the tab's Spend).
+// The All features row: cost only, each record once (equals the tab's Spend).
 const LEADING_CELLS = 1 + JIRA_COLUMNS.length + METRICS.length + 2 + ESCAPE_METRICS.length;
 const allRow = (all) => (all?.cost ? `<tfoot><tr class="feature-all"><th scope="row">All features</th>${'<td></td>'.repeat(LEADING_CELLS - 1)}${costCells(all)}${'<td></td>'.repeat(COST_METRICS.length + 1)}</tr></tfoot>` : '');
 const withAllRow = (table, all) => table.replace('</table>', `${allRow(all)}</table>`);

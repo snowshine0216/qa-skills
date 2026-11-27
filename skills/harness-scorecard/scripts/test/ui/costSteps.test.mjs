@@ -53,9 +53,16 @@ describe('costSteps: step order and sums across records', () => {
     const spend = computeOne('cost.total:defect-verify', rows, { receipts: [{ sourceId: 'taskmetrics', status: 'ok', itemsRead: 2, itemsExpected: null, quarantined: [] }], asOf: '2026-11-30' })
     expect(out.steps.reduce((sum, s) => sum + s.usd, 0)).toBeCloseTo(spend.value, 12)
   })
-  it('an unknown step USD makes its sum unknown, never 0', () => {
+  // T43B (owner decision 4): like Spend, a row sums the known USD and says how many of its records it covers.
+  it('an unknown step USD adds nothing, never 0: the row is the known sum with k of n records reported', () => {
     const more = [...rows, verify('BCIN-3', [recStep('read-ticket', null)], { n: 3, costUsd: null })]
-    expect(view(more).steps[0].usd).toBeNull()
+    const row = view(more).steps[0]
+    expect(row.usd).toBeCloseTo(0.4, 12)
+    expect(row.usdCoverage).toEqual({ k: 2, n: 3 })
+  })
+  it('a row whose records all have unknown USD stays unknown, never 0', () => {
+    const unknown = verify('BCIN-3', [recStep('read-ticket', null)], { n: 3, costUsd: null })
+    expect(view([unknown]).steps[0]).toMatchObject({ usd: null, usdCoverage: { k: 0, n: 1 } })
   })
 })
 

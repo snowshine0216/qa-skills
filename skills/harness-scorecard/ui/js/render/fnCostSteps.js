@@ -20,13 +20,18 @@ const sessionNote = (s) => `<span class="note">Session <span class="mono">${esc(
 const notRecordedSub = (step) => (step.kind === 'not-recorded'
   ? `<tr class="subrow"><td colspan="7">${step.sessions.map(sessionNote).join(' · ')}</td></tr>` : '');
 
+// A row with an unknown-cost record shows the known sum and its coverage, as Spend does (T43B).
+const COVERAGE_TITLE = 'The sum of the known costs: a record with no cost adds nothing, never $0';
+const coverageNote = (c) => (c && c.k > 0 && c.k < c.n
+  ? ` <span class="note" title="${esc(COVERAGE_TITLE)}">(${esc(c.k)} of ${esc(plural(c.n, 'record'))} reported)</span>` : '');
+
 const STAGE_TITLE = 'Stage subtotal: the sum of the step rows under it';
 const rowClass = (s) => (s.kind === 'stage' ? ' class="stage-row"' : s.stage ? ' class="stage-step"' : '');
 const rowTitle = (s) => (s.kind === 'stage' ? STAGE_TITLE : ROW_TITLES[s.kind]);
 
 const stepRow = (rateAsOf) => (s) => `<tr${rowClass(s)}>
     <th scope="row"${rowTitle(s) ? ` title="${esc(rowTitle(s))}"` : ''}>${esc(s.name)}</th>
-    <td>${esc(s.runs)}</td><td>${tokensText(s.tokens)}</td><td>${usdText(s.usd, s.usdSources, rateAsOf)}</td>
+    <td>${esc(s.runs)}</td><td>${tokensText(s.tokens)}</td><td>${usdText(s.usd, s.usdSources, rateAsOf)}${coverageNote(s.usdCoverage)}</td>
     <td>${msText(s.aiMs)}</td><td>${msText(s.wallMs)}</td><td>${msText(s.gateWaitMs)}</td></tr>${notRecordedSub(s)}`;
 
 const isStaged = (cs) => cs.steps.some((s) => s.kind === 'stage');

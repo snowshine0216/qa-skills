@@ -71,3 +71,12 @@ describe('renderScorecard: automation-review rows', () => {
     expect(renderScorecard([])).not.toMatch(/Grok/)
   })
 })
+
+// T43B: the cost columns read task-metric records; there are no session receipts and no sessions in the hover.
+describe('scorecard caption', () => {
+  it('names the task-metric records, not session receipts or sessions', () => {
+    const caption = renderScorecard([]).match(/<caption>([\s\S]*?)<\/caption>/)[1]
+    expect(caption).toContain('Cost columns come from the task-metric records')
+    expect(caption).not.toMatch(/session|receipt/i)
+  })
+})

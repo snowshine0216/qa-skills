@@ -75,3 +75,33 @@ describe('resultCell on a rate with suspended calls', () => {
     expect(resultCell(rate({ pending: 0, suspended: 0, corrected: 0 }))).not.toContain('suspended')
   })
 })
+
+// T43B: cost and time totals count records, AI time comes from record steps, and the wall time is shown beside it.
+describe('resultCell on cost and time results from records', () => {
+  const total = (metricId, patch = {}) => ({ metricId, kind: 'total', state: 'ok', reasons: [], value: 7_200_000, k: 2, n: 3, ...patch })
+  const timeRatio = (patch = {}) => ({ metricId: 'time.active-per-run:plan', kind: 'ratio', state: 'ok', reasons: [], value: 3_600_000, activeMs: 7_200_000, wallMs: 36_000_000, successes: 1, runs: 2, sessions: null, ...patch })
+
+  it('a total says how many records reported, never sessions', () => {
+    const html = resultCell(total('cost.total:new-feature-test', { value: 12.5 }))
+    expect(html).toContain('2 of 3 records reported')
+    expect(html).not.toContain('session')
+  })
+  it('a partial AI time explains its coverage in records', () => {
+    const html = resultCell(total('time.active-total:new-feature-test', { state: 'partial', reasons: ['TIME_COVERAGE:2/3'] }))
+    expect(html).toContain('AI time reported for 2 of 3 records')
+    expect(html).not.toContain('sessions')
+  })
+  it('a token coverage reason reads in records', () => {
+    const html = resultCell({ metricId: 'tokens.per-success:plan', kind: 'ratio', state: 'partial', reasons: ['TOKEN_COVERAGE:1/2'], value: 3000, tokens: 3000, successes: 1, runs: 2 })
+    expect(html).toContain('Tokens reported for 1 of 2 records')
+  })
+  it('a time ratio names its AI time and the wall time beside it', () => {
+    const html = resultCell(timeRatio())
+    expect(html).toContain('2.0 h AI time · Wall time 10.0 h · 1 success · 2 runs')
+  })
+  it('an AI time no record reports says so and still shows the wall time', () => {
+    const html = resultCell(timeRatio({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null, activeMs: 0 }))
+    expect(html).toContain('no record reports AI time')
+    expect(html).toContain('Wall time 10.0 h')
+  })
+})

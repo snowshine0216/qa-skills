@@ -18,7 +18,7 @@ export const COLUMN_LABELS = Object.freeze({
   'cost.coverage:areview': 'Runs with reported cost',
   'cost.per-run:areview': 'USD per run',
   'cost.per-success:areview': 'USD per success',
-  'time.active-per-run:areview': 'Active time per run',
+  'time.active-per-run:areview': 'AI time per run',
 });
 
 export const ALL_PIPELINES = 'All pipelines';

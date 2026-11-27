@@ -49,7 +49,7 @@ export const renderScorecard = (results) => {
     </tr>`;
   }).join('');
   return `<div class="table-scroll"><table class="scorecard">
-    <caption>Rates count settled items only. “Observed” recall counts only misses that surfaced later, so it is an upper bound; true recall needs Stage 3 golden sets. Cost columns count settled runs since session receipts began; hover a cost cell for spend, successes, runs and sessions.</caption>
+    <caption>Rates count settled items only. “Observed” recall counts only misses that surfaced later, so it is an upper bound; true recall needs Stage 3 golden sets. Cost columns come from the task-metric records; hover a cost cell for spend, successes and runs.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Success</th><th scope="col">Precision</th><th scope="col">Recall</th>${COST_HEADERS}</tr></thead>
     <tbody>${body}</tbody></table></div>`;
 };

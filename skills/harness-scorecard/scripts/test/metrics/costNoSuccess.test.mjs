@@ -28,9 +28,10 @@ describe('areviewfile: the automation-review file stage has cost but no success 
     expect(catalogEntry('cost.per-run:areviewfile').dims).not.toContain('layer')
   })
 
-  it('cost.per-run and time.active-per-run sum the file attempts per run', () => {
+  // T43B: the elapsed figure is the wall time (wallMs); the records carry no step AI time, so AI time is not reported.
+  it('cost.per-run and the wall time of time.active-per-run sum the file attempts per run', () => {
     expect(run('cost.per-run:areviewfile', sessions)).toMatchObject({ state: 'ok', value: 0.5, runs: 2 })
-    expect(run('time.active-per-run:areviewfile', sessions)).toMatchObject({ state: 'ok', value: 40000, runs: 2 })
+    expect(run('time.active-per-run:areviewfile', sessions)).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', wallMs: 80000, runs: 2 })
   })
 
   it('the per-success measures and coverage read unavailable NO_SUCCESS_METRIC, never 0', () => {

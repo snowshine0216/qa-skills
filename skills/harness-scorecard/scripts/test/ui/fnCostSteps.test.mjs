@@ -51,6 +51,14 @@ describe('Cost by step table (jsdom)', () => {
     expect(cellTexts(gate)).toEqual(['approve-cases', '1', '0', '$0.00 priced', '—', '—', '10 min'])
     expect(build.querySelector('.chip-priced').getAttribute('title')).toContain('rate table as of 2026-08-26')
   })
+  // T43B (owner decision 4): a row with an unknown-cost record shows the known sum and its coverage, as Spend does.
+  it('a step row covering only some records shows the known sum with "k of n records reported"; a full row has no note', () => {
+    const partial = { ...fn, costSteps: { ...costSteps, steps: [{ ...costSteps.steps[0], usd: 0.4, usdSources: ['backfill'], usdCoverage: { k: 2, n: 3 } }, { ...costSteps.steps[1], usdCoverage: { k: 1, n: 1 } }] } }
+    document.body.innerHTML = `<main>${costStepsSection(partial, {})}</main>`
+    const [build, gate] = rowsOf('.cost-steps-table')
+    expect(cellTexts(build)[3]).toBe('$0.40 (2 of 3 records reported)')
+    expect(cellTexts(gate)[3]).toBe('$0.00 priced')
+  })
   it('the section never claims the Spend is reported only (a priced step counts too: D1, D9)', () => {
     render()
     const head = document.querySelector('.section-head').textContent
