@@ -1,0 +1,157 @@
+// New feature test → Cost by feature → round (SPEC-plan-run-metrics M5). Pure: task-metric rows in, features with
+// their rounds and totals out. Unknown stays null: one unavailable round makes the feature USD null, never 0.
+import { describe, expect, it } from 'vitest'
+import { featureRounds } from '../../lib/ui/featureRounds.mjs'
+import { TOTAL_KEYS } from '../../lib/ui/featureRoundTotals.mjs'
+
+const source = { kind: 'taskmetrics', ref: 't', hash: null, readAt: '2026-11-26T00:00:00Z' }
+const step = (name, group, usd, { tokens = 100, ai = 10, machine = null } = {}) => ({
+  name, group, phase: null, status: 'ok', llm_cost_usd: usd, tokens, ai_seconds: ai, wall_seconds: ai, machine_seconds: machine,
+})
+const PLAN_STEPS = [step('sources', 'agent', 3), step('model-run', 'tla', 0.5, { machine: 37 }), step('pbt', 'pbt', 0.25, { machine: 598 }), step('owner-review', 'gate', 0, { tokens: 0, ai: 0 })]
+const RUN_STEPS = [step('coordinator', 'agent', 4, { tokens: 400, ai: 40 }), step('lane-1', 'lane', 2, { tokens: 200, ai: 20 })]
+
+const record = (id, { skill = 'qa-test-plan', taskType = 'plan_round', date = '2026-11-26', context = {}, ...facts } = {}) => ({
+  id: `task-metric:${skill}:${id}`, lane: 'task-metric', date, project: null, view: null, job: null, model: 'm', source,
+  facts: {
+    skill, taskType, pipeline: 'unknown', platformVersion: null, roundId: null, runId: null, attempt: 1,
+    attempts: [{ n: 1, kind: 'agent', outcome: 'ok', model: 'm', elapsed_seconds: 60, llm_cost_usd: facts.costUsd ?? null }],
+    costUsd: null, costSource: 'transcript', elapsedSeconds: 60, humanMinutes: 0, agentVerdict: 'skeleton', referenceVerdict: null,
+    decision: null, harnessVersion: '0.2.0', jiraKey: null, gateWallSeconds: 0, steps: null, context: { unstamped_activity: 0, ...context }, ...facts,
+  },
+  corrections: [], verdictOverride: null,
+})
+const plan = (folder, n, extra = {}) => record(`plan_round:${folder}:r${n}`, {
+  runId: folder, roundId: `${folder.match(/^[A-Z]+-\d+/)?.[0] ?? folder}@plan-r${n}`, costUsd: 3.75, steps: PLAN_STEPS,
+  humanMinutes: 5, gateWallSeconds: 600, elapsedSeconds: 1000, context: { folder, unstamped_activity: 0 }, ...extra,
+})
+const run = (runId, key, extra = {}) => record(`test_run:${runId}`, {
+  skill: 'qa-test-run', taskType: 'test_run', runId, roundId: `${key}@run-${runId}`, jiraKey: key, costUsd: 6, steps: RUN_STEPS,
+  humanMinutes: 2, gateWallSeconds: 30, elapsedSeconds: 2000, agentVerdict: 'finished', ...extra,
+})
+const options = { filter: {} }
+const featureOf = (view, key) => view.features.find((f) => f.key === key)
+
+describe('featureRounds: grouping by feature key', () => {
+  it('variant folders roll up under their Jira key; the folders list is distinct', () => {
+    const rows = [plan('BCIN-6386-formal', 1), plan('BCIN-6386', 1), plan('BCIN-6386-formal', 2), plan('BCIN-1140-android', 1)]
+    const view = featureRounds(rows, options)
+    expect(view.features.map((f) => f.key)).toEqual(['BCIN-6386', 'BCIN-1140'])
+    expect(featureOf(view, 'BCIN-6386').folders).toEqual(['BCIN-6386', 'BCIN-6386-formal'])
+    expect(featureOf(view, 'BCIN-1140').folders).toEqual(['BCIN-1140-android'])
+  })
+
+  it('facts.jiraKey wins over the folder; a record with no key anywhere is the no-feature row, last', () => {
+    const surface = plan('surface-pbt', 1, { roundId: 'surface@plan-r1', costUsd: 100 })
+    const rows = [surface, run('20261118-0952', 'BCIN-9'), plan('BCIN-6386-formal', 1, { jiraKey: 'BCIN-7' })]
+    const view = featureRounds(rows, options)
+    expect(view.features.map((f) => f.key)).toEqual(['BCIN-9', 'BCIN-7', null])
+    expect(featureOf(view, null).rounds.map((r) => r.folder)).toEqual(['surface-pbt'])
+  })
+
+  it('only qa-test-plan, qa-test-run and qa-wdio-author task-metric rows, inside the page filter', () => {
+    const other = record('x', { skill: 'automation-review', taskType: 'failure_triage', jiraKey: 'BCIN-1', costUsd: 9 })
+    const old = { ...plan('BCIN-1', 1), date: '2026-10-01' }
+    const author = record('author:BCIN-1', { skill: 'qa-wdio-author', taskType: 'author_run', runId: 'BCIN-1-author', costUsd: 1 })
+    const view = featureRounds([other, old, author, plan('BCIN-1', 2)], { filter: { from: '2026-11-01' } })
+    expect(view.features.map((f) => f.rounds.map((r) => r.skill))).toEqual([['qa-test-plan', 'qa-wdio-author']])
+  })
+
+  it('a feature filter keeps that feature only (task-metric rows carry their key in the facts, not the dims)', () => {
+    const view = featureRounds([plan('BCIN-1', 1), plan('BCIN-2', 1), plan('none', 1, { roundId: 'none@plan-r1' })], { filter: { feature: 'BCIN-2' } })
+    expect(view.features.map((f) => f.key)).toEqual(['BCIN-2'])
+    expect(view.all.n).toBe(1)
+    const noKey = featureRounds([plan('BCIN-1', 1), plan('none', 1, { roundId: 'none@plan-r1' })], { filter: { feature: '(no feature key)' } })
+    expect(noKey.features.map((f) => f.key)).toEqual([null])
+  })
+})
+
+describe('featureRounds: round entries and their order', () => {
+  it('plan rounds by folder then n, then test runs by runId, then author runs', () => {
+    const author = record('author:BCIN-1', { skill: 'qa-wdio-author', taskType: 'author_run', runId: 'BCIN-1-a', costUsd: 1 })
+    const rows = [author, run('20261120-1000', 'BCIN-1'), plan('BCIN-1', 10), run('20261118-0952', 'BCIN-1'), plan('BCIN-1-formal', 1), plan('BCIN-1', 2)]
+    const ids = featureRounds(rows, options).features[0].rounds.map((r) => r.id ?? r.folder)
+    expect(ids).toEqual(['BCIN-1@plan-r2', 'BCIN-1@plan-r10', 'BCIN-1@plan-r1', 'BCIN-1@run-20261118-0952', 'BCIN-1@run-20261120-1000', 'BCIN-1-a'])
+  })
+
+  it('a round carries its skill, version, folder, n, verdict, decision and reason, cost source, steps and attempts', () => {
+    const r2 = plan('BCIN-6386-formal', 2, { decision: 'approved', agentVerdict: 'review', context: { folder: 'BCIN-6386-formal', decision_reason: 'ok', unstamped_activity: 0 } })
+    const [round] = featureRounds([r2], options).features[0].rounds
+    expect(round).toMatchObject({
+      id: 'BCIN-6386@plan-r2', skill: 'qa-test-plan', taskType: 'plan_round', harnessVersion: '0.2.0', folder: 'BCIN-6386-formal', n: 2,
+      verdict: 'review', decision: 'approved', decisionReason: 'ok', costSource: 'transcript', usd: 3.75, steps: PLAN_STEPS, attempts: r2.facts.attempts,
+    })
+    const [testRun] = featureRounds([run('20261118-0952', 'BCIN-6386')], options).features[0].rounds
+    expect(testRun).toMatchObject({ folder: '20261118-0952', n: null, decisionReason: null, verdict: 'finished' })
+  })
+
+  it('round totals split USD by skill and by TLA+ / PBT step group, and sum tokens, AI and machine time', () => {
+    const [round] = featureRounds([plan('BCIN-1', 1)], options).features[0].rounds
+    expect(round.totals).toEqual({
+      usd: 3.75, planUsd: 3.75, runUsd: 0, authorUsd: 0, tlaUsd: 0.5, pbtUsd: 0.25, tokens: 300, aiSeconds: 30,
+      machineSeconds: 635, tlaMachineSeconds: 37, pbtMachineSeconds: 598, ownerMinutes: 5, gateWallSeconds: 600, planGateSeconds: 600, runGateSeconds: 0, elapsedSeconds: 1000, unstampedActivity: 0,
+    })
+  })
+})
+
+describe('featureRounds: totals', () => {
+  const rows = [plan('BCIN-1', 1), plan('BCIN-1', 2, { costUsd: 1.5, humanMinutes: 7 }), run('20261118-0952', 'BCIN-1')]
+
+  it('feature totals equal the sum of its rounds for every field, with k / n priced rounds', () => {
+    const feature = featureRounds(rows, options).features[0]
+    expect(Object.keys(feature.totals)).toEqual([...TOTAL_KEYS])
+    TOTAL_KEYS.forEach((key) => expect([key, feature.totals[key]]).toEqual([key, feature.rounds.reduce((s, r) => s + r.totals[key], 0)]))
+    expect(feature.totals).toMatchObject({ usd: 11.25, planUsd: 5.25, runUsd: 6, tlaUsd: 1, tokens: 1200, ownerMinutes: 14 })
+    expect([feature.k, feature.n]).toEqual([3, 3])
+  })
+
+  it('gate clock: plan rounds and test runs sum apart; a test run with no gate clock blanks only runGateSeconds', () => {
+    const view = featureRounds([plan('BCIN-1', 1, { gateWallSeconds: 100 }), run('20261118-0952', 'BCIN-1', { gateWallSeconds: null })], options)
+    const feature = view.features[0]
+    expect(feature.totals).toMatchObject({ planGateSeconds: 100, runGateSeconds: null })
+    expect(Object.hasOwn(feature.totals, 'gateWallSeconds')).toBe(false)
+    expect(feature.rounds.map((r) => r.totals.gateWallSeconds)).toEqual([100, null])
+  })
+
+  it('unstamped activity counts problems: a record that predates the field (null) adds nothing, never blanks the sum', () => {
+    const rows = [plan('BCIN-1', 1, { context: { folder: 'BCIN-1', unstamped_activity: 2 } }), plan('BCIN-1', 2, { context: { folder: 'BCIN-1', unstamped_activity: null } }),
+      run('20261118-0952', 'BCIN-1', { context: { unstamped_activity: 1 } })]
+    const feature = featureRounds(rows, options).features[0]
+    expect(feature.rounds.map((r) => r.totals.unstampedActivity)).toEqual([2, null, 1])
+    expect(feature.totals.unstampedActivity).toBe(3)
+  })
+
+  it('one unavailable round makes the feature USD null (never 0) but k / n stay correct; known columns still sum', () => {
+    const unavailable = run('20261120-1000', 'BCIN-1', { costUsd: null, costSource: 'unavailable' })
+    const view = featureRounds([...rows, unavailable], options)
+    expect(view.features[0].totals).toMatchObject({ usd: null, runUsd: null, planUsd: 5.25 })
+    expect([view.features[0].k, view.features[0].n]).toEqual([3, 4])
+    expect(view.all).toMatchObject({ k: 3, n: 4 })
+    expect(view.all.totals.usd).toBeNull()
+  })
+
+  it('a record with steps null: step-derived USD, tokens, AI and machine time are null, the round USD is kept', () => {
+    const [round] = featureRounds([plan('BCIN-1', 1, { steps: null })], options).features[0].rounds
+    expect(round.steps).toBeNull()
+    expect(round.totals).toMatchObject({ usd: 3.75, planUsd: 3.75, tlaUsd: null, pbtUsd: null, tokens: null, aiSeconds: null, machineSeconds: null, tlaMachineSeconds: null })
+  })
+
+  it('machine seconds sum only the steps that report them (a non-machine step reports null); USD stays strict', () => {
+    const steps = [step('model-run', 'tla', null, { machine: 28 }), step('draft', 'agent', 1, { machine: null })]
+    const [round] = featureRounds([plan('BCIN-1', 1, { steps })], options).features[0].rounds
+    expect(round.totals).toMatchObject({ machineSeconds: 28, tlaMachineSeconds: 28, pbtMachineSeconds: 0, tlaUsd: null, pbtUsd: 0 })
+  })
+
+  it('features sort by USD descending, null USD after priced ones, the no-feature row last', () => {
+    const view = featureRounds([
+      plan('none', 1, { roundId: 'none@plan-r1', costUsd: 999 }), plan('BCIN-1', 1, { costUsd: 1 }),
+      plan('BCIN-2', 1, { costUsd: null }), plan('BCIN-3', 1, { costUsd: 5 }),
+    ], options)
+    expect(view.features.map((f) => f.key)).toEqual(['BCIN-3', 'BCIN-1', 'BCIN-2', null])
+  })
+
+  it('all sums every round once; no rows → no features and n 0', () => {
+    expect(featureRounds(rows, options).all).toMatchObject({ k: 3, n: 3, totals: { usd: 11.25 } })
+    expect(featureRounds([], options)).toMatchObject({ features: [], all: { k: 0, n: 0 } })
+  })
+})
