@@ -32,6 +32,16 @@ const defectRecord = () => buildDefectRecord({
   facts: { cases_planned: 4, comment_id: null },
 })
 
+describe('taskMetricRow attempts keep thinking_effort (SPEC-nft-tab-layout L5)', () => {
+  it('an attempt with thinking_effort keeps it; one without has no key', () => {
+    const base = defectRecord()
+    const record = { ...base, attempts: [{ ...base.attempts[0], thinking_effort: 'high/xhigh' }] }
+    expect(validateTaskMetrics(record)).toEqual([])
+    expect(rowOf(record).facts.attempts[0].thinking_effort).toBe('high/xhigh')
+    expect('thinking_effort' in rowOf(base).facts.attempts[0]).toBe(false)
+  })
+})
+
 describe('taskMetricRow facts (T21)', () => {
   it('plan_round: steps, harness version, jira key, gate wall, decision and the context copy', () => {
     const record = fixture('d-bcin-6386-formal-r1.json')

@@ -3,6 +3,7 @@
 // every empty cell says why.
 import { duration, esc, plural, usd } from '../format.js';
 import { copyButton } from './evidenceItems.js';
+import { attemptsEffort, effortCell, effortCoverage, effortValue } from './fnEffort.js';
 import { TURNAROUND_LABELS } from './fnConfig.js';
 import { spendStat } from './fnSpend.js';
 import { resultCell } from './result.js';
@@ -25,6 +26,7 @@ const totalsStrip = (fn) => `<div class="stat-row">
     ${stat('Wall time', wallCell(fn.totals.time), 'elapsed time of the records, waiting included')}
     ${stat('Turnaround', fn.turnaround[0] ? resultCell(fn.turnaround[0]) : '—', TURNAROUND_LABELS[fn.turnaround[0]?.metricId] ?? '')}
     ${stat('Models', modelChips(functionModels(fn)))}
+    ${stat('Thinking effort', effortValue(fn.effort), effortCoverage(fn.effort))}
   </div>`;
 
 const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'];
@@ -33,12 +35,13 @@ const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'AI
 const skillRow = (s) => `<tr>
     <th scope="row"><b>${esc(s.label)}</b><br><span class="note">${s.success ? `success = ${esc(s.success)}` : 'no success metric yet: cost per run only'}</span></th>
     <td>${modelChips(s.models.map((m) => m.model).filter((m) => m !== '—'))}</td>
+    <td>${effortCell(s.effort)}</td>
     ${CELLS.map((id) => `<td>${resultCell(s.results[id])}</td>`).join('')}
   </tr>`;
 
 const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
-    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${fn.skills.map(skillRow).join('')}</tbody>
   </table></div>`;
 
@@ -54,7 +57,7 @@ const attemptsNote = (r) => (r.attempts.length
 const recordRow = (r) => `<tr>
     <td class="mono">${esc(r.date ?? '—')}</td>
     <td>${esc(r.skill)}<br><span class="note mono">${esc(r.key ?? r.runId ?? '')}</span></td>
-    <td class="mono">${esc(r.model ?? '—')}</td>
+    <td class="mono">${esc(r.model ?? '—')}<br><span class="note">effort ${esc(attemptsEffort(r.attempts))}</span></td>
     <td>${spendCell(r)}</td>
     <td>${orNote(Number.isFinite(r.elapsedSeconds) ? esc(duration(r.elapsedSeconds * 1000)) : null, 'not recorded')}</td>
     <td><span class="note">${attemptsNote(r)}</span><br><span class="mono note evidence-path">${esc(r.path ?? '—')}</span>${r.path ? ` ${copyButton(r.path, 'Copy path')}` : ''}</td>

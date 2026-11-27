@@ -21,8 +21,12 @@ describe('costRecords', () => {
       rowId: 'task-metric:defect-verify:BCED-8036', path: REF, date: '2026-11-18', skill: 'defect-verify', taskType: 'defect_verification',
       runId: '20261118T0604Z-claude', key: 'BCED-8036', model: 'claude-opus-5-5', costUsd: 14.47, costSource: 'backfill', elapsedSeconds: 3580,
       backfillFrom: 'session-usage:claude:df5ecbea', costNote: null,
-      attempts: [{ n: 1, kind: 'verify', outcome: 'ok', model: 'm', elapsedSeconds: 3580, costUsd: 14.47 }],
+      attempts: [{ n: 1, kind: 'verify', outcome: 'ok', model: 'm', elapsedSeconds: 3580, costUsd: 14.47, thinkingEffort: null }],
     }])
+  })
+  it('each attempt carries its thinking effort when the record has one (SPEC-nft-tab-layout L5)', () => {
+    const [r] = costRecords(rtt, [verify('BCED-1', { attempts: [{ ...attempt(1, 'verify', 1), thinking_effort: 'high' }, attempt(2, 'verify', 1)] })], { filter: {} })
+    expect(r.attempts.map((a) => a.thinkingEffort)).toEqual(['high', null])
   })
   it('a record with an attempt of unknown cost says why in words, never 0', () => {
     const [r] = costRecords(rtt, [verify('BCFR-6572', { attempts: [attempt(1, 'verify', null)] })], { filter: {} })

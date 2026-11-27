@@ -18,10 +18,14 @@ describe('recordsUnder', () => {
       {
         rowId: runRecord.id, path: `${RUN}/metrics/test_run_20261101-0900.json`, skill: 'qa-test-run', taskType: 'test_run', runId: '20261101-0900',
         model: 'claude-opus-5-5', costUsd: 99.13, costSource: 'backfill', elapsedSeconds: 13061,
-        attempts: [{ n: 1, kind: 'session', outcome: 'finished', model: 'm', elapsedSeconds: 13061, costUsd: 99.13 }],
+        attempts: [{ n: 1, kind: 'session', outcome: 'finished', model: 'm', elapsedSeconds: 13061, costUsd: 99.13, thinkingEffort: null }],
       },
       expect.objectContaining({ rowId: shared.id, path: 'qa-test-run/BCIN-1/runs/20261105-1000/metrics/shared_session_claude_s1.json', taskType: 'shared_session', costUsd: 6 }),
     ])
+  })
+  it('an attempt carries its thinking effort (SPEC-nft-tab-layout L5)', () => {
+    const effort = at(tm('eff', { skill: 'qa-test-run', type: 'test_run', runId: '20261101-0900', attempts: [{ ...attempt(1, 'session', 1), thinking_effort: 'high/xhigh' }] }), `${RUN}/metrics/e.json`)
+    expect(recordsUnder([effort], RUN)[0].attempts[0].thinkingEffort).toBe('high/xhigh')
   })
   it('a defect-verify batch record is under every run its batch_runs names (KEY/run under defect-verify/)', () => {
     const batch = at(tm('batch', { skill: 'defect-verify', type: 'verify_batch', runId: 'run-a', attempts: [attempt(1, 'batch', null)], context: { batch_runs: 'BCIN-1/run-a;BCIN-2/run-b' } }),

@@ -14,10 +14,11 @@ export const receiptView = (fallbackModel) => (r) => ({
 })
 
 // --- task-metric records -------------------------------------------------------------------
-// A record's attempts as the panels show them: number, kind, outcome, model, time and cost (never timestamps).
+// A record's attempts as the panels show them: number, kind, outcome, model, thinking effort (null = not recorded),
+// time and cost (never timestamps).
 export const attemptView = (a) => ({
   n: a.n ?? null, kind: a.kind ?? null, outcome: a.outcome ?? null, model: a.model ?? null,
-  elapsedSeconds: a.elapsed_seconds ?? null, costUsd: a.llm_cost_usd ?? null,
+  elapsedSeconds: a.elapsed_seconds ?? null, costUsd: a.llm_cost_usd ?? null, thinkingEffort: a.thinking_effort ?? null,
 })
 
 const recordView = (row) => {

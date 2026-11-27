@@ -58,6 +58,19 @@ describe('/api/functions', () => {
     expect(rtt.totals.cost).toMatchObject({ value: 2, n: 1 })
     expect(fns.find((f) => f.id === 'new-feature-test').records).toEqual([])
   })
+  // SPEC-nft-tab-layout L5: each function and each skill carries the thinking effort of the records it counts.
+  it('each function and skill carries its thinking effort summary with coverage k of n records', () => {
+    const effortAttempt = (effort) => ({ n: 1, kind: 'session', outcome: 'ok', model: 'm', elapsed_seconds: 10, llm_cost_usd: 1, ...(effort ? { thinking_effort: effort } : {}) })
+    const plan = tm('p1', { skill: 'qa-test-plan', type: 'plan_round', date: '2026-11-18', attempts: [effortAttempt('high/xhigh')] })
+    const run = tm('r1', { skill: 'qa-test-run', type: 'test_run', date: '2026-11-18', attempts: [effortAttempt(null)] })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, plan, run], receipts: withRecords }, AS_OF).body.functions
+    const nft = fns.find((f) => f.id === 'new-feature-test')
+    expect(nft.effort).toEqual({ levels: ['high', 'xhigh'], k: 1, n: 2 })
+    expect(nft.skills.find((s) => s.key === 'plan').effort).toEqual({ levels: ['high', 'xhigh'], k: 1, n: 1 })
+    expect(nft.skills.find((s) => s.key === 'run').effort).toEqual({ levels: [], k: 0, n: 1 })
+    expect(fns.find((f) => f.id === 'defect-verify').effort).toEqual({ levels: [], k: 0, n: 0 })
+    expect(fns.find((f) => f.id === 'feature-delivery').effort).toBeNull()
+  })
   // SPEC-verify-areview-cost §4.1, SPEC-records-only T38: Defect verify carries its cost by step from its records.
   it('Defect verify carries costSteps from its records; a backfilled record reads not recorded', () => {
     const runDir = 'defect-verify/BCIN-2/r1'

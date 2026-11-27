@@ -2,7 +2,7 @@
 // date is the Asia/Shanghai day the run started (earliest parsable attempts[].started_at), else recorded_at's day,
 // so a record rewritten later stays on its run day.
 // facts.pipeline = context.pipeline, else product_area. Only plain values leave: attempts keep
-// their numbers and names, never their timestamps. Steps keep their plain numbers (null stays null); context is a
+// their numbers and names (and thinking_effort when the record has it), never their timestamps. Steps keep their plain numbers (null stays null); context is a
 // shallow copy of the validator-checked flat scalars, so a view reads cases_*, *_machine_seconds etc. directly.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 
@@ -13,7 +13,10 @@ const runDayOf = (r) => {
   return shanghaiDay(starts.length > 0 ? Math.min(...starts) : r.recorded_at)
 }
 
-const attemptOf = (a) => ({ n: a.n, kind: a.kind, outcome: a.outcome, model: a.model, elapsed_seconds: a.elapsed_seconds, llm_cost_usd: a.llm_cost_usd })
+const attemptOf = (a) => ({
+  n: a.n, kind: a.kind, outcome: a.outcome, model: a.model, elapsed_seconds: a.elapsed_seconds, llm_cost_usd: a.llm_cost_usd,
+  ...(typeof a.thinking_effort === 'string' ? { thinking_effort: a.thinking_effort } : {}),
+})
 
 const stepOf = (s) => ({
   name: s.name, group: s.group, phase: s.phase ?? null, status: s.status ?? null, llm_cost_usd: s.llm_cost_usd,

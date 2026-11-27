@@ -3,11 +3,13 @@
 // Spend sums (taskCost.mjs), so the view reads exactly the records and the part of each the Spend counts.
 // A share that pays every attempt of its record shows the record's steps; a record split across descriptors
 // (automation-review's analyze · hand · file attempts) or with no steps shows its share's cost as one
-// '(not recorded)' step, so the steps of a run always add up to its share. Unknown stays null.
+// '(not recorded)' step, so the steps of a run always add up to its share. Unknown stays null. Each run also carries its
+// record's attempts (evidenceParts.mjs attemptView: kind, model, thinking effort) for the run Cost panel.
 import { COST_SKILLS } from '../metrics/costSkills.mjs'
 import { NOT_RECORDED, isTraced, stepView } from '../metrics/recordSteps.mjs'
 import { TASK_SOURCES, taskShares } from '../metrics/taskCost.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
+import { attemptView } from './evidenceParts.mjs'
 
 const KEY = /^[A-Z][A-Z0-9_]*-\d+/
 const METRICS_DIR = /\/metrics\/[^/]+$/
@@ -47,6 +49,7 @@ const runOf = (runSkill) => (share) => {
     runtime: row.facts.context?.runtime ?? null, runDir, runKey: runKeyOf(row, runSkill), key: row.facts.jiraKey ?? keyOf(runDir),
     sessionId: row.facts.context?.session_id ?? null, skill: runSkill, startedAt: row.date, taskType: row.facts.taskType, record: row.source?.ref ?? null, recordId: row.id,
     stepsFrom: traced ? 'trace' : 'none', reason: traced ? null : 'STEPS_NOT_RECORDED', sharedWith: [], totals: totalsOf(share, steps), steps,
+    attempts: (row.facts.attempts ?? []).map(attemptView),
   }
 }
 
