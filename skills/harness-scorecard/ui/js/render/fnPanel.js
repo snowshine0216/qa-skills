@@ -8,6 +8,7 @@ import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
+import { featureRoundsSection } from './fnFeatureRounds.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
 import { formalBaseVisual } from './formalBase.js';
@@ -75,7 +76,8 @@ const BREAKDOWN = {
   ].join(''),
   'automation-fix': () => '',
   'defect-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
-  'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
+  // The by-feature table, then Cost by feature → round (SPEC-plan-run-metrics M5) from /api/functions.
+  'new-feature-test': (extras, tables, fn) => `${extras.features ? featureSection(extras.features, tables) : ''}${featureRoundsSection(fn.featureRounds, tables)}`,
   'formal-verification': () => '',
 };
 
@@ -94,7 +96,7 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
   ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
   ${ownCost(fn) ? '' : costBlock(fn)}
   ${fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''}
-  ${BREAKDOWN[fn.id](extras, tables)}`;
+  ${BREAKDOWN[fn.id](extras, tables, fn)}`;
 };
 
 // A card line: the rate and its k/n only; any other state keeps the full cell's wording.
