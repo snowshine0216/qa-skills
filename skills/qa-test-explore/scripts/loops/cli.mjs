@@ -4,14 +4,16 @@
 //   improve <exploreDir> [--rollback]       loop B tuning (or undo the last change) + loop C spawn manifest
 //   improve-resume <exploreDir>             exit 0 once the improver wrote improve/proposals.md
 //   canary-check <trace.json>               exit 0 when the grid able-to-fail run broke both planted rules
-// QA_TEST_EXPLORE_PROFILE_DIR overrides the profile folder (tests). Exit 2 on usage errors.
+// <exploreDir> must be <main root>/output/qa-test-explore/<KEY or env>/<runId> (absolute or relative to the main
+// root); --new and --found for the same class is a usage error. QA_TEST_EXPLORE_PROFILE_DIR overrides the profile
+// folder (tests). Exit 2 on usage errors.
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
-import { resolveMainRepoRoot } from '../../../../lib/run-trace/paths.mjs';
 import { classesOf } from '../lib/classes.mjs';
 import { canaryVerdict } from '../lib/canary.mjs';
+import { locate } from '../metrics/cli.mjs';
 import { buildImproveManifest } from '../lib/improveManifest.mjs';
 import { reachOf } from '../lib/reach.mjs';
 import { mergeSignatures, parseVerdict, signatureFor, triageEntries } from '../lib/triage.mjs';
@@ -23,7 +25,6 @@ const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync
 const writeJson = (path, value) => writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
 const out = text => process.stdout.write(`${text}\n`);
 const usage = text => { process.stderr.write(`${text}\n`); return 2; };
-const dirOf = p => (isAbsolute(p) ? p : join(resolveMainRepoRoot({ env: process.env }), p));
 const pairs = list => Object.fromEntries((list ?? []).map(s => [s.slice(0, s.lastIndexOf('=')), s.slice(s.lastIndexOf('=') + 1)]));
 
 async function slimStates(path) {
@@ -42,6 +43,8 @@ function triage(dir, values) {
   const parsed = (values.class ?? []).map(parseVerdict);
   const bad = parsed.filter(p => p.error);
   if (bad.length || !parsed.length) return usage(bad.map(b => b.error).join('\n') || 'triage needs --class <id>=<verdict>');
+  const both = (values.new ?? []).filter(id => (values.found ?? []).includes(id));
+  if (both.length) return usage(`both --new and --found: ${both.join(', ')}`);
   const scripted = { ...Object.fromEntries((values.new ?? []).map(id => [id, 'new'])), ...Object.fromEntries((values.found ?? []).map(id => [id, 'found'])) };
   const entries = triageEntries(record, parsed, { scripted, ref: pairs(values.ref) });
   const previous = readJson(join(dir, 'triage.json'), { entries: [] }).entries.filter(e => !entries.some(x => x.classId === e.classId));
@@ -102,7 +105,10 @@ export async function loopCommand(argv) {
   const [command, target] = parsed.positionals;
   if (!target) return usage(`${command} needs a path`);
   if (command === 'canary-check') return canaryCheck(target);
-  if (command === 'triage') return triage(dirOf(target), parsed.values);
-  if (command === 'improve') return improve(dirOf(target), parsed.values);
-  return improveResume(dirOf(target));
+  // Only <main root>/output/qa-test-explore/<KEY or env>/<runId> (the metrics CLI's check), never any other path.
+  const where = locate(target, process.env);
+  if (where.error) return usage(where.error);
+  if (command === 'triage') return triage(where.exploreDir, parsed.values);
+  if (command === 'improve') return improve(where.exploreDir, parsed.values);
+  return improveResume(where.exploreDir);
 }

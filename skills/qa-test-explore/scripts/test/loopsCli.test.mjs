@@ -13,13 +13,17 @@ const violation = (name, value) => ({ name, violation: { Always: { violation: { 
 const target = x => ({ kind: 'x', name: 'Region', ready: true, point: { x, y: 9 }, fingerprint: {}, top: {} });
 const line = (index, extra = {}) => JSON.stringify({ index, metadata: { timestamp: index * 1e6, action: 'Wait', snapshots: [{ name: 'featureTargets', value: [target(10)] }], violations: [], ...extra } });
 
-let dir; let profile;
-const run = (args, env = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS, env: { ...process.env, QA_TEST_EXPLORE_PROFILE_DIR: profile, ...env } });
+// The explore folder sits where the CLI accepts one: <main root>/output/qa-test-explore/<KEY>/<runId>.
+let root; let dir; let profile;
+const run = (args, env = {}) => spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+  env: { ...process.env, QA_TEST_EXPLORE_PROFILE_DIR: profile, QA_SKILLS_MAIN_ROOT: root, ...env } });
 const json = p => JSON.parse(readFileSync(p, 'utf8'));
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'xpl-loops-'));
-  profile = join(dir, 'profile');
+  root = mkdtempSync(join(tmpdir(), 'xpl-loops-'));
+  dir = join(root, 'output/qa-test-explore/BCIN-1/20261127-030405');
+  mkdirSync(dir, { recursive: true });
+  profile = join(root, 'profile');
   mkdirSync(join(profile, 'known'), { recursive: true });
   writeFileSync(join(profile, 'known/any.json'), '[]\n');
   mkdirSync(join(dir, 'run-1'));
@@ -35,6 +39,27 @@ describe('triage (loop A)', () => {
     expect(json(join(dir, 'triage.json')).entries).toEqual([expect.objectContaining({ classId: 'noConsoleErrors:bb', verdict: 'noise', scripted: 'found' })]);
     expect(json(join(profile, 'known/tec-l-1.json')).map(s => s.kind)).toEqual(['noise']);
   });
+  it('accepts the explore folder as a path relative to the main root', () => {
+    expect(run(['triage', 'output/qa-test-explore/BCIN-1/20261127-030405', '--class', 'noConsoleErrors:bb=noise']).status).toBe(0);
+  });
+  it('exits 2 on --new and --found for the same class, and writes nothing (review F11)', () => {
+    const r = run(['triage', dir, '--class', 'noConsoleErrors:bb=real', '--new', 'noConsoleErrors:bb', '--found', 'noConsoleErrors:bb']);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(/both --new and --found: noConsoleErrors:bb/);
+    expect(existsSync(join(dir, 'triage.json'))).toBe(false);
+  });
+  it('exits 2 for a folder that is not <main root>/output/qa-test-explore/<KEY>/<runId> (review F7)', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'xpl-outside-'));
+    writeFileSync(join(outside, 'summary.json'), readFileSync(join(dir, 'summary.json')));
+    for (const command of [['triage', outside, '--class', 'noConsoleErrors:bb=noise'], ['improve', outside], ['improve-resume', outside],
+      ['triage', 'output/qa-test-explore/../../x', '--class', 'noConsoleErrors:bb=noise']]) {
+      const r = run(command);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toMatch(/explore folder/);
+    }
+    expect(existsSync(join(outside, 'triage.json'))).toBe(false);
+    expect(existsSync(join(profile, 'tuning.json'))).toBe(false);
+  }, 90000);
   it('exits 2 on an unknown verdict and writes nothing', () => {
     expect(run(['triage', dir, '--class', 'noConsoleErrors:bb=maybe']).status).toBe(2);
     expect(existsSync(join(dir, 'triage.json'))).toBe(false);

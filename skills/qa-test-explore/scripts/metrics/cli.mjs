@@ -38,7 +38,8 @@ export function isExploreDir(realDir, mainRoot) {
   return parts.length === 2 && parts.every(p => p !== '' && p !== '..');
 }
 
-function locate(dir, env) {
+/** dir (absolute, or relative to the main root), env → { exploreDir } (real path) or { error }. Also used by loops/cli.mjs. */
+export function locate(dir, env) {
   try {
     const mainRoot = realpathSync(resolveMainRepoRoot({ env }));
     const real = realDirOrNull(isAbsolute(dir) ? dir : join(mainRoot, dir));

@@ -30,6 +30,12 @@ function runHeader(text) {
   return Object.fromEntries(fields.map(([, name, value]) => [name, value.trim()]));
 }
 
+// A key names a folder under output/qa-test-explore/: a plain name, never a path (review F7).
+const KEY = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const keyProblem = key => `bad key "${key}": letters, digits, _ and - only, starting with a letter or digit`;
+const checkedKey = key => (key === null || key === undefined ? { key: null, problems: [] }
+  : KEY.test(key) ? { key, problems: [] } : { key: null, problems: [keyProblem(key)] });
+
 function runDirParts(runDir) {
   const match = /\/qa-test-run\/([^/]+)\/runs\/([^/]+)\/?$/.exec(runDir ?? '');
   return { key: match?.[1] ?? null, runId: match?.[2] ?? null };
@@ -69,20 +75,23 @@ export function inputsFromRunText({ text, runDir }) {
   const header = runHeader(normalized);
   const envUrl = libraryUrl(header?.Env);
   const objects = testObjects(normalized);
+  const parts = runDirParts(runDir);
+  const key = checkedKey(parts.key);
   return {
-    source: 'run', ...runDirParts(runDir), runDir, envUrl, envId: envIdOf(envUrl),
+    source: 'run', ...parts, key: key.key, runDir, envUrl, envId: envIdOf(envUrl),
     build: header?.Build ?? null,
     projectId: (header?.Project ?? '').match(HEX_32)?.[0] ?? null,
-    objects, problems: runProblems({ header, envUrl, objects }),
+    objects, problems: [...runProblems({ header, envUrl, objects }), ...key.problems],
   };
 }
 
 export function inputsFromFlags({ env, reports = [], key, project } = {}) {
   const envUrl = /^https?:\/\//.test(env ?? '') ? libraryUrl(env) : null;
   const objects = reports.map(id => ({ name: null, id }));
+  const checked = checkedKey(key);
   return {
-    source: 'flags', key: key ?? null, runId: null, runDir: null, envUrl, envId: envIdOf(env),
+    source: 'flags', key: checked.key, runId: null, runDir: null, envUrl, envId: envIdOf(env),
     build: null, projectId: project ?? null, objects,
-    problems: [...(env ? [] : ['no env']), ...(objects.length ? [] : ['no objects'])],
+    problems: [...(env ? [] : ['no env']), ...(objects.length ? [] : ['no objects']), ...checked.problems],
   };
 }

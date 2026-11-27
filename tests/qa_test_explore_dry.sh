@@ -50,6 +50,8 @@ OUT=$(run run --env tec-l-1183620 --report "$RPT" --key BCIN-1 --run-id 20261127
 [ "$RC" = 0 ] && echo "$OUT" | grep -q '"exploreDir": "output/qa-test-explore/BCIN-1/20261127-101500"' && ok "given run id names the explore folder" || nok "run id (got $RC: $OUT)"
 OUT=$(run run --env tec-l-1183620 --report "$RPT" --run-id ../evil --dry-run 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "run-id" && ok "bad run id: exit 2" || nok "bad run id (got $RC: $OUT)"
+OUT=$(run run --env tec-l-1183620 --report "$RPT" --key ../../../../tmp/evil --dry-run 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q 'bad key' && ok "key that leaves output/: exit 2" || nok "bad key (got $RC: $OUT)"
 
 echo "6. No credential value in any output"
 ALL=$(run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1; ENVF="$TMP/empty.env" run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1)

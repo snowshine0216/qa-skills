@@ -73,6 +73,12 @@ describe('inputsFromRunText', () => {
     const result = inputsFromRunText({ text, runDir: '/tmp/somewhere' });
     expect([result.key, result.runId]).toEqual([null, null]);
   });
+
+  it('rejects a run folder whose key could leave output/ (review F7)', () => {
+    const result = inputsFromRunText({ text, runDir: '/main/output/qa-test-run/../runs/20261118-1132' });
+    expect(result.key).toBeNull();
+    expect(result.problems).toContain('bad key "..": letters, digits, _ and - only, starting with a letter or digit');
+  });
 });
 
 describe('inputsFromFlags', () => {
@@ -94,6 +100,15 @@ describe('inputsFromFlags', () => {
 
   it('reports a missing env and missing reports', () => {
     expect(inputsFromFlags({}).problems).toEqual(['no env', 'no objects']);
+  });
+
+  it('rejects a --key that is not a plain name, so it cannot leave output/ (review F7)', () => {
+    for (const key of ['../../../../tmp/evil', 'a/b', '.hidden', '-x', '']) {
+      const result = inputsFromFlags({ env: 'tec-l-1183620', reports: [ID1], key });
+      expect(result.problems).toEqual([`bad key "${key}": letters, digits, _ and - only, starting with a letter or digit`]);
+      expect(result.key).toBeNull();
+    }
+    expect(inputsFromFlags({ env: 'tec-l-1183620', reports: [ID1], key: 'BCIN-1_a' }).problems).toEqual([]);
   });
 });
 
