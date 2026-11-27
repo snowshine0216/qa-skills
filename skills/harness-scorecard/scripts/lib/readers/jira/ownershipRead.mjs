@@ -1,7 +1,8 @@
-// I/O: features where you are QA Owner, then the defects on them created since the cutoff
-// (children by `parent`, plus defects the features link to), AI-labelled or not.
+// I/O: issues a roster QA owner owns (cf[QA Owner] in (<accounts>); only yours when the roster is empty), then the
+// defects on the owned features created since the cutoff (children by `parent`, plus defects the features link to),
+// AI-labelled or not. The owned search reads the QA Owner field so each owned feature keeps its owner.
 import { buildOwnership, isDefectType, linkedDefectKeys, NO_OWNERSHIP } from './ownership.mjs'
-import { chunk, linkedJql, OWNED_FIELDS, ownedJql, searchFields } from './query.mjs'
+import { chunk, linkedJql, ownedFields, ownedJql, searchFields } from './query.mjs'
 import { mergeSearches, searchAll } from './search.mjs'
 
 const KEYS_PER_QUERY = 40
@@ -15,14 +16,14 @@ const linkedQueries = (ownership, cutoff) => {
 
 const sequential = (items, fn) => items.reduce(async (done, item) => [...(await done), await fn(item)], Promise.resolve([]))
 
-export const readOwnership = async (invoke, { ids, cutoff }) => {
-  const jql = ownedJql(ids.qaOwner)
+export const readOwnership = async (invoke, { ids, cutoff, accounts = [] }) => {
+  const jql = ownedJql(ids.qaOwner, accounts)
   if (!jql) return { ownership: NO_OWNERSHIP, linkedIssues: [], searches: [] }
-  const owned = await searchAll(invoke, { name: 'owned', jql, fields: OWNED_FIELDS })
+  const owned = await searchAll(invoke, { name: 'owned', jql, fields: ownedFields(ids.qaOwner) })
   if (owned.status === 'error') {
     return { ownership: NO_OWNERSHIP, linkedIssues: [], searches: [{ ...owned, warnings: [{ code: 'SEARCH_FAILED', search: 'owned', error: owned.error }] }] }
   }
-  const ownership = buildOwnership(owned.issues)
+  const ownership = buildOwnership(owned.issues, ids.qaOwner)
   const fields = searchFields(ids)
   const linked = mergeSearches('owned-linked', await sequential(linkedQueries(ownership, cutoff), (q) => searchAll(invoke, { name: 'owned-linked', jql: q, fields })))
   const linkedIssues = linked.issues.filter((i) => isDefectType(i?.fields?.issuetype?.name))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiLabelJql, claimTextJql, TEXT_FIELDS, TEXT_PAGE_SIZE, chunk, linkedJql, ownedJql, pageOutcome, projectJql, searchFields } from '../../../lib/readers/jira/query.mjs'
+import { aiLabelJql, claimTextJql, TEXT_FIELDS, TEXT_PAGE_SIZE, chunk, linkedJql, ownedFields, ownedJql, pageOutcome, projectJql, searchFields } from '../../../lib/readers/jira/query.mjs'
 
 describe('JQL builders', () => {
   it('AI-label search covers every claim, verify and ai-missed label since the cutoff', () => {
@@ -10,6 +10,22 @@ describe('JQL builders', () => {
   it('owned search uses the discovered QA Owner field number', () => {
     expect(ownedJql('customfield_10520')).toBe('cf[10520] = currentUser() ORDER BY key ASC')
     expect(ownedJql(null)).toBe(null)
+  })
+
+  // SPEC defect-verify-auto-mode B2: the QA consumption team's ownership, not only yours.
+  it('owned search reads the roster accounts when given, else falls back to currentUser()', () => {
+    expect(ownedJql('customfield_10520', ['acc-1', '5f00:abc-2'])).toBe('cf[10520] in (acc-1, 5f00:abc-2) ORDER BY key ASC')
+    expect(ownedJql('customfield_10520', [])).toBe('cf[10520] = currentUser() ORDER BY key ASC')
+    expect(ownedJql(null, ['acc-1'])).toBe(null)
+  })
+
+  it('owned search never puts a value that is not an account id into JQL', () => {
+    expect(() => ownedJql('customfield_10520', ['acc-1) OR (1=1'])).toThrow('BAD_ACCOUNT_ID')
+  })
+
+  it('owned fields add the QA Owner field so each owned feature keeps its owner', () => {
+    expect(ownedFields('customfield_10520')).toEqual(['issuetype', 'issuelinks', 'project', 'status', 'customfield_10520'])
+    expect(ownedFields(null)).toEqual(['issuetype', 'issuelinks', 'project', 'status'])
   })
 
   it('linked-defect search joins children and linked keys, created since the cutoff', () => {

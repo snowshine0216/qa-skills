@@ -13,7 +13,7 @@ search_route() {
   case "$1" in
     *'labels in (ai-discovered, ai-filed)'*) printf 'search-claim' ;;
     *'labels in'*) printf 'search-ai' ;;
-    *'currentUser()'*) printf 'search-owned' ;;
+    *'currentUser()'* | *'cf['*' in ('*) printf 'search-owned' ;;
     *'parent in'* | *'key in'*) printf 'search-linked' ;;
     *'project = '*) printf 'search-project-%s' "$(sed -E 's/.*project = "([A-Z0-9_]+)".*/\1/' <<<"$1")" ;;
     *) printf 'search-other' ;;

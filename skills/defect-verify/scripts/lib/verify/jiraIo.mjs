@@ -1,4 +1,5 @@
-// I/O edge for Jira: bounded child processes (the jira-cli scripts) and the transitions REST call.
+// I/O edge for Jira: bounded child processes (the jira-cli scripts) and the read-only REST calls
+// (transitions, and the issue with expand=names for the owner verb).
 import { spawn } from 'node:child_process'
 
 export const DEFAULT_JIRA_TIMEOUT_MS = 60000
@@ -41,7 +42,7 @@ const requireEnv = (env, keys) => {
   if (missing.length) throw new Error(`missing Jira config: ${missing.join(', ')}`)
 }
 
-const transitionsUrl = (base, key) => `${String(base).replace(/\/+$/, '')}/rest/api/3/issue/${encodeURIComponent(key)}/transitions`
+const issueUrl = (base, key) => `${String(base).replace(/\/+$/, '')}/rest/api/3/issue/${encodeURIComponent(key)}`
 
 const basicAuth = (env) => 'Basic ' + Buffer.from(`${env.JIRA_EMAIL}:${env.JIRA_API_TOKEN}`).toString('base64')
 
@@ -54,8 +55,8 @@ const request = async (fetchImpl, url, init, ms) => {
   }
 }
 
-// GET /rest/api/3/issue/<KEY>/transitions -> the `.transitions` array.
-export const fetchTransitions = async (key, env, { fetchImpl = globalThis.fetch } = {}) => {
+// GET <issue url><suffix> with Basic auth and the Jira timeout -> the JSON body; `what` names a failure.
+const getIssueJson = async ({ key, suffix, what }, env, fetchImpl) => {
   requireEnv(env, ['JIRA_BASE_URL', 'JIRA_EMAIL', 'JIRA_API_TOKEN'])
   const ms = jiraTimeoutMs(env)
   const init = {
@@ -63,8 +64,17 @@ export const fetchTransitions = async (key, env, { fetchImpl = globalThis.fetch 
     headers: { Authorization: basicAuth(env), Accept: 'application/json' },
     signal: AbortSignal.timeout(ms),
   }
-  const res = await request(fetchImpl, transitionsUrl(env.JIRA_BASE_URL, key), init, ms)
-  if (!res.ok) throw new Error(`transitions for ${key}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
-  const body = await res.json()
+  const res = await request(fetchImpl, issueUrl(env.JIRA_BASE_URL, key) + suffix, init, ms)
+  if (!res.ok) throw new Error(`${what} for ${key}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`)
+  return res.json()
+}
+
+// GET /rest/api/3/issue/<KEY>/transitions -> the `.transitions` array.
+export const fetchTransitions = async (key, env, { fetchImpl = globalThis.fetch } = {}) => {
+  const body = await getIssueJson({ key, suffix: '/transitions', what: 'transitions' }, env, fetchImpl)
   return Array.isArray(body?.transitions) ? body.transitions : []
 }
+
+// GET /rest/api/3/issue/<KEY>?expand=names -> the issue with its field id -> field name map (owner.mjs). Read-only.
+export const fetchIssueWithNames = (key, env, { fetchImpl = globalThis.fetch } = {}) =>
+  getIssueJson({ key, suffix: '?expand=names', what: 'issue' }, env, fetchImpl)

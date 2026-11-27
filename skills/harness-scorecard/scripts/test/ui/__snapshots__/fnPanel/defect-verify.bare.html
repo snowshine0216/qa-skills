@@ -1,5 +1,5 @@
 
-  <section class="section intro"><p class="lead">Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?</p>
+  <section class="section intro"><p class="lead">Verification of resolved defects: does an AI pass hold, and how many eligible defects does the AI verify?</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     <dl class="fn-counts"><div class="fn-count"><dt>Defects verified: pass</dt><dd>1</dd><dd class="fn-count-sub">ai-verify-pass</dd></div><div class="fn-count"><dt>Defects verified: failed</dt><dd>0</dd><dd class="fn-count-sub">ai-verify-failed · not fixed, environment behind or PR not merged</dd></div><div class="fn-count"><dt>Defects verified: blocked</dt><dd>0</dd><dd class="fn-count-sub">ai-verify-blocked · fell back to a person</dd></div></dl></section>
   
@@ -13,18 +13,7 @@
     
     
     
-  </article><article class="tile">
-    <div class="tile-head"><span>verify.fallback</span><span>↓ lower is better</span></div>
-    <h3>AI fell back to a person (block)</h3>
     
-    <div class="tile-value"><b>0%</b> <span class="note">0 / 1</span> 
-    <div class="ci" role="img" aria-label="0%, 95% interval 0% to 79%">
-         <span class="ci-range" style="left:0%;width:79.34506882081973%"></span>
-         <span class="ci-point" style="left:calc(0% - 1px)"></span>
-       </div><span class="note">95% CI 0%–79%</span></div>
-    
-    
-    <button type="button" class="link-button units-link" data-units="verify.fallback">Show the 0 behind this</button>
   </article><article class="tile">
     <div class="tile-head"><span>verify.coverage</span><span></span></div>
     <h3>Eligible defects the AI verified</h3>
@@ -36,34 +25,74 @@
        </div><span class="note">95% CI 21%–100%</span></div>
     
     
+    <p class="note verify-scope">Scope: you only</p>
     <button type="button" class="link-button units-link" data-units="verify.coverage">Show the 1 behind this</button>
   </article></div>
     
-    
+    <details class="verify-owners" id="h-verify-owners"><summary>Coverage by QA owner (1)</summary>
+    <p class="note">Eligible defects (resolved Done, on a QA owner's defect or feature) per QA owner: the defect's own QA Owner, else its feature's. A row stored before owners were kept reads "no QA owner recorded" until the next collect. Verified defects are bold.</p>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">QA owner
+      <select data-table="verify-owners" data-column="owner"><option value="">All</option><option value="no QA owner recorded">no QA owner recorded</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="verify-owners">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table verify-owners-table" aria-labelledby="h-verify-owners">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="verify-owners" data-sort-column="owner">QA owner</button></th><th scope="col" class="num" aria-sort="none"><button type="button" class="sort-button" data-sort-table="verify-owners" data-sort-column="eligible">Eligible</button></th><th scope="col" class="num" aria-sort="none"><button type="button" class="sort-button" data-sort-table="verify-owners" data-sort-column="verified">Verified</button></th><th scope="col" class="num" aria-sort="none"><button type="button" class="sort-button" data-sort-table="verify-owners" data-sort-column="coverage">Coverage</button></th><th scope="col">Defects</th></tr></thead>
+      <tbody><tr><th scope="row"><span class="note">no QA owner recorded</span></th>
+    <td class="num">1</td><td class="num">1</td><td class="num">100%</td>
+    <td class="verify-owner-keys"><b><a class="mono jira-link" href="https://strategyagile.atlassian.net/browse/BCIN-31" target="_blank" rel="noopener noreferrer">BCIN-31</a></b></td></tr></tbody></table></div>
+    </details>
   </section>
   
   <section class="section" aria-labelledby="h-defect-verify-cost">
     <div class="section-head"><h2 id="h-defect-verify-cost">Cost · time · model</h2>
       <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
-    <div class="stat-row">
-    <div class="stat"><span class="stat-label">Spend</span><span class="stat-value"><b>$1.75</b> <span class="note">1 of 1 record reported</span> </span></div>
+    <div class="stat-row stat-row-mini">
+    <div class="stat"><span class="stat-label">Spend</span><span class="stat-value"><b>$1.75</b> <span class="note">1 of 1 record reported</span> </span><span class="stat-detail spend-tickets">1 ticket</span></div>
     <div class="stat"><span class="stat-label">AI active time</span><span class="stat-value"><b>1 min</b> <span class="note">1 of 1 record reported</span> </span><span class="stat-detail">model + tool time, not waiting</span></div>
     <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
     <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="note">— nothing to measure</span></span><span class="stat-detail">Defect resolved → AI verify label</span></div>
-    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="fn-models"><span class="chip chip-model">claude-opus-5-5</span></span></span></div>
     <div class="stat"><span class="stat-label">Thinking effort</span><span class="stat-value"><span class="note">not recorded</span></span><span class="stat-detail">0 of 1 records</span></div>
   </div>
-    <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
-    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
-    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
-    <tbody><tr>
-    <td class="mono">2026-11-24</td>
-    <td>defect-verify<br><span class="note mono">BCIN-31</span></td>
-    <td class="mono">claude-opus-5-5<br><span class="note">effort not recorded</span></td>
-    <td>$1.75<br><span class="note">transcript</span></td>
-    <td>10 min</td>
-    <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json</span> <button type="button" class="ghost-button small" data-copy="defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json">Copy path</button></td>
-  </tr></tbody></table></div></details>
+    <details class="cost-sessions dv-tickets"><summary>Tickets behind this (1)</summary><div class="dv-section"><div class="section-head"><h3 id="h-defect-drilldown">Cost by defect → run → stage</h3><p>defect-verify runs from their task-metric records, grouped by the Jira key; batch session overhead is its own row. Tick a defect to see its runs and stages.</p></div><figure class="fv-visual" id="dv-visual" aria-labelledby="dv-visual-name">
+    <figcaption id="dv-visual-name" class="fv-caption">Cost by defect, then by run and stage</figcaption>
+    <fieldset class="fv-toggle dv-toggle"><legend>Measure</legend>
+    <label><input type="radio" name="dv-measure" value="usd" checked> USD</label><label><input type="radio" name="dv-measure" value="tokens"> tokens</label><label><input type="radio" name="dv-measure" value="ai"> AI time</label><label><input type="radio" name="dv-measure" value="wall"> wall time</label>
+  </fieldset><ul class="fv-legend" aria-label="Stage bar colours"><li><i class="fv-swatch dv-phase-1" aria-hidden="true"></i>Jira read</li><li><i class="fv-swatch dv-phase-2" aria-hidden="true"></i>Build inclusion</li><li><i class="fv-swatch dv-phase-3" aria-hidden="true"></i>Case plan</li><li><i class="fv-swatch dv-phase-4" aria-hidden="true"></i>Case verify</li><li><i class="fv-swatch dv-phase-5" aria-hidden="true"></i>Verdict</li><li><i class="fv-swatch dv-phase-6" aria-hidden="true"></i>Comment post</li><li><i class="fv-swatch dv-phase-7" aria-hidden="true"></i>Apply</li><li><i class="fv-swatch fr-muted" aria-hidden="true"></i>(between steps)</li><li><i class="fv-swatch fr-swatch-unavailable" aria-hidden="true"></i>cost unavailable</li><li><i class="fv-swatch dv-swatch-failed" aria-hidden="true"></i>failed or skipped stage (outlined)</li></ul><div class="table-scroll"><table class="data-table fr-table dv-table" aria-labelledby="h-defect-drilldown">
+    <thead><tr><th scope="col">Defect</th><th scope="col">Latest verdict</th><th scope="col">Jira settle</th><th scope="col" class="num">Runs</th><th scope="col" class="num">USD</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Owner minutes</th><th scope="col">Next action</th></tr></thead>
+    <tbody class="dv-defect" data-defect="BCIN-31">
+    <tr class="dv-row"><th scope="row" class="mono"><label class="fr-key"><input type="checkbox" class="fr-pick dv-pick" id="dv-pick-0" aria-controls="dv-detail-0" aria-label="Show the runs and stages of BCIN-31"> BCIN-31</label></th><td><span class="note">not recorded</span></td><td>pass · window-open</td>
+      <td class="num">1</td><td class="num">$1.75</td><td class="num"><span class="note">not recorded</span></td>
+      <td class="num">0 min</td><td class="mono"><span class="note">not recorded</span></td></tr>
+    <tr class="dv-detail" id="dv-detail-0"><td colspan="8"><div class="dv-detail-inner"><h4>BCIN-31 <small>1 run</small></h4>
+    <div class="table-scroll"><table class="data-table dv-runs"><caption class="note">Runs of BCIN-31, newest first</caption>
+    <thead><tr><th scope="col">Date</th><th scope="col">Run</th><th scope="col">Mode</th><th scope="col">Verdict</th><th scope="col">Cost source</th><th scope="col" class="num">USD</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Owner minutes</th><th scope="col">Trace</th></tr></thead><tbody><tr><th scope="row" class="mono">2026-11-24</th><td class="mono">20261121T0100Z-claude</td><td>single</td>
+    <td><span class="note">not recorded</span></td><td>transcript</td><td class="num">$1.75</td>
+    <td class="num"><span class="note">not recorded</span></td><td class="num">0 min</td><td><span class="note">not recorded</span></td></tr></tbody></table></div>
+    <div class="dv-bars"><h4>Stages per run <small>one bar per run; segments in stage order</small></h4><div class="dv-measure dv-measure-usd" data-measure="usd"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude USD by stage: Jira read (read-ticket, ok): $0.25; (not recorded): $1.50" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="14.286" height="10" class="dv-phase-1" data-phase="Jira read" data-stage="read-ticket"><title>Jira read (read-ticket, ok): $0.25</title></rect><rect x="14.286" y="0" width="85.714" height="10" class="fr-muted" data-phase="(not recorded)" data-stage="(not recorded)"><title>(not recorded): $1.50</title></rect></svg><span class="fv-value"><b>$1.75</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-tokens" data-measure="tokens"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude tokens by stage: Jira read (read-ticket, ok): 250 tokens; (not recorded): 1.5k tokens" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="14.286" height="10" class="dv-phase-1" data-phase="Jira read" data-stage="read-ticket"><title>Jira read (read-ticket, ok): 250 tokens</title></rect><rect x="14.286" y="0" width="85.714" height="10" class="fr-muted" data-phase="(not recorded)" data-stage="(not recorded)"><title>(not recorded): 1.5k tokens</title></rect></svg><span class="fv-value"><b>1.8k tokens</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-ai" data-measure="ai"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude AI time by stage: Jira read (read-ticket, ok): 1 min; (not recorded): not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="dv-phase-1" data-phase="Jira read" data-stage="read-ticket"><title>Jira read (read-ticket, ok): 1 min</title></rect></svg><span class="fv-value"><b>not recorded</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-wall" data-measure="wall"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude wall time by stage: Jira read (read-ticket, ok): 1 min; (not recorded): not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="dv-phase-1" data-phase="Jira read" data-stage="read-ticket"><title>Jira read (read-ticket, ok): 1 min</title></rect></svg><span class="fv-value"><b>1 min</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div></div>
+    <div class="table-scroll"><table class="data-table dv-stages"><caption class="note">Stages of BCIN-31 run 20261121T0100Z-claude (2026-11-24 · single)</caption>
+    <thead><tr><th scope="col">Phase</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col" class="num">USD</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Wall time</th><th scope="col">Facts</th></tr></thead>
+    <tbody><tr><th scope="row">Jira read</th><td class="mono">read-ticket</td><td><span class="dv-status">ok</span></td>
+    <td class="num">$0.25</td><td class="num">250</td><td class="num">1 min</td>
+    <td class="num">1 min</td><td><span class="note">—</span></td></tr><tr><th scope="row">(not recorded)</th><td class="mono">(not recorded)</td><td><span class="note">—</span></td>
+    <td class="num">$1.50</td><td class="num">1.5k</td><td class="num"><span class="note">not recorded</span></td>
+    <td class="num"><span class="note">not recorded</span></td><td><span class="note">—</span></td></tr></tbody></table></div></div></td></tr></tbody></table></div>
+    <p class="note">Bars of one measure share a scale within a defect. Wall time includes owner waits.</p>
+    
+  </figure>
+    <div class="dv-across">
+    <h3 id="h-defect-stages">By stage, across defects <small>means skip unknown values; rates are over the runs that reached the stage</small></h3>
+    <div class="table-scroll"><table class="data-table dv-summary" aria-labelledby="h-defect-stages">
+    <thead><tr><th scope="col">Phase</th><th scope="col" class="num">Mean USD</th><th scope="col" class="num">Mean AI time</th><th scope="col" class="num">Mean wall time</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">n</th></tr></thead>
+    <tbody><tr><th scope="row">Jira read</th><td class="num">$0.25</td>
+    <td class="num">1 min</td><td class="num">1 min</td>
+    <td class="num">0%</td><td class="num">0%</td><td class="num">1</td></tr><tr><th scope="row">(not recorded)</th><td class="num">$1.50</td>
+    <td class="num"><span class="note">not recorded</span></td><td class="num"><span class="note">not recorded</span></td>
+    <td class="num">0%</td><td class="num">0%</td><td class="num">1</td></tr></tbody></table></div>
+    <h3 id="h-defect-mix">Inclusion next action <small>latest run per defect</small></h3>
+    <p class="note">No inclusion next action recorded.</p></div></div></details>
     <div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
@@ -79,86 +108,26 @@
   </tr></tbody>
   </table></div>
     <h3 class="sub-head">Turnaround</h3>
-    <ul class="turnaround" aria-label="Turnaround"><li><span>Defect resolved → AI verify label</span><span><span class="note">— nothing to measure</span></span></li></ul>
+    <ul class="turnaround turnaround-mini" aria-label="Turnaround"><li><span>Defect resolved → AI verify label</span><span><span class="note">— nothing to measure</span></span></li></ul>
   </section>
   <section class="section" aria-labelledby="h-defect-verify-cost-steps">
     <div class="section-head"><h2 id="h-defect-verify-cost-steps">Cost by step</h2>
       <p>Each run's steps, from its task-metric record. The steps add up to the Spend above, the sum of this function's records. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its steps and its record.</p></div>
-    <div class="table-scroll"><table class="cost-table cost-steps-table">
-    <caption class="note">Every run in this span, per step. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval.</caption>
-    <thead><tr><th scope="col">Step</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
-    <tbody><tr>
-    <th scope="row">read-ticket</th>
+    <div class="table-scroll"><table class="cost-table cost-steps-table cs-tickets-table">
+    <caption class="note">Every run in this span, per step. Tick a step to see it per ticket. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval. Model and thinking effort are the step's, else its record's.</caption>
+    <thead><tr><th scope="col">Step</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th><th scope="col">Model · effort</th></tr></thead>
+    <tbody class="cs-step" data-step="read-ticket">
+    <tr class="cs-step-row"><th scope="row"><label class="cs-key"><input type="checkbox" class="cs-pick" id="cs-pick-0" aria-label="Show the tickets of read-ticket"> read-ticket</label></th>
     <td>1</td><td>250</td><td>$0.25</td>
-    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr>
-    <th scope="row">(not recorded)</th>
+    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td><td>claude-opus-5-5</td></tr>
+    <tr class="cs-ticket-row"><th scope="row"><a class="mono jira-link" href="https://strategyagile.atlassian.net/browse/BCIN-31" target="_blank" rel="noopener noreferrer">BCIN-31</a></th>
+    <td>1</td><td>250</td><td>$0.25</td>
+    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td><td>claude-opus-5-5</td></tr></tbody><tbody class="cs-step" data-step="(not recorded)">
+    <tr class="cs-step-row"><th scope="row"><label class="cs-key"><input type="checkbox" class="cs-pick" id="cs-pick-1" aria-label="Show the tickets of (not recorded)"> (not recorded)</label></th>
     <td>1</td><td>1.5k</td><td>$1.50</td>
-    <td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr></tbody></table></div><p class="note cost-steps-note">(not recorded) is the cost of 1 record that carries no step trace: $1.50 of $1.75. Today that is the backfilled history; runs that write a stage trace split into steps.</p><h3 class="sub-head" id="h-defect-verify-cost-runs">Runs <span class="muted">(1)</span></h3>
-    <div class="table-filters" role="group" aria-label="Filters">
-    <label class="table-filter">Steps from
-      <select data-table="cost-runs" data-column="source"><option value="">All</option><option value="trace">trace</option></select></label>
-    <button type="button" class="bar-button" data-clear-table="cost-runs">Clear filters</button>
-    <span class="note" aria-live="polite">1 of 1 shown</span>
-  </div>
-    <div class="table-scroll"><table class="data-table cost-runs-table" aria-labelledby="h-defect-verify-cost-runs">
-      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="key">Run</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="startedAt">Started</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="source">Steps from</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="tokens">Tokens</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="usd">USD</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="aiMs">AI time</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="wallMs">Wall</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="gateWaitMs">Gate wait</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="sessionId">Session</button></th></tr></thead>
-      <tbody><tr>
-    <th scope="row">BCIN-31 <span class="mono note">defect-verify/BCIN-31/20261121T0100Z-claude</span>
-      <button type="button" class="ghost-button small" data-run-cost="claude:s-BCIN-31|defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json">Cost</button>
-      <template data-run-cost-for="claude:s-BCIN-31|defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json"><header class="dialog-head">
-    <div><p class="eyebrow">Cost · run</p>
-      <h2 id="evidence-title">BCIN-31 <span class="mono note">defect-verify/BCIN-31/20261121T0100Z-claude</span></h2>
-      <p class="note">Session <span class="mono">s-BCIN-31</span> · steps from trace · started 2026-11-24</p></div>
-    <button type="button" class="ghost-button" data-close>Close</button>
-  </header><section class="evidence-section" aria-label="Steps"><h3>Steps</h3>
-    <div class="table-scroll"><table class="run-cost-steps">
-      <thead><tr><th scope="col">Step</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
-      <tbody><tr>
-    <th scope="row">read-ticket</th>
-    <td>250</td><td>$0.25</td><td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr>
-    <th scope="row">(not recorded)</th>
-    <td>1.5k</td><td>$1.50</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr class="run-cost-total"><th scope="row">Run total</th>
-    <td>1.8k</td><td>$1.75</td>
-    <td><span class="muted">—</span></td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><section class="evidence-section" aria-label="Attempts"><h3>Attempts</h3><ul class="run-cost-attempts"><li>1 session ok
-    · <span class="mono">claude-opus-5-5</span> · <span class="note">effort not recorded</span></li></ul></section><p class="note">Cost from this run's task-metric record <span class="mono">defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json</span>.</p></template></th>
-    <td class="mono">2026-11-24</td><td>trace</td><td>1.8k</td><td>$1.75</td><td><span class="muted">—</span></td><td>10 min</td><td><span class="muted">—</span></td><td class="mono note">s-BCIN-31</td></tr></tbody></table></div>
-    
+    <td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td><td>claude-opus-5-5</td></tr>
+    <tr class="cs-ticket-row"><th scope="row"><a class="mono jira-link" href="https://strategyagile.atlassian.net/browse/BCIN-31" target="_blank" rel="noopener noreferrer">BCIN-31</a></th>
+    <td>1</td><td>1.5k</td><td>$1.50</td>
+    <td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td><td>claude-opus-5-5</td></tr></tbody></table></div>
   </section>
-  <section class="section dv-section" aria-labelledby="h-defect-drilldown"><div class="section-head"><h2 id="h-defect-drilldown">Cost by defect → run → stage</h2><p>defect-verify runs from their task-metric records, grouped by the Jira key; batch session overhead is its own row. Tick a defect to see its runs and stages.</p></div>
-    <figure class="fv-visual" id="dv-visual" aria-labelledby="dv-visual-name">
-    <figcaption id="dv-visual-name" class="fv-caption">Cost by defect, then by run and stage</figcaption>
-    <fieldset class="fv-toggle dv-toggle"><legend>Measure</legend>
-    <label><input type="radio" name="dv-measure" value="usd" checked> USD</label><label><input type="radio" name="dv-measure" value="tokens"> tokens</label><label><input type="radio" name="dv-measure" value="ai"> AI time</label><label><input type="radio" name="dv-measure" value="wall"> wall time</label>
-  </fieldset><ul class="fv-legend" aria-label="Stage bar colours"><li><i class="fv-swatch dv-phase-1" aria-hidden="true"></i>Jira read</li><li><i class="fv-swatch dv-phase-2" aria-hidden="true"></i>Build inclusion</li><li><i class="fv-swatch dv-phase-3" aria-hidden="true"></i>Case plan</li><li><i class="fv-swatch dv-phase-4" aria-hidden="true"></i>Case verify</li><li><i class="fv-swatch dv-phase-5" aria-hidden="true"></i>Verdict</li><li><i class="fv-swatch dv-phase-6" aria-hidden="true"></i>Comment post</li><li><i class="fv-swatch dv-phase-7" aria-hidden="true"></i>Apply</li><li><i class="fv-swatch fr-muted" aria-hidden="true"></i>(between steps)</li><li><i class="fv-swatch fr-swatch-unavailable" aria-hidden="true"></i>cost unavailable</li><li><i class="fv-swatch dv-swatch-failed" aria-hidden="true"></i>failed or skipped stage (outlined)</li></ul><div class="table-scroll"><table class="data-table fr-table dv-table" aria-labelledby="h-defect-drilldown">
-    <thead><tr><th scope="col">Defect</th><th scope="col">Latest verdict</th><th scope="col">Jira settle</th><th scope="col" class="num">Runs</th><th scope="col" class="num">USD</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Owner minutes</th><th scope="col">Next action</th></tr></thead>
-    <tbody class="dv-defect" data-defect="BCIN-31">
-    <tr class="dv-row"><th scope="row" class="mono"><label class="fr-key"><input type="checkbox" class="fr-pick dv-pick" id="dv-pick-0" aria-controls="dv-detail-0" aria-label="Show the runs and stages of BCIN-31"> BCIN-31</label></th><td><span class="note">not recorded</span></td><td>pass · window-open</td>
-      <td class="num">1</td><td class="num">$1.75</td><td class="num"><span class="note">not recorded</span></td>
-      <td class="num">0 min</td><td class="mono"><span class="note">not recorded</span></td></tr>
-    <tr class="dv-detail" id="dv-detail-0"><td colspan="8"><div class="dv-detail-inner"><h4>BCIN-31 <small>1 run</small></h4>
-    <div class="table-scroll"><table class="data-table dv-runs"><caption class="note">Runs of BCIN-31, newest first</caption>
-    <thead><tr><th scope="col">Date</th><th scope="col">Run</th><th scope="col">Mode</th><th scope="col">Verdict</th><th scope="col">Cost source</th><th scope="col" class="num">USD</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Owner minutes</th><th scope="col">Trace</th></tr></thead><tbody><tr><th scope="row" class="mono">2026-11-24</th><td class="mono">20261121T0100Z-claude</td><td>single</td>
-    <td><span class="note">not recorded</span></td><td>transcript</td><td class="num">$1.75</td>
-    <td class="num"><span class="note">not recorded</span></td><td class="num">0 min</td><td><span class="note">not recorded</span></td></tr></tbody></table></div>
-    <div class="dv-bars"><h4>Stages per run <small>one bar per run; segments in stage order</small></h4><div class="dv-measure dv-measure-usd" data-measure="usd"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude USD by stage: read-ticket, ok: $0.25; (not recorded): $1.50" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="14.286" height="10" class="fr-muted" data-phase="read-ticket" data-stage="read-ticket"><title>read-ticket, ok: $0.25</title></rect><rect x="14.286" y="0" width="85.714" height="10" class="fr-muted" data-phase="(not recorded)" data-stage="(not recorded)"><title>(not recorded): $1.50</title></rect></svg><span class="fv-value"><b>$1.75</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-tokens" data-measure="tokens"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude tokens by stage: read-ticket, ok: 250 tokens; (not recorded): 1.5k tokens" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="14.286" height="10" class="fr-muted" data-phase="read-ticket" data-stage="read-ticket"><title>read-ticket, ok: 250 tokens</title></rect><rect x="14.286" y="0" width="85.714" height="10" class="fr-muted" data-phase="(not recorded)" data-stage="(not recorded)"><title>(not recorded): 1.5k tokens</title></rect></svg><span class="fv-value"><b>1.8k tokens</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-ai" data-measure="ai"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude AI time by stage: read-ticket, ok: 1 min; (not recorded): not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fr-muted" data-phase="read-ticket" data-stage="read-ticket"><title>read-ticket, ok: 1 min</title></rect></svg><span class="fv-value"><b>not recorded</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div><div class="dv-measure dv-measure-wall" data-measure="wall"><div class="dv-run"><div class="fv-row "><span class="fv-label">2026-11-24 · single</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-31 run 20261121T0100Z-claude wall time by stage: read-ticket, ok: 1 min; (not recorded): not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fr-muted" data-phase="read-ticket" data-stage="read-ticket"><title>read-ticket, ok: 1 min</title></rect></svg><span class="fv-value"><b>1 min</b> <small class="mono">20261121T0100Z-claude</small></span></div></div></div></div>
-    <div class="table-scroll"><table class="data-table dv-stages"><caption class="note">Stages of BCIN-31 run 20261121T0100Z-claude (2026-11-24 · single)</caption>
-    <thead><tr><th scope="col">Phase</th><th scope="col">Stage</th><th scope="col">Status</th><th scope="col" class="num">USD</th><th scope="col" class="num">Tokens</th><th scope="col" class="num">AI time</th><th scope="col" class="num">Wall time</th><th scope="col">Facts</th></tr></thead>
-    <tbody><tr><th scope="row">read-ticket</th><td class="mono">read-ticket</td><td><span class="dv-status">ok</span></td>
-    <td class="num">$0.25</td><td class="num">250</td><td class="num">1 min</td>
-    <td class="num">1 min</td><td><span class="note">—</span></td></tr><tr><th scope="row">(not recorded)</th><td class="mono">(not recorded)</td><td><span class="note">—</span></td>
-    <td class="num">$1.50</td><td class="num">1.5k</td><td class="num"><span class="note">not recorded</span></td>
-    <td class="num"><span class="note">not recorded</span></td><td><span class="note">—</span></td></tr></tbody></table></div></div></td></tr></tbody></table></div>
-    <p class="note">Bars of one measure share a scale within a defect. Wall time includes owner waits.</p>
-    
-  </figure>
-    <div class="dv-across">
-    <h3 id="h-defect-stages">By stage, across defects <small>means skip unknown values; rates are over the runs that reached the stage</small></h3>
-    <div class="table-scroll"><table class="data-table dv-summary" aria-labelledby="h-defect-stages">
-    <thead><tr><th scope="col">Phase</th><th scope="col" class="num">Mean USD</th><th scope="col" class="num">Mean AI time</th><th scope="col" class="num">Mean wall time</th><th scope="col" class="num">Failed</th><th scope="col" class="num">Skipped</th><th scope="col" class="num">n</th></tr></thead>
-    <tbody><tr><th scope="row">read-ticket</th><td class="num">$0.25</td>
-    <td class="num">1 min</td><td class="num">1 min</td>
-    <td class="num">0%</td><td class="num">0%</td><td class="num">1</td></tr><tr><th scope="row">(not recorded)</th><td class="num">$1.50</td>
-    <td class="num"><span class="note">not recorded</span></td><td class="num"><span class="note">not recorded</span></td>
-    <td class="num">0%</td><td class="num">0%</td><td class="num">1</td></tr></tbody></table></div>
-    <h3 id="h-defect-mix">Inclusion next action <small>latest run per defect</small></h3>
-    <p class="note">No inclusion next action recorded.</p></div></section>
+  

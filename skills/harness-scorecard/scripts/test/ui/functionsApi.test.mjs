@@ -31,6 +31,23 @@ const ledger = { rows, receipts }
 const withRecords = [...receipts, { ...receipts[0], sourceId: 'taskmetrics' }]
 const get = (path, query = '') => apiResponse(path, new URLSearchParams(query), ledger, AS_OF)
 
+// SPEC defect-verify-auto-mode B2, B3: the coverage tile's scope and its QA owner drilldown.
+describe('/api/functions → defect-verify coverage by QA owner', () => {
+  it('carries the scope of the latest Jira read and one row per QA owner of the eligible defects', () => {
+    const team = receipts.map((r) => (r.sourceId === 'jira' ? { ...r, ownerScope: { kind: 'team', name: 'QA consumption team', owners: 13 } } : r))
+    const dv = apiResponse('/api/functions', new URLSearchParams(), { rows, receipts: team }, AS_OF).body.functions.find((f) => f.id === 'defect-verify')
+    expect(dv.verifyCoverage.scope).toEqual({ kind: 'team', label: 'QA consumption team (13 owners)', members: [] })
+    expect(dv.verifyCoverage.owners).toEqual([
+      { owner: 'no QA owner recorded', accountId: null, eligible: 2, verified: 2, coverage: 1, keys: ['BCIN-1', 'BCIN-2'], verifiedKeys: ['BCIN-1', 'BCIN-2'] },
+    ])
+  })
+
+  it('a Jira receipt with no scope read only yours', () => {
+    expect(get('/api/functions').body.functions.find((f) => f.id === 'defect-verify').verifyCoverage.scope).toEqual({ kind: 'you', label: 'you only' })
+    expect(get('/api/functions').body.functions.find((f) => f.id === 'automation-review').verifyCoverage).toBe(undefined)
+  })
+})
+
 describe('/api/functions', () => {
   const { status, body } = get('/api/functions')
   const fn = (id) => body.functions.find((f) => f.id === id)

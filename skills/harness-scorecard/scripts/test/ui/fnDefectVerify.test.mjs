@@ -215,12 +215,14 @@ describe('Defect verify drilldown: empty state and mounting', () => {
     })
   })
 
-  it('the Defect verify tab shows it after the AI-verified defects list', () => {
+  // SPEC defect-verify-auto-mode C4, C8: it is "Tickets behind this" in the cost block, before the AI-verified defects.
+  it('the Defect verify tab shows it inside the cost block, before the AI-verified defects list', () => {
     const ledger = { rows: defectVerifyRows, receipts: ['taskmetrics', 'verify', 'usage'].map((id) => receipt(id)) }
     const fn = apiResponse('/api/functions', new URLSearchParams(), ledger, AS_OF).body.functions.find((f) => f.id === 'defect-verify')
     const html = functionPanel(fn, { verified: { defects: [] } })
     expect(html).toContain('id="h-defect-drilldown"')
-    expect(html.indexOf('id="h-defect-drilldown"')).toBeGreaterThan(html.indexOf('id="h-defect-verified"'))
+    expect(html.indexOf('id="h-defect-drilldown"')).toBeGreaterThan(html.indexOf('Tickets behind this'))
+    expect(html.indexOf('id="h-defect-drilldown"')).toBeLessThan(html.indexOf('id="h-defect-verified"'))
   })
 
   it('index.html links defectVerify.css', () => {

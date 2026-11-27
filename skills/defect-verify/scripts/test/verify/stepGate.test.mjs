@@ -51,3 +51,13 @@ describe('missingGate', () => {
     expect(result.refused).toEqual([])
   })
 })
+
+describe('missingGate by mode (auto-mode A2)', () => {
+  it('auto mode needs no gate for any step', () => {
+    for (const name of ['comment', 'apply', 'browser-confirm']) expect(missingGate([], name, 'auto')).toBeNull()
+  })
+  it('interactive mode (and the default) keeps the gates', () => {
+    expect(missingGate([], 'comment', 'interactive')).toBe('approve-verdict')
+    expect(missingGate([], 'browser-confirm')).toBe('approve-cases')
+  })
+})

@@ -13,12 +13,13 @@ import { join } from 'node:path'
 import { attemptWindows, buildDefectRecord, harnessVersionOf, outcomeOf } from './taskMetrics.mjs'
 import { parseRunDir } from './runDir.mjs'
 import { runShareUsage, stepWindowsOf } from './runShare.mjs'
-import { attemptCostsOf, singleRunUsage } from './runUsage.mjs'
+import { attemptCostsOf, runEffortLevelOf, singleRunUsage } from './runUsage.mjs'
 import { runStepsOf } from './runSteps.mjs'
 import { stageFactsOf } from './stageFacts.mjs'
 import { artifactGaps, renderGapWarning, traceGaps } from './traceGaps.mjs'
 import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
 import { batchEffortOf, readRunEffort, runEffortOf } from './runEffort.mjs'
+import { readRunMode } from './runMode.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
 const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
@@ -105,7 +106,7 @@ const recordOf = async (runDir, deps) => {
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
-      facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
+      facts: { mode: readRunMode(runDir, deps), effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null,
     }),
   }

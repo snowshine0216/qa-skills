@@ -51,14 +51,20 @@ const LEGEND = [
   { cls: 'fr-swatch-unavailable', label: 'cost unavailable' }, { cls: 'dv-swatch-failed', label: 'failed or skipped stage (outlined)' },
 ];
 
-const sectionHead = (desc) => `<div class="section-head"><h2 id="h-defect-drilldown">Cost by defect → run → stage</h2>${desc ? `<p>${esc(desc)}</p>` : ''}</div>`;
+const sectionHead = (desc, tag = 'h2') => `<div class="section-head"><${tag} id="h-defect-drilldown">Cost by defect → run → stage</${tag}>${desc ? `<p>${esc(desc)}</p>` : ''}</div>`;
 const DESC = 'defect-verify runs from their task-metric records, grouped by the Jira key; batch session overhead is its own row. Tick a defect to see its runs and stages.';
+
+const EMPTY = '<p class="empty">No defect-verify run recorded in this span.</p>';
+const visual = (block) => `${figure('dv-visual', 'Cost by defect, then by run and stage', `${toggle()}${legend(LEGEND, 'Stage bar colours')}${defectTable(block)}`, '', 'Bars of one measure share a scale within a defect. Wall time includes owner waits.')}
+    ${acrossDefects(block)}`;
 
 // block: /api/functions defect-verify defectVerify.
 export const defectVerifySection = (block) => {
-  if (!block?.defects?.length) return `<section class="section" aria-labelledby="h-defect-drilldown">${sectionHead('')}<p class="empty">No defect-verify run recorded in this span.</p></section>`;
-  const body = `${toggle()}${legend(LEGEND, 'Stage bar colours')}${defectTable(block)}`;
+  if (!block?.defects?.length) return `<section class="section" aria-labelledby="h-defect-drilldown">${sectionHead('')}${EMPTY}</section>`;
   return `<section class="section dv-section" aria-labelledby="h-defect-drilldown">${sectionHead(DESC)}
-    ${figure('dv-visual', 'Cost by defect, then by run and stage', body, '', 'Bars of one measure share a scale within a defect. Wall time includes owner waits.')}
-    ${acrossDefects(block)}</section>`;
+    ${visual(block)}</section>`;
 };
+
+// The same table without its own section, for "Tickets behind this" in the cost block (SPEC defect-verify-auto-mode C4).
+export const defectVerifyBody = (block) => (block?.defects?.length
+  ? `<div class="dv-section">${sectionHead(DESC, 'h3')}${visual(block)}</div>` : EMPTY);

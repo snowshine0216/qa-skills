@@ -182,7 +182,7 @@ the owner "Why was this fix only a proposal?" in Needs your input (free text: th
 | `explore.live-minutes` | How long were the explore invocations live? *(total)* Lower is better (X7b) | explore run | `explore_run` records in scope | Σ `context.live_minutes` (invocation live minutes: setup, Bombadil runs, replays, postflight) | — | taskmetrics |
 | `verify.decided` | Could the verifier reach a verdict? | verification | every verify label (pass, fail, block) | pass or fail (a verdict) | — | Jira |
 | `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
-| `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
+| `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (§5 eligible-set rule: resolved Done on a roster QA owner's defect or feature) | carries a verify label | — | Jira |
 | `escape.recall` | Of the defects on features `qa-test-run` tested, how many did the AI find before people did? (Stage 3) | defect on a qa-test-run feature (`facts.escapeState`, SPEC-stage-3 §1) | `ai-found` (claim label, Regression = new feature) whose genuineness is `real`, plus `confirmed` escapes (`ai-missed`, or confirmed in the review queue); rejected candidates, `not-real` AI defects and confirmed escapes that are archived or Won't Fix (SPEC-data-accuracy §4.2) are outside n; an AI claim label found later beats an earlier "rejected" answer (SPEC-nft-authentic §4.6) | `ai-found` | AI defect genuineness not settled; candidate not answered | Jira, qa-test-run runs, corrections |
 | `escape.by-step` | Where did confirmed escapes slip through? *(count)* | confirmed escape | — | count per *missed at*: plan, run, misclassified, filing, out of reach, not given; weekly by created day | — | corrections |
 | `escape.by-code` | Which kinds of miss repeat? *(count)* | confirmed escape | — | count per code of the signed `escape-codebook.md`, plus *code retired* and *not coded* | no signed codebook → `unavailable` (`NO_CODEBOOK`) | corrections, codebook |
@@ -319,8 +319,21 @@ an approved plan, features tested, AI new-feature defects.
 |---|---|---|---|
 | `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
 | `automation-fix` | Automation fix | `fixareview`, `fixdirect` (SPEC-verify-areview-cost §4.3, D3) | `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`, `turnaround.fix-merge`; counts: fixes attempted, draft / PRs opened, merged, proposal only (with the owner's reasons), by origin; the fix episode list; Cost by step over both fix skills |
-| `rtt-verify` | RTT verify | `verify` (`defect-verify`) | `verify.precision`, `verify.fallback`, `verify.coverage` |
+| `defect-verify` (old id `rtt-verify`) | Defect verify | `verify` (`defect-verify`) | `verify.precision`, `verify.coverage` (tiles; `verify.fallback` stays computed and in the API but left the tab and its Overview headline 2026-11-27, SPEC defect-verify-auto-mode B1) |
 | `new-feature-test` | New feature test | `plan`, `run`, `author` (plus the `qa-test-explore` `explore_run` task metrics in its totals, X7b) | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code`, `explore.candidates`, `explore.bombadil-only`, `explore.replay-rate`, `explore.live-minutes` (section Exploration); Cost by feature → round with Plan / Run / Explore USD |
+
+**Defect verify tab** (SPEC defect-verify-auto-mode B, C; 2026-11-27). Tiles: `verify.precision`, `verify.coverage`
+(with its scope line). Under them, **Coverage by QA owner**: the `verify.coverage` population (eligible verify rows in
+the filter) grouped by `facts.qaOwner` (`{ accountId, displayName }` only: the defect's own QA Owner, else its owned
+feature's), with eligible, verified, coverage and the defect keys, sortable and filterable; "no QA owner recorded"
+(a row stored before owners were kept, or no owner anywhere) last. Cost · time · model: a compact totals strip; the
+Spend names its **tickets** (distinct Jira keys of the defect-verify runs in the span); model chips add the thinking
+effort the record steps name (`model · effort`, the record's `context.effort` when a step names none; the model alone
+when neither); **Tickets behind this (n)** holds Cost by defect → run → stage. A stage with no recorded `phase` (records
+written before phases) takes it from its step name (defect-verify `PHASES`); `(between steps)` and unknown names stay
+unphased. Cost by step: each step row names its models and efforts and expands into one row per ticket (key, runs,
+tokens, USD, AI time, wall, model · effort; "not recorded" with neither); no Runs table on this tab. Order: intro and
+tiles, Cost · time · model, Cost by step, AI-verified defects.
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
 per-skill columns below like every skill key.
@@ -714,7 +727,7 @@ labels = ai-escaped) AND created >= <the later of 2026-10-01 and the day of the 
 | Recall against escapes for New feature test (`escape.recall`, `escape.by-step`, `escape.by-code`) | **Stage 3, built** (SPEC-stage-3; truth = owner-confirmed escapes, not golden sets) |
 | Defect-filing recall | **Dropped** (SPEC-stage-3 decision 2: covered by the two function recalls) |
 | Cost per success, model comparison | **Stage 2, built** (§3 "Cost per success"; `RECEIPTS_SINCE` 2026-11-16) |
-| `verify.coverage` eligible-set rule | **Stage 1**: defects resolved Done where you are QA Owner (`cf[10520]`) on the defect or its linked feature (approved 2026-11-14) |
+| `verify.coverage` eligible-set rule | **Stage 1**: defects resolved Done where you are QA Owner (`cf[10520]`) on the defect or its linked feature (approved 2026-11-14). **Since 2026-11-27** (SPEC defect-verify-auto-mode B2) the owner is any account of the QA consumption team roster (`lib/qa-owners/consumption.json`, Jira filter 30581): the owned search is `cf[10520] in (<roster>)`, `= currentUser()` only when the roster is empty. The tile names its scope (*QA consumption team (n owners)* or *you only*, from the latest `jira` receipt's `ownerScope`; a receipt without it read only yours) |
 | `author.contract-coverage` | Stage 1 where the contract is on disk, otherwise `unavailable` |
 | `plan.coverage` with the human-approved plan as "expected" | **Stage 1** (needs the frozen AI draft, §7) |
 | `plan.coverage` / `run.detection` against independent golden expected sets | **Deferred** (SPEC-stage-3: escapes give independent truth at no up-front cost) |

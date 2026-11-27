@@ -22,14 +22,20 @@ const sourcesOf = (skills) => COST_SKILLS.filter((s) => skills.has(s.runSkill) &
 
 const isWhole = (share) => share.whole
 
+// The record's model and its run's main thinking effort (context.effort, SPEC defect-verify-auto-mode A6): what a
+// step that names neither ran on. Unknown stays null.
+const recordModelOf = (row) => ({ model: row.model ?? null, effort: row.facts.context?.effort ?? null })
+
 const notRecordedStep = (share) => ({
   name: NOT_RECORDED, status: null, group: 'unrecorded', phase: null, usd: share.costUsd,
   usdSource: share.costUsd === null ? null : share.row.facts.costSource ?? null, tokens: null, aiMs: null, wallMs: null, gateWaitMs: null, shared: false,
+  ...recordModelOf(share.row),
 })
 
 const stepsOf = (share) => {
   const { steps, costSource } = share.row.facts
-  return isWhole(share) && Array.isArray(steps) && steps.length ? steps.map((s) => stepView(s, costSource)) : [notRecordedStep(share)]
+  const fallback = recordModelOf(share.row)
+  return isWhole(share) && Array.isArray(steps) && steps.length ? steps.map((s) => stepView(s, costSource, fallback)) : [notRecordedStep(share)]
 }
 
 const totalsOf = (share, steps) => ({

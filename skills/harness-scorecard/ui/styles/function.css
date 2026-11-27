@@ -147,3 +147,6 @@
 .cost-sessions { margin: 12px 0; }
 .cost-sessions > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .cost-sessions-table td .note { display: inline-block; max-width: 36ch; }
+.turnaround-mini { display: flex; flex-wrap: wrap; gap: var(--s2); background: none; border: 0; }
+.turnaround-mini li { flex: 1 1 14rem; padding: var(--s1) var(--s3); font-size: 11px; border: 1px solid var(--line); border-radius: var(--radius); }
+.turnaround-mini b { font-size: 12px; }

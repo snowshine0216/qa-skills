@@ -20,7 +20,7 @@ export const canonicalTabId = (id) => (Object.hasOwn(TAB_ALIASES, id) ? TAB_ALIA
 export const INTRO = Object.freeze({
   'automation-review': 'Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.',
   'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
-  'defect-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
+  'defect-verify': 'Verification of resolved defects: does an AI pass hold, and how many eligible defects does the AI verify?',
   'new-feature-test': 'New-feature testing: test plan coverage, test run detection, Bombadil exploration by qa-test-explore, automation authored by qa-wdio-author, and escapes.',
   'feature-delivery': 'Delivery of every feature in a release (dev, QA and fixes), not only the ones the AI tested: how long it took, stage by stage, and how often it came back from validation.',
   'formal-verification': 'Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.',
@@ -36,7 +36,7 @@ export const SECTIONS = Object.freeze({
     { title: 'Fixes', who: 'automation-review fix folders and direct qa-wdio-fix-jobs runs · settled by the PR and 14 days of daily runs', ids: ['fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized'], lists: ['fixes'] },
   ],
   'defect-verify': [
-    { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/defect-verify)', ids: ['verify.precision', 'verify.fallback', 'verify.coverage'] },
+    { title: 'Verify', who: 'strategy-test sessions verifying resolved defects (output/defect-verify)', ids: ['verify.precision', 'verify.coverage'], lists: ['verifyOwners'] },
   ],
   'new-feature-test': [
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },
@@ -73,7 +73,7 @@ export const layoutOf = (id) => LAYOUTS[id] ?? DEFAULT_LAYOUT;
 export const HEADLINE = Object.freeze({
   'automation-review': ['areview.prod-precision', 'areviewhand.conclusive', 'defect.precision'],
   'automation-fix': ['fix.success', 'fix.precision', 'fix.unauthorized'],
-  'defect-verify': ['verify.precision', 'verify.fallback', 'verify.coverage'],
+  'defect-verify': ['verify.precision', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
   'formal-verification': ['formal.tla.plans', 'formal.pbt.runs', 'formal.cost.model-share', 'formal.base.backlog-open'],
 });

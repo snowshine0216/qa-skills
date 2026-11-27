@@ -1942,6 +1942,22 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - Owner requested that omitted `applicationId` use the default application settings for moderation email, and that `GET /admin/topics` cover no parameters plus supported filter combinations.
 - Owner also requested verification of how the moderation endpoints are presented in Swagger/OpenAPI. Captured for BCIN-10482 plan revision; draft knowledge only.
 
+## 2026-11-07 — BCIN-1140 authoring run: Workstation editor + lane-model lessons (operator draft)
+
+- tec-l-1183620 is reachable only through HTTP proxy 10.27.7.110:8080 (owner); without it the host looks powered off. Applies to curl (`-x`), Node fetch (`NODE_USE_ENV_PROXY=1`), newman (`HTTPS_PROXY`), playwright-cli (`launchOptions.proxy` in `--config`).
+- Workstation Application editor (26.12, tec-l-1183620): the list is at `/apps/workstation/` (trailing slash) → sidebar Applications; open an existing application with right-click name → Edit (click/double-click only select or rename); the editor renders inside iframe `#homeScreenConfigEditor` (`playwright-cli run-code` + `frameLocator`); Visualization Settings is its own left-nav item; Maximize Visualization and Show Data are children of the Visualization General Interactivity group.
+- Workstation's UI language did not follow the browser locale (de-DE) or Library "My Language"; the whole shell stayed English. Likely the Intelligence Server user language; unverified.
+- Lane economics measured on this run: Haiku at low effort matched Sonnet at low effort on UI observation quality at the same token count (≈110–140k per case) when the brief gave an explicit click path; an ambiguous Pre line wasted one Haiku attempt. Scripted REST checks and fixture setup cost no model tokens. Evidence: output/qa-test-run/BCIN-1140-authoring/runs/20261107-1616/harness/lane-costs.md.
+- Source: BCIN-1140 authoring run 20261107-1616. Draft capture only; promote into strategy-test topics after operator review.
+
+## 2026-11-11 — BCIN-1140 test objects + owner facts (operator draft)
+
+- Time Series visualization keeps showing its tooltip when the application sets `visualizationSettings.tooltip:false`; the owner (Xue Yin) calls this a known current limitation of BCIN-1140 (26.12), not a defect.
+- Application home screen "Dashboard as home" has redirect issues on 26.12 (owner); BCIN-1140 fixtures use "Library as home". With Library as home a consumer only finds dashboards in its own Library, so test objects must be added to each tester account's Library.
+- MicroStrategy REST reports the Modern Grid's `visualizationType` as `microcharts` and the ESRI map as `google_map` (Google Map v2 is `google_maps_v2`, Mapbox is `geospatial_service`); owner confirmed on DS_BCIN1140_Core / DS_BCIN1140_Breath, tec-l-1183620.
+- Node fetch to tec-l-1183620 needs `node --use-system-ca` (MicroStrategy Root CA is in the macOS System keychain); otherwise SELF_SIGNED_CERT_IN_CHAIN.
+- Source: owner chat 2026-11-11 and read-only REST of objects AAFA68DC…, A9C87708…. Draft capture only; promote after operator review.
+
 ## 2026-11-19 — BCIN-6386 WDIO objects on u6btx (owner-supplied)
 
 - Owner supplied the BCIN-6386 automation objects on mci-u6btx-dev, project MicroStrategy Tutorial, folder BCIN-6386 (Public Objects/Reports, ID 5D078F27E34F3FA2F407DBAD10C111E5): RPT_BCIN6386_NoDeps 0DAA9C668B4921FB3172AC883B4CC147 and RPT_BCIN6386_Standard 028C001A4645A59FE710A4B317CBFB74. The automation user is `app`. Run: output/qa-wdio-author/BCIN-6386/runs/20261119T014955Z-3841e9d0. Draft knowledge only.

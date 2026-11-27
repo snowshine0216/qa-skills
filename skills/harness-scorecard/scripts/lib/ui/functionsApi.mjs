@@ -21,6 +21,7 @@ import { formalTab } from './formalTab.mjs'
 import { featureRounds } from './featureRounds.mjs'
 import { defectVerify } from './defectVerify.mjs'
 import { functionEffort, skillEffort } from './thinkingEfforts.mjs'
+import { coverageByOwner, coverageScope } from './verifyOwners.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
@@ -58,7 +59,11 @@ const functionBlock = (fn, rows, options) => ({
   // New feature test: escapes, and Cost by feature → round (SPEC-plan-run-metrics M5, featureRounds.mjs).
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options), featureRounds: featureRounds(rows, options) } : {}),
   // Defect verify: defect → run → stage drilldown, batch overhead, stage table (SPEC-verify-metrics, defectVerify.mjs).
-  ...(fn.id === 'defect-verify' ? { defectVerify: defectVerify(rows, options) } : {}),
+  // and the coverage tile's scope and QA owner drilldown (SPEC defect-verify-auto-mode B2, B3, verifyOwners.mjs).
+  ...(fn.id === 'defect-verify' ? {
+    defectVerify: defectVerify(rows, options),
+    verifyCoverage: { scope: coverageScope(options.receipts, rows, options), owners: coverageByOwner(rows, options) },
+  } : {}),
   // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
   ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),
   // Formal verification (SPEC-scorecard-formal-tab §3): funnels, PBT runs, plan-run costs, side by side, surfaces.

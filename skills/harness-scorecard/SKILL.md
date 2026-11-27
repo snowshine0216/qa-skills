@@ -77,3 +77,7 @@ The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exceptio
   [--limit N]`, or `/api/tc-fail-frequency`. Each row is one TC in one pipeline: failed rounds over
   reviewed rounds, last failure and its version, last class, current streak and Jira. MultiJob
   parents are left out.
+- **Defect verify coverage:** a defect is eligible when it is resolved Done and a QA owner on the QA consumption
+  team roster (`lib/qa-owners/consumption.json`) owns it or its feature. The tile names its scope, and
+  *Coverage by QA owner* lists eligible, verified and coverage per owner. Only the owner's account id and display
+  name are stored. Rows collected before this read *no QA owner recorded* until the next `collect --sources jira`.
