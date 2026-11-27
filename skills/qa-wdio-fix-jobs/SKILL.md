@@ -2,7 +2,7 @@
 name: qa-wdio-fix-jobs
 disable-model-invocation: true
 description: Fix failing Library WDIO Jenkins jobs by changing oracles, not freezing inventory. Human-invoked only.
-version: 0.1.0
+version: 0.2.0
 command: bash skills/qa-wdio-fix-jobs/scripts/run.sh
 ---
 
@@ -26,9 +26,10 @@ Human-invoked only (`disable-model-invocation: true`).
 
 - Methodology: [references/methodology.md](references/methodology.md)
 - Plan template: [references/plan-template.md](references/plan-template.md)
-- Measurement: this skill records no outcomes (ADR-0044 and its 2026-11-22 amendment, ADR-0052). It
-  leaves session stamps, a step trace and, via `record-pr`, the PR link; `harness-scorecard` measures
-  cost and outcome from the run folder, the PR (matched on GitHub when unrecorded) and later Jenkins results.
+- Measurement: a direct run writes its own `wdio_fix_run` task metrics records (see [Metrics](#metrics)):
+  cost, time, the approval waits and the owner's minutes per approved plan. It also leaves session stamps,
+  a step trace and, via `record-pr`, the PR link; `harness-scorecard` judges the outcome from the PR (matched
+  on GitHub when unrecorded) and later Jenkins results (ADR-0044 and its 2026-11-22 amendment, ADR-0052).
 
 ## Assertion and risky changes need explicit approval (hard rule)
 
@@ -48,6 +49,21 @@ entry naming the flag (the key name is historical; it holds every approved risky
 change). A flag no approved entry names is reported unapproved in the PR. Locator
 and interaction-step fixes, and new waits the scan does not flag, don't need this
 extra approval.
+
+Each such approval is a halt like the plan halt (step 3). Before you stop, run
+`run.sh plan-review open --run-dir <run-dir>`. When the human approves, add the
+`authorization.assertion_changes` entry and record the new approval digests and
+`approved_at` in `fix_plan.json` (a new `authorization_digest` starts a new metrics round).
+Then run `run.sh plan-review close --run-dir <run-dir>`, ask the owner how many minutes it
+took, and record them, naming the round the owner was asked in:
+
+```
+node lib/task-metrics/cli/effort.mjs --run-dir <run-dir> --skill qa-wdio-fix-jobs --activity assertion-approval --minutes <n> --round '<folder>@<digest8>'
+```
+
+`<digest8>` is the 8 hex digits after `sha256:` of the `approval.authorization_digest` that
+was in `fix_plan.json` when you asked (before you recorded the new one), or `draft` when no
+plan was approved yet.
 
 ## Where to invoke
 
@@ -96,7 +112,13 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh extract --console-file <path>
 ```
 
 Run root is the primary checkout (`QA_SKILLS_MAIN_ROOT` override):
-`output/qa-wdio-fix-jobs/<job>/`.
+`output/qa-wdio-fix-jobs/<job>/`. As soon as you have chosen a run folder, before extracting anything,
+create it and stamp the session start from the primary checkout (once per run folder and session, also
+when you resume), so the diagnosis and planning work counts in the run's metrics:
+
+```
+mkdir -p <run-dir> && bash skills/qa-wdio-fix-jobs/scripts/run.sh begin --run-dir <run-dir>
+```
 
 At setup and every resumed session, verify the selected web checkout's repository
 guard from the primary qa-skills checkout:
@@ -152,9 +174,24 @@ Write `work/fix_plan.md` and `work/fix_plan.json` from
 It must include the local HEADLESS command with extracted `baseUrl` + tester +
 `tcList`, and the CI retrigger with `Branch=<web-dossier fix branch>`, the same
 `tcList`, and stored `ExtraArgs`. Render the reuse table with the human plan.
-STOP until a human approves both. After that approval, record the current
-`authorization_digest`, `human_plan_sha256`, and `reuse_digest` in
-`fix_plan.json`; an approval flag without matching digests has no authority.
+STOP until a human approves both. Right before you stop, open the approval gate:
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh plan-review open --run-dir <run-dir>
+```
+
+After that approval, record the current `authorization_digest`, `human_plan_sha256`,
+`reuse_digest` and `approved_at` in `fix_plan.json`; an approval flag without matching
+digests has no authority. Then close the gate, ask the owner how many minutes the
+review took, and record the answer (both best effort: a failed call never blocks the run):
+
+```
+bash skills/qa-wdio-fix-jobs/scripts/run.sh plan-review close --run-dir <run-dir>
+node lib/task-metrics/cli/effort.mjs --run-dir <run-dir> --skill qa-wdio-fix-jobs --activity plan-approval --minutes <n> --round '<folder>@draft'
+```
+
+`<folder>` is the run folder's name. Record one entry per owner answer: an answer that
+approves the plan and its listed assertion changes together is one `plan-approval` entry.
 
 **Done when:** both plan files and `page_object_reuse.json` exist, their permitted
 paths/operations and canonical steps agree, and the human-approved digests match.
@@ -239,8 +276,8 @@ bash skills/qa-wdio-fix-jobs/scripts/run.sh pr-body --run-dir <run-dir> --job <j
 ```
 
 Open the PR only from that file (`gh pr create --body-file <run-dir>/work/PR.md`) and never
-hand-edit the block. Then run `run.sh record-pr --run-dir <run-dir> --url <PR URL>` (writes `events/pr-link-*.json`;
-refuses a run dir outside `output/qa-wdio-fix-jobs/` or an automation-review `handoff/fix/<slug>/` folder).
+hand-edit the block. Then run `run.sh record-pr --run-dir <run-dir> --url <PR URL>` (writes `events/pr-link-*.json`
+and then the run's [metrics](#metrics) records; refuses a run dir outside `output/qa-wdio-fix-jobs/` or an automation-review `handoff/fix/<slug>/` folder).
 The body always carries one `ai-qa/v1` results block (the retired results-block parser's format, extended): the TCs fixed (default: the plan's selected cases) and
 not fixed, job and build, the plan approval with `authorization_digest` and `human_plan_sha256`,
 the approved `assertion_changes` from `fix_plan.json`, and every safety-scan flag in the diff
@@ -294,6 +331,33 @@ and `AUTOMATION_REVIEW_SESSION_CASE` refuses any other case. The limits are code
 Exit 0 means go on (`worktree`, `validate`, `candidate`, `local-run`) or a draft PR (`publish`); exit 3 is the
 attempt's end with its `status` (`proposal-only`, `failed`, `refused`) and `reason`; exit 1 is usage.
 Both modes: stamped verbs write `receipts/` and `trace.jsonl` steps in the run folder (`--run-dir`/`--plan`, or `handoff/fix/<slug>/`).
+
+## Metrics
+
+A direct run writes one `qa-task-metrics/v1` `wdio_fix_run` record per round to `<run-dir>/metrics/`
+(one file per round; older versions stay in `metrics/versions/`). A round is one approved fix plan,
+identified by its `approval.authorization_digest`: the work before the first approval is round
+`<folder>@draft`, and each new digest (a re-approved plan, an approved assertion change) starts round
+`<folder>@<digest8>`. Earlier rounds are kept from the folder's existing records, because
+`work/fix_plan.json` holds only the current approval.
+
+- **When:** `record-pr` writes the records after recording the PR, and you run
+  `bash skills/qa-wdio-fix-jobs/scripts/run.sh metrics --run-dir <run-dir>` from the primary checkout as
+  the last step before "Telemetry (run last)", for every run folder of the session, PR or not.
+  `--dry-run` prints the records and writes nothing. Both are best effort and never block the run.
+- **What:** one attempt per stamped session (from `run.sh begin` and the stamped verbs to the
+  `metrics` verb, which stamps the session end), and steps for the trace stages, the `plan-review`
+  gate and `(between steps)` (the editing work). The verdict is `pr-opened`, `proposal-only`,
+  `failed` or `in-progress`; the context has the jobs, `failed_tc_count`, `build` and `pr_count`.
+- **Cost:** only from a Claude transcript. A Codex session makes the round's cost `unavailable`
+  (every cost null, never a guess); its tokens are kept only when the runtime reported them.
+- **Owner time:** the gate clock (`context.gate_wall_seconds`) is the closed `plan-review` time in
+  `trace.jsonl`; the owner's minutes come from `metrics/human-effort.jsonl`, written by
+  `lib/task-metrics/cli/effort.mjs` (`plan-approval` at step 3, `assertion-approval` at each
+  assertion or risky-change approval).
+- An approved-draft `--case` folder gets no record: automation-review's `script_fix` records cover it.
+
+The harness scorecard reads only these records, never the session logs.
 
 ## Telemetry (run last)
 

@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, expect, test } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { readFixJobs } from '../../../../harness-scorecard/scripts/lib/readers/skills/fixJobsIndex.mjs'
+import { readTaskMetrics, validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
+import { DIGEST_1, planWith, short } from '../metrics/fixtures.mjs'
+import { S1, envOf, runSh, writeJson, writeStamp } from '../metrics/ioFixtures.mjs'
 
 // T11b `run.sh record-pr --run-dir <dir> --url <PR>`: a direct fix records the PR it opened as one events/pr-link
 // file, stamped and traced like the other verbs. Synthetic run dirs under a temp primary checkout
@@ -155,4 +158,33 @@ test('an oversized or symlinked pr-link file is not read as the PR already on fi
   const result = recordPr(['--run-dir', dir, '--url', URL_25302])
   expect(result.status, result.stderr).toBe(0)
   expect(jsonLine(result.stdout)).toMatchObject({ status: 'recorded' })
+}, 65000)
+
+// T31: after recording the PR, record-pr writes the run's wdio_fix_run records (best effort): its exit code and its
+// one stdout line are unchanged, and a --case fix folder gets no record.
+test('record-pr also writes a valid wdio_fix_run record per round, keeping its one-line stdout contract', () => {
+  const { root, dir } = runDir()
+  const projects = join(root, 'projects')
+  const approvedAt = new Date(Date.now() - 60_000).toISOString()
+  writeJson(dir, 'work/fix_plan.json', planWith(DIGEST_1, approvedAt))
+  writeStamp(dir, { sessionId: S1, startedAt: new Date(Date.now() - 600_000).toISOString() })
+  const result = runSh(['record-pr', '--run-dir', dir, '--url', URL_25302], envOf({ root, projects }))
+  expect(result.status, result.stderr).toBe(0)
+  expect(jsonLine(result.stdout)).toMatchObject({ ok: true, status: 'recorded' })
+  const reads = readTaskMetrics(dir)
+  expect(reads.map(r => r.errors)).toEqual(reads.map(() => []))
+  const round = reads.map(r => r.record).find(r => r.context.plan_digest === DIGEST_1)
+  expect(round).toMatchObject({ task_type: 'wdio_fix_run', agent_verdict: 'pr-opened', round_id: `Fixture_Job_WDIO-20261122@${short(DIGEST_1)}`,
+    context: { pr_count: 1, jobs: 'Fixture_Job_WDIO', build: '409', failed_tc_count: 1 } })
+  expect(round.steps.map(s => s.name)).toContain('record-pr')
+  reads.forEach(r => expect(validateTaskMetrics(r.record, { runDir: dir })).toEqual([]))
+}, 65000)
+
+test('record-pr in an approved-draft fix folder writes no metrics record', () => {
+  const { root, dir } = runDir({ rel: ['output', 'automation-review', 'afternoon', '2026-11-21_0100', 'handoff', 'fix', 'tc-1'] })
+  const result = runSh(['record-pr', '--run-dir', dir, '--url', URL_25302], envOf({ root, projects: join(root, 'projects') }))
+  expect(result.status, result.stderr).toBe(0)
+  expect(result.stderr).toBe('')
+  expect(jsonLine(result.stdout)).toMatchObject({ ok: true, status: 'recorded' })
+  expect(readTaskMetrics(dir)).toEqual([])
 }, 65000)

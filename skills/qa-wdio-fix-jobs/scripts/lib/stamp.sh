@@ -67,3 +67,45 @@ qa_wdio_fix_stamped() {
   qa_wdio_fix_stamp "${run_dir}" end
   return "${status}"
 }
+
+# qa_wdio_fix_refuse <message>: run.sh's usage refusal for the verbs below, one JSON line on stdout, exit 1.
+qa_wdio_fix_refuse() {
+  local message="${1//\\/\\\\}"
+  printf '{"ok":false,"errors":["%s"]}\n' "${message//\"/\\\"}"
+  return 1
+}
+
+# qa_wdio_fix_begin <run-dir>: `run.sh begin --run-dir <dir>`, the first command of a direct run. Stamps the
+# session start, so the agent's work before the first stamped verb (extract, diagnose, plan) is inside the
+# session window the wdio_fix_run record prices. No trace stage. One JSON line; exit 1 without a run dir.
+qa_wdio_fix_begin() {
+  local run_dir="${1:-}"
+  [[ -n "${run_dir}" ]] || { qa_wdio_fix_refuse "Usage: begin --run-dir <run-dir>"; return 1; }
+  [[ -d "${run_dir}" ]] || { qa_wdio_fix_refuse "run dir not found: ${run_dir}"; return 1; }
+  qa_wdio_fix_stamp "${run_dir}" start
+  local shown="${run_dir//\\/\\\\}"
+  printf '{"ok":true,"runDir":"%s"}\n' "${shown//\"/\\\"}"
+}
+
+# qa_wdio_fix_plan_review <open|close> <run-dir>: `run.sh plan-review open|close --run-dir <dir>`. open at the
+# halt for plan/reuse or assertion approval, close right after the approval is recorded in work/fix_plan.json.
+# Traces the `plan-review` gate stage (the wdio_fix_run gate clock) and stamps the session start and end.
+qa_wdio_fix_plan_review() {
+  local lifecycle="${1:-}" run_dir="${2:-}"
+  [[ "${lifecycle}" == open || "${lifecycle}" == close ]] || { qa_wdio_fix_refuse "Usage: plan-review open|close --run-dir <run-dir>"; return 1; }
+  [[ -n "${run_dir}" ]] || { qa_wdio_fix_refuse "Usage: plan-review open|close --run-dir <run-dir>"; return 1; }
+  [[ -d "${run_dir}" ]] || { qa_wdio_fix_refuse "run dir not found: ${run_dir}"; return 1; }
+  qa_wdio_fix_stamp "${run_dir}" start
+  qa_wdio_fix_trace "${run_dir}" plan-review "${lifecycle}"
+  qa_wdio_fix_stamp "${run_dir}" end
+  printf '{"ok":true,"stage":"plan-review","lifecycle":"%s"}\n' "${lifecycle}"
+}
+
+# qa_wdio_fix_metrics_quiet <run-dir>: after record-pr, writes the wdio_fix_run records (best effort). Never
+# fails and never writes stdout; at most one {"warning"} line on stderr.
+qa_wdio_fix_metrics_quiet() {
+  [[ -n "${1:-}" && -d "${1}" ]] || return 0
+  command -v node >/dev/null 2>&1 || return 0
+  node "${_QA_WDIO_FIX_STAMP_LIB}/metrics/metricsCommand.mjs" --run-dir "$1" --quiet >/dev/null || true
+  return 0
+}
