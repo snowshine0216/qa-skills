@@ -376,12 +376,17 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 
 ## Phase 7: Other skills (one checkout each, in parallel)
 
-- [ ] **T28 qa-wdio-author record builder** (M) · deps: T6
+- [x] **T28 qa-wdio-author record builder** (M) · deps: T6
   - The `wdio_author_run` record: the stage steps, planner and implementer cost added to their stages, machine time for local and CI runs, and halt gaps as gates.
   - Acceptance:
     - fixtures: finalized; halted at plan then resumed (2 attempts); failed at local_run
   - Verify: `npx vitest run skills/qa-wdio-author`
   - Files: `scripts/lib/metrics/record.mjs`, `steps.mjs`, tests
+  - Proof (84eecc084):
+    - RED: the 4 new test files failed on import (`Cannot find module '../../lib/metrics/facts.mjs'`, `halts.mjs`, …) before any code existed.
+    - GREEN: `npx vitest run skills/qa-wdio-author` passes 967 of 968; the one failure is `policy/hardcodePolicy.test.mjs`, which already fails on main (`tqmsuser` in `references/planner-task.md`). The metrics tests: 4 files, 36 tests.
+    - Fixtures: finalized; halted at plan then resumed in a second session (a `run` and a `resume` attempt, a `plan-unconfirmed` gate step with its wall seconds and the reported minutes); failed at local_run; halted at ci_job with the gate open; no transcript → every cost null; trace activity outside every stamp → unavailable.
+    - Spec corrections: `pr_url` and `ci_job` live in `task.json`; a resume inside the same Claude session is one attempt, and its gate closes at the first non-io trace record after the halt; `clipSessionUsage` drops `agentType`, so subagents are matched by the output file in their task text, then by stage window.
 
 - [ ] **T29 qa-wdio-author hook, `--human-minutes` and SKILL.md 0.2.0** (M) · deps: T28, T5
   - The `runDriver` finally writes the record on every exit path. Resume verbs take `--human-minutes` (activity = halt reason). `run.sh metrics`.
@@ -390,13 +395,18 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Verify: `npx vitest run skills/qa-wdio-author lib/tests` plus a subprocess test
   - Files: `runDriver.mjs`, `run.mjs`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
 
-- [ ] **T30 qa-wdio-fix-jobs record builder (rounds by plan digest)** (M) · deps: T6
+- [x] **T30 qa-wdio-fix-jobs record builder (rounds by plan digest)** (M) · deps: T6
   - The `wdio_fix_run` record: draft and digest rounds, the verdict from `pr-link` events and trace fails, and `(between steps)`.
   - Acceptance:
     - fixtures: draft only; one approved round with a PR; two digests; Codex `unavailable`
     - a `--case` folder writes nothing
   - Verify: `npx vitest run skills/qa-wdio-fix-jobs`
   - Files: `scripts/lib/metrics/record.mjs`, `rounds.mjs`, tests
+  - Proof (526086f9d):
+    - RED: the 4 new test files failed on import (`record`, `rounds`, `stageWindows`, `caseFolder`) before any code existed.
+    - GREEN: `npx vitest run skills/qa-wdio-fix-jobs` passes 38 files, 350 tests (re-run by the coordinator).
+    - Fixtures: draft only; one approved round with a PR; two digests → two rounds whose costs sum to the session cost; a Codex session → unavailable; a `--case` folder (`handoff/fix/<slug>` or an approved-draft plan) → no record.
+    - Findings handed to T31: `fix_plan.json` holds only the current approval (the builder takes `priorApprovals`; records store `context.plan_digest` and `approved_at`); no halt time is written, so the `plan-review` gate needs a trace stage; work before the first stamped verb is outside every session window.
 
 - [ ] **T31 qa-wdio-fix-jobs hooks, `plan-review` gate and SKILL.md 0.2.0** (M) · deps: T30, T5
   - `record-pr` and a new `run.sh metrics` write the record. The `plan-review` stage gives the gate clock, and the effort calls at plan and assertion approval are added.
@@ -405,12 +415,18 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Verify: `npx vitest run skills/qa-wdio-fix-jobs lib/tests`
   - Files: `scripts/run.sh`, `scripts/lib/stamp.sh`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
 
-- [ ] **T32 Scheduled automation-review: session JSON → attempts** (M) · deps: T4
+- [x] **T32 Scheduled automation-review: session JSON → attempts** (M) · deps: T4
   - `sessionJsonCost` moves into `automation-review/scripts/lib/metrics/sessionJson.mjs`. `run.sh metrics session` adds the attempt for each letter, as `reported`, and the transcript window with the same session id is dropped.
   - Acceptance:
     - one fixture per letter, an `is_error` session, and no double count when a stamp exists
   - Verify: `npx vitest run skills/automation-review`
   - Files: `scripts/lib/metrics/sessionJson.mjs`, `sessionAttempt.mjs`, `scripts/run.sh`, tests
+  - Proof (dc2669550):
+    - RED: the 3 new test files failed on import; then a `normalizeCosts` case and a merge case got `transcript` where `reported` was expected.
+    - GREEN: `npx vitest run skills/automation-review` passes 292 files, 3538 tests (re-run by the coordinator).
+    - Covered: one fixture per letter, an `is_error` session, no `total_cost_usd`, no double count with a stamped transcript (pure and on disk), idempotent re-append, a parity check against the scorecard reader, and subprocess tests of `run.mjs metrics session`.
+    - Design: attempts carry no session id in the contract, so a record keeps `context.reported_session_ids`. The same session's transcript-priced attempts, in every record of the run, are set to 0 with `cost_source: reported` (kept in place so the end-step merge never adds them back). `normalizeCosts` (automation-review `common.mjs`) now uses `costSourceOf`, so a later merge keeps `reported`.
+    - Findings handed to T33: D's `script_fix` record exists only after `finish-fix`; B runs per run folder, with no case.
 
 - [ ] **T33 `scheduled.sh` hook and backfill of `logs/sessions`** (S) · deps: T32
   - Calls `metrics session` after each `run_session`. `metrics backfill` reads the 5 existing files.
