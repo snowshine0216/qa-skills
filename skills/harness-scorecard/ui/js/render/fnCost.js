@@ -7,6 +7,7 @@ import { attemptsEffort, effortCell, effortCoverage, effortValue } from './fnEff
 import { TURNAROUND_LABELS } from './fnConfig.js';
 import { spendStat } from './fnSpend.js';
 import { resultCell } from './result.js';
+import { featureGroups } from './recordGroups.js';
 
 const stat = (label, value, detail = '') =>
   `<div class="stat"><span class="stat-label">${esc(label)}</span><span class="stat-value">${value}</span>${detail ? `<span class="stat-detail">${esc(detail)}</span>` : ''}</div>`;
@@ -67,19 +68,26 @@ const recordTable = (records) => `<div class="table-scroll"><table class="cost-t
     <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
     <tbody>${records.map(recordRow).join('')}</tbody></table></div>`;
 
-// records: /api/functions → records (null on a release-scoped function).
-export const recordsBlock = (records) => {
+// One nested details per feature: key, record count and known spend (k of n when some record has no cost).
+const groupSpend = (g) => (g.usd === null ? 'spend not reported' : `${usd(g.usd)}${g.k < g.n ? ` (${g.k} of ${g.n} reported)` : ''}`);
+const groupBlock = (g) => `<details class="record-group"><summary><span class="mono">${esc(g.key ?? '(no feature key)')}</span> · ${esc(plural(g.n, 'record'))} · ${esc(groupSpend(g))}</summary>${recordTable(g.records)}</details>`;
+const groupedTables = (records) => featureGroups(records).map(groupBlock).join('');
+
+// records: /api/functions → records (null on a release-scoped function); byFeature: one group per feature key.
+export const recordsBlock = (records, { byFeature = false } = {}) => {
   if (!records) return '';
-  const body = records.length ? recordTable(records) : '<p class="note">No record in this span.</p>';
+  const table = byFeature ? groupedTables : recordTable;
+  const body = records.length ? table(records) : '<p class="note">No record in this span.</p>';
   return `<details class="cost-sessions"><summary>Records behind this (${records.length})</summary>${body}</details>`;
 };
 
-export const costBlock = (fn) => `
+// options.recordGroups: 'feature' groups the records by feature (fnConfig.js RECORD_GROUPS).
+export const costBlock = (fn, { recordGroups = null } = {}) => `
   <section class="section" aria-labelledby="h-${fn.id}-cost">
     <div class="section-head"><h2 id="h-${fn.id}-cost">Cost · time · model</h2>
       <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
     ${totalsStrip(fn)}
-    ${recordsBlock(fn.records)}
+    ${recordsBlock(fn.records, { byFeature: recordGroups === 'feature' })}
     ${skillTable(fn)}
     <h3 class="sub-head">Turnaround</h3>
     ${turnaroundList(fn)}

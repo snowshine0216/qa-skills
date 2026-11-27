@@ -7,7 +7,7 @@ import { deliveryCard, deliveryPanel } from './deliveryTab.js';
 import { aiDefectList, aiDefectSection } from './fnDefects.js';
 import { defectVerifySection } from './fnDefectVerify.js';
 import { escapeSection } from './fnEscapes.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, workflowLabel } from './fnConfig.js';
+import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, workflowLabel, RECORD_GROUPS } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
@@ -88,7 +88,7 @@ const ownCost = (fn) => Boolean(fn.formal);
 // The blocks a tab layout names (fnConfig.js layoutOf); ctx: { fn, byId, extras, tables }.
 const BLOCKS = {
   sections: ({ fn, byId, extras, tables }) => SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join(''),
-  cost: ({ fn }) => (ownCost(fn) ? '' : costBlock(fn)),
+  cost: ({ fn }) => (ownCost(fn) ? '' : costBlock(fn, { recordGroups: RECORD_GROUPS[fn.id] ?? null })),
   costSteps: ({ fn, tables }) => (fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''),
   breakdown: ({ fn, extras, tables }) => BREAKDOWN[fn.id](extras, tables, fn),
   newFeatureDefects: ({ extras, tables }) => (extras.aiDefects ? aiDefectSection('newFeature', extras.aiDefects, tables) : ''),

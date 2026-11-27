@@ -183,3 +183,6 @@ export const TURNAROUND_LABELS = Object.freeze({
   'turnaround.author-merge': 'Author run → PR merged',
   'duration.per-run:areview': 'Wall time per run',
 });
+
+// How a tab groups "Records behind this" (owner, 2026-11-27): New feature test by feature; the rest stay flat.
+export const RECORD_GROUPS = Object.freeze({ 'new-feature-test': 'feature' });

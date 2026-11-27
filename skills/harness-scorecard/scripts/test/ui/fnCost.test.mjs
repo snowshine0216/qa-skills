@@ -121,3 +121,28 @@ describe('costBlock time tiles', () => {
     expect(html(time({ wallMs: undefined }))).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value"><span class="note">—<\/span><\/span>/)
   })
 })
+
+describe('recordsBlock grouped by feature', () => {
+  const r = (key, costUsd, path) => record({ key, costUsd, path })
+  const html = recordsBlock([r('BCIN-1', 2, 'x/1.json'), r(null, 1, 'x/2.json'), r('BCIN-1', 3, 'x/3.json')], { byFeature: true })
+
+  it('one nested details per feature: key, record count and known spend, each with its own records table', () => {
+    const groups = html.match(/<details class="record-group">[\s\S]*?<\/details>/g)
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toMatch(/<summary>.*BCIN-1.*2 records.*\$5\.00.*<\/summary>/s)
+    expect(groups[0].match(/<tr>/g)).toHaveLength(3)
+    expect(groups[1]).toContain('(no feature key)')
+    expect(html).toContain('Records behind this (3)')
+  })
+
+  it('without byFeature the flat table stays as it was', () => {
+    expect(recordsBlock([r('BCIN-1', 2, 'x/1.json')])).not.toContain('record-group')
+  })
+
+  it('costBlock groups only when asked', () => {
+    const total = { kind: 'total', state: 'ok', value: 1, k: 1, n: 1 }
+    const fn = { id: 'new-feature-test', totals: { cost: total, time: total }, turnaround: [], skills: [], records: [r('BCIN-1', 2, 'x/1.json')] }
+    expect(costBlock(fn, { recordGroups: 'feature' })).toContain('record-group')
+    expect(costBlock(fn)).not.toContain('record-group')
+  })
+})
