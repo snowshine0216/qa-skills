@@ -1,6 +1,6 @@
 ---
 name: jira-cli
-description: CLI wrapper for Jira operations — create, view, edit, transition, search; post to Jira with HTML evidence comments (mentions, panels, tables, uploaded screenshots).
+description: CLI wrapper for Jira operations — create, view, edit, transition, search; handle "close ts" requests for Jira Test Sets; post HTML evidence comments with mentions, panels, tables, and screenshots.
 version: 1.0.0
 command: bash skills/jira-cli/scripts/jira-run.sh
 ---
@@ -28,6 +28,15 @@ Use this skill for normal Jira CLI workflows, ADF **descriptions**, and HTML **e
 - Traverse StrategyAgile feature hierarchy and discover child-linked PRs
 - Update an issue `description` with Atlassian Document Format
 - Post to Jira / comment on the ticket / add a Jira comment with mentions, panels, tables, and screenshots
+
+## When the user says "close ts"
+
+For the Jira Test Sets the user identifies, "close ts" means **Result = Pass** and **Status = Done**.
+
+1. Resolve the requested issue keys and read their issue type, Result, and Status in Jira. Apply this workflow only to the requested Test Set issues.
+2. Set Result to **Pass** if needed. On StrategyAgile, Result is `customfield_10322` and the Pass option ID is `10317`. Confirm the field and option in the target context before using those IDs. With the Atlassian connector, pass `additional_fields: {"customfield_10322":{"id":"10317"}}` to `editJiraIssue`.
+3. Once Result is Pass, transition the issue to **Done** if needed. Use the Jira transition whose destination is Done, or run `bash skills/jira-cli/scripts/transition-jira.sh ISSUE-123 Done`.
+4. Read back both fields for every requested issue. Report which issues have both values and identify any issue that could not be fully updated or verified.
 
 ## When the user says "post to jira"
 
