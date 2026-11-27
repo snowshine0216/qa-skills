@@ -64,7 +64,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
 
 ## Phase 3: Automatic routing and visibility
 
-- [ ] **6. Agent routes data.** Dependencies: 2. Size S.
+- [x] **6. Agent routes data.** Done 2026-11-27: six agent routes, tier and main defaults; each route cross-checked against its matrix row and its agent file. Dependencies: 2. Size S.
   - Acceptance:
     - `agent-routes.mjs` holds the spec's six agent routes, the three tier defaults, and the main default.
     - A test proves each agent route's group equals `resolveRoute()` for the matrix row it cites, and that every group named exists in `groups.mjs`.
