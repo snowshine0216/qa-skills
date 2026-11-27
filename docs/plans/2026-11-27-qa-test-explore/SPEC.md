@@ -117,14 +117,15 @@ export function saveDecision({ kind, openId, runCopies, dialogFolder, runFolder 
 6. Self-improvement: triage updates `known/<env>.json` (A); `improve` updates `tuning.json` within its bounds and
    records the change (B); `improve` writes a spawn manifest and the improver's `proposals.md` (C). The check of the
    checks passes after each change, or the change is rolled back.
-7. README: a Core skills row and a short introduction (what it does, when to run it, the command, what it never does,
+7. Metrics (the pipeline-metrics contract is on main since #1281): each run writes a `qa-task-metrics/v1` record
+   (task type `explore_run`, steps `agent` and `pbt` with machine seconds), so the scorecard's Cost by feature shows it
+   beside plan and run; the outcome (classes, candidates, Bombadil-only findings, live minutes) shows in the scorecard.
+8. README: a Core skills row and a short introduction (what it does, when to run it, the command, what it never does,
    where output goes).
-8. One supervised live run completes with Save on and clean safety before the first pilot.
+9. One supervised live run completes with Save on and clean safety before the first pilot.
 
 ## Out of Scope (Deferred)
 
-- Scorecard cost and outcome views: after the scorecard pipeline-metrics branch merges (task-metrics `steps`); until
-  then `summary.json` holds the figures.
 - Other surfaces (after the four pilots, ADR 0061 decision 5).
 - Joining qa-test-run as a stage, nightly scheduling, automatic triage or filing.
 - Replicated ddmin and a 1-minimal re-gate (useful loop C proposals, not V1 requirements).
