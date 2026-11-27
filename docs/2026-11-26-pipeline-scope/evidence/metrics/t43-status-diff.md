@@ -113,3 +113,30 @@ Stale UI copy seen (follow-up, after the owner decides time):
 - The page footer says "Cost and model come from agent session receipts (Stage 2)".
 - Cost by step shows "(not recorded) … unknown" when one record in the row has unknown cost, while Spend sums the known costs and
   shows coverage (the T38 open question).
+
+## After the owner's decisions (2026-11-27: AI time from steps, per-success rule accepted, tokens from steps, Cost by step known sums)
+
+`status-decisions.json` on the same sandbox. All 32 `cost.*` results are identical to the table above.
+
+| metric | T0 | T43 above | now |
+|---|---|---|---|
+| time.active-total:new-feature-test | 274,555,120 (16/16) | 484,755,000 | 3,025,000 partial, TIME_COVERAGE 2/11; wallMs 484,755,000 |
+| time.active-total:automation-fix | 25,671,751 (partial) | 212,030,000 | unavailable TIME_NOT_REPORTED 0/11; wallMs 212,030,000 |
+| time.active-total:automation-review | 27,010,000 | 84,673,000 | unavailable TIME_NOT_REPORTED 0/183; wallMs 84,673,000 |
+| time.active-total:defect-verify | — | 2,384,000 | 1,168,000 partial 1/5; wallMs 2,384,000 |
+| tokens.per-success:author | 143,096,373 | TOKENS_NOT_REPORTED | 95,397,582 (3/3) |
+| tokens.per-success:run | 45,049,009 | TOKENS_NOT_REPORTED | 50,246,972 (3/3) |
+| tokens.per-success:plan | 23,951,737 (partial) | TOKENS_NOT_REPORTED | 41,365,860 (4/4, source-partial) |
+| tokens.per-success:verify | NO_TASK_METRICS | TOKENS_NOT_REPORTED | 5,072,154 (5/5) |
+
+- Token totals equal T0 where the records are the same (author 286,192,746; run 1,306,421,263); per-success moves only by the
+  accepted success rule.
+- AI time is the step `ai_seconds` of records that a share pays in full. Only three records carry it today (plan rounds
+  BCIN-6386-formal and BCIN-10750, defect-verify BCIN-10936); backfilled records hold one `(not recorded)` step, and automation-review
+  records have no steps. AI time is "not reported" there by design (owner decision 1); the Wall time tile carries the elapsed figure.
+- Playwright after the change: `output/playwright/t43-decisions/` (six tabs × desktop and mobile, plus Cost · time · model and Cost by
+  step crops); 0 console errors.
+- Minor, open: per-run cells read "· 0 successes" where no success divisor applies.
+
+**T43 acceptance (as amended by the owner's decisions): met.** Cost equals T0 apart from BCIN-10750; time is AI time where recorded,
+with wall time shown apart; tokens are restored from steps.

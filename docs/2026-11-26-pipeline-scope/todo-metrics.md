@@ -561,7 +561,7 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Verify: `npx vitest run lib/tests`
   - Files: `lib/tests/noSessionLogInScorecard.test.mjs`, `docs/2026-11-14-claim-ledger/METRICS-CATALOG.md`, `skills/harness-scorecard/SKILL.md`, `AGENTS.md`
 
-- [ ] **T43 Before/after diff and final evidence** (S) · deps: T42 — evidence saved 2026-11-27 ([t43-status-diff.md](evidence/metrics/t43-status-diff.md)); cost met, Playwright saved; **time not met, waiting on the owner**, tokens.per-success lost
+- [x] **T43 Before/after diff and final evidence** (S) · deps: T42 — done 2026-11-27 with the owner's four decisions; cost = T0 (+BCIN-10750), AI time from steps with wall time apart, tokens from steps; Playwright saved ([t43-status-diff.md](evidence/metrics/t43-status-diff.md))
   - Collects, then diffs `status --json` against T0, and captures every tab in Playwright.
   - Acceptance:
     - `evidence/metrics/t43-status-diff.md` shows no cost or time change beyond tolerance for the T0 window
