@@ -1,6 +1,7 @@
 // By-function API routes (SPEC-by-function, plan task 7). Pure: apiResponse over an in-memory ledger.
 import { describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
+import { tm } from '../metrics/taskMetricFixtures.mjs'
 
 const AS_OF = '2026-11-30'
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
@@ -25,6 +26,8 @@ const rows = [
   row('plan-scenario', 'BCIN-1140:plan', '2026-11-01', { kind: 'plan', status: 'approved', key: 'BCIN-1140' }),
 ]
 const ledger = { rows, receipts }
+// The task-metric reader's receipt, for the tests that add records (the cost totals require it).
+const withRecords = [...receipts, { ...receipts[0], sourceId: 'taskmetrics' }]
 const get = (path, query = '') => apiResponse(path, new URLSearchParams(query), ledger, AS_OF)
 
 describe('/api/functions', () => {
@@ -44,13 +47,15 @@ describe('/api/functions', () => {
     expect(fn('automation-review').metrics.map((m) => m.metricId).filter((id) => !id.startsWith('areview') && !id.startsWith('defect.'))).toEqual([])
   })
 
-  // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
-  it('each function lists the sessions behind its Spend', () => {
-    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
-    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session], receipts }, AS_OF).body.functions
+  // SPEC-unit-details §2.4, SPEC-records-only T39: the task-metric records behind each Spend, with their paths.
+  it('each function lists the records behind its Spend', () => {
+    const ref = 'defect-verify/BCIN-2/r1/metrics/BCIN-2.json'
+    const record = tm('BCIN-2', { skill: 'defect-verify', type: 'defect_verification', date: '2026-11-18', costUsd: 2, jiraKey: 'BCIN-2', runId: 'r1' })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, { ...record, source: { ...record.source, ref } }], receipts: withRecords }, AS_OF).body.functions
     const rtt = fns.find((f) => f.id === 'defect-verify')
-    expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
-    expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
+    expect(rtt.records.map((m) => [m.path, m.costUsd, m.key])).toEqual([[ref, 2, 'BCIN-2']])
+    expect(rtt.totals.cost).toMatchObject({ value: 2, n: 1 })
+    expect(fns.find((f) => f.id === 'new-feature-test').records).toEqual([])
   })
   // SPEC-verify-areview-cost §4.1: Defect verify carries its cost by step; New feature test does not.
   it('Defect verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
@@ -175,12 +180,26 @@ describe('/api/features (New feature test → by feature)', () => {
   })
 
   // SPEC-unit-details §2.8: qa-test-plan, qa-test-run and qa-wdio-author cost per feature, a total, and an
-  // All features row. T37: the New feature test Spend reads task-metric records while this table still reads
-  // sessions (ui/featureCost.mjs) until T39 moves it to records, so the two are compared again there.
-  it('each feature carries per-skill cost; with no session the All features row is empty, never 0', () => {
+  // All features row. T39: the table reads the same task-metric records as the New feature test Spend.
+  it('each feature carries per-skill cost; with no record the All features row is empty, never 0', () => {
     const { body } = get('/api/features')
     expect(Object.keys(body.features[0].cost.skills)).toEqual(['qa-test-plan', 'qa-test-run', 'qa-wdio-author'])
     expect(body.all.cost.total).toEqual({ usd: null, k: 0, n: 0, shared: 0 })
+  })
+  it('the All features row equals the New feature test Spend, and a feature\'s cost cell agrees with its cost column', () => {
+    const records = [
+      tm('plan', { skill: 'qa-test-plan', type: 'plan_round', date: '2026-11-18', costUsd: 8.45, jiraKey: 'BCIN-1140', runId: 'BCIN-1140' }),
+      tm('run', { skill: 'qa-test-run', type: 'test_run', date: '2026-11-18', costUsd: 99.13, jiraKey: 'BCIN-1140', runId: '20261118-0952' }),
+      tm('author', { skill: 'qa-wdio-author', type: 'wdio_author_run', date: '2026-11-18', costUsd: 4, jiraKey: 'BCIN-9416', runId: 'a1' }),
+    ]
+    const at = (path) => apiResponse(path, new URLSearchParams(''), { rows: [...rows, ...records], receipts: withRecords }, AS_OF).body
+    const spend = at('/api/functions').functions.find((f) => f.id === 'new-feature-test').totals.cost
+    const body = at('/api/features')
+    expect(body.all.cost.total).toEqual({ usd: 111.58, k: 3, n: 3, shared: 0 })
+    expect(spend).toMatchObject({ value: expect.closeTo(111.58, 6), k: 3, n: 3 })
+    const feature = body.features.find((f) => f.key === 'BCIN-1140')
+    expect(feature.cost.total).toEqual({ usd: 107.58, k: 2, n: 2, shared: 0 })
+    expect(feature.metrics['cost.total:new-feature-test']).toMatchObject({ value: expect.closeTo(107.58, 6), n: 2 })
   })
 
   it('the feature filter and the feature split are accepted by the existing routes', () => {

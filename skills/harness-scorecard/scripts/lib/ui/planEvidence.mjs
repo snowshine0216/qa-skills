@@ -1,11 +1,12 @@
 // Evidence bundle for one plan case (SPEC-data-accuracy §4.9). Pure: ledger rows + a folder listing
 // (evidenceListing.mjs with the case id) → why the case counts in both plan rates, covered vs not
 // covered for its plan, the case's text in the frozen AI draft and in the approved plan, the plan
-// sessions (which one wrote the frozen draft) and every run of the feature: did it execute the case.
+// sessions from its receipts (which one wrote the frozen draft), the plan folder's task-metric records
+// (SPEC-records-only T39) and every run of the feature: did it execute the case, and its records.
 // Paths are relative to the output folder, for GET /api/evidence-file; a missing folder gives an
 // empty section, never an error.
 import { planScenarioStanding } from '../metrics/skills.mjs'
-import { list, receiptView, shotOf } from './evidenceParts.mjs'
+import { list, receiptView, recordsUnder, shotOf } from './evidenceParts.mjs'
 
 const SHOT_CAP = 6
 const isScenario = (row) => row.lane === 'plan-scenario' && row.facts?.kind === 'scenario'
@@ -56,24 +57,21 @@ const roleOf = (frozenAt) => (s) => {
   return start > at ? 'after the frozen draft' : 'before the frozen draft'
 }
 
-// Sessions the ledger says paid for any row of this plan folder (their receipt may be missing).
-const ledgerSessions = (rows, folder) => rows.filter((r) => r.lane === 'session-usage'
-  && list(r.facts?.attribution?.rowIds).some((id) => id.startsWith(`plan-scenario:${folder}:`)))
-  .map((r) => ({ file: null, runtime: r.facts.runtime ?? null, sessionId: r.facts.sessionId ?? null }))
-
 const byStart = (a, b) => (time(a.startedAt) || Infinity) - (time(b.startedAt) || Infinity) || String(a.sessionId).localeCompare(String(b.sessionId))
 
+// The plan folder's receipt sessions; what each cost is on the plan's records (planRecords).
 export const sessions = (target, rows, plan) => {
-  const receipts = list(plan?.receipts)
-  const seen = new Set(receipts.map((r) => r.sessionId).filter(Boolean))
-  const extra = ledgerSessions(rows, target.facts.folder).filter((s) => s.sessionId && !seen.has(s.sessionId))
   const role = roleOf(plan?.frozen?.provenance?.frozenAt)
-  return [...receipts, ...extra].map(receiptView(rows, null)).sort(byStart).map((s) => ({ ...s, role: role(s) }))
+  return list(plan?.receipts).map(receiptView(rows, null)).sort(byStart).map((s) => ({ ...s, role: role(s) }))
 }
+
+// target: a plan case or a plan row → the task-metric records of its plan folder.
+export const planRecords = (target, rows) => (target.facts.folder ? recordsUnder(rows, `qa-test-plan/${target.facts.folder}`) : [])
 
 const planSection = (target, rows, plan) => ({
   folder: plan?.folder ?? null, frozen: plan?.frozen ?? null, briefing: plan?.briefing ?? null,
   draftCase: plan?.caseText?.draft ?? null, approvedCase: plan?.caseText?.approved ?? null, sessions: sessions(target, rows, plan),
+  records: planRecords(target, rows),
 })
 
 // --- runs ----------------------------------------------------------------------------------
@@ -92,6 +90,7 @@ const runView = (rows, tc) => (entry) => {
     shots: entry.hasResults ? list(entry.evidence).filter(shotOf(tc)).slice(0, SHOT_CAP) : [],
     issues: issuesNaming(rows, entry, tc),
     session: { receipts: list(entry.receipts).map(receiptView(rows, runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    records: recordsUnder(rows, entry.ref),
   }
 }
 

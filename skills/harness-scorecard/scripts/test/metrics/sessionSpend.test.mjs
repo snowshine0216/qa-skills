@@ -1,11 +1,9 @@
 // A priced session total (D1, SPEC-verify-areview-cost §4.8) counts as spend wherever a reported one
-// does, and is labelled priced: the session totals, the usage join and the sessions list.
+// does, and is labelled priced: the session totals and the usage join. (The Spend lists records since T39.)
 import { describe, expect, it } from 'vitest'
 import { attachUsage } from '../../lib/collector/settle/usage.mjs'
 import { totalMetricFor } from '../../lib/metrics/totals.mjs'
-import { functionById } from '../../lib/metrics/functions.mjs'
 import { TOKEN_STATUSES, hasSessionUsd } from '../../lib/metrics/sessionSpend.mjs'
-import { costSessions } from '../../lib/ui/costSessions.mjs'
 import { run1, sessionRow } from './costFixtures.mjs'
 
 const priced = (row, usd) => ({ ...row, facts: { ...row.facts, status: 'priced', costUsd: usd, costSource: 'priced', rateAsOf: '2026-08-26' } })
@@ -34,17 +32,11 @@ describe('priced sessions in the session totals', () => {
   })
 })
 
-describe('priced sessions in the usage join and the sessions list', () => {
+describe('priced sessions in the usage join', () => {
   it('a run row paid by a priced session alone reads covered, with its cost', () => {
     const fix = { id: 'fix:direct:TC1', lane: 'fix', date: '2026-11-21', project: null, view: null, job: null, model: null, source: { kind: 'fixjobs-run', ref: 'qa-wdio-fix-jobs/r1/events/x.json', hash: null, readAt: 't' }, facts: { outcome: 'green' } }
     const session = priced(sessionRow('s1', [], { status: 'not-covered', runs: run1('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/r1'), date: '2026-11-21' }), 4)
     const out = attachUsage([fix, session]).find((r) => r.id === fix.id)
     expect(out.facts.usage).toMatchObject({ covered: true, costUsd: 4, tokensOnly: false })
-  })
-
-  it('the Spend sessions list shows the priced cost and its source', () => {
-    const session = priced(sessionRow('s1', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)
-    const [member] = costSessions(functionById('new-feature-test'), [session], { filter: {} }).members
-    expect(member).toMatchObject({ costUsd: 45, costSource: 'priced', costNote: null })
   })
 })

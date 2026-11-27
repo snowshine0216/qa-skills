@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { bundleScope, evidenceBundle, evidenceTarget } from '../../lib/ui/evidenceBundle.mjs'
 import { planScenarioBundle } from '../../lib/ui/planEvidence.mjs'
+import { attempt, tm } from '../metrics/taskMetricFixtures.mjs'
 
 const PLAN = 'qa-test-plan/BCIN-1'
 const RUN = 'qa-test-run/BCIN-1/runs/20261101-0900'
@@ -29,7 +30,11 @@ const usage = (id, facts) => ({ id: `session-usage:claude:${id}`, lane: 'session
 const planUsage = usage('p1', { firstStartedAt: '2026-10-30T09:00:00.000Z', lastEndedAt: '2026-10-30T09:30:00.000Z', attribution: { rowIds: ['plan-scenario:BCIN-1:plan', 'plan-scenario:BCIN-1:scenario:TC-01'] } })
 const reviseUsage = usage('p2', { costUsd: 4, firstStartedAt: '2026-11-02T09:00:00.000Z', lastEndedAt: '2026-11-02T10:00:00.000Z', attribution: { rowIds: ['plan-scenario:BCIN-1:scenario:TC-03'] } })
 const unrelated = usage('x9', { attribution: { rowIds: ['plan-scenario:BCIN-10:plan'] } })
-const ROWS = [planRow, ...SCENARIOS, otherFeature, issue, runRow, planUsage, reviseUsage, unrelated]
+// The task-metric records (SPEC-records-only T39): the plan folder's round (both sessions' cost) and the run's record.
+const record = (row, ref) => ({ ...row, model: 'claude-opus-5-5', source: { ...row.source, kind: 'taskmetrics', ref } })
+const planRecord = record(tm('plan_round:BCIN-1:r1', { skill: 'qa-test-plan', type: 'plan_round', runId: 'BCIN-1', jiraKey: 'BCIN-1', attempts: [attempt(1, 'session', 8.5), attempt(2, 'session', 4)] }), `${PLAN}/metrics/plan_round_BCIN-1_r1.json`)
+const runRecord = record(tm('test_run:20261101-0900', { skill: 'qa-test-run', type: 'test_run', runId: '20261101-0900', jiraKey: 'BCIN-1', costUsd: 99.13 }), `${RUN}/metrics/test_run_20261101-0900.json`)
+const ROWS = [planRow, ...SCENARIOS, otherFeature, issue, runRow, planUsage, reviseUsage, unrelated, planRecord, runRecord]
 
 const run = (over = {}) => ({
   folder: 'BCIN-1', run: '20261101-0900', ref: RUN, hasResults: true, issues: [], issueAudits: [], excluded: [],
@@ -124,19 +129,23 @@ describe('planScenarioBundle: plan section', () => {
     expect(plan.draftCase).toEqual(LISTING.plan.caseText.draft)
     expect(plan.approvedCase).toEqual(LISTING.plan.caseText.approved)
   })
-  it('sessions: receipts plus ledger sessions that paid for this plan, once each, oldest first, with cost and the one that wrote the frozen draft', () => {
+  it('sessions: the plan folder\'s receipts, oldest first, with cost and the one that wrote the frozen draft; no transcript location', () => {
     const { sessions } = bundleOf('TC-01').plan
     expect(sessions.map((s) => [s.sessionId, s.file, s.costUsd, s.role])).toEqual([
       ['p1', `${PLAN}/receipts/session-claude-p1.json`, 8.5, 'wrote the frozen draft'],
-      ['p2', null, 4, 'after the frozen draft'],
     ])
-    expect(sessions[0]).toMatchObject({ runtime: 'claude', model: 'claude-opus-5-5', transcript: '~/.claude/projects/…/p1.jsonl', startedAt: '2026-10-30T09:00:00.000Z' })
-    expect(sessions[1]).toMatchObject({ startedAt: '2026-11-02T09:00:00.000Z', endedAt: '2026-11-02T10:00:00.000Z' })
+    expect(sessions[0]).toMatchObject({ runtime: 'claude', model: 'claude-opus-5-5', startedAt: '2026-10-30T09:00:00.000Z' })
+    expect(sessions[0]).not.toHaveProperty('transcript')
   })
-  it('no listing: empty plan, no case text, no sessions beyond the ledger', () => {
+  it('records: the task-metric records of the plan folder, with their paths and attempts (the revise session p2 is the second attempt)', () => {
+    const { records } = bundleOf('TC-01').plan
+    expect(records.map((r) => [r.path, r.costUsd, r.attempts.map((a) => a.costUsd)])).toEqual([[`${PLAN}/metrics/plan_round_BCIN-1_r1.json`, 12.5, [8.5, 4]]])
+  })
+  it('no listing: empty plan, no case text, no receipt session; the records still come from the ledger', () => {
     const { plan } = bundleOf('TC-01', { featureKey: 'BCIN-1', plan: null, runs: [] })
     expect(plan).toMatchObject({ folder: null, frozen: null, briefing: null, draftCase: null, approvedCase: null })
-    expect(plan.sessions.map((s) => s.sessionId)).toEqual(['p1', 'p2'])
+    expect(plan.sessions).toEqual([])
+    expect(plan.records.map((r) => r.path)).toEqual([`${PLAN}/metrics/plan_round_BCIN-1_r1.json`])
   })
 })
 
@@ -150,6 +159,7 @@ describe('planScenarioBundle: runs', () => {
     expect(runs[0]).toMatchObject({ results: `${RUN}/test-results.md`, date: '2026-11-01', state: 'finished' })
     expect(runs[0].session.receipts[0]).toMatchObject({ sessionId: 'r1', model: 'claude-opus-5-5' })
     expect(runs[0].session.laneBrief).toBe(`${RUN}/work/lane-brief.md`)
-    expect(runs[1]).toMatchObject({ audit: null, shots: [], issues: [] })
+    expect(runs[0].records.map((r) => [r.path, r.costUsd])).toEqual([[`${RUN}/metrics/test_run_20261101-0900.json`, 99.13]])
+    expect(runs[1]).toMatchObject({ audit: null, shots: [], issues: [], records: [] })
   })
 })

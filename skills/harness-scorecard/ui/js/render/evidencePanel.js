@@ -1,7 +1,7 @@
 // Evidence panel (SPEC-data-accuracy §4.7). Pure: the GET /api/evidence-bundle body → the
 // #evidence-dialog content. Header, plan, runs (one <details> each) and each run's session. Every
 // section says "none" when it has nothing. Files are buttons (data-evidence-open) for the viewer;
-// the transcript location is text to copy, never a link. Every string is escaped.
+// no transcript location is named (SPEC-records-only T39). Every string is escaped.
 import { esc } from '../format.js';
 import { fileItem, list, nameOf, openButton, sessionList, unreadLabel, unreadNote } from './evidenceItems.js';
 import { jiraLink } from './jira.js';

@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { authorBundle, listAuthorRun } from '../../lib/ui/authorEvidence.mjs'
 import { evidenceTarget } from '../../lib/ui/evidenceBundle.mjs'
+import { tm } from '../metrics/taskMetricFixtures.mjs'
 
 const RUN = 'qa-wdio-author/BCIN-9416/runs/20261028T041420Z-400844eb'
 const source = { kind: 'author-run', ref: `${RUN}/task.json`, hash: null, readAt: '2026-11-18T00:00:00Z' }
@@ -24,8 +25,12 @@ const authorRow = {
 const noRun = { ...authorRow, id: 'author-pr:mstr-kiai/web-dossier#25444', source: { kind: 'github-pr', ref: 'pr:mstr-kiai/web-dossier#25444', hash: null, readAt: '2026-11-18T00:00:00Z' },
   facts: { key: 'BCIN-10482', runId: null, repo: 'mstr-kiai/web-dossier', pr: 25444, merged: true, mergedAt: '2026-11-09', firstCiGreen: true, prJoinedBy: 'feature-key', noRun: true, contract: [] } }
 const feature = { id: 'feature:BCIN-9416', lane: 'feature', date: '2026-10-01', facts: { summary: 'Report filter transitions' } }
-const usage = { id: 'session-usage:claude:s1', lane: 'session-usage', facts: { runtime: 'claude', sessionId: 's1', costUsd: 21.5, primaryModel: 'claude-opus-5-5', firstStartedAt: '2026-10-28T04:14:00.000Z', attribution: { rowIds: [authorRow.id] } } }
-const ROWS = [authorRow, noRun, feature, usage]
+// The run's task-metric record (SPEC-records-only T39), and a shared_session record over it and another run.
+const record = (row, ref) => ({ ...row, model: 'claude-opus-5-5', source: { ...row.source, kind: 'taskmetrics', ref } })
+const runRecord = record(tm('wdio_author:r1', { skill: 'qa-wdio-author', type: 'wdio_author_run', runId: '20261028T041420Z-400844eb', jiraKey: 'BCIN-9416', costUsd: 21.5 }), `${RUN}/metrics/wdio_author_20261028T041420Z-400844eb.json`)
+const OTHER = 'qa-wdio-author/BCIN-9416/runs/20261029T000000Z-aaaaaaaa'
+const shared = record(tm('shared:s2', { skill: 'qa-wdio-author', type: 'shared_session', runId: '20261029T000000Z-aaaaaaaa', costUsd: 3, context: { shared_runs: `${OTHER};${RUN}` } }), `${OTHER}/metrics/shared_session_claude_s2.json`)
+const ROWS = [authorRow, noRun, feature, runRecord, shared]
 
 describe('listAuthorRun (temp output folder)', () => {
   let out
@@ -74,13 +79,19 @@ describe('authorBundle', () => {
       why: 'merged on 2026-10-30 · joined by the run’s spec files (the run did not record the PR)',
     })
   })
-  it('run: id, status, PR stage and author stage, the listed files and the sessions that paid for it', () => {
+  it('run: id, status, PR stage and author stage, the listed files and the task-metric records that paid for it', () => {
     const listing = { ref: RUN, handoff: `${RUN}/HANDOFF.md`, reports: [`${RUN}/reports/local-run.md`], halts: [], stages: [['local_run', 'failed']] }
     expect(authorBundle(authorRow, ROWS, listing).run).toMatchObject({
       runId: '20261028T041420Z-400844eb', status: 'failed', prStage: 'pending', authorStage: 'completed', ref: RUN,
       handoff: `${RUN}/HANDOFF.md`, reports: [`${RUN}/reports/local-run.md`], halts: [], stages: [['local_run', 'failed']],
-      sessions: [expect.objectContaining({ sessionId: 's1', costUsd: 21.5 })],
+      records: [
+        expect.objectContaining({ path: `${RUN}/metrics/wdio_author_20261028T041420Z-400844eb.json`, costUsd: 21.5 }),
+        expect.objectContaining({ path: `${OTHER}/metrics/shared_session_claude_s2.json`, taskType: 'shared_session', costUsd: 3 }),
+      ],
     })
+  })
+  it('the run folder not on this machine: its records still come from the ledger, by the run\'s path', () => {
+    expect(authorBundle(authorRow, ROWS, null).run.records.map((r) => r.costUsd)).toEqual([21.5, 3])
   })
   it('contract: each TC with purpose, spec file and the PR that changed it', () => {
     expect(authorBundle(authorRow, ROWS, null).contract).toEqual(authorRow.facts.contract)

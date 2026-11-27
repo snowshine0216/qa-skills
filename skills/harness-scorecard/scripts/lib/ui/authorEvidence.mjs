@@ -3,11 +3,11 @@
 // folder reader as the other evidence (evidenceListing.mjs). It lists only markdown (HANDOFF.md,
 // reports/*.md, halt_*.md) and the stage statuses from task.json; no JSON or log file is listed or
 // served. `authorBundle` is pure: PR link, merge and first-CI state, how the PR joined its feature
-// and why it counts, the run and its sessions, and the contract TCs with their spec files.
+// and why it counts, the run and its task-metric records (SPEC-records-only T39), and the contract TCs with their spec files.
 import { join } from 'node:path'
 import { mergedReason, prLabel } from '../metrics/author.mjs'
 import { KEY, folderReader, readCapped } from './evidenceListing.mjs'
-import { list, receiptView } from './evidenceParts.mjs'
+import { list, recordsUnder } from './evidenceParts.mjs'
 
 const ROOT = 'qa-wdio-author'
 const RUN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
@@ -51,9 +51,8 @@ const header = (target, rows) => {
   }
 }
 
-// Sessions the ledger says paid for this row (author runs keep no receipt files).
-const sessionsOf = (rows, id) => rows.filter((r) => r.lane === 'session-usage' && list(r.facts?.attribution?.rowIds).includes(id))
-  .map((r) => receiptView(rows, null)({ file: null, runtime: r.facts.runtime ?? null, sessionId: r.facts.sessionId ?? null }))
+// The run's records, by its folder under output/ (author runs keep no receipt files); the same path the listing has.
+const runRef = (f) => `${ROOT}/${f.key}/runs/${f.runId}`
 
 const runSection = (target, rows, listing) => {
   const f = target.facts
@@ -61,7 +60,7 @@ const runSection = (target, rows, listing) => {
   return {
     runId: f.runId, status: f.runStatus ?? null, prStage: f.prStatus ?? null, authorStage: f.authorStage ?? null,
     ref: listing?.ref ?? null, handoff: listing?.handoff ?? null, reports: list(listing?.reports), halts: list(listing?.halts),
-    stages: list(listing?.stages), sessions: sessionsOf(rows, target.id),
+    stages: list(listing?.stages), records: recordsUnder(rows, runRef(f)),
   }
 }
 
