@@ -38,53 +38,5 @@
     "kind": "defect",
     "ref": "BCIN-10935",
     "note": "Will Not Fix. A chip x pressed during a held template update sends no request and the chip stays in the grid. CLICK_DROPPED broke once in r2-F4-10935 (x on Metric Names, x on Year); not confirmed (from-load window 0/2 valid). The property has only this message form (pbt/dropRules.ts), so the match is the whole message with any object name. Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (round 2 BCIN-10935 aim; round 4); docs/handoffs/2026-11-26-formal-pbt-pilot.md."
-  },
-  {
-    "id": "owner-real-INV_ERR_noServerErrorDialog-0e940331",
-    "property": "INV_ERR_noServerErrorDialog",
-    "match": "^Notification An unknown error has occurred\\. Show Details OK$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
-  },
-  {
-    "id": "owner-real-noUnhandledPromiseRejections-e198b413",
-    "property": "noUnhandledPromiseRejections",
-    "match": "^Uncaught \\(in promise\\) Object at https://tec-l-#\\.labs\\.microstrategy\\.com/MicroStrategyLibrary/app/config/<id>/<id>/<id>/K53--K46/edit:#:#$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
-  },
-  {
-    "id": "owner-real-INV_GONE_STAYS_GONE-7eb4e0c9",
-    "property": "INV_GONE_STAYS_GONE",
-    "match": "^Category stayed \\(x-synthetic\\)$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
-  },
-  {
-    "id": "owner-real-INV_GONE_STAYS_GONE-fe6561ca",
-    "property": "INV_GONE_STAYS_GONE",
-    "match": "^Year stayed \\(x\\)$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
-  },
-  {
-    "id": "owner-real-INV_GONE_STAYS_GONE-1c8c22ad",
-    "property": "INV_GONE_STAYS_GONE",
-    "match": "^Revenue stayed \\(x-synthetic\\)$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
-  },
-  {
-    "id": "owner-real-INV_GONE_STAYS_GONE-046b64e9",
-    "property": "INV_GONE_STAYS_GONE",
-    "match": "^Cost stayed \\(x-synthetic\\)$",
-    "kind": "defect",
-    "ref": null,
-    "note": "owner triage 2026-11-27, run 20261127-073311"
   }
 ]
