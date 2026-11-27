@@ -38,6 +38,7 @@ The pilot's provider accounts must already be set up. The Claude subscription me
 | `cc-magpie desktop groups` | Put Claude Magpie.app's opus, sonnet and haiku tiers on the routing groups. |
 | `cc-magpie desktop direct` | Put those tiers back on the Claude subscription models. |
 | `cc-magpie desktop status` | Show the three Desktop tiers and which mode they are in. |
+| `cc-magpie desktop sync` | Share your skills, agents, rules, `CLAUDE.md` and plugins from `~/.claude` with Claude Magpie.app's Code tab. Safe to run again. |
 | `cc-magpie magpie <args>` | Run any `magpie` command in the pilot profile, for example `cc-magpie magpie usage --csv --last 15m`. |
 
 `routes`, `groups`, `gateway`, `desktop` and `magpie` are reserved first words. To send a prompt that starts with one of them to Claude, put `--` first: `cc-magpie -- routes are hard`.
@@ -142,6 +143,8 @@ Compare `requested_model` (the group), `provider` and `served_model` (what answe
 ## Claude Desktop
 
 **Claude Magpie.app** is a separate Claude Desktop that runs on the pilot; your regular Claude Desktop is not changed. `cc-magpie desktop groups` points its tiers at `qa-opus-high`, `qa-sonnet-high` and `qa-haiku`, and refuses if any of them is not live. The subscription models stay available as extra choices in its menu. `cc-magpie desktop direct` restores the subscription tiers. Desktop gets the tier mapping only, not the per-agent routes.
+
+Claude Magpie.app's Code tab runs Claude Code in its own config folder (the launcher's `CLAUDE_CONFIG_DIR`, normally `~/.claude-magpie-desktop`), so on its own it sees none of your skills or plugins. `cc-magpie desktop sync` links `skills`, `agents`, `rules`, `CLAUDE.md` and the shared `plugins/` files there to `~/.claude`, and copies only `enabledPlugins` and `extraKnownMarketplaces` into that folder's `settings.json`, keeping the `env` and `modelSettings` Magpie writes. It prints one line per item (`linked`, `ok`, `skipped`, `conflict`), never writes inside `~/.claude`, and never replaces a real file or folder: it names it as a conflict and exits 1. Restart Claude Magpie.app afterwards.
 
 ## When something goes wrong
 
