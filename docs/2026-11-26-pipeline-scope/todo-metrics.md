@@ -554,7 +554,7 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: deletions under `readers/usage/` and `readers/areview/`, `collector/sources.mjs`, `collector/families.mjs`
 
-- [ ] **T42 Guard and docs** (S) · deps: T41
+- [x] **T42 Guard and docs** (S) · deps: T41 — done 2026-11-27; guard green, RED on planted and on the two indirect backfill readers before their exemption; backfill exempt by name (SPEC revised)
   - Adds `lib/tests/noSessionLogInScorecard.test.mjs` (comments included, with a planted-violation self-test), and updates `METRICS-CATALOG.md`, the harness-scorecard SKILL.md collect line and AGENTS.md.
   - Acceptance:
     - the guard is green and fails on a planted violation
