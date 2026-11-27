@@ -101,6 +101,11 @@ npm test
 npm run test:bash
 ```
 
+For Claude Code through Magpie, use `cc-magpie` to start the TUI or
+`cc-magpie --resume` to pick an existing session. Plain `claude` continues to use
+the settings selected by CC Switch. See the [Magpie terminal guide](docs/2026-11-27-magpie-qa-routing/README.md)
+for shortcut setup, model routing, and settings commands.
+
 The shared QA document reader and validators are under `lib/qa-plans/`:
 
 ```bash
