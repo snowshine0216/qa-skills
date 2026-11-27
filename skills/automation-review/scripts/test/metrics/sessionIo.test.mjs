@@ -33,11 +33,13 @@ describe('parseSessionArgs', () => {
     expect(parseSessionArgs(['session', '--file', 'x.json', '--letter', 'B', '--run-id', RUN_ID, '--case', 'k'])).toEqual({ ok: true, args: { file: 'x.json', letter: 'B', runId: RUN_ID, caseKey: 'k' } })
     expect(parseSessionArgs(['session', '--file', 'x.json', '--letter', 'A', '--run-id', RUN_ID])).toMatchObject({ ok: true, args: { caseKey: null } })
   })
+  it('accepts B without a case (session B runs per run folder: the run review_run)', () => {
+    expect(parseSessionArgs(['session', '--file', 'x.json', '--letter', 'B', '--run-id', RUN_ID])).toMatchObject({ ok: true, args: { letter: 'B', caseKey: null } })
+  })
   it.each([
     ['no file', ['session', '--letter', 'A', '--run-id', RUN_ID]],
     ['bad letter', ['session', '--file', 'x', '--letter', 'E', '--run-id', RUN_ID]],
     ['run id without a profile', ['session', '--file', 'x', '--letter', 'A', '--run-id', '2026-11-26']],
-    ['B without a case', ['session', '--file', 'x', '--letter', 'B', '--run-id', RUN_ID]],
     ['D without a case', ['session', '--file', 'x', '--letter', 'D', '--run-id', RUN_ID]],
     ['unknown flag', ['session', '--file', 'x', '--letter', 'A', '--run-id', RUN_ID, '--nope', '1']],
   ])('rejects %s', (_name, argv) => {
@@ -74,6 +76,14 @@ describe('recordSession (I/O edge)', () => {
     const total = records.reduce((s, r) => s + (r.llm_cost_usd ?? 0), 0)
     expect(total).toBeCloseTo(3.16, 9)
     expect(readTaskMetrics(runDir).every((r) => r.errors.length === 0)).toBe(true)
+  })
+
+  it('dryRun reports the status it would reach and writes nothing', async () => {
+    const { root, runDir, file } = await setup()
+    const before = readTaskMetrics(runDir).map((r) => readFileSync(r.path, 'utf8'))
+    const out = await recordSession({ dataRoot: root, now: NOW, args: { file, letter: 'C', runId: RUN_ID, caseKey: null }, dryRun: true })
+    expect(out).toMatchObject({ exitCode: 0, status: 'added', written: 0, usd: 3.16, warnings: [] })
+    expect(readTaskMetrics(runDir).map((r) => readFileSync(r.path, 'utf8'))).toEqual(before)
   })
 
   it('a metrics problem is one warning and exit 0: unreadable JSON, a missing run folder, no target record', async () => {

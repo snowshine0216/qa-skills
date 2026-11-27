@@ -1,6 +1,8 @@
 // A scheduled session's reported cost as an attempt on the run's records (SPEC-areview-scheduled). Pure.
-//   A → `scheduled-analyze` on review_run · B → `hand` on the case's failure_triage
+//   A → `scheduled-analyze` on review_run · B → `hand` on the case's failure_triage (no case: on review_run)
 //   C → `file` on review_run             · D → `fix` on the case's script_fix
+// Session B runs per run folder (scheduled.sh --run-dir), so the scheduler has no case to pass: without one, B
+// prices the run's review_run (T33).
 // The attempt is priced from total_cost_usd (cost_source 'reported'; 'unavailable' with a null cost when the JSON
 // has no total). Idempotent: the record's context.reported_session_ids (comma-separated; attempts have no session
 // id key) names every session already appended, and the same session is never appended twice.
@@ -14,6 +16,9 @@ export const SESSION_LETTERS = Object.freeze({
   C: Object.freeze({ taskType: 'review_run', kind: 'file' }),
   D: Object.freeze({ taskType: 'script_fix', kind: 'fix' }),
 })
+
+/** The task type a session's attempt goes to: the letter's, except B without a case (the run's review_run). */
+export const sessionTaskTypeOf = (letter, caseKey) => (letter === 'B' && !caseKey ? 'review_run' : SESSION_LETTERS[letter].taskType)
 
 export const SEEN_KEY = 'reported_session_ids'
 const seenOf = (record) => String(record.context?.[SEEN_KEY] ?? '').split(',').filter(Boolean)
@@ -60,7 +65,7 @@ const statusOf = (appended, changed) => (appended === 'added' ? 'added' : change
  * @returns {{ status: 'added'|'repriced'|'unchanged'|'transcript-kept'|'no-record', taskId: string|null, changed: object[] }}
  */
 export const applySession = ({ records, letter, caseKey, cost, startedAt, stamps, now }) => {
-  const target = records.find(TARGETS[SESSION_LETTERS[letter].taskType](caseKey))
+  const target = records.find(TARGETS[sessionTaskTypeOf(letter, caseKey)](caseKey))
   if (!target) return { status: 'no-record', taskId: null, changed: [] }
   const spans = sessionSpans({ sessionId: cost.sessionId, startedAt, wallSeconds: cost.wallSeconds, stamps })
   if (cost.usd === null && records.some((r) => hasSessionTranscript(r, spans))) return { status: 'transcript-kept', taskId: target.task_id, changed: [] }

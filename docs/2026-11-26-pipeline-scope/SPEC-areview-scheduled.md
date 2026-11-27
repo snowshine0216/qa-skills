@@ -16,7 +16,7 @@ at the end of each scheduled session, and the scorecard never opens it.
   `run.sh metrics session --file <json> --letter <A|B|C|D> --run-id <id> [--case <caseKey>]` adds that session's cost as
   attempts on the run's existing records:
   - A adds a `scheduled-analyze` attempt to `review_run`;
-  - B adds a `hand` attempt to the case's `failure_triage`;
+  - B adds a `hand` attempt to the case's `failure_triage` when `--case` is given; scheduled.sh runs B per run folder, so without `--case` it goes to the run's `review_run` (decided at T33, 2026-11-27);
   - C adds a `file` attempt to `review_run`;
   - D adds a `fix` attempt to `script_fix`.
 - **Cost:** `total_cost_usd` with `cost_source: "reported"`. `duration_ms` gives wall time and `duration_api_ms` gives AI

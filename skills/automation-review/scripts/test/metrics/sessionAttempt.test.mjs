@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { failureTriageRecord, reviewRunRecord, scriptFixRecord } from '../../lib/metrics/build.mjs'
 import { attemptOf } from '../../lib/metrics/common.mjs'
-import { appendSessionAttempt, applySession } from '../../lib/metrics/sessionAttempt.mjs'
+import { appendSessionAttempt, applySession, sessionTaskTypeOf } from '../../lib/metrics/sessionAttempt.mjs'
 import { sessionJsonCost } from '../../lib/metrics/sessionJson.mjs'
 import { CASES, ROUND, RUN_ID } from './fixtures.mjs'
 import { FIXTURE_TOKEN_TOTAL, sessionJson } from './sessionFixtures.mjs'
@@ -93,6 +93,19 @@ describe('applySession: the run-wide step (target record + no double count)', ()
     expect(apply(run(), 'B', { caseKey: TC3.caseKey }).taskId).toBe(TC3.caseKey)
     expect(apply(run(), 'D', { caseKey: TC3.caseId }).taskId).toBe(`script_fix:${TC3.caseKey}`)
     expect(apply([reviewRun()], 'D', { caseKey: TC3.caseKey })).toMatchObject({ status: 'no-record', changed: [] })
+  })
+
+  // Session B runs per run folder (scheduled.sh --run-dir), so the scheduler has no case to pass: B without a case
+  // prices the run's review_run; B with a case keeps the case's failure_triage (T33, owner to confirm).
+  it('B without a case appends a hand attempt to the run review_run; with a case it stays on the case triage', () => {
+    expect(sessionTaskTypeOf('B', null)).toBe('review_run')
+    expect(sessionTaskTypeOf('B', TC3.caseKey)).toBe('failure_triage')
+    expect(sessionTaskTypeOf('D', TC3.caseKey)).toBe('script_fix')
+    const out = apply(run(), 'B')
+    expect(out).toMatchObject({ status: 'added', taskId: `review_run:${ROUND}` })
+    const review = byId(out.changed, `review_run:${ROUND}`)
+    expect(review.attempts.at(-1)).toMatchObject({ kind: 'hand', llm_cost_usd: 3.16, cost_source: 'reported' })
+    valid(review)
   })
 
   it('a session that was also stamped is priced once: its transcript-priced attempts in every record go to 0, the reported one carries it', () => {

@@ -11,8 +11,8 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
   bash skills/automation-review/scripts/run.sh hand --run <run folder> [--include-cleared]     # hand check of a handed-off run
   bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
-  bash skills/automation-review/scripts/run.sh metrics backfill [--pipeline <id>] [--since YYYY-MM-DD]  # write qa-task-metrics/v1 files for existing runs
-  bash skills/automation-review/scripts/run.sh metrics session --file <session json> --letter A|B|C|D --run-id <id> [--case <caseKey>]  # a scheduled session's reported cost as an attempt
+  bash skills/automation-review/scripts/run.sh metrics backfill [--pipeline <id>] [--since YYYY-MM-DD] [--dry-run]  # write qa-task-metrics/v1 files for existing runs and logs/sessions/*.json
+  bash skills/automation-review/scripts/run.sh metrics session --file <session json> --letter A|B|C|D --run-id <id> [--case <caseKey>]  # a scheduled session's reported cost as an attempt (B without --case: the run's review_run)
   bash skills/automation-review/scripts/run.sh pending --run <run folder>  # read-only: outputs the awaited manifest still needs
   bash skills/automation-review/scripts/run.sh known list
   bash skills/automation-review/scripts/run.sh known seed --from <grok summary.json>
