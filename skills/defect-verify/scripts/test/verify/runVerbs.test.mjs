@@ -211,6 +211,20 @@ describe('runStep order gate (SPEC-verify-metrics V4)', () => {
       expect(d.log.traces).toHaveLength(1)
     })
   }
+  it('an auto-mode run opens every gated step without its gate and without reading the trace', async () => {
+    const reads = []
+    const d = fakeDeps({
+      readTrace: () => { throw new Error('must not read') },
+      readJson: (p) => { reads.push(p); return { mode: 'auto', at: 'x' } },
+    })
+    for (const name of ['comment', 'apply', 'browser-confirm']) expect((await runStep([RUN_DIR, name, 'open'], d)).code).toBe(0)
+    expect(reads[0]).toBe(`${RUN_DIR}/mode.json`)
+    expect(d.log.traces).toHaveLength(3)
+  })
+  it('an interactive mode.json keeps the gate', async () => {
+    const d = fakeDeps({ readTrace: () => [], readJson: () => ({ mode: 'interactive' }) })
+    expect((await runStep([RUN_DIR, 'comment', 'open'], d)).code).toBe(2)
+  })
   it('closing a gated step is never refused', async () => {
     const d = gated([])
     expect((await runStep([RUN_DIR, 'comment', 'close', '--status', 'failed'], d)).code).toBe(0)

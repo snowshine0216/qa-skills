@@ -12,7 +12,7 @@ import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mj
 import { reportSummary } from './costReport.mjs'
 import { endGapWarnings, writeEndMetrics } from './taskMetricsEnd.mjs'
 import { gateOf, missingGate, refusalLine } from './stepGate.mjs'
-import { buildModeRecord, MODE_FILE, parseModeFlag } from './runMode.mjs'
+import { buildModeRecord, MODE_FILE, parseModeFlag, readRunMode } from './runMode.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const usageError = (message) => ({ code: 1, stdout: '', stderr: `${message}\n` })
@@ -117,9 +117,9 @@ export const recordStep = async (step, deps) => {
 const refused = (stderr) => ({ code: 2, stdout: '', stderr })
 
 // null when step `name` may write in runDir, else the exit-2 result naming the missing gate.
-// An unreadable trace cannot prove the gate, so it refuses too.
+// An auto-mode run (its mode.json, runMode.mjs) has no gate. An unreadable trace cannot prove the gate, so it refuses too.
 export const gateRefusal = async (runDir, name, deps) => {
-  if (gateOf(name) === null) return null
+  if (gateOf(name) === null || readRunMode(runDir, deps) === 'auto') return null
   try {
     const gate = missingGate(await deps.readTrace(runDir), name)
     return gate === null ? null : refused(refusalLine(name, gate))

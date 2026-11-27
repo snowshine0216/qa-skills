@@ -108,6 +108,18 @@ describe('runEnd writes a task-metrics record', () => {
     expect(record.evidence).not.toContain('cases.json')
     expect(record.evidence).not.toContain('comment-receipt.json')
   })
+  it('context.mode is interactive without mode.json, auto with an auto mode.json (auto-mode A2)', async () => {
+    const legacy = setup()
+    await writeEndMetrics(legacy, metricsDeps())
+    expect(readTaskMetrics(legacy)[0].record.context.mode).toBe('interactive')
+    const auto = setup()
+    writeFileSync(join(auto, 'mode.json'), JSON.stringify({ mode: 'auto', at: T('10:00:00') }))
+    await writeEndMetrics(auto, metricsDeps())
+    const { record } = readTaskMetrics(auto)[0]
+    expect(record.context.mode).toBe('auto')
+    expect(record.human_intervention_minutes).toBe(0)
+    expect(validateTaskMetrics(record, { runDir: auto })).toEqual([])
+  })
 })
 
 describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () => {
