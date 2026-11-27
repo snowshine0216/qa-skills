@@ -1,8 +1,10 @@
 // Raw Jira issue → the minimal stored fields (the only Jira data the ledger keeps). Pure.
 // Display fields (spec §4.8): the summary (trimmed, capped at 200 characters) and the assignee's
-// display name. No descriptions, comments, emails or account ids; custom user/customer fields are
-// stored as "is it set" booleans only; the Regression option as a fixed value (regression.mjs). The TC ids a ticket names come from a separate text
+// display name. No descriptions, comments or emails; the QA Owner is kept as its account id and display
+// name only (SPEC defect-verify-auto-mode B2: coverage per QA owner), other custom user/customer fields
+// as "is it set" booleans only; the Regression option as a fixed value (regression.mjs). The TC ids a ticket names come from a separate text
 // search and are merged in by key (index.mjs, tcIds.mjs).
+import { qaOwnerOf } from './ownership.mjs'
 import { KEY_RE } from './query.mjs'
 import { regressionOf } from './regression.mjs'
 
@@ -70,6 +72,7 @@ export const storedFields = (issue, ids) => {
       parent: typeof fields.parent?.key === 'string' ? fields.parent.key : null,
       links: linkKeys(fields),
       qaOwnerSet: isSet(fields, ids.qaOwner),
+      qaOwner: qaOwnerOf(fields, ids.qaOwner),
       affectedCustomersSet: isSet(fields, ids.affectedCustomers),
       regression: regressionOf(fields, ids.regression),
       summary: summaryText(fields.summary),

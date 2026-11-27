@@ -1,7 +1,7 @@
 // Stored Jira fields → claim rows: defect:<KEY>, verify:<KEY>, escape:<KEY>. Pure.
 import { createHash } from 'node:crypto'
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
-import { featureKeysOf } from './ownership.mjs'
+import { featureKeysOf, featureOwnerOf } from './ownership.mjs'
 import { isEligible, labelDate, reopenedAfterLabel, verifyLabel } from './verify.mjs'
 
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -42,7 +42,9 @@ const verifyRow = (stored, { featureKeys, ownership, history, readAt }) => {
   if (!label && eligible !== true) return null
   const { labelAt, labelDateBasis } = labelDate(labelName, stored, history)
   const date = day(labelAt ?? stored.resolutiondate ?? stored.created)
-  const facts = { label, labelName, labelAt, labelDateBasis, reopened: label ? reopenedAfterLabel(labelAt, history) : null, eligible, featureKeys }
+  // The QA owner (SPEC defect-verify-auto-mode B2): the defect's own, else its owned feature's; null when neither.
+  const qaOwner = stored.qaOwner ?? featureOwnerOf(featureKeys, ownership)
+  const facts = { label, labelName, labelAt, labelDateBasis, reopened: label ? reopenedAfterLabel(labelAt, history) : null, eligible, featureKeys, qaOwner }
   return baseRow('verify', stored, { date, kind: history ? 'jira-issue' : 'jira-search', readAt, facts })
 }
 

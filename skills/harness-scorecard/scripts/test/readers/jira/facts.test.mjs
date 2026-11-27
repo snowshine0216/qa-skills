@@ -12,7 +12,7 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
         key: 'BCIN-10445', project: 'BCIN', issuetype: 'Defect', status: 'Done', statusCategory: 'done',
         resolution: 'Will Not Fix', resolutiondate: '2026-10-24T01:47:07.207-0400', created: '2026-10-24T01:29:04.814-0400',
         labels: ['ai-discovered'], fixVersions: ['Never'], parent: 'BCIN-9416',
-        links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, affectedCustomersSet: false, regression: null,
+        links: ['BCIN-10468', 'BCIN-9416'], qaOwnerSet: false, qaOwner: null, affectedCustomersSet: false, regression: null,
         summary: null, assignee: null, updated: null,
       },
     })
@@ -47,11 +47,21 @@ describe('storedFields (the only Jira fields the ledger keeps)', () => {
     expect(storedFields(withFields(aiIssue('BCIN-10776'), { parent: null }), IDS).stored.links).toEqual([])
   })
 
-  it('stores only whether QA Owner / Affected Customers are set, never their values', () => {
-    const issue = withFields(aiIssue('BCIN-10478'), { customfield_10520: { accountId: 'redacted' }, customfield_10355: 'CUSTOMER-REDACTED' })
+  it('stores only whether Affected Customers is set, never its value', () => {
+    const issue = withFields(aiIssue('BCIN-10478'), { customfield_10520: { accountId: 'acc-1' }, customfield_10355: 'CUSTOMER-REDACTED' })
     const { stored } = storedFields(issue, IDS)
     expect(stored).toMatchObject({ qaOwnerSet: true, affectedCustomersSet: true })
-    expect(JSON.stringify(stored)).not.toMatch(/redacted|CUSTOMER-/)
+    expect(JSON.stringify(stored)).not.toMatch(/CUSTOMER-/)
+  })
+
+  // SPEC defect-verify-auto-mode B2: the defect's QA owner, account id and display name only.
+  it('stores the QA Owner as { accountId, displayName } and nothing else of the user', () => {
+    const user = { accountId: 'acc-1', displayName: 'Ada Lovelace', emailAddress: 'ada@example.com', avatarUrls: { x: 'https://a' } }
+    const { stored } = storedFields(withFields(aiIssue('BCIN-10478'), { customfield_10520: user }), IDS)
+    expect(stored.qaOwner).toEqual({ accountId: 'acc-1', displayName: 'Ada Lovelace' })
+    expect(JSON.stringify(stored)).not.toMatch(/example\.com|avatar/)
+    expect(storedFields(aiIssue('BCIN-10478'), IDS).stored.qaOwner).toBe(null)
+    expect(storedFields(aiIssue('BCIN-10478'), { qaOwner: null }).stored.qaOwner).toBe(null)
   })
 
   it('keeps the summary (trimmed) but never the description (spec §4.8)', () => {
