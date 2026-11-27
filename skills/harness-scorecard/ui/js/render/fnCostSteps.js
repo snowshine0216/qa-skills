@@ -37,17 +37,17 @@ const stepsTable = (cs) => `<div class="table-scroll"><table class="cost-table c
     <tbody>${cs.steps.map(stepRow(cs.rateAsOf)).join('')}</tbody></table></div>`;
 
 // SPEC-nft-tab-layout L3: what the "(not recorded)" row is, with its share of the table. $Y is the sum of the
-// top-level rows (a stage row, not the steps under it), which is the Spend above by construction.
+// rows, which is the Spend above by construction. Flat views only: a staged view (Automation review) gives one
+// record split across stages a "(not recorded)" row per stage, so its record counts would over-count.
 const NOT_RECORDED = '(not recorded)';
-const isTopLevel = (s) => s.kind === 'stage' || !s.stage;
 const knownSum = (rows) => rows.reduce((a, s) => a + (Number.isFinite(s.usd) ? s.usd : 0), 0);
 const recordsOf = (s) => s.usdCoverage?.n ?? s.runs;
 
 const notRecordedNote = (cs) => {
   const rows = cs.steps.filter((s) => s.name === NOT_RECORDED);
-  if (!rows.length) return '';
+  if (!rows.length || isStaged(cs)) return '';
   const n = rows.reduce((a, s) => a + recordsOf(s), 0);
-  const share = rows.some((s) => Number.isFinite(s.usd)) ? `: ${usd(knownSum(rows))} of ${usd(knownSum(cs.steps.filter(isTopLevel)))}` : '';
+  const share = rows.some((s) => Number.isFinite(s.usd)) ? `: ${usd(knownSum(rows))} of ${usd(knownSum(cs.steps))}` : '';
   return `<p class="note cost-steps-note">${esc(NOT_RECORDED)} is the cost of ${esc(plural(n, 'record'))} that ${n === 1 ? 'carries' : 'carry'} no step trace${share}. Today that is the backfilled history; runs that write a stage trace split into steps.</p>`;
 };
 

@@ -101,11 +101,13 @@ describe('Cost by step: the (not recorded) note (jsdom)', () => {
     document.body.innerHTML = costStepsSection({ ...fn, costSteps: { ...costSteps, steps } }, {})
     expect(noteOf()).toBeNull()
   })
-  it('a stage view: the total counts the stage rows, not the step rows under them', () => {
-    const row = (name, usd, stage, kind = 'step') => ({ name, kind, stage, runs: 1, tokens: null, usd, usdSources: ['backfill'], wallMs: null, gateWaitMs: null })
-    const steps = [row('analyze', 3, 'analyze', 'stage'), row('gather', 1, 'analyze'), row('(not recorded)', 2, 'analyze'), row('file', 1, 'file', 'stage'), row('file', 1, 'file')]
+  // One record split across stages yields a "(not recorded)" row per stage, so a record count would over-count.
+  it('a stage view with (not recorded) rows in two stages → no note', () => {
+    const row = (name, usd, stage, kind = 'step') => ({ name, kind, stage, runs: 1, tokens: null, usd, usdSources: ['backfill'], usdCoverage: { k: 1, n: 1 }, wallMs: null, gateWaitMs: null })
+    const steps = [row('analyze', 3, 'analyze', 'stage'), row('gather', 1, 'analyze'), row('(not recorded)', 2, 'analyze'), row('file', 1, 'file', 'stage'), row('(not recorded)', 1, 'file')]
     document.body.innerHTML = costStepsSection({ id: 'automation-review', costSteps: { ...costSteps, steps } }, {})
-    expect(textOf(noteOf())).toContain('the cost of 1 record that carries no step trace: $2.00 of $4.00.')
+    expect(document.querySelector('.cost-steps-table')).not.toBeNull()
+    expect(noteOf()).toBeNull()
   })
 })
 
