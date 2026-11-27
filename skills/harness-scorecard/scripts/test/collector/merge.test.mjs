@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
+import { linkRecords } from '../../lib/collector/settle/usage.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -63,6 +64,29 @@ describe('carriedRows: the stored side of the record join a partial collect did 
     expect(record).not.toHaveProperty('revision')
     expect(record.facts).toEqual({ skill: 'qa-wdio-fix-jobs', costUsd: 1 })
     expect(rows[2].facts.usage).toEqual({ covered: true })
+  })
+})
+
+// Review finding 6: a carried row whose model came from its records must not keep that model, or a carry that links
+// no record labels it (e.g. 'mixed') as declared. The reader's hint (facts.declaredModel, set when linking) comes back.
+describe('carriedRows: a record-derived model is replaced by the reader\'s hint', () => {
+  const unit = (model, facts) => ({ id: 'plan-scenario:BCIN-1:x', lane: 'plan-scenario', date: '2026-11-20', project: null, view: null, job: null, model, source: { kind: 'qa-test-plan', ref: 'qa-test-plan/BCIN-1/x' }, facts })
+  const carry = (row) => carriedRows([row], new Set(['taskmetrics']))[0]
+  const records = { ids: ['task-metric:r'], costUsd: null }
+
+  it('restores the hint the reader gave, or null when it gave none', () => {
+    const hinted = carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record', declaredModel: 'claude-opus-5-5' }))
+    expect([hinted.model, hinted.facts]).toEqual(['claude-opus-5-5', {}])
+    expect(carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record' })).model).toBeNull()
+  })
+  it('a declared model stays (it is the reader\'s own hint)', () => {
+    expect(carry(unit('claude-opus-5-5', { modelSource: 'declared' })).model).toBe('claude-opus-5-5')
+  })
+  it('carried and joined with no record: never "mixed" marked declared', () => {
+    const [none] = linkRecords([carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record' }))])
+    expect([none.model, none.facts.modelSource]).toEqual([null, undefined])
+    const [hint] = linkRecords([carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record', declaredModel: 'claude-opus-5-5' }))])
+    expect([hint.model, hint.facts.modelSource]).toEqual(['claude-opus-5-5', 'declared'])
   })
 })
 

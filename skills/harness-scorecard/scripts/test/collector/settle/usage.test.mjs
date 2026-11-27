@@ -1,6 +1,5 @@
 // linkRecords (SPEC-records-only, T40): run units are linked to the task-metric records of their runs, and take
 // their model from the records. These are the unit links the session join used to make, re-fixtured to records.
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { linkRecords } from '../../../lib/collector/settle/usage.mjs'
 
@@ -34,26 +33,26 @@ const settle = (rows) => {
 }
 
 describe('linkRecords: which units a record links (by its run folder, run id, key and PR)', () => {
-  it('one record of a fix folder → the fix row links it alone, with its cost and the record model', () => {
+  it('one record of a fix folder → the fix row links it, with the record model', () => {
     const r = fixRec('A', { costUsd: 1.5 })
     const { byId } = settle([r, fix('TC1', 'A')])
     expect(byId['fix:direct:TC1:2026-11-15']).toMatchObject({
-      model: 'claude-opus-5-5', facts: { records: { ids: [r.id], costUsd: 1.5 }, modelSource: 'record' },
+      model: 'claude-opus-5-5', facts: { records: { ids: [r.id] }, modelSource: 'record' },
     })
   })
 
-  it('a shared-session record over two fix folders links the rows of both, with no per-row cost', () => {
+  it('a shared-session record over two fix folders links the rows of both', () => {
     const s = shared('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/A', ['qa-wdio-fix-jobs/A', 'qa-wdio-fix-jobs/B'])
     const { byId } = settle([s, fix('TC1', 'A'), fix('TC2', 'B')])
-    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [s.id], costUsd: null })
-    expect(byId['fix:direct:TC2:2026-11-15'].facts.records).toEqual({ ids: [s.id], costUsd: null })
+    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [s.id] })
+    expect(byId['fix:direct:TC2:2026-11-15'].facts.records).toEqual({ ids: [s.id] })
   })
 
-  it('one plan round record links every scenario of its plan folder, with no per-row cost', () => {
+  it('one plan round record links every scenario of its plan folder', () => {
     const r = rec('qa-test-plan', 'qa-test-plan/BCIN-2/metrics/plan_round_BCIN-2_r1.json', { type: 'plan_round', runId: 'BCIN-2', jiraKey: 'BCIN-2', costUsd: 4 })
     const { byId } = settle([r, plan(1), plan(2)])
-    expect(byId['plan-scenario:BCIN-2:1'].facts.records).toEqual({ ids: [r.id], costUsd: null })
-    expect(byId['plan-scenario:BCIN-2:2'].facts.records).toEqual({ ids: [r.id], costUsd: null })
+    expect(byId['plan-scenario:BCIN-2:1'].facts.records).toEqual({ ids: [r.id] })
+    expect(byId['plan-scenario:BCIN-2:2'].facts.records).toEqual({ ids: [r.id] })
   })
 
   it('a record links only the units under its own run folders: a fix record never links an author row', () => {
@@ -96,7 +95,7 @@ describe('linkRecords: which run rows can link', () => {
   it('a defect-verify record links the verify row of its defect key, matched exactly (owner 2026-11-17)', () => {
     const r = rec('defect-verify', 'defect-verify/BCIN-152/20261117T0200Z-claude/metrics/BCIN-152.json', { type: 'defect_verification', jiraKey: 'BCIN-152' })
     const { byId } = settle([r, verify('BCIN-152'), verify('BCIN-15')])
-    expect(byId['verify:BCIN-152'].facts.records).toEqual({ ids: [r.id], costUsd: 1 })
+    expect(byId['verify:BCIN-152'].facts.records).toEqual({ ids: [r.id] })
     expect(byId['verify:BCIN-15'].facts.records).toBeUndefined()
   })
 
@@ -106,6 +105,18 @@ describe('linkRecords: which run rows can link', () => {
     expect(byId['verify:BCIN-1'].facts.records.ids).toEqual([s.id])
     expect(byId['verify:BCIN-2'].facts.records.ids).toEqual([s.id])
     expect(byId['verify:BCIN-10'].facts.records).toBeUndefined()
+  })
+
+  // Review finding 2: a verify_batch record (defect-verify batchRecord.mjs) lists its runs in context.batch_runs as
+  // `KEY/run`, relative to output/defect-verify; every defect it names is linked, not only the first run's.
+  it('a defect-verify batch record links the verify row of every defect in its batch_runs', () => {
+    const batch = rec('defect-verify', 'defect-verify/BCIN-1/run-a/metrics/verify_batch_s1.json', {
+      type: 'verify_batch', model: null, costUsd: null, context: { batch_runs: 'BCIN-1/run-a;BCIN-2/run-b', batch_size: 2 },
+    })
+    const { byId } = settle([batch, verify('BCIN-1'), verify('BCIN-2'), verify('BCIN-20')])
+    expect(byId['verify:BCIN-1'].facts.records.ids).toEqual([batch.id])
+    expect(byId['verify:BCIN-2'].facts.records.ids).toEqual([batch.id])
+    expect(byId['verify:BCIN-20'].facts.records).toBeUndefined()
   })
 
   it('a run row (kind run) is never a unit: the record links the findings only', () => {
@@ -143,25 +154,26 @@ describe('linkRecords: which run rows can link', () => {
   })
 })
 
-describe('linkRecords: the cost on a unit', () => {
-  it('two records that each link this one row alone → their sum', () => {
+// Review finding 7: facts.records holds the ids only; nothing read the per-unit cost, so it is no longer copied.
+describe('linkRecords: a unit holds its record ids, never a cost', () => {
+  it('two records of one folder → both ids, sorted, and no cost on the unit', () => {
     const a = fixRec('A', { costUsd: 1.5 })
     const b = rec('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/A/metrics/wdio_fix_A_second.json', { type: 'wdio_fix_run', runId: 'A', costUsd: 2 })
     const { byId } = settle([a, b, fix('TC1', 'A')])
-    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [a.id, b.id].sort(), costUsd: 3.5 })
+    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [a.id, b.id].sort() })
   })
 
-  it('a record with no known cost → no cost, still linked', () => {
+  it('a record with no known cost is still linked', () => {
     const r = fixRec('A', { costUsd: null })
     const { byId } = settle([r, fix('TC1', 'A')])
-    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [r.id], costUsd: null })
+    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [r.id] })
   })
 
-  it('a row whose records also link another row gets no per-row cost', () => {
+  it('a row whose records also link another row lists them all', () => {
     const own = fixRec('A')
     const s = shared('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/A', ['qa-wdio-fix-jobs/A', 'qa-wdio-fix-jobs/B'])
     const { byId } = settle([own, s, fix('TC1', 'A'), fix('TC2', 'B')])
-    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [own.id, s.id].sort(), costUsd: null })
+    expect(byId['fix:direct:TC1:2026-11-15'].facts.records).toEqual({ ids: [own.id, s.id].sort() })
   })
 })
 
@@ -199,6 +211,15 @@ describe('linkRecords: the model field (§4.5) from record.model', () => {
   })
 })
 
+describe('linkRecords: the reader\'s model hint survives a link', () => {
+  it('a linked unit keeps the model the reader gave as facts.declaredModel; a unit with no hint gets none', () => {
+    const r = fixRec('A', { model: 'claude-sonnet-5' })
+    const { byId } = settle([r, fix('TC1', 'A', { model: 'claude-opus-5-5' }), fix('TC2', 'A')])
+    expect(byId['fix:direct:TC1:2026-11-15']).toMatchObject({ model: 'claude-sonnet-5', facts: { modelSource: 'record', declaredModel: 'claude-opus-5-5' } })
+    expect(byId['fix:direct:TC2:2026-11-15'].facts).not.toHaveProperty('declaredModel')
+  })
+})
+
 describe('linkRecords: rows it never links', () => {
   it('automation-review records link no pipeline-tc or areview fix row (their cost is read from the records by taskCost)', () => {
     const r = rec('automation-review', 'automation-review/afternoon/2026-11-20/metrics/wdio-jenkins_J_TC1.json', { type: 'failure_triage', runId: 'afternoon:2026-11-20' })
@@ -223,12 +244,5 @@ describe('linkRecords: rows it never links', () => {
     const { byId } = settle([session, fix('TC1', 'A')])
     expect(byId[session.id]).toEqual(session)
     expect(byId['fix:direct:TC1:2026-11-15']).toEqual(fix('TC1', 'A'))
-  })
-
-  it('the join reads no session-usage row and no stamp reader', () => {
-    const source = readFileSync(new URL('../../../lib/collector/settle/usage.mjs', import.meta.url), 'utf8')
-    expect(source).not.toMatch(/readers\/usage/)
-    expect(source).not.toMatch(/session-usage/)
-    expect(source).not.toMatch(/sessionSpend/)
   })
 })

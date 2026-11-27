@@ -103,7 +103,8 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
   })
 
   it('another function\'s record never counts and nothing is listed as shared across functions', () => {
-    expect(run('cost.total:new-feature-test', rows).sharedAcross).toMatchObject({ sessions: 0, costUsd: 0 })
+    expect(run('cost.total:new-feature-test', rows)).toMatchObject({ value: 4, n: 2 })
+    expect(run('cost.total:new-feature-test', rows)).not.toHaveProperty('sharedAcross')
   })
 
   // SPEC D6: Automation review is adopted. Its total is the sum of task-metric records, and no session is read.

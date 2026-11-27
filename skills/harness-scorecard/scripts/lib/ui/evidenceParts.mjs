@@ -1,6 +1,8 @@
 // Pieces shared by the evidence bundles (SPEC-data-accuracy §4.7, §4.9, SPEC-records-only T39, T41): a session
 // view (the receipt only; no transcript location), the task-metric records under a run folder, and screenshot
 // matching. Pure.
+import { listedRuns } from '../readers/taskmetrics/listedRuns.mjs'
+
 export const list = (value) => (Array.isArray(value) ? value : [])
 
 // A session's cost is not a record field and the session rows are retired (T41), so it is not recorded here:
@@ -26,12 +28,11 @@ const recordView = (row) => {
   }
 }
 
-const sharedRuns = (row) => (typeof row.facts?.context?.shared_runs === 'string' ? row.facts.context.shared_runs.split(';') : [])
-const isUnder = (ref) => (row) => row.lane === 'task-metric' && (String(row.source?.ref ?? '').startsWith(`${ref}/`) || sharedRuns(row).includes(ref))
+const isUnder = (ref) => (row) => row.lane === 'task-metric' && (String(row.source?.ref ?? '').startsWith(`${ref}/`) || listedRuns(row).includes(ref))
 const byPath = (a, b) => String(a.path).localeCompare(String(b.path))
 
-// ref: a run or plan folder under output/ → its records (path under that folder) and the shared_session
-// records that list it (context.shared_runs), by path.
+// ref: a run or plan folder under output/ → its records (path under that folder) and the shared_session and
+// batch records that list it (listedRuns.mjs), by path.
 export const recordsUnder = (rows, ref) => (typeof ref === 'string' && ref ? rows.filter(isUnder(ref)).map(recordView).sort(byPath) : [])
 
 // A screenshot belongs to an id when its name or its folder starts with it (TC-1 is not TC-10).

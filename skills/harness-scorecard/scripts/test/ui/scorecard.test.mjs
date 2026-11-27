@@ -21,7 +21,7 @@ const live = [
   rate('areviewhand.product-recall-observed', 2, 3),
   { metricId: 'areviewhand.product-precision', state: 'error', kind: 'rate', value: null, reason: 'SOURCE_NOT_COLLECTED:jira' },
   ratio('cost.per-success:areview', 4.5),
-  { metricId: 'cost.per-success:areviewhand', state: 'unavailable', kind: 'ratio', value: null, reason: 'NO_ELIGIBLE_SESSIONS', settled: 0, notes: { pendingRuns: 0, beforeReceipts: 0 } },
+  { metricId: 'cost.per-success:areviewhand', state: 'unavailable', kind: 'ratio', value: null, reason: 'COST_NOT_REPORTED', settled: 0, notes: { pendingRuns: 0, beforeReceipts: 0 } },
 ]
 
 describe('renderScorecard: automation-review rows', () => {
@@ -57,7 +57,7 @@ describe('renderScorecard: automation-review rows', () => {
 
   it('cost cells come from the areview / areviewhand cost ids and render empty states as the other rows do', () => {
     expect(rowOf(html, 'automation-review')).toContain('$4.50')
-    expect(rowOf(html, 'automation-review hand check')).toContain('no run with a reported cost yet')
+    expect(rowOf(html, 'automation-review hand check')).toContain('no record reports its cost')
   })
 
   it('missing results are dashes, as in every other row', () => {

@@ -1,6 +1,6 @@
 // One session's spend for one function from its run-cost rows (SPEC-verify-areview-cost §3 rule 2). Pure.
 import { describe, expect, it } from 'vitest'
-import { runCostBySession, runRowsOf, splitSession } from '../../lib/metrics/sessionSplit.mjs'
+import { runCostBySession, runRowsOf, splitSession } from '../../lib/backfill/sessionSplit.mjs'
 
 const part = (usd, runs = []) => ({ usd, tokens: null, runs })
 const summary = (patch = {}) => ({ transcriptFound: true, restOfSession: part(1), shared: part(0), notRecorded: part(0), ...patch })
@@ -45,6 +45,35 @@ describe('splitSession', () => {
 
   it('an unpriced own run nulls the counted USD, never 0', () => {
     expect(splitSession({ runRows: [row('a', 'automation-review', totals(null, 10))], own, owned }).costUsd).toBeNull()
+  })
+})
+
+// Session parts (sessionParts.mjs) on plain summaries: each part is paid once or listed, never both.
+describe('splitSession: shared overlap groups and listed parts', () => {
+  const group = (id, runs, usd) => ({ id, runs, usd, tokens: tok(usd), aiMs: usd * 10 })
+  const ids = (parts) => parts.map((p) => p.id)
+
+  it('two overlaps: the group of own runs only is paid, the group touching another function is listed', () => {
+    const s = summary({ restOfSession: part(0), shared: { groups: [group('a + h', ['a', 'h'], 1), group('a + v', ['a', 'v'], 2)] } })
+    const runRows = [row('a', 'automation-review', totals(3, 30), s), row('h', 'automation-review-hand', totals(4, 40), s), row('v', 'defect-verify', totals(5, 50), s)]
+    const out = splitSession({ runRows, own, owned })
+    expect(out).toMatchObject({ runs: 2, costUsd: 8, activeMs: 80, tokens: tok(8), across: { listed: true, costUsd: 2 } })
+    expect([ids(out.paidParts), ids(out.across.parts)]).toEqual([['a + h'], ['a + v']])
+    const other = splitSession({ runRows, own: new Set(['defect-verify']), owned })
+    expect([ids(other.paidParts), ids(other.across.parts)]).toEqual([[], ['a + v']])
+  })
+
+  it('a legacy shared part (runs, no groups) is one part, paid whole when all its runs are the function\'s', () => {
+    const s = summary({ restOfSession: part(0), shared: { usd: 0.5, tokens: tok(1), aiMs: 5, runs: ['a', 'h'] } })
+    const out = splitSession({ runRows: [row('a', 'automation-review', totals(2, 10), s), row('h', 'automation-review-hand', totals(1, 10), s)], own, owned })
+    expect(out).toMatchObject({ costUsd: 3.5, activeMs: 25, paidParts: [{ id: 'a + h', usd: 0.5, aiMs: 5 }], across: { listed: false, parts: [] } })
+  })
+
+  it('a not-recorded part of a run no function owns is listed (never paid, never dropped)', () => {
+    const s = summary({ restOfSession: part(0), notRecorded: { byRun: [group('x', ['x'], 0.7), group('a', ['a'], 0.3)] } })
+    const out = splitSession({ runRows: [row('a', 'automation-review', totals(1, 10), s), row('x', 'automation-review-fix', null, s)], own, owned })
+    expect(out).toMatchObject({ costUsd: 1.3, across: { listed: true, costUsd: 0.7 } })
+    expect([ids(out.paidParts), ids(out.across.parts)]).toEqual([['a'], ['x']])
   })
 })
 

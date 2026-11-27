@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeOne } from '../../lib/metrics/compute.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
-import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from '../../lib/metrics/taskCost.mjs'
 import { attempt, receipt, step, tm } from './taskMetricFixtures.mjs'
 import { fixRow, run1, sessionRow } from './costFixtures.mjs'
 
@@ -16,22 +15,6 @@ const run = (id, rows) => computeOne(id, rows, opts)
 // T43B: its one step's ai_seconds equals the elapsed seconds, so AI time and wall time agree here.
 const rec = (skill, type, key, { runId = key, costUsd = 1, elapsed = 10, attempts } = {}) =>
   tm(key, { skill, type, runId, view: null, job: null, pipeline: null, agentVerdict: null, attempts: attempts ?? [attempt(1, 'session', costUsd, elapsed)], steps: [step('session', { ai: elapsed })] })
-
-describe('the four skills\' descriptors', () => {
-  it('each reads every task type of its skill, all attempts, time from the attempts', () => {
-    expect(TASK_SOURCES.plan).toEqual({ skill: 'qa-test-plan', types: null, attempts: 'all', elapsed: 'attempts' })
-    expect(TASK_SOURCES.run).toEqual({ skill: 'qa-test-run', types: null, attempts: 'all', elapsed: 'attempts' })
-    expect(TASK_SOURCES.author).toEqual({ skill: 'qa-wdio-author', types: null, attempts: 'all', elapsed: 'attempts' })
-    expect(TASK_SOURCES.fixdirect).toEqual({ skill: 'qa-wdio-fix-jobs', types: null, attempts: 'all', elapsed: 'attempts' })
-  })
-
-  it('a function lists its descriptors: New feature test = plan + run + author, Automation fix = fixareview + fixdirect', () => {
-    expect(FUNCTION_TASK_SOURCES['new-feature-test']).toEqual([TASK_SOURCES.plan, TASK_SOURCES.run, TASK_SOURCES.author])
-    expect(FUNCTION_TASK_SOURCES['automation-fix']).toEqual([TASK_SOURCES.fixareview, TASK_SOURCES.fixdirect])
-    expect(FUNCTION_TASK_SOURCES['defect-verify']).toEqual([TASK_SOURCES.verify])
-    expect(FUNCTION_TASK_SOURCES['formal-verification']).toBeUndefined()
-  })
-})
 
 describe('cost keys of the four skills read records', () => {
   it('cost.per-run:<key> is the sum of its records over its distinct run ids', () => {

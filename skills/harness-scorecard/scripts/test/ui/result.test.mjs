@@ -79,7 +79,7 @@ describe('resultCell on a rate with suspended calls', () => {
 // T43B: cost and time totals count records, AI time comes from record steps, and the wall time is shown beside it.
 describe('resultCell on cost and time results from records', () => {
   const total = (metricId, patch = {}) => ({ metricId, kind: 'total', state: 'ok', reasons: [], value: 7_200_000, k: 2, n: 3, ...patch })
-  const timeRatio = (patch = {}) => ({ metricId: 'time.active-per-run:plan', kind: 'ratio', state: 'ok', reasons: [], value: 3_600_000, activeMs: 7_200_000, wallMs: 36_000_000, successes: 1, runs: 2, sessions: null, ...patch })
+  const timeRatio = (patch = {}) => ({ metricId: 'time.active-per-run:plan', kind: 'ratio', state: 'ok', reasons: [], value: 3_600_000, activeMs: 7_200_000, wallMs: 36_000_000, successes: 1, runs: 2, ...patch })
 
   it('a total says how many records reported, never sessions', () => {
     const html = resultCell(total('cost.total:new-feature-test', { value: 12.5 }))

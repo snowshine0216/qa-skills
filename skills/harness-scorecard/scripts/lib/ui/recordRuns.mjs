@@ -45,7 +45,7 @@ const runOf = (runSkill) => (share) => {
   const traced = isWhole(share) && isTraced(row.facts.steps)
   return {
     runtime: row.facts.context?.runtime ?? null, runDir, runKey: runKeyOf(row, runSkill), key: row.facts.jiraKey ?? keyOf(runDir),
-    sessionId: row.facts.context?.session_id ?? null, skill: runSkill, startedAt: row.date, taskType: row.facts.taskType, record: row.source?.ref ?? null,
+    sessionId: row.facts.context?.session_id ?? null, skill: runSkill, startedAt: row.date, taskType: row.facts.taskType, record: row.source?.ref ?? null, recordId: row.id,
     stepsFrom: traced ? 'trace' : 'none', reason: traced ? null : 'STEPS_NOT_RECORDED', sharedWith: [], totals: totalsOf(share, steps), steps,
   }
 }

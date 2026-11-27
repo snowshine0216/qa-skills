@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
-// Defect verify → Cost by step and the per-run cost panel (SPEC-verify-areview-cost §4.1, §3 rule 3).
+// Defect verify → Cost by step and the per-run cost panel (SPEC-verify-areview-cost §4.1; SPEC-records-only T38).
 // The table and the panel render for real into jsdom; the controller opens a run's panel in the
 // evidence dialog from the template beside its row. No mocks: the data is already on the page.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { costSteps as costStepsOf } from '../../lib/ui/costSteps.mjs'
 import { costStepsSection } from '../../../ui/js/render/fnCostSteps.js'
 import { runCostPanel } from '../../../ui/js/render/runCostPanel.js'
 import { bindRunCost } from '../../../ui/js/runCostController.js'
+import { recStep, recordRow } from './recordRows.mjs'
 
 const RUN_A = 'defect-verify/BCIN-1/20261121T0100Z-claude'
 const RUN_B = 'defect-verify/BCED-2/20261118T0100Z-claude'
@@ -17,20 +19,17 @@ const costSteps = {
     { name: 'build-inclusion', kind: 'step', runs: 1, tokens: 500000, usd: 0.5, usdSources: ['priced'], wallMs: 90000, aiMs: 30000, gateWaitMs: 0 },
     { name: 'approve-cases', kind: 'step', runs: 1, tokens: 0, usd: 0, usdSources: ['priced'], wallMs: 0, aiMs: 0, gateWaitMs: 600000 },
     { name: '(between steps)', kind: 'between', runs: 1, tokens: 100000, usd: 0.1, usdSources: ['priced'], wallMs: 0, gateWaitMs: 0 },
-    { name: '(shared)', kind: 'shared', runs: 2, tokens: 200000, usd: 0.2, usdSources: ['priced'], wallMs: null, gateWaitMs: null },
-    { name: 'steps not recorded', kind: 'not-recorded', runs: 3, tokens: null, usd: 7.96, usdSources: ['reported'], wallMs: null, gateWaitMs: null,
-      sessions: [{ runtime: 'claude', sessionId: 'old1', runs: 3, usd: 7.96, usdSource: 'reported' }] },
+    { name: '(not recorded)', kind: 'step', runs: 1, tokens: null, usd: 7.96, usdSources: ['backfill'], wallMs: null, gateWaitMs: null },
   ],
   runs: [
     { runtime: 'claude', runDir: RUN_A, key: 'BCIN-1', sessionId: 's1', skill: 'defect-verify', startedAt: '2026-11-21T01:00:00Z', stepsFrom: 'trace', reason: null, sharedWith: [],
-      totals: { wallMs: 90000, aiMs: 40000, gateWaitMs: 600000, tokens: 600000, usd: 0.6, usdSource: 'priced', unpricedModels: [] },
-      steps: [step('build-inclusion', 0.5), step('approve-cases', 0, { wallMs: 0, gateWaitMs: 600000 }), step('(between steps)', 0.1, { status: 'between', wallMs: 0 }), step('(shared)', 0.2, { status: 'shared', shared: true, wallMs: 0 })] },
-    { runtime: 'claude', runDir: RUN_B, key: 'BCED-2', sessionId: 'old1', skill: 'defect-verify', startedAt: '2026-11-18T01:00:00Z', stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED', sharedWith: [], totals: null, steps: [] },
+      record: `${RUN_A}/metrics/BCIN-1.json`, totals: { wallMs: 90000, aiMs: 40000, gateWaitMs: 600000, tokens: 600000, usd: 0.6, usdSource: 'priced', unpricedModels: [] },
+      steps: [step('build-inclusion', 0.5), step('approve-cases', 0, { wallMs: 0, gateWaitMs: 600000 }), step('(between steps)', 0.1, { status: 'between', wallMs: 0 })] },
+    { runtime: 'claude', runDir: RUN_B, key: 'BCED-2', sessionId: 'old1', skill: 'defect-verify', startedAt: '2026-11-18T01:00:00Z', stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED', sharedWith: [],
+      record: `${RUN_B}/metrics/BCED-2.json`, totals: { wallMs: null, aiMs: null, gateWaitMs: null, tokens: null, usd: 7.96, usdSource: 'backfill', unpricedModels: [] },
+      steps: [step('(not recorded)', 7.96, { usdSource: 'backfill', tokens: null, aiMs: null, wallMs: null, gateWaitMs: null })] },
   ],
-  sessions: [
-    { runtime: 'claude', sessionId: 's1', runs: 2, notRecordedRuns: 0, total: 1.2, usdSource: 'priced', reportedUsd: 1.31, runsSum: 0.9, shared: 0.2, restOfSession: 0.1, notRecorded: 0, wholeSessionUnsplit: false, reconciles: true, rateAsOf: '2026-08-26' },
-    { runtime: 'claude', sessionId: 'old1', runs: 3, notRecordedRuns: 3, total: 7.96, usdSource: 'reported', reportedUsd: 7.96, runsSum: 0, shared: null, restOfSession: null, notRecorded: 7.96, wholeSessionUnsplit: true, reconciles: true, rateAsOf: null },
-  ],
+  sessions: [],
 }
 const fn = { id: 'defect-verify', costSteps }
 
@@ -65,25 +64,12 @@ describe('Cost by step table (jsdom)', () => {
     expect(head).not.toContain('reported session total')
     expect(head).toContain('A step\'s USD is "priced" when it comes from tokens and the repo rate table')
   })
-  it('"(shared)" and "steps not recorded" rows; the legacy session shows its cost once with how many runs share it', () => {
-    render()
-    const texts = rowsOf('.cost-steps-table').map((tr) => cellTexts(tr)[0])
-    expect(texts).toContain('(between steps)')
-    expect(texts).toContain('(shared)')
-    const notRecorded = rowsOf('.cost-steps-table').find((tr) => tr.textContent.includes('steps not recorded'))
-    expect(cellTexts(notRecorded).slice(1, 4)).toEqual(['3', '—', '$7.96'])
-    expect(notRecorded.querySelector('.chip-priced')).toBeNull()
-    const sub = notRecorded.nextElementSibling
-    expect(sub.classList.contains('subrow')).toBe(true)
-    expect(sub.textContent).toContain('old1')
-    expect(sub.textContent).toContain('$7.96, shared by 3 runs')
-  })
   it('the runs table lists each run with its source and a Cost button; AI time is the run\'s aiMs, wall its own column', () => {
     render()
     const runs = rowsOf('.cost-runs-table')
     expect(cellTexts(runs[0]).slice(3, 8)).toEqual(['600.0k', '$0.60 priced', '40 s', '2 min', '10 min'])
     expect(runs.map((tr) => tr.querySelector('th').textContent)).toEqual([expect.stringContaining('BCIN-1'), expect.stringContaining('BCED-2')])
-    expect(cellTexts(runs[1])).toContain('not recorded')
+    expect(cellTexts(runs[1]).slice(2, 5)).toEqual(['not recorded', '—', '$7.96'])
     expect(runs[0].querySelector('[data-run-cost]').dataset.runCost).toBe(`claude:s1|${RUN_A}`)
   })
   it('nothing in span → a note, no table', () => {
@@ -101,34 +87,18 @@ describe('per-run cost panel (jsdom)', () => {
   })
   afterEach(() => { document.body.innerHTML = '' })
 
-  it('a run row opens its panel in the evidence dialog: its steps and its session reconciled', () => {
+  it('a run row opens its panel in the evidence dialog: its steps, its total and its record', () => {
     render()
     document.querySelector(`[data-run-cost="claude:s1|${RUN_A}"]`).click()
     const dialog = document.getElementById('evidence-dialog')
     expect(dialog.open).toBe(true)
     expect(dialog.querySelector('#evidence-title').textContent).toContain('BCIN-1')
     const heads = [...dialog.querySelectorAll('.run-cost-steps tbody th')]
-    expect(heads.map((th) => th.firstChild.textContent)).toEqual(['build-inclusion', 'approve-cases', '(between steps)', '(shared)', 'Run total'])
+    expect(heads.map((th) => th.textContent)).toEqual(['build-inclusion', 'approve-cases', '(between steps)', 'Run total'])
     expect([...dialog.querySelectorAll('.run-cost-steps thead th')].map((th) => th.textContent)).toEqual(['Step', 'Tokens', 'USD', 'AI time', 'Wall', 'Gate wait'])
     expect(cellTexts(dialog.querySelector('.run-cost-total')).slice(3, 5)).toEqual(['40 s', '2 min'])
-    expect(heads[3].textContent).toContain('not in this run\'s total')
-    const recon = dialog.querySelector('.run-cost-recon').textContent.replace(/\s+/g, ' ')
-    expect(recon).toContain('Runs (2): $0.90')
-    expect(recon).toContain('(shared), once: $0.20')
-    expect(recon).toContain('Rest of session: $0.10')
-    expect(recon).toContain('Not recorded: $0.00')
-    expect(recon).toContain('Session total (priced): $1.20')
-    expect(recon).toContain('adds up')
-    expect(recon).toContain('reported by the runtime: $1.31')
-  })
-  it('one run in two sessions opens each session\'s own panel (panels are keyed by session and run)', () => {
-    const again = { ...costSteps.runs[0], sessionId: 's2', totals: { ...costSteps.runs[0].totals, usd: 0.3 } }
-    const two = { ...costSteps, runs: [costSteps.runs[0], again], sessions: [...costSteps.sessions, { ...costSteps.sessions[0], sessionId: 's2', total: 0.3 }] }
-    document.body.innerHTML = `<main>${costStepsSection({ id: 'defect-verify', costSteps: two }, {})}</main><dialog id="evidence-dialog"></dialog>`
-    document.querySelector(`[data-run-cost="claude:s2|${RUN_A}"]`).click()
-    const dialog = document.getElementById('evidence-dialog')
-    expect(dialog.querySelector('.dialog-head').textContent).toContain('s2')
-    expect(dialog.querySelector('.run-cost-total').textContent).toContain('$0.30')
+    expect(dialog.textContent).toContain(`Cost from this run's task-metric record ${RUN_A}/metrics/BCIN-1.json`)
+    expect(dialog.querySelector('.run-cost-recon')).toBeNull()
   })
   // T41: Cost by step reads the records (T38); the copy says so and never that sessions are split or add up.
   it('the section copy says the steps are the records\' and add up to the Spend; it names no session', () => {
@@ -138,24 +108,17 @@ describe('per-run cost panel (jsdom)', () => {
     expect(head).toContain('add up to the Spend above')
     expect(head).not.toMatch(/session/i)
   })
-  it('a legacy run says its steps were not recorded and shows the session cost once, shared by its runs', () => {
-    const html = runCostPanel(costSteps.runs[1], costSteps.sessions[1], costSteps.rateAsOf)
-    document.body.innerHTML = html
+  it('a run with no steps says they were not recorded and that its cost is the record\'s total', () => {
+    document.body.innerHTML = runCostPanel(costSteps.runs[1], costSteps.rateAsOf)
     expect(document.body.textContent).toContain('Steps not recorded')
-    expect(document.body.textContent.replace(/\s+/g, ' ')).toContain('the whole session ($7.96) is shown once, shared by its 3 runs')
+    expect(document.body.textContent).toContain('Its cost is the record\'s total.')
+    expect(document.body.textContent).toContain(`${RUN_B}/metrics/BCED-2.json`)
     expect(document.querySelector('.run-cost-steps')).toBeNull()
-  })
-  it('a session that does not add up says so; an unknown part is never shown as $0', () => {
-    const off = { ...costSteps.sessions[0], restOfSession: null, reconciles: false }
-    document.body.innerHTML = runCostPanel(costSteps.runs[0], off, '2026-08-26')
-    const recon = document.querySelector('.run-cost-recon').textContent.replace(/\s+/g, ' ')
-    expect(recon).toContain('Rest of session: unknown')
-    expect(recon).toContain('does not add up')
   })
   it('every run-supplied string is escaped', () => {
     const hostile = { ...costSteps.runs[0], runDir: 'defect-verify/X-1/<img src=x onerror=1>', steps: [step('<b>x</b>', 0.1)] }
-    document.body.innerHTML = runCostPanel(hostile, costSteps.sessions[0], '2026-08-26')
-    expect(document.querySelectorAll('img').length).toBe(0)
+    document.body.innerHTML = runCostPanel({ ...hostile, record: '<script>x</script>' }, '2026-08-26')
+    expect(document.querySelectorAll('img, script').length).toBe(0)
     expect(document.querySelector('.run-cost-steps tbody th').textContent).toBe('<b>x</b>')
   })
 })
@@ -177,7 +140,7 @@ describe('Automation review → Cost by stage (jsdom)', () => {
       stageRun('hand check', `${RUN}#hand`, [step('hand', 2)], '2026-11-21T02:00:00Z'),
       stageRun('analyze', RUN, [step('gather', 0.5), step('judge', 1)], '2026-11-21T01:00:00Z'),
     ],
-    sessions: [{ runtime: 'claude', sessionId: 'a1', runs: 2, notRecordedRuns: 0, total: 3.5, usdSource: 'priced', reportedUsd: null, runsSum: 3.5, shared: 0, restOfSession: 0, notRecorded: 0, wholeSessionUnsplit: false, reconciles: true, rateAsOf: '2026-11-22' }],
+    sessions: [],
   }
   const renderStaged = () => { document.body.innerHTML = `<main>${costStepsSection({ id: 'automation-review', costSteps: staged }, {})}</main><dialog id="evidence-dialog"></dialog>` }
   beforeAll(() => {
@@ -204,7 +167,33 @@ describe('Automation review → Cost by stage (jsdom)', () => {
     const dialog = document.getElementById('evidence-dialog')
     expect(dialog.querySelector('#evidence-title').textContent).toContain(RUN)
     expect(dialog.textContent).toContain('stage hand check')
-    expect([...dialog.querySelectorAll('.run-cost-steps tbody th')].map((th) => th.firstChild.textContent)).toEqual(['hand', 'Run total'])
+    expect([...dialog.querySelectorAll('.run-cost-steps tbody th')].map((th) => th.textContent)).toEqual(['hand', 'Run total'])
   })
 })
 
+
+// Review finding 5c: the real path, record rows → costSteps() → the rendered section, with no hand-built view.
+describe('Cost by step from task-metric records (jsdom)', () => {
+  const dir = (key) => `defect-verify/${key}/20261121T0100Z-claude`
+  const verify = (key, steps, opts = {}) => recordRow({ skill: 'defect-verify', taskType: 'defect_verification', runDir: dir(key), taskId: key, steps, context: { jira_key: key, session_id: `s-${key}`, runtime: 'claude' }, ...opts })
+  const rows = [verify('BCIN-1', [recStep('read-ticket', 0.25)]), verify('BCIN-2', [recStep('read-ticket', null)], { costUsd: null })]
+  const view = costStepsOf(rows, { skills: new Set(['defect-verify']) })
+  beforeAll(() => {
+    globalThis.CSS ??= { escape: (value) => String(value).replace(/["\\]/g, '\\$&') }
+    HTMLDialogElement.prototype.showModal ??= function showModal() { this.open = true }
+    bindRunCost()
+  })
+  afterEach(() => { document.body.innerHTML = '' })
+
+  it('a step row with one unknown-cost record shows the known sum and "1 of 2 records reported"', () => {
+    document.body.innerHTML = `<main>${costStepsSection({ id: 'defect-verify', costSteps: view }, {})}</main>`
+    const [row] = rowsOf('.cost-steps-table')
+    expect(cellTexts(row).slice(0, 4)).toEqual(['read-ticket', '2', '—', '$0.25 (1 of 2 records reported)'])
+    expect(rowsOf('.cost-runs-table')).toHaveLength(2)
+  })
+  it('a run\'s panel names the record its cost comes from', () => {
+    document.body.innerHTML = `<main>${costStepsSection({ id: 'defect-verify', costSteps: view }, {})}</main><dialog id="evidence-dialog"></dialog>`
+    document.querySelector(`[data-run-cost="claude:s-BCIN-1|${dir('BCIN-1')}/metrics/BCIN-1.json"]`).click()
+    expect(document.getElementById('evidence-dialog').textContent).toContain(`task-metric record ${dir('BCIN-1')}/metrics/BCIN-1.json`)
+  })
+})

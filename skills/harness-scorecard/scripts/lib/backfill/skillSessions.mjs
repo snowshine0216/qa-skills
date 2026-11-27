@@ -1,12 +1,12 @@
 // A skill's view of its session-usage rows (Fix-E). Pure. Since T37 the per-skill cost columns read task
-// metrics (cost.mjs); this view is kept for the backfill reconciliation (backfill/reconcile.mjs).
+// metrics (metrics/cost.mjs); this view lives here only for the backfill reconciliation (reconcile.mjs).
 // A session with run-cost rows of the skill counts what sessionSplit.mjs pays a function made of that
 // skill alone: the totals of the skill's runs plus each part wholly its own (a shared overlap group,
 // a not-recorded run), never the rest of the session. So its costUsd, tokens and activeMs are
 // replaced by the split's, and a priced split reads as a priced session. Sessions with no run-cost
 // row of the skill, no readable transcript, or parts that do not reconcile keep their session
 // totals. Only the amounts move, never who is in the population.
-import { FUNCTIONS, runSkillsOf } from './functions.mjs'
+import { FUNCTIONS, runSkillsOf } from '../metrics/functions.mjs'
 import { runCostBySession, runRowsOf, splitSession } from './sessionSplit.mjs'
 import { USD_STATUSES } from './sessionSpend.mjs'
 

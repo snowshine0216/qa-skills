@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 // The Spend tile of a function tab (SPEC-verify-areview-cost §4.8 "USD", D1; SPEC-records-only). The tile reads
-// "Spend", and the usage it leaves out (outside every run window; shared with another function) sits right next to it.
+// "Spend": the sum of the function's task-metric records, with nothing beside it.
 // Rendered for real into jsdom from /api/functions-shaped data; no mocks.
 import { afterEach, describe, expect, it } from 'vitest'
 import { costBlock } from '../../../ui/js/render/fnCost.js'
 
 const total = (patch = {}) => ({
   metricId: 'cost.total:defect-verify', kind: 'total', state: 'ok', reason: null, reasons: [], value: 35.75, k: 3, n: 3,
-  sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 0, costUsd: 0 }, splitSessions: 0 },
-  pricedSessions: { sessions: 0, costUsd: 0 }, ...patch,
+  notes: { source: 'taskmetrics', records: 3 }, ...patch,
 })
 const fnOf = (cost) => ({ id: 'defect-verify', totals: { cost, time: total({ value: 1000 }) }, turnaround: [], skills: [] })
 
@@ -35,19 +34,13 @@ describe('Spend tile (jsdom)', () => {
   })
 })
 
-describe('Usage the Spend leaves out, next to it (jsdom)', () => {
-  it('outside every run window: "+ $Y outside run windows in N sessions, not counted"', () => {
-    const tile = spendTile(mount(fnOf(total({ notes: { outsideRunWindows: { sessions: 2, costUsd: 12.25 }, splitSessions: 2 } }))))
-    expect(text(tile.querySelector('.spend-outside'))).toBe('+ $12.25 outside run windows in 2 sessions, not counted')
-  })
-  it('shared with another function: "+ $Z shared with another function in N sessions, not counted"', () => {
-    const tile = spendTile(mount(fnOf(total({ sharedAcross: { sessions: 1, costUsd: 3 } }))))
-    expect(text(tile.querySelector('.spend-shared'))).toBe('+ $3.00 shared with another function in 1 session, not counted')
-  })
-  it('nothing left out → neither note', () => {
-    const tile = spendTile(mount(fnOf(total())))
-    expect(tile.querySelector('.spend-outside')).toBeNull()
-    expect(tile.querySelector('.spend-shared')).toBeNull()
+// Review finding 7: records have no run windows and no cross-function sessions, so nothing is left out next to
+// the Spend; an old payload that still names such usage shows no note.
+describe('No session-era left-out notes next to the Spend (jsdom)', () => {
+  it('outside run windows or shared with another function: no note, even when an old total names them', () => {
+    const tile = spendTile(mount(fnOf(total({ sharedAcross: { sessions: 1, costUsd: 3 }, notes: { outsideRunWindows: { sessions: 2, costUsd: 12.25 } } }))))
+    expect(tile.querySelector('.spend-outside, .spend-shared')).toBeNull()
+    expect(text(tile)).not.toContain('not counted')
   })
 })
 

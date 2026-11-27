@@ -21,10 +21,14 @@ const carries = (row, read) => {
   return RUN_LANES.includes(row.lane) && RUN_SOURCES.includes(source) && !read.has(source)
 }
 
+// A model the records gave goes back to the reader's hint (facts.declaredModel, settle/usage.mjs), or null,
+// so a carry that links no record never labels a record model (e.g. 'mixed') as declared.
+const modelOf = (row) => (row.facts.modelSource === 'record' ? row.facts.declaredModel ?? null : row.model)
+
 const withoutLinks = ({ revision: _revision, ...row }) => {
   if (row.lane === RECORD_LANE) return row
-  const { usage: _usage, records: _records, models: _models, modelSource: _modelSource, ...facts } = row.facts
-  return { ...row, facts }
+  const { usage: _usage, records: _records, models: _models, modelSource: _modelSource, declaredModel: _hint, ...facts } = row.facts
+  return { ...row, model: modelOf(row), facts }
 }
 
 // stored: the ledger's latest rows; read: Set of the sources this collect read (a source whose

@@ -7,8 +7,8 @@ import { gate, shownState, withBase } from './taskResult.mjs'
 import { FUNCTION_TASK_SOURCES, taskShares, taskTotals, taskUnits } from './taskCost.mjs'
 
 const MEASURES = Object.freeze({
-  'cost.total': { amount: (t) => t.costUsd, field: 'costUsd', coverage: 'costCoverage', code: 'COST_COVERAGE', none: 'COST_NOT_REPORTED' },
-  'time.active-total': { amount: (t) => t.aiSeconds * 1000, field: 'activeMs', coverage: 'timeCoverage', code: 'TIME_COVERAGE', none: 'TIME_NOT_REPORTED', wall: true },
+  'cost.total': { amount: (t) => t.costUsd, coverage: 'costCoverage', code: 'COST_COVERAGE', none: 'COST_NOT_REPORTED' },
+  'time.active-total': { amount: (t) => t.aiSeconds * 1000, coverage: 'timeCoverage', code: 'TIME_COVERAGE', none: 'TIME_NOT_REPORTED', wall: true },
 })
 
 export const hasTaskSource = (fn) => Object.hasOwn(FUNCTION_TASK_SOURCES, fn.id)
@@ -33,7 +33,7 @@ export const taskOnlyTotal = (metric, fn) => (rows, ctx) => {
   const { state, reasons } = shownState(entry, ctx, { k: part.k, n: part.n, code: m.code })
   return withBase(entry, {
     state, reasons, value: part.amount, k: part.k, n: part.n, unitCount: part.n, notes: { source: 'taskmetrics', records: part.n }, ...part.wall,
-    sharedAcross: { sessions: 0, [m.field]: 0, sessionIds: [] }, ...(ctx.includeUnits ? { units } : {}),
+    ...(ctx.includeUnits ? { units } : {}),
   })
 }
 

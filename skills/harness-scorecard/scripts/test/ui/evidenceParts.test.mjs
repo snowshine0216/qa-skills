@@ -23,6 +23,13 @@ describe('recordsUnder', () => {
       expect.objectContaining({ rowId: shared.id, path: 'qa-test-run/BCIN-1/runs/20261105-1000/metrics/shared_session_claude_s1.json', taskType: 'shared_session', costUsd: 6 }),
     ])
   })
+  it('a defect-verify batch record is under every run its batch_runs names (KEY/run under defect-verify/)', () => {
+    const batch = at(tm('batch', { skill: 'defect-verify', type: 'verify_batch', runId: 'run-a', attempts: [attempt(1, 'batch', null)], context: { batch_runs: 'BCIN-1/run-a;BCIN-2/run-b' } }),
+      'defect-verify/BCIN-1/run-a/metrics/verify_batch_s1.json')
+    expect(recordsUnder([batch], 'defect-verify/BCIN-2/run-b').map((r) => r.rowId)).toEqual([batch.id])
+    expect(recordsUnder([batch], 'defect-verify/BCIN-1/run-a').map((r) => r.rowId)).toEqual([batch.id])
+    expect(recordsUnder([batch], 'defect-verify/BCIN-3/run-c')).toEqual([])
+  })
   it('a sibling folder with the same prefix, a missing ref or no records give nothing', () => {
     expect(recordsUnder(ROWS, 'qa-test-run/BCIN-1/runs/20261101').map((r) => r.rowId)).toEqual([])
     expect(recordsUnder(ROWS, null)).toEqual([])

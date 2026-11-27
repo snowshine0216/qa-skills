@@ -13,6 +13,11 @@ describe('runDirsOf: the run folders a record speaks for', () => {
     expect(runDirsOf(shared)).toEqual(['qa-wdio-fix-jobs/A', 'qa-wdio-fix-jobs/B'])
   })
 
+  it('adds a defect-verify batch record\'s batch runs (KEY/run under defect-verify/), each once', () => {
+    const batch = record('defect-verify', 'defect-verify/BCIN-1/run-a/metrics/verify_batch_s1.json', { batch_runs: 'BCIN-1/run-a; BCIN-2/run-b' })
+    expect(runDirsOf(batch)).toEqual(['defect-verify/BCIN-1/run-a', 'defect-verify/BCIN-2/run-b'])
+  })
+
   it('is empty for a ref with no metrics/ folder', () => {
     expect(runDirsOf(record('qa-test-plan', 'qa-test-plan/BCIN-2/test-plan.md'))).toEqual([])
   })

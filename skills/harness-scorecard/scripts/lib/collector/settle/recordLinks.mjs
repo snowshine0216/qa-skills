@@ -1,9 +1,11 @@
 // Which run units a task-metric record links (SPEC-records-only, T40). Pure.
 // A record's run folders are the folder above its metrics/ file (`<skill>/<run_id>`, or
-// `<skill>/<key folder>/runs/<run_id>`), plus a shared_session record's context.shared_runs. A unit links
+// `<skill>/<key folder>/runs/<run_id>`), plus the runs its context lists (listedRuns.mjs: a shared_session record's
+// shared_runs, a defect-verify batch record's batch_runs). A unit links
 // a record when one of its refs lies under one of those folders; a verify row by its defect key (the
 // record's context.jira_key, or the key folder of a defect-verify run); an author-pr row also by the
 // record's context.pr_number and jira key (a PR row no author run folder holds).
+import { listedRuns } from '../../readers/taskmetrics/listedRuns.mjs'
 
 // The skills whose records pay for units. automation-review's records are read by taskCost directly.
 const LINKED_SKILLS = Object.freeze(['qa-wdio-fix-jobs', 'qa-test-plan', 'qa-test-run', 'qa-wdio-author', 'defect-verify'])
@@ -26,9 +28,7 @@ const ownDir = (ref) => {
   const at = typeof ref === 'string' ? ref.lastIndexOf(METRICS) : -1
   return at > 0 ? ref.slice(0, at) : null
 }
-const sharedDirs = (record) => String(record.facts.context?.shared_runs ?? '').split(';').map((d) => d.trim()).filter(Boolean)
-
-export const runDirsOf = (record) => [...new Set([ownDir(record.source?.ref), ...sharedDirs(record)].filter(Boolean))]
+export const runDirsOf = (record) => [...new Set([ownDir(record.source?.ref), ...listedRuns(record)].filter(Boolean))]
 
 const verifyKeysOf = (record, dirs) => {
   if (record.facts.skill !== VERIFY_SKILL) return new Set()

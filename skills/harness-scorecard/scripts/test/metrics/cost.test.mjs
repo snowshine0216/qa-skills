@@ -89,10 +89,13 @@ describe('spend belongs to the skill that wrote the record (§4.3)', () => {
     const rows = [fixRow('A'), fixRow('B'), fixRecord('run-a', 3), tm('triage-B', { costUsd: 50 })]
     expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ spendUsd: 3, runs: 1 })
   })
+  it('a ratio from records carries no session count (records have none)', () => {
+    expect(run('cost.per-success:fixdirect', [fixRow('A'), fixRecord('run-a', 3)])).not.toHaveProperty('sessions')
+  })
 })
 
 describe('tokens.per-success', () => {
-  it('records carry no tokens: TOKENS_NOT_REPORTED, never a number; the USD is unaffected', () => {
+  it('a record with no step tokens → TOKENS_NOT_REPORTED, never a number; the USD is unaffected', () => {
     const rows = [fixRow('A'), fixRow('B'), fixRecord('run-a', 2)]
     expect(run('tokens.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', reason: 'TOKENS_NOT_REPORTED', value: null })
     expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ value: 1, spendUsd: 2 })

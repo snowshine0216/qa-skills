@@ -41,7 +41,7 @@ describe('settle links task-metric records as its last step', () => {
     const task = row('fix', 'fixjobs:TC3:2026-10-02', '2026-10-02', { origin: 'fixjobs', tc: 'TC3', step: 'planned', approved: false, pr: null, prs: [], risky: [], disposition: 'no-code', fixBotSignal: false, attempts: ['2026-10-02'], outcome: 'open', fixJobsRefs: [fixjobs.ref] }, { source: fixjobs })
     const rec = record('A', 2)
     const settled = settle({ rows: [task, rec], asOf: '2026-11-30' })
-    expect(settled.find((r) => r.lane === 'fix')).toMatchObject({ model: 'claude-opus-5-5', facts: { records: { ids: [rec.id], costUsd: 2 }, modelSource: 'record' } })
+    expect(settled.find((r) => r.lane === 'fix')).toMatchObject({ model: 'claude-opus-5-5', facts: { records: { ids: [rec.id] }, modelSource: 'record' } })
     expect(settled.find((r) => r.lane === 'task-metric')).toEqual(rec)
   })
 
@@ -50,7 +50,7 @@ describe('settle links task-metric records as its last step', () => {
     const stored = row('fix', 'direct:TC4:2026-10-02', '2026-10-02', { origin: 'direct', tc: 'TC4', outcome: 'green', fixJobsRefs: [fixjobs.ref] }, { source: fixjobs })
     const rec = record('A', 1)
     const settled = settle({ rows: [rec], asOf: '2026-11-30', carried: [stored] })
-    expect(settled.find((r) => r.id === stored.id)).toMatchObject({ facts: { outcome: 'green', records: { ids: [rec.id], costUsd: 1 } } })
+    expect(settled.find((r) => r.id === stored.id)).toMatchObject({ facts: { outcome: 'green', records: { ids: [rec.id] } } })
     const staleRecord = { ...rec, facts: { ...rec.facts, costUsd: 99 } }
     expect(settle({ rows: [rec], asOf: '2026-11-30', carried: [staleRecord] }).filter((r) => r.id === rec.id).map((r) => r.facts.costUsd)).toEqual([1])
   })

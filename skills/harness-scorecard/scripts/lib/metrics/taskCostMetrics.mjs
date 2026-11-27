@@ -51,7 +51,7 @@ const coverageMetric = (skill, source) => (rows, ctx) => {
 const fieldsOf = (measure, shares, totals, successes) => {
   const cover = totals[measure.coverage]
   return {
-    unitCount: shares.length, [measure.field]: measure.amount(totals), successes, runs: totals.runs, sessions: null, settled: cover.n,
+    unitCount: shares.length, [measure.field]: measure.amount(totals), successes, runs: totals.runs, settled: cover.n,
     coverage: cover.n ? cover.k / cover.n : null, ...(measure.wall ? { wallMs: totals.elapsedSeconds * 1000 } : {}),
   }
 }

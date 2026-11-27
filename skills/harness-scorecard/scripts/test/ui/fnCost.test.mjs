@@ -82,15 +82,3 @@ describe('costBlock time tiles', () => {
     expect(html(time({ wallMs: undefined }))).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value"><span class="note">—<\/span><\/span>/)
   })
 })
-
-describe('costBlock totals notes', () => {
-  const total = (patch) => ({ kind: 'total', state: 'ok', reasons: [], value: 6, k: 1, n: 1, ...patch })
-  const fn = (cost) => ({ id: 'automation-review', totals: { cost, time: total({}) }, turnaround: [], records: null, skills: [] })
-  it('names the usage outside every run window, never counted', () => {
-    const html = costBlock(fn(total({ sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 1, costUsd: 4 } } })))
-    expect(html).toContain('+ $4.00 outside run windows in 1 session, not counted')
-  })
-  it('no outside usage → no note', () => {
-    expect(costBlock(fn(total({ notes: { outsideRunWindows: { sessions: 0, costUsd: 0 } } })))).not.toContain('outside run windows')
-  })
-})

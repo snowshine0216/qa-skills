@@ -30,7 +30,7 @@ const reasonText = (reason) => {
   if (code === 'SOURCE_PARTIAL') return `Some ${SOURCE_NAMES[value] ?? value} could not be fully read`;
   if (code === 'QUARANTINED') return `${value} unreadable item(s) set aside`;
   if (code === 'OPTIONAL_SOURCE_NOT_COLLECTED') return `${SOURCE_NAMES[value] ?? value} not collected yet`;
-  if (code === 'COST_COVERAGE') return `Cost reported for ${value.replace('/', ' of ')} runs`;
+  if (code === 'COST_COVERAGE') return `Cost reported for ${value.replace('/', ' of ')} records`;
   if (code === 'TIME_COVERAGE') return `AI time reported for ${value.replace('/', ' of ')} records`;
   if (code === 'TOKEN_COVERAGE') return `Tokens reported for ${value.replace('/', ' of ')} records`;
   return reason;
@@ -42,7 +42,7 @@ export const partialBadge = (r) =>
   r.state === 'partial' ? `<span class="chip chip-block" title="${esc(partialTitle(r))}">partial</span>` : '';
 
 const UNAVAILABLE_TEXT = {
-  NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs',
+  NO_COVERED_SUCCESS: 'no success among covered runs',
   NO_SKILL_KEYS: 'no skill of its own, so no records to sum', COST_NOT_REPORTED: 'no record reports its cost', TIME_NOT_REPORTED: 'no record reports AI time',
   TOKENS_NOT_REPORTED: 'no record reports tokens',
   NO_TASK_METRICS: 'No task metrics yet: the skill has not written metrics files for this period',
@@ -66,15 +66,16 @@ export const valueText = (r) => {
   return isTokens(r) ? compactCount(r.value) : usd(r.value);
 };
 
-// "$9.00 spent · 2 successes · 3 runs" (or "6,000 tokens · …", "2.0 h AI time · Wall time 10.0 h · …").
+// "$9.00 spent · 2 successes · 3 runs" (or "6,000 tokens · …", "2.0 h AI time · Wall time 10.0 h · …"). A per-run
+// result has no success count (successes null), so it leaves that part out rather than reading "0 successes".
 const amountFact = (r) => {
   if (isTime(r)) return [`${duration(r.activeMs ?? 0)} AI time`, wallText(r)].filter(Boolean).join(' · ');
   return isTokens(r) ? `${whole(r.tokens ?? 0)} tokens` : `${usd(r.spendUsd ?? 0)} spent`;
 };
 
 export const ratioFacts = (r) => [
-  amountFact(r), plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'),
-].join(' · ');
+  amountFact(r), r.successes === null ? '' : plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'),
+].filter(Boolean).join(' · ');
 
 const unavailableCell = (r) => {
   const wall = wallText(r);

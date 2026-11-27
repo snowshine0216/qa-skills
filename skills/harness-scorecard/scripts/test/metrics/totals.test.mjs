@@ -33,8 +33,9 @@ describe('function totals from records', () => {
 
   it('the fix run\'s record belongs to Automation fix and the plan run\'s to New feature test', () => {
     const withRecords = [...sessionRows, record('qa-test-plan', 'plan_round', 'BCIN-1', 3), record('qa-wdio-fix-jobs', 'wdio_fix_run', '20261121T0500Z-fix', 2.5)]
-    expect(TOTAL_METRICS['cost.total:new-feature-test'](withRecords, ctx)).toMatchObject({ value: 3, sharedAcross: { sessions: 0, costUsd: 0 } })
-    expect(TOTAL_METRICS['cost.total:automation-fix'](withRecords, ctx)).toMatchObject({ value: 2.5, sharedAcross: { sessions: 0, costUsd: 0 } })
+    expect(TOTAL_METRICS['cost.total:new-feature-test'](withRecords, ctx)).toMatchObject({ value: 3 })
+    expect(TOTAL_METRICS['cost.total:automation-fix'](withRecords, ctx)).toMatchObject({ value: 2.5 })
+    expect(TOTAL_METRICS['cost.total:automation-fix'](withRecords, ctx)).not.toHaveProperty('sharedAcross')
   })
 
   it('formal-verification has no skill keys: unavailable with NO_SKILL_KEYS, whatever the rows', () => {

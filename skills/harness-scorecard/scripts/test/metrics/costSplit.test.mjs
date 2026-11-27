@@ -32,7 +32,7 @@ describe('qa-test-plan: the skill row and the Spend agree', () => {
     expect(run('time.active-total:new-feature-test', rows).value).toBe(5000)
   })
 
-  it('records carry no tokens: tokens.per-success says so, never a number', () => {
+  it('a record with no step tokens → TOKENS_NOT_REPORTED: tokens.per-success is never a number', () => {
     expect(run('tokens.per-success:plan', rows)).toMatchObject({ state: 'unavailable', reason: 'TOKENS_NOT_REPORTED', value: null })
   })
 })

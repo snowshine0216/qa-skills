@@ -3,6 +3,7 @@
 // Pure: real record rows (readers/taskmetrics/rows.mjs) in, real values out.
 import { describe, expect, it } from 'vitest'
 import { computeOne } from '../../lib/metrics/compute.mjs'
+import { FUNCTION_TASK_SOURCES, taskShares, taskTotals } from '../../lib/metrics/taskCost.mjs'
 import { costSteps } from '../../lib/ui/costSteps.mjs'
 import { recAttempt, recStep, recordRow, sharedRow } from './recordRows.mjs'
 
@@ -156,5 +157,31 @@ describe('costSteps: stages (Automation review: analyze · hand check · file)',
     const flat = costSteps([reviewRun, triage], { skills: opts.skills, filter: {} })
     expect(flat.steps.some((s) => s.kind === 'stage')).toBe(false)
     expect(flat.runs[0].stage).toBeNull()
+  })
+})
+
+// Review finding 1: a record split across the analyze · hand · file descriptors is one record on the Spend, known only
+// when every paying attempt is; Cost by step follows the same rule, so its known sum and k of n equal the Spend's.
+describe('costSteps: Automation review follows Spend per record', () => {
+  const RUN = 'automation-review/libraryhome/2026-11-21'
+  const STAGE = { 'automation-review': 'analyze', 'automation-review-hand': 'hand check', 'automation-review-file': 'file' }
+  const skills = new Set(Object.keys(STAGE))
+  const triage = (taskId, attempts) => recordRow({ skill: 'automation-review', taskType: 'failure_triage', runDir: RUN, taskId, attempts })
+  const rows = [triage('A', [recAttempt(1, 'analyze', 1), recAttempt(2, 'hand', null)]), triage('B', [recAttempt(1, 'analyze', 2)])]
+  const spend = taskTotals(FUNCTION_TASK_SOURCES['automation-review'].flatMap((s) => taskShares(s, rows)))
+  const known = (steps) => steps.reduce((sum, s) => sum + (s.usd ?? 0), 0)
+
+  it('flat: the steps\' known sum and coverage are the Spend\'s (a record with one unknown part is unknown)', () => {
+    const out = costSteps(rows, { skills })
+    expect([spend.costUsd, spend.costCoverage]).toEqual([2, { k: 1, n: 2 }])
+    expect(known(out.steps.filter((s) => s.kind !== 'stage'))).toBe(spend.costUsd)
+    expect(out.steps).toEqual([expect.objectContaining({ name: '(not recorded)', usd: 2, usdCoverage: { k: 1, n: 2 } })])
+  })
+  it('staged: the record\'s known analyze part is not counted while its hand part is unknown', () => {
+    const out = costSteps(rows, { skills, stageOf: (skill) => STAGE[skill], stages: ['analyze', 'hand check', 'file'] })
+    const stage = (name) => out.steps.find((s) => s.kind === 'stage' && s.stage === name)
+    expect(stage('analyze')).toMatchObject({ usd: 2, usdCoverage: { k: 1, n: 2 } })
+    expect(stage('hand check')).toMatchObject({ usd: null, usdCoverage: { k: 0, n: 1 } })
+    expect(known(out.steps.filter((s) => s.kind === 'stage'))).toBe(spend.costUsd)
   })
 })

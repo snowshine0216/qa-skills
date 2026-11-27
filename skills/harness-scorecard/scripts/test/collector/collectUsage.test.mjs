@@ -125,12 +125,12 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
       writeFileSync(join(dir, `wdio_fix_${FOLDER}.json`), JSON.stringify(record()))
     }
 
-    it('a collect reading the record links the fix row with its cost and model; every later collect, with or without usage, writes 0 rows', async () => {
+    it('a collect reading the record links the fix row with its model; every later collect, with or without usage, writes 0 rows', async () => {
       putRecord()
       expect(await collect('fixjobs,usage,taskmetrics')).toMatchObject({ exitCode: 0, rejected: 0 })
       const rows = latest()
       const recordId = Object.values(rows).find((r) => r.lane === 'task-metric').id
-      expect(rows[FIX_ID]).toMatchObject({ model: 'claude-opus-5-5', facts: { records: { ids: [recordId], costUsd: 3.25 }, modelSource: 'record' } })
+      expect(rows[FIX_ID]).toMatchObject({ model: 'claude-opus-5-5', facts: { records: { ids: [recordId] }, modelSource: 'record' } })
       expect(rows[FIX_ID].facts.usage).toBeUndefined()
       for (const sources of ['fixjobs', 'usage', 'taskmetrics', 'fixjobs,usage', 'fixjobs,usage,taskmetrics']) {
         expect(await collect(sources)).toMatchObject({ exitCode: 0, rejected: 0, written: 0 })

@@ -146,7 +146,7 @@ describe('backfill-task-metrics.mjs (subprocess)', () => {
   it('refuses bad arguments and a managed-checkout main root with exit 2', { timeout: 3 * NODE_TIMEOUT_MS + 5000 }, () => {
     expect(cli(['--write', '--ledger', join(base, 'x.sqlite')], env).status).toBe(2)
     expect(cli(['--skill', 'not-a-skill'], env).status).toBe(2)
-    const managed = cli([], { ...env, QA_SKILLS_MAIN_ROOT: join(base, '.claude', 'worktrees', 'x') })
+    const managed = cli([], { ...env, QA_SKILLS_MAIN_ROOT: join(base, '.claude/worktrees/x') })
     expect([managed.status, managed.stderr]).toEqual([2, expect.stringContaining('managed')])
   })
 })
