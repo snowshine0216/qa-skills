@@ -274,6 +274,42 @@ describe('runVerify apply --run-dir', () => {
     expect(d.calls).toHaveLength(1)
     expect(res.stderr).toMatch(/warning.*disk gone/i)
   })
+
+  describe('auto mode (auto-mode A3)', () => {
+    const auto = (over = {}) => traced({ readJson: () => ({ mode: 'auto', at: 'x' }), readTrace: () => [], ...over })
+    it('an auto run applies without --confirmed or approve-verdict: label, then the close on pass', async () => {
+      const d = auto()
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(res.code).toBe(0)
+      expect(res.stdout).toContain(RESOLVE_LINE)
+      expect(d.calls.map((a) => a[1])).toEqual(['edit', 'move'])
+      expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
+      expect(applyJson(d)).toMatchObject({ confirmed: true, outcome: 'applied', exitCode: 0 })
+    })
+    it('failed and blocked only label', async () => {
+      for (const verdict of ['failed', 'blocked']) {
+        const d = auto()
+        expect((await runVerify(['apply', 'BCIN-1', '--verdict', verdict, '--run-dir', RUN_DIR], d)).code).toBe(0)
+        expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', `ai-verify-${verdict}`, '--no-input']])
+        expect(d.fetched).toEqual([])
+      }
+    })
+    it('an interactive mode.json still prints the plan and exits 4', async () => {
+      const d = traced({ readJson: () => ({ mode: 'interactive' }) })
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+    it('without --run-dir the plan is printed (exit 4), whatever a reader would say', async () => {
+      const d = auto()
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass'], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+    it('a --run-dir outside output/defect-verify is never auto', async () => {
+      const d = auto()
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', '/tmp/elsewhere'], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+  })
 })
 
 describe('runVerify usage', () => {
