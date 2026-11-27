@@ -51,6 +51,7 @@
     <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
     <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="note">— nothing to measure</span></span><span class="stat-detail">Defect resolved → AI verify label</span></div>
     <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+    <div class="stat"><span class="stat-label">Thinking effort</span><span class="stat-value"><span class="note">not recorded</span></span><span class="stat-detail">0 of 1 records</span></div>
   </div>
     <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
     <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
@@ -58,17 +59,18 @@
     <tbody><tr>
     <td class="mono">2026-11-24</td>
     <td>defect-verify<br><span class="note mono">BCIN-31</span></td>
-    <td class="mono">claude-opus-5-5</td>
+    <td class="mono">claude-opus-5-5<br><span class="note">effort not recorded</span></td>
     <td>$1.75<br><span class="note">transcript</span></td>
     <td>10 min</td>
     <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json</span> <button type="button" class="ghost-button small" data-copy="defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json">Copy path</button></td>
   </tr></tbody></table></div></details>
     <div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
-    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
     <tbody><tr>
     <th scope="row"><b>Defect verify (strategy-test)</b><br><span class="note">success = verify.decided</span></th>
     <td><span class="note">no model recorded</span></td>
+    <td><span class="note">not recorded</span><br><span class="note">0 of 1 records</span></td>
     <td><b>100%</b> <span class="note">1 / 1</span> 
     <div class="ci" role="img" aria-label="100%, 95% interval 21% to 100%">
          <span class="ci-range" style="left:20.65493117918027%;width:79.34506882081973%"></span>
@@ -117,7 +119,8 @@
     <th scope="row">(not recorded)</th>
     <td>1.5k</td><td>$1.50</td><td><span class="muted">—</span></td><td><span class="muted">—</span></td><td><span class="muted">—</span></td></tr><tr class="run-cost-total"><th scope="row">Run total</th>
     <td>1.8k</td><td>$1.75</td>
-    <td><span class="muted">—</span></td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><p class="note">Cost from this run's task-metric record <span class="mono">defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json</span>.</p></template></th>
+    <td><span class="muted">—</span></td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><section class="evidence-section" aria-label="Attempts"><h3>Attempts</h3><ul class="run-cost-attempts"><li>1 session ok
+    · <span class="mono">claude-opus-5-5</span> · <span class="note">effort not recorded</span></li></ul></section><p class="note">Cost from this run's task-metric record <span class="mono">defect-verify/BCIN-31/20261121T0100Z-claude/metrics/BCIN-31.json</span>.</p></template></th>
     <td class="mono">2026-11-24</td><td>trace</td><td>1.8k</td><td>$1.75</td><td><span class="muted">—</span></td><td>10 min</td><td><span class="muted">—</span></td><td class="mono note">s-BCIN-31</td></tr></tbody></table></div>
     
   </section>

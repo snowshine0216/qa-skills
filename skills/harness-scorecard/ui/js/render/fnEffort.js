@@ -13,8 +13,9 @@ export const effortCoverage = (e) => (e && Number.isFinite(e.n) ? `${e.k} of ${e
 /** summary → the chips, or a "not recorded" note when no record carries an effort. */
 export const effortValue = (e) => (e?.levels?.length ? chips(e.levels) : `<span class="note">${NOT_RECORDED}</span>`);
 
-/** summary → a table cell body: the chips (or not recorded) and the coverage under them. */
+/** summary → a table cell body: the chips (or not recorded) and the coverage under them; no record at all reads —. */
 export const effortCell = (e) => {
+  if (e?.n === 0) return '<span class="muted">—</span>';
   const coverage = effortCoverage(e);
   return `${effortValue(e)}${coverage ? `<br><span class="note">${esc(coverage)}</span>` : ''}`;
 };

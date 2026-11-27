@@ -163,6 +163,7 @@
     <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
     <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span><span class="stat-detail">Run created → hand verdict</span></div>
     <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+    <div class="stat"><span class="stat-label">Thinking effort</span><span class="stat-value"><span class="note">not recorded</span></span><span class="stat-detail">0 of 1 records</span></div>
   </div>
     <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
     <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
@@ -170,25 +171,28 @@
     <tbody><tr>
     <td class="mono">2026-11-24</td>
     <td>automation-review<br><span class="note mono">20261121T0100Z-claude</span></td>
-    <td class="mono">claude-opus-5-5</td>
+    <td class="mono">claude-opus-5-5<br><span class="note">effort not recorded</span></td>
     <td>$1.50<br><span class="note">transcript</span></td>
     <td>10 min</td>
     <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span> <button type="button" class="ghost-button small" data-copy="automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json">Copy path</button></td>
   </tr></tbody></table></div></details>
     <div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
-    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
     <tbody><tr>
     <th scope="row"><b>automation-review</b><br><span class="note">success = areview.coverage</span></th>
     <td><span class="note">no model recorded</span></td>
+    <td><span class="note">not recorded</span><br><span class="note">0 of 1 records</span></td>
     <td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td>
   </tr><tr>
     <th scope="row"><b>automation-review hand check</b><br><span class="note">success = areviewhand.conclusive</span></th>
     <td><span class="note">no model recorded</span></td>
+    <td><span class="muted">—</span></td>
     <td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td>
   </tr><tr>
     <th scope="row"><b>automation-review file</b><br><span class="note">no success metric yet: cost per run only</span></th>
     <td><span class="note">no model recorded</span></td>
+    <td><span class="muted">—</span></td>
     <td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td>
   </tr></tbody>
   </table></div>
@@ -237,7 +241,8 @@
     <th scope="row">judge</th>
     <td>1.0k</td><td>$1.00</td><td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr class="run-cost-total"><th scope="row">Run total</th>
     <td>1.5k</td><td>$1.50</td>
-    <td>2 min</td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><p class="note">Cost from this run's task-metric record <span class="mono">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span>.</p></template></th>
+    <td>2 min</td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><section class="evidence-section" aria-label="Attempts"><h3>Attempts</h3><ul class="run-cost-attempts"><li>1 session ok
+    · <span class="mono">claude-opus-5-5</span> · <span class="note">effort not recorded</span></li></ul></section><p class="note">Cost from this run's task-metric record <span class="mono">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span>.</p></template></th>
     <td>analyze</td><td class="mono">2026-11-24</td><td>trace</td><td>1.5k</td><td>$1.50</td><td>2 min</td><td>10 min</td><td><span class="muted">—</span></td><td class="mono note">s-R-1</td></tr></tbody></table></div>
     
   </section>
