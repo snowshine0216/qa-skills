@@ -22,5 +22,6 @@
   - Proof: loops.test.mjs 11, reach.test.mjs 2, loopsCli.test.mjs 6 (subprocess, temp profile), variant test 15/15 (TUNING), spec/check.sh tsc + 5 loads (save-on with a tuning override), vitest `skills/qa-test-explore skills/qa-test-plan skills/harness-scorecard lib/tests` 534 files green after generating the Codex profile (RED first for each module).
   - Live left (X9): the canary itself is a grid-mode run on the formal lane (run.sh MODE=grid), then `canary-check`.
 - [ ] X7 Metrics and scorecard: `explore_run` task-metrics record with steps; scorecard cost and outcome.
-- [ ] X8 SKILL.md and README (Core skills row + introduction).
+- [x] X8 SKILL.md and README: `skills/qa-test-explore/SKILL.md` (human-invoked, doc-only: before you start, steps plan → run → triage → improve → canary, the automatic safety, what a result means), `agents/openai.yaml` (explicit-only in Codex), links in `.claude/skills` and `.agents/skills`, README Core skills row and an "Exploratory testing after a run" introduction.
+  - Proof: `lib/tests` 50 files green (linkedSkillHumanInvocation needed the Codex policy file), `tests/setup.sh` 15/15.
 - [ ] X9 Supervised live run on tec-l-1183620 with Save on.

@@ -49,6 +49,7 @@ QA skills are available immediately after checkout:
 ```text
 .claude/skills/qa-test-plan -> ../../skills/qa-test-plan
 .claude/skills/qa-test-run  -> ../../skills/qa-test-run
+.claude/skills/qa-test-explore -> ../../skills/qa-test-explore
 ```
 
 ## Core skills
@@ -57,6 +58,7 @@ QA skills are available immediately after checkout:
 |---|---|
 | `qa-test-plan` | Create and refine an approved feature QA plan |
 | `qa-test-run` | Execute an approved plan and record results and findings |
+| `qa-test-explore` | Human-invoked: after the main testing, explore the feature with Bombadil and hand replay-confirmed candidates to the owner |
 | `strategy-test` | Drive browser QA sessions |
 | `strategy-object-inventory` | Reuse and verify test objects |
 | `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
@@ -71,6 +73,29 @@ QA skills are available immediately after checkout:
 
 Use each skill's `SKILL.md` for its contract and operation details. Human-invoked
 skills are discovered through `.agents/skills` and `.claude/skills`.
+
+## Exploratory testing after a run (qa-test-explore)
+
+`/qa-test-explore` runs only when you invoke it, usually after `qa-test-run` has finished a feature. It copies the
+run's report objects into a run folder of a dedicated exploration account, lets Bombadil drive the report editor at
+random for a few minutes per copy, and checks every step against general health checks, editor-wide rules (Close
+asks about unsaved changes, clicks during an update are not lost, a save round-trips) and, when the plan has a
+behavior model, feature rules. Each new kind of violation is replayed automatically from the recorded run; only
+those that reproduce (2 of 3 fresh sessions) reach you as candidates, and you mark them real or noise and whether
+the scripted run had already found them.
+
+It never edits the original objects (Save only on its own copies), never files or sends anything, deletes its run
+folder at the end, and stops itself (a STOP file) if any safety check fails. It also improves itself: your triage
+teaches it known defects and noise, it tunes which controls it presses, and it asks an agent for proposals you approve.
+
+```bash
+node skills/qa-test-explore/scripts/explore.mjs run --from-run output/qa-test-run/<KEY>/runs/<RUN_ID> --dry-run
+node skills/qa-test-explore/scripts/explore.mjs run --from-run output/qa-test-run/<KEY>/runs/<RUN_ID>
+node skills/qa-test-explore/scripts/explore.mjs triage output/qa-test-explore/<KEY>/<runId> --class <classId>=real --new <classId>
+```
+
+Output: `output/qa-test-explore/<KEY>/<runId>/` (`summary.json`, traces, replays). Report editor only for now; see
+[skills/qa-test-explore/SKILL.md](skills/qa-test-explore/SKILL.md) and [ADR 0061](docs/adr/0061-qa-test-explore-skill.md).
 
 ## Canonical QA output
 
