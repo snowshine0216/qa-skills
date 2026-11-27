@@ -138,6 +138,9 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - Live: hash the regular `~/Library/Application Support/Claude/` config before and after; it must match. `groups` then `direct` restores the V1 values. One benign Desktop request per tier shows the group in the usage CSV (spec criterion 8).
   - Files: `cli/commands/desktop.mjs`, `tests/desktop.test.mjs`.
 
+- [x] **12b. `desktop sync`.** Done 2026-11-27: Claude Magpie.app's config folder links `skills`, `agents`, `rules`, `CLAUDE.md` and the shared `plugins/` files to `~/.claude` and gets only `enabledPlugins` and `extraKnownMarketplaces` in its `settings.json`; a second run reports every item ok; a real file at a target is a named conflict (exit 1), never deleted. Live run against the folders synced by hand: all ok, hashes unchanged. Size S.
+  - Files: `lib/magpie-routing/desktop-sync.mjs`, `cli/commands/desktop-sync.mjs`, `cli/commands/desktop.mjs`, `tests/desktop-sync.test.mjs`, `tests/desktop-sync-command.test.mjs`.
+
 **Checkpoint D:** Spec criteria 7 and 8 hold.
 
 ## Phase 5: Fallback proof and docs

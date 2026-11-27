@@ -111,6 +111,7 @@ cc-magpie groups sync|check             apply or compare the repository's group 
 cc-magpie gateway start|stop|status|logs
 cc-magpie gateway install|uninstall     autostart at login (launchd), or remove it
 cc-magpie desktop groups|direct|status  Claude Magpie.app tiers on groups, back on direct models, or show
+cc-magpie desktop sync                  share ~/.claude skills, agents, rules, CLAUDE.md and plugins with Claude Magpie.app
 cc-magpie magpie <args>                 any magpie command in the pilot profile
 ```
 
@@ -129,6 +130,7 @@ cc-magpie magpie <args>                 any magpie command in the pilot profile
 - Both refuse when a target group is not live.
 - This replaces the V1 requirement that Cowork offer the subscription models directly.
 - Desktop gets tier routing only. Per-agent routing in the Desktop Code tab is an open question.
+- `desktop sync` points the Claude Magpie.app Code tab at the user's own setup. Target: the launcher's `CLAUDE_CONFIG_DIR`, else `~/.claude-magpie-desktop`. It symlinks `skills`, `agents`, `rules`, `CLAUDE.md`, `plugins/{installed_plugins.json,known_marketplaces.json,marketplaces,cache,blocklist.json}` to `~/.claude`, skipping a missing source. It copies only `enabledPlugins` and `extraKnownMarketplaces` into the target `settings.json` (atomic, mode 0600), keeping `env` and `modelSettings`. It is idempotent, never writes inside `~/.claude`, and never deletes a real file or folder at a target: it names the conflict and exits 1.
 
 ## Success criteria
 
