@@ -521,5 +521,57 @@ fresh round-seam-off
 sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_ROUND}-2359" AUTOMATION_REVIEW_TEST_ROUND_FILE="${T}/round-pending.json" -- customapp; rc=$?
 check "without --test-seams the round file is ignored (Jenkins unreachable here: the gate does not block, the chain runs)" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ]"
 
+echo "27. T33 (SPEC-areview-scheduled): each saved session JSON goes to run.sh metrics session: A and B with the run (B has no case), C with the ready case's run, D with its case after finish-fix; best effort"
+# A fake run.sh for the metrics call (AUTOMATION_REVIEW_TEST_METRICS_SH, honoured with --test-seams only): it logs its
+# arguments and how many fix results exist at call time (D's must already be recorded), then succeeds, warns or fails.
+cat > "${T}/fake/metrics.sh" <<'FAKEMETRICS'
+#!/bin/bash
+n="$(find "${QA_SKILLS_MAIN_ROOT}/output/automation-review" -path '*/handoff/fix/*.result.json' 2>/dev/null | wc -l | tr -d ' ')"
+printf '%s|results=%s\n' "$*" "${n}" >> "${FAKE_DIR}/metrics.log"
+case "${FAKE_METRICS:-ok}" in
+  ok) echo '{"exitCode":0,"command":"metrics session","status":"added","written":1,"warnings":[]}' ;;
+  warn) echo '{"exitCode":0,"command":"metrics session","status":"no-record","written":0,"warnings":["metrics: no review_run record for session A"]}' ;;
+  fail) echo 'fake metrics failure' >&2; exit 7 ;;
+esac
+FAKEMETRICS
+chmod +x "${T}/fake/metrics.sh"
+METRICS_SEAM=(AUTOMATION_REVIEW_TEST_METRICS_SH="${T}/fake/metrics.sh")
+metrics_log() { echo "${T}/fake/metrics.log"; }
+metrics_line() { sed -n "$1p" "$(metrics_log)"; }
+metrics_count() { [ -f "$(metrics_log)" ] && grep -c . "$(metrics_log)" | tr -d ' ' || echo 0; }
+metrics_warnings() { grep -c '^scheduled.sh: customapp session [A-D] metrics' "${T}/err" | tr -d ' '; }
+SESSION_FILE_RE='^metrics session --file .*/output/automation-review/logs/sessions/customapp-[0-9]{8}T[0-9]{6}Z-'
+fresh metrics-chain
+rm -f "$(metrics_log)"
+READY_RUN="$(plant_ready)"
+FIX_CASE="$(plant_fixes 1)"
+sched AUTOMATION_REVIEW_TEST_PROFILES_DIR="${PROFILES_JIRA}" "${SEAMS[@]}" "${METRICS_SEAM[@]}" FAKE_GH_HEAD=areview/customapp/LibraryHome-TC70001 -- customapp --test-seams; rc=$?
+RUN_A="$(log_field 1 runId)"
+check "exit 0, sessions A, B, C, D, four metrics calls" "[ ${rc} -eq 0 ] && [ $(calls) -eq 4 ] && [ $(metrics_count) -eq 4 ]"
+check "A: its JSON, --letter A, --run-id the run A left" "metrics_line 1 | grep -qE \"\${SESSION_FILE_RE}A\\.json --letter A --run-id \" && metrics_line 1 | grep -qF -- \"--run-id ${RUN_A}|\""
+check "B: its JSON, --letter B, the same run, no --case" "metrics_line 2 | grep -qE \"\${SESSION_FILE_RE}B\\.json --letter B --run-id \" && metrics_line 2 | grep -qF -- \"--run-id ${RUN_A}|\" && ! metrics_line 2 | grep -qF -- '--case'"
+check "C: its JSON, --letter C, --run-id the first ready case's run" "metrics_line 3 | grep -qE \"\${SESSION_FILE_RE}C\\.json --letter C \" && metrics_line 3 | grep -qF -- \"--run-id ${READY_RUN}|\""
+check "D: its JSON, --letter D, its case's run and --case the caseId, called after finish-fix recorded the result" "metrics_line 4 | grep -qE \"\${SESSION_FILE_RE}D\\.json --letter D \" && metrics_line 4 | grep -qF -- \"--run-id \${FIX_CASE%%:wdio-jenkins:*} --case ${FIX_CASE}|results=1\""
+check "a successful metrics call prints no warning" "[ \$(metrics_warnings) -eq 0 ]"
+fresh metrics-fail
+rm -f "$(metrics_log)"
+sched "${METRICS_SEAM[@]}" FAKE_METRICS=fail -- customapp --test-seams; rc=$?
+check "a failing metrics call changes neither the flow nor the exit code: exit 0, A and B ran, two lines" "[ ${rc} -eq 0 ] && [ $(calls) -eq 2 ] && [ $(log_count) -eq 2 ] && [ $(metrics_count) -eq 2 ] && logs_valid"
+check "one stderr warning line per failed call" "[ \$(metrics_warnings) -eq 2 ]"
+fresh metrics-warn
+rm -f "$(metrics_log)"
+sched "${METRICS_SEAM[@]}" FAKE_METRICS=warn -- customapp --test-seams; rc=$?
+check "a metrics warning (exit 0) is one stderr line naming it; exit 0" "[ ${rc} -eq 0 ] && [ \$(metrics_warnings) -eq 2 ] && grep -qF 'metrics: no review_run record for session A' \"${T}/err\""
+fresh metrics-skip
+rm -f "$(metrics_log)"
+sched "${METRICS_SEAM[@]}" FAKE_A=fail -- customapp --test-seams; rc=$?
+check "no run id (A failed before a run existed) → no metrics call; exit 1 as before" "[ ${rc} -eq 1 ] && [ $(metrics_count) -eq 0 ]"
+fresh metrics-empty
+rm -f "$(metrics_log)"
+plant_fixes 1 > /dev/null
+plant_rendered_now
+sched "${SEAMS[@]}" "${METRICS_SEAM[@]}" FAKE_D=fail -- customapp --test-seams; rc=$?
+check "an empty session JSON (the failed D printed nothing) → no metrics call; exit 1 as before" "[ ${rc} -eq 1 ] && [ \"\$(d_calls)\" = 1 ] && [ $(metrics_count) -eq 0 ]"
+
 printf '\n%d passed, %d failed\n' "${PASS}" "${FAIL}"
 [ "${FAIL}" -eq 0 ]

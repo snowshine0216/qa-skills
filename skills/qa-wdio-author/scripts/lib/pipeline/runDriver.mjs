@@ -17,24 +17,13 @@ import { beginStage, finishStage } from './stageLifecycle.mjs'
 import { PROFILE_GENERIC_V2 } from './stagePipeline.mjs'
 import { defaultRun, defaultTask, loadState, saveState, stampRunStart } from './runState.mjs'
 import { nextAfterAuthor } from './nextAfterAuthor.mjs'
+import { recordAnswerEffort, warnLine, writeRunRecord } from './runMetrics.mjs'
+import { fail, haltResult, spawnResult } from './runResult.mjs'
 import { linkSuccessorRun, prepareSupersede, successorProvenance } from './supersedeRun.mjs'
 
 const SKILL = 'qa-wdio-author'
-const HALT_EXIT = 5
 const RESOLUTION_EXIT = 3
 const identityFor = (runId) => ({ runId, profile: PROFILE_GENERIC_V2 })
-
-const fail = (exitCode, stderr) => ({
-  exitCode, stdout: '', stderr, haltText: '', runDir: '', runId: '',
-})
-
-const haltResult = ({ runDir, runId, haltText }) => ({
-  exitCode: HALT_EXIT, stdout: '', stderr: haltText, haltText, runDir, runId,
-})
-
-const spawnResult = ({ runDir, runId, manifestPath }) => ({
-  exitCode: 0, stdout: `SPAWN_MANIFEST: ${manifestPath}`, stderr: '', haltText: '', runDir, runId,
-})
 
 function withRequestText(parsed, run) {
   return { ...parsed, contractSchemaVersion: run?.contract_schema_version,
@@ -76,6 +65,14 @@ function guardApprove(parsed, task) {
   } catch (error) {
     return usageOrThrow(error)
   }
+}
+
+// A resume passes the plan guards, then records the owner's --human-minutes for the stop it answers.
+function guardResume({ parsed, task, runDir, runId }) {
+  const blocked = guardApprove(parsed, task)
+  if (blocked) return blocked
+  const problem = recordAnswerEffort({ runDir, runId, parsed, task })
+  return problem ? usageOrThrow(new UsageError(problem)) : null
 }
 
 async function mintState(resolved, parsed, argv, superseded) {
@@ -126,7 +123,7 @@ async function driveResolved(resolved, parsed, argv, env, superseded, stamp) {
   const { runDir, mainRoot } = resolved
   const loaded = await loadOrMint(resolved, parsed, argv, superseded)
   stamp(runDir, 'start')
-  const blocked = resolved.action === 'mint' ? null : guardApprove(parsed, loaded.task)
+  const blocked = resolved.action === 'mint' ? null : guardResume({ parsed, task: loaded.task, runDir, runId })
   if (blocked) return blocked
   const started = await runInit(runDir, runId, loaded.task)
   await saveState(runDir, { task: started, run: loaded.run })
@@ -179,7 +176,7 @@ async function afterAuthor({ author, runDir, runId, parsed, save, env, run, main
   return { exitCode: 0, stdout: '', stderr, haltText: '', runDir, runId }
 }
 
-export async function runSkill({ argv = [], env = process.env, stamp = () => {} } = {}) {
+export async function runSkill({ argv = [], env = process.env, stamp = () => {}, warn = warnLine } = {}) {
   let config
   try { config = loadAuthorConfig() }
   catch (error) { return fail(1, error.message) }
@@ -197,5 +194,8 @@ export async function runSkill({ argv = [], env = process.env, stamp = () => {} 
   if (resolvedResult.fail) return resolvedResult.fail
   const { resolved } = resolvedResult
   try { return await driveResolved(resolved, parsed, argv, env, superseded, stamp) }
-  finally { stamp(resolved.runDir, 'end') }
+  finally {
+    stamp(resolved.runDir, 'end')
+    await writeRunRecord({ runDir: resolved.runDir, env, warn })
+  }
 }

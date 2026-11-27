@@ -34,6 +34,10 @@
 # fixes run (a later fire logs lock-held). A not-due fire with nothing ready stays a fire-log line. Every line
 # carries the trigger; a not-due skip goes to the profile's quiet fire log (logs/sessions/<profile>-fires.jsonl),
 # not to schedule-log.jsonl, so hourly fires do not bury the slot lines.
+# Each session's saved JSON then goes to `run.sh metrics session` (SPEC-areview-scheduled, T33): A and B with the run
+# the session left (B has no case: the run's review_run), C with the first ready case's run, D with its case after
+# finish-fix / settle-fix (which build its script_fix record). Best effort: a metrics failure is one stderr line and
+# never changes the chain's flow or exit code; no run id or an empty JSON is no call.
 # Every computed value (prompt, model, tools, log line) comes from scripts/scheduled.mjs.
 #
 # Exit: 0 chain finished or a normal skip (not-due, disabled, lock held); 1 usage, gate error, or a
@@ -86,7 +90,7 @@ while [ $# -gt 0 ]; do
   shift
 done
 case "${PROFILE}" in -* | *[!a-z0-9-]*) usage "not a profile id: ${PROFILE}" ;; esac
-# Test seams (AUTOMATION_REVIEW_TEST_*: other profiles, a fake qa-wdio-fix-jobs) are honoured only with
+# Test seams (AUTOMATION_REVIEW_TEST_*: other profiles, a fake qa-wdio-fix-jobs, a fake metrics run.sh) are honoured only with
 # --trigger terminal --test-seams (AUTOMATION_REVIEW_TEST_SEAMS=1); otherwise every one is removed, and a Grok fire
 # can never ask for them. No inherited session case reaches anything either.
 if [ "${TEST_SEAMS}" = 1 ]; then
@@ -98,6 +102,8 @@ fi
 unset AUTOMATION_REVIEW_SESSION_CASE
 PROFILES_DIR="${CODE_ROOT}/skills/automation-review/profiles"
 [ "${TEST_SEAMS}" = 1 ] && [ -n "${AUTOMATION_REVIEW_TEST_PROFILES_DIR:-}" ] && PROFILES_DIR="${AUTOMATION_REVIEW_TEST_PROFILES_DIR}"
+METRICS_SH="${RUN_SH}"
+[ "${TEST_SEAMS}" = 1 ] && [ -n "${AUTOMATION_REVIEW_TEST_METRICS_SH:-}" ] && METRICS_SH="${AUTOMATION_REVIEW_TEST_METRICS_SH}"
 [ -f "${PROFILES_DIR}/${PROFILE}.json" ] || usage "unknown profile ${PROFILE}"
 
 # shellcheck disable=SC1091
@@ -115,6 +121,7 @@ TMP="$(mktemp -d "${TMPDIR:-/tmp}/areview-scheduled.XXXXXX")"
 OWN_LOCK=0
 CHILD=""
 LOG_FAILED=0
+S_OUT=""
 STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cd "${CODE_ROOT}" || exit 2
 
@@ -230,7 +237,8 @@ run_bounded() {
 
 # run_session <A|B|C|D> <timeout s> <open run folder|none (A), run folder (B), none (C: its cases come from due.json, as finish-file), caseId (D)> <before run id>
 # <open run id> (C: the first ready case's run; D: its case's run, named on the log line). Sets S_RC (exit code, or
-# "null" when timed out), S_EXIT ("<n>" or "timeout", for the finish verbs), S_STARTED, S_STATE, S_RUN_ID, S_RUN_DIR.
+# "null" when timed out), S_EXIT ("<n>" or "timeout", for the finish verbs), S_STARTED, S_STATE, S_RUN_ID, S_RUN_DIR and
+# S_OUT (the saved session JSON; empty when the helper refused the session).
 # A session the helper refuses (e.g. a case no longer ready) is still a logged line (reason session-refused).
 run_session() {
   local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt count
@@ -239,6 +247,7 @@ run_session() {
   [ "${s}" = C ] && target_args=(--due "${TMP}/due.json")
   [ "${s}" = D ] && target_args=(--case "${target}")
   S_STARTED="$(now_iso)"
+  S_OUT=""
   if ! node "${HELPER}" session --profile "${PROFILE}" --session "${s}" ${target_args[@]+"${target_args[@]}"} > "${TMP}/session"; then
     log_line --session "${s}" --started-at "${S_STARTED}" --ended-at "$(now_iso)" --exit-code 1 --reason session-refused ${open:+--open-run-id "${open}"}
     S_RC=1; S_EXIT=1
@@ -258,6 +267,7 @@ run_session() {
   out="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.json"
   err="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.err.log"
   (umask 077 && : > "${out}" && : > "${err}")
+  S_OUT="${out}"
   run_bounded "${limit}" "${out}" "${err}" ${case_env[@]+"${case_env[@]}"} claude -p "${prompt}" --model "${model}" --permission-mode dontAsk --output-format json \
     --strict-mcp-config --mcp-config "${MCP_CONFIG}" ${deny_args[@]+"${deny_args[@]}"} --allowedTools "${allow[@]}"
   local result=(--exit-code "${B_RC}")
@@ -281,6 +291,23 @@ session_exit() {
   return 0
 }
 
+# session_metrics <letter> <run id> [caseId]: the last session's saved JSON (S_OUT) as a reported attempt on the run's
+# records (run.sh metrics session). Best effort: always returns 0; a failed call or a metrics warning is one stderr
+# line. No call without a run id or with an empty JSON (a session that printed nothing).
+session_metrics() {
+  local letter="$1" run="$2" kase="${3:-}" warning
+  [ -n "${run}" ] && [ -n "${S_OUT}" ] && [ -s "${S_OUT}" ] || return 0
+  local case_args=()
+  [ -n "${kase}" ] && case_args=(--case "${kase}")
+  if ! bash "${METRICS_SH}" metrics session --file "${S_OUT}" --letter "${letter}" --run-id "${run}" ${case_args[@]+"${case_args[@]}"} > "${TMP}/metrics.json" 2> /dev/null; then
+    echo "scheduled.sh: ${PROFILE} session ${letter} metrics not recorded (run ${run})" >&2
+    return 0
+  fi
+  warning="$(node "${HELPER}" field warnings.0 < "${TMP}/metrics.json" 2> /dev/null | tr -d '\0')"
+  [ -z "${warning}" ] || echo "scheduled.sh: ${PROFILE} session ${letter} ${warning}" >&2
+  return 0
+}
+
 # helper <verb> <args...>: one scheduler-run verb of scheduled.mjs (its JSON line to stdout); returns its exit code.
 helper() { node "${HELPER}" "$@" --profile "${PROFILE}"; }
 
@@ -297,6 +324,7 @@ run_files() {
   FILE_CODE=0
   [ "${READY_COUNT}" -gt 0 ] || return 0
   if run_session C "${TIMEOUT_C}" none "" "${READY_RUN}"; then session_exit; session_code=$?; fi
+  session_metrics C "${READY_RUN}"
   helper finish-file --due "${TMP}/due.json" --started-at "${S_STARTED}" --session-exit "${S_EXIT}" || finish_code=1
   FILE_CODE="$(first_failure "${session_code}" "${finish_code}")"
 }
@@ -319,6 +347,7 @@ fix_one() {
   elif [ "${B_RC}" != 0 ]; then
     chain_code=1
   fi
+  session_metrics D "${run}" "${c}"
   ONE_CODE="$(first_failure "${session_code}" "${chain_code}")"
 }
 
@@ -362,11 +391,13 @@ if [ "${OPEN_PHASE}" = hand ]; then
   echo "scheduled.sh: ${PROFILE} run ${OPEN_ID} waits for its hand check: session B only"
   need_browser
   run_session B "${TIMEOUT_B}" "${OPEN_DIR}" "${OPEN_ID}" "${OPEN_ID}" || finish 1
+  session_metrics B "${S_RUN_ID}"
   session_exit re-rendered
   finish $?
 fi
 
 run_session A "${TIMEOUT_A}" "${OPEN_DIR:-none}" "${BEFORE_ID}" "${OPEN_ID}" || finish 1
+session_metrics A "${S_RUN_ID}"
 session_exit handed-off
 CODE=$?
 if [ "${CODE}" != 0 ]; then
@@ -376,5 +407,6 @@ fi
 
 need_browser
 run_session B "${TIMEOUT_B}" "${S_RUN_DIR}" "${S_RUN_ID}" "${S_RUN_ID}" || finish 1
+session_metrics B "${S_RUN_ID}"
 session_exit re-rendered
 finish $?

@@ -35,7 +35,8 @@ bash skills/automation-review/scripts/run.sh file --run <run folder> --case <cas
 bash skills/automation-review/scripts/run.sh fix --run <run folder> --case <caseId> | fix-resume --run <run folder> --case <caseId> [--finalize]   # an approved fix, any session (below)
 bash skills/automation-review/scripts/run.sh fix-record --run <run folder> --case <caseId> (--pr <url> --plan <fix_plan.json> [--ci-build <url>] | --status proposal-only|failed --reason "<words>" [--plan <fix_plan.json>] | --check)   # records a fix ending (fix-resume, session D)
 bash skills/automation-review/scripts/run.sh schedule status --profile <id> | schedule set --profile <id> [--days mon,wed,fri] [--at HH:MM] [--enable|--disable] [--by cli|scorecard] | schedule due --profile <id> [--force]   # runs on the enabled weekdays at the settings time (default Mon / Wed / Fri), fired by the Grok bot; `status` = settings, trigger, last fire, next slot; `due` = the gate (read-only JSON)
-bash skills/automation-review/scripts/run.sh metrics backfill [--pipeline <id>] [--since YYYY-MM-DD]   # write metrics/ records for existing runs (legacy afternoon too); changes nothing else
+bash skills/automation-review/scripts/run.sh metrics backfill [--pipeline <id>] [--since YYYY-MM-DD] [--dry-run]   # write metrics/ records for existing runs (legacy afternoon too) and add logs/sessions/*.json costs; changes nothing else
+bash skills/automation-review/scripts/run.sh metrics session --file <json> --letter A|B|C|D --run-id <id> [--case <caseId>]   # scheduled.sh runs this after each session: its reported cost as an attempt
 bash skills/automation-review/scripts/run.sh credentials list | credentials forget --key <K>   # owner: the .env credential index (no values) | remove one key
 bash skills/automation-review/scripts/run.sh --self-test               # materialized run on fixtures in a temp root
 ```

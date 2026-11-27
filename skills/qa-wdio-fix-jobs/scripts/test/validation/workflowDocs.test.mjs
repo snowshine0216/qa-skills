@@ -43,7 +43,9 @@ describe("fix-jobs workflow documentation", () => {
   });
 });
 
-describe("fix-jobs records nothing (ADR-0044, ADR-0052)", () => {
+// ADR-0044 amendment 2026-11-27: fix-jobs writes its own qa-task-metrics/v1 records (run.sh metrics, and after
+// record-pr) through lib/task-metrics; the retired recorder route, owner review card and eval projection stay banned.
+describe("fix-jobs has no recorder route (ADR-0044, ADR-0052); task metrics are its own records", () => {
   it("has no recorder, owner review card, eval projection or qa-progress dependency", () => {
     const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
     // record-pr (T11b) only writes the opened PR's events/pr-link file into the run folder; the retired
@@ -61,8 +63,9 @@ describe("fix-jobs records nothing (ADR-0044, ADR-0052)", () => {
     expect(skill).toMatch(/harness-scorecard/);
   });
 
-  it("run.sh has no record route (record-pr only links the opened PR)", () => {
+  it("run.sh has no record route (record-pr only links the opened PR; metrics writes task-metrics records)", () => {
     const runSh = read("skills/qa-wdio-fix-jobs/scripts/run.sh");
+    expect(runSh).toMatch(/^  metrics\)$/m);
     expect(runSh.replaceAll(/record-pr|recordPrCommand/g, '')).not.toMatch(/record/i);
     expect(runSh).not.toMatch(/qa-progress/);
   });
