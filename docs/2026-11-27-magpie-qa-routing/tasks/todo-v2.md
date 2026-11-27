@@ -85,7 +85,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - Live: dispatch each routed agent with a benign prompt, plus one unrouted `sonnet` agent. The usage CSV shows the expected `requested_model` for each (spec criterion 3).
   - Files: `cli/run.mjs`, `lib/magpie-routing/agent-overrides.mjs`, `tests/run.test.mjs`, `tests/agent-overrides.test.mjs`.
 
-- [ ] **8. `/model` from groups.** Dependencies: 2. Size S.
+- [x] **8. `/model` from groups.** Done 2026-11-27: one entry per live group, members in fallback order and the agents/tiers using it. Session also pins `ANTHROPIC_DEFAULT_MODEL` (an inherited Haiku value showed in the built-in Default entry). TUI captures `task8-model-menu-{before,after}.txt` (text, not a screenshot). Dependencies: 2. Size S.
   - Acceptance:
     - The picker lists every live `qa-*` group once, labelled `<id> · <summary>`, with members in order and the routes that use it as the description.
     - Groups not in the catalog are hidden.
