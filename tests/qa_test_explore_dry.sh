@@ -41,7 +41,13 @@ OUT=$(run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1); RC=$?
 [ "$RC" = 3 ] && echo "$OUT" | grep -q "STOP" && ok "STOP file: exit 3" || nok "STOP (got $RC: $OUT)"
 rm -f "$TMP/output/qa-test-explore/STOP-tec-l-1183620"
 
-echo "5. No credential value in any output"
+echo "5. --run-id: the live run reuses the dry run's id, so its folder can be stamped first"
+OUT=$(run run --env tec-l-1183620 --report "$RPT" --key BCIN-1 --run-id 20261127-101500 --dry-run 2>&1); RC=$?
+[ "$RC" = 0 ] && echo "$OUT" | grep -q '"exploreDir": "output/qa-test-explore/BCIN-1/20261127-101500"' && ok "given run id names the explore folder" || nok "run id (got $RC: $OUT)"
+OUT=$(run run --env tec-l-1183620 --report "$RPT" --run-id ../evil --dry-run 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "run-id" && ok "bad run id: exit 2" || nok "bad run id (got $RC: $OUT)"
+
+echo "6. No credential value in any output"
 ALL=$(run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1; ENVF="$TMP/empty.env" run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1)
 echo "$ALL" | grep -q -e "user-value-never-printed" -e "admin-pw-never-printed" && nok "a credential was printed" || ok "no credential printed"
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allowPrefix, bombadilArgs, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
+import { allowPrefix, bombadilArgs, isRunId, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
 
 const LIB = 'https://h.example.test/MicroStrategyLibrary/';
 const APP = '6B59ABCDB05047AB8692F7C756A46ADA';
@@ -9,6 +9,11 @@ const ID = '2077EB09EB4C62C849138E958B2DCC89';
 describe('runIdOf and prefixOf', () => {
   it('stamps the UTC time as YYYYMMDD-HHMMSS', () => {
     expect(runIdOf(new Date('2026-11-27T03:04:05.678Z'))).toBe('20261127-030405');
+  });
+
+  it('isRunId accepts only the runIdOf form (a --run-id from the dry run)', () => {
+    expect(isRunId('20261127-030405')).toBe(true);
+    expect(['2026112-030405', '20261127-0304', '20261127-030405/..', '../x', '', undefined].map(isRunId)).toEqual([false, false, false, false, false, false]);
   });
   it('prefixes Save As names and copies with XPL_<runId>', () => {
     expect(prefixOf('20261127-030405')).toBe('XPL_20261127-030405');

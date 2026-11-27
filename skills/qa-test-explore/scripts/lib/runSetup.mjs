@@ -5,6 +5,9 @@ const pad = n => String(n).padStart(2, '0');
 export const runIdOf = date => `${date.getUTCFullYear()}${pad(date.getUTCMonth() + 1)}${pad(date.getUTCDate())}-`
   + `${pad(date.getUTCHours())}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}`;
 
+// A --run-id must be one runIdOf printed (by the dry run), so it can never leave output/qa-test-explore/<x>/.
+export const isRunId = v => typeof v === 'string' && /^\d{8}-\d{6}$/.test(v);
+
 export const prefixOf = runId => `XPL_${runId}`;
 
 const trimmed = lib => lib.replace(/\/+$/, '');
