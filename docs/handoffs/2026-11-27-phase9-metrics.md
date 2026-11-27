@@ -1,45 +1,36 @@
-# Handoff: task metrics Phase 9 (T37–T42 done, T43 waits on the owner) — 2026-11-27
+# Handoff: task metrics Phase 9 — done, waiting on owner review (2026-11-27)
 
-Resume from this file. Read it, then `docs/2026-11-26-pipeline-scope/todo-metrics.md` (Phase 9),
-[t37-spend.md](../2026-11-26-pipeline-scope/evidence/metrics/t37-spend.md) and
-[t43-status-diff.md](../2026-11-26-pipeline-scope/evidence/metrics/t43-status-diff.md), then `git status` and `git log --oneline -15`.
+Resume from this file. Read `docs/2026-11-26-pipeline-scope/todo-metrics.md` (Phase 9 and the final checkpoint) and
+[t43-status-diff.md](../2026-11-26-pipeline-scope/evidence/metrics/t43-status-diff.md), then `git status` and `git log --oneline -20`.
 Environment notes in the [phase 8 handoff](2026-11-27-phase8-metrics.md) still hold.
 
 ## State
 
-- Branch `claude/task-metrics-phase9` (from main `d41c3fce5`), not pushed, no PR.
-- Commits: `4ae16b7e2` T37 · `c8d1df896` T38 · `ab92a8b50` T39 · `cb77f1f36` T40 (merged in `3752817c0`, `78187cd15`, `204156eed`) ·
-  `d14a5ecc6` T41 · `85a1a5132` T42 · `4e94259ac` T43 evidence.
-- `npx vitest run skills/harness-scorecard lib/tests`: 400 files, 4209 passed, 1 skipped. `skills/automation-review lib/task-metrics` and the
-  backfill suite: 309 files, 3715 passed.
-- **Do not collect on the primary checkout until this branch is merged.** The first collect after the merge retires the 81 usage rows
-  (the `usage` family) and relinks about 316 run units. A sandbox run did exactly that, and a second collect was a no-op.
+- Branch `claude/task-metrics-phase9` (from main `d41c3fce5`), **not pushed, no PR**. T37–T43 are done and the final-checkpoint persona
+  reviews are resolved. Only the owner review and the merge remain. Push or PR only when the owner asks.
+- Tests: `npx vitest run skills/harness-scorecard lib/tests` gives 402 files, 4250 passed, 1 skipped. `skills/automation-review lib/task-metrics
+  skills/defect-verify` gives 348 files, 4126 passed.
+- Sandbox (records, stamps and a ledger copy, in the session scratchpad): cost equals T0 apart from BCIN-10750 (+6.3024). The review
+  fixes left all 64 cost, time and token values unchanged.
+- Playwright: `output/playwright/t43/`, `t43-decisions/` and `review-fixes/` in the worktree (gitignored); 0 console errors.
 
-## Owner decisions (answered 2026-11-27: 1 agree with the recommendation, 2 agree, 3 agree, 4 yes)
+## Owner decisions taken (2026-11-27)
 
-1. **Time.** Records carry `elapsed_seconds`; backfilled attempts hold wall time, not the AI active time sessions reported, so
-   `time.active-*` for plan, run, author and fixdirect rise (new-feature-test 276.1 M → 484.8 M ms). Options: (a) accept and relabel the
-   time metrics as elapsed/wall time; (b) rewrite the 25 backfilled records' elapsed values to the reported active time (a second write
-   into the primary `output/`, which needs approval); (c) read time from `steps[].ai_seconds` where it exists and show "not recorded"
-   otherwise. Recommendation: (c) for AI time, with (a)'s label for the wall-time figure.
-2. **Per-success rule.** The record path divides by every success hit inside the filter (as verify and areview already did): plan
-   11.90 → 20.86, author 65.60 → 43.74, run 33.04 → 14.24. Accept?
-3. **tokens.per-success** for plan, run and author is now TOKENS_NOT_REPORTED. Records carry `steps[].tokens`; restore it by
-   summing step tokens? (Recommended.)
-4. **Cost by step unknown rows:** a step row with one unknown-cost record reads "unknown" while Spend sums the known costs and shows
-   coverage. Show the known sum with coverage instead?
+1. AI time is the step `ai_seconds` of records a share pays in full, otherwise unknown (TIME_COVERAGE). Wall time is shown separately (`wallMs`).
+   Today only 3 records carry step AI time, so most AI time reads "not reported" until skills write traced records.
+2. Cost per success divides by every success hit inside the filter.
+3. tokens.per-success is summed from step tokens.
+4. Cost by step shows the known sums with k/n record coverage.
 
-## Next actions
+## After the merge
 
-- After the decisions: implement them (TDD), fix the stale UI copy listed in t43-status-diff.md ("sessions reported", the AI time
-  caption, "· 0 sessions", the page footer), re-run the sandbox diff and Playwright, and tick T43.
-- Final checkpoint: code-reviewer, security-auditor and test-engineer personas in parallel; resolve findings; owner review. Push or
-  PR only when the owner asks.
+- **The first collect on the primary checkout** retires the 81 usage rows (the `usage` family) and relinks about 316 run units
+  (`facts.records`, `facts.declaredModel`). A second collect is a no-op (checked on the sandbox). Back up the ledger first, as in T36.
 
-## Follow-ups noted (not blocking)
+## Follow-ups (not blocking)
 
-- `settle/usage.mjs` now holds `linkRecords`; a rename to `records.mjs` would read better.
-- `readers/usage/` holds only stamps, evidence and values; `metrics/sessionSplit|sessionParts|skillSessions|sessionSpend` stay only for
-  the backfill reconciliation.
+- The run Cost panel still reads "Session — ·" in its header for records.
+- `costSteps` still returns `sessions: []` and `rateAsOf: null`; `cost.js` `sharedSessions` notes and the `run-cost-recon` / `subrow` CSS may be dead.
+- `settle/usage.mjs` holds `linkRecords`; renaming it to `records.mjs` would read better.
 - Records from automation-review and defect-verify have no feature in `dims.mjs`.
-- `fnSpend.js` still has dead `outsideRunWindows` / `sharedAcross` notes.
+- On Defect verify, one Playwright click on a run's Cost button timed out and went through with a scripted click; check for an overlay.

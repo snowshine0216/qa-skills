@@ -570,6 +570,6 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0â€
   - Files: evidence only
 
 ### Final checkpoint
-- [ ] Every spec's success criteria is met, with evidence.
-- [ ] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings.
+- [x] Every spec's success criteria is met, with evidence (records-only criterion 1 as amended by the owner's 2026-11-27 decisions; t43-status-diff.md).
+- [x] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings (2026-11-27: all required and optional findings fixed; 4250 + 4126 tests green; Playwright `output/playwright/review-fixes/`).
 - [ ] Owner review before merge. Push or PR only when the owner asks.
