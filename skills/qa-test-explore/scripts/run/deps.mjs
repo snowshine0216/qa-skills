@@ -2,12 +2,12 @@
 // admin connection sweep (our own login windows only), and the local steps (local.mjs). Credentials stay here:
 // nothing returned or logged holds one.
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ourConnections } from '../lib/connections.mjs';
 import { gateResult } from '../lib/runHelpers.mjs';
-import { replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
+import { childNodeFlags, lastLine, replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
 import { ADMIN_VARS as ADMIN, absOutputPath, allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
 import { credentialsFor, restLogin } from '../rest/session.mjs';
 import { copyReport, createRunFolder, deleteRunFolder, ensureRunsFolder, listFolder, myReportsId, originalsSnapshot } from '../rest/objects.mjs';
@@ -41,18 +41,27 @@ export async function sweep({ env, lib, user, windows, fetch = globalThis.fetch 
 
 const readJson = path => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
 const readLines = path => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean) : []);
+// The replay child's own output, kept next to its plan.json (it prints no credential; the postflight scan checks).
+const writeReplayLog = (outAbs, { exitCode, stdout, stderr }) => {
+  mkdirSync(outAbs, { recursive: true });
+  writeFileSync(join(outAbs, 'replay.log'), `${String(stdout ?? '')}${String(stderr ?? '')}[exit ${exitCode}]\n`);
+};
 
 // One class through replay-window --reduce, on fresh copies of the run's original, with the exploration account. The
-// child gets the minutes left under the live cap; one stopped there is INCONCLUSIVE (replayOutcome). exec: tests.
-export async function replayClass({ cls, run: r, folderId, out, k, timeoutMinutes = 120 }, { abs, lib, ctx, plan, vars, envFile, profileRoot, exec = run }) {
+// child gets the minutes left under the live cap; one stopped there is INCONCLUSIVE (replayOutcome). It runs with the
+// parent's --use-system-ca, and its stdout and stderr go to <out>/replay.log. exec, execArgv: tests.
+export async function replayClass({ cls, run: r, folderId, out, k, timeoutMinutes = 120 }, { abs, lib, ctx, plan, vars, envFile, profileRoot, exec = run, execArgv = process.execArgv }) {
   const outAbs = abs(out);
   const args = replayCommand({ script: REPLAY, trace: abs(`${r.outDir}/trace.json`), property: cls.property, at: cls.first, out: outAbs,
     start: startUrl({ lib, app: ctx.app, project: plan.projectId, objectId: r.copyId }), allow: allowPrefix({ lib, app: ctx.app, project: plan.projectId }),
     sourceId: r.objectId, folderId, prefix: `${prefixOf(ctx.runId)}_r${k}`, profileRoot: join(profileRoot, `replay-${k}`), projectId: plan.projectId });
   const childEnv = { ...process.env, ENV_FILE: envFile, USER_VAR: vars.user, PASS_VAR: vars.pass, LIB_VAR: vars.libraryUrl, ALLOW_EMPTY_PASS: '1' };
-  const timedOut = await exec(process.execPath, args, { cwd: REPO_DIR, env: childEnv, timeout: timeoutMinutes * 60000, maxBuffer: 64 * 1024 * 1024 })
-    .then(() => false, e => e?.killed === true);
-  const outcome = replayOutcome({ reduce: readJson(join(outAbs, 'reduce.json')), timedOut, timeoutMinutes });
+  const child = await exec(process.execPath, [...childNodeFlags(execArgv), ...args], { cwd: REPO_DIR, env: childEnv, timeout: timeoutMinutes * 60000, maxBuffer: 64 * 1024 * 1024 })
+    .then(o => ({ exitCode: 0, timedOut: false, stdout: o?.stdout, stderr: o?.stderr }),
+      e => ({ exitCode: e?.code ?? 1, timedOut: e?.killed === true, stdout: e?.stdout, stderr: e?.stderr }));
+  writeReplayLog(outAbs, child);
+  const outcome = replayOutcome({ reduce: readJson(join(outAbs, 'reduce.json')), timedOut: child.timedOut, timeoutMinutes,
+    exitCode: child.exitCode, lastLine: lastLine(child.stderr) || lastLine(child.stdout) });
   return { ...outcome, windows: sessionWindows(readLines(join(outAbs, 'reduce-sessions.jsonl'))) };
 }
 

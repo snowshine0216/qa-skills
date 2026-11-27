@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshStartUrl, labelOf, replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
+import { childNodeFlags, freshStartUrl, labelOf, replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
 
 const PRE = 'https://h/MicroStrategyLibrary/app/config/6B59ABCDB05047AB8692F7C756A46ADA/B7CA92F04B9FAE8D941C3E9B7E0CD754/';
 const COPY = 'C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1';
@@ -45,5 +45,21 @@ describe('replayOutcome (review F3)', () => {
   it('otherwise the reduce.json label, with no reason', () => {
     expect(replayOutcome({ reduce: { label: 'NOT_CONFIRMED (window)' }, timedOut: false, timeoutMinutes: 42 })).toEqual({ label: 'NOT_CONFIRMED (window)', reason: null });
     expect(replayOutcome({ reduce: null, timedOut: false, timeoutMinutes: 42 })).toEqual({ label: 'INCONCLUSIVE', reason: 'no reduce.json label' });
+  });
+  // X9 attempt 3: the child died at its first HTTPS call and the reason said only "no reduce.json label".
+  it('a child that exits non-zero without a label names its exit code and last output line', () => {
+    expect(replayOutcome({ reduce: null, timedOut: false, timeoutMinutes: 42, exitCode: 1, lastLine: 'TypeError: fetch failed' }))
+      .toEqual({ label: 'INCONCLUSIVE', reason: 'replay exit 1: TypeError: fetch failed (see replay.log)' });
+    expect(replayOutcome({ reduce: null, timedOut: false, timeoutMinutes: 42, exitCode: 2, lastLine: '' }))
+      .toEqual({ label: 'INCONCLUSIVE', reason: 'replay exit 2 (see replay.log)' });
+  });
+});
+
+// X9 attempt 3: the replay child ran without the parent's --use-system-ca, so its first REST login failed on
+// SELF_SIGNED_CERT_IN_CHAIN. The child trusts what the parent trusts; nothing else of the parent's argv goes along.
+describe('childNodeFlags', () => {
+  it('keeps --use-system-ca and drops every other node flag', () => {
+    expect(childNodeFlags(['--inspect', '--use-system-ca', '--max-old-space-size=4096'])).toEqual(['--use-system-ca']);
+    expect(childNodeFlags([])).toEqual([]);
   });
 });
