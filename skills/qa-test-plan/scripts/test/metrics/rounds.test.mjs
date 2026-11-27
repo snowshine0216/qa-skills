@@ -64,8 +64,24 @@ describe('planRounds', () => {
     expect(rounds.map(({ decision: d, reason }) => ({ d, reason }))).toEqual([
       { d: 'changes-requested', reason: 'tighten AC-3' },
       { d: 'approved', reason: null },
-      { d: null, reason: null },
+      { d: 'failed', reason: null },
     ])
+  })
+
+  it('derives decision failed / skipped from a gate that closed with fail / skip and no owner-decision step', () => {
+    const skipped = [stage(1, 'owner-review', 'open'), stage(2, 'owner-review', 'skip')]
+    expect(planRounds(skipped)[0]).toMatchObject({ decision: 'skipped', reason: null })
+    const failed = [stage(1, 'owner-review', 'open'), stage(2, 'owner-review', 'fail')]
+    expect(planRounds(failed)[0]).toMatchObject({ decision: 'failed', reason: null })
+  })
+
+  it('an explicit owner-decision step after a fail / skip close still wins', () => {
+    const explicit = [stage(1, 'owner-review', 'open'), stage(2, 'owner-review', 'fail'), decision(2, 'rejected', 'wrong feature')]
+    expect(planRounds(explicit)[0]).toMatchObject({ decision: 'rejected', reason: 'wrong feature' })
+  })
+
+  it('keeps decision null for a plain close with no owner-decision step', () => {
+    expect(planRounds(oneRound)[0].decision).toBeNull()
   })
 
   it('ignores an owner-decision step written after the next stage record', () => {

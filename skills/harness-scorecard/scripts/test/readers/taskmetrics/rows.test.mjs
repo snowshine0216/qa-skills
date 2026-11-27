@@ -61,6 +61,13 @@ describe('taskMetricRow facts (T21)', () => {
     }
   })
 
+  it('plan_round: an owner-review --fail / --skip round keeps its decision failed / skipped (T27c); anything else is null', () => {
+    const record = fixture('d-bcin-6386-formal-r1.json')
+    expect(rowOf({ ...record, reference_verdict: 'failed' }).facts.decision).toBe('failed')
+    expect(rowOf({ ...record, reference_verdict: 'skipped' }).facts.decision).toBe('skipped')
+    expect(rowOf({ ...record, reference_verdict: 'whatever' }).facts.decision).toBeNull()
+  })
+
   it('test_run: unknown step numbers stay null, decision is null, cases_* reachable through context', () => {
     const record = fixture('d-bcin-6386-run-20261118-0952.json')
     expect(validateTaskMetrics(record)).toEqual([])

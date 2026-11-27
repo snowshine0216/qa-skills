@@ -1,7 +1,7 @@
 ---
 name: qa-test-plan
 description: Draft or continue a feature QA plan through its human-approved skeleton and detailed stages.
-version: 0.2.0
+version: 0.2.1
 command: echo "doc-only skill — follow the planning instructions in SKILL.md"
 disable-model-invocation: true
 ---
@@ -80,7 +80,7 @@ Run it against the canonical folder (sync a clone first). Each prints one JSON l
 
 ## Metrics
 
-Each closed owner-review round has one `qa-task-metrics/v1` `plan_round` record at `<feature-dir>/metrics/`. Round 1 is all work up to the first owner-review close; each later round runs from the previous close to the next, so the detailed stage, which opens after a close, starts a new round. The owner-review close writes the just-closed round's record; `node skills/qa-test-plan/scripts/metrics.mjs <feature-dir> [--round <n>] [--dry-run]` rewrites the record of every closed round (or only round n; `--dry-run` prints the records and writes nothing). Older versions stay in `metrics/versions/`. Its attempts are the stamped sessions inside the round, and its steps are per stage, with TLA+ (`model-author`, `model-run`, `coverage`, plus the TLC and coverage machine seconds) and PBT (the `pbt` stage, plus the summary machine seconds of this feature's runs) shown separately. Owner minutes and the decision come from the close; the close appends the minutes to the effort log (`metrics/human-effort.jsonl`, the same log `lib/task-metrics/cli/effort.mjs` writes; see Stage trace), and the gate clock (`context.gate_wall_seconds`) is the closed owner-review time in `trace.jsonl`. A session without a readable transcript makes the cost unavailable, never a guess. The write never blocks the plan. The harness scorecard reads only these records, never the session logs.
+Each closed owner-review round has one `qa-task-metrics/v1` `plan_round` record at `<feature-dir>/metrics/`. Round 1 is all work up to the first owner-review close; each later round runs from the previous close to the next, so the detailed stage, which opens after a close, starts a new round. The owner-review close writes the just-closed round's record, and so does an owner-review `--fail` or `--skip` (decision `failed` or `skipped` unless an owner-decision step says otherwise; no minutes, since `--minutes` goes with `--close` only); `node skills/qa-test-plan/scripts/metrics.mjs <feature-dir> [--round <n>] [--dry-run]` rewrites the record of every closed round (or only round n; `--dry-run` prints the records and writes nothing). Older versions stay in `metrics/versions/`. Its attempts are the stamped sessions inside the round, and its steps are per stage, with TLA+ (`model-author`, `model-run`, `coverage`, plus the TLC and coverage machine seconds) and PBT (the `pbt` stage, plus the summary machine seconds of this feature's runs) shown separately. Owner minutes and the decision come from the close; the close appends the minutes to the effort log (`metrics/human-effort.jsonl`, the same log `lib/task-metrics/cli/effort.mjs` writes; see Stage trace), and the gate clock (`context.gate_wall_seconds`) is the closed owner-review time in `trace.jsonl`. A session without a readable transcript makes the cost unavailable, never a guess. The write never blocks the plan. The harness scorecard reads only these records, never the session logs.
 
 ## Closing a plan
 

@@ -20,7 +20,8 @@ const stepOf = (s) => ({
   tokens: s.tokens, ai_seconds: s.ai_seconds, wall_seconds: s.wall_seconds, machine_seconds: s.machine_seconds,
 })
 
-const DECISIONS = Object.freeze(['approved', 'changes-requested', 'rejected'])
+// failed / skipped: an owner-review gate closed with --fail / --skip (qa-test-plan rounds.mjs, T27c).
+const DECISIONS = Object.freeze(['approved', 'changes-requested', 'rejected', 'failed', 'skipped'])
 const decisionOf = (r) => (r.task_type === 'plan_round' && DECISIONS.includes(r.reference_verdict) ? r.reference_verdict : null)
 
 const factsOf = (r) => {
