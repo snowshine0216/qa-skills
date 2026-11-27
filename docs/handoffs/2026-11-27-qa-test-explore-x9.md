@@ -1,10 +1,10 @@
-# Handoff: qa-test-explore — X9 (the first supervised live run), after attempt 2 (2026-11-27)
+# Handoff: qa-test-explore — X9 (the first supervised live run), after attempt 3 (2026-11-27)
 
 Follows [2026-11-27-qa-test-explore.md](2026-11-27-qa-test-explore.md) (X1–X8, X7 and the ship are done).
 Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md). Spec:
 [SPEC.md](../plans/2026-11-27-qa-test-explore/SPEC.md). Proof per slice:
 [todo.md](../plans/2026-11-27-qa-test-explore/todo.md). Live log:
-[results.md](../plans/2026-11-27-qa-test-explore/results.md) (attempt 2 is its first section).
+[results.md](../plans/2026-11-27-qa-test-explore/results.md) (attempt 3 is its first section).
 
 ## State
 
@@ -18,12 +18,19 @@ Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md). Spec:
   - **X9b:** `pbt/run.sh` creates the profile root, and stops Chrome by `--user-data-dir` when the pid file is missing.
   - **X9d:** `deps.mjs` gives Bombadil an absolute `--output-path` (`runSetup.mjs` `absOutputPath`;
     `depsBombadil.test.mjs` runs the real `liveDeps().bombadil` with a stand-in bombadil on PATH).
+- **Attempt 3 (07:32–07:47Z), from `08d628c14`:** baseline clean, canary skipped (the spec changed only in
+  comments). **The first valid 10-minute run** `PILOT-X9/20261127-073311`: status ok, 6 unknown classes (2 come
+  about 5 s after the `failTemplateUpdate` seam; 4 are INV_GONE_STAYS_GONE), Undo readings taken (`undoChecked 5`),
+  postflight clean. Two things are unexpected. (1) The one replay was INCONCLUSIVE within seconds: its child had no
+  `--use-system-ca`, so the copier login failed on TLS. That is **X9e**, fixed offline on branch
+  `feat/qa-test-explore-x9e` (not merged; it needs a PR). (2) The 65 Save clicks never opened a Save dialog
+  (`saveDialog` was false in every state) and no `xplSaveAs` ran.
 - **Attempt 2 (07:08–07:15Z):** baseline clean; **canary PASS** (`canary-grid-F4-20261127T070822Z`: both planted
   rules broke, `undoChecked 6, undoDropped 0, undoReplaced 2`, lane safety clean). The explore run
   `PILOT-X9/20261127-071230` was **invalid** after 2.2 min: `run.bin` was never written (the X9d bug), so nothing
   was explored, saved or traced. Postflight clean (run folder deleted, F4 unchanged, sessions 0, no Chrome, scan 0,
   no STOP file).
-- **Not yet proven live:** a full 10-minute explore run with Save on, the fenced Save As, the Save As editor
+- **Not yet proven live:** a replay end to end (login, fresh copy, `reduce.json`), the fenced Save As, the Save As editor
   readings and `#waitBox`, INV_SAVE_ROUNDTRIP after a Reload, the REST shapes (`rest/objects.mjs`; copy and folder
   calls did work in attempt 2), the browser token logout, the connection windows against the server clock, triage
   and improve on real classes. These are X9c steps 3–6.
@@ -83,6 +90,7 @@ Steps:
 5. **Live facts to confirm or fix test-first:** the REST shapes (`rest/objects.mjs`), the browser token logout
    (204?), connection windows against the server clock (0–1 s skew measured in attempt 1), the gate wiring,
    INV_SAVE_ROUNDTRIP's read after a Reload.
+   After the run, check `replay-<k>/replay.log` (X9e) and `reduce.json` for each replay.
 6. **Record:** a new section in results.md, tick X9c and X9 in todo.md, then `explore.mjs triage` and `improve` if
    the run found classes (the owner gives the verdicts). Then the four new-feature pilots (the owner names the features).
 
@@ -96,6 +104,11 @@ Steps:
   and `watch`, `featureTargets`, and each state's `metadata.action`) before guessing at a live cause.
 
 ## Known gaps
+
+- With `liveCapMinutes` 90 and the 60-minute replay estimate (`flow.mjs` `ESTIMATE_MINUTES`), only one replay fits
+  after a 10-minute run, so `maxClasses: 2` never gets its second replay. The owner decides whether to change that.
+- Save in report mode saves the copy in place: no Save dialog, no `created` objects. Save As (`xplSaveAs`) did not
+  run in 10 minutes. Find out offline (from the trace and `spec/save.ts`) whether it is reachable, before the next run.
 
 - A postflight probe that throws reads as "not checked" and stops the account (F1). `openRest` throwing before
   anything is created still rejects with no summary.
