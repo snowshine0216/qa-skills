@@ -98,7 +98,7 @@ const STAGE_1 = [
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
 ]
 
-// Formal verification (SPEC-scorecard-formal-tab §2): the formal records and the plan run-cost split. No
+// Formal verification (SPEC-scorecard-formal-tab §2): the formal records and the plan_round records' steps. No
 // targets (ADR 0041); `better` is only the direction a number moves in, never a pass/fail line.
 const fv = (id, title, kind, better, requiredSources) => entry(id, title, kind, better, requiredSources, [], { dims: LANE_DIMS })
 const FORMAL = [
@@ -108,7 +108,7 @@ const FORMAL = [
   fv('formal.tla.able-to-fail', 'Model plans whose able-to-fail run broke a feature rule', 'rate', 'higher', ['formal-plans', 'formal-tlc']),
   fv('formal.pbt.runs', 'PBT runs', 'count', null, ['formal-pbt']),
   fv('formal.pbt.replayed', 'User-visible leads that passed the replay gate (of leads replayed)', 'rate', 'higher', ['formal-pbt']),
-  fv('formal.cost.model-share', 'Model steps share of the plan run USD (traced plan runs)', 'rate', 'lower', ['usage']),
+  fv('formal.cost.model-share', 'Model steps share of the plan run USD (traced plan runs)', 'rate', 'lower', ['taskmetrics']),
   fv('formal.base.backlog-open', 'Open base backlog rows', 'count', null, ['formal-base']),
 ]
 

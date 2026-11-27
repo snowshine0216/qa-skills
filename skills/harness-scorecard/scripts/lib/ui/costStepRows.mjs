@@ -1,10 +1,11 @@
 // The step rows of a Cost by step view (SPEC-verify-areview-cost §4.1, §4.4). Pure. Per step name:
 // runs, tokens, USD, its sources, AI time (aiMs) and wall time, in first-seen trace order (oldest run first), with
-// "(between steps)" last. A run's "(shared)" step is never summed here (the session lists it once).
+// "(between steps)" and then a record's "(not recorded)" last. A step marked shared is never summed here.
 // With stages (an optional stageOf(skill, step) per function), each stage gets a header row
 // (kind 'stage': a subtotal of its own steps, not a step) followed by its own step rows, so a step
 // name in two stages (automation-review's render) stays two rows. Unknown nulls a sum, never 0.
-import { BETWEEN_STEPS } from '../readers/usage/runSteps.mjs'
+import { BETWEEN_STEPS } from '../../../../../lib/task-metrics/ownCost.mjs'
+import { NOT_RECORDED } from '../metrics/recordSteps.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
 
 const sortedUnique = (values) => [...new Set(values)].sort()
@@ -22,9 +23,11 @@ const entriesOf = (runs, stageOf) => [...runs].sort(byStart).flatMap((run) => ru
   .filter((s) => !s.shared)
   .map((step) => ({ ...step, runDir: run.runDir, stage: stageOf ? stageOf(run.skill, step.name) : null })))
 
+const TRAILING = Object.freeze([BETWEEN_STEPS, NOT_RECORDED])
+
 const stepRows = (entries) => {
   const names = [...new Set(entries.map((e) => e.name))]
-  const inOrder = [...names.filter((n) => n !== BETWEEN_STEPS), ...names.filter((n) => n === BETWEEN_STEPS)]
+  const inOrder = [...names.filter((n) => !TRAILING.includes(n)), ...TRAILING.filter((n) => names.includes(n))]
   return inOrder.map((name) => {
     const own = entries.filter((e) => e.name === name)
     return { name, kind: name === BETWEEN_STEPS ? 'between' : 'step', runs: runCount(own), ...aggregate(own) }
