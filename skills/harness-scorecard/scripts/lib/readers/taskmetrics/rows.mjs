@@ -1,10 +1,19 @@
 // A valid qa-task-metrics/v1 record → one `task-metric` ledger row (SPEC D6). Pure.
 // facts.pipeline = context.pipeline, else product_area. Only plain values leave: attempts keep
-// their numbers and names, never their timestamps.
+// their numbers and names, never their timestamps. Steps keep their plain numbers (null stays null); context is a
+// shallow copy of the validator-checked flat scalars, so a view reads cases_*, *_machine_seconds etc. directly.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
 import { shanghaiDay } from '../usage/sessionRows.mjs'
 
 const attemptOf = (a) => ({ n: a.n, kind: a.kind, outcome: a.outcome, model: a.model, elapsed_seconds: a.elapsed_seconds, llm_cost_usd: a.llm_cost_usd })
+
+const stepOf = (s) => ({
+  name: s.name, group: s.group, phase: s.phase ?? null, status: s.status ?? null, llm_cost_usd: s.llm_cost_usd,
+  tokens: s.tokens, ai_seconds: s.ai_seconds, wall_seconds: s.wall_seconds, machine_seconds: s.machine_seconds,
+})
+
+const DECISIONS = Object.freeze(['approved', 'changes-requested', 'rejected'])
+const decisionOf = (r) => (r.task_type === 'plan_round' && DECISIONS.includes(r.reference_verdict) ? r.reference_verdict : null)
 
 const factsOf = (r) => {
   const c = r.context ?? {}
@@ -14,6 +23,8 @@ const factsOf = (r) => {
     costUsd: r.llm_cost_usd, costSource: r.llm_cost_source, elapsedSeconds: r.elapsed_seconds, humanMinutes: r.human_intervention_minutes,
     agentVerdict: r.agent_verdict, referenceVerdict: r.reference_verdict, evaluation: r.evaluation,
     tcId: c.tc_id ?? null, build: c.build ?? null, parentBuild: c.parent_build ?? null,
+    harnessVersion: r.harness_version, jiraKey: c.jira_key ?? null, gateWallSeconds: c.gate_wall_seconds ?? null, decision: decisionOf(r),
+    steps: Array.isArray(r.steps) ? r.steps.map(stepOf) : null, context: r.context ? { ...r.context } : null,
   }
 }
 
