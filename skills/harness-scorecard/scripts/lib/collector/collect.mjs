@@ -12,7 +12,7 @@ import { validateRow } from '../ledger/schema.mjs'
 import { settle } from './settle/index.mjs'
 import { ALL_SOURCES, runReaders } from './sources.mjs'
 import { RECEIPT_IDS, receiptOfKind, retireFamilies } from './families.mjs'
-import { carriedRows, evidenceCounts, keepStoredRunCost, mergeArchived, readSources, seenUpdates } from './merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from './merge.mjs'
 import { loadGithubCache, mergePrs, saveGithubCache } from './githubCache.mjs'
 import { loadDeliveryInputs } from '../readers/delivery/inputsRead.mjs'
 import { releaseArgError } from '../readers/delivery/plan.mjs'
@@ -61,19 +61,19 @@ const writeLedger = (paths, { rows, receipts, seen }, readAt) => {
 
 const githubComplete = (receipts) => receipts.some((r) => r.sourceId === 'github' && COMPLETE.includes(r.status))
 
-const collectOnce = async (paths, { sources, claudeProjectsRoot, codexSessionsRoot, delivery }, readAt) => {
+const collectOnce = async (paths, { sources, delivery }, readAt) => {
   const asOf = shanghaiDay(readAt)
   const state = storedState(paths)
   const cachePath = join(paths.dir, 'cache', 'github.json')
   const githubCache = sources.has('github') ? loadGithubCache(cachePath) : null
   const seenKeys = [...state.seen].filter(([, p]) => TRACKED.includes(p)).map(([k]) => k)
   const storedDefectKeys = state.defects.map((r) => r.id.slice('defect:'.length))
-  const out = await runReaders({ paths, readAt, asOf, sources, seenKeys, storedDefectKeys, storedRows: state.latest, githubCache, claudeProjectsRoot, codexSessionsRoot, delivery })
+  const out = await runReaders({ paths, readAt, asOf, sources, seenKeys, storedDefectKeys, storedRows: state.latest, githubCache, delivery })
   const fresh = githubComplete(out.receipts)
   const prs = fresh ? mergePrs(githubCache?.prs, out.prs) : githubCache?.prs ?? []
   const evidence = { ...(githubCache?.defectEvidence ?? {}), ...out.defectEvidence }
   const carried = carriedRows(state.latest, readSources(sources, out.receipts, RECEIPT_IDS))
-  const rows = settle({ rows: mergeArchived(keepStoredRunCost(out.rows, state.latest), state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, readAt, carried })
+  const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, readAt, carried })
   const written = writeLedger(paths, { rows, receipts: out.receipts, seen: seenUpdates(state.seen, out.seenObservations, readAt) }, readAt)
   if (fresh) saveGithubCache(cachePath, { lastSuccessAt: readAt, prs, defectEvidence: evidence })
   return { written, out }
@@ -107,11 +107,9 @@ const deliveryContext = (paths, sources, values, { deliveryConfigPath, jiraScrip
   }
 }
 
-// deps.claudeProjectsRoot / deps.codexSessionsRoot point the usage source at other Claude
-// projects / Codex sessions roots; deps.deliveryConfigPath / jiraScriptPath / jiraRun point the
-// delivery source at another config and Jira seam, deps.deliveryGh ({ run, now, sleep }) at another gh
-// runner and pacer clock (tests).
-export const collectCommand = async (paths, args, { now = () => new Date().toISOString(), claudeProjectsRoot, codexSessionsRoot, ...deps } = {}) => {
+// deps.deliveryConfigPath / jiraScriptPath / jiraRun point the delivery source at another config and
+// Jira seam, deps.deliveryGh ({ run, now, sleep }) at another gh runner and pacer clock (tests).
+export const collectCommand = async (paths, args, { now = () => new Date().toISOString(), ...deps } = {}) => {
   const { values } = parseArgs({ args, options: OPTIONS })
   const sources = parseSources(values.sources)
   if (!sources.size) return { exitCode: 1, error: 'NO_SOURCES', allowed: ALL_SOURCES }
@@ -124,7 +122,7 @@ export const collectCommand = async (paths, args, { now = () => new Date().toISO
   try {
     return await mutex.run(async () => {
       const readAt = now()
-      return { ...summarize(await collectOnce(paths, { sources, claudeProjectsRoot, codexSessionsRoot, delivery }, readAt)), sources: [...sources], readAt }
+      return { ...summarize(await collectOnce(paths, { sources, delivery }, readAt)), sources: [...sources], readAt }
     })
   } catch (error) {
     if (/collect is busy/.test(error.message)) return { exitCode: 1, error: 'COLLECT_RUNNING' }

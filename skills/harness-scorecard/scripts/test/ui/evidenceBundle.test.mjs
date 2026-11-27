@@ -56,7 +56,7 @@ const finding = (facts = {}) => ({
     sourceRef: `${RUN}/findings/issues/I-01.md`, auditRef: `${RUN}/audit/I-01.md`, planKey: 'BCIN-1', ...facts,
   },
 })
-const usage = { id: 'session-usage:claude:s1', lane: 'session-usage', model: 'claude-opus-5-5', facts: { costUsd: 12.5, primaryModel: 'claude-opus-5-5' } }
+const usage = { id: 'session-usage:claude:s1', lane: 'session-usage', model: 'claude-sonnet-5', facts: { costUsd: 12.5, primaryModel: 'claude-sonnet-5' } }
 
 describe('evidenceTarget', () => {
   const rows = [defect(), runRow, finding()]
@@ -134,7 +134,8 @@ describe('evidenceBundle plan', () => {
     expect(plan.current).toBeNull()
     expect(plan.cases).toEqual([{ tc: 'TC-01', title: 'Cancel execution of a prompted report keeps the editor', source: 'linked issue' }])
     expect(plan.closest).toEqual([])
-    expect(plan.receipts[0]).toMatchObject({ sessionId: 'p1', transcript: '~/.claude/projects/…/p1.jsonl' })
+    expect(plan.receipts[0]).toMatchObject({ sessionId: 'p1' })
+    expect(plan.receipts[0]).not.toHaveProperty('transcript') // T39: no transcript location
   })
   it('without a link, the closest plan cases by title, labelled not confirmed', () => {
     const { plan } = evidenceBundle(defect(), [defect(), runRow], LISTING)
@@ -209,17 +210,18 @@ describe('evidenceBundle runs', () => {
     const r = runOf(evidenceBundle(defect(), rows, LISTING))
     expect(r.excluded).toEqual([{ id: 'X-01', title: LISTING.runs[1].excluded[0].title, file: `${RUN}/findings/excluded/X-01.md`, score: expect.any(Number), label: 'the run saw something similar and excluded it, not confirmed' }])
   })
-  it('session: receipt session id, model and cost from the usage row, transcript as a location string, lane brief', () => {
+  // T41: a stored session-usage row is never read; the model is the run row's (its record's), the cost is on the records.
+  it('session: receipt session id, the run row\'s model, cost not recorded, lane brief; no transcript location (T39)', () => {
     const r = runOf(evidenceBundle(defect(), rows, LISTING))
     expect(r.session).toEqual({
-      receipts: [{ file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1', model: 'claude-opus-5-5', costUsd: 12.5, transcript: '~/.claude/projects/…/s1.jsonl', startedAt: null, endedAt: null }],
+      receipts: [{ file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1', model: 'claude-opus-5-5', costUsd: null, startedAt: null, endedAt: null }],
       laneBrief: `${RUN}/work/lane-brief.md`,
     })
   })
-  it('without a usage row the model falls back to the run row; an unsafe session id gets no transcript', () => {
+  it('an unsafe receipt still shows the run row\'s model', () => {
     const listing = { ...LISTING, runs: [runEntry({ receipts: [{ file: 'f', runtime: 'claude', sessionId: '../etc' }] })] }
     const r = runOf(evidenceBundle(defect(), [defect(), runRow], listing))
-    expect(r.session.receipts[0]).toMatchObject({ model: 'claude-opus-5-5', costUsd: null, transcript: null })
+    expect(r.session.receipts[0]).toMatchObject({ model: 'claude-opus-5-5', costUsd: null })
   })
 })
 

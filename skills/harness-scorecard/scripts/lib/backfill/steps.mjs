@@ -5,8 +5,9 @@
 // per-step split gets one '(not recorded)' step holding its whole cost.
 import { BETWEEN_STEPS } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { STEP_STATUSES } from '../../../../../lib/task-metrics/schema.mjs'
+import { NOT_RECORDED } from '../metrics/recordSteps.mjs'
 
-export const NOT_RECORDED = '(not recorded)'
+export { NOT_RECORDED }
 export const UNRECORDED_GROUP = 'unrecorded'
 
 const GROUPS = Object.freeze({ 'owner-review': 'gate', 'model-author': 'tla', 'model-run': 'tla', coverage: 'tla', pbt: 'pbt' })

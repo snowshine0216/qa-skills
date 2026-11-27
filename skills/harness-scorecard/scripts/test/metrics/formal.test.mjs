@@ -3,13 +3,14 @@
 import { describe, expect, it } from 'vitest'
 import { computeOne } from '../../lib/metrics/compute.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
+import { recStep, recordRow } from '../ui/recordRows.mjs'
 
 const source = (kind) => ({ kind, ref: 'r', hash: null, readAt: '2026-11-25T00:00:00Z' })
 const formal = (kind, key, facts, date = '2026-11-24') => ({
   id: `formal:${kind}:${key}`, lane: 'formal', date, project: 'BCIN', view: null, job: null, model: null,
   source: source(`formal-${kind}`), facts: { kind, ...facts }, corrections: [], verdictOverride: null,
 })
-const receipts = ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base', 'usage']
+const receipts = ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base', 'taskmetrics']
   .map((sourceId) => ({ sourceId, status: 'ok', itemsRead: 1, itemsExpected: null, quarantined: [] }))
 const run = (opts = {}) => (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30', ...opts })
 const compute = run()
@@ -27,7 +28,7 @@ describe('catalog entries', () => {
     expect(catalogEntry('formal.tla.plans')).toMatchObject({ kind: 'count', requiredSources: ['formal-plans'] })
     expect(catalogEntry('formal.tla.able-to-fail')).toMatchObject({ kind: 'rate', requiredSources: ['formal-plans', 'formal-tlc'] })
     expect(catalogEntry('formal.pbt.replayed')).toMatchObject({ kind: 'rate', requiredSources: ['formal-pbt'] })
-    expect(catalogEntry('formal.cost.model-share')).toMatchObject({ kind: 'rate', requiredSources: ['usage'] })
+    expect(catalogEntry('formal.cost.model-share')).toMatchObject({ kind: 'rate', requiredSources: ['taskmetrics'] })
     expect(catalogEntry('formal.base.backlog-open')).toMatchObject({ kind: 'count', requiredSources: ['formal-base'] })
     expect(Object.keys(catalogEntry('formal.tla.arrow-coverage'))).not.toContain('target')
   })
@@ -138,25 +139,30 @@ describe('formal.pbt.*', () => {
 })
 
 describe('formal.cost.model-share', () => {
-  const runCost = (id, stepsFrom, steps, usd) => ({
-    id: `run-cost:claude:${id}:qa-test-plan/BCIN-6386-formal`, lane: 'run-cost', date: '2026-11-24', project: null, view: null, job: null, model: null,
-    source: source('usage-claude'), corrections: [],
-    facts: { skill: 'qa-test-plan', runDir: 'qa-test-plan/BCIN-6386-formal', sessionId: id, stepsFrom, steps: steps.map(([name, u]) => ({ name, usd: u })), totals: { usd } },
+  // A qa-test-plan plan_round record (SPEC-records-only T38); steps null = a record with no steps.
+  const round = (n, steps, costUsd) => recordRow({
+    skill: 'qa-test-plan', taskType: 'plan_round', runDir: 'qa-test-plan/BCIN-6386-formal', taskId: `plan_round:BCIN-6386-formal:r${n}`,
+    steps: steps && steps.map(([name, u]) => recStep(name, u)), ...(costUsd !== undefined ? { costUsd } : {}),
   })
 
   it('USD in model-author, model-run and coverage ÷ USD of the plan run, traced plans only', () => {
     const rows = [
-      runCost('s1', 'trace', [['sources', 1], ['model-author', 2], ['model-run', 1], ['model-author', 1], ['coverage', 1], ['owner-review', 0]], 8),
-      runCost('s2', 'none', [], 5),
+      round(1, [['sources', 1], ['model-author', 2], ['model-run', 1], ['model-author', 1], ['coverage', 1], ['owner-review', 0], ['(between steps)', 2]]),
+      round(2, [['(not recorded)', 5]]),
+      round(3, null, 4),
     ]
     const r = compute('formal.cost.model-share', rows)
     expect(r).toMatchObject({ state: 'ok', value: 5 / 8, share: { part: 5, whole: 8, unit: 'usd' }, ci: null })
   })
 
   it('a run whose model step USD is unknown is pending, never counted as 0', () => {
-    const rows = [runCost('s1', 'trace', [['model-author', null], ['draft', 1]], 3), runCost('s2', 'trace', [['model-run', 1], ['draft', 1]], 2)]
+    const rows = [round(1, [['model-author', null], ['draft', 1]], 3), round(2, [['model-run', 1], ['draft', 1]])]
     expect(compute('formal.cost.model-share', rows)).toMatchObject({ value: 0.5, share: { part: 1, whole: 2 }, pending: 1 })
     expect(compute('formal.cost.model-share', [rows[0]])).toMatchObject({ state: 'unavailable', value: null })
+  })
+
+  it('reads records only: a taskmetrics source not collected is an error, never 0', () => {
+    expect(run({ receipts: [] })('formal.cost.model-share', [])).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics' })
   })
 })
 

@@ -1,75 +1,59 @@
-// One session of a function's Cost by step, chained from real buildRunCost rows (SPEC-verify-areview-cost
-// §3 rule 3, §4.8): per function, its runs + its own shared groups + its own not-recorded usage +
-// the other functions' part + rest of session = the session total. Pure: real values in and out.
+// One session's cost across functions, as its records say (SPEC-records-only, T38). The backfill wrote one record
+// per run (its steps) and one shared_session record per overlap of one skill's runs; each function's Cost by step
+// reads only its own records, so a part is shown once, in the function that paid it, and every view adds up to
+// that function's Spend. Pure: real record rows in, real values out.
 import { describe, expect, it } from 'vitest'
+import { computeOne } from '../../lib/metrics/compute.mjs'
 import { functionById, runSkillsOf } from '../../lib/metrics/functions.mjs'
-import { buildRunCost } from '../../lib/readers/usage/runCostCore.mjs'
-import { RUN_COST_CONFIG } from '../../lib/readers/usage/runCostConfig.mjs'
 import { costSteps } from '../../lib/ui/costSteps.mjs'
-import { AR, RATES, V1, V2, entry, run, t, twoOverlaps } from '../readers/usage/runCostFixtures.mjs'
+import { recAttempt, recStep, recordRow, sharedRow } from './recordRows.mjs'
 
-const source = { kind: 't', ref: 'x', hash: null, readAt: t(600) }
-const build = (over) => buildRunCost({
-  runtime: 'claude', sessionId: 's1', main: [], subagents: [], runs: [], stepSources: {}, transcriptFound: true,
-  config: RUN_COST_CONFIG, rates: RATES, now: t(600), readAt: t(600), reportedUsd: null, ...over,
-})
-const sessionRow = (input, facts = {}) => ({
-  id: 'session-usage:claude:s1', lane: 'session-usage', date: '2026-11-20', project: null, view: null, job: null, model: null, source,
-  facts: {
-    runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 9, costSource: 'reported', activeMs: 1000, firstStartedAt: t(0),
-    runs: input.runs.map((r) => ({ skill: r.skill, runDir: r.runDir })), attribution: { class: 'shared-skill', rowIds: [], features: [] }, ...facts,
-  },
-})
-const ledger = (input, facts) => [sessionRow(input, facts), ...build(input).rows]
+const V1 = 'defect-verify/BCIN-1/r1'
+const V2 = 'defect-verify/BCIN-2/r2'
+const AR = 'automation-review/afternoon/2026-11-20'
+const FX = 'qa-wdio-fix-jobs/2026-11-20-grid'
+const receipts = [{ sourceId: 'taskmetrics', status: 'ok', itemsRead: 1, itemsExpected: null, quarantined: [] }]
 const viewOf = (rows, fnId) => costSteps(rows, { skills: runSkillsOf(functionById(fnId)), filter: {} })
+const usdOf = (view) => view.steps.reduce((sum, s) => sum + s.usd, 0)
+const spendOf = (rows, fnId) => computeOne(`cost.total:${fnId}`, rows, { receipts, asOf: '2026-11-30' }).value
 
-describe('a session spanning three functions with two overlap groups', () => {
-  const rows = ledger(twoOverlaps())
+// The session of twoOverlaps (2 verify runs, a review run and a fix run): each verify run $1, their overlap $1,
+// the review run $1, the fix run $2 with the review/fix overlap in it.
+const sessionRows = () => [
+  recordRow({ skill: 'defect-verify', taskType: 'defect_verification', runDir: V1, taskId: 'BCIN-1', steps: [recStep('read-ticket', 0.5), recStep('verdict', 0.5)] }),
+  recordRow({ skill: 'defect-verify', taskType: 'defect_verification', runDir: V2, taskId: 'BCIN-2', steps: [recStep('read-ticket', 1)] }),
+  sharedRow({ skill: 'defect-verify', runDir: V1, sessionId: 's1', usd: 1, runs: [V1, V2] }),
+  recordRow({ skill: 'automation-review', taskType: 'review_run', runDir: AR, steps: [recStep('gather', 1)], attempts: [recAttempt(1, 'review', 1)] }),
+  recordRow({ skill: 'qa-wdio-fix-jobs', taskType: 'wdio_fix_run', runDir: FX, steps: [recStep('agent work', 1.5), recStep('(between steps)', 0.5)] }),
+]
 
-  it('Defect verify: its two runs, its own overlap, the other functions\' part and rest of session add up', () => {
-    const { steps, sessions: [s] } = viewOf(rows, 'defect-verify')
-    expect(steps.find((x) => x.name === '(shared)')).toMatchObject({ runs: 2, usd: 1, tokens: 1_000_000 })
-    expect(s).toMatchObject({ runsSum: 2, shared: 1, sharedRuns: 2, notRecorded: 0, otherFunctions: 4, restOfSession: 1, total: 8, reconciles: true })
+describe('a session spanning three functions', () => {
+  const rows = sessionRows()
+
+  it('Defect verify: its two runs\' steps and its shared session part, once, add up to its Spend', () => {
+    const view = viewOf(rows, 'defect-verify')
+    expect(view.steps.map((s) => [s.name, s.runs, s.usd])).toEqual([['read-ticket', 2, 1.5], ['verdict', 1, 0.5], ['(not recorded)', 1, 1]])
+    expect(view.steps.find((s) => s.name === '(not recorded)')).toMatchObject({ tokens: 1000 })
+    expect(usdOf(view)).toBeCloseTo(3, 12)
+    expect(usdOf(view)).toBeCloseTo(spendOf(rows, 'defect-verify'), 12)
   })
-  it('Automation review: the review and fix overlap is not its "(shared)": it is in the other functions\' part', () => {
-    const { steps, sessions: [s] } = viewOf(rows, 'automation-review')
-    expect(steps.some((x) => x.name === '(shared)')).toBe(false)
-    expect(s).toMatchObject({ runsSum: 1, shared: 0, sharedRuns: 0, otherFunctions: 6, restOfSession: 1, total: 8, reconciles: true })
+  it('Automation review: only its review run; the verify overlap is not its part', () => {
+    const view = viewOf(rows, 'automation-review')
+    expect(view.steps.map((s) => s.name)).toEqual(['gather'])
+    expect(usdOf(view)).toBeCloseTo(spendOf(rows, 'automation-review'), 12)
   })
-  it('no shared group is a "(shared)" row in two function views: only the one wholly Defect verify\'s is shown', () => {
-    const shown = ['defect-verify', 'automation-review', 'automation-fix'].map((id) => viewOf(rows, id).sessions[0].shared)
+  it('no part is in two function views: the shared record shows only in Defect verify', () => {
+    const shown = ['defect-verify', 'automation-review', 'automation-fix'].map((id) => viewOf(rows, id).runs.filter((r) => r.taskType === 'shared_session').length)
     expect(shown).toEqual([1, 0, 0])
+    expect(usdOf(viewOf(rows, 'automation-fix'))).toBeCloseTo(spendOf(rows, 'automation-fix'), 12)
   })
 })
 
-describe('"steps not recorded" per function', () => {
-  it('a function\'s row holds only its own not-recorded runs\' usage', () => {
-    const input = { runs: [run(V1, 0, 30), run(AR, 100, 130, 'automation-review')], main: [entry(5), entry(105), entry(115)], stepSources: { [V1]: {}, [AR]: {} } }
-    const rows = ledger(input)
-    const verify = viewOf(rows, 'defect-verify')
-    expect(verify.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 1, sessions: [expect.objectContaining({ usd: 1 })] })])
-    expect(verify.sessions[0]).toMatchObject({ notRecorded: 1, otherFunctions: 2, restOfSession: 0, total: 3, reconciles: true })
-  })
-})
-
-// Real data shape (Defect verify, legacy): every run of a session shares one stamp window and none has steps.
-describe('core → UI: several not-recorded runs sharing one window', () => {
-  const V3 = 'defect-verify/BCIN-3/r3'
-  const input = { runs: [run(V1, 0, 60), run(V2, 0, 60), run(V3, 0, 60)], main: [entry(10), entry(20), entry(70)], stepSources: { [V1]: {}, [V2]: {}, [V3]: {} } }
-  const out = viewOf(ledger(input), 'defect-verify')
-
-  it('no "(shared)" row: the in-window usage is "steps not recorded", once, shared by the 3 runs', () => {
-    expect(out.steps.map((s) => [s.name, s.runs, s.usd])).toEqual([['steps not recorded', 3, 2]])
-  })
-  it('the session adds up to its priced total', () => {
-    expect(out.sessions[0]).toMatchObject({ shared: 0, notRecorded: 2, restOfSession: 1, otherFunctions: 0, total: 3, usdSource: 'priced', reconciles: true })
-  })
-})
-
-describe('an unpriced model at session level', () => {
-  it('the session total is unknown with the model named, not a mismatch against the reported figure', () => {
-    const input = { runs: [run(V1, 0, 30)], main: [entry(5), entry(50, { model: 'x' })], stepSources: { [V1]: { traceSteps: [] } } }
-    const [s] = viewOf(ledger(input), 'defect-verify').sessions
-    expect(s).toMatchObject({ total: null, usdSource: null, unpricedModels: ['x'], reconciles: null, reportedUsd: 9 })
+describe('an unpriced record', () => {
+  it('its steps\' USD is unknown, never 0, and the run total says so', () => {
+    const rows = [recordRow({ skill: 'defect-verify', taskType: 'defect_verification', runDir: V1, taskId: 'BCIN-1', steps: [recStep('read-ticket', null)], costUsd: null })]
+    const view = viewOf(rows, 'defect-verify')
+    expect(view.steps[0]).toMatchObject({ name: 'read-ticket', usd: null, usdSources: [] })
+    expect(view.runs[0].totals).toMatchObject({ usd: null, usdSource: null })
   })
 })

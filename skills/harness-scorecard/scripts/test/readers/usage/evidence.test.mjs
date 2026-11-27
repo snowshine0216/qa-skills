@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { groupSessions } from '../../../lib/readers/usage/sessionRows.mjs'
 import { parseStamp, readStamps } from '../../../lib/readers/usage/stamps.mjs'
 
 const REL = 'qa-test-run/BCIN-1/runs/r1/receipts/evidence.json'
@@ -75,20 +74,17 @@ describe('readStamps under defect-verify/', () => {
   })
 })
 
-describe('readStamps and groupSessions', () => {
+describe('readStamps', () => {
   let root
   afterEach(() => root && rmSync(root, { recursive: true, force: true }))
 
-  it('finds evidence.json next to stamps; uncovered engines are counted by name', () => {
+  it('finds evidence.json next to stamps: an uncovered run that keeps its engine, with no session', () => {
     root = mkdtempSync(join(tmpdir(), 'harness-evidence-'))
     const dir = join(root, 'qa-test-run', 'BCIN-1', 'runs', 'r1', 'receipts')
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'evidence.json'), JSON.stringify(evidence()))
     const { stamps, quarantine } = readStamps(root)
     expect(quarantine).toEqual([])
-    const grouped = groupSessions(stamps)
-    expect(grouped.sessions).toEqual([])
-    expect(grouped.unknownRuntimeRuns).toEqual(['qa-test-run/BCIN-1/runs/r1'])
-    expect(grouped.uncoveredEngines).toEqual([{ engine: 'cursor', runs: 1 }])
+    expect(stamps).toEqual([expect.objectContaining({ skill: 'qa-test-run', runtime: 'unknown', sessionId: null, engine: 'cursor', runDir: 'qa-test-run/BCIN-1/runs/r1' })])
   })
 })

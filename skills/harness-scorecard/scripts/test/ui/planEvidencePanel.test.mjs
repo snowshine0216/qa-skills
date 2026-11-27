@@ -7,15 +7,18 @@ const PLAN = 'qa-test-plan/BCIN-6386'
 const RUN = 'qa-test-run/BCIN-6386/runs/20261117-1439'
 const session = (id, extra = {}) => ({
   file: `${PLAN}/receipts/session-claude-${id}.json`, runtime: 'claude', sessionId: id, model: 'claude-opus-5-5', costUsd: 8.446,
-  transcript: `~/.claude/projects/…/${id}.jsonl`, startedAt: '2026-11-17T02:27:16.999Z', endedAt: '2026-11-17T02:49:58.686Z', role: 'wrote the frozen draft', ...extra,
+  startedAt: '2026-11-17T02:27:16.999Z', endedAt: '2026-11-17T02:49:58.686Z', role: 'wrote the frozen draft', ...extra,
 })
 const executedRun = {
   folder: 'BCIN-6386', run: '20261117-1439', ref: RUN, date: '2026-11-17', state: 'finished', unread: false, executed: true,
   results: `${RUN}/test-results.md`, audit: { file: `${RUN}/audit/cases/TC-31.md`, heading: 'Embedded <owner>', result: 'pass' },
   shots: [`${RUN}/evidence/TC-31-a.png`], issues: [{ issueId: 'I-02', title: 'Half <b>changed</b>', file: `${RUN}/findings/issues/I-02.md` }],
   session: { receipts: [session('r1', { file: `${RUN}/receipts/session-claude-r1.json`, role: undefined })], laneBrief: `${RUN}/work/lane-brief.md` },
+  records: [{ rowId: 'task-metric:qa-test-run:r1', path: `${RUN}/metrics/test_run_20261117-1439.json`, skill: 'qa-test-run', taskType: 'test_run', runId: '20261117-1439',
+    model: 'claude-opus-5-5', costUsd: 99.1259, costSource: 'backfill', elapsedSeconds: 13061, attempts: [{ n: 1, kind: 'session', outcome: 'finished', model: 'claude-opus-5-5', elapsedSeconds: 13061, costUsd: 99.1259 }] }],
 }
-const idleRun = { ...executedRun, run: '20261118-0952', ref: 'qa-test-run/BCIN-6386/runs/20261118-0952', executed: false, audit: null, shots: [], issues: [], session: { receipts: [], laneBrief: null } }
+const idleRun = { ...executedRun, run: '20261118-0952', ref: 'qa-test-run/BCIN-6386/runs/20261118-0952', executed: false, audit: null, shots: [], issues: [], session: { receipts: [], laneBrief: null }, records: [] }
+const PLAN_RECORD = `${PLAN}/metrics/plan_round_BCIN-6386_r1.json`
 const oldRun = { ...idleRun, run: '20261027-r2', unread: true, results: null }
 const bundle = (patch = {}) => ({
   id: 'plan-scenario:BCIN-6386:scenario:TC-31', kind: 'scenario',
@@ -34,6 +37,8 @@ const bundle = (patch = {}) => ({
     briefing: `${PLAN}/briefing.md`, draftCase: null,
     approvedCase: { file: `${PLAN}/cases/compatibility.md`, excerpt: '##### TC-31 [P2] Embedded <script>x</script>\n1. Open.' },
     sessions: [session('0bd7e226'), session('4d2cb4ab', { role: 'after the frozen draft', file: null, startedAt: '2026-11-17T08:00:00.000Z' })],
+    records: [{ rowId: 'task-metric:qa-test-plan:p', path: PLAN_RECORD, skill: 'qa-test-plan', taskType: 'plan_round', runId: 'BCIN-6386', model: 'claude-opus-5-5',
+      costUsd: 20.157, costSource: 'backfill', elapsedSeconds: 600, attempts: [{ n: 1, kind: 'session', outcome: 'ok', model: 'claude-opus-5-5', elapsedSeconds: 300, costUsd: 2.343 }, { n: 2, kind: 'session', outcome: 'ok', model: 'claude-opus-5-5', elapsedSeconds: 300, costUsd: 17.814 }] }],
     ...patch.plan,
   },
   runs: patch.runs ?? [executedRun, idleRun, oldRun],
@@ -89,14 +94,28 @@ describe('plan case evidence: the case in the plan', () => {
 })
 
 describe('plan case evidence: plan sessions', () => {
-  it('each session with its role, time, cost and transcript location; a ledger-only session has no receipt button', () => {
+  it('each session with its role, time and cost; no transcript location', () => {
     const html = evidencePanel(bundle())
     expect(html).toContain('<span class="stage-tag">wrote the frozen draft</span>')
     expect(html).toContain('<span class="stage-tag">after the frozen draft</span>')
     expect(html).toContain('2026-11-17 02:27 UTC')
     expect(html).toContain('$8.45')
-    expect(html).toContain('~/.claude/projects/…/0bd7e226.jsonl')
-    expect(html).toContain('no receipt file; from the cost ledger')
+    expect(html).not.toContain('.jsonl')
+  })
+  it('the plan\'s task-metric records: path as text to copy (records are not served), cost, its source and attempts', () => {
+    const html = evidencePanel(bundle())
+    expect(html).toContain('<h4>Task-metric records</h4>')
+    expect(html).toContain(PLAN_RECORD)
+    expect(html).toContain(`data-copy="${PLAN_RECORD}"`)
+    expect(html).not.toContain(`data-evidence-open="${PLAN_RECORD}"`)
+    expect(html).toContain('$20.16')
+    expect(html).toContain('backfill')
+    expect(html).toContain('2 attempts')
+  })
+  it('a run block lists its records too; none says so', () => {
+    const html = evidencePanel(bundle())
+    expect(html).toContain(`${RUN}/metrics/test_run_20261117-1439.json`)
+    expect(evidencePanel(bundle({ plan: { records: [] } }))).toContain('No task-metric record')
   })
   it('no session says the trace is missing', () => {
     expect(evidencePanel(bundle({ plan: { sessions: [] } }))).toContain('No plan session was recorded for this plan')

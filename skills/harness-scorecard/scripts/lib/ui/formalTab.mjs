@@ -1,12 +1,12 @@
 // The Formal verification tab's data (SPEC-scorecard-formal-tab §3). Pure: ledger rows + the page filter →
 // { plans, runs, planRuns, sideBySide, surfaces }; each plan carries its heatmap, rule board, stories and walks
-// (formalModel.mjs, SPEC formal-integration S3). Every number comes from the formal rows and the plan
-// runs' run-cost rows; nothing is computed in the browser. Unknown stays null ("not recorded").
+// (formalModel.mjs, SPEC formal-integration S3). Every number comes from the formal rows and the qa-test-plan
+// plan_round records (SPEC-records-only T38); nothing is computed in the browser. Unknown stays null ("not recorded").
 // Surfaces are the base's current state, so the span does not narrow them.
 import { rowPredicate } from '../metrics/filters.mjs'
 import { ableToFailOf, baseRulesBySurface, passesReplayGate } from '../metrics/formal.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
-import { planCostOf, planRunCosts } from './formalCosts.mjs'
+import { isPlanRound, planCostOf, planRunCosts } from './formalCosts.mjs'
 import { planModelOf } from './formalModel.mjs'
 
 const PLACES = ['question', 'alignment', 'case', 'backlog', 'none']
@@ -64,13 +64,12 @@ export const formalTab = (rows, { filter = {} } = {}) => {
   const inSpan = rows.filter(keep)
   const plans = formalOf(inSpan, 'plan').sort((a, b) => a.facts.folder.localeCompare(b.facts.folder))
   const minutes = new Map(plans.map((p) => [p.facts.folder, p.facts.ownerMinutes ?? null]))
-  const planRuns = planRunCosts(inSpan.filter((r) => r.lane === 'run-cost' && r.facts?.skill === 'qa-test-plan'), (f) => minutes.get(f) ?? null)
-  const sessions = inSpan.filter((r) => r.lane === 'session-usage')
+  const planRuns = planRunCosts(inSpan.filter(isPlanRound), (f) => minutes.get(f) ?? null)
   return {
     plans: plans.filter((p) => p.facts.hasModel).map(planCard(inSpan, baseRulesBySurface(formalOf(rows, 'surface')), rows)),
     runs: formalOf(inSpan, 'pbt-run').sort((a, b) => String(a.facts.startedAt ?? '').localeCompare(String(b.facts.startedAt ?? ''))).map(pbtRun),
     planRuns,
-    sideBySide: sideBySide(plans, planCostOf(planRuns, sessions)),
+    sideBySide: sideBySide(plans, planCostOf(planRuns)),
     surfaces: formalOf(rows, 'surface').sort((a, b) => a.facts.id.localeCompare(b.facts.id)).map(surfaceCard(rows)),
   }
 }

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { breakdown, computeOne } from '../../lib/metrics/compute.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
-import { ADOPTED_SKILLS } from '../../lib/readers/usage/adopted.mjs'
 import { attempt, legacyTc, receipt, tm } from './taskMetricFixtures.mjs'
 import { sessionRow, run1 } from './costFixtures.mjs'
 
@@ -20,10 +19,6 @@ const rows = [
   tm('fix1', { type: 'script_fix', agentVerdict: 'draft-pr', costUsd: 6 }),
   legacyTc('TC1_01', { view: 'Grid', build: 1 }),
 ]
-
-describe('ADOPTED_SKILLS', () => {
-  it('is the one constant of adopted skills', () => { expect(ADOPTED_SKILLS).toEqual(['automation-review', 'defect-verify']) })
-})
 
 describe('cost of adopted skills is the sum of task-metric rows', () => {
   it('cost.total:automation-review sums every non-fix record, and reads the taskmetrics receipt, not usage', () => {
@@ -44,9 +39,10 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
     expect(r.successes).toBe(1)
   })
 
-  it('elapsed time of areview is the review_run record; a hand record counts its hand attempts', () => {
-    expect(run('time.active-per-run:areview', rows).activeMs).toBe(600 * 1000)
-    expect(run('time.active-per-run:areviewhand', rows).activeMs).toBe(35 * 1000)
+  // T43B: the elapsed figure is the wall time (wallMs); AI time comes from record steps (taskCostMetrics.test.mjs).
+  it('wall time of areview is the review_run record; a hand record counts its hand attempts', () => {
+    expect(run('time.active-per-run:areview', rows).wallMs).toBe(600 * 1000)
+    expect(run('time.active-per-run:areviewhand', rows).wallMs).toBe(35 * 1000)
   })
 
   it('an unavailable cost never counts as 0: coverage drops and the value excludes it', () => {
@@ -63,9 +59,9 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
     expect(run('cost.total:defect-verify', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })
 
-  it('non-adopted skills still read sessions', () => {
+  it('the skills adopted in T37 never read sessions either', () => {
     const session = sessionRow('s2', [], { runs: run1('qa-test-plan', 'qa-test-plan/X'), costUsd: 3 })
-    expect(run('cost.total:new-feature-test', [session]).value).toBe(3)
+    expect(run('cost.total:new-feature-test', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
   })
 
   it('defect-verify records pay the verify cost', () => {

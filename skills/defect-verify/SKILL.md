@@ -46,7 +46,7 @@ bash skills/defect-verify/scripts/run.sh start <KEY>        # prints RUN_DIR=<MA
 
 ```text
 <RUN_DIR>/
-  receipts/session-*.json   start/end stamp (scorecard prices the session)
+  receipts/session-*.json   start/end stamp (the end step prices the session in its window)
   trace.jsonl               step open/close records
   inclusion.json            build-inclusion --json result
   cases.json                approved case list

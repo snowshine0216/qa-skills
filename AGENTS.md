@@ -24,7 +24,7 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
 
      Otherwise the source is `llm_cost_source: "unavailable"`. Never a guess.
    - **Human effort:** a skill that stops for its owner asks how many minutes the owner spent. It records the answer with `node lib/task-metrics/cli/effort.mjs --run-dir <dir> --skill <name> --activity <slug> --minutes <n>`, and the record sums the entries.
-   - **Who reads it:** consumers read these records. The harness scorecard never reads session logs (owner, 2026-11-26). Until every task skill has adopted the contract, it still prices the remaining skills from stamps ([records-only spec](docs/2026-11-26-pipeline-scope/SPEC-records-only.md)).
+   - **Who reads it:** consumers read these records. The harness scorecard never reads session logs (owner, 2026-11-26). Every cost and time number comes from the records; it reads the session stamps only for the evidence panels and run attribution. `lib/tests/noSessionLogInScorecard.test.mjs` fails on any scorecard file that names a session-log path or imports a transcript reader. The one-time backfill (`skills/harness-scorecard/scripts/backfill-task-metrics.mjs`) is the only exception ([records-only spec](docs/2026-11-26-pipeline-scope/SPEC-records-only.md)).
    - **Secrets:** no secret ever goes in a record.
    - **Adoption:** new skills adopt the contract from the start. Each adopted skill has a `## Metrics` section in its SKILL.md and is listed in `lib/tests/taskMetricsAdoption.test.mjs`. Spec: `docs/2026-11-26-pipeline-scope/SPEC.md` D3 and `SPEC-contract-ext.md`.
 

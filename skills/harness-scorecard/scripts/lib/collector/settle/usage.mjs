@@ -1,126 +1,47 @@
-// attachUsage: join `session-usage` rows to the run rows their stamps name (SPEC-stage-2-receipts
-// §4.3 who pays, §4.5 the model field). Pure; inputs are never mutated.
-// A run row belongs to a stamped local run when one of its refs lies under that run's folder.
-// The retired Grok bots' runs pay for nothing (SPEC-verify-areview-cost §4.2).
+// linkRecords: link the run units to the task-metric records of their runs (SPEC-records-only, T40) and take
+// each unit's model from them (SPEC-stage-2-receipts §4.5). Pure; inputs are never mutated.
+// Which units a record links: recordLinks.mjs. A linked unit gains facts.records = { ids }: the record row
+// ids (the cost is read from the records themselves, taskCost.mjs); a record model that replaces the reader's
+// hint keeps it as facts.declaredModel. automation-review records link nothing: taskCost reads their cost.
+import { isLinkedRecord, isUnit, linksOf } from './recordLinks.mjs'
 
-import { NO_FEATURE, featuresOf } from '../../metrics/dims.mjs'
-import { AREVIEW_ORIGIN, originOf } from '../../ledger/origin.mjs'
-import { TOKEN_STATUSES, hasSessionUsd } from '../../metrics/sessionSpend.mjs'
-import { runSkillOf } from '../../readers/usage/stamps.mjs'
+const NO_MODEL = Object.freeze(['unknown', 'none'])
+const knownModel = (m) => typeof m === 'string' && m !== '' && !NO_MODEL.includes(m)
 
-const refsOf = (row) => [row.source?.ref, ...(Array.isArray(row.facts?.fixJobsRefs) ? row.facts.fixJobsRefs : [])].filter((r) => typeof r === 'string')
+// record.model, else the models its attempts name (a backfilled record can say `unknown` at the top).
+const modelsOfRecord = (record) => (knownModel(record.model)
+  ? [record.model]
+  : (record.facts.attempts ?? []).map((a) => a.model).filter(knownModel))
 
-// An automation-review fix row (SPEC-verify-areview-cost §4.3): its source.ref is its fix folder
-// handoff/fix/<slug>/, and only the sessions stamped in exactly that folder pay for it (a stamp of the
-// review run folder above it does not).
-const isAreviewFix = (row) => row.lane === 'fix' && row.source?.kind === 'areview-fix'
+const declared = (row) => (row.model ? { model: row.model, facts: { modelSource: 'declared' } } : { model: row.model, facts: {} })
 
-// Only skill-run rows can be paid for by a stamped session.
-const isRunRow = (row) => {
-  if (isAreviewFix(row)) return typeof row.source.ref === 'string'
-  if (row.lane === 'fix') return refsOf(row).some((ref) => ref.startsWith('qa-wdio-fix-jobs/'))
-  if (row.lane === 'run-finding') return row.source?.kind === 'qa-test-run' && row.facts?.kind !== 'run'
-  return row.lane === 'author-pr' || row.lane === 'plan-scenario'
+// One record model, `mixed` for several, else the declared hint.
+const modelFill = (row, records) => {
+  const models = [...new Set(records.flatMap(modelsOfRecord))].sort()
+  if (models.length === 1) return { model: models[0], facts: { modelSource: 'record' } }
+  if (models.length > 1) return { model: 'mixed', facts: { models, modelSource: 'record' } }
+  return declared(row)
 }
 
-const underAny = (row, runDirs) => (isAreviewFix(row)
-  ? runDirs.includes(row.source.ref)
-  : refsOf(row).some((ref) => runDirs.some((dir) => ref.startsWith(`${dir}/`))))
+// The reader's model hint, kept when a record replaces it, so a later carry (merge.mjs) can restore it.
+const hintOf = (row, fill) => (row.model && fill.facts.modelSource === 'record' ? { declaredModel: row.model } : {})
 
-// ── RTT verify runs (owner 2026-11-17) ────────────────────────────────────────
-// A run folder defect-verify/<KEY>/<run> pays for verify:<KEY>; the key is matched exactly. A migrated
-// stamp that still says skill rtt-verify reaches here as defect-verify (readers/usage/stamps.mjs); a
-// session row stored before the rename still names rtt-verify, so runsOf maps it too.
-const VERIFY_SKILL = 'defect-verify'
-const verifyKeysOf = (runs) => new Set(runs.filter((r) => r.skill === VERIFY_SKILL).map((r) => r.runDir.split('/')[1]).filter(Boolean))
-const verifyUnits = (rows, runs) => {
-  const keys = verifyKeysOf(runs)
-  return keys.size ? rows.filter((row) => row.lane === 'verify' && keys.has(row.id.slice('verify:'.length))) : []
+const withRecords = (row, records) => {
+  const fill = modelFill(row, records)
+  const refs = { ids: records.map((r) => r.id).sort() }
+  return { ...row, model: fill.model, facts: { ...row.facts, records: refs, ...fill.facts, ...hintOf(row, fill) } }
 }
 
-// ── automation-review runs (SPEC-scorecard-areview §4, T21) ─────────────────────
-// A run folder automation-review/<profile>/<folder> is run `<profile>:<folder>`. The review stage pays
-// for every summary call of its run; the hand stage for the rows its run's hand check decided (the
-// executor verdict's run, siblings of earlier runs included). A person-recorded verdict has no session.
-const AREVIEW_DIR = /^automation-review\/([^/]+)\/([^/]+)$/
-const areviewRunIdOf = (runDir) => {
-  const m = AREVIEW_DIR.exec(runDir ?? '')
-  return m ? `${m[1]}:${m[2]}` : null
-}
-const areviewTc = (row) => row.lane === 'pipeline-tc' && originOf(row) === AREVIEW_ORIGIN
-const AREVIEW_UNITS = Object.freeze({
-  'automation-review': (row, runId) => areviewTc(row) && row.facts?.inSummary !== false && row.facts?.runId === runId,
-  'automation-review-hand': (row, runId) => areviewTc(row) && row.facts?.executorHand?.runId === runId,
-})
-const areviewUnits = (rows, runs) => runs.filter((r) => Object.hasOwn(AREVIEW_UNITS, r.skill) && areviewRunIdOf(r.runDir))
-  .flatMap((run) => rows.filter((row) => AREVIEW_UNITS[run.skill](row, areviewRunIdOf(run.runDir))))
+// §4.5: a run row with a model hint and no record keeps the hint, marked declared.
+const withDeclared = (row) => (isUnit(row) && row.lane !== 'verify' && row.model ? { ...row, facts: { ...row.facts, modelSource: 'declared' } } : row)
 
-// A session's stamped runs with each skill under its current name; one fix is one run however many
-// skills stamped its folder (runSkillOf: qa-wdio-fix-jobs --case stamps there too).
-const runsOf = (session) => (session.facts.runs ?? []).map((r) => ({ ...r, skill: runSkillOf(r.skill, r.runDir) }))
-
-const matchedRowIds = (session, runRows, rows) => {
-  const runs = runsOf(session)
-  const localDirs = runs.filter((r) => r.skill !== VERIFY_SKILL && !Object.hasOwn(AREVIEW_UNITS, r.skill)).map((r) => r.runDir)
-  const local = runRows.filter((row) => underAny(row, localDirs))
-  return [...new Set([...local, ...verifyUnits(rows, runs), ...areviewUnits(rows, runs)].map((row) => row.id))].sort()
-}
-
-// §4.3 counts runs (stamped run folders), not rows: one plan folder with many scenarios is one run.
-const classOf = (runs, matched) => {
-  if (new Set(runs.map((r) => r.skill)).size > 1) return 'shared-cross-skill'
-  if (matched.length === 0) return 'unmatched'
-  return new Set(runs.map((r) => r.runDir)).size === 1 ? 'single' : 'shared-skill'
-}
-
-// The feature keys of the rows a session paid for (SPEC-by-function §6), resolved from the rows.
-const featuresPaid = (rowIds, byId) => [...new Set(rowIds.flatMap((id) => (byId.has(id) ? featuresOf(byId.get(id)) : [])))]
-  .filter((key) => key !== NO_FEATURE).sort()
-
-// → the session rows, each with facts.attribution = { class, rowIds, features }
-const attributeSessions = (sessions, runRows, rows, byId = new Map(rows.map((r) => [r.id, r]))) => sessions.map((session) => {
-  const rowIds = matchedRowIds(session, runRows, rows)
-  const attribution = { class: classOf(runsOf(session), rowIds), rowIds, features: featuresPaid(rowIds, byId) }
-  return { ...session, facts: { ...session.facts, attribution } }
-})
-
-// A row gets its own cost only when every session paid for this one row alone.
-const paysOnlyFor = (session, rowId) => session.facts.attribution.class === 'single' && session.facts.attribution.rowIds.length === 1 && session.facts.attribution.rowIds[0] === rowId
-
-const usageOf = (rowId, sessions) => {
-  const covered = sessions.every((s) => hasSessionUsd(s.facts) && s.facts.attribution.class !== 'shared-cross-skill')
-  const allSingle = sessions.every((s) => paysOnlyFor(s, rowId))
-  return {
-    sessions: sessions.map((s) => s.id).sort(),
-    covered,
-    costUsd: covered && allSingle ? sessions.reduce((sum, s) => sum + s.facts.costUsd, 0) : null,
-    tokensOnly: !covered && sessions.every((s) => TOKEN_STATUSES.includes(s.facts.status)),
-  }
-}
-
-// The model from usage: one primary model, `mixed` for several, else the declared hint.
-const modelFill = (row, sessions) => {
-  const models = [...new Set(sessions.map((s) => s.facts.primaryModel).filter((m) => typeof m === 'string' && m))].sort()
-  if (models.length === 1) return { model: models[0], facts: { modelSource: 'usage' } }
-  if (models.length > 1) return { model: 'mixed', facts: { models, modelSource: 'usage' } }
-  return row.model ? { model: row.model, facts: { modelSource: 'declared' } } : { model: row.model, facts: {} }
-}
-
-const withUsage = (row, sessions) => {
-  const fill = modelFill(row, sessions)
-  return { ...row, model: fill.model, facts: { ...row.facts, usage: usageOf(row.id, sessions), ...fill.facts } }
-}
-
-// §4.5: a run row with a model hint and no usage keeps the hint, marked declared.
-const withDeclared = (row) => (isRunRow(row) && row.model ? { ...row, facts: { ...row.facts, modelSource: 'declared' } } : row)
-
-export const attachUsage = (rows) => {
-  const sessions = attributeSessions(rows.filter((r) => r.lane === 'session-usage'), rows.filter(isRunRow), rows)
-  const sessionById = new Map(sessions.map((s) => [s.id, s]))
-  const sessionsOfRow = (id) => sessions.filter((s) => s.facts.attribution.rowIds.includes(id))
+export const linkRecords = (rows) => {
+  const units = rows.filter(isUnit)
+  const links = rows.filter(isLinkedRecord).map((record) => ({ record, ids: linksOf(record, units) }))
+  const recordsOf = (id) => links.filter((l) => l.ids.includes(id)).map((l) => l.record)
   return rows.map((row) => {
-    if (sessionById.has(row.id)) return sessionById.get(row.id)
-    const mine = sessionsOfRow(row.id)
-    return mine.length ? withUsage(row, mine) : withDeclared(row)
+    if (!isUnit(row)) return row
+    const mine = recordsOf(row.id)
+    return mine.length ? withRecords(row, mine) : withDeclared(row)
   })
 }

@@ -14,9 +14,13 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(['grok-summary-json', 'grok-review-html', 'grok-hand-report', 'grok-fix-artifacts'].map(receiptOfKind)).toEqual([null, null, null, null])
     expect(sourceOfKind('grok-summary-json')).toBe(null)
   })
-  it('session-usage rows map to the usage receipt but are never retired (a deleted log must not drop a session)', () => {
-    expect(['usage-claude', 'usage-codex'].map(receiptOfKind)).toEqual(['usage', 'usage'])
-    expect(retireFamilies([r('usage', 'ok')])).toEqual([])
+  // T41 (SPEC-records-only): the usage source reads stamps only and writes no row, so a complete usage read retires
+  // the stored session-usage and run-cost rows as one family; an error keeps them.
+  it('session-usage and run-cost rows are one family of the usage receipt, retired when the usage read completed', () => {
+    expect(['usage-claude', 'usage-codex', 'usage-run-cost'].map(receiptOfKind)).toEqual(['usage', 'usage', 'usage'])
+    expect(retireFamilies([r('usage', 'ok')])).toEqual(['usage-'])
+    expect(retireFamilies([r('usage', 'partial')])).toEqual(['usage-'])
+    expect(retireFamilies([r('usage', 'error')])).toEqual([])
   })
   it('the areview family (automation-review rows) retires only when all four areview receipts completed', () => {
     const areview = (hand) => [r('areview-summary', 'ok'), r('areview-hand', hand), r('areview-outcomes', 'partial'), r('areview-fix', 'ok')]

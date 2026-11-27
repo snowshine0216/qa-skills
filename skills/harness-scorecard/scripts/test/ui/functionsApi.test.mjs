@@ -1,6 +1,8 @@
 // By-function API routes (SPEC-by-function, plan task 7). Pure: apiResponse over an in-memory ledger.
 import { describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
+import { recAttempt, recStep, recordRow } from './recordRows.mjs'
+import { tm } from '../metrics/taskMetricFixtures.mjs'
 
 const AS_OF = '2026-11-30'
 const source = (ref = 't') => ({ kind: 't', ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
@@ -25,6 +27,8 @@ const rows = [
   row('plan-scenario', 'BCIN-1140:plan', '2026-11-01', { kind: 'plan', status: 'approved', key: 'BCIN-1140' }),
 ]
 const ledger = { rows, receipts }
+// The task-metric reader's receipt, for the tests that add records (the cost totals require it).
+const withRecords = [...receipts, { ...receipts[0], sourceId: 'taskmetrics' }]
 const get = (path, query = '') => apiResponse(path, new URLSearchParams(query), ledger, AS_OF)
 
 describe('/api/functions', () => {
@@ -44,49 +48,39 @@ describe('/api/functions', () => {
     expect(fn('automation-review').metrics.map((m) => m.metricId).filter((id) => !id.startsWith('areview') && !id.startsWith('defect.'))).toEqual([])
   })
 
-  // SPEC-unit-details §2.4: the sessions behind each Spend, members and shared ones.
-  it('each function lists the sessions behind its Spend', () => {
-    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
-    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session], receipts }, AS_OF).body.functions
+  // SPEC-unit-details §2.4, SPEC-records-only T39: the task-metric records behind each Spend, with their paths.
+  it('each function lists the records behind its Spend', () => {
+    const ref = 'defect-verify/BCIN-2/r1/metrics/BCIN-2.json'
+    const record = tm('BCIN-2', { skill: 'defect-verify', type: 'defect_verification', date: '2026-11-18', costUsd: 2, jiraKey: 'BCIN-2', runId: 'r1' })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, { ...record, source: { ...record.source, ref } }], receipts: withRecords }, AS_OF).body.functions
     const rtt = fns.find((f) => f.id === 'defect-verify')
-    expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
-    expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
+    expect(rtt.records.map((m) => [m.path, m.costUsd, m.key])).toEqual([[ref, 2, 'BCIN-2']])
+    expect(rtt.totals.cost).toMatchObject({ value: 2, n: 1 })
+    expect(fns.find((f) => f.id === 'new-feature-test').records).toEqual([])
   })
-  // SPEC-verify-areview-cost §4.1: Defect verify carries its cost by step; New feature test does not.
-  it('Defect verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
+  // SPEC-verify-areview-cost §4.1, SPEC-records-only T38: Defect verify carries its cost by step from its records.
+  it('Defect verify carries costSteps from its records; a backfilled record reads not recorded', () => {
     const runDir = 'defect-verify/BCIN-2/r1'
-    const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
-    const nothing = { tokens: null, usd: null }
-    const runCost = row('run-cost', `claude:s1:${runDir}`, '2026-11-18', {
-      skill: 'defect-verify', runDir, sessionId: 's1', window: { start: '2026-11-18T01:00:00Z', end: null }, stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED',
-      steps: [], totals: null, sharedWith: [], session: { pricedTotal: nothing, restOfSession: nothing, shared: { ...nothing, runs: [] }, notRecorded: { ...nothing, runs: [runDir] }, rateAsOf: '2026-08-26' },
-    })
-    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session, runCost], receipts }, AS_OF).body.functions
+    const record = recordRow({ skill: 'defect-verify', taskType: 'defect_verification', runDir, taskId: 'BCIN-2', startedAt: '2026-11-18T01:00:00Z', source: 'backfill', context: { jira_key: 'BCIN-2' }, steps: [recStep('(not recorded)', 2, { ai: null, wall: null })] })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, record], receipts }, AS_OF).body.functions
     const { costSteps } = fns.find((f) => f.id === 'defect-verify')
-    expect(costSteps.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 2 })])
+    expect(costSteps.steps).toEqual([expect.objectContaining({ name: '(not recorded)', runs: 1, usd: 2 })])
     expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
-    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
-    // New feature test has its own flat view (SPEC-plan-stage-trace §4); no qa-test-plan run here.
+    expect(costSteps.sessions).toEqual([])
+    // New feature test has its own flat view (SPEC-plan-stage-trace §4); no qa-test-plan record here.
     expect(fns.find((f) => f.id === 'new-feature-test').costSteps.runs).toEqual([])
   })
   // SPEC-verify-areview-cost §4.4: Automation review carries its cost by stage (analyze · hand check · file).
   it('Automation review carries costSteps grouped into stages, each run with its stage', () => {
-    const runDir = 'automation-review/20261121T0100Z-lib'
-    const session = row('session-usage', 'claude:a1', '2026-11-21', { runtime: 'claude', sessionId: 'a1', status: 'reported', costUsd: 3, activeMs: 60000, runs: [{ skill: 'automation-review', runDir }, { skill: 'automation-review-hand', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
-    const zero = { tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: 0 }
-    const summary = { transcriptFound: true, pricedTotal: { ...zero, usd: 3 }, restOfSession: zero, shared: { ...zero, runs: [] }, notRecorded: { ...zero, runs: [] }, rateAsOf: '2026-11-22' }
-    const step = (name, usd) => ({ name, status: 'ok', wallMs: 1000, gateWaitMs: 0, tokens: { input: 1, output: 0, cacheRead: 0, cacheCreation: 0 }, usd, usdSource: 'priced', shared: false })
-    const runCost = (skill, runKey, steps) => row('run-cost', `claude:a1:${runKey}`, '2026-11-21', {
-      skill, runDir, runKey, sessionId: 'a1', window: { start: '2026-11-21T01:00:00Z', end: null }, stepsFrom: 'trace', steps, sharedWith: [], session: summary,
-      totals: { wallMs: 1000 * steps.length, gateWaitMs: 0, tokens: { input: steps.length, output: 0, cacheRead: 0, cacheCreation: 0 }, usd: steps.reduce((a, x) => a + x.usd, 0), usdSource: 'priced', unpricedModels: [] },
-    })
-    const extra = [session, runCost('automation-review', runDir, [step('gather', 0.5), step('judge', 1)]), runCost('automation-review-hand', `${runDir}#hand`, [step('hand', 1.5)])]
-    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, ...extra], receipts }, AS_OF).body.functions
+    const runDir = 'automation-review/libraryhome/2026-11-21'
+    const review = recordRow({ skill: 'automation-review', taskType: 'review_run', runDir, taskId: 'review_run:lib', steps: [recStep('gather', 0.5), recStep('judge', 1)], attempts: [recAttempt(1, 'review', 1.5, { startedAt: '2026-11-21T01:00:00Z' })] })
+    const triage = recordRow({ skill: 'automation-review', taskType: 'failure_triage', runDir, taskId: 'TC1', attempts: [recAttempt(1, 'hand', 1.5, { startedAt: '2026-11-21T01:00:00Z' })] })
+    const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, review, triage], receipts }, AS_OF).body.functions
     const { costSteps } = fns.find((f) => f.id === 'automation-review')
-    expect(costSteps.steps.map((s) => [s.kind, s.name])).toEqual([['stage', 'analyze'], ['step', 'gather'], ['step', 'judge'], ['stage', 'hand check'], ['step', 'hand']])
-    expect(costSteps.runs.map((r) => [r.stage, r.runKey]).sort()).toEqual([['analyze', runDir], ['hand check', `${runDir}#hand`]])
-    expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['a1', 3, true]])
-    // SPEC D6: the review total reads task metrics; this stored session pays nothing (the ledger here has no taskmetrics receipt).
+    expect(costSteps.steps.map((s) => [s.kind, s.name])).toEqual([['stage', 'analyze'], ['step', 'gather'], ['step', 'judge'], ['stage', 'hand check'], ['step', '(not recorded)']])
+    expect(costSteps.runs.map((r) => [r.stage, r.runKey]).sort()).toEqual([['analyze', review.source.ref], ['hand check', `${triage.source.ref}#automation-review-hand`]])
+    expect(costSteps.sessions).toEqual([])
+    // SPEC D6: the review total reads task metrics (the ledger here has no taskmetrics receipt).
     expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
     expect(fns.find((f) => f.id === 'defect-verify').costSteps.steps).toEqual([])
   })
@@ -174,14 +168,27 @@ describe('/api/features (New feature test → by feature)', () => {
     expect(feature.metrics['cost.total:new-feature-test'].metricId).toBe('cost.total:new-feature-test')
   })
 
-  // SPEC-unit-details §2.8: qa-test-plan, qa-test-run and qa-wdio-author cost per feature, a total,
-  // and an All features row equal to the New feature test Spend.
-  it('each feature carries per-skill cost; the All features row equals the function Spend', () => {
+  // SPEC-unit-details §2.8: qa-test-plan, qa-test-run and qa-wdio-author cost per feature, a total, and an
+  // All features row. T39: the table reads the same task-metric records as the New feature test Spend.
+  it('each feature carries per-skill cost; with no record the All features row is empty, never 0', () => {
     const { body } = get('/api/features')
     expect(Object.keys(body.features[0].cost.skills)).toEqual(['qa-test-plan', 'qa-test-run', 'qa-wdio-author'])
-    const spend = get('/api/functions').body.functions.find((f) => f.id === 'new-feature-test').totals.cost
-    expect(body.all.cost.total.usd).toBeCloseTo(spend.value, 6)
-    expect([body.all.cost.total.k, body.all.cost.total.n]).toEqual([spend.k, spend.n])
+    expect(body.all.cost.total).toEqual({ usd: null, k: 0, n: 0, shared: 0 })
+  })
+  it('the All features row equals the New feature test Spend, and a feature\'s cost cell agrees with its cost column', () => {
+    const records = [
+      tm('plan', { skill: 'qa-test-plan', type: 'plan_round', date: '2026-11-18', costUsd: 8.45, jiraKey: 'BCIN-1140', runId: 'BCIN-1140' }),
+      tm('run', { skill: 'qa-test-run', type: 'test_run', date: '2026-11-18', costUsd: 99.13, jiraKey: 'BCIN-1140', runId: '20261118-0952' }),
+      tm('author', { skill: 'qa-wdio-author', type: 'wdio_author_run', date: '2026-11-18', costUsd: 4, jiraKey: 'BCIN-9416', runId: 'a1' }),
+    ]
+    const at = (path) => apiResponse(path, new URLSearchParams(''), { rows: [...rows, ...records], receipts: withRecords }, AS_OF).body
+    const spend = at('/api/functions').functions.find((f) => f.id === 'new-feature-test').totals.cost
+    const body = at('/api/features')
+    expect(body.all.cost.total).toEqual({ usd: 111.58, k: 3, n: 3, shared: 0 })
+    expect(spend).toMatchObject({ value: expect.closeTo(111.58, 6), k: 3, n: 3 })
+    const feature = body.features.find((f) => f.key === 'BCIN-1140')
+    expect(feature.cost.total).toEqual({ usd: 107.58, k: 2, n: 2, shared: 0 })
+    expect(feature.metrics['cost.total:new-feature-test']).toMatchObject({ value: expect.closeTo(107.58, 6), n: 2 })
   })
 
   it('the feature filter and the feature split are accepted by the existing routes', () => {

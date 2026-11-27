@@ -1,6 +1,5 @@
 // Run every reader for one collect. I/O orchestration only: each reader runs inside a guard, so a
 // failure becomes an `error` receipt for that source and never stops the others.
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFixJobs } from '../readers/skills/fixJobsIndex.mjs'
 import { readSkillRuns } from '../readers/skills/skillRunsIndex.mjs'
@@ -36,12 +35,8 @@ const guarded = async (source, fn, readAt, receiptIds = RECEIPT_IDS[source]) => 
 // defects a test run should have caught (run.detection).
 const defectKeysOf = (rows) => rows.filter((r) => r.lane === 'defect').map((r) => r.id.slice('defect:'.length))
 
-// Session stamps under output/ + each session's usage; readings are cached under the data dir.
-const usageInputs = (ctx, output) => ({
-  outputRoot: output, claudeProjectsRoot: ctx.claudeProjectsRoot ?? join(homedir(), '.claude', 'projects'),
-  codexSessionsRoot: ctx.codexSessionsRoot ?? join(homedir(), '.codex', 'sessions'),
-  cacheDir: join(ctx.paths.dir, 'cache', 'usage'), readAt: ctx.readAt,
-})
+// The usage source reads the session stamps under output/ only (SPEC-records-only, T41).
+const usageInputs = (output) => ({ outputRoot: output })
 
 export const formalInputs = (ctx, output) => ({
   outputRoot: output, registryDir: join(ctx.paths.root, 'skills', 'qa-test-plan', 'references', 'models'), readAt: ctx.readAt,
@@ -60,7 +55,7 @@ const runDelivery = (ctx, skillRows) => {
   return guarded('delivery', read, ctx.readAt, plan.receiptIds)
 }
 
-// ctx: { paths, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], storedRows: [row], githubCache, claudeProjectsRoot?, codexSessionsRoot?,
+// ctx: { paths, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], storedRows: [row], githubCache,
 //   delivery?: { inputs, only, refresh, jira: { scriptPath?, run? }, gh: { run?, now?, sleep? }, cachePath } }
 // Jira runs after the skill readers so it can fetch the features their rows name (spec §4.8);
 // the stored rows cover a collect that does not read `skills`.
@@ -73,7 +68,7 @@ export const runReaders = async (ctx) => {
   const jira = on('jira') ? await guarded('jira', () => readJira({ readAt: ctx.readAt, seenKeys: ctx.seenKeys, features }), ctx.readAt) : EMPTY
   const defectKeys = [...new Set([...defectKeysOf(jira.rows), ...ctx.storedDefectKeys])].sort()
   const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf, recordedPrTargets([...(skills.rows ?? []), ...ctx.storedRows])) }), ctx.readAt) : EMPTY
-  const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(ctx, output)), ctx.readAt) : EMPTY
+  const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(output)), ctx.readAt) : EMPTY
   // automation-review runs live under the primary checkout's output/ (the scorecard's own data root).
   const areview = on('areview') ? await guarded('areview', () => readAreview({ dataRoot: ctx.paths.root, readAt: ctx.readAt }), ctx.readAt) : EMPTY
   // Formal records (SPEC-scorecard-formal-tab §1): plan and PBT output, and the base registry and

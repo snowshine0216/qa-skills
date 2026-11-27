@@ -190,6 +190,15 @@ the owner "Why was this fix only a proposal?" in Needs your input (free text: th
 
 ### Cost per success (Stage 2, [SPEC-stage-2-receipts.md](SPEC-stage-2-receipts.md) §5)
 
+**Source since 2026-11-27 ([SPEC-records-only](../2026-11-26-pipeline-scope/SPEC-records-only.md)).** Every
+cost and time number reads `task-metric` rows only. All nine cost keys read records (`TASK_SOURCES` in
+`metrics/taskCost.mjs`; see "Task metrics and automation-review cost"). The `usage` source reads only the
+session stamps. They feed the evidence panels and run attribution, and the source writes no row. The stored
+`session-usage` and `run-cost` rows were retired once, as one family, and feed no number. The session rules
+below (eligible sessions, run-cost splits, reported active time) describe how the history was measured before
+the switch; the backfill turned that history into records. `lib/tests/noSessionLogInScorecard.test.mjs` fails
+if scorecard code names a session-log path or imports a transcript reader.
+
 **Ids.** One id per metric and skill: `<metric>:<skill>`, for example `cost.per-success:fixdirect`.
 The skill key is the prefix of the skill's success metric (the two fix keys share `fix.success`, each over its origin's rows), and the cost metric reuses that metric's
 own hit / miss / pending for each unit (success is never worked out a second time):
@@ -271,7 +280,7 @@ with many scenarios, or one Review Bot day with many TCs, is one run.
 | `cost.coverage:<skill>` | How many runs have a fully reported cost? | settled units on or after `RECEIPTS_SINCE` | units with ≥1 session of this skill, all reported and none cross-skill, ÷ n, with a Wilson CI (a k/n rate) | as any rate (§1) |
 | `cost.per-success:<skill>` | What does one success cost? | eligible sessions counted toward USD | Σ reported USD ÷ success hits among their run rows | see below |
 | `cost.per-run:<skill>` | Average spend per run | same | Σ reported USD ÷ their distinct stamped runs | see below |
-| `tokens.per-success:<skill>` | Same, in tokens (Codex runs count here too) | eligible sessions counted toward tokens | Σ tokens ÷ success hits among their run rows | see below |
+| `tokens.per-success:<skill>` | Same, in tokens (Codex runs count here too) | eligible sessions counted toward tokens (history; since 2026-11-27 the records' step tokens, "AI time, tokens and wall time from records" in §3 Task metrics) | Σ tokens ÷ success hits among their run rows | see below |
 
 The three ratios are **ratios of sums**: no Wilson CI (`kind: ratio`). The result carries
 `value`, `spendUsd` or `tokens`, `successes`, `runs` (distinct stamped runs), `unitCount` (their run
@@ -319,10 +328,10 @@ per-skill columns below like every skill key.
 | id | Question | Population | Value | State |
 |---|---|---|---|---|
 | `verify.fallback` | How often did the AI verifier fall back to a human? | every verify label (pass, fail, block) | block ÷ (pass + fail + block) = 1 − `verify.decided` (a k/n rate, Wilson CI) | as any rate; lower is better |
-| `time.active-per-success:<skill>` | AI active time per success | eligible sessions (as `cost.per-success`) with a reported active time | Σ active ms ÷ success hits among their run rows | as the cost ratios; `TIME_NOT_REPORTED` when eligible sessions exist but none reports time |
-| `time.active-per-run:<skill>` | AI active time per run | same | Σ active ms ÷ their distinct stamped runs | same |
-| `cost.total:<function>` | What did this function cost? | `session-usage` rows on or after `RECEIPTS_SINCE`, in the filter, whose stamped skills **all** belong to the function (a session running two skills of one function counts) | Σ session USD, reported or priced (`kind: total`); sessions with run-cost rows pay by their runs (see *Cost by step and function totals*) | `unavailable` `NO_SESSIONS` when none; `partial` `COST_COVERAGE:k/n` when some have no figure; parts covering another function's runs are listed as `sharedAcross`, rest of session as `outsideRunWindows`, never counted |
-| `time.active-total:<function>` | How much AI active time did it take? | same sessions | Σ active ms (`kind: total`) | same, with `TIME_COVERAGE:k/n` |
+| `time.active-per-success:<skill>` | AI active time per success | the key's records (as `cost.per-success`; 2026-11-27, before that eligible sessions) | Σ known step AI ms (`steps[].ai_seconds`, see "AI time, tokens and wall time from records" below) ÷ every success hit in the filter; `activeMs` = the AI sum, `wallMs` = Σ elapsed ms (wall time) | as the cost ratios, with `TIME_COVERAGE:k/n` (partial) instead of the cost reason; `TIME_NOT_REPORTED` (unavailable, never 0) when no record has step AI time; the result still carries `wallMs` |
+| `time.active-per-run:<skill>` | AI active time per run | same | Σ known step AI ms ÷ the records' distinct `run_id`s; `wallMs` as above | same |
+| `cost.total:<function>` | What did this function cost? | the `task-metric` rows of the function's skills, in the filter (`FUNCTION_TASK_SOURCES`, `metrics/taskCost.mjs`; 2026-11-27, before that `session-usage` rows) | Σ `llm_cost_usd` of the paying attempts (`kind: total`) | `unavailable` `NO_TASK_METRICS` when none; `partial` `COST_COVERAGE:k/n` when some records have cost `unavailable`; `unavailable` `NO_SKILL_KEYS` for Formal verification, which has no skill keys and so no records of its own |
+| `time.active-total:<function>` | How much time did it take? | same records | Σ known step AI time (`steps[].ai_seconds`) of the records, in ms (`kind: total`; 2026-11-27, T43B). `wallMs` = Σ `elapsed_seconds` of the paying attempts (the records' wall time, waiting included), shown as "Wall time" beside it; `k` = records with step AI time | `partial` `TIME_COVERAGE:k/n` when some records have no step AI time (they add nothing, never 0); `unavailable` `TIME_NOT_REPORTED` (with `wallMs`) when none has; `NO_TASK_METRICS` / `NO_SKILL_KEYS` as `cost.total` |
 | `turnaround.hand-verdict` *(removed 2026-11-22, replaced by `turnaround.hand-verdict:areview` (SPEC-verify-areview-cost D6))* | Review day → hand verdict | failed TCs from a daily summary that got a hand verdict | median days, with p75 and n (`kind: duration`) | `unavailable` `NOTHING_TO_MEASURE` with no unit |
 | `turnaround.hand-verdict:areview` | automation-review run created → hand verdict (SPEC-verify-areview-cost §4.2, D6) | automation-review failed TCs from a run summary that got a hand verdict (the settling one, own or inherited) | median days from the run's created instant (run.json history, its calendar day in UTC) to the verdict's `when`, with p75 and n (`kind: duration`) | same; a TC whose run has no recorded created instant, or whose verdict has no date, is left out (`notes.dropped.missingDate`), never estimated |
 | `turnaround.fix-merge` (replaces `turnaround.fix-merge:fix` and `:fixdirect`, SPEC-verify-areview-cost D6, D8) | First fix attempt → PR merged | fix episodes of both origins with a merged PR | same | same |
@@ -330,7 +339,7 @@ per-skill columns below like every skill key.
 | `turnaround.author-merge` | Author run → PR merged | merged authoring PRs | same | same |
 | `duration.per-run:areview` | Wall time per automation-review run, and per phase | completed runs (run.json state `re-rendered`): created → re-rendered from run.json history; per phase the run.json `phases` spans, a phase recorded twice (the re-render) summed within its run | p50 (= value) and p90 in milliseconds, with n (`kind: duration`, unit `ms`); `phases.<name>` = { p50, p90, n }; `pending` = runs not complete yet, never timed (SPEC-scorecard-areview §4, T21) | `unavailable` `NOTHING_TO_MEASURE` with no completed run; a complete run missing an instant is left out (`notes.dropped.missingTime`) |
 
-**Active time** is reported only: Claude Code `totalAPIDuration + totalToolDuration` from the same
+**Active time** (history, before 2026-11-27; the time metrics now read the records' step `ai_seconds`, and the records' `elapsed_seconds` is the wall time `wallMs`) is reported only: Claude Code `totalAPIDuration + totalToolDuration` from the same
 `cost-state` record as the cost; Grok `apiDurationMs` from the usage receipt when present; Codex
 reports none. Session wall time is never used (it includes waiting on a person).
 
@@ -388,7 +397,7 @@ existing joins apply first.
 
 ### Cost by step and function totals ([SPEC-verify-areview-cost.md](SPEC-verify-areview-cost.md), owner-approved 2026-11-22)
 
-**Run-cost rows.** *(Since 2026-11-26 the stamps of adopted skills, `defect-verify` and the `automation-review` stages, are no longer split: their cost is read from task metrics.)* For every session stamped by `defect-verify`, `automation-review`,
+**Run-cost rows.** *(Retired 2026-11-27, SPEC-records-only T41: no `run-cost` row is written or read. Cost by step reads the record `steps`, and the function totals read the records. This section describes the stored history.)* For every session stamped by `defect-verify`, `automation-review`,
 `automation-review-hand`, `automation-review-file`, `automation-review-fix` or `qa-wdio-fix-jobs`, the
 collect splits the session's usage (main transcript and subagent transcripts, one line per API
 response) into one `run-cost` row per stamped run (lane `run-cost`, id
@@ -446,6 +455,11 @@ review: stages analyze (gather … handoff with the judge and synth subagents), 
 step only the review has counts as analyze whatever stamp window it fell in. Automation fix: flat
 steps (agent work, worktree, validate, scan, candidate, local-run, publish, record-pr).
 
+**Unknown cost in Cost by step** (owner decision 4, 2026-11-27, T43B). A step or stage row whose records include
+one with unknown cost shows the sum of the known costs, never 0, with `usdCoverage` = { k records with a known cost,
+n records in the row }; the tab reads "$X (k of n records reported)", as Spend shows its coverage. The row is
+unknown only when no record in it has a cost. A run row (one record) stays unknown when its record has no cost.
+
 ### Task metrics and automation-review cost (SPEC-pipeline-scope D3, D4, D6)
 
 **The `taskmetrics` collect source.** `collect --sources taskmetrics` (on by default; also
@@ -464,37 +478,50 @@ day; the attempt timestamps themselves never reach the row);
 `SOURCE_NOT_COLLECTED:taskmetrics` until a collect read it, and `NO_TASK_METRICS` (unavailable, never 0)
 when the source was read and holds no record in scope.
 
-**Adopted skills.** `ADOPTED_SKILLS = ['automation-review', 'defect-verify']`
-(`readers/usage/adopted.mjs`). The usage reader no longer prices the stamps of an adopted skill's stages
-(`automation-review`, `-hand`, `-file`, `-fix`, and `qa-wdio-fix-jobs --case` inside an automation-review fix
-folder; `defect-verify` and its old name `rtt-verify`): no `session-usage` or `run-cost` row, and no
-transcript or session log is read for them. Sessions stored before the switch stay in the ledger but pay
-nothing. Every other skill is unchanged.
+**Adopted skills.** Every stamp skill is adopted (2026-11-27, SPEC-records-only T37): automation-review,
+defect-verify, qa-test-plan, qa-test-run, qa-wdio-author and qa-wdio-fix-jobs. The usage reader prices no stamp:
+it writes no `session-usage` or `run-cost` row, and no transcript or session log is read (T41 deleted those
+readers). Sessions stored before the switch stay in the ledger, retired, and pay nothing.
 
 **Cost, cost per success, tokens and time of an adopted function** read `task-metric` rows only; the
 success metric and its units are unchanged:
 
-| Cost key / function | Records read | Attempts that pay it | Elapsed time |
+| Cost key / function | Records read | Attempts that pay it | Elapsed (wall) time, `wallMs` |
 |---|---|---|---|
 | `areview` | `automation-review` `failure_triage` and `review_run` | every attempt whose `kind` does not start with `hand` or `file` | the `review_run` record's own `elapsed_seconds` (wall time to `handed-off`) |
 | `areviewhand` | the same records | attempts whose `kind` starts with `hand` (`hand`, `hand-retry`) | the sum of those attempts' `elapsed_seconds` |
 | `areviewfile` | the same records | attempts whose `kind` starts with `file` | the sum of those attempts |
 | `fixareview` | `automation-review` `script_fix` | every attempt | the sum of the attempts |
 | `verify` | `defect-verify` (every task type) | every attempt | the sum of the attempts |
+| `plan`, `run`, `author`, `fixdirect` | the skill's own records, every task type (its run type and the backfill's `shared_session`) | every attempt | the sum of the attempts |
 
 Cost is the sum of `llm_cost_usd` of the paying attempts of every record in scope (the filters apply to the
 record's own row: pipeline, platform version, dates). A record whose cost is `unavailable` (a Copilot or
 Codex run) lowers coverage (`COST_COVERAGE:k/n`, state partial) and adds nothing, never 0. Per-run divides
-by distinct `run_id`s; per-success by the success metric's hits (a case counted once in All). Tokens are not
-in the contract: `tokens.per-success` of an adopted key is `unavailable` (`TOKENS_NOT_REPORTED`). A key with
-no success metric (`areviewfile`) stays `NO_SUCCESS_METRIC` for per-success and coverage.
+by distinct `run_id`s; per-success by every hit of the success metric inside the filter (a case counted once in
+All), whether or not the record that paid for it has a known cost (owner decision 2, 2026-11-27: the rule verify
+and areview already used). A key with no success metric (`areviewfile`) stays `NO_SUCCESS_METRIC` for
+per-success and coverage.
+
+**AI time, tokens and wall time from records** (owner decisions 1 and 3, 2026-11-27, T43B). A record's steps carry
+`ai_seconds` (model + tool time from the transcript's active intervals, waiting on a person left out:
+`lib/run-trace/usage/activeIntervals.mjs`) and `tokens` (input + output + cache read + cache write). Steps name no
+attempt, so a record's steps belong to a descriptor's share only when the share pays **every** attempt of the
+record (the rule Cost by step already uses). A share of only some attempts (the automation-review hand / file /
+review split of one triage record) has unknown AI time and tokens. A whole share's AI time is the sum of its
+steps' finite `ai_seconds` (tokens: of their finite `tokens`); a share with no finite value is unknown and adds
+nothing, never 0. `time.active-*` = the known AI time with `TIME_COVERAGE:k/n` (partial) and `TIME_NOT_REPORTED`
+(unavailable) when no share knows it; `tokens.per-success` = known tokens ÷ every success hit in the filter, with
+`TOKEN_COVERAGE:k/n` and `TOKENS_NOT_REPORTED` likewise. Every time result also carries `wallMs`, the sum of the
+records' elapsed seconds as the table below says (wall time, waiting included), shown as "Wall time" on the tab and
+never as AI time. As of 2026-11-27 only records written with a stage trace carry `ai_seconds` (two plan rounds and
+one defect verification); backfilled records with a single `(not recorded)` step have tokens but no AI time, and
+automation-review records have no steps.
 `cost.total:automation-review` is the sum over every attempt of the review records, `cost.total:rtt-verify`
 over `defect-verify`; `cost.total:automation-fix` adds the `script_fix` records to the direct
-qa-wdio-fix-jobs sessions, and `cost.total:new-feature-test` adds the `qa-test-explore` `explore_run` records
-(every attempt; elapsed = the sum of the attempts) to its plan, run and author sessions (X7b; qa-test-explore
-stamps are never priced by the usage reader, so nothing counts twice). `time.active-total:*` follow the table.
-These totals need the `taskmetrics` source; Automation fix and New feature test need `usage` and read
-`taskmetrics` as optional (not collected → partial `OPTIONAL_SOURCE_NOT_COLLECTED:taskmetrics`).
+qa-wdio-fix-jobs records, and `cost.total:new-feature-test` sums the plan, run and author records plus the `qa-test-explore`
+`explore_run` records (every attempt; X7b). `time.active-total:*` sum the step AI time above, and their `wallMs` follows the table.
+These totals need the `taskmetrics` source only. Formal verification has no skill keys, so its two totals are `unavailable` `NO_SKILL_KEYS`.
 
 **New automation-review metrics** (rows `failure_triage`, source `taskmetrics`; dimensions as every
 areview metric plus `attempt`):
@@ -546,7 +573,7 @@ Bombadil traces are never read. A PBT summary's `onsets` is a count (no position
 | `formal.tla.able-to-fail` | Could each model fail? | model plan | plans with a model | an `able-to-fail` run of the plan broke a feature rule: its `featureRulesBroken` (the broken rules that are not `INVARIANT`s of the surface's base cfg) is not empty, the same definition qa-test-plan's coverage gate uses. A record older than that field falls back to its broken rules minus the base cfg INVARIANTs (the `surface` row's `baseRules`); with no base cfg to read the plan is pending. The runs are the plan's `run.json` records merged with its `runs.jsonl` pointers (`formal-tlc-run-pointer/v1`; `run.json` wins on the same run), so a run in a custom out dir still counts | — | formal-plans, formal-tlc |
 | `formal.pbt.runs` | How many PBT explorations ran? *(count)* | PBT run | — | every `summary.json` | — | formal-pbt |
 | `formal.pbt.replayed` | Do user-visible leads replay? | PBT run with a user-visible `lead` | runs whose lead was replayed | the replay gate passed: reproduced in at least 2 of 3 attempts (`reproduced × 3 ≥ attempts × 2`) | the lead has no replay yet | formal-pbt |
-| `formal.cost.model-share` | What share of a plan run's USD goes to the model steps? | qa-test-plan run split by a stage trace (`run-cost`, `stepsFrom: trace`) | traced plan runs | Σ USD of `model-author`, `model-run`, `coverage` ÷ Σ run USD (a share of sums: shown with both sums, no interval) | a model step or the run total has no USD | usage |
+| `formal.cost.model-share` | What share of a plan run's USD goes to the model steps? | qa-test-plan `plan_round` record with traced `steps` (a backfilled `(not recorded)` record has no split) | traced plan rounds | Σ USD of `model-author`, `model-run`, `coverage` ÷ Σ round USD (a share of sums: shown with both sums, no interval) | a model step or the round total has no USD | taskmetrics |
 | `formal.base.backlog-open` | How much does the base still owe? *(count, per surface)* | backlog row | — | status `open`; `bySurface` splits the count | — | formal-base |
 
 ### Feature delivery ([SPEC-feature-delivery.md](SPEC-feature-delivery.md) §5, T2 to T6 of 2026-11-24)
@@ -782,8 +809,8 @@ Rules:
 | Ledger (claim rows, source receipts, seen-key registry) | `output/harness-scorecard/ledger.sqlite` in the **primary checkout** on HANM8031-B (`QA_SKILLS_MAIN_ROOT` overrides) | no (`output/` is ignored) | yes: re-run `collect` from the sources, **except** keys that were later archived |
 | Corrections (your answers) | `output/harness-scorecard/corrections.jsonl`, append-only; the **only** store of corrections (never copied into the ledger, so rebuilding the ledger can't lose them) | no | **no**: this is your judgment. Back it up (`run.sh corrections export --out <file>`) |
 | Raw source copies per refresh | `output/harness-scorecard/receipts/<date>/` (hashes and small snapshots, never credentials) | no | n/a |
-| Answer-key test fixture (sanitized) | `skills/harness-scorecard/scripts/test/fixtures/answer-key/` | **yes** | n/a |
-| Stage 2 cost answer-key fixture (synthetic, hand-computed) | `skills/harness-scorecard/scripts/test/fixtures/answer-key-cost/ledger.json` | **yes** | n/a |
+| Answer-key test fixture (sanitized) | removed with the Grok sources (2026-11-22); the answer-key numbers are kept in `answer-key.md` | n/a | n/a |
+| Stage 2 cost answer-key fixture (synthetic, hand-computed) | removed 2026-11-27 (SPEC-records-only T41): it held `session-usage` rows, which are retired. The cost rules are tested on `task-metric` rows (`scripts/test/metrics/taskCost*.test.mjs`, `taskMetricCost.test.mjs`) | n/a | n/a |
 | Code, catalog, specs | `skills/harness-scorecard/`, `docs/2026-11-14-claim-ledger/` | yes | n/a |
 
 The ledger and corrections stay on that machine. Nothing is sent to an external service

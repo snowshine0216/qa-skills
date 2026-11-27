@@ -2,7 +2,7 @@
 // never metrics/versions/ (only the files directly in a metrics folder are read), size-capped.
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { validateTaskMetrics } from '../../../../../../lib/task-metrics/index.mjs'
+import { validateTaskMetrics } from '../../../../../../lib/task-metrics/validate.mjs'
 import { readCandidate } from '../shared/files.mjs'
 
 const METRICS = 'metrics'
