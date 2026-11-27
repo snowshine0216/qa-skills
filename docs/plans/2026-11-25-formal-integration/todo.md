@@ -43,4 +43,4 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 - [x] Round 5 (owner pick, option 1): inert-Close pre-pass (`inertSteps.mjs`); BCIN-10868 CONFIRMED (auto-reduced) 2/3 from its from-load window (control does not isolate a trigger); invalid-stop keeps the smallest reproducing candidate; lane sweep between sessions
 - [ ] BCIN-10888 `--reduce --from-load` with the inert-Close pre-pass (dry run drops its 5 Closes)
 - [ ] Optional: a ddmin candidate check stronger than one session (10869 was misled), or gate the smallest twice-reproduced candidate
-- [ ] T3.7 nightly rotation (ADR 0060 measurement: new confirmed findings per week)
+- [x] ~~T3.7 nightly rotation~~ superseded by ADR 0061: the explicitly invoked skill qa-test-explore, measured on four new-feature pilots ([spec](../2026-11-27-qa-test-explore/SPEC.md))

@@ -1,6 +1,6 @@
 # Spec: T3.7 PBT nightly rotation (the ADR 0060 measurement) — V1
 
-Status: approved (owner, 2026-11-27; open questions resolved below). Parent: [integration-plan T3.7](../2026-11-25-formal-integration/integration-plan.md),
+Status: superseded (2026-11-27) by [ADR 0061](../../adr/0061-qa-test-explore-skill.md) and the [qa-test-explore spec](../2026-11-27-qa-test-explore/SPEC.md); approved earlier the same day. Parent: [integration-plan T3.7](../2026-11-25-formal-integration/integration-plan.md),
 [ADR 0060](../../adr/0060-property-exploration-lane-unparked.md) "Revisit when". Pilot state:
 [handoff](../../handoffs/2026-11-26-formal-pbt-pilot.md), [backtest-results](../2026-11-25-formal-integration/backtest-results.md).
 
