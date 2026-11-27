@@ -35,6 +35,9 @@ export const SAVE_ON = false;
 export const RUN_COPIES: string[] = [];
 export const RUN_FOLDER = "";
 export const RUN_PREFIX = "";
+// Loop B (qa-test-explore tuning.json): weight overrides for the report-mode generators (spec.ts REPORT_MODE), each
+// inside the bounds of scripts/lib/tuning.mjs. Empty for the pilot. variant.sh rewrites this line.
+export const TUNING: { [k: string]: number } = {};
 
 // How long a product oracle's bad reading may last before it counts (seconds).
 export const STALE_GRID_SECONDS = 15;

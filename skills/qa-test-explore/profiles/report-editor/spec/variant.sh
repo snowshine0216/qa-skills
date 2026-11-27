@@ -1,5 +1,5 @@
 # Sourced by run.sh and check.sh. make_run_copy <src-dir> <dest-dir> <ABLE_TO_FAIL> <CLOSE_DONT_SAVE> [MODEL_OBS]
-# [FOCUS] [SAVE_ON COPIES RUN_FOLDER RUN_PREFIX] copies the spec modules (not *.check.ts) and sets the run switches in the copy's config.ts. Switch values:
+# [FOCUS] [SAVE_ON COPIES RUN_FOLDER RUN_PREFIX] [TUNING] copies the spec modules (not *.check.ts) and sets the run switches in the copy's config.ts. Switch values:
 # true | false (MODEL_OBS defaults to false); FOCUS is a comma list of catalog action names (default empty). The
 # copy gets observe-dom.js next to modelObs.ts, whose import is rewritten to it (the run copy lives elsewhere).
 OBSERVE_DOM_REL="../../../../qa-test-plan/references/models/report-editor/observe-dom.js"
@@ -41,8 +41,11 @@ save_args_ok() {
 
 make_run_copy() {
   local src="$1" dest="$2" atf="$3" cds="$4" mobs="${5:-false}" focus="${6:-}" f lit
-  local save="${7:-false}" copies="${8:-}" folder="${9:-}" prefix="${10:-}" clit
+  local save="${7:-false}" copies="${8:-}" folder="${9:-}" prefix="${10:-}" tuning="${11:-}" clit
+  [ -n "$tuning" ] || tuning='{}'
   save_args_ok "$save" "$copies" "$folder" "$prefix" || return 2
+  # TUNING (loop B): a JSON object of generator name -> whole number, e.g. {"xReady":312}.
+  [[ "$tuning" =~ ^\{(\"[A-Za-z]+\":[0-9]+(,\"[A-Za-z]+\":[0-9]+)*)?\}$ ]] || { echo "make_run_copy: TUNING must be {\"name\":number,...}" >&2; return 2; }
   for f in "$atf" "$cds" "$mobs"; do
     case "$f" in true | false) ;; *)
       echo "make_run_copy: switches must be true or false (got '$atf' '$cds' '$mobs')" >&2; return 2 ;;
@@ -65,7 +68,8 @@ make_run_copy() {
     -e "s/^(export const SAVE_ON = )(true|false);/\\1${save};/" \
     -e "s/^(export const RUN_COPIES: string\\[\\] = ).*;/\\1${clit};/" \
     -e "s/^(export const RUN_FOLDER = ).*;/\\1\"${folder}\";/" \
-    -e "s/^(export const RUN_PREFIX = ).*;/\\1\"${prefix}\";/" "$dest/config.ts"
+    -e "s/^(export const RUN_PREFIX = ).*;/\\1\"${prefix}\";/" \
+    -e "s/^(export const TUNING: \\{ \\[k: string\\]: number \\} = ).*;/\\1${tuning};/" "$dest/config.ts"
   rm -f "$dest/config.ts.bak" "$dest/modelObs.ts.bak"
   grep -q "^export const ABLE_TO_FAIL = ${atf};" "$dest/config.ts" &&
     grep -q "^export const CLOSE_DONT_SAVE = ${cds};" "$dest/config.ts" &&
@@ -75,5 +79,6 @@ make_run_copy() {
     grep -qF "export const RUN_COPIES: string[] = ${clit};" "$dest/config.ts" &&
     grep -qF "export const RUN_FOLDER = \"${folder}\";" "$dest/config.ts" &&
     grep -qF "export const RUN_PREFIX = \"${prefix}\";" "$dest/config.ts" &&
+    grep -qF "export const TUNING: { [k: string]: number } = ${tuning};" "$dest/config.ts" &&
     grep -q 'from "./observe-dom.js"' "$dest/modelObs.ts"
 }

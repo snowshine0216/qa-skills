@@ -17,6 +17,7 @@ const OPTIONS = {
   minutes: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'dry-run': { type: 'boolean' },
 };
 const COMMANDS = ['plan', 'run'];
+const LOOP_COMMANDS = ['triage', 'improve', 'improve-resume', 'canary-check'];
 
 function fail(lines) {
   process.stderr.write(`${lines.join('\n')}\n`);
@@ -47,6 +48,7 @@ function planOptions(values) {
 }
 
 export async function main(argv) {
+  if (LOOP_COMMANDS.includes(argv[0])) return (await import('./loops/cli.mjs')).loopCommand(argv);
   const { values, positionals, error } = parse(argv);
   if (error || !COMMANDS.includes(positionals?.[0]) || (!values['from-run'] && !values.env)) return fail([...(error ? [error] : []), USAGE]);
   const inputs = readInputs(values);

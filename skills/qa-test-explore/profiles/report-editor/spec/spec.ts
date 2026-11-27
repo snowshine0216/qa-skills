@@ -116,7 +116,9 @@ const focused = (w: Weights): Weights => {
   const keep = new Set([...GENERIC, ...C.FOCUS.flatMap((name) => FOCUS_GROUPS[name] ?? [])]);
   return Object.fromEntries(Object.entries(w).map(([k, v]) => [k, keep.has(k as keyof typeof GENERATORS) ? v : 0])) as Weights;
 };
-const W = focused(C.ABLE_TO_FAIL ? GRID_ABLE_TO_FAIL : REPORT_MODE);
+// Loop B overrides (config.ts TUNING) apply to known report-mode generators only; grid mode stays as it is.
+const tuned = (w: Weights): Weights => ({ ...w, ...Object.fromEntries(Object.entries(C.TUNING).filter(([k, v]) => k in w && Number.isFinite(v) && v >= 0)) });
+const W = focused(C.ABLE_TO_FAIL ? GRID_ABLE_TO_FAIL : tuned(REPORT_MODE));
 const branches = (Object.keys(GENERATORS) as (keyof typeof GENERATORS)[])
   .filter((k) => W[k] > 0).map((k): [number, ActionGenerator<ActionTemplate>] => [W[k], GENERATORS[k]]);
 // After an error dialog's OK, nothing but Wait while INV_PANELS_STAY is read (recoverFromError; config.ts OK_*).

@@ -35,9 +35,9 @@ JSON
 if "$TYPES_DIR/node_modules/.bin/tsc" -p "$TYPES_DIR/tsconfig.t32.json"; then echo "[check] tsc: ok"; else echo "[check] tsc: FAILED"; fail=1; fi
 
 load_check() {
-  local name="$1" atf="$2" cds="$3" mobs="${4:-false}" focus="${5:-}" save="${6:-false}" copies="${7:-}" folder="${8:-}" prefix="${9:-}" dir out
+  local name="$1" atf="$2" cds="$3" mobs="${4:-false}" focus="${5:-}" save="${6:-false}" copies="${7:-}" folder="${8:-}" prefix="${9:-}" tuning="${10:-}" dir out
   dir="$(mktemp -d)"
-  make_run_copy "$HERE" "$dir/spec" "$atf" "$cds" "$mobs" "$focus" "$save" "$copies" "$folder" "$prefix" || { echo "[check] load $name: copy FAILED"; fail=1; return; }
+  make_run_copy "$HERE" "$dir/spec" "$atf" "$cds" "$mobs" "$focus" "$save" "$copies" "$folder" "$prefix" "$tuning" || { echo "[check] load $name: copy FAILED"; fail=1; return; }
   out="$(cd "$dir/spec" && "$BOMBADIL" browser test-external --remote-debugger http://127.0.0.1:9 --time-limit 3s \
     --output-path "$dir/run.bin" http://127.0.0.1:9/ spec.ts 2>&1)"
   if grep -q "failed to get web_socket_remote_debugger URL" <<<"$out"; then echo "[check] load $name: ok"
@@ -49,5 +49,5 @@ load_check able-to-fail true false
 load_check close-dont-save false true
 load_check model-obs-focus false false true chipX,removeAll,undoRedo
 # X4 save fence (qa-test-explore): Save on, one run copy, a run folder and a prefix.
-load_check save-on false false false "" true AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA 20261127-0300-r1 XPL_20261127-0300-r1
+load_check save-on false false false "" true AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA 20261127-0300-r1 XPL_20261127-0300-r1 '{"xReady":313}'
 exit "$fail"
