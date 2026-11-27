@@ -79,6 +79,36 @@ describe('Cost by step table (jsdom)', () => {
   })
 })
 
+// SPEC-nft-tab-layout L3: one data-driven note under the step table says what "(not recorded)" is, with its share.
+describe('Cost by step: the (not recorded) note (jsdom)', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const noteOf = () => document.querySelector('.cost-steps-note')
+  const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim()
+
+  it('a (not recorded) row → one note under the table with its records, its USD and the table total', () => {
+    render()
+    expect(document.querySelectorAll('.cost-steps-note')).toHaveLength(1)
+    expect(textOf(noteOf())).toBe('(not recorded) is the cost of 1 record that carries no step trace: $7.96 of $8.56. Today that is the backfilled history; runs that write a stage trace split into steps.')
+    expect(document.querySelector('.cost-steps-table').closest('.table-scroll').nextElementSibling).toBe(noteOf())
+  })
+  it('N is the row\'s record count (usdCoverage.n), $X and $Y come from the data', () => {
+    const steps = [{ ...costSteps.steps[0], usd: 17.93 }, { ...costSteps.steps[3], runs: 9, usd: 525.23, usdCoverage: { k: 9, n: 9 } }]
+    document.body.innerHTML = costStepsSection({ ...fn, costSteps: { ...costSteps, steps } }, {})
+    expect(textOf(noteOf())).toContain('the cost of 9 records that carry no step trace: $525.23 of $543.16.')
+  })
+  it('no (not recorded) row → no note', () => {
+    const steps = costSteps.steps.filter((s) => s.name !== '(not recorded)')
+    document.body.innerHTML = costStepsSection({ ...fn, costSteps: { ...costSteps, steps } }, {})
+    expect(noteOf()).toBeNull()
+  })
+  it('a stage view: the total counts the stage rows, not the step rows under them', () => {
+    const row = (name, usd, stage, kind = 'step') => ({ name, kind, stage, runs: 1, tokens: null, usd, usdSources: ['backfill'], wallMs: null, gateWaitMs: null })
+    const steps = [row('analyze', 3, 'analyze', 'stage'), row('gather', 1, 'analyze'), row('(not recorded)', 2, 'analyze'), row('file', 1, 'file', 'stage'), row('file', 1, 'file')]
+    document.body.innerHTML = costStepsSection({ id: 'automation-review', costSteps: { ...costSteps, steps } }, {})
+    expect(textOf(noteOf())).toContain('the cost of 1 record that carries no step trace: $2.00 of $4.00.')
+  })
+})
+
 describe('per-run cost panel (jsdom)', () => {
   beforeAll(() => {
     globalThis.CSS ??= { escape: (value) => String(value).replace(/["\\]/g, '\\$&') }
