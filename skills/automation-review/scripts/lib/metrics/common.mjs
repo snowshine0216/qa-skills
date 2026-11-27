@@ -1,5 +1,5 @@
 // What every record of a run shares (SPEC D3/D4): the pipeline, round and the record skeleton. Pure.
-import { totalsOf } from '../../../../../lib/task-metrics/index.mjs'
+import { costSourceOf, totalsOf } from '../../../../../lib/task-metrics/index.mjs'
 
 export const SKILL_NAME = 'automation-review'
 export const NO_MODEL = 'none'
@@ -36,12 +36,13 @@ export const numbered = (attempts) => attempts.map((a, i) => ({ ...a, n: i + 1 }
 /**
  * The cost source and costs of a list of attempts (SPEC D3): only rule attempts → known zero ('reported');
  * any unknown cost → the whole record is 'unavailable' with null costs (a total with an unknown part is unknown,
- * never 0); else 'transcript'.
+ * never 0); else costSourceOf(attempts): 'transcript' when every attempt is transcript-priced, 'reported' when one
+ * names cost_source 'reported' (a scheduled session's attempt, sessionAttempt.mjs), so a later merge never relabels it.
  */
 export const normalizeCosts = (attempts) => {
   if (attempts.every((a) => a.kind === 'rule')) return { source: 'reported', attempts: attempts.map((a) => ({ ...a, llm_cost_usd: 0 })) }
   if (attempts.some((a) => a.llm_cost_usd === null)) return { source: 'unavailable', attempts: attempts.map((a) => ({ ...a, llm_cost_usd: null })) }
-  return { source: 'transcript', attempts }
+  return { source: costSourceOf(attempts), attempts }
 }
 
 /** The qa-task-metrics/v1 record skeleton: totals from the attempts, evaluation unsettled. */
