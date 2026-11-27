@@ -64,8 +64,9 @@ const single = (id, ledger, options, values) => {
 }
 
 // `--breakdown feature` with no --metric: the Cost by feature → round totals (SPEC-plan-run-metrics M5), from the
-// same featureRounds() call as /api/functions. With --metric, `feature` stays the metric's feature dimension.
-const featureTotals = (rows, options) => featureRounds(rows, options).features.map(({ key, totals }) => ({ key, totals }))
+// same featureRounds() call as /api/functions, with pricedUsd (the lower bound of a partly priced USD).
+// With --metric, `feature` stays the metric's feature dimension.
+const featureTotals = (rows, options) => featureRounds(rows, options).features.map(({ key, totals, pricedUsd }) => ({ key, totals, pricedUsd }))
 
 // `--breakdown defect-stage`: the Defect verify per-stage table and the batch overhead (SPEC-verify-metrics), from the
 // same defectVerify() call as /api/functions.

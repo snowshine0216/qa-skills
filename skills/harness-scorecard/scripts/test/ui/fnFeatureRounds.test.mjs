@@ -56,6 +56,14 @@ describe('Cost by feature → round: the feature table', () => {
     expect(cells[2]).toBe('not recorded')
   })
 
+  it('a partly priced feature reads "$X+ (k of n priced)" for the priced rounds\' USD; a fully priced column reads "$X"', () => {
+    const unpriced = { ...run, id: 'task-metric:qa-test-run:test_run:20261126-1400', facts: { ...run.facts, runId: '20261126-1400', roundId: 'BCIN-6386@run-20261126-1400', costUsd: null, costSource: 'unavailable', steps: null } }
+    const partial = dom(featureRoundsSection(featureRounds([...featureRoundRows, unpriced], { filter: {} })))
+    const row = [...partial.querySelectorAll('tbody.fr-feature')].find((b) => b.dataset.feature === 'BCIN-6386')
+    const cells = [...row.querySelectorAll('tr.fr-row td')].map((td) => td.textContent.trim())
+    expect(cells.slice(1, 4)).toEqual(['$15.25+ (2 of 3 priced)', '$11.25', '$4.00+ (1 of 2 priced)'])
+  })
+
   it('USD headers are sort buttons for the generic table sort; a USD sort keeps the no-feature row last', () => {
     expect(host.querySelector('button[data-sort-table="feature-rounds"][data-sort-column="usd"]')).not.toBeNull()
     const sorted = dom(featureRoundsSection(block, { sorts: { 'feature-rounds': { column: 'usd', dir: 'asc' } } }))
