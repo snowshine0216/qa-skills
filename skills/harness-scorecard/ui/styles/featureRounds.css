@@ -42,11 +42,16 @@
 .fr-feature:has(.fr-pick:checked) .fr-detail { display: table-row; }
 .fr-feature:has(.fr-pick:checked) .fr-row { background: var(--accent-soft); }
 .fr-detail > td { padding: var(--s3) var(--s4); background: var(--surface); }
+/* The detail cell spans the whole (scrolling) table; its content stays pinned to the visible part of the scroll box.
+   The table's scroll box is an inline-size container, so 100cqi is its visible width (less the cell padding);
+   the vw cap is the fallback where container units are not supported. */
+.fr-section .table-scroll { container-type: inline-size; }
+.fr-detail-inner { position: sticky; left: 0; box-sizing: border-box; min-width: 0; width: calc(100cqi - 2 * var(--s4)); max-width: min(100%, calc(100vw - 4rem)); }
 .fr-detail h4 { margin: 0 0 var(--s2); font-size: 12px; font-weight: 600; }
 .fr-detail h4 small { color: var(--mute); font-weight: 400; }
 
 /* Rounds: label | bar | value; the value carries the folder, skill version and any unstamped note. */
-.fr-round .fv-row { grid-template-columns: 14rem minmax(12rem, 1fr) 22rem; }
+.fr-round .fv-row { grid-template-columns: minmax(8rem, 14rem) minmax(6rem, 1fr) minmax(12rem, 22rem); }
 .fr-round .fv-value small { display: inline-block; }
 .fr-round .fv-value small.fr-unstamped { display: block; color: var(--accent-ink); }
 .fr-time { display: grid; gap: 2px; margin-top: var(--s3); padding-top: var(--s2); border-top: 1px dashed var(--line); }
@@ -60,6 +65,10 @@
 .fr-section:has(.fr-toggle input[value="machine"]:checked) .fr-measure-machine { display: block; }
 
 @media (max-width: 720px) {
-  .fr-round .fv-row { grid-template-columns: minmax(0, 1fr) 9.5rem; }
+  /* Label, bar and value each on their own line: the value text sits under its bar, the bar keeps the full width. */
+  .fr-round .fv-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .fr-round .fv-row .fv-label, .fr-round .fv-row .fv-value { grid-column: 1; text-align: left; }
+  .fr-round + .fr-round { border-top: 1px solid var(--line); padding-top: 4px; }
   .fr-detail > td { padding: var(--s2); }
+  .fr-detail-inner { width: calc(100cqi - 2 * var(--s2)); max-width: min(100%, calc(100vw - 3rem)); }
 }

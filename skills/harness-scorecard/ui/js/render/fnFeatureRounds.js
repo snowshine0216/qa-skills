@@ -32,12 +32,16 @@ const headCell = (sort) => ([key, label]) => {
 const totalCells = (f) => COLUMNS.slice(2, -1).map(([key, , , fmt]) => `<td class="num">${shown(f.totals[key], fmt)}</td>`).join('');
 const keyCell = (f, i) => `<th scope="row" class="mono"><label class="fr-key"><input type="radio" class="fr-pick" name="fr-feature" id="fr-pick-${i}" aria-controls="fr-detail-${i}" aria-label="Show the rounds of ${esc(featureLabel(f))}"> ${esc(featureLabel(f))}</label></th>`;
 
-const detail = (f, i) => `<tr class="fr-detail" id="fr-detail-${i}"><td colspan="${COLUMNS.length}">
+// The detail sits in a sticky wrapper (featureRounds.css) so it stays inside the scroll viewport on a narrow screen.
+const detail = (f, i) => `<tr class="fr-detail" id="fr-detail-${i}"><td colspan="${COLUMNS.length}"><div class="fr-detail-inner">
     <h4>${esc(featureLabel(f))} <small>${f.n} ${f.n === 1 ? 'round' : 'rounds'}, in time order</small></h4>
-    ${measureBlocks(f, featureLabel(f))}${timeBlock(f, featureLabel(f))}</td></tr>`;
+    ${measureBlocks(f, featureLabel(f))}${timeBlock(f, featureLabel(f))}</div></td></tr>`;
+
+// Folders: the plan folders only; a test run's RUN_ID is named in its round label instead (the API's folders keep both).
+const planFolders = (f) => [...new Set(f.rounds.filter((r) => r.skill === 'qa-test-plan').map((r) => r.folder).filter(Boolean))].sort();
 
 const featureBody = (f, i) => `<tbody class="fr-feature${f.key === null ? ' no-key' : ''}" data-feature="${esc(f.key ?? '')}">
-    <tr class="fr-row">${keyCell(f, i)}<td>${esc(f.folders.join(', ')) || '—'}</td>${totalCells(f)}<td class="num">${f.k} of ${f.n} priced</td></tr>
+    <tr class="fr-row">${keyCell(f, i)}<td>${esc(planFolders(f).join(', ')) || '—'}</td>${totalCells(f)}<td class="num">${f.k} of ${f.n} priced</td></tr>
     ${detail(f, i)}</tbody>`;
 
 // A USD header sort orders the keyed features; the no-feature row stays last.

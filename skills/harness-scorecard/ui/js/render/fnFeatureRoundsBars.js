@@ -1,19 +1,21 @@
 // Cost by feature → round (SPEC-plan-run-metrics M5): the bars of one chosen feature. Pure HTML + inline SVG.
 // One stacked bar per round and measure, one segment per step: TLA+ steps take the Formal tab's fv-model-*
 // classes, PBT its own colour, agent / lane / subagent steps alternate two shades, gate and unrecorded steps
-// are muted. An unavailable round (usd null) is a hatched empty bar reading "cost unavailable", never $0.
+// are muted. A round whose value for the chosen measure is unknown (USD: usd null; tokens, AI or machine time:
+// that total null) is a hatched empty bar labelled by measure ("cost unavailable", "tokens not recorded", ...),
+// never 0. Otherwise its steps are drawn; a step with no value for the measure adds nothing.
 // A second bar per round shows time: AI, then machine, then the owner's gate clock, with the reported minutes.
 import { compactCount, duration, esc, usd, whole } from '../format.js';
 import { NOT_RECORDED, barRow, isNum, minutes, stackedSvg } from './formalSvg.js';
 
 export const secs = (s) => (isNum(s) ? duration(s * 1000) : NOT_RECORDED);
 
-// key: the radio value; step: the step field; total: the round totals field.
+// key: the radio value; step: the step field; total: the round totals field; missing: the hatched bar's text.
 export const MEASURES = [
-  { key: 'usd', step: 'llm_cost_usd', total: 'usd', label: 'USD', fmt: (v) => usd(v) },
-  { key: 'tokens', step: 'tokens', total: 'tokens', label: 'tokens', fmt: (v) => `${compactCount(v)} tokens` },
-  { key: 'ai', step: 'ai_seconds', total: 'aiSeconds', label: 'AI time', fmt: secs },
-  { key: 'machine', step: 'machine_seconds', total: 'machineSeconds', label: 'machine time', fmt: secs },
+  { key: 'usd', step: 'llm_cost_usd', total: 'usd', label: 'USD', fmt: (v) => usd(v), missing: 'cost unavailable' },
+  { key: 'tokens', step: 'tokens', total: 'tokens', label: 'tokens', fmt: (v) => `${compactCount(v)} tokens`, missing: 'tokens not recorded' },
+  { key: 'ai', step: 'ai_seconds', total: 'aiSeconds', label: 'AI time', fmt: secs, missing: 'AI time not recorded' },
+  { key: 'machine', step: 'machine_seconds', total: 'machineSeconds', label: 'machine time', fmt: secs, missing: 'machine time not recorded' },
 ];
 
 const MODEL_CLS = { 'model-author': 'fv-model-1', 'model-run': 'fv-model-2', coverage: 'fv-model-3' };
@@ -36,14 +38,15 @@ export const roundLabel = (round) => {
   return `${round.skill} ${round.folder ?? ''}`.trim();
 };
 
-const metaText = (round) => [round.folder, `${round.skill}${round.harnessVersion ? ` ${round.harnessVersion}` : ''}`].filter(Boolean).join(' · ');
+// A test run's folder is its RUN_ID, already in the label ("run <RUN_ID>"), so its meta is the skill version only.
+const metaText = (round) => [round.skill === 'qa-test-run' ? null : round.folder, `${round.skill}${round.harnessVersion ? ` ${round.harnessVersion}` : ''}`].filter(Boolean).join(' · ');
 const unstamped = (round) => {
   const n = round.totals?.unstampedActivity;
   return isNum(n) && n > 0 ? ` <small class="fr-unstamped">${n} unstamped ${n === 1 ? 'activity' : 'activities'}: agent work outside every stamped session</small>` : '';
 };
 const valueHtml = (round, main) => `<b>${esc(main)}</b> <small>${esc(metaText(round))}</small>${unstamped(round)}`;
 
-const unavailableSvg = (label) => `<svg class="fv-bar fr-bar-unavailable" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(label)}: cost unavailable" focusable="false"><rect class="fr-hatch" x="0" y="0" width="100" height="10"></rect></svg>`;
+const unavailableSvg = (label, missing) => `<svg class="fv-bar fr-bar-unavailable" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="${esc(label)}: ${esc(missing)}" focusable="false"><rect class="fr-hatch" x="0" y="0" width="100" height="10"></rect></svg>`;
 
 const stepParts = (round, m) => {
   if (!Array.isArray(round.steps)) return [{ value: round.totals[m.total], cls: 'fv-step-a', data: { step: 'steps not recorded' }, label: 'steps not recorded' }];
@@ -57,11 +60,11 @@ const stepParts = (round, m) => {
 const measureRound = (m, scale, featureLabel) => (round) => {
   const label = roundLabel(round);
   const name = `${featureLabel} ${label}`;
-  if (round.usd === null) return `<div class="fr-round fr-unavailable">${barRow(label, unavailableSvg(name), valueHtml(round, 'cost unavailable'))}</div>`;
+  const total = m.key === 'usd' ? round.usd : round.totals[m.total];
+  if (!isNum(total)) return `<div class="fr-round fr-unavailable">${barRow(label, unavailableSvg(name, m.missing), valueHtml(round, m.missing))}</div>`;
   const parts = stepParts(round, m);
-  const total = round.totals[m.total];
   const svg = stackedSvg(parts, { label: `${name} ${m.label} by step: ${parts.map((p) => p.label).join('; ')}`, scale });
-  return `<div class="fr-round">${barRow(label, svg, valueHtml(round, isNum(total) ? m.fmt(total) : NOT_RECORDED))}</div>`;
+  return `<div class="fr-round">${barRow(label, svg, valueHtml(round, m.fmt(total)))}</div>`;
 };
 
 const scaleOf = (values) => Math.max(0, ...values.filter(isNum)) || undefined;

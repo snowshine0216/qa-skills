@@ -45,6 +45,11 @@ describe('Cost by feature → round: the feature table', () => {
     expect(bodyOf('BCIN-1140').querySelector('tr.fr-row td:last-child').textContent.trim()).toBe('0 of 1 priced')
   })
 
+  it('the Folders cell lists plan folders only, never test-run ids; a feature with no plan folder reads —', () => {
+    expect(bodyOf('BCIN-6386').querySelector('tr.fr-row td').textContent.trim()).toBe('BCIN-6386-formal')
+    expect(bodyOf('').querySelector('tr.fr-row td').textContent.trim()).toBe('—')
+  })
+
   it('an unknown total reads "not recorded", never $0', () => {
     const cells = [...bodyOf('BCIN-1140').querySelectorAll('tr.fr-row td')].map((td) => td.textContent.trim())
     expect(cells[1]).toBe('not recorded')
@@ -78,6 +83,23 @@ describe('Cost by feature → round: a chosen row', () => {
     expect(usdBlock.querySelectorAll('.fr-round')[0].querySelectorAll('svg rect:not(.fv-track)')).toHaveLength(2)
   })
 
+  it('a run round names its RUN_ID in the label only; its value text keeps the skill version, not the run id', () => {
+    const value = bodyOf('BCIN-6386').querySelectorAll('.fr-measure-usd .fr-round .fv-value')[1].textContent
+    expect(value).toContain('qa-test-run 0.2.0')
+    expect(value).not.toContain('20261126-0952')
+  })
+
+  it('the detail content sits in a wrapper that stays inside the scroll viewport on narrow screens', () => {
+    const cell = bodyOf('BCIN-6386').querySelector('tr.fr-detail > td')
+    expect(cell.children).toHaveLength(1)
+    expect(cell.firstElementChild.classList.contains('fr-detail-inner')).toBe(true)
+    const css = readFileSync(resolve(import.meta.dirname, '../../../ui/styles/featureRounds.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const rule = css.match(/\.fr-detail-inner\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toMatch(/position:\s*sticky/)
+    expect(rule).toMatch(/left:\s*0/)
+    expect(rule).toMatch(/max-width:[^;]*100vw/)
+  })
+
   it('TLA+ steps carry the fv-model class, PBT its own, lanes alternate, gate and unrecorded steps are muted', () => {
     const body = bodyOf('BCIN-6386')
     expect(body.querySelector('.fr-measure-usd rect[data-step="model-run"]').getAttribute('class')).toMatch(/^fv-model-\d$/)
@@ -109,6 +131,30 @@ describe('Cost by feature → round: a chosen row', () => {
     expect(round.querySelector('svg.fr-bar-unavailable')).not.toBeNull()
     expect(round.textContent).toContain('cost unavailable')
     expect(round.textContent).not.toContain('$0.00')
+  })
+
+  it('a round with usd null but machine seconds: machine segments under machine time, hatched under the unknown measures', () => {
+    const [plan] = featureRoundRows
+    const bare = (name, group, machine) => ({ ...step(name, group, null, machine), tokens: null, ai_seconds: null })
+    const r2 = { ...plan, id: 'task-metric:qa-test-plan:plan_round:BCIN-7000:r2', facts: { ...plan.facts, runId: 'BCIN-7000', roundId: 'BCIN-7000@plan-r2', jiraKey: 'BCIN-7000', costUsd: null, costSource: 'unavailable',
+      steps: [bare('pbt', 'pbt', 28), bare('coverage', 'tla', 598)], context: { folder: 'BCIN-7000', unstamped_activity: 0 } } }
+    const one = dom(featureRoundsSection(featureRounds([r2], { filter: {} })))
+    const machine = one.querySelector('.fr-measure-machine .fr-round')
+    expect(machine.querySelector('svg.fr-bar-unavailable')).toBeNull()
+    expect([...machine.querySelectorAll('rect:not(.fv-track)')].map((r) => r.dataset.step)).toEqual(['pbt', 'coverage'])
+    expect(machine.textContent).toContain('10 min')
+    const hatched = (m) => one.querySelector(`.fr-measure-${m} .fr-round`)
+    expect(hatched('usd').querySelector('svg.fr-bar-unavailable')).not.toBeNull()
+    expect(hatched('usd').textContent).toContain('cost unavailable')
+    expect(hatched('tokens').textContent).toContain('tokens not recorded')
+    expect(hatched('ai').textContent).toContain('AI time not recorded')
+    expect(hatched('ai').querySelector('svg.fr-bar-unavailable').getAttribute('aria-label')).toContain('AI time not recorded')
+  })
+
+  it('machine time not recorded (steps null) is hatched with its own label', () => {
+    const machine = bodyOf('BCIN-1140').querySelector('.fr-measure-machine .fr-round')
+    expect(machine.querySelector('svg.fr-bar-unavailable')).not.toBeNull()
+    expect(machine.textContent).toContain('machine time not recorded')
   })
 
   it('agent work outside every stamped session shows a short note on its round', () => {
