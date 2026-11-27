@@ -49,14 +49,23 @@ export const detailRow = (rounds, colspan) => {
     ${measureBlocks(rounds, label)}${timeBlock(rounds, label)}</div></td></tr>`;
 };
 
-// features: the by-feature rows; block: featureRounds (or none). A matched row carries `rounds`; an unmatched rounds
+// features: the by-feature rows; block: featureRounds (or none). A matched row carries `rounds`; the no-feature group
+// (key null) joins the by-feature no-key row ("(no feature key)") when there is one; any other unmatched rounds
 // feature becomes a rounds-only row keyed by its label.
+const isNoKeyRow = (f) => f.key.startsWith('(');
+const roundsFor = (byKey, noKeyRounds, noKeyRow) => (f) => {
+  if (byKey.has(f.key)) return { ...f, rounds: byKey.get(f.key) };
+  return f === noKeyRow && noKeyRounds ? { ...f, rounds: noKeyRounds } : f;
+};
+
 export const withRounds = (features, block) => {
   const rounds = (block?.features ?? []).map((f, index) => ({ ...f, index }));
   const byKey = new Map(rounds.filter((r) => r.key !== null).map((r) => [r.key, r]));
+  const noKeyRounds = rounds.find((r) => r.key === null) ?? null;
+  const noKeyRow = features.find(isNoKeyRow) ?? null;
   const keys = new Set(features.map((f) => f.key));
-  const matched = features.map((f) => (byKey.has(f.key) ? { ...f, rounds: byKey.get(f.key) } : f));
-  const appended = rounds.filter((r) => r.key === null || !keys.has(r.key))
+  const matched = features.map(roundsFor(byKey, noKeyRounds, noKeyRow));
+  const appended = rounds.filter((r) => (r.key === null ? !noKeyRow : !keys.has(r.key)))
     .map((r) => ({ key: featureLabel(r), roundsOnly: true, noKey: r.key === null, rounds: r }));
   return [...matched, ...appended];
 };

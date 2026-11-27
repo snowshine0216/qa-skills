@@ -10,6 +10,7 @@ import { apiResponse } from '../../lib/ui/api.mjs'
 import { featureRounds } from '../../lib/ui/featureRounds.mjs'
 import { receipt } from '../metrics/taskMetricFixtures.mjs'
 import { featureSection } from '../../../ui/js/render/fnFeatures.js'
+import { withRounds } from '../../../ui/js/render/fnFeatureDetail.js'
 import { functionPanel } from '../../../ui/js/render/fnPanel.js'
 import { featureRoundRows } from './featureRoundsFixtures.mjs'
 
@@ -112,6 +113,13 @@ describe('By feature: one table with the rounds', () => {
     expect(row.classList.contains('no-key')).toBe(true)
     expect(row.querySelector('[data-filter-value]')).toBeNull()
     expect(detailOf('No feature').querySelector('h4').textContent).toContain('No feature')
+  })
+
+  it('the no-feature rounds join the by-feature "(no feature key)" row instead of adding a second no-feature row', () => {
+    const rows = withRounds([{ key: 'BCIN-1' }, { key: '(no feature key)' }], { features: [{ key: null, n: 1, rounds: [] }, { key: 'BCIN-1', n: 2, rounds: [] }] })
+    expect(rows.map((r) => r.key)).toEqual(['BCIN-1', '(no feature key)'])
+    expect(rows[1].rounds).toMatchObject({ key: null, index: 0 })
+    expect(rows[1].roundsOnly).toBeUndefined()
   })
 
   it('a header sort keeps each detail right under its row', () => {
