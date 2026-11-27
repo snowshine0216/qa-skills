@@ -55,7 +55,7 @@ Per run r and session s:
   skipped (`LIVE_RECORD`). Order: choose → build → validate all → reconcile → write; any failure → zero writes. Identical output on a re-run, so
   `writeTaskMetrics` writes nothing the second time.
 
-## Expected numbers (ledger copy, 2026-11-27)
+## Expected numbers (ledger copy taken 2026-11-27 before the 03:55 UTC collect; BCIN-10750 added since)
 
 | Skill | Records (ledger split) | Rest of session (excluded) | T0 |
 |---|---|---|---|
@@ -69,8 +69,10 @@ Per run r and session s:
 ## Coordinator decisions (owner to confirm at Checkpoint G)
 
 1. Rest of session is in no record (plan 14.57, fix 34.79, verify 14.71): records equal today's scorecard, not whole-session sums.
-2. A transcript beats a ledger row. Transcript-priced amounts that differ from the ledger split warn above `SUM_TOLERANCE` and abort above $0.01
-   (a rate-table change should not block, a real gap should).
+2. A transcript beats a ledger row when it reproduces the ledger split of its own sessions: a difference above `SUM_TOLERANCE` warns
+   (`TRANSCRIPT_DIFFERS`); above $0.01 the run falls back to the ledger source (`TRANSCRIPT_FALLBACK`, warn), so no total is lost. Real case:
+   BCIN-10750 r1 ends at the owner-review close (08:40:30) while its stamp and the ledger window run to 08:40:37; the live record misses that
+   tail ($6.2119 vs $6.3024), so the backfill uses the ledger's traced run-cost for it. (Revised 2026-11-27 after the sandbox dry run.)
 3. A run paid by a shared record gets a usd-0 `backfill` link attempt (not null, which would blank known costs).
 4. qa-wdio-fix-jobs: only the record of the round in force at the folder's last session end is kept.
 5. The 15 verdictless batch defect-verify runs get no run record; their cost is in 3 `shared_session` records.
@@ -79,3 +81,5 @@ Per run r and session s:
 8. shared_session host = first run folder by path; Codex multi-run sessions get an unavailable shared record keeping the tokens.
 9. BCIN-10750 (transcript rounds, no ledger row) is written, reported as "records only".
 10. Any live record of the skill in a folder blocks that folder.
+11. T0 checks warn (`T0_DIFFERS`), never abort: T0 is the 2026-11-26 snapshot and the ledger has moved since (a collect on 2026-11-27 added
+    BCIN-10750). The hard gate is the reconciliation against the current ledger. (Added 2026-11-27.)

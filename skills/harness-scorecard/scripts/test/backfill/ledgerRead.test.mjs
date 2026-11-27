@@ -45,6 +45,10 @@ describe('readLedgerUsage (temp sqlite)', () => {
     ])
   })
 
+  it('carries each row revision written_at as writtenAt', () => {
+    expect(readLedgerUsage({ path }).rows.map((r) => r.writtenAt)).toEqual(['2026-11-20T00:00:00Z', '2026-11-20T00:00:00Z'])
+  })
+
   it('leaves the ledger file untouched (size and mtime)', () => {
     const before = statSync(path)
     readLedgerUsage({ path })
