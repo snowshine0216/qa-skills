@@ -526,28 +526,28 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `readers/usage/adopted.mjs`, `metrics/totals.mjs`, `metrics/cost.mjs`, `metrics/costSkills.mjs`, tests
 
-- [ ] **T38 Formal tab and Cost by step from records** (M) · deps: T37
+- [x] **T38 Formal tab and Cost by step from records** (M) · deps: T37 — done 2026-11-27; Cost by step run totals = Spend for every function on the real records
   - `formalShare`, `formalCosts`, `formalTab` and `costSteps*` read `steps` from records.
   - Acceptance:
     - the formalApi, formalCosts and costStepsSession tests keep their output
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `metrics/formalShare.mjs`, `ui/formalCosts.mjs`, `ui/formalTab.mjs`, `ui/costSteps.mjs`, `ui/costStepRows.mjs`
 
-- [ ] **T39 Feature cost, dims and the evidence panels from records** (M) · deps: T37
+- [x] **T39 Feature cost, dims and the evidence panels from records** (M) · deps: T37 — done 2026-11-27; All features = New feature test Spend (543.1560); panels list record paths; costSessions → costRecords
   - `featureCost`, `featureTable`, `dims` (feature from `jira_key`), `costSessions` ("records behind a number"), and `plan`/`author`/`evidenceParts` (the record list, transcript location removed).
   - Acceptance:
     - the tests keep their values, and the panels show record paths
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `ui/featureCost.mjs`, `metrics/dims.mjs`, `ui/costSessions.mjs`, `ui/evidenceParts.mjs`, `ui/planEvidence.mjs` (`authorEvidence` in a follow-up commit)
 
-- [ ] **T40 Settle and merge without usage lanes** (M) · deps: T37
+- [x] **T40 Settle and merge without usage lanes** (M) · deps: T37 — done 2026-11-27; linkRecords links the same 316 units the usage join did; no flip-flop across collects
   - `collector/settle/usage.mjs` links units to records by run id, key and PR, and takes the model from the record. The `collector/merge.mjs` carry-over is removed.
   - Acceptance:
     - the settle tests keep their unit links
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `collector/settle/usage.mjs`, `collector/merge.mjs`, `ledger/origin.mjs`, tests
 
-- [ ] **T41 Delete the log readers; retire the usage lanes** (M) · deps: T38, T39, T40
+- [x] **T41 Delete the log readers; retire the usage lanes** (M) · deps: T38, T39, T40 — done 2026-11-27; sandbox collect retired 81 usage rows once, second collect 0; 64 cost/time values identical
   - Deletes `readers/usage/` log readers and `readers/areview/sessionLog*`. The usage source keeps only stamps. The `session-usage` and `run-cost` families are retired once.
   - Acceptance:
     - the suite is green, and `collect` writes no usage-lane row
