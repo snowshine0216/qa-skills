@@ -11,8 +11,23 @@
     {
       "name": "run-dashboard",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["tools/run-dashboard/server.mjs", "--port", "4317"],
+      "runtimeArgs": [
+        "tools/run-dashboard/server.mjs",
+        "--port",
+        "4317"
+      ],
       "port": 4317
+    },
+    {
+      "name": "harness-scorecard",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/automation-review-auto-mode-cf7892/skills/harness-scorecard/scripts/run.mjs",
+        "serve",
+        "--port",
+        "8127"
+      ],
+      "port": 8127
     }
   ]
 }

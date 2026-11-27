@@ -19,7 +19,8 @@ const STEP_STAGES = Object.freeze({
 const areviewStageOf = (skill, step) => (AREVIEW_STAGES[skill] && STEP_STAGES[step]) || AREVIEW_STAGES[skill] || skill
 
 export const COST_STEP_VIEWS = Object.freeze({
-  'defect-verify': Object.freeze({}),
+  // Defect verify: flat steps, each with one row per ticket (SPEC defect-verify-auto-mode C6).
+  'defect-verify': Object.freeze({ byTicket: true }),
   // Automation fix (§4.3): flat steps of both fix skills (agent work, worktree, validate, scan, candidate,
   // local-run, publish, record-pr, (between steps)), in trace order.
   'automation-fix': Object.freeze({}),

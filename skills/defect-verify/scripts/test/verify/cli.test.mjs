@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runVerify } from '../../lib/verify/cli.mjs'
+import { QUEUE_JQL } from '../../lib/verify/query.mjs'
+import { consumptionQueueJql } from '../../../../../lib/qa-owners/consumption.mjs'
 
 const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 
@@ -34,6 +36,23 @@ const deps = (over = {}) => {
 }
 
 const RESOLVE_LINE = 'close: jira issue move BCIN-1 Resolve   (transition 31: Resolve -> Done)'
+
+describe('runVerify list scope (auto-mode A4)', () => {
+  const capture = () => {
+    const queries = []
+    return { queries, d: deps({ listIssues: async (where) => { queries.push(where); return [] } }) }
+  }
+  it('list queries the consumption QA owners, ORDER BY split off', async () => {
+    const { queries, d } = capture()
+    await runVerify(['list'], d)
+    expect(queries).toEqual([consumptionQueueJql().replace(/ ORDER BY.*$/, '')])
+  })
+  it('list --mine queries the currentUser queue', async () => {
+    const { queries, d } = capture()
+    await runVerify(['list', '--mine', '--json'], d)
+    expect(queries).toEqual([QUEUE_JQL.replace(/ ORDER BY.*$/, '')])
+  })
+})
 
 describe('runVerify list', () => {
   it('prints the oldest-updated defect first', async () => {
@@ -273,6 +292,58 @@ describe('runVerify apply --run-dir', () => {
     expect(res.code).toBe(0)
     expect(d.calls).toHaveLength(1)
     expect(res.stderr).toMatch(/warning.*disk gone/i)
+  })
+
+  describe('auto mode (auto-mode A3)', () => {
+    const auto = (over = {}) => traced({ readJson: () => ({ mode: 'auto', at: 'x' }), readTrace: () => [], ...over })
+    it('an auto run applies without --confirmed or approve-verdict: label, then the close on pass', async () => {
+      const d = auto()
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(res.code).toBe(0)
+      expect(res.stdout).toContain(RESOLVE_LINE)
+      expect(d.calls.map((a) => a[1])).toEqual(['edit', 'move'])
+      expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
+      expect(applyJson(d)).toMatchObject({ confirmed: true, outcome: 'applied', exitCode: 0 })
+    })
+    it('failed and blocked only label', async () => {
+      for (const verdict of ['failed', 'blocked']) {
+        const d = auto()
+        expect((await runVerify(['apply', 'BCIN-1', '--verdict', verdict, '--run-dir', RUN_DIR], d)).code).toBe(0)
+        expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', `ai-verify-${verdict}`, '--no-input']])
+        expect(d.fetched).toEqual([])
+      }
+    })
+    it('an interactive mode.json still prints the plan and exits 4', async () => {
+      const d = traced({ readJson: () => ({ mode: 'interactive' }) })
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+    it('without --run-dir the plan is printed (exit 4), whatever a reader would say', async () => {
+      const d = auto()
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass'], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+    it('a --run-dir outside output/defect-verify is never auto', async () => {
+      const d = auto()
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', '/tmp/elsewhere'], d)).code).toBe(4)
+      expect(d.calls).toEqual([])
+    })
+  })
+})
+
+describe('runVerify owner (auto-mode A5)', () => {
+  const withIssue = (issue) => deps({ fetchIssueWithNames: async () => issue })
+  it('prints the QA owner as JSON', async () => {
+    const res = await runVerify(['owner', 'BCIN-1', '--json'], withIssue({ names: { customfield_7: 'QA Owner' }, fields: { customfield_7: { accountId: 'a1', displayName: 'Q' } } }))
+    expect(res.code).toBe(0)
+    expect(JSON.parse(res.stdout)).toEqual({ accountId: 'a1', displayName: 'Q', source: 'qa-owner' })
+  })
+  it('a Jira failure exits 3', async () => {
+    const res = await runVerify(['owner', 'BCIN-1'], deps({ fetchIssueWithNames: async () => { throw new Error('401') } }))
+    expect(res).toMatchObject({ code: 3, stderr: 'owner failed: Jira error: 401\n' })
+  })
+  it('is in the usage text', async () => {
+    expect((await runVerify(['nope'], deps())).stderr).toContain('owner <KEY> [--json]')
   })
 })
 

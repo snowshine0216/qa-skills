@@ -5,7 +5,7 @@ import { COST_STEP_VIEWS } from '../../lib/ui/costStepViews.mjs'
 
 describe('COST_STEP_VIEWS', () => {
   it('Defect verify, New feature test and Formal verification are flat step views', () => {
-    expect(COST_STEP_VIEWS['defect-verify']).toEqual({})
+    expect(COST_STEP_VIEWS['defect-verify']).toEqual({ byTicket: true }) // flat, each step split per ticket (C6)
     expect(COST_STEP_VIEWS['new-feature-test']).toEqual({})
     expect(COST_STEP_VIEWS['formal-verification']).toEqual({})
   })

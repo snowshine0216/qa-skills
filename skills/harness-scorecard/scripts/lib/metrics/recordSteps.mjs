@@ -20,13 +20,20 @@ export const stepTotal = (steps, field) => {
 /** facts.steps → true when one step is a recorded step, not '(not recorded)'. */
 export const isTraced = (steps) => Array.isArray(steps) && steps.some((s) => s.name !== NOT_RECORDED)
 
-/** A record step, the record's cost source → { name, status, group, phase, usd, usdSource, tokens, aiMs, wallMs, gateWaitMs }. */
-export const stepView = (step, costSource) => {
+const NO_MODEL = Object.freeze({ model: null, effort: null })
+const textOr = (v, fallback) => (typeof v === 'string' && v !== '' ? v : fallback ?? null)
+
+/**
+ * A record step, the record's cost source, the record's model and effort (the fallback when the step names none,
+ * SPEC defect-verify-auto-mode C6) → { name, status, group, phase, usd, usdSource, tokens, aiMs, wallMs, gateWaitMs, model, effort }.
+ */
+export const stepView = (step, costSource, fallback = NO_MODEL) => {
   const usd = numberOrNull(step.llm_cost_usd)
   const wallMs = msOf(step.wall_seconds)
   return {
     name: step.name, status: step.status ?? null, group: step.group ?? null, phase: step.phase ?? null,
     usd, usdSource: usd === null ? null : costSource ?? null, tokens: numberOrNull(step.tokens),
     aiMs: msOf(step.ai_seconds), wallMs, gateWaitMs: step.group === GATE_GROUP ? wallMs : 0, shared: false,
+    model: textOr(step.model, fallback.model), effort: textOr(step.effort, fallback.effort),
   }
 }

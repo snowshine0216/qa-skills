@@ -111,6 +111,30 @@ describe('issueRows: verify row', () => {
   })
 })
 
+// SPEC defect-verify-auto-mode B2: each verify row keeps its QA owner for the per-owner coverage drilldown.
+describe('issueRows: verify row QA owner', () => {
+  const ada = { accountId: 'acc-1', displayName: 'Ada Lovelace', emailAddress: 'ada@example.com' }
+  const bob = { accountId: 'acc-2', displayName: 'Bob' }
+  const withOwners = (owners) => ({ ...OWNERSHIP, owners: new Map(owners) })
+
+  it('the defect\'s own QA Owner wins over its owned feature\'s', () => {
+    const issue = withFields(linked('BCIN-10631'), { customfield_10520: ada })
+    const verify = lane(rowsOf(issue, { ownership: withOwners([['BCIN-152', bob]]) }), 'verify')
+    expect(verify.facts.qaOwner).toEqual({ accountId: 'acc-1', displayName: 'Ada Lovelace' })
+    expect(JSON.stringify(verify)).not.toContain('example.com')
+  })
+
+  it('with no QA Owner on the defect, the owned feature\'s owner', () => {
+    const verify = lane(rowsOf(linked('BCIN-10631'), { ownership: withOwners([['BCIN-152', { accountId: 'acc-2', displayName: 'Bob' }]]) }), 'verify')
+    expect(verify.facts.featureKeys).toContain('BCIN-152')
+    expect(verify.facts.qaOwner).toEqual({ accountId: 'acc-2', displayName: 'Bob' })
+  })
+
+  it('no owner anywhere → null', () => {
+    expect(lane(rowsOf(linked('BCIN-10631')), 'verify').facts.qaOwner).toBe(null)
+  })
+})
+
 describe('issueRows: escape row', () => {
   it('ai-escaped label or Affected Customers set → escape true', () => {
     const byLabel = withFields(aiIssue('BCIN-10445'), { labels: ['ai-discovered', 'ai-escaped'] })

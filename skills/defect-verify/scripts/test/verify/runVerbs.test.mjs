@@ -16,6 +16,7 @@ const fakeDeps = (over = {}) => {
     isDir: () => true,
     writeStamp: (req) => { log.stamps.push(req); return { code: 0, stdout: 'x', stderr: '' } },
     appendTrace: async (runDir, record) => { log.traces.push({ runDir, record }); return { written: true, errors: [] } },
+    writeJson: () => {},
     ...over,
   }
 }
@@ -63,6 +64,33 @@ describe('runStart', () => {
     expect(res.code).toBe(0)
     expect(res.stdout).toBe(`RUN_DIR=${RUN_DIR}\n`)
     expect(res.stderr).toMatch(/warning.*stamp.*bad/i)
+  })
+  it('writes mode.json { mode: auto, at } by default', async () => {
+    const writes = []
+    const d = fakeDeps({ writeJson: (p, v) => { writes.push([p, v]) } })
+    const res = await runStart(['BCVE-1'], d)
+    expect(res.code).toBe(0)
+    expect(writes).toEqual([[`${RUN_DIR}/mode.json`, { mode: 'auto', at: '2026-11-21T09:05:30.000Z' }]])
+  })
+  it('--mode interactive is written as interactive, before or after the key', async () => {
+    for (const args of [['BCVE-1', '--mode', 'interactive'], ['--mode', 'interactive', 'BCVE-1']]) {
+      const writes = []
+      const res = await runStart(args, fakeDeps({ writeJson: (p, v) => { writes.push([p, v]) } }))
+      expect(res.stdout).toBe(`RUN_DIR=${RUN_DIR}\n`)
+      expect(writes[0][1].mode).toBe('interactive')
+    }
+  })
+  it('exits 1 on a bad --mode without touching disk', async () => {
+    const d = fakeDeps({ writeJson: () => { throw new Error('no') } })
+    const res = await runStart(['BCVE-1', '--mode', 'yolo'], d)
+    expect(res.code).toBe(1)
+    expect(res.stderr).toMatch(/auto\|interactive/)
+    expect(d.log.dirs).toEqual([])
+  })
+  it('warns but exits 0 when mode.json cannot be written (the run is then interactive)', async () => {
+    const res = await runStart(['BCVE-1'], fakeDeps({ writeJson: () => { throw new Error('disk full') } }))
+    expect(res.code).toBe(0)
+    expect(res.stderr).toMatch(/warning.*mode\.json.*disk full.*interactive/i)
   })
   it('warns but exits 0 when the stamp throws', async () => {
     const res = await runStart(['BCVE-1'], fakeDeps({ writeStamp: () => { throw new Error('boom') } }))
@@ -183,6 +211,20 @@ describe('runStep order gate (SPEC-verify-metrics V4)', () => {
       expect(d.log.traces).toHaveLength(1)
     })
   }
+  it('an auto-mode run opens every gated step without its gate and without reading the trace', async () => {
+    const reads = []
+    const d = fakeDeps({
+      readTrace: () => { throw new Error('must not read') },
+      readJson: (p) => { reads.push(p); return { mode: 'auto', at: 'x' } },
+    })
+    for (const name of ['comment', 'apply', 'browser-confirm']) expect((await runStep([RUN_DIR, name, 'open'], d)).code).toBe(0)
+    expect(reads[0]).toBe(`${RUN_DIR}/mode.json`)
+    expect(d.log.traces).toHaveLength(3)
+  })
+  it('an interactive mode.json keeps the gate', async () => {
+    const d = fakeDeps({ readTrace: () => [], readJson: () => ({ mode: 'interactive' }) })
+    expect((await runStep([RUN_DIR, 'comment', 'open'], d)).code).toBe(2)
+  })
   it('closing a gated step is never refused', async () => {
     const d = gated([])
     expect((await runStep([RUN_DIR, 'comment', 'close', '--status', 'failed'], d)).code).toBe(0)

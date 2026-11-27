@@ -70,6 +70,17 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(res.subagents[0].active).toEqual([{ ts: '2026-11-21T10:01:20.000Z', ms: 20000 }])
   })
 
+  it('returns the api requests ({ ts, model, effort }) of the main log and of each subagent log', () => {
+    const req = (ts, effort) => JSON.stringify({ type: 'api-request', timestamp: ts, tail: 'SECRET', params: { model: 'claude-opus-5-5', output_config: { effort } } })
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [req('2026-11-21T10:00:20.000Z', 'high'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user(`RUN_DIR=${runDir}`), req('2026-11-21T10:01:10.000Z', 'medium')])
+    const res = load()
+    expect(res.main.requests).toEqual([{ ts: '2026-11-21T10:00:20.000Z', model: 'claude-opus-5-5', effort: 'high' }])
+    expect(res.subagents[0].requests).toEqual([{ ts: '2026-11-21T10:01:10.000Z', model: 'claude-opus-5-5', effort: 'medium' }])
+    expect(JSON.stringify(res)).not.toContain('SECRET')
+  })
+
   it('keeps no message text', () => {
     stamp('claude', 'sess-1')
     writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET PROMPT'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])

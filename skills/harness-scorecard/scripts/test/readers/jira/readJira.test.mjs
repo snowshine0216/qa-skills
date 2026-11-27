@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { BASH_TIMEOUT_MS } from '../../../../../../test-support/childTimeouts.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 import { readJira } from '../../../lib/readers/jira/index.mjs'
+import { CONSUMPTION_QA_OWNERS } from '../../../../../../lib/qa-owners/consumption.mjs'
 import { aiIssue, fixture, makeScenario, page, withFields } from './scenario.mjs'
 
 const READ_AT = '2026-11-14T10:00:00.000Z'
@@ -86,6 +87,23 @@ describe('readJira', () => {
     expect(out.seenKeys).toEqual(AI_KEYS.map((key) => ({ key, observation: { kind: 'listed' } })))
     expect(scenario.calls().filter((c) => c.startsWith('issue')).map((c) => c.split(' ')[1]).sort()).toEqual(AI_KEYS)
     out.rows.forEach((r) => expect(validateRow(r), r.id).toEqual({ ok: true, errors: [] }))
+  }, BUDGET)
+
+  // SPEC defect-verify-auto-mode B2: ownership is read for the QA consumption team roster, and the receipt says so.
+  it('reads ownership for the QA consumption team roster and records the scope on the receipt', async () => {
+    const out = await read()
+    const owned = scenario.calls().filter((c) => c.includes('cf[10520]'))
+    expect(owned).toHaveLength(1)
+    expect(owned[0]).toContain(`cf[10520] in (${CONSUMPTION_QA_OWNERS.accounts.join(', ')})`)
+    expect(owned[0]).toContain('customfield_10520')
+    expect(scenario.calls().some((c) => c.includes('currentUser()'))).toBe(false)
+    expect(out.receipts[0].ownerScope).toEqual({ kind: 'team', name: 'QA consumption team', owners: CONSUMPTION_QA_OWNERS.accounts.length, accounts: [...CONSUMPTION_QA_OWNERS.accounts] })
+  }, BUDGET)
+
+  it('an empty roster reads only your ownership (currentUser) and says "you"', async () => {
+    const out = await read({}, { owners: { name: null, accounts: [] } })
+    expect(scenario.calls().some((c) => c.includes('cf[10520] = currentUser()'))).toBe(true)
+    expect(out.receipts[0].ownerScope).toEqual({ kind: 'you', name: null, owners: 0 })
   }, BUDGET)
 
   it('missing QA Owner field: note, no owned search, ownership facts null; receipt partial', async () => {

@@ -20,11 +20,19 @@ const STAGE_FACTS = Object.freeze({
   apply: ['label_applied', 'transition'],
 })
 
+// A record written before steps carried a phase: the phase from its step name (mirrors defect-verify
+// scripts/lib/verify/runSteps.mjs PHASES; the scorecard does not import another skill's code).
+export const PHASE_BY_STEP = Object.freeze({
+  'read-ticket': 'Jira read', 'build-inclusion': 'Build inclusion', 'case-list': 'Case plan', 'approve-cases': 'Case plan',
+  'browser-confirm': 'Case verify', verdict: 'Verdict', 'approve-verdict': 'Verdict', comment: 'Comment post', apply: 'Apply',
+})
+const phaseOf = (step) => step.phase ?? (Object.hasOwn(PHASE_BY_STEP, step.name) ? PHASE_BY_STEP[step.name] : null)
+
 const factsOf = (name, context) => Object.fromEntries((STAGE_FACTS[name] ?? [])
   .filter((key) => context && Object.hasOwn(context, key)).map((key) => [key, context[key]]))
 
 const stageOf = (step, context) => ({
-  phase: step.phase ?? null, name: step.name, status: step.status ?? null, usd: step.llm_cost_usd ?? null,
+  phase: phaseOf(step), name: step.name, status: step.status ?? null, usd: step.llm_cost_usd ?? null,
   tokens: step.tokens ?? null, aiSeconds: step.ai_seconds ?? null, wallSeconds: step.wall_seconds ?? null, facts: factsOf(step.name, context),
 })
 

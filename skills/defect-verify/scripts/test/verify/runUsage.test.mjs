@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
-import { attemptCostsOf, singleRunUsage } from '../../lib/verify/runUsage.mjs'
+import { attemptCostsOf, runEffortLevelOf, singleRunUsage } from '../../lib/verify/runUsage.mjs'
 import { runShareUsage } from '../../lib/verify/runShare.mjs'
 
 const T = (s) => `2026-11-21T${s}.000Z`
@@ -36,6 +36,43 @@ describe('singleRunUsage (no session peers)', () => {
     const run = singleRunUsage({ session: plain, from: T('10:00:00'), to: T('10:10:00') })
     expect(run.mainActive).toBeNull()
     expect(run.subagents[0].active).toBeNull()
+  })
+})
+
+describe('run usage requests (auto-mode A6)', () => {
+  const req = (s, effort) => ({ ts: T(s), model: OPUS, effort })
+  const withReq = {
+    ...session,
+    main: { ...session.main, requests: [req('09:59:00', 'low'), req('10:05:00', 'high')] },
+    subagents: [{ ...session.subagents[0], requests: [req('10:06:00', 'medium'), req('10:12:00', 'max')] }],
+  }
+  it('a single run clips main and subagent requests to the stamp window', () => {
+    const run = singleRunUsage({ session: withReq, from: T('10:00:00'), to: T('10:10:00') })
+    expect(run.mainRequests.map((r) => r.effort)).toEqual(['high'])
+    expect(run.subagents[0].requests.map((r) => r.effort)).toEqual(['medium'])
+  })
+  it('a session without requests gives null', () => {
+    const run = singleRunUsage({ session, from: T('10:00:00'), to: T('10:10:00') })
+    expect(run.mainRequests).toBeNull()
+    expect(run.subagents[0].requests).toBeNull()
+  })
+  it('a batch run keeps the main requests it owns and its subagents\' requests', () => {
+    const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:05:30') }] }]
+    const run = runShareUsage({ session: withReq, selfId: 'A', runs })
+    expect(run.mainRequests.map((r) => r.effort)).toEqual(['high'])
+    expect(run.subagents[0].requests.map((r) => r.effort)).toEqual(['medium', 'max'])
+  })
+})
+
+describe('runEffortLevelOf', () => {
+  const r = (effort) => ({ ts: T('10:00:00'), model: OPUS, effort })
+  it('counts main and subagent requests together', () => {
+    expect(runEffortLevelOf({ mainRequests: [r('high')], subagents: [{ requests: [r('medium'), r('medium')] }] })).toBe('medium')
+  })
+  it('is null with no requests, only null efforts, or an unmeasured run', () => {
+    expect(runEffortLevelOf({ mainRequests: null, subagents: [{ requests: null }] })).toBeNull()
+    expect(runEffortLevelOf({ mainRequests: [r(null)], subagents: [] })).toBeNull()
+    expect(runEffortLevelOf({ reason: 'NO_SESSION' })).toBeNull()
   })
 })
 

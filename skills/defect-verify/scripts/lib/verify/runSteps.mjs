@@ -3,7 +3,8 @@
 // attempts (runUsage.mjs), so the step costs sum to the record total. The run's subagents are the
 // browser subagent: their usage goes to browser-confirm, which is then group `subagent`. The approve-*
 // stages are group `gate`; usage outside every stage is lib/task-metrics stepsOf's '(between steps)'.
-// An unavailable run keeps one unpriced step per stage (wall time only, no '(between steps)').
+// An unavailable run keeps one unpriced step per stage (wall time only, no '(between steps)'). When the
+// session log carried api requests, each step also has the most-used model and effort in its window.
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { BATCH_STAGE } from './runShare.mjs'
@@ -35,6 +36,9 @@ export const stageWindowsOf = ({ trace, nowMs, subagentRan }) => {
 
 const activeOf = (run) => (run.mainActive ? { main: run.mainActive, subagents: run.subagents.map((s) => s.active ?? []) } : undefined)
 
+// The steps' model and effort (auto-mode A6): only when the session log carried api requests.
+const requestsOf = (run) => (Array.isArray(run.mainRequests) ? { main: run.mainRequests, subagents: run.subagents.map((s) => s.requests ?? []) } : undefined)
+
 // An unavailable run: stepsOf over no usage gives the same stages and wall time; cost and tokens are unknown.
 const NO_USAGE = Object.freeze({ main: [], subagents: [] })
 const unpricedStepsOf = (stageWindows) => stepsOf({ usage: NO_USAGE, stageWindows })
@@ -47,5 +51,6 @@ export const runStepsOf = ({ trace, nowMs, run, rates }) => {
   if (stageWindows.length === 0) return null
   if (run.reason) return unpricedStepsOf(stageWindows)
   const usage = { main: run.main, subagents: run.subagents.map((s) => ({ stage: SUBAGENT_STAGE, usage: s.usage })) }
-  return stepsOf({ usage, stageWindows, active: activeOf(run), ...(rates ? { rates } : {}) })
+  const requests = requestsOf(run)
+  return stepsOf({ usage, stageWindows, active: activeOf(run), ...(requests ? { requests } : {}), ...(rates ? { rates } : {}) })
 }

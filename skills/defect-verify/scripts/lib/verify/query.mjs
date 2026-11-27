@@ -1,7 +1,12 @@
 // Pure helpers for the defect-verify Ready For Validation queue.
+import { consumptionQueueJql } from '../../../../../lib/qa-owners/consumption.mjs'
 
 export const QUEUE_JQL =
   'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC'
+
+// auto-mode A4: `list` covers the consumption QA owners (QA Owner or assignee on the roster);
+// `list --mine` keeps the currentUser queue (QUEUE_JQL).
+export const queueJql = ({ mine = false } = {}) => (mine ? QUEUE_JQL : consumptionQueueJql())
 
 const ORDER_BY = /\s+order\s+by\s+/i
 

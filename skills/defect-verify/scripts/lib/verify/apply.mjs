@@ -5,11 +5,13 @@
 // Only a pass reads the transitions; a transition problem exits 3 before any Jira write.
 // A confirmed apply with --run-dir is refused (exit 2, nothing written, no Jira call) until the run's
 // approve-verdict step closed ok (stepGate.mjs); it also reads the trace through deps.readTrace.
+// An auto-mode run (--run-dir whose mode.json says auto, runMode.mjs) implies --confirmed and has no gate.
 import { join } from 'node:path'
 import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
 import { pickCloseTransition } from './transition.mjs'
 import { applyRecorder, gateRefusal } from './runVerbs.mjs'
 import { isVerifyRunDir } from './runDir.mjs'
+import { readRunMode } from './runMode.mjs'
 
 const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
 
@@ -91,13 +93,21 @@ const applyGate = async ({ confirmed, runDir }, deps) => {
 
 const PLAN_HEADER = 'Plan (not applied; re-run with --confirmed after the human approves):\n'
 
-export const runApply = async (args, deps) => {
-  const req = {
+// Only a valid run folder can be auto; without --run-dir or outside output/defect-verify/ the plan still prints.
+const isAutoRun = (runDir, deps) => isVerifyRunDir(runDir) && readRunMode(runDir, deps) === 'auto'
+
+const readRequest = (args, deps) => {
+  const runDir = flagValue(args, '--run-dir')
+  return {
     key: positionals(args)[0] ?? '',
     verdict: flagValue(args, '--verdict') ?? '',
-    runDir: flagValue(args, '--run-dir'),
-    confirmed: args.includes('--confirmed'),
+    runDir,
+    confirmed: args.includes('--confirmed') || isAutoRun(runDir, deps),
   }
+}
+
+export const runApply = async (args, deps) => {
+  const req = readRequest(args, deps)
   try {
     assertApplyInputs(req.key, req.verdict)
   } catch (e) {

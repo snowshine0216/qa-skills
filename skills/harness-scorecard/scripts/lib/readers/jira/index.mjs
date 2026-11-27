@@ -15,7 +15,8 @@ import { doneStatusNames, readHistories } from './history.mjs'
 import { isDefectType } from './ownership.mjs'
 import { readOwnership } from './ownershipRead.mjs'
 import { aiLabelJql, claimTextJql, KEY_RE, searchFields, TEXT_FIELDS, TEXT_PAGE_SIZE } from './query.mjs'
-import { jiraReceipt, searchWarnings } from './receipt.mjs'
+import { jiraReceipt, ownerScopeOf, searchWarnings } from './receipt.mjs'
+import { CONSUMPTION_QA_OWNERS } from '../../../../../../lib/qa-owners/consumption.mjs'
 import { issueRows } from './rows.mjs'
 import { searchAll } from './search.mjs'
 import { tcIdsByKey } from './tcIds.mjs'
@@ -73,7 +74,9 @@ const summaryNotes = ({ fieldNotes, searches, stored, aiKeys, ownership, archive
   displayFields: displayFieldCounts([...rows, ...features.rows]),
 })
 
-export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '2026-10-01', seenKeys = [], features: featureInput = {}, scriptPath, run, timeoutMs } = {}) => {
+// owners: the QA owner roster whose ownership makes a defect eligible (default the QA consumption team,
+// lib/qa-owners); an empty roster reads only yours.
+export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '2026-10-01', seenKeys = [], features: featureInput = {}, owners = CONSUMPTION_QA_OWNERS, scriptPath, run, timeoutMs } = {}) => {
   const startedAt = new Date().toISOString()
   const client = createInvoker({ scriptPath, run, timeoutMs })
   const seen = normalizeSeenKeys(seenKeys)
@@ -84,7 +87,7 @@ export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '20
   const ai = await searchAll(client.invoke, { name: 'ai-label', jql: aiLabelJql(cutoff), fields: searchFields(ids) })
   if (ai.status === 'error') return errorResult({ code: ai.error, seen, startedAt, calls: client.calls(), notes: { fields: fieldNotes } })
   const text = await readTcIds(client.invoke, cutoff)
-  const owned = await readOwnership(client.invoke, { ids, cutoff })
+  const owned = await readOwnership(client.invoke, { ids, cutoff, accounts: owners.accounts })
   const { stored: plain, aiKeys, quarantine: issueQuarantine } = storeAll(ai.issues, owned.linkedIssues, ids)
   const stored = plain.map((s) => ({ ...s, tcIds: text.byKey.get(s.key) ?? [] }))
   const histories = await readHistories(client.invoke, aiKeys, doneStatusNames([...ai.issues, ...owned.linkedIssues]))
@@ -100,7 +103,7 @@ export const readJira = async ({ readAt = new Date().toISOString(), cutoff = '20
   return {
     rows: allRows,
     quarantine,
-    receipts: [jiraReceipt({ startedAt, finishedAt: new Date().toISOString(), itemsRead: stored.length, quarantine, warnings, calls: client.calls() })],
+    receipts: [jiraReceipt({ startedAt, finishedAt: new Date().toISOString(), itemsRead: stored.length, quarantine, warnings, calls: client.calls(), ownerScope: owned.ownership.available ? ownerScopeOf(owners) : null })],
     notes: summaryNotes({ fieldNotes, searches, stored, aiKeys, ownership: owned.ownership, archived, rows, features }),
     seenKeys: [...[...listed].sort().map((key) => ({ key, observation: { kind: 'listed' } })), ...archived.observations],
   }

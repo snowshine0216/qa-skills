@@ -29,18 +29,19 @@ const listOrNull = (v) => (Array.isArray(v) ? v : null)
 
 /**
  * session: loadSessionUsage() for this run; runs: every batch run's { id, windows } → this run's own share
- * as run usage (runUsage.mjs): the main entries (and active intervals) it owns plus the subagents that name it.
+ * as run usage (runUsage.mjs): the main entries (active intervals, api requests) it owns plus the subagents that name it.
  */
 export const runShareUsage = ({ session, selfId, runs }) => {
   if (!session?.main?.measured) return { reason: session?.main?.reason ?? 'NOT_MEASURED' }
   const self = runs.find((r) => r.id === selfId)
   if (!self || self.windows.length === 0) return { reason: NO_TRACE }
-  const active = listOrNull(session.main.active)
+  const own = (list) => (list ? partitionMain(list, runs).byRun[selfId] : null)
   return {
     main: partitionMain(session.main.usage, runs).byRun[selfId],
-    mainActive: active ? partitionMain(active, runs).byRun[selfId] : null,
+    mainActive: own(listOrNull(session.main.active)),
+    mainRequests: own(listOrNull(session.main.requests)),
     subagents: session.subagents.filter((s) => s.namesThisRun)
-      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active) })),
+      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active), requests: listOrNull(s.requests) })),
   }
 }
 
