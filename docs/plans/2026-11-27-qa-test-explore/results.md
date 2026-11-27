@@ -24,6 +24,8 @@ gap that r4 and r6 sometimes got never came. T3.6's report-mode backtests point 
 - Proof: `pbtUndoRules.test.mjs` RED (module missing), then 13/13 GREEN; `check.sh` tsc and the five loads ok;
   `npx vitest run skills/qa-test-explore lib/task-metrics lib/tests` 104 files and 1258 tests pass;
   `tests/qa_test_explore_variant.sh` 15/15.
+- X9b (`run.sh`): the profile root is created before login, and Chrome is stopped by its `--user-data-dir` when
+  the pid file is missing. `tests/formal_integration_pbt_run.sh` 35/35.
 - Live proof is still owed: the next canary (X9c step 2) must show `undoChecked > 0` and INV_RFR_RESETS_UNDO
   broken. If it does not, the new counters say which rule ended each reading.
 

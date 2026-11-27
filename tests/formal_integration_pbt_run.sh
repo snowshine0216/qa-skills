@@ -111,6 +111,37 @@ kill "$HTTP_PID" 2>/dev/null
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "in use" && ok "port in use refused" || nok "port in use (port $BUSY_PORT, got $RC: $OUT)"
 
 echo ""
+echo "6b. X9b: the dry run creates the profile root (cdp-login.mjs writes bombadil-t32.pid there; attempt 1 had none)"
+OUT=$(run APP="$APP" bash "$SCRIPT" "$TMP/out17" "$TMP/profnew/root" "$RPT" 2>&1); RC=$?
+[ "$RC" = 0 ] && [ -d "$TMP/profnew/root" ] && ok "profile root created" || nok "profile root created (got $RC: $OUT)"
+
+# A stand-in for node: as cdp-login.mjs, it starts a Chrome-like process on --user-data-dir=<profile> and prints the
+# login result, but writes no pid file (attempt 1: the write failed, and run.sh left Chrome on port 9343).
+mkdir -p "$TMP/bin"
+cat > "$TMP/bin/node" <<'SH'
+#!/usr/bin/env bash
+python3 -c 'import time; time.sleep(60)' "--user-data-dir=$3" >/dev/null 2>&1 &
+echo "$!" > "$FAKE_PID_OUT"
+echo "{\"loggedIn\":true,\"editor\":${FAKE_EDITOR:-false}}"
+SH
+chmod +x "$TMP/bin/node"
+FREE_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+live() { run DRY_RUN=0 PATH="$TMP/bin:$PATH" PORT="$FREE_PORT" BOMBADIL=true FAKE_PID_OUT="$TMP/fake.pid" "$@"; }
+gone() { ! kill -0 "$(cat "$TMP/fake.pid")" 2>/dev/null; }
+
+echo ""
+echo "6c. X9b: the editor did not load and there is no pid file: run.sh still stops the Chrome on its profile"
+OUT=$(live MODE=grid bash "$SCRIPT" "$TMP/out18" "$TMP/prof18" "$RPT" 2>&1); RC=$?
+[ "$RC" = 1 ] && echo "$OUT" | grep -q "did not load" && ok "no exploration, exit 1" || nok "no exploration (got $RC: $OUT)"
+gone && ok "Chrome stopped by its profile" || { nok "Chrome left running"; kill "$(cat "$TMP/fake.pid")" 2>/dev/null; }
+
+echo ""
+echo "6d. X9b: a finished run with no pid file stops the Chrome on its profile too"
+OUT=$(live MODE=grid FAKE_EDITOR=true bash "$SCRIPT" "$TMP/out19" "$TMP/prof19" "$RPT" 2>&1); RC=$?
+echo "$OUT" | grep -q "\[t32\] exit 0" && ok "explore ran (stub)" || nok "explore ran (got $RC: $OUT)"
+gone && ok "Chrome stopped by its profile" || { nok "Chrome left running"; kill "$(cat "$TMP/fake.pid")" 2>/dev/null; }
+
+echo ""
 echo "7. No credential value in any output"
 ALL=$(for d in "$TMP"/out*; do cat "$d"/* 2>/dev/null; done; run APP="$APP" bash "$SCRIPT" "$TMP/out8" "$TMP/prof" "$RPT" 2>&1)
 echo "$ALL" | grep -q -e "pw-value-never-printed" -e "lane-user-value" && nok "a credential value was printed" || ok "no credential value printed"

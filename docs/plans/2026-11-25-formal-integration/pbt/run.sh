@@ -72,22 +72,32 @@ echo "allow-url: $URL*"
 ALLOW_ARGS=(--allow-url "$URL*")
 if [ "$CDS" = true ]; then ALLOW_ARGS+=(--allow-url "$LIB/app"); echo "allow-url: $LIB/app"; fi
 mkdir -p "$OUT" || die "cannot create $OUT"
+# cdp-login.mjs writes <profile-root>/bombadil-t32.pid after it starts Chrome: without the folder the write fails and
+# Chrome is orphaned (X9 attempt 1, port 9343).
+mkdir -p "$PROFILES" || die "cannot create $PROFILES"
 make_run_copy "$SPEC_DIR" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
 [ "${DRY_RUN:-0}" = 1 ] && exit 0
 
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 BOMBADIL="${BOMBADIL:-bombadil}"
 PROFILE="$PROFILES/bombadil-t32"; rm -rf "$PROFILE"
+# Stops the Chrome cdp-login.mjs started: by its pid file, and by its --user-data-dir in any case (the pid file can be
+# missing when its write failed), then removes the profile.
+stop_chrome() {
+  [ -f "$PROFILE.pid" ] && kill "$(cat "$PROFILE.pid")" 2>/dev/null
+  pkill -f -- "--user-data-dir=$PROFILE( |\$)" 2>/dev/null
+  sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"
+}
 echo "[t32] login $(date -u +%FT%TZ)"
 ENV_FILE="$ENV_FILE" USER_VAR="$USER_VAR" PASS_VAR="$PASS_VAR" CHROME="$CHROME" \
   node "$HERE/cdp-login.mjs" "$PORT" "$PROFILE" "$START" > "$OUT/login.json" 2>&1
 cat "$OUT/login.json"
 if ! grep -q '"editor":true' "$OUT/login.json"; then
   echo "[t32] the editor did not load after login: no exploration"
-  kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"; exit 1
+  stop_chrome; exit 1
 fi
 echo "[t32] explore $(date -u +%FT%TZ)"
 (cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
   --instrument-javascript inline "${ALLOW_ARGS[@]}" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
 echo "[t32] exit $? $(date -u +%FT%TZ)"
-kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"
+stop_chrome
