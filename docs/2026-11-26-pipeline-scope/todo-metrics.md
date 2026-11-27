@@ -364,15 +364,30 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 - **Q3, `questions` in plan_round is always null:** add an open-questions count to the plan reader and fill `questions`. → **T27b**
 - **Q4, no plan_round record on owner-review `--fail`/`--skip`:** write one (the decision says how the round ended). → **T27c**
 
-- [ ] **T27a Feature total as a lower bound** (S) · deps: T23
+- [x] **T27a Feature total as a lower bound** (S) · deps: T23
   - Acceptance: a feature with k of n rounds priced shows `$X+ (k of n priced)`, where X sums the priced rounds; all priced → `$X`; none priced → "not recorded". Desktop and mobile Playwright evidence.
   - Files: `skills/harness-scorecard/scripts/lib/ui/featureRounds.mjs`, `featureRoundTotals.mjs`, tests
-- [ ] **T27b Open-questions count in plan_round** (S) · deps: T13
+  - Proof (0b2f3d320; implementer, reviewed by the coordinator):
+    - RED: 4 failing (featureRounds pricedUsd ×2, the fnFeatureRounds cell text, status --breakdown feature).
+    - GREEN: `npx vitest run skills/harness-scorecard` 355 files, 3722 tests passed.
+    - Design: a new `pricedUsd` beside `totals` (`{ sum, k, n }` for usd, planUsd, runUsd, authorUsd; each column counts its own rounds). `totals` keep the null rule, so API users see no change; status prints `pricedUsd` from the same call. TLA+/PBT USD (step-derived) keep "not recorded". Sorting still treats a partly priced total as null.
+    - Playwright on a scratch sandbox root (real BCIN-6386 and BCIN-10750 records written by the skills' own writers with `QA_SKILLS_MAIN_ROOT`): BCIN-6386 reads "$11.63+ (1 of 4 priced)" → `output/playwright/feature-lower-bound-{desktop,desktop-expanded,mobile}.png` (not in git). Noted, not changed: the cell wraps on mobile, and the 1008 px table scrolls inside its box with no hint.
+- [x] **T27b Open-questions count in plan_round** (S) · deps: T13
   - Acceptance: `questions` holds the plan's open-questions count; a plan with no questions section gives 0 only when the section exists and is empty, otherwise null.
   - Files: `skills/qa-test-plan/scripts/lib/metrics/planFacts.mjs`, `roundFacts.mjs`, `record.mjs`, tests
-- [ ] **T27c plan_round record on owner-review `--fail`/`--skip`** (S) · deps: T14
+  - Proof (7b6e329a7; implementer, reviewed by the coordinator):
+    - RED: `questionCount.test.mjs` could not import its module; 2 planFacts tests got `questions: null`.
+    - GREEN: `npx vitest run skills/qa-test-plan` 826 passed, 9 failed (the known Node ≥ 22.18 model views). `writeIo.test` now expects 0 for a plan whose section says `_(none left)_`.
+    - Rule (`questionCount.mjs`): each top-level list item under `## Open questions`; a "None…" item or `_(none left)_` gives 0; an item marked `**Answered` is not open; no section → null. Read-only on the primary checkout: BCIN-10482 7, BCVE-11350 15 (4 answered of 19), BCIN-6386 1, 7 plans 0, 3 plans null.
+    - `roundFacts.mjs` and `record.mjs` needed no change.
+- [x] **T27c plan_round record on owner-review `--fail`/`--skip`** (S) · deps: T14
   - Acceptance: `stage.mjs --stage owner-review --fail|--skip` writes the round's record, best effort, with the decision `failed`/`skipped`; `--close` is unchanged.
   - Files: `skills/qa-test-plan/scripts/stage.mjs`, `scripts/lib/stages.mjs`, `scripts/lib/metrics/rounds.mjs`, `writeIo.mjs`, tests
+  - Proof (ea9032770; implementer, plus the coordinator's scorecard reader change):
+    - RED: 5 failing (3 stage, 2 rounds); the scorecard rows test got `decision: null` for `failed`.
+    - GREEN: `npx vitest run skills/qa-test-plan` 826 passed, 9 known failures; `npx vitest run skills/harness-scorecard` 3723 passed.
+    - A fail/skip round with no owner-decision step gets `failed`/`skipped`; an explicit owner-decision step still wins. `--minutes` stays `--close` only (the shared CLI refuses it), so fail/skip rounds carry no minutes.
+    - The scorecard's taskmetrics reader keeps `failed`/`skipped` as plan decisions. SKILL.md 0.2.1.
 
 ## Phase 7: Other skills (one checkout each, in parallel)
 
@@ -458,12 +473,18 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 
 ## Phase 8: Backfill from the ledger
 
-- [ ] **T34 Ledger read and source chooser** (M) · deps: T4, T15, T19, T28, T30, T9
+- [x] **T34 Ledger read and source chooser** (M) · deps: T4, T15, T19, T28, T30, T9
   - Pure: per run folder, choose (1) live transcript, (2) traced run-cost, (3) single-run session row, (4) `shared_session`, or (5) `unavailable`. The ledger read takes the latest revision including retired ones.
   - Acceptance:
     - one test per source case, with real row shapes from the audit (no secrets)
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `scripts/lib/backfill/choose.mjs`, `ledgerRead.mjs`, tests
+  - Proof (58fb6ffa3; implementer, reviewed by the coordinator). Design first: [design-backfill.md](design-backfill.md), a read-only pass over the code and a copy of the primary ledger.
+    - RED: all 6 new test files failed on import before any code existed.
+    - GREEN: `scripts/test/backfill` 6 files, 37 tests; `npx vitest run skills/harness-scorecard` 361 files, 3760 tests; `npx vitest run lib/tests` 666 passed, 1 skipped.
+    - Modules: `ledgerRead` (read-only `DatabaseSync`, never `openStore`; retired revisions kept), `usageIndex`, `runs` (`groupRuns`, `--case` fix folders skipped), `sessionParts`, `sessionPlan`, `units`, `choose`.
+    - The trimmed fixture keeps all 56 real usage rows (fake session ids, real USD). Chosen ledger USD per skill: plan 35.4192, run 370.2254, author 131.2089, fix-jobs 84.3786, defect-verify 52.5570; rest of session excluded 14.5686 + 34.7870 + 14.7083; no cross-skill part; 6 shared units (3 defect-verify, 1 author, 1 fix-jobs group, 1 Codex fix-jobs with no USD).
+    - Choices: a run's source is its weakest session's; a run with its own byRun share inside a group keeps that share and links the unit; links to a Codex unit carry usd null, not 0; reported − priced (12 lines, $8.36) is reported, never recorded.
 
 - [ ] **T35 `backfill-task-metrics.mjs` with reconciliation and dry run** (M) · deps: T34
   - Builds each record with the skill's own builder and writes it with `writeTaskMetrics`. It never overwrites a non-backfill record, and the reconciliation report compares against the T0 snapshot.
@@ -471,6 +492,12 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
     - temp ledger plus temp runs: a dry run writes nothing; a real run writes valid records; a second run writes nothing; a total mismatch aborts
   - Verify: `npx vitest run skills/harness-scorecard` plus a subprocess test
   - Files: `scripts/backfill-task-metrics.mjs`, `scripts/lib/backfill/reconcile.mjs`, `writeIo.mjs`, tests
+  - Proof (6606d1ec0; implementer plus one follow-up, reviewed by the coordinator):
+    - RED: each new test file failed on import; the CLI tests failed on the missing entry point; the follow-up's fallback and T0-warn tests failed first (the CLI fallback case exited 1).
+    - GREEN: `scripts/test/backfill` 17 files, 112 tests; `npx vitest run skills/harness-scorecard` 372 files, 3835 tests; `lib/tests` 666 passed, 1 skipped.
+    - CLI subprocess tests: a dry run leaves the tree checksum unchanged; `--write` writes valid records; a second `--write` writes nothing; a planted mismatch exits 1 with nothing written; bad arguments or a managed root exit 2.
+    - Modules: `inventory`, `skillRecords`/`planRecords` (each skill's own builder, nothing written), `steps`, `overlay`, `sharedRecord`, `syntheticRound`, `assemble`, `fallback`, `reconcile`, `t0`, `report`, `writeIo`, `pipeline`; all under 100 lines.
+    - Coordinator decisions after a sandbox dry run (design-backfill.md 2 and 11): a transcript run more than $0.01 from its ledger split falls back to the ledger source; T0 differences warn, never abort.
 
 - [ ] **T36 Dry run on the primary checkout** (S) · deps: T35
   - The report goes to `evidence/metrics/t36-backfill-dry-run.md`, with per-skill totals next to T0.
@@ -478,6 +505,12 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
     - every skill's total equals T0 within tolerance, or the difference is explained
   - Verify: the saved report
   - Files: evidence only
+  - Proof: [evidence/metrics/t36-backfill-dry-run.md](evidence/metrics/t36-backfill-dry-run.md).
+    - Exit 0, no abort, no problem. Every skill's records equal what the scorecard pays today on the current ledger (diff 0): plan 41.7217, run 370.2254, author 131.2089, fix-jobs 84.3786, defect-verify 52.5570.
+    - Next to T0: run, author and automation-fix equal; new-feature-test +6.3024 = BCIN-10750, written to the ledger after T0; plan per-run 23.7927 left BCIN-6386-formal out as pending; defect-verify had no T0 figure.
+    - Nothing written: a stat listing of the 72,417 files under the touched folders and the ledger was identical before and after; a sandbox copy (content-hashed) gave a byte-identical report.
+    - Rehearsal on the sandbox copy: `--write` 25 valid records, a second `--write` 0, no `versions/`.
+    - Focused run (`lib/task-metrics lib/tests` and the harness-scorecard, qa-test-plan, defect-verify, qa-test-run, qa-wdio-author, qa-wdio-fix-jobs suites) on Node 22.13: 7569 passed, 1 skipped, 10 failed, all 10 known on main (9 Node ≥ 22.18 model views, `hardcodePolicy` `tqmsuser`).
 
 ### Checkpoint G: owner gate
 - [ ] **The owner approves the dry-run report.** Then the real backfill writes records into the primary checkout's `output/`, and the result goes to `evidence/metrics/t36-backfill-real.md`.
