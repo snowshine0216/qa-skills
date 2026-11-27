@@ -39,7 +39,7 @@ describe('status --breakdown defect-stage', () => {
     expect(out.breakdown).toEqual(api.stageSummary)
     expect(out.batchOverhead).toEqual(api.batchOverhead)
     expect(out.breakdown.map((s) => [s.phase, s.n])).toEqual([
-      ['Jira read', 3], ['Build inclusion', 3], ['Case plan', 2], ['Case verify', 2], ['Verdict', 2], ['Comment post', 2], ['Apply', 2], ['(between steps)', 3],
+      ['Jira read', 4], ['Build inclusion', 4], ['Case plan', 3], ['Case verify', 3], ['Verdict', 3], ['Comment post', 3], ['Apply', 3], ['(between steps)', 3],
     ])
     expect(out.batchOverhead.runs).toHaveLength(2)
     expect(out.results).toBeUndefined()

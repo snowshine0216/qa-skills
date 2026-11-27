@@ -55,7 +55,11 @@ describe('defectVerify: defects and runs', () => {
 
   it('an unavailable record stays null, never 0', () => {
     const d = defectOf(v, 'BCIN-4')
-    expect(d.runs[0]).toMatchObject({ usd: null, costSource: 'unavailable', aiSeconds: null, stages: [] })
+    expect(d.runs[0]).toMatchObject({ usd: null, costSource: 'unavailable', aiSeconds: null })
+    // Its stages stay (status and wall time from the trace); their cost and AI time are unknown, never 0.
+    expect(d.runs[0].stages.map((s) => s.phase)).toEqual(['Jira read', 'Build inclusion', 'Case plan', 'Case plan', 'Case verify', 'Verdict', 'Verdict', 'Comment post', 'Apply'])
+    d.runs[0].stages.forEach((s) => expect(s).toMatchObject({ status: 'ok', usd: null, tokens: null, aiSeconds: null }))
+    expect(d.runs[0].stages[0].wallSeconds).toBe(60)
     expect(d.totals.usd).toBeNull()
     expect(d.totals.aiSeconds).toBeNull()
   })
@@ -112,9 +116,10 @@ describe('defectVerify: stageSummary and nextActionMix', () => {
   const v = view()
   const byPhase = Object.fromEntries(v.stageSummary.map((s) => [s.phase, s]))
 
+  // BCIN-4's unavailable run keeps its 9 owner stages (no session, so no '(between steps)' step): +1 run per owner phase.
   it('one row per phase in the owner order, then the unphased steps', () => {
     expect(v.stageSummary.map((s) => [s.phase, s.n])).toEqual([
-      ['Jira read', 3], ['Build inclusion', 3], ['Case plan', 2], ['Case verify', 2], ['Verdict', 2], ['Comment post', 2], ['Apply', 2], ['(between steps)', 3],
+      ['Jira read', 4], ['Build inclusion', 4], ['Case plan', 3], ['Case verify', 3], ['Verdict', 3], ['Comment post', 3], ['Apply', 3], ['(between steps)', 3],
     ])
   })
 
@@ -126,8 +131,9 @@ describe('defectVerify: stageSummary and nextActionMix', () => {
   })
 
   it('failed and skipped rates are over the runs that have that phase', () => {
-    expect(byPhase['Case verify']).toMatchObject({ failedRate: 0.5, skippedRate: 0 })
-    expect(byPhase['Comment post']).toMatchObject({ failedRate: 0, skippedRate: 0.5 })
+    // One failed (run B) of the three runs that reached each stage (runs A, B and the unavailable BCIN-4 run).
+    expect(byPhase['Case verify']).toMatchObject({ failedRate: 1 / 3, skippedRate: 0 })
+    expect(byPhase['Comment post']).toMatchObject({ failedRate: 0, skippedRate: 1 / 3 })
     expect(byPhase['Jira read']).toMatchObject({ failedRate: 0, skippedRate: 0 })
   })
 
