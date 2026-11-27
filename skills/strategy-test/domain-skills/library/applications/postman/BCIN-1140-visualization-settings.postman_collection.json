@@ -1,0 +1,1316 @@
+{
+  "info": {
+    "name": "BCIN-1140 Application visualization settings — fixture setup",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Creates or resets the six BCIN-1140 fixture applications through /api/v2/applications and verifies each read-back. Run \"0 Log in\" first. Folder 2 changes data (APP_BCIN1140_* applications only)."
+  },
+  "item": [
+    {
+      "name": "0 Log in",
+      "item": [
+        {
+          "name": "Log in (saves the session)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 204', () => pm.expect(pm.response.code).to.equal(204));",
+                  "pm.environment.set('authToken', pm.response.headers.get('X-MSTR-AuthToken'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/auth/login",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ],
+              "query": []
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\",\n  \"loginMode\": 1\n}"
+            },
+            "description": "Library needs both the session cookie (kept by Postman) and the token."
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 Read (safe)",
+      "item": [
+        {
+          "name": "List applications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 Ensure fixtures (changes data)",
+      "item": [
+        {
+          "name": "Create or reset APP_BCIN1140_AllOn",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_AllOn\";",
+                  "const settings = null;",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Create or reset APP_BCIN1140_AllOff",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_AllOff\";",
+                  "const settings = {\"maximize\":false,\"showData\":false,\"sort\":false,\"tooltip\":false,\"copyContent\":false,\"visGeneralInteractivity\":false,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":false,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":false,\"drill\":false,\"replaceWith\":false,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":false,\"freezeColumn\":false,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":false}};",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Create or reset APP_BCIN1140_MixA",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_MixA\";",
+                  "const settings = {\"maximize\":false,\"showData\":true,\"sort\":false,\"tooltip\":true,\"copyContent\":false,\"visGeneralInteractivity\":true,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":true,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":true,\"drill\":false,\"replaceWith\":false,\"dataLabels\":true},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":false,\"pinColumn\":true,\"hideColumn\":true,\"showHideTotals\":false}};",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Create or reset APP_BCIN1140_MixB",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_MixB\";",
+                  "const settings = {\"maximize\":true,\"showData\":false,\"sort\":true,\"tooltip\":false,\"copyContent\":true,\"visGeneralInteractivity\":true,\"mapInteractivity\":true,\"graphInteractivity\":true,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":true,\"keepOnlyAndExclude\":false,\"drill\":true,\"replaceWith\":true,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":true,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":true}};",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Create or reset APP_BCIN1140_ParentFallback",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_ParentFallback\";",
+                  "const settings = {\"generalDataInteractivity\":{\"enabled\":false},\"gridInteractivity\":{\"enabled\":false,\"showHideTotals\":true}};",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        },
+        {
+          "name": "Create or reset APP_BCIN1140_Legacy2412",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_Legacy2412\";",
+                  "const settings = {\"maximize\":false,\"showData\":false};",
+                  "const SERVER_FIELDS = [\"id\",\"dateCreated\",\"dateModified\",\"objectVersion\",\"ownerId\",\"isDefault\",\"tenantId\",\"tenantName\",\"accessGranted\",\"minver4write\",\"managed\"];",
+                  "const base = pm.environment.get('library');",
+                  "const headers = { 'X-MSTR-AuthToken': pm.environment.get('authToken'), 'Content-Type': 'application/json' };",
+                  "const flags = '?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL';",
+                  "pm.sendRequest({ url: base + '/api/v2/applications', method: 'GET', header: headers }, (err, list) => {",
+                  "  if (err) throw err;",
+                  "  const apps = list.json(); const all = Array.isArray(apps) ? apps : (apps.applications || []);",
+                  "  const existing = all.find(a => a.name === name);",
+                  "  const sourceId = existing ? existing.id : (all.find(a => a.isDefault) || all[0]).id;",
+                  "  pm.sendRequest({ url: base + '/api/v2/applications/' + sourceId + flags, method: 'GET', header: headers }, (err2, got) => {",
+                  "    if (err2) throw err2;",
+                  "    const src = got.json(); const { visualizationSettings, ...rest } = src;",
+                  "    let body;",
+                  "    if (existing) {",
+                  "      body = settings ? { ...rest, visualizationSettings: settings } : rest;",
+                  "      pm.request.method = 'PUT';",
+                  "      pm.request.url = base + '/api/v2/applications/' + existing.id + flags;",
+                  "    } else {",
+                  "      const clean = Object.fromEntries(Object.entries(rest).filter(([k]) => !SERVER_FIELDS.includes(k)));",
+                  "      body = { ...clean, name, description: 'BCIN-1140 QA fixture ' + name, objectNames: [], ...(settings ? { visualizationSettings: settings } : {}) };",
+                  "      pm.request.method = 'POST';",
+                  "      pm.request.url = base + '/api/v2/applications' + flags;",
+                  "    }",
+                  "    pm.request.body.update(JSON.stringify(body));",
+                  "  });",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('create/update accepted (200/204)', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": "Pre-request decides: POST a copy of the default application when the name is new, else GET-modify-PUT with a fresh objectVersion.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 Verify fixtures (safe)",
+      "item": [
+        {
+          "name": "Find APP_BCIN1140_AllOn",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_AllOn\"; const expected = null;",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_AllOn",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = null;",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_AllOn}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_AllOn}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Find APP_BCIN1140_AllOff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_AllOff\"; const expected = {\"maximize\":false,\"showData\":false,\"sort\":false,\"tooltip\":false,\"copyContent\":false,\"visGeneralInteractivity\":false,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":false,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":false,\"drill\":false,\"replaceWith\":false,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":false,\"freezeColumn\":false,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":false}};",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_AllOff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = {\"maximize\":false,\"showData\":false,\"sort\":false,\"tooltip\":false,\"copyContent\":false,\"visGeneralInteractivity\":false,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":false,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":false,\"drill\":false,\"replaceWith\":false,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":false,\"freezeColumn\":false,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":false}};",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_AllOff}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_AllOff}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Find APP_BCIN1140_MixA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_MixA\"; const expected = {\"maximize\":false,\"showData\":true,\"sort\":false,\"tooltip\":true,\"copyContent\":false,\"visGeneralInteractivity\":true,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":true,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":true,\"drill\":false,\"replaceWith\":false,\"dataLabels\":true},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":false,\"pinColumn\":true,\"hideColumn\":true,\"showHideTotals\":false}};",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_MixA",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = {\"maximize\":false,\"showData\":true,\"sort\":false,\"tooltip\":true,\"copyContent\":false,\"visGeneralInteractivity\":true,\"mapInteractivity\":false,\"graphInteractivity\":false,\"networkInteractivity\":true,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":false,\"keepOnlyAndExclude\":true,\"drill\":false,\"replaceWith\":false,\"dataLabels\":true},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":false,\"pinColumn\":true,\"hideColumn\":true,\"showHideTotals\":false}};",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_MixA}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_MixA}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Find APP_BCIN1140_MixB",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_MixB\"; const expected = {\"maximize\":true,\"showData\":false,\"sort\":true,\"tooltip\":false,\"copyContent\":true,\"visGeneralInteractivity\":true,\"mapInteractivity\":true,\"graphInteractivity\":true,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":true,\"keepOnlyAndExclude\":false,\"drill\":true,\"replaceWith\":true,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":true,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":true}};",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_MixB",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = {\"maximize\":true,\"showData\":false,\"sort\":true,\"tooltip\":false,\"copyContent\":true,\"visGeneralInteractivity\":true,\"mapInteractivity\":true,\"graphInteractivity\":true,\"networkInteractivity\":false,\"generalDataInteractivity\":{\"enabled\":true,\"multiSelectOnMobile\":true,\"keepOnlyAndExclude\":false,\"drill\":true,\"replaceWith\":true,\"dataLabels\":false},\"gridInteractivity\":{\"enabled\":true,\"freezeColumn\":true,\"pinColumn\":false,\"hideColumn\":false,\"showHideTotals\":true}};",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_MixB}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_MixB}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Find APP_BCIN1140_ParentFallback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_ParentFallback\"; const expected = {\"generalDataInteractivity\":{\"enabled\":false},\"gridInteractivity\":{\"enabled\":false,\"showHideTotals\":true}};",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_ParentFallback",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = {\"generalDataInteractivity\":{\"enabled\":false},\"gridInteractivity\":{\"enabled\":false,\"showHideTotals\":true}};",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_ParentFallback}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_ParentFallback}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Find APP_BCIN1140_Legacy2412",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const name = \"APP_BCIN1140_Legacy2412\"; const expected = {\"maximize\":false,\"showData\":false};",
+                  "const all = pm.response.json(); const apps = Array.isArray(all) ? all : (all.applications || []);",
+                  "const app = apps.find(a => a.name === name);",
+                  "pm.test(name + ' is listed', () => pm.expect(app, name).to.be.an('object'));",
+                  "if (app) pm.environment.set('appId_' + name, app.id);",
+                  "if (app) pm.environment.set('appUrl_' + name, pm.environment.get('library') + '/app/config/' + app.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Read back APP_BCIN1140_Legacy2412",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const expected = {\"maximize\":false,\"showData\":false};",
+                  "const got = pm.response.json().visualizationSettings;",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "if (expected === null) {",
+                  "  const falses = JSON.stringify(got || {}).match(/false/g);",
+                  "  pm.test('no visualizationSettings value is false (absent = all on)', () => pm.expect(falses).to.equal(null));",
+                  "} else {",
+                  "  const flat = (o, p = '') => Object.entries(o || {}).flatMap(([k, v]) => v && typeof v === 'object' ? flat(v, p + k + '.') : [[p + k, v]]);",
+                  "  for (const [k, v] of flat(expected)) pm.test(k + ' == ' + v, () => pm.expect(flat(got).find(([kk]) => kk === k)?.[1]).to.equal(v));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/v2/applications/{{appId_APP_BCIN1140_Legacy2412}}?outputFlag=INCLUDE_LOCALE&outputFlag=INCLUDE_ACL",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "v2",
+                "applications",
+                "{{appId_APP_BCIN1140_Legacy2412}}"
+              ],
+              "query": [
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_LOCALE"
+                },
+                {
+                  "key": "outputFlag",
+                  "value": "INCLUDE_ACL"
+                }
+              ]
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 Session end",
+      "item": [
+        {
+          "name": "Log out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.expect(pm.response.code).to.equal(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-MSTR-AuthToken",
+                "value": "{{authToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{library}}/api/auth/logout",
+              "host": [
+                "{{library}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ],
+              "query": []
+            },
+            "description": ""
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1448,6 +1448,150 @@
         "last_seen_at": "2026-11-18T05:32:12.705Z",
         "notes": "Created by BCIN-6386 round 2 G6 by REST from APP_BCIN6386_Toggle body; scratch app for TC-53/TC-54; ends with dropZoneRemoveFromReportByDefault false."
       }
+    },
+    {
+      "position": 381,
+      "object": {
+        "name": "APP_BCIN1140_AllOn",
+        "object_type": "application",
+        "object_id": "AEE8936C93F14136BE7C0AB8340A727F",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/AEE8936C93F14136BE7C0AB8340A727F",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "no visualizationSettings object (all interactivity on by default)",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.173Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.265Z"
+      }
+    },
+    {
+      "position": 382,
+      "object": {
+        "name": "APP_BCIN1140_AllOff",
+        "object_type": "application",
+        "object_id": "847DB36ED5884D68978820C32B98A0BC",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/847DB36ED5884D68978820C32B98A0BC",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "every visualizationSettings key false incl. group enabled flags",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.174Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.380Z"
+      }
+    },
+    {
+      "position": 383,
+      "object": {
+        "name": "APP_BCIN1140_MixA",
+        "object_type": "application",
+        "object_id": "AAC78045B09D41E183C0F179A6A1CC68",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/AAC78045B09D41E183C0F179A6A1CC68",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "off: maximize sort copyContent multiSelectOnMobile drill replaceWith freezeColumn showHideTotals mapInteractivity graphInteractivity",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.174Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.498Z"
+      }
+    },
+    {
+      "position": 384,
+      "object": {
+        "name": "APP_BCIN1140_MixB",
+        "object_type": "application",
+        "object_id": "20337A0E91C54667853AFD0D0F3A1B69",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/20337A0E91C54667853AFD0D0F3A1B69",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "off: showData tooltip keepOnlyAndExclude dataLabels pinColumn hideColumn networkInteractivity",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.174Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.610Z"
+      }
+    },
+    {
+      "position": 385,
+      "object": {
+        "name": "APP_BCIN1140_ParentFallback",
+        "object_type": "application",
+        "object_id": "9EA9FF21E40E445BA5E7BC6CFFFFC246",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/9EA9FF21E40E445BA5E7BC6CFFFFC246",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "PUT {generalDataInteractivity:{enabled:false},gridInteractivity:{enabled:false,showHideTotals:true}}; server GET returns absent children as explicit true",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.174Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.715Z"
+      }
+    },
+    {
+      "position": 386,
+      "object": {
+        "name": "APP_BCIN1140_Legacy2412",
+        "object_type": "application",
+        "object_id": "BB9081C801D2490391346522E1690A58",
+        "folder_path": "Applications",
+        "source": "created",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/config/BB9081C801D2490391346522E1690A58",
+        "capabilities": [
+          "visualizationSettings fixture",
+          "PUT {maximize:false,showData:false}; server GET returns new keys as true",
+          "created via POST /api/v2/applications from the default Strategy app template; REST read-back verified"
+        ],
+        "feature_tags": [
+          "BCIN-1140",
+          "run-20261107-1616"
+        ],
+        "created_by_run": "qa-test-run/BCIN-1140-authoring/20261107-1616",
+        "captured_at": "2026-11-07T08:22:17.174Z",
+        "deep": true,
+        "last_seen_at": "2026-11-07T08:22:17.822Z"
+      }
     }
   ]
 }
