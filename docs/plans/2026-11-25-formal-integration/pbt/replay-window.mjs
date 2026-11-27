@@ -18,6 +18,10 @@
 //   Writes <out>/reduce.json and <out>/reduce-sessions.jsonl instead of replay.json.
 // --from-load (round 4): the window starts at the first state after the last page load (Reload, Back, a navigation)
 //   before the anchor instead of the last --window actions, so the replay rebuilds the run's page state.
+// qa-test-explore (X5b, ADR 0061): --fresh-copy <sourceId> --copy-folder <folderId> --copy-prefix <p> --project <id>
+//   copies the source into the folder before every session and starts there (a save never leaks between sessions);
+//   --no-sweep keeps the runner from sweeping the account's connections (a shared account; the caller closes its own).
+//   With ALLOW_EMPTY_PASS=1 an empty password is valid.
 // Window ends are rules (lib/formal/replayAnchors.mjs); a property whose rule finds nothing exits 2 ("no anchor").
 // After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own). With --reduce
 // the runner also sweeps the lane between sessions (replay-sweep.mjs: after an invalid session, every 10 sessions).
@@ -28,9 +32,11 @@ import { notRecorded } from '../../../../skills/qa-test-plan/scripts/lib/formal/
 import { bindUnits, prePass } from '../../../../skills/qa-test-plan/scripts/lib/formal/reduceUnits.mjs';
 import { parseTraceText, replayPlan } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayWindow.mjs';
 import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
+import { freshStartUrl } from '../../../../skills/qa-test-explore/scripts/lib/replayArgs.mjs';
 
 const USAGE = 'usage: node replay-window.mjs <trace.json> <property> --start <url|/path> --out <dir> [--at i] [--onset i] [--window n] [--runs 3] [--pace-ms 3000] [--allow-url <prefix>] [--profile-root <dir>] [--then-ok] [--allow-home] [--reduce] [--reduce-budget 30] [--from-load] [--dry-run]';
-const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot', '--reduce-budget': 'reduceBudget' };
+const FLAGS = { '--at': 'at', '--onset': 'onset', '--window': 'window', '--runs': 'runs', '--pace-ms': 'paceMs', '--start': 'start', '--out': 'out', '--allow-url': 'allowUrl', '--profile-root': 'profileRoot', '--reduce-budget': 'reduceBudget',
+  '--fresh-copy': 'freshCopy', '--copy-folder': 'copyFolder', '--copy-prefix': 'copyPrefix', '--project': 'project' };
 const NUMERIC = new Set(['at', 'onset', 'window', 'runs', 'paceMs', 'reduceBudget']);
 
 function parseArgs(argv) {
@@ -42,6 +48,7 @@ function parseArgs(argv) {
     else if (a === '--allow-home') opts.allowHome = true;
     else if (a === '--reduce') opts.reduce = true;
     else if (a === '--from-load') opts.fromLoad = true;
+    else if (a === '--no-sweep') opts.noSweep = true;
     else if (FLAGS[a]) { const key = FLAGS[a]; const v = argv[++i]; opts[key] = NUMERIC.has(key) ? Number(v) : v; }
     else opts.positional.push(a);
   }
@@ -63,13 +70,30 @@ async function sessionRunner(opts) {
   const start = opts.start.startsWith('/') ? lib + opts.start : opts.start;
   const allowUrl = opts.allowUrl ?? defaultAllowUrl(start);
   const profileRoot = opts.profileRoot ?? join(tmpdir(), 'formal-replay-profiles');
-  const run = (plan, shot) => runSession({ plan, start, allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, shot), profileRoot, thenOk: opts.thenOk && !opts.reduce, allowHome: opts.allowHome ? `${lib}/app` : null });
+  const copier = opts.freshCopy ? await freshCopier(opts, lib) : null;
+  const startOf = async () => (copier ? freshStartUrl(start, await copier.next()) : start);
+  const run = async (plan, shot) => runSession({ plan, start: await startOf(), allowUrl, lib, paceMs: opts.paceMs, shot: join(opts.out, shot), profileRoot, thenOk: opts.thenOk && !opts.reduce, allowHome: opts.allowHome ? `${lib}/app` : null });
   const { sweepLane } = await import('./replay-sweep.mjs');
-  return { start, allowUrl, run, sweep: opts.reduce ? sweepLane : undefined };
+  return { start, allowUrl, run, sweep: opts.reduce && !opts.noSweep ? sweepLane : undefined, close: () => copier?.close() };
+}
+
+// One REST session of the replay account for the whole batch; each call copies the source into the run folder.
+async function freshCopier(opts, lib) {
+  if (!opts.copyFolder || !opts.copyPrefix || !opts.project) fail('--fresh-copy needs --copy-folder, --copy-prefix and --project');
+  const { credentialsFor, readEnvFile, restLogin } = await import('../../../../skills/qa-test-explore/scripts/rest/session.mjs');
+  const { copyReport } = await import('../../../../skills/qa-test-explore/scripts/rest/objects.mjs');
+  const env = readEnvFile(process.env.ENV_FILE);
+  const creds = credentialsFor(env, { user: process.env.USER_VAR, pass: process.env.PASS_VAR }, { allowEmptyPassword: process.env.ALLOW_EMPTY_PASS === '1' });
+  const session = await restLogin({ fetch, lib: `${lib}/`, ...creds });
+  let n = 0;
+  return {
+    next: async () => (await copyReport({ session, projectId: opts.project, sourceId: opts.freshCopy, name: `${opts.copyPrefix}_${(n += 1)}`, folderId: opts.copyFolder })).id,
+    close: () => session.logout(),
+  };
 }
 
 async function liveSessions(plan, opts) {
-  const { start, allowUrl, run } = await sessionRunner(opts);
+  const { start, allowUrl, run, close } = await sessionRunner(opts);
   const sessions = [];
   while (needAnotherSession(sessions, opts.runs)) {
     const n = sessions.length + 1;
@@ -77,6 +101,7 @@ async function liveSessions(plan, opts) {
     sessions.push({ n, ...s });
     process.stdout.write(`[replay] session ${n}: ${s.valid ? (s.reproduced ? 'reproduced' : 'not reproduced') : `invalid (${s.invalidReason})`}: ${s.note}\n`);
   }
+  await close?.();
   return { start, allowUrl, sessions };
 }
 
@@ -108,7 +133,11 @@ async function main() {
   if (opts.reduce) {
     const { reduceLive } = await import('./replay-reduce.mjs');
     const runner = await sessionRunner(opts);
-    await reduceLive({ trace: tracePath, plan, opts, runner });
+    try {
+      await reduceLive({ trace: tracePath, plan, opts, runner });
+    } finally {
+      await runner.close?.();
+    }
     return;
   }
   const startedAt = new Date();

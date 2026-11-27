@@ -46,6 +46,45 @@ function fakes(over = {}) {
   return { calls, deps, names: () => calls.map(c => c[0]) };
 }
 
+const replayOk = (label = 'CONFIRMED (auto-reduced)') => () => ({ label, windows: [{ start: 1, end: 2 }] });
+
+describe('exploreRun replays (X5b)', () => {
+  it('gates an unknown class before the postflight and records its label', async () => {
+    const f = fakes({ replay: replayOk() });
+    const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
+    const names = f.names();
+    expect(names.indexOf('replay')).toBeGreaterThan(names.indexOf('readStates'));
+    expect(names.indexOf('replay')).toBeLessThan(names.indexOf('listRunFolder'));
+    const call = f.calls.find(c => c[0] === 'replay')[1];
+    expect(call).toMatchObject({ folderId: 'FOLDER', run: { n: 1, objectId: A, copyId: COPY }, cls: { property: 'noConsoleErrors' } });
+    expect(record.replays).toEqual([{ classId: record.classes[0].id, label: 'CONFIRMED (auto-reduced)', outDir: `${ctx.exploreDir}/replay-1`, minutes: 1 }]);
+    expect(f.calls.find(c => c[0] === 'closeOurConnections')[1]).toEqual(expect.arrayContaining([{ start: 1, end: 2 }]));
+    expect(validateRecord(record)).toEqual([]);
+  });
+
+  it('does not replay a known class', async () => {
+    const known = [{ id: 'k', property: 'noConsoleErrors', match: '^boom$', kind: 'noise', ref: null, note: 'n' }];
+    const f = fakes({ replay: replayOk() });
+    const { record } = await exploreRun({ plan, inputs, ctx: { ...ctx, known }, deps: f.deps });
+    expect(f.names()).not.toContain('replay');
+    expect(record.replays).toEqual([]);
+  });
+
+  it('defers a class whose replay would pass the live cap, without starting it', async () => {
+    const f = fakes({ replay: replayOk() });
+    const { record } = await exploreRun({ plan: { ...plan, replay: { maxClasses: 2, liveCapMinutes: 20 } }, inputs, ctx, deps: f.deps });
+    expect(f.names()).not.toContain('replay');
+    expect(record.deferred[0].reason).toMatch(/live cap/);
+  });
+
+  it('records INCONCLUSIVE when the replay crashes, and still runs the postflight', async () => {
+    const f = fakes({ replay: () => { throw new Error('replay crashed'); } });
+    const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
+    expect(record.replays[0].label).toBe('INCONCLUSIVE');
+    expect(f.names()).toContain('deleteFolder');
+  });
+});
+
 describe('exploreRun', () => {
   it('refuses with a STOP file and starts nothing live', async () => {
     const f = fakes({ stopExists: () => true });
