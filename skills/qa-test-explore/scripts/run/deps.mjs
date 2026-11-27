@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { ourConnections } from '../lib/connections.mjs';
 import { gateResult } from '../lib/runHelpers.mjs';
 import { replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
-import { ADMIN_VARS as ADMIN, allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
+import { ADMIN_VARS as ADMIN, absOutputPath, allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
 import { credentialsFor, restLogin } from '../rest/session.mjs';
 import { copyReport, createRunFolder, deleteRunFolder, ensureRunsFolder, listFolder, myReportsId, originalsSnapshot } from '../rest/objects.mjs';
 import { closeConnections, listUserConnections } from '../rest/monitors.mjs';
@@ -76,7 +76,7 @@ export async function liveDeps({ env, envFile, vars, lib, mainRoot, ctx, plan, b
     // Loop B: the profile's current tuning (profiles/report-editor/tuning.json) goes into every run copy.
     makeSpec: o => local.makeSpec({ ...o, dir: abs(o.dir), tuning: readJson(join(local.SKILL_DIR, 'profiles/report-editor/tuning.json'))?.weights ?? {} }),
     browserLogin: ({ start, port, n }) => loginBrowser({ chromium, userDataDir: join(profileRoot, `run-${n}`), port, start, ...creds }),
-    bombadil: ({ args, cwd, outDir, minutes }) => local.bombadil({ args, cwd, outDir: abs(outDir), minutes }),
+    bombadil: ({ args, cwd, outDir, minutes }) => local.bombadil({ args: absOutputPath(args, abs), cwd, outDir: abs(outDir), minutes }),
     trace: ({ outDir }) => local.trace({ outDir: abs(outDir) }),
     readStates: local.readStates,
     replay: o => replayClass(o, { abs, lib, ctx, plan, vars, envFile, profileRoot }),

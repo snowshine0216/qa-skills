@@ -31,6 +31,7 @@ const generators: ActionGenerator<ActionTemplate>[] = [
   spec.burstRepeat,
   spec.recoverFromError,
   spec.waitWhileBusy,
+  spec.waitForUndo,
   spec.escapeStuck,
   spec.backFromHome,
   spec.saveAsInRunFolder,

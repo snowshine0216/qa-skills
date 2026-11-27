@@ -57,9 +57,12 @@ export const STUCK_SECONDS = 20;
 // Removal tracker: an "x"-removed object still in Report Objects this long after the click counts as "stayed"
 // (R6: 10 s); the Undo reading waits this long after the grid shows the removal; a removal the grid has not shown
 // after UNDO_GIVE_UP_MS is dropped from the Undo check; a removed name stays "recent" (stale grid) this long.
+// While an Undo reading is pending, exploration holds (only Wait) for at most UNDO_HOLD_MS after the removal (X9a:
+// without the hold, the next control click came 37-400 ms after each "x" and dropped every reading).
 export const GONE_STAYED_MS = 10000;
 export const UNDO_SETTLE_MS = 800;
 export const UNDO_GIVE_UP_MS = 15000;
+export const UNDO_HOLD_MS = 4000;
 export const RECENT_REMOVAL_MS = 120000;
 
 // A burst repeats the same control, at most this many clicks in a row (defect BCIN-10935: clicks during a pending
