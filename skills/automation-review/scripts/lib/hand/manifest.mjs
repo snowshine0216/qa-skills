@@ -54,7 +54,7 @@ const STEPS_HEADER = 'Steps (context only: perform only the Actions below, in th
 const ACTIONS_HEADER = 'Actions from the spec, in the script\'s order (follow the script: each one is allowed, including ones that save, create, share or delete, because the script does them; never perform an action that is not in this list; log each one you perform in actionsPerformed with this exact action text):'
 
 // SPEC-hand-check F1 "Evidence on disk": per attempt a screenshot and a step log; one REPRO.md.
-const shotLines = (runDir, slug, repeats) => Array.from({ length: repeats }, (_, i) => {
+const shotLines = (runDir, slug, maxAttempts) => Array.from({ length: maxAttempts }, (_, i) => {
   const dir = join(runDir, handPaths(slug).shots)
   return `  attempt ${i + 1}: screenshot ${join(dir, `attempt-${i + 1}.png`)}, step log ${join(dir, `attempt-${i + 1}.json`)}`
 })
@@ -115,7 +115,12 @@ const openLines = (group, runDir) => {
 const siblingLines = (group) => (group.siblings.length === 0 ? [] : [`Inherited by (do not check separately): ${group.siblings.map((s) => s.caseId).join(', ')}`])
 
 /** The task text for one check (the rules live in the agent file). */
-export const handTask = ({ group, runDir, repeats, when }) => {
+// Owner change 2026-11-27: stop at the first reproduction, else try again up to maxAttempts.
+const attemptsLine = (maxAttempts) => (maxAttempts === 1
+  ? 'Run the whole sequence once, in a fresh browser session, with a screenshot at the Expect step and a step log of what you did:'
+  : `Run the whole sequence in a fresh browser session, up to ${maxAttempts} attempts. Stop at the first attempt that reproduces the failure (not-expected: the verdict is a FAIL); while it does not, try again in a new session. Each attempt gets a screenshot at the Expect step and a step log of what you did:`)
+
+export const handTask = ({ group, runDir, maxAttempts, when }) => {
   const { kase, packet, slug } = group
   const paths = handPaths(slug)
   const lines = [
@@ -127,7 +132,7 @@ export const handTask = ({ group, runDir, repeats, when }) => {
     STEPS_HEADER, ...stepsWithValues(packet.body.steps.slice(1), kase.stepValues), ...valueLines(kase.stepValues),
     `Expect: ${packet.body.expect}`,
     ACTIONS_HEADER, ...actionLines(actionList(kase, packet)),
-    `Repeat the whole sequence ${repeats} times, each in a fresh browser session, with a screenshot at the Expect step and a step log of what you did:`, ...shotLines(runDir, slug, repeats),
+    attemptsLine(maxAttempts), ...shotLines(runDir, slug, maxAttempts),
     reproLine(runDir, slug),
     VERDICT_LINE,
     `Output: write the result JSON to ${join(runDir, paths.output)} (when: ${when}).`,
@@ -136,12 +141,12 @@ export const handTask = ({ group, runDir, repeats, when }) => {
   return scrubStrings(lines.join('\n'), secretValues(kase))
 }
 
-const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
+const requestFor = ({ runDir, maxAttempts, when, approvals }) => (group) => {
   const approved = approvedSteps(group.packet, approvals, group, when)
   const paths = handPaths(group.slug)
   const request = buildDispatchRequest({
     agentName: HAND_AGENT,
-    args: { label: `hand:${group.slug}`, task: handTask({ group, runDir, repeats, when }), output_file: join(runDir, paths.output) },
+    args: { label: `hand:${group.slug}`, task: handTask({ group, runDir, maxAttempts, when }), output_file: join(runDir, paths.output) },
   })
   return {
     ...request, caseId: group.caseId, tcId: group.tcId, slug: group.slug, origin: group.origin, output: paths.output, secrets: paths.secrets,
@@ -152,10 +157,10 @@ const requestFor = ({ runDir, repeats, when, approvals }) => (group) => {
 }
 
 /**
- * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), repeats, when: 'YYYY-MM-DD', approvals: object[], batch?: { index, of } }} args
+ * @param {{ runId, runDir (absolute), groups: object[] (select.mjs), maxAttempts, when: 'YYYY-MM-DD', approvals: object[], batch?: { index, of } }} args
  *   batch: the manifest's position among the hand batches (batch.mjs), named in the manifest when given
  */
-export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approvals, batch }) => Object.freeze({
+export const buildHandManifest = ({ runId, runDir, groups, maxAttempts, when, approvals, batch }) => Object.freeze({
   apiVersion: 'automation-review/v1',
   kind: 'HandManifest',
   stage: 'hand',
@@ -163,9 +168,9 @@ export const buildHandManifest = ({ runId, runDir, groups, repeats, when, approv
   runDir,
   sequential: true,
   dispatch: 'sequential: one at a time; dispatch a request, wait for it to finish, then the next (one browser session at a time)',
-  repeats,
+  maxAttempts,
   when,
   ...(batch ? { batch: { index: batch.index, of: batch.of } } : {}),
   resume: handResumeLine(runDir),
-  requests: groups.map(requestFor({ runDir, repeats, when, approvals })),
+  requests: groups.map(requestFor({ runDir, maxAttempts, when, approvals })),
 })

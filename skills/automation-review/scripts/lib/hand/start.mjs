@@ -25,7 +25,7 @@ import { readOutcomes } from '../outcomes/events.mjs'
 import { phaseTracer } from '../runstate/measure.mjs'
 import { reviewDateIn } from '../runstate/runId.mjs'
 import { writeTextAtomic } from '../runstate/runFolder.mjs'
-import { handBatchSize } from '../runstate/profile.mjs'
+import { handBatchSize, handMaxAttempts } from '../runstate/profile.mjs'
 import { stampStart } from '../runstate/stamps.mjs'
 import { batchInfo, splitBatches } from './batch.mjs'
 import { writeBatchManifests } from './batchIo.mjs'
@@ -47,7 +47,7 @@ const clearedBody = (s) => (s.cleared.length > 0 ? { cleared: publicSelection(s)
 const selectionWarnings = (s) => s.selected.flatMap((g) => g.warnings.map((w) => `${g.caseId}: ${w}`))
 
 const handRecord = ({ startedAt, when, profile, selection, inputs }) => ({
-  startedAt, when, repeats: profile.handCheck.repeats, batchSize: handBatchSize(profile),
+  startedAt, when, maxAttempts: handMaxAttempts(profile), batchSize: handBatchSize(profile),
   manifest: selection.selected.length > 0 ? HAND_MANIFEST_FILE : null,
   selection: publicSelection(selection), warnings: inputs.warnings, notes: inputs.notes,
   ...(inputs.sources?.length > 0 ? { sources: inputs.sources } : {}),
@@ -62,7 +62,7 @@ const writeSetupFiles = (runDir, files) => Promise.all([...files].map(([slug, fi
 const batchManifests = (run, runDir, { selection, inputs, hand }) => {
   const batches = splitBatches(selection.selected, hand.batchSize)
   return batches.map((groups, i) => buildHandManifest({
-    runId: run.runId, runDir, groups, repeats: hand.repeats, when: hand.when, approvals: inputs.approvals, batch: { index: i + 1, of: batches.length },
+    runId: run.runId, runDir, groups, maxAttempts: hand.maxAttempts, when: hand.when, approvals: inputs.approvals, batch: { index: i + 1, of: batches.length },
   }))
 }
 

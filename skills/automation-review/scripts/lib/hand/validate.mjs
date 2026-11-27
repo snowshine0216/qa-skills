@@ -35,12 +35,14 @@ const classErrors = (out) => {
   return needed ? check(needed.includes(out.class), `class: ${out.verdict} needs class ${needed.join(' or ')}`) : []
 }
 
-const countErrors = (out, repeats) => {
+// Stop at the first reproduction (owner change 2026-11-27): a FAIL ends at its first not-expected
+// attempt (any count up to maxAttempts); a PASS used every allowed attempt, none reproducing.
+const countErrors = (out, maxAttempts) => {
   const list = out.attempts
   if (!isConclusive(out.verdict)) return []
-  if (list.length !== repeats) return [`attempts: ${out.verdict} needs ${repeats} attempts`]
-  if (out.verdict === 'PASS') return check(list.every((a) => a?.outcome === 'expected'), 'attempts: PASS needs every attempt expected')
-  return check(list.some((a) => a?.outcome === 'not-expected'), 'attempts: a FAIL needs at least one not-expected attempt')
+  if (out.verdict !== 'PASS') return check(list.some((a) => a?.outcome === 'not-expected'), 'attempts: a FAIL needs a not-expected attempt')
+  if (list.length !== maxAttempts) return [`attempts: PASS needs ${maxAttempts} attempts (one per allowed attempt, none reproduced)`]
+  return check(list.every((a) => a?.outcome === 'expected'), 'attempts: PASS needs every attempt expected')
 }
 
 const shotErrors = (shot, path, ctx) => {
@@ -67,8 +69,8 @@ const attemptErrors = (a, i, ctx) => {
 
 const attemptsErrors = (out, ctx) => {
   if (!Array.isArray(out.attempts)) return ['attempts: must be an array']
-  if (out.attempts.length > ctx.repeats) return [`attempts: at most ${ctx.repeats}`]
-  return [...out.attempts.flatMap((a, i) => attemptErrors(a, i, ctx)), ...countErrors(out, ctx.repeats)]
+  if (out.attempts.length > ctx.maxAttempts) return [`attempts: at most ${ctx.maxAttempts}`]
+  return [...out.attempts.flatMap((a, i) => attemptErrors(a, i, ctx)), ...countErrors(out, ctx.maxAttempts)]
 }
 
 const actionErrors = (list) => {
@@ -91,7 +93,7 @@ const jiraErrors = (out) => {
 
 /**
  * @param {unknown} out the parsed agent output
- * @param {{ caseId, slug, runDir, repeats: number, files: string[], logs?: object }} ctx files = names in
+ * @param {{ caseId, slug, runDir, maxAttempts: number, files: string[], logs?: object }} ctx files = names in
  *   hand/<slug>/; logs = the parsed attempt-<n>.json files there (null when not JSON)
  * @returns {{ ok: boolean, errors: string[] }}
  */
@@ -108,6 +110,6 @@ export const validateHandOutput = (out, ctx) => {
     ...check(isCalendarDate(out.when), 'when: must be YYYY-MM-DD'),
     ...jiraErrors(out),
   ]
-  const all = errors.length > 0 ? errors : evidenceErrors(out, { repeats: ctx.repeats, files: ctx.files, logs: ctx.logs ?? {} })
+  const all = errors.length > 0 ? errors : evidenceErrors(out, { files: ctx.files, logs: ctx.logs ?? {} })
   return { ok: all.length === 0, errors: all }
 }

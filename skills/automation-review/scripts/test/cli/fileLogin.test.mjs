@@ -80,12 +80,12 @@ const writeProfile = () => {
 const failProduct = () => {
   const at = join(dir, 'hand', PROD_SLUG)
   mkdirSync(at, { recursive: true })
-  for (const n of [1, 2, 3]) {
+  for (const n of [1]) {
     writeFileSync(join(at, `attempt-${n}.png`), PNG)
     writeFileSync(join(at, `attempt-${n}.json`), JSON.stringify({ n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome: 'not-expected', steps: [{ action: 'open the report', url: null, observation: 'Close missing' }] }))
   }
   writeFileSync(join(at, 'REPRO.md'), '1. Open the report\n2. Click File\nExpect: Close is listed\nActual: Close is missing\n')
-  const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(at, `attempt-${n}.png`) }))
+  const attempts = [1].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(at, `attempt-${n}.png`) }))
   writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify({
     caseId: PROD, verdict: 'FAIL PRODUCT', class: 'PRODUCT', attempts,
     actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],

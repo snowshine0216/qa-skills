@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { validateProfile, expandHome, handBatchSize, isProfileId } from '../../lib/runstate/profile.mjs'
+import { validateProfile, expandHome, handBatchSize, handMaxAttempts, isProfileId } from '../../lib/runstate/profile.mjs'
 
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../../profiles')
 const IDS = ['reporteditor', 'grid', 'customapp', 'libraryhome', 'subscription']
@@ -162,7 +162,8 @@ describe('validateProfile rejects', () => {
     ['a repeated rule', set(base, 'schedule.tools.review', ['Read', 'Read']), 'reporteditor', 'schedule.tools.review'],
     ['a {runDir} placeholder outside session D (R2)', set(base, 'schedule.tools.file', ['Read(/{runDir}/**)']), 'reporteditor', 'schedule.tools.file[0]'],
     ['an unknown placeholder (R2)', set(base, 'schedule.tools.fix', ['Read(/{caseDir}/**)']), 'reporteditor', 'schedule.tools.fix[0]'],
-    ['zero hand repeats', set(base, 'handCheck.repeats', 0), 'reporteditor', 'handCheck.repeats'],
+    ['zero hand attempts', set(base, 'handCheck.maxAttempts', 0), 'reporteditor', 'handCheck.maxAttempts'],
+    ['the retired repeats key', set(base, 'handCheck.repeats', 3), 'reporteditor', 'handCheck.repeats'],
     ['no hand batch size', set(base, 'handCheck.maxCases', undefined), 'reporteditor', 'handCheck.maxCases'],
     ['a zero batchSize alias', set(base, 'handCheck.batchSize', 0), 'reporteditor', 'handCheck.batchSize'],
     ['a batchSize that differs from maxCases', set(base, 'handCheck.batchSize', 4), 'reporteditor', 'handCheck.batchSize'],
@@ -192,11 +193,22 @@ describe('validateProfile rejects', () => {
 })
 
 // Clarified (2026-11-22): handCheck.maxCases is the hand-check batch size; batchSize is its alias.
+describe('handMaxAttempts', () => {
+  it('is handCheck.maxAttempts, default 1', () => {
+    expect(handMaxAttempts({ handCheck: { maxCases: 6, maxAttempts: 3 } })).toBe(3)
+    expect(handMaxAttempts({ handCheck: { maxCases: 6 } })).toBe(1)
+  })
+
+  it('a profile without maxAttempts validates', () => {
+    expect(validateProfile(set(load('reporteditor'), 'handCheck.maxAttempts', undefined), 'reporteditor')).toEqual({ ok: true, errors: [] })
+  })
+})
+
 describe('handBatchSize', () => {
   it('is handCheck.maxCases, or the batchSize alias', () => {
-    expect(handBatchSize({ handCheck: { maxCases: 6, repeats: 3 } })).toBe(6)
-    expect(handBatchSize({ handCheck: { batchSize: 4, repeats: 3 } })).toBe(4)
-    expect(handBatchSize({ handCheck: { batchSize: 4, maxCases: 4, repeats: 3 } })).toBe(4)
+    expect(handBatchSize({ handCheck: { maxCases: 6, maxAttempts: 3 } })).toBe(6)
+    expect(handBatchSize({ handCheck: { batchSize: 4, maxAttempts: 3 } })).toBe(4)
+    expect(handBatchSize({ handCheck: { batchSize: 4, maxCases: 4, maxAttempts: 3 } })).toBe(4)
   })
 
   it('a profile with only the batchSize alias validates', () => {

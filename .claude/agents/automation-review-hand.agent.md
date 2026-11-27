@@ -27,7 +27,7 @@ The task names everything you need:
 - the numbered steps and the `Expect` line;
 - the Actions list: the script's own page-object calls in the script's order, each marked allowed
   (scripted), the ones that change data flagged as such;
-- how many attempts to make, the screenshot and step-log paths of each attempt, the REPRO.md path
+- the most attempts to make (stop at the first reproduction), the screenshot and step-log paths of each attempt, the REPRO.md path
   and the output file;
 - the date to write as `when`.
 
@@ -105,8 +105,9 @@ the check works on the Library home itself through the Actions.
 - Open the exact URL from the task (or the start it names) as the account, perform the Actions in the
   script's order (the numbered steps tell you what the check is about), and look at what the
   `Expect` line describes.
-- Repeat the whole sequence the number of times the task gives, each attempt in a
-  fresh browser session (a new session, logged in again). Take a screenshot at the Expect step of each attempt
+- Run the whole sequence in a fresh browser session (a new session, logged in again). Stop at the first
+  attempt that reproduces the failure (`not-expected`: the verdict is a FAIL). While it does not reproduce,
+  try again in a new session, up to the number of attempts the task gives (default 1); a PASS uses them all. Take a screenshot at the Expect step of each attempt
   and save it to the path the task names for it (`attempt-<n>.png` in the case's hand folder), and write the
   attempt's step log `attempt-<n>.json` next to it (format below).
 - After the last attempt write `REPRO.md` (path in the task): the steps as you actually performed them, in the
@@ -131,7 +132,7 @@ the check works on the Library home itself through the Actions.
 
 A dispatched check ends conclusive, with its evidence on disk:
 
-- `PASS`: every attempt showed what the Expect line describes (the product works; the automated
+- `PASS`: every allowed attempt showed what the Expect line describes (the product works; the automated
   test failed for another reason).
 - `FAIL PRODUCT`: the product misbehaves the way the test reported, reproducibly (`class` PRODUCT).
 - `FAIL SCRIPT`: the product works by hand but the steps or the expectation of the test are wrong
@@ -171,8 +172,8 @@ Write only the output file, the screenshots, the step logs and REPRO.md. The out
 
 - `class` is required on every FAIL (PRODUCT for FAIL PRODUCT; SCRIPT or ENV for FAIL SCRIPT) and
   null otherwise.
-- `attempts`: one entry per attempt, numbered from 1. PASS and FAIL need all of them; PASS needs
-  every attempt `expected`, FAIL at least one `not-expected`. INCONCLUSIVE lists the attempts you
+- `attempts`: one entry per attempt, numbered from 1. A FAIL ends at its first `not-expected` attempt
+  (fewer attempts are fine); a PASS needs every allowed attempt, all `expected`. INCONCLUSIVE lists the attempts you
   made (possibly none).
 - `"jira"`: null unless the task or the page names an existing Jira key for exactly this problem
   (then that key, for example "BCIN-10526"). Never invent one; never create one.
