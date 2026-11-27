@@ -37,4 +37,4 @@
   - [ ] X9c Resume X9: canary PASS, then dry run, then the 10-minute run, then the independent postflight check.
     - Attempt 2 (2026-11-27): baseline clean, **canary PASS** (`undoChecked 6`, safety clean); the explore run was **invalid** (run.bin never written: relative `--output-path` under the spec cwd). Postflight clean. Stopped ([results.md](results.md)).
   - [x] X9d (offline) The explore run's Bombadil `--output-path` is absolute (`runSetup.mjs` `absOutputPath`, `deps.mjs`). Proof: `runSetup.test.mjs` and `depsBombadil.test.mjs` RED then GREEN; 105 files and 1261 tests.
-  - Resume from [the X9 handoff](../../handoffs/2026-11-27-qa-test-explore-x9.md); operator scripts in [live/](live/).
+  - Resume from [the X9 handoff](../../handoffs/2026-11-27-qa-test-explore-x9.md) (refreshed after attempt 2); operator scripts in [live/](live/).
