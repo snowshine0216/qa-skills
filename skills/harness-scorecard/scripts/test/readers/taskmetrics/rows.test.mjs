@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { taskMetricRow } from '../../../lib/readers/taskmetrics/rows.mjs'
-import { validateTaskMetrics } from '../../../../../../lib/task-metrics/index.mjs'
+import { validateTaskMetrics } from '../../../../../../lib/task-metrics/validate.mjs'
 import { buildDefectRecord } from '../../../../../defect-verify/scripts/lib/verify/taskMetrics.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 

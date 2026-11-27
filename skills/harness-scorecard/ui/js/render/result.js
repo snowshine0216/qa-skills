@@ -30,8 +30,9 @@ const reasonText = (reason) => {
   if (code === 'SOURCE_PARTIAL') return `Some ${SOURCE_NAMES[value] ?? value} could not be fully read`;
   if (code === 'QUARANTINED') return `${value} unreadable item(s) set aside`;
   if (code === 'OPTIONAL_SOURCE_NOT_COLLECTED') return `${SOURCE_NAMES[value] ?? value} not collected yet`;
-  if (code === 'COST_COVERAGE') return `Cost reported for ${value.replace('/', ' of ')} runs`;
-  if (code === 'TIME_COVERAGE') return `Active time reported for ${value.replace('/', ' of ')} sessions`;
+  if (code === 'COST_COVERAGE') return `Cost reported for ${value.replace('/', ' of ')} records`;
+  if (code === 'TIME_COVERAGE') return `AI time reported for ${value.replace('/', ' of ')} records`;
+  if (code === 'TOKEN_COVERAGE') return `Tokens reported for ${value.replace('/', ' of ')} records`;
   return reason;
 };
 
@@ -41,8 +42,9 @@ export const partialBadge = (r) =>
   r.state === 'partial' ? `<span class="chip chip-block" title="${esc(partialTitle(r))}">partial</span>` : '';
 
 const UNAVAILABLE_TEXT = {
-  NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs',
-  NO_SESSIONS: 'no session in this span', COST_NOT_REPORTED: 'no session reported its cost', TIME_NOT_REPORTED: 'time not reported yet',
+  NO_COVERED_SUCCESS: 'no success among covered runs',
+  NO_SKILL_KEYS: 'no skill of its own, so no records to sum', COST_NOT_REPORTED: 'no record reports its cost', TIME_NOT_REPORTED: 'no record reports AI time',
+  TOKENS_NOT_REPORTED: 'no record reports tokens',
   NO_TASK_METRICS: 'No task metrics yet: the skill has not written metrics files for this period',
   NOT_TRIAGED: 'no explore run triaged yet', LIVE_MINUTES_NOT_REPORTED: 'live minutes not reported',
 };
@@ -50,6 +52,9 @@ export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to 
 
 export const isTokens = (r) => String(r.metricId ?? '').startsWith('tokens.');
 export const isTime = (r) => String(r.metricId ?? '').startsWith('time.');
+
+// A time result's wall time (the records' elapsed seconds, waiting included), shown beside AI time (T43B).
+export const wallText = (r) => (isTime(r) && Number.isFinite(r.wallMs) ? `Wall time ${duration(r.wallMs)}` : '');
 // A duration in milliseconds (duration.per-run:areview) shows p50 / p90; a turnaround in days, median / p75.
 const isMs = (r) => r.kind === 'duration' && r.unit === 'ms';
 
@@ -62,16 +67,21 @@ export const valueText = (r) => {
   return isTokens(r) ? compactCount(r.value) : usd(r.value);
 };
 
-// "$9.00 spent · 2 successes · 3 runs · 2 sessions" (or "6,000 tokens · …").
+// "$9.00 spent · 2 successes · 3 runs" (or "6,000 tokens · …", "2.0 h AI time · Wall time 10.0 h · …"). A per-run
+// result has no success count (successes null), so it leaves that part out rather than reading "0 successes".
 const amountFact = (r) => {
-  if (isTime(r)) return `${duration(r.activeMs ?? 0)} active`;
+  if (isTime(r)) return [`${duration(r.activeMs ?? 0)} AI time`, wallText(r)].filter(Boolean).join(' · ');
   return isTokens(r) ? `${whole(r.tokens ?? 0)} tokens` : `${usd(r.spendUsd ?? 0)} spent`;
 };
 
 export const ratioFacts = (r) => [
-  amountFact(r),
-  plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'), plural(r.sessions ?? 0, 'session'),
-].join(' · ');
+  amountFact(r), r.successes === null ? '' : plural(r.successes ?? 0, 'success', 'successes'), plural(r.runs ?? 0, 'run'),
+].filter(Boolean).join(' · ');
+
+const unavailableCell = (r) => {
+  const wall = wallText(r);
+  return `<span class="note">— ${esc(unavailableText(r))}${wall ? ` · ${esc(wall)}` : ''}</span>`;
+};
 
 // "Show the N behind this" (SPEC-data-accuracy §4.5): N = hits + misses + pending; the left-out
 // count is known only once /api/rows answers. A workflow-scoped rate (defect.precision on a function
@@ -117,11 +127,11 @@ export const resultCell = (r) => {
   if (!r) return '<span class="note">—</span>';
   if (r.state === 'later-stage') return `<span class="stage-tag">${esc(r.reason === 'STAGE_3' ? 'Stage 3' : r.reason)}</span>`;
   if (r.state === 'error') return errorChip(r);
-  if (r.state === 'unavailable') return `<span class="note">— ${esc(unavailableText(r))}</span>`;
+  if (r.state === 'unavailable') return unavailableCell(r);
   if (TASK_METRICS.has(r.metricId) && r.value !== null) return `${taskCell(r)} ${partialBadge(r)}`;
   if (r.kind === 'count') return `<b>${r.count}</b> ${partialBadge(r)}`;
   if (r.kind === 'ratio') return `<b>${esc(valueText(r))}</b> <span class="note">${esc(ratioFacts(r))}</span> ${partialBadge(r)}`;
-  if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'session')} reported</span> ${partialBadge(r)}`;
+  if (r.kind === 'total') return `<b>${esc(valueText(r))}</b> <span class="note">${r.k} of ${plural(r.n, 'record')} reported</span> ${partialBadge(r)}`;
   if (r.kind === 'duration') return isMs(r) ? msDurationCell(r) : dayDurationCell(r);
   if (r.share && r.value !== null) return shareCell(r);
   return rateCell(r);

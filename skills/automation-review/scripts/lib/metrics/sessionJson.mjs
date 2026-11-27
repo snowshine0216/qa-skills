@@ -1,5 +1,5 @@
 // One scheduled session's `claude -p --output-format json` result → its cost (SPEC-areview-scheduled). Pure.
-// The field rules are the scorecard reader's (harness-scorecard readers/areview/sessionLogReading.mjs), moved here:
+// The field rules were the scorecard's session-log reader's (removed in SPEC-records-only T41); they live here:
 //   - a `claude -p` session is one process, so total_cost_usd is the whole session, subagents included;
 //     a missing or non-numeric total is unknown (usd null, costSource 'unavailable'), never 0;
 //   - wall time is duration_ms, AI time duration_api_ms (a missing or negative value is null);

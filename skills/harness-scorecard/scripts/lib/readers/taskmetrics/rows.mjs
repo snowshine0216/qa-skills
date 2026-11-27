@@ -5,8 +5,8 @@
 // their numbers and names, never their timestamps. Steps keep their plain numbers (null stays null); context is a
 // shallow copy of the validator-checked flat scalars, so a view reads cases_*, *_machine_seconds etc. directly.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
-import { shanghaiDay } from '../usage/sessionRows.mjs'
 
+const shanghaiDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(iso))
 const startedMs = (a) => Date.parse(a?.started_at)
 const runDayOf = (r) => {
   const starts = (r.attempts ?? []).map(startedMs).filter(Number.isFinite)

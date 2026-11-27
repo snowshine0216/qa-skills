@@ -1,10 +1,10 @@
 // Evidence for one plan case (SPEC-data-accuracy §4.9). Pure: the scenario bundle from
 // GET /api/evidence-bundle → the #evidence-dialog content. Header (standing in both plan rates),
 // coverage of the plan, the case's text in the frozen AI draft and the approved plan, the plan
-// sessions and every run of the feature (did it execute the case). Every string is escaped; case
+// sessions and task-metric records, and every run of the feature (did it execute the case, its records). Every string is escaped; case
 // text is escaped into a <pre>.
 import { esc } from '../format.js';
-import { fileItem, list, nameOf, receiptItem, sessionList, unreadLabel, unreadNote } from './evidenceItems.js';
+import { fileItem, list, nameOf, receiptItem, recordList, sessionList, unreadLabel, unreadNote } from './evidenceItems.js';
 import { chip } from './primitives.js';
 
 const ids = (values) => `<span class="mono">${esc(values.join(', '))}</span>`;
@@ -68,7 +68,9 @@ const caseSection = (p) => `<section class="evidence-section" aria-label="The ca
       fileItem(p.briefing, 'Briefing (the sources the plan was written from)'),
     ])}
     <h4>Plan sessions</h4>
-    ${p.sessions?.length ? list(p.sessions.map(receiptItem)) : '<p class="note">No plan session was recorded for this plan: no receipt in the plan folder and no session in the cost ledger.</p>'}
+    ${p.sessions?.length ? list(p.sessions.map(receiptItem)) : '<p class="note">No plan session was recorded for this plan: no receipt in the plan folder.</p>'}
+    <h4>Task-metric records</h4>
+    ${recordList(p.records)}
   </section>`;
 
 // --- runs ----------------------------------------------------------------------------------
@@ -96,6 +98,8 @@ const runBlock = (r) => `<details class="evidence-run"${r.executed ? ' open' : '
     ])}
     <h4>Session</h4>
     ${sessionList(r.session?.receipts, r.session?.laneBrief)}
+    <h4>Task-metric records</h4>
+    ${recordList(r.records)}
   </details>`;
 
 const runsSection = (feature, runs) => `<section class="evidence-section" aria-label="Runs"><h3>Runs of ${esc(feature ?? '')}</h3>

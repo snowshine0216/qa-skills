@@ -113,9 +113,9 @@ describe('/api/rows for a delivery metric (the units panel of a tile)', () => {
 describe('/api/functions → feature-delivery', () => {
   const fn = get('/api/functions').body.functions.find((f) => f.id === 'feature-delivery')
 
-  it('is the last function: no skills, so no cost, time, model or sessions; its metrics are for the newest tracked release', () => {
+  it('is the last function: no skills, so no cost, time, model or records; its metrics are for the newest tracked release', () => {
     expect(get('/api/functions').body.functions.map((f) => f.id).at(-1)).toBe('feature-delivery')
-    expect(fn).toMatchObject({ name: 'Feature delivery', skills: [], totals: null, turnaround: [], sessions: null, counts: [] })
+    expect(fn).toMatchObject({ name: 'Feature delivery', skills: [], totals: null, turnaround: [], records: null, counts: [] })
     expect(fn.metrics.map((m) => m.metricId)).toEqual(IDS)
     expect(fn.metrics[0].release).toBe('27.1')
   })

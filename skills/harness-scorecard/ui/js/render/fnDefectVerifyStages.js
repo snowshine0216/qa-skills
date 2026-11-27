@@ -2,7 +2,7 @@
 // inline SVG. One stacked bar per run and measure, one segment per stage, coloured by the owner phase
 // (dv-phase-1..7); the unphased "(between steps)" gap is muted; a failed or skipped stage carries a status class
 // and says so in its label. A run with no cost (usd null) is a hatched bar reading "cost unavailable", never $0, on
-// the cost measures (USD, tokens, AI time come from the transcript); its wall time still draws by stage.
+// the cost measures (USD, tokens, AI time come from the record); its wall time still draws by stage.
 // The stage table gives each stage's status (as text), cost, time and facts; an unavailable run's cost cells say so.
 import { compactCount, duration, esc, usd } from '../format.js';
 import { NOT_RECORDED, barRow, isNum, stackedSvg } from './formalSvg.js';

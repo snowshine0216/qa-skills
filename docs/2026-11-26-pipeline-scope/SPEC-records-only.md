@@ -34,7 +34,7 @@ cost, time and human-effort number comes from `task-metric` rows. A guard test k
   | `ui/planEvidence.mjs`, `authorEvidence.mjs`, `evidenceParts.mjs` | the record list. The transcript location string is removed |
   | `collector/settle/usage.mjs` | units are linked to records by `run_id`, the feature key and the PR; the model comes from `record.model` |
   | `collector/merge.mjs` | the usage-lane carry-over is removed |
-  | `metrics/sessionSplit.mjs`, `sessionSpend.mjs`, `sessionParts.mjs`, `skillSessions.mjs`, `costPopulation.mjs` | deleted or rewritten on records |
+  | `metrics/sessionSplit.mjs`, `sessionSpend.mjs`, `sessionParts.mjs`, `skillSessions.mjs`, `costPopulation.mjs` | costPopulation deleted; the other four moved to `backfill/` (only the backfill reconciliation reads session rows), so `metrics/` reads records only (done 2026-11-27) |
 
 - **Guard `lib/tests/noSessionLogInScorecard.test.mjs`:** it fails on any file under `skills/harness-scorecard`
   (comments included, the same as `noBridgeSelector`) that does any of the following:
@@ -42,7 +42,10 @@ cost, time and human-effort number comes from `task-metric` rows. A guard test k
   - names `costSession` or `sessionFiles`;
   - imports `lib/task-metrics/costIo` or `transcript`, or `lib/run-trace/usage/sessionFiles`.
 
-  The only exception is `scripts/backfill-task-metrics.mjs`, which reads the ledger, not logs, and must not match.
+  The only exception is the one-time backfill tool. Besides the ledger it prices history from transcripts
+  (design-backfill.md decision 2), so the guard exempts by name the files that need it: `scripts/backfill-task-metrics.mjs`
+  and `scripts/lib/backfill/{inventory,planRecords,skillRecords}.mjs`. No module outside the backfill tool may import it.
+  (Revised 2026-11-27 at T42; this spec first said the backfill reads only the ledger.)
 - **Docs:** `METRICS-CATALOG.md`, the harness-scorecard SKILL.md collect line and AGENTS.md rule 7 are updated.
 
 ## Testing

@@ -47,7 +47,7 @@ describe('GET /api/evidence-bundle (real server, temp output folder)', () => {
   })
   afterAll(async () => { await server.close(); rmSync(main, { recursive: true, force: true }) })
 
-  it('returns the bundle of a defect as JSON, with output-relative paths and a transcript location only', async () => {
+  it('returns the bundle of a defect as JSON, with output-relative paths and no transcript location (T39)', async () => {
     const res = await get('?id=defect%3ABCIN-9')
     expect(res.status).toBe(200)
     expect(res.headers.get('content-type')).toBe('application/json; charset=utf-8')
@@ -55,7 +55,8 @@ describe('GET /api/evidence-bundle (real server, temp output folder)', () => {
     expect(body.header).toMatchObject({ key: 'BCIN-9', feature: 'BCIN-1' })
     expect(body.runs).toHaveLength(1)
     expect(body.runs[0].linked[0].cases).toEqual([{ tc: 'TC-01', audit: `${RUN}/audit/cases/TC-01.md` }])
-    expect(body.runs[0].session.receipts[0]).toMatchObject({ sessionId: 's1', transcript: '~/.claude/projects/…/s1.jsonl' })
+    expect(body.runs[0].session.receipts[0]).toMatchObject({ sessionId: 's1' })
+    expect(body.runs[0].session.receipts[0]).not.toHaveProperty('transcript')
     expect(JSON.stringify(body)).not.toContain(main)
   })
 

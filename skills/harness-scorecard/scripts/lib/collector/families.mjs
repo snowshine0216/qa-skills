@@ -7,8 +7,7 @@ import { DELIVERY_SOURCE, deliveryReceiptId, releaseOfKind, releaseOfReceipt, re
 const COMPLETE = ['ok', 'partial']
 const AREVIEW_RECEIPTS = ['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix']
 
-// receipt sourceId → the row source-kind prefix it owns. `usage` is deliberately absent: a
-// session log gets deleted by its runtime, and its cached reading must keep the session row.
+// receipt sourceId → the row source-kind prefix it owns.
 const FAMILY = {
   'qa-wdio-fix-jobs': 'fixjobs-',
   'qa-test-plan': 'qa-test-plan',
@@ -24,6 +23,10 @@ const FAMILY = {
   'delivery-causation': 'delivery-causation',
   // The taskmetrics source (SPEC D6): one receipt, one row kind.
   taskmetrics: 'taskmetrics',
+  // SPEC-records-only (T41): the usage source reads stamps only and writes no row, so its first complete read
+  // retires the stored session-usage (usage-claude, usage-codex) and run-cost (usage-run-cost) rows as one family.
+  // Retired revisions stay stored for the backfill (backfill/ledgerRead.mjs); a later read finds none left to retire.
+  usage: 'usage-',
 }
 
 const KIND_TO_RECEIPT = [

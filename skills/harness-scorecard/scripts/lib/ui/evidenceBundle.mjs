@@ -122,7 +122,7 @@ const runView = (rows, title, linkRows, planCases) => (entry) => {
   return {
     folder: entry.folder, run: entry.run, ref: entry.ref, date: runRow?.date ?? null, state: runRow?.facts?.runState ?? null,
     unread: !entry.hasResults, ...body,
-    session: { receipts: list(entry.receipts).map(receiptView(rows, runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    session: { receipts: list(entry.receipts).map(receiptView(runRow?.model)), laneBrief: entry.laneBrief ?? null },
   }
 }
 
@@ -142,7 +142,7 @@ const planView = (plan, title, runs, rows) => {
   const current = !p.frozen && list(p.caseFiles).length ? { label: CURRENT, files: p.caseFiles } : null
   return {
     state: p.frozen ? 'frozen' : current ? 'current' : 'none', folder: p.folder ?? null, frozen: p.frozen ?? null, current,
-    cases, closest, receipts: list(p.receipts).map(receiptView(rows, null)),
+    cases, closest, receipts: list(p.receipts).map(receiptView(null)),
   }
 }
 

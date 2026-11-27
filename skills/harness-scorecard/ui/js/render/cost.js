@@ -60,7 +60,7 @@ const coverageTitle = (r) => {
 const costTitle = (cost, perRun) =>
   [ratioFacts(cost), isNumeric(perRun) ? `${usd(perRun.value)} per run` : ''].filter(Boolean).join(' · ');
 
-const NOT_REPORTED = 'Sessions reported tokens but no USD (Codex does not report cost). See Tokens / success.';
+const NOT_REPORTED = 'Records carry tokens but no USD (Codex does not report cost). See Tokens / success.';
 
 // The three cost cells of one skill key.
 export const costRow = (byId, key) => {

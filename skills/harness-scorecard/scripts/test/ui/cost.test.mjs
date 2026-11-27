@@ -30,14 +30,27 @@ describe('cost formatting', () => {
 })
 
 describe('resultCell renders ratio results without CI or k/n', () => {
-  it('a USD ratio shows dollars and its spend, successes, runs and sessions', () => {
+  // T43B: records have no sessions, so the facts no longer end in "· N sessions".
+  it('a USD ratio shows dollars and its spend, successes and runs, no sessions', () => {
     const html = resultCell(ratio('cost.per-success:fixdirect', { state: 'partial', reasons: ['COST_COVERAGE:3/6'] }))
     expect(html).toContain('$4.50')
-    expect(html).toContain('$9.00 spent · 2 successes · 3 runs · 2 sessions')
-    expect(html).toContain('Cost reported for 3 of 6 runs')
+    expect(html).toContain('$9.00 spent · 2 successes · 3 runs</span>')
+    expect(html).not.toContain('session')
+    expect(html).toContain('Cost reported for 3 of 6 records')
     expect(html).not.toContain('95% CI')
     expect(html).not.toContain('class="ci"')
     expect(html).not.toMatch(/\d+ \/ \d+/)
+  })
+  // Review finding 3: a per-run ratio has no success count (successes null), so it never reads "· 0 successes".
+  it('a per-run ratio (successes null) shows its spend and runs and no success count', () => {
+    const html = resultCell(ratio('cost.per-run:plan', { successes: null }))
+    expect(html).toContain('$9.00 spent · 3 runs</span>')
+    expect(html).not.toContain('success')
+  })
+  it('a cost and a token tooltip with no success count leave it out', () => {
+    const row = costRow(byIdOf([ratio('cost.per-success:plan', { successes: null }), ratio('tokens.per-success:plan', { value: 3000, tokens: 6000, successes: null })]), 'plan')
+    expect(row.cost.title).toBe('$9.00 spent · 3 runs')
+    expect(row.tokens.title).toBe('6,000 tokens · 3 runs')
   })
   it('a token ratio shows compact tokens', () => {
     const html = resultCell(ratio('tokens.per-success:fixdirect', { value: 3000, tokens: 6000, spendUsd: undefined }))
@@ -45,7 +58,7 @@ describe('resultCell renders ratio results without CI or k/n', () => {
     expect(html).toContain('6,000 tokens')
   })
   it.each([
-    ['NO_ELIGIBLE_SESSIONS', 'no run with a reported cost yet'],
+    ['COST_NOT_REPORTED', 'no record reports its cost'],
     ['NO_COVERED_SUCCESS', 'no success among covered runs'],
   ])('unavailable %s is explained in plain English, never 0', (reason, text) => {
     const html = resultCell(unavailable('cost.per-success:plan', reason))
@@ -72,8 +85,8 @@ describe('costRow: the three cost cells of one skill', () => {
   ]
   it('a partial skill shows cost, coverage with k/n, tokens and a partial badge with the coverage', () => {
     const row = costRow(byIdOf(full), 'fixdirect')
-    expect(row.cost).toMatchObject({ kind: 'value', text: '$4.50', partial: expect.stringContaining('Cost reported for 3 of 6 runs') })
-    expect(row.cost.title).toContain('$9.00 spent · 2 successes · 3 runs · 2 sessions')
+    expect(row.cost).toMatchObject({ kind: 'value', text: '$4.50', partial: expect.stringContaining('Cost reported for 3 of 6 records') })
+    expect(row.cost.title).toBe('$9.00 spent · 2 successes · 3 runs · $3.00 per run')
     expect(row.cost.title).toContain('$3.00 per run')
     expect(row.coverage).toMatchObject({ kind: 'value', text: '50%', note: '3 / 6' })
     expect(row.tokens).toMatchObject({ kind: 'value', text: '4.0k' })
@@ -88,22 +101,23 @@ describe('costRow: the three cost cells of one skill', () => {
   it('a skill whose units are all before receipts says so in every cell', () => {
     const before = { notes: notes({ beforeReceipts: 12 }), settled: 0 }
     const row = costRow(byIdOf([
-      unavailable('cost.per-success:author', 'NO_ELIGIBLE_SESSIONS', before), unavailable('tokens.per-success:author', 'NO_ELIGIBLE_SESSIONS', before),
+      unavailable('cost.per-success:author', 'COST_NOT_REPORTED', before), unavailable('tokens.per-success:author', 'COST_NOT_REPORTED', before),
       rate('cost.coverage:author', { state: 'unavailable', value: null, k: 0, n: 0, pending: 0, ci: null, notes: notes({ beforeReceipts: 12 }) }),
     ]), 'author')
     ;['cost', 'coverage', 'tokens'].forEach((c) => expect(row[c]).toMatchObject({ kind: 'empty', note: 'before receipts (since 2026-11-16)' }))
   })
   it('Codex-only spend shows tokens and cost "not reported"', () => {
     const row = costRow(byIdOf([
-      unavailable('cost.per-success:run', 'NO_ELIGIBLE_SESSIONS', { notes: notes({ sessionsLeftOut: { pending: 0, beforeReceipts: 0, otherSkill: 0, incomplete: 0, notReported: 2 } }) }),
+      unavailable('cost.per-success:run', 'COST_NOT_REPORTED', { notes: notes({ sessionsLeftOut: { pending: 0, beforeReceipts: 0, otherSkill: 0, incomplete: 0, notReported: 2 } }) }),
       ratio('tokens.per-success:run', { value: 1500, tokens: 3000, spendUsd: undefined }), rate('cost.coverage:run', { value: 0, k: 0, n: 2, pending: 0 }),
     ]), 'run')
     expect(row.cost).toMatchObject({ kind: 'empty', note: 'not reported' })
+    expect(row.cost.title).toBe('Records carry tokens but no USD (Codex does not report cost). See Tokens / success.')
     expect(row.tokens).toMatchObject({ kind: 'value', text: '1.5k' })
   })
   it('a skill with only pending runs since receipts says how many are pending', () => {
     const pend = { notes: notes({ pendingRuns: 3 }), settled: 0 }
-    const row = costRow(byIdOf([unavailable('cost.per-success:fix', 'NO_ELIGIBLE_SESSIONS', pend)]), 'fix')
+    const row = costRow(byIdOf([unavailable('cost.per-success:fix', 'COST_NOT_REPORTED', pend)]), 'fix')
     expect(row.cost).toMatchObject({ kind: 'empty', note: '3 runs still pending' })
   })
   it('a missing source is a short chip naming the source in its tooltip', () => {
@@ -149,6 +163,12 @@ describe('page wiring', () => {
   it('at phone width the cost columns collapse into the secondary line', () => {
     const css = read('../../../ui/styles/cost.css')
     expect(css).toMatch(/@media \(max-width: 560px\) \{[^@]*\.scorecard \.cost-col \{ display: none; \}[^@]*\.cost-inline \{ display: grid;/)
+  })
+  // T43B: the footer names the task-metric records, not the session receipts of Stage 2.
+  it('the page footer says cost, time and model come from the task-metric records', () => {
+    const footer = read('../../../ui/index.html').match(/<footer class="page-footer">([\s\S]*?)<\/footer>/)[1].replace(/\s+/g, ' ')
+    expect(footer).toContain('Cost, time and model come from the task-metric records')
+    expect(footer).not.toMatch(/session|receipt/i)
   })
   it('the page loads the cost styles and has a By model section with a skill picker', () => {
     const html = read('../../../ui/index.html')

@@ -4,7 +4,7 @@ import { apiResponse } from '../../lib/ui/api.mjs'
 import { functionPanel, overviewCards, renderTabs, tabFromHash } from '../../../ui/js/render/fnPanel.js'
 import { resultCell } from '../../../ui/js/render/result.js'
 import { DIM_LABELS } from '../../../ui/js/render/breakdown.js'
-import { attempt, tm } from '../metrics/taskMetricFixtures.mjs'
+import { attempt, step, tm } from '../metrics/taskMetricFixtures.mjs'
 import { DIM_FILTERS, searchFromState, stateFromSearch, urlFor } from '../../../ui/js/state.js'
 import { TAB_ALIASES } from '../../../ui/js/render/fnConfig.js'
 import { FUNCTION_ALIASES } from '../../lib/metrics/functions.mjs'
@@ -20,8 +20,8 @@ const rows = [
   row('defect', 'BCIN-21', '2026-11-13', { labels: ['ai-discovered'], regression: 'new-feature', workflow: 'qa-test-run', workflowBasis: 'regression-field', tcIds: [], resolution: null, featureKeys: ['BCIN-1140'], status: 'To Do', created: '2026-11-13T01:00:00.000-0400' }),
   row('verify', 'BCIN-1', '2026-10-28', { label: 'pass', labelAt: '2026-10-28T02:00:00.000Z', labelDateBasis: 'changelog', reopened: false, eligible: true, featureKeys: [] }),
   row('author-pr', 'repo#1', '2026-11-01', { key: 'BCIN-1140', merged: true, mergedAt: '2026-11-03', firstCiGreen: true, contract: [{ covered: true }] }),
-  // Automation review reads task metrics (SPEC D6): a review_run record gives its cost and elapsed time.
-  tm('run-1', { date: '2026-11-16', type: 'review_run', agentVerdict: null, view: 'ReportEditor', pipeline: 'reporteditor', attempts: [attempt(1, 'orchestrate', 38.46, 14881.3)] }),
+  // Automation review reads task metrics (SPEC D6): a review_run record gives its cost, its AI time (step ai_seconds, T43B) and elapsed time.
+  tm('run-1', { date: '2026-11-16', type: 'review_run', agentVerdict: null, view: 'ReportEditor', pipeline: 'reporteditor', attempts: [attempt(1, 'orchestrate', 38.46, 14881.3)], steps: [step('orchestrate', { ai: 14881.3, usd: 38.46 })] }),
 ]
 const get = (path) => apiResponse(path, new URLSearchParams(), { rows, receipts }, '2026-11-30').body
 const functions = get('/api/functions').functions
@@ -166,10 +166,12 @@ describe('New feature test → By feature cost columns (SPEC-unit-details §2.8)
     all: { cost: { skills: { 'qa-test-plan': cost(8.45, 1, 1), 'qa-test-run': cost(20, 2, 2), 'qa-wdio-author': cost(null, 0, 0) }, total: cost(28.45, 3, 3) } },
   }
   const html = functionPanel(fn('new-feature-test'), { features: body, aiDefects: get('/api/ai-defects') }).split('id="h-by-feature"')[1]
-  it('three skill cost columns and a total, with coverage, a shared marker and — for no session', () => {
+  // T43B: the cells count task-metric records (featureCost.mjs, T39), so the coverage says records, not sessions.
+  it('three skill cost columns and a total, with coverage in records, a shared marker and — for no record', () => {
     ;['Plan cost', 'Run cost', 'Author cost', 'Total cost'].forEach((h) => expect(html).toContain(h))
     expect(html).toContain('$8.45')
-    expect(html).toContain('1 / 2 sessions')
+    expect(html).toContain('1 / 2 records')
+    expect(html).not.toContain('sessions')
     expect(html).toMatch(/class="stage-tag"[^>]*title="[^"]*another feature[^"]*">shared/)
   })
   it('an All features row whose total is the function Spend, under the Total cost header', () => {
@@ -240,7 +242,7 @@ describe('result cells for the new kinds', () => {
     expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')
     expect(resultCell(fn('automation-review').totals.time)).toContain('4.1 h')
     expect(resultCell(fn('new-feature-test').turnaround[0])).toContain('2 d')
-    expect(resultCell(fn('formal-verification').totals.cost)).toContain('no session in this span')
+    expect(resultCell(fn('formal-verification').totals.cost)).toContain('no skill of its own, so no records to sum')
     // Defect verify reads task metrics (SPEC D6); the reason NO_TASK_METRICS has no wording in ui/ yet (T14).
     expect(fn('defect-verify').totals.cost).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })

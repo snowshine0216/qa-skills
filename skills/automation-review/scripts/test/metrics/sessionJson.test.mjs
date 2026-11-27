@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { sessionJsonCost } from '../../lib/metrics/sessionJson.mjs'
-// Parity only (tests may reach across skills): the scorecard reader whose field rules sessionJson.mjs copies.
-import { readingOfSessionJson } from '../../../../harness-scorecard/scripts/lib/readers/areview/sessionLogReading.mjs'
 import { sessionJson } from './sessionFixtures.mjs'
 
 describe('sessionJsonCost', () => {
@@ -26,6 +24,16 @@ describe('sessionJsonCost', () => {
     expect(sessionJsonCost(sessionJson({ modelUsage: undefined }))).toMatchObject({ model: null, tokens: { input: 10, output: 20, cacheRead: 30, cacheCreation: 40 } })
   })
 
+  it('a modelUsage key that is not a plain model id gives model null (its tokens still count)', () => {
+    const json = sessionJson({ modelUsage: { 'bad model!': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 1, cacheCreationInputTokens: 1, costUSD: 9 } } })
+    expect(sessionJsonCost(json)).toMatchObject({ model: null, tokens: { input: 1, output: 1, cacheRead: 1, cacheCreation: 1 } })
+  })
+
+  it('a modelUsage entry missing a token field gives tokens null, never a partial sum', () => {
+    const json = sessionJson({ modelUsage: { 'claude-opus-5-5': { inputTokens: 1, costUSD: 1 } } })
+    expect(sessionJsonCost(json)).toMatchObject({ model: 'claude-opus-5-5', tokens: null })
+  })
+
   it('a missing or negative duration is null, never 0', () => {
     expect(sessionJsonCost(sessionJson({ duration_ms: undefined, duration_api_ms: -1 }))).toMatchObject({ wallSeconds: null, aiSeconds: null })
   })
@@ -34,23 +42,5 @@ describe('sessionJsonCost', () => {
     expect(sessionJsonCost(null)).toEqual({ problem: 'NOT_SESSION_RESULT' })
     expect(sessionJsonCost([])).toEqual({ problem: 'NOT_SESSION_RESULT' })
     expect(sessionJsonCost(sessionJson({ session_id: '../x' }))).toEqual({ problem: 'SESSION_ID' })
-  })
-
-  it.each([
-    ['default', sessionJson()],
-    ['error', sessionJson({ is_error: true })],
-    ['no cost', sessionJson({ total_cost_usd: undefined })],
-    ['no modelUsage', sessionJson({ modelUsage: undefined })],
-    ['bad model id', sessionJson({ modelUsage: { 'bad model!': { inputTokens: 1, outputTokens: 1, cacheReadInputTokens: 1, cacheCreationInputTokens: 1, costUSD: 9 } } })],
-    ['partial tokens', sessionJson({ modelUsage: { 'claude-opus-5-5': { inputTokens: 1, costUSD: 1 } } })],
-  ])('applies the same field rules as the scorecard reader (%s)', (_name, json) => {
-    const mine = sessionJsonCost(json)
-    const { reading, wallMs, isError } = readingOfSessionJson(json)
-    expect(mine.usd).toBe(reading.costUsd)
-    expect(mine.tokens).toEqual(reading.tokens)
-    expect(mine.model).toBe(reading.primaryModel)
-    expect(mine.aiSeconds === null ? null : Math.round(mine.aiSeconds * 1000)).toBe(reading.activeMs)
-    expect(mine.wallSeconds === null ? null : Math.round(mine.wallSeconds * 1000)).toBe(wallMs)
-    expect(mine.isError).toBe(isError)
   })
 })

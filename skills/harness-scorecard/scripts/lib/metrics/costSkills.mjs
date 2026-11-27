@@ -34,7 +34,7 @@ export const COST_METRICS = Object.freeze({
   'cost.per-success': { title: 'USD per success', kind: 'ratio', better: 'lower' },
   'tokens.per-success': { title: 'tokens per success', kind: 'ratio', better: 'lower' },
   'cost.per-run': { title: 'USD per run', kind: 'ratio', better: 'lower' },
-  // Reported AI active time (SPEC-by-function §4), same sessions as cost.
+  // AI time (SPEC-by-function §4; T43B: the records' step ai_seconds, with the elapsed wall time as wallMs), same records as cost.
   'time.active-per-success': { title: 'active time per success', kind: 'ratio', better: 'lower' },
   'time.active-per-run': { title: 'active time per run', kind: 'ratio', better: 'lower' },
 })

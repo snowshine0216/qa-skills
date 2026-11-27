@@ -1,14 +1,13 @@
 // New feature test → Cost by feature → round (SPEC-plan-run-metrics M5). Pure: ledger rows in, the view model out.
 // Rows: task-metric rows of qa-test-plan, qa-test-run, qa-test-explore (X7b) and qa-wdio-author inside the page filter.
-// Feature key: facts.jiraKey, else the first Jira key in context.folder, runId or the roundId prefix, so variant
-// folders (BCIN-6386-formal, BCIN-1140-android) roll up under their key. No key → the "no feature" row (key null).
-// The dims do not know a task-metric row's feature, so a page feature filter is applied here, by that key.
+// Feature key: dims.mjs featureKeyOf (facts.jiraKey, else the first Jira key in context.folder, runId or the roundId
+// prefix, so variant folders roll up under their key; a shared_session record: its runs' first key). No key → the
+// "no feature" row (key null). A record is grouped under one key, so the page feature filter is applied here, by it.
 // Rounds inside a feature: plan rounds by folder then n, then test runs, explore runs and author runs, each by runId.
 // Totals and the null rule: featureRoundTotals.mjs. k counts the rounds with a known USD, n all rounds.
 // pricedUsd: the priced rounds' USD per column with its own k / n, the lower bound a partly priced total shows.
 // Features sort by USD descending, null USD after the priced ones, the no-feature row last.
-import { firstJiraKey, isJiraKey } from '../jiraKey.mjs'
-import { NO_FEATURE } from '../metrics/dims.mjs'
+import { NO_FEATURE, featureKeyOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { ROUND_SKILLS, pricedUsd, roundTotals, sumTotals } from './featureRoundTotals.mjs'
 
@@ -16,12 +15,6 @@ const PLAN_ROUND = /@plan-r(\d+)$/
 const planRoundN = (roundId) => {
   const m = typeof roundId === 'string' ? roundId.match(PLAN_ROUND) : null
   return m ? Number(m[1]) : null
-}
-const roundPrefix = (roundId) => (typeof roundId === 'string' ? roundId.split('@')[0] : null)
-
-export const featureKeyOf = (facts) => {
-  if (isJiraKey(facts.jiraKey)) return facts.jiraKey
-  return [facts.context?.folder, facts.runId, roundPrefix(facts.roundId)].map(firstJiraKey).find(Boolean) ?? null
 }
 
 const roundOf = (facts) => ({
