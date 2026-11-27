@@ -24,6 +24,13 @@ describe('prePass', () => {
     ]);
   });
 
+  it('drops a step the recorded run proved inert (replayPlan marks it), with its reason', () => {
+    const steps = [{ ...click(1, { tag: 'div', role: 'button', accessibleName: 'Close' }), inert: 'close with no effect' }, x(2, 'Year'), click(3)];
+    const r = prePass(steps);
+    expect(r.kept).toEqual([1, 2]);
+    expect(r.dropped).toEqual([{ position: 0, index: 1, type: 'click', reason: 'close with no effect' }]);
+  });
+
   it('keeps hovers, seams and named hover-clicks (their target is named, not fingerprinted)', () => {
     const steps = [{ index: 1, type: 'hover', point: { x: 1, y: 1 }, fingerprint: {} }, seam(2), { index: 3, type: 'hoverClick', kind: 'x', name: 'Year', times: 1, gapMs: 0 }];
     expect(prePass(steps).kept).toEqual([0, 1, 2]);

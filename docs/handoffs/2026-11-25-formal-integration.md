@@ -1,5 +1,7 @@
 # Handoff: formal integration, tools built, direction recorded (2026-11-25)
 
+> Continued in [2026-11-26-formal-pbt-pilot.md](2026-11-26-formal-pbt-pilot.md) (pilot runs from a separate worktree).
+
 Follows [2026-11-25-r6-pilot-results.md](2026-11-25-r6-pilot-results.md) (the pilot itself, TC-25 and the owner
 judgement line are still open there).
 

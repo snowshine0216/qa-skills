@@ -13,8 +13,14 @@ describe('/api/functions new-feature-test featureRounds block', () => {
   it('is featureRounds() over the ledger rows', () => {
     const block = nft('').featureRounds
     expect(block).toEqual(featureRounds(featureRoundRows, { filter: {} }))
-    expect(block.features.map((f) => [f.key, f.totals.usd, f.k, f.n])).toEqual([['BCIN-6386', 15.25, 2, 2], ['BCIN-1140', null, 0, 1]])
+    expect(block.features.map((f) => [f.key, f.totals.usd, f.k, f.n])).toEqual([['BCIN-6386', 17.75, 3, 3], ['BCIN-1140', null, 0, 1]])
     expect(block.features.map((f) => [f.key, f.totals.planGateSeconds, f.totals.runGateSeconds, f.totals.unstampedActivity])).toEqual([['BCIN-6386', 60, null, 0], ['BCIN-1140', 60, 0, 2]])
+  })
+
+  it('splits the USD by skill: plan, run and explore (X7b)', () => {
+    const [bcin6386] = nft('').featureRounds.features
+    expect(bcin6386.totals).toMatchObject({ planUsd: 11.25, runUsd: 4, exploreUsd: 2.5, authorUsd: 0, pbtUsd: 0, machineSeconds: 3361 })
+    expect(bcin6386.rounds.map((r) => r.skill)).toEqual(['qa-test-plan', 'qa-test-run', 'qa-test-explore'])
   })
 
   it('follows the page filter', () => {

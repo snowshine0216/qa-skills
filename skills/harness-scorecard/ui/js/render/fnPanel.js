@@ -28,7 +28,7 @@ import { tcFailSection } from './fnTcFail.js';
 
 const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
 const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
-  'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope']);
+  'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope', 'explore.live-minutes']);
 
 // formal.base.backlog-open: the open count per surface (SPEC-scorecard-formal-tab §2).
 const surfaceSplit = (bySurface) => Object.entries(bySurface).map(([surface, n]) => `${surface} ${n}`).join(' · ');

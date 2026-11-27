@@ -1,7 +1,7 @@
 // Cost by feature → round (SPEC-plan-run-metrics M5): the bars of one chosen feature. Pure HTML + inline SVG.
 // One stacked bar per round and measure, one segment per step: TLA+ steps take the Formal tab's fv-model-*
-// classes, PBT its own colour, agent / lane / subagent steps alternate two shades, gate and unrecorded steps
-// are muted. A round whose value for the chosen measure is unknown (USD: usd null; tokens, AI or machine time:
+// classes, PBT its own colour, a machine step (qa-test-explore's Bombadil) the machine-time colour, agent / lane /
+// subagent steps alternate two shades, gate and unrecorded steps are muted. A round whose value for the chosen measure is unknown (USD: usd null; tokens, AI or machine time:
 // that total null) is a hatched empty bar labelled by measure ("cost unavailable", "tokens not recorded", ...),
 // never 0. Otherwise its steps are drawn; a step with no value for the measure adds nothing.
 // A second bar per round shows time: AI, then machine, then the owner's gate clock, with the reported minutes.
@@ -25,6 +25,7 @@ const MUTED = new Set(['gate', 'unrecorded']);
 const stepClasses = (steps) => steps.reduce((acc, s) => {
   if (s.group === 'tla') return { ...acc, tla: acc.tla + 1, out: [...acc.out, MODEL_CLS[s.name] ?? `fv-model-${(acc.tla % 3) + 1}`] };
   if (s.group === 'pbt') return { ...acc, out: [...acc.out, 'fr-pbt'] };
+  if (s.group === 'machine') return { ...acc, out: [...acc.out, 'fr-machine'] };
   if (MUTED.has(s.group)) return { ...acc, out: [...acc.out, 'fr-muted'] };
   return { ...acc, work: acc.work + 1, out: [...acc.out, `fv-step-${acc.work % 2 ? 'b' : 'a'}`] };
 }, { tla: 0, work: 0, out: [] }).out;
@@ -34,12 +35,15 @@ const runIdOf = (round) => (typeof round.id === 'string' && round.id.includes('@
 export const roundLabel = (round) => {
   if (round.skill === 'qa-test-plan') return `plan r${round.n ?? '?'} / ${round.verdict ?? NOT_RECORDED} → ${round.decision ?? 'no decision'}`;
   if (round.skill === 'qa-test-run') return `run ${runIdOf(round) ?? NOT_RECORDED}`;
+  if (round.skill === 'qa-test-explore') return `explore ${round.folder ?? NOT_RECORDED}`;
   if (round.skill === 'qa-wdio-author') return `author ${round.folder ?? NOT_RECORDED}`;
   return `${round.skill} ${round.folder ?? ''}`.trim();
 };
 
-// A test run's folder is its RUN_ID, already in the label ("run <RUN_ID>"), so its meta is the skill version only.
-const metaText = (round) => [round.skill === 'qa-test-run' ? null : round.folder, `${round.skill}${round.harnessVersion ? ` ${round.harnessVersion}` : ''}`].filter(Boolean).join(' · ');
+// A test or explore run's folder is its run id, already in the label ("run <RUN_ID>", "explore <runId>"), so its meta
+// is the skill version only.
+const LABELLED_BY_RUN = new Set(['qa-test-run', 'qa-test-explore']);
+const metaText = (round) => [LABELLED_BY_RUN.has(round.skill) ? null : round.folder, `${round.skill}${round.harnessVersion ? ` ${round.harnessVersion}` : ''}`].filter(Boolean).join(' · ');
 const unstamped = (round) => {
   const n = round.totals?.unstampedActivity;
   return isNum(n) && n > 0 ? ` <small class="fr-unstamped">${n} unstamped ${n === 1 ? 'activity' : 'activities'}: agent work outside every stamped session</small>` : '';

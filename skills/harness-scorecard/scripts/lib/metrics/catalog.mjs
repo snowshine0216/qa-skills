@@ -4,7 +4,7 @@
 // The Grok bots' sources and metrics are removed (SPEC-verify-areview-cost §4.2, D6): each one has its
 // automation-review form (areview.*, areviewhand.*, turnaround.hand-verdict:areview).
 import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
-import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from './taskCost.mjs'
+import { FUNCTION_TASK_SOURCES, MIXED_TOTAL_FUNCTIONS, TASK_SOURCES } from './taskCost.mjs'
 import { canonicalMetricId } from './functions.mjs'
 
 export const SOURCES = Object.freeze([
@@ -72,6 +72,11 @@ const STAGE_1 = [
   tmEntry('areview.attempts-mean', 'Attempts per triaged case (mean)', 'ratio', 'lower'),
   tmEntry('areview.retry-cost-share', 'Share of triage cost spent on retries (attempts after the first)', 'ratio', 'lower'),
   tmEntry('areview.human-minutes', 'Minutes people spent on automation-review records', 'total', 'lower'),
+  // qa-test-explore outcomes (X7b, exploreFamily.mjs): its explore_run records, read from the `taskmetrics` source only.
+  tmEntry('explore.candidates', 'Confirmed explore candidates (CONFIRMED auto-reduced)', 'count', null),
+  tmEntry('explore.bombadil-only', 'Bombadil-only findings the owner triaged real (scripted run missed)', 'total', 'higher'),
+  tmEntry('explore.replay-rate', 'Explore replays confirmed ÷ replays gated', 'rate', 'higher'),
+  tmEntry('explore.live-minutes', 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)', 'total', 'lower'),
   entry('areviewhand.conclusive', 'Conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'Product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.
@@ -128,10 +133,10 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
 const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification']
-// A function that reads task metrics needs the `taskmetrics` source; Automation fix reads its direct sessions
-// too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
+// A function that reads task metrics needs the `taskmetrics` source; Automation fix and New feature test read their
+// sessions too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
 const totalSources = (fn) => {
-  if (fn === 'automation-fix') return [['usage'], ['taskmetrics']]
+  if (MIXED_TOTAL_FUNCTIONS.includes(fn)) return [['usage'], ['taskmetrics']]
   return Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []]
 }
 const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)

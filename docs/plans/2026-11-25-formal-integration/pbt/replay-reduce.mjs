@@ -11,11 +11,20 @@ import { needAnotherSession, replayVerdict } from '../../../../skills/qa-test-pl
 const compact = s => ({ at: s.at, valid: s.valid, invalidReason: s.invalidReason, reproduced: s.reproduced, note: s.note, steps: s.steps });
 const outcome = s => (s.valid ? (s.reproduced ? 'reproduced' : 'not reproduced') : `invalid (${s.invalidReason})`);
 const say = line => process.stdout.write(`[reduce] ${line}\n`);
+// Round 5: every session leaves about 2 lane connections the logout does not free (62 after 33 sessions); the
+// host then failed every editor load. The runner's optional sweep (close the lane's connections) runs after an
+// invalid session and after every SWEEP_EVERY sessions, always between sessions (one live session at a time).
+const SWEEP_EVERY = 10;
 
 function effects({ plan, opts, runner }) {
   const log = join(opts.out, 'reduce-sessions.jsonl');
+  let count = 0;
+  const sweep = async why => { if (runner.sweep) say(`sweep (${why}): ${await runner.sweep(why)}`); };
   const session = async (steps, shot, tag) => {
     const s = await runner.run({ ...plan, steps }, shot);
+    count += 1;
+    if (!s.valid) await sweep('after an invalid session');
+    else if (count % SWEEP_EVERY === 0) await sweep(`every ${SWEEP_EVERY} sessions`);
     appendFileSync(log, `${JSON.stringify({ ...tag, stateIndexes: steps.map(x => x.index), ...s })}\n`);
     say(`${Object.values(tag).join(' ')} (${steps.length} steps): ${outcome(s)}: ${s.note}`);
     return compact(s);

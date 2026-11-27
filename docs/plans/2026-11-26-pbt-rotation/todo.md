@@ -1,0 +1,27 @@
+# T3.7 rotation todo
+
+- [ ] T1 Schedule. `rotationSchedule.mjs` (nightPlan) + `rotation/slots.json` (F1–F6, F8, F7 × report/grid, focus) + `rotation/schedule.mjs`.
+  - Acceptance: deterministic slot per date; every slot within 14 nights; `skip` before the start date (SC1).
+  - Verify: vitest; `node rotation/schedule.mjs --date 2026-11-28`.
+- [ ] T2 Violation classes. `rotationClasses.mjs` (classes from a trace: property + normalised message, first step, count) + `rotation/known-signatures.json` (7 BCIN-6386 defects, known noise and tool classes) + match.
+  - Acceptance: on the round 1–5 traces, each known defect's class matches its signature and the noise classes match; an unseen class is `unknown`.
+  - Verify: vitest; a listing of classes over the existing traces, reviewed by hand.
+- [ ] T3 Night record. `rotationNight.mjs`: build and validate `formal-rotation-night/v1` (slot, run, classes, replay labels, live minutes, safety, status); `planReplays` under the 90 min cap (`deferred`); the stop rule.
+  - Acceptance: SC2 and SC3 as pure tests; an invalid record is rejected with a reason.
+  - Verify: vitest.
+- [ ] T4 Night runner. `rotation/night.sh` + steps: preflight (STOP, inventory, sweep), run.sh, trace, classes, replays (`--reduce`), pbt-summary, postflight (sweep, inventory diff, pkill, password scan), night.json; `DRY_RUN=1`.
+  - Acceptance: SC4; dry run plans without logging in; nothing secret on argv or output.
+  - Verify: `bash tests/formal_rotation_night.sh`.
+- [ ] T5 Digest. `rotationDigest.mjs` + `rotation/digest.mjs [--decision]`: per-week nights run/missed/invalid, runs, unknown classes, candidates, replay rate, owner-triaged new findings, live minutes; day-28 inputs.
+  - Acceptance: SC7 on synthetic nights; missed and invalid nights never count as clean nights.
+  - Verify: vitest; CLI subprocess test.
+- [ ] T6 Scorecard. `readers/formal/rotationRead.mjs` + a weekly rotation view.
+  - Acceptance: SC5.
+  - Verify: reader tests next to the formal reader tests; Playwright desktop and mobile, light and dark.
+- [ ] T7 Night 0 (live, supervised). One full night by hand on the lane.
+  - Acceptance: SC6; valid night.json; inventory identical, 0 connections, no Chrome, 0 password hits.
+  - Verify: the safety files of the night; backtest-results.md entry.
+- [ ] T8 Schedule (owner approval, Open Question 2). `rotation/launchd.sh install|uninstall|status` + plist template; until then, nights by hand.
+  - Acceptance: status shows the job; uninstall removes it; nothing installed without the owner's yes.
+  - Verify: `launchctl print` output.
+- [ ] V1.1 Consumption surface (week 2): delta spec, then build.

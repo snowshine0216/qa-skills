@@ -19,6 +19,8 @@ outputs/*
 !output/.gitkeep
 **/output
 **/run
+# qa-test-explore keeps source in scripts/run/ (not a run-output folder)
+!skills/qa-test-explore/scripts/run/
 **/runs
 tmp
 **/.temp

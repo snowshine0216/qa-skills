@@ -56,7 +56,7 @@ describe('computeOne / computeAll', () => {
     const { results } = computeAll(rows, { receipts, asOf: '2026-11-14' })
     expect(results.find((r) => r.metricId === 'areview.coverage')).toMatchObject({ state: 'ok', k: 2, n: 3 })
     expect(results.find((r) => r.metricId === 'defect.precision')).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:jira', value: null })
-    expect(results).toHaveLength(132) // 38 Stage 1 (18 automation-review, with the three task-metric ones and the TC frequency view; on-schedule removed, D4; Grok removed, D6) + 3 Stage 3 escapes + 54 cost/time (9 skills × 6) + 10 function totals (Feature delivery has none) + 4 turnarounds + 1 run duration + 8 formal + 14 Feature delivery (T3: rework.count, R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)
+    expect(results).toHaveLength(136) // 42 Stage 1 (18 automation-review, with the three task-metric ones and the TC frequency view; on-schedule removed, D4; Grok removed, D6; 4 qa-test-explore outcomes, X7b) + 3 Stage 3 escapes + 54 cost/time (9 skills × 6) + 10 function totals (Feature delivery has none) + 4 turnarounds + 1 run duration + 8 formal + 14 Feature delivery (T3: rework.count, R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)
   })
 })
 

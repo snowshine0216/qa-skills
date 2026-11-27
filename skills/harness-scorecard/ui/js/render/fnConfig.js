@@ -21,7 +21,7 @@ export const INTRO = Object.freeze({
   'automation-review': 'Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.',
   'automation-fix': 'Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?',
   'defect-verify': 'Verification of resolved defects: does an AI pass hold, and how often does the verifier fall back to a person?',
-  'new-feature-test': 'New-feature testing: test plan coverage, test run detection, automation authored by qa-wdio-author, and escapes.',
+  'new-feature-test': 'New-feature testing: test plan coverage, test run detection, Bombadil exploration by qa-test-explore, automation authored by qa-wdio-author, and escapes.',
   'feature-delivery': 'Delivery of every feature in a release (dev, QA and fixes), not only the ones the AI tested: how long it took, stage by stage, and how often it came back from validation.',
   'formal-verification': 'Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.',
 });
@@ -41,6 +41,8 @@ export const SECTIONS = Object.freeze({
   'new-feature-test': [
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },
     { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage'], lists: ['newFeature'] },
+    // X7b: qa-test-explore outcomes from its explore_run task metrics (exploreFamily.mjs on the server).
+    { title: 'Exploration', who: 'qa-test-explore (Bombadil runs on the scripted run\'s feature · Bombadil-only findings are the owner\'s triage)', ids: ['explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes'] },
     { title: 'Automation', who: 'qa-wdio-author', ids: ['author.merged', 'author.first-ci-green', 'author.contract-coverage'] },
     { title: 'Escapes', who: 'Defects on features qa-test-run tested that people found before the AI · owner-confirmed', ids: ['escape.recall', 'escape.rate'], lists: ['escapes'] },
   ],
@@ -99,6 +101,10 @@ export const LABELS = Object.freeze({
   'author.first-ci-green': 'Merged PRs green on first CI run',
   'author.contract-coverage': 'Approved contract TCs automated in the merged PR',
   'escape.rate': 'Customer escapes',
+  'explore.candidates': 'Confirmed explore candidates',
+  'explore.bombadil-only': 'Bombadil-only findings triaged real',
+  'explore.replay-rate': 'Explore replays confirmed',
+  'explore.live-minutes': 'Explore invocation live minutes',
   'escape.recall': 'Defects the AI found before people did',
   'delivery.lead-time': 'Lead time',
   'delivery.stage-time.dev': 'Dev',
@@ -153,6 +159,8 @@ export const NOTES = Object.freeze({
   'formal.tla.results-placed': 'Placed = went to a Qn, an alignment row, a case or a BG backlog row.',
   'formal.tla.able-to-fail': 'The able-to-fail copy broke a rule the latest check run holds.',
   'formal.pbt.replayed': 'Gate: reproduced in at least 2 of 3 human-paced replays. A lead not replayed yet is pending.',
+  'explore.bombadil-only': 'Triaged real by the owner and not among the scripted run\'s candidates. An untriaged run is not counted (partial).',
+  'explore.replay-rate': 'CONFIRMED (auto-reduced) replays ÷ the replays the explore run gated.',
   'formal.cost.model-share': 'model-author + model-run + coverage USD ÷ the plan run USD, over plan runs with a stage trace.',
 });
 

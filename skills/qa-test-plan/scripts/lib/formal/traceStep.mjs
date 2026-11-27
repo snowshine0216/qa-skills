@@ -34,7 +34,7 @@ function clickStep(index, prev, { fingerprint, point }) {
 
 function customStep(index, { name, arguments: args1, args: args2 }) {
   const args = args1 ?? args2 ?? [];
-  // Round 2: the network seam (pbt/net.ts t33Seam) is re-armed at the same step (replay-seam.mjs).
+  // Round 2: the network seam (report-editor spec/net.ts t33Seam) is re-armed at the same step (replay-seam.mjs).
   if (name === 't33Seam') return { index, type: 'seam', kind: args[0], mode: args[1], holdMs: args[2] };
   if (name !== 't32SyntheticClicks') return { index, type: 'skip', note: `custom action ${name} has no replay` };
   const [kind, target, times, gapMs] = args;

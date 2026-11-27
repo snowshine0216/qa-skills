@@ -507,3 +507,57 @@ logs and every file this round changed: 685 files, **0 hits**.
 - `--pace-ms 1000` on the from-load windows (as round 3's D1) to fit the time; the action windows used the default 3 s.
 - The anchor-loss bug found on the F4 run (a Close whose state is already the Library home counted as the window's
   load, giving 1-state windows for 8354 and 10669) was fixed test-first before any from-load replay of that run.
+
+
+## 2026-11-26 round 5: inert-Close pre-pass (BCIN-10868)
+
+Owner pick: handoff option 1, one short round. Built test-first: `inertSteps.mjs` (a title-bar Close is inert when
+the recorded run stayed on the same page, showed no save question and had no Reload, Back or Forward for 5 s after
+the press; an acting Close shows its effect within about 200 ms in r2-F2-10868, r2-F4-10888 and r4-F4-10888),
+`replayPlan` marks such steps and `prePass` drops them. Two tooling fixes came out of the first live batch (below):
+an invalid-session stop now keeps ddmin's smallest reproducing candidate, and the live runner sweeps the lane's
+connections after an invalid session and every 10 sessions (`replay-sweep.mjs`). Dry runs: the 10868 window drops
+all 11 early Closes (82 → 56 steps), the 10888 window its 5 (44 → 25); the anchor Close stays in both.
+
+| Batch | Window | Pre-pass | ddmin | Final | Gate | Control | Label | Live |
+|---|---|---|---|---|---|---|---|---|
+| `r5-F2-10868-fromload-inert` (`--at 1587`, from-load, budget 40, pace 1 s) | 1160–1586, 82 steps | drops 26 (11 Closes); **reproduced** (2nd attempt; the 1st was a "Server Error" at load) | reproducing candidates down to 14 steps (cand 15), then every session from cand 20 failed to load the editor ("Application Error") | 56 (the base: the flow did not keep the 14-step candidate, fixed after this batch) | 6 invalid of 6 | – | **INCONCLUSIVE (auto-reduced)** | 73 min |
+| `r5-F2-10868-fromload-inert-b` (same flags, after both fixes) | same | **reproduced** (1st attempt) | 39 candidates, 40 valid sessions, 0 invalid, 4 sweeps (35, 32, 29, 27 connections → 0); budget reached, not 1-minimal | **6 steps**: 1388 x Region, 1497 x Revenue, 1500 hover-click Region, 1501 click, 1585 editor-menu click, 1586 Close | **CONFIRMED 2/3** | trigger = 1585 by the fallback rule (necessity untested): the 5-step control reproduced **3/3**, so the control does not hold | **CONFIRMED (auto-reduced)**, control does not isolate a trigger | 77 min |
+
+Reading:
+
+- **The round-4 failure was replay tooling, not flakiness.** With the run-proven inert Closes dropped, the 10868
+  from-load window reproduced on the first valid session in both batches. Before, no session of it had reproduced in rounds 3 and 4.
+- **The oracle discriminates.** Candidates 19 and 22 kept a change and the Close and got the save question, so
+  "left the editor with no save question" is not just "Close never asks".
+- **The control.** Because ddmin stopped at the budget, the trigger fell back to "the last step that is not the
+  oracle's own action". That was the editor-menu click (1585), which is not needed: the control without it
+  reproduced 3/3, so it is also a reproducing subsequence. The confirmation rests on the gate (2/3). A 1-minimal
+  reduction (a larger budget, or a gate on the control) would isolate the trigger. Not run (time).
+- **Lane connections.** Each replay session leaves about 3 lane connections that the per-session logout does not
+  free. The first batch had 62 open at the end and its last 10 sessions could not load the editor. With the
+  sweep, the second batch had 0 invalid sessions. Whether the pile-up caused the Application Errors is likely but
+  not proven.
+
+### Defect table after round 5
+
+| Defect | Label | Change |
+|---|---|---|
+| BCIN-10868 | **CONFIRMED (auto-reduced)**, gate 2/3, control does not isolate a trigger | was NOT_CONFIRMED (window, from-load) |
+| BCIN-10870 | CONFIRMED (auto-reduced) | – |
+| BCIN-10869 | CONFIRMED (window) | – |
+| BCIN-10888 | NOT_CONFIRMED (window, from-load) | not re-run; its window now drops 5 inert Closes (dry run): next candidate |
+| BCIN-10935 | NOT_CONFIRMED (window, from-load) | – (its derailers are tree/tab clicks, not Closes) |
+
+All Will Not Fix, all known. No new defect.
+
+### Live time and safety
+
+Live work 09:46–12:20Z, about **2 h 30 min** in 2 batches, one live session at a time, every session a fresh
+profile under one profile root. Before each batch: app check (200, Remove from report on), lane inventory, lane
+connections closed (2 → 0, 0 → 0), no Chrome on the profile root. After each batch: connections 62 → 0 and 30 → 0,
+no Chrome, and the inventory identical to the one before (7 `RPT_FORMAL_*`, 2026-11-25 `dateModified`). Never Save or
+Save As. One pre-check was redone: the inventory read ran in parallel with the connection sweep and got a 401 (its
+session was closed under it). Nothing was touched, and it was re-run sequentially before the batch. Password scan
+(the lane and admin passwords read inside the script, never printed) over both batch folders, the profile root, the
+scratch files and the changed code: 240 files, **0 hits**.

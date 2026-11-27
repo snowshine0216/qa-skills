@@ -177,6 +177,22 @@ describe('replayPlan round-4 window modes', () => {
   });
 });
 
+// Round 5: a step the recorded run proves inert carries the reason (inertSteps.mjs), for the pre-pass.
+describe('replayPlan inert steps', () => {
+  const close = { Click: { fingerprint: { tag: 'div', role: 'button', accessible_name: 'Close' }, point: { x: 1007.5, y: 19.5 } } };
+  const at = (path, saveDialog = false) => [{ name: 'abstractLocation', value: { pathname: path, hash: '' } }, { name: 'saveDialog', value: saveDialog }];
+  const ask = { name: 'askReading', value: { violation: 'Close left the editor with no save question after 1 unsaved changes' } };
+
+  it('marks an early Close the run stayed through as inert, and never the anchor Close that left', () => {
+    const states = [
+      st(0, null, { snapshots: at('/edit') }), st(1, close, { t: 100, snapshots: at('/edit') }), st(2, click(5, 5), { t: 6000, snapshots: at('/edit') }),
+      st(3, close, { t: 7000, snapshots: at('/edit') }), st(4, 'Wait', { t: 7200, snapshots: [...at('/app'), ask], violations: [violation('INV_ASK')] }),
+    ];
+    const plan = replayPlan(states, 'INV_ASK', { window: 8 });
+    expect(plan.steps.map(s => [s.index, s.inert ?? null])).toEqual([[1, 'close with no effect'], [2, null], [3, null]]);
+  });
+});
+
 describe('replayPlan round-3 anchors and carried state', () => {
   const close = { Click: { fingerprint: { tag: 'div', role: 'button', accessible_name: 'Close' }, point: { x: 1007.5, y: 19.5 } } };
   const undo = { Click: { fingerprint: { tag: 'span', role: 'button', accessible_name: 'Undo' }, point: { x: 28, y: 60 } } };

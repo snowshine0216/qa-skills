@@ -5,18 +5,21 @@
 // The one exception is machine time: a step that never runs a machine (an agent or gate step) reports
 // machine_seconds null, so machine seconds sum only the steps that report a number. With steps present and
 // none of them a machine step, machine time is 0. USD, tokens and AI time follow the strict rule.
-// USD by skill: a round's cost lands in its skill's column (planUsd, runUsd, authorUsd); the other columns are 0.
+// USD by skill: a round's cost lands in its skill's column (planUsd, runUsd, exploreUsd, authorUsd); the other columns are 0.
+// The key order is the round order inside a feature (featureRounds.mjs): plan, then the scripted run, then the
+// qa-test-explore runs that follow it (X7b), then the automation authored last. Explore's Bombadil step is group
+// `machine`, never `pbt`, so it adds to machineSeconds and never to the plan-time pbtUsd / pbtMachineSeconds.
 // Gate clock by task type, the same way: a plan_round's gateWallSeconds is its planGateSeconds and a test_run's its
 // runGateSeconds; other rounds put 0 there. So a test run with no gate clock (null) blanks runGateSeconds only, not
 // the plan gate total. A round keeps its own gateWallSeconds; the feature totals carry only the two split sums.
 // unstampedActivity is a count of problems, so it sums non-null values only: null means the record predates the field.
 import { sumOrNull } from './costStepsSession.mjs'
 
-const SKILL_COLUMNS = Object.freeze({ 'qa-test-plan': 'planUsd', 'qa-test-run': 'runUsd', 'qa-wdio-author': 'authorUsd' })
+const SKILL_COLUMNS = Object.freeze({ 'qa-test-plan': 'planUsd', 'qa-test-run': 'runUsd', 'qa-test-explore': 'exploreUsd', 'qa-wdio-author': 'authorUsd' })
 export const ROUND_SKILLS = Object.freeze(Object.keys(SKILL_COLUMNS))
 
 export const TOTAL_KEYS = Object.freeze([
-  'usd', 'planUsd', 'runUsd', 'authorUsd', 'tlaUsd', 'pbtUsd', 'tokens', 'aiSeconds',
+  'usd', 'planUsd', 'runUsd', 'exploreUsd', 'authorUsd', 'tlaUsd', 'pbtUsd', 'tokens', 'aiSeconds',
   'machineSeconds', 'tlaMachineSeconds', 'pbtMachineSeconds', 'ownerMinutes', 'planGateSeconds', 'runGateSeconds', 'elapsedSeconds', 'unstampedActivity',
 ])
 

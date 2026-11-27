@@ -4,6 +4,11 @@ This folder holds the R6 pilot spec ([r6-pbt/spec.ts](../../2026-11-24-formal-co
 left as it was), changed so Bombadil can reach the BCIN-6386 controls. It also adds the model rules and the product
 oracles as properties.
 
+**Moved (qa-test-explore X4, 2026-11-27):** the spec modules (`*.ts`), `variant.sh` and `check.sh` now live in
+[`skills/qa-test-explore/profiles/report-editor/spec/`](../../../../skills/qa-test-explore/profiles/report-editor/spec/).
+The runner, the login helper and the replay tools stay here: `run.sh` sources `variant.sh` from there and copies the
+spec from there; `replay-seam.mjs` imports `seamRules.ts` from there. The file names below refer to that folder.
+
 ## Live runs (dedicated lane, tec-l-1183620, fixture F4, grid able-to-fail, 90 s)
 
 Outputs are in `output/formal-backtest/` in the main checkout.
@@ -39,6 +44,7 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `dropRules.ts`, `dropped.ts` | Round 2: CLICK_DROPPED (pure reading; in-page `dropReading`) |
 | `replay-seam.mjs` | Round 2: the replay re-arms a seam (Playwright route on its own page) and reads INV_ASK / CLICK_DROPPED |
 | `replay-reduce.mjs` | Round 3: the live side of `--reduce` (one session per ddmin candidate, the gate and control, `reduce.json`) |
+| `replay-copier.mjs` | `--fresh-copy` (qa-test-explore): one REST session that copies the source before every session; its login window goes to `reduce-sessions.jsonl` |
 
 ## Safety of the feature actions (review fix, 2026-11-25)
 
@@ -245,7 +251,9 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   ([below](#round-4-window-rules-and---from-load)).
   The trace must be a recorded run: a window state without the browser's `resources` (a hand-built trace) is refused.
 - **Pre-pass** (`reduceUnits.mjs prePass`): drops Waits, steps with no replay, scrolls that changed neither the window
-  scroll nor the clickable points, and clicks with an empty fingerprint. Its result is replayed once; if it does not
+  scroll nor the clickable points, clicks with an empty fingerprint, and (round 5, `inertSteps.mjs`) a title-bar
+  Close the run stayed through: for 5 s after the press the run stayed on the same page, showed no save question and
+  had no Reload, Back or Forward (an acting Close shows its effect within about 200 ms in the recorded runs). Its result is replayed once; if it does not
   reproduce, the whole window is replayed once. If neither reproduces, nothing is reduced (ddmin needs a reproducing
   start) and the gate runs on the window.
 - **ddmin** (`ddmin.mjs`, 1-minimal): one fresh session per candidate, the same oracle. Candidates keep the window
@@ -261,11 +269,16 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   oracle's own action (the Close for INV_ASK, the "x" on the named chip for CLICK_DROPPED, "stayed" and Undo),
   because dropping that action only makes the oracle unreadable. Fallbacks, in order: the last necessary unit; the
   last unit that is not the oracle's action (necessity untested); the last unit.
+- **Invalid sessions (round 5).** When a candidate stays invalid after its retries, ddmin stops and, as at the budget,
+  the smallest reproducing candidate so far is kept (`ddmin.stoppedBy: "invalid sessions"`). The live runner sweeps
+  the lane (`replay-sweep.mjs`: `close-lane-sessions.mjs`, then a 60 s pause) after every invalid session and every
+  10 sessions: each session leaves about 2 connections the logout does not free.
 - **Labels:** `CONFIRMED (window)` when the final is the whole window, `CONFIRMED (auto-reduced)` for a pre-pass or
   ddmin result, `... (hand window)` with `--onset`; the same suffixes for NOT_CONFIRMED and INCONCLUSIVE.
 - **Output:** `reduce.json` (`formal-reduce/v1`: window, pre-pass, units, every candidate with its positions (indexes
   into `plan.steps`), state indexes, result and sessions; the ddmin outcome; the final subsequence; trigger, gate,
-  control, label), `reduce-sessions.jsonl` (every session in full as it ends), `cand-<n>-<attempt>.png`,
+  control, label), `reduce-sessions.jsonl` (every session in full as it ends; with `--fresh-copy` also the copier's
+  REST login window, `{"phase":"copier","login":{...}}`), `cand-<n>-<attempt>.png`,
   `gate-session-<k>.png`, `control-session-<k>.png`. `--dry-run` writes `plan.json` with the pre-pass and units.
 
 ## Round 4: window rules and `--from-load`
@@ -300,7 +313,7 @@ node --use-system-ca replay-window.mjs <run>/trace.json INV_ASK --at <i> --allow
 
 ## Offline checks
 
-`bash check.sh` runs `tsc --noEmit` (strict) against the 0.8.0 types, which it installs into
+`bash skills/qa-test-explore/profiles/report-editor/spec/check.sh` runs `tsc --noEmit` (strict) against the 0.8.0 types, which it installs into
 `${TMPDIR}/bombadil-types-0.8.0`, outside the repo. It then runs Bombadil's own load (bundle and evaluate) for
 the default, able-to-fail and close-dont-save settings, pointed at a closed local port, with no browser.
 `bash tests/formal_integration_pbt_run.sh` tests the runner's dry run.

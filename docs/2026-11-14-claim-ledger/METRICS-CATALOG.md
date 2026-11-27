@@ -176,6 +176,10 @@ the owner "Why was this fix only a proposal?" in Needs your input (free text: th
 | `author.merged` | Do authored PRs land? | PR | feature automation PRs: the PR an author run recorded or joined (spec files, then key / TC id / branch), plus the first PR naming a new-feature key that no run claimed ("no qa-wdio-author run found"); a run that opened no PR is left out as superseded or no PR opened (owner 2026-11-18) | merged | open | GitHub, qa-wdio-author runs |
 | `author.first-ci-green` | Do they pass CI first time? | PR | merged authoring PRs | first CI run green: the checks on the PR's oldest commit that has any (CI runs on each push's head; 2026-11-16, was the final commit) | first run still pending | GitHub checks |
 | `author.contract-coverage` | Did authoring cover the contract? | contract TC | TCs in the approved automation contract (once per TC, latest run) | a merged PR of its feature changed the TC's `spec_path` (owner 2026-11-18) | — | qa-wdio-author run, GitHub PR files |
+| `explore.candidates` | How many confirmed candidates did qa-test-explore turn up? *(count)* (X7b) | CONFIRMED (auto-reduced) replay | — | count of `context.candidates` over the `explore_run` records in scope (one unit per candidate); no record in scope → `unavailable` `NO_TASK_METRICS`, never 0 | — | taskmetrics (`qa-test-explore` `explore_run`) |
+| `explore.replay-rate` | Of the replays an explore run gated, how many confirmed? Higher is better (X7b) | replay | Σ `context.replays` | Σ `context.candidates` (CONFIRMED auto-reduced), with the Wilson interval | no replay gated → `unavailable` `NOTHING_TO_MEASURE` | taskmetrics |
+| `explore.bombadil-only` | How many findings did only Bombadil find? *(total)* Higher is better (X7b) | finding | the triaged `explore_run` records (`context.bombadil_only` not null) | Σ `context.bombadil_only`: triaged real by the owner and not among the scripted run's candidates (`scripted: new`); an untriaged run lowers coverage (`TRIAGE_COVERAGE:k/n`, partial); none triaged → `unavailable` `NOT_TRIAGED`, never 0 | triage not done | taskmetrics |
+| `explore.live-minutes` | How long were the explore invocations live? *(total)* Lower is better (X7b) | explore run | `explore_run` records in scope | Σ `context.live_minutes` (invocation live minutes: setup, Bombadil runs, replays, postflight) | — | taskmetrics |
 | `verify.decided` | Could the verifier reach a verdict? | verification | every verify label (pass, fail, block) | pass or fail (a verdict) | — | Jira |
 | `verify.precision` | Do AI passes hold? | `ai-verify-pass` defect | passes ≥ 30 days old | not reopened within 30 days | < 30 days | Jira (status history) |
 | `verify.coverage` | Did AI verify what needed verifying? | eligible defect | defects needing verification (**rule needed**, §5) | carries a verify label | — | Jira |
@@ -202,6 +206,10 @@ own hit / miss / pending for each unit (success is never worked out a second tim
 | `hand` | Grok Test Bot *(removed 2026-11-22, replaced by `areviewhand` (SPEC-verify-areview-cost D6))* | `hand.conclusive` |
 | `areview` | automation-review (stamp skill `automation-review`) | `areview.coverage` |
 | `areviewhand` | automation-review hand check (stamp skill `automation-review-hand`) | `areviewhand.conclusive` |
+
+qa-test-explore has no skill key (X7b): no `cost.*:explore` ids. Its `explore_run` task-metric cost adds to
+`cost.total:new-feature-test` / `time.active-total:new-feature-test` (section "Task metrics and automation-review cost")
+and shows as the Explore USD column of Cost by feature → round.
 
 **automation-review sessions** (SPEC-scorecard-areview §4, T21). **Superseded 2026-11-26 (SPEC-pipeline-scope D6):
 automation-review and defect-verify are adopted skills; their cost and time come from task metrics (section
@@ -303,7 +311,7 @@ an approved plan, features tested, AI new-feature defects.
 | `automation-review` | Automation review | `areview`, `areviewhand` (2026-11-22: `review`, `hand`, `fix`, `fixdirect` left the tab, SPEC-verify-areview-cost D3, D6) | `areview.*`, `areviewhand.*`, `turnaround.hand-verdict:areview`, `duration.per-run:areview`, `defect.precision` / `defect.count` with `workflow = pipeline`; counts: pipelines reviewed, regression defects, hand repros (automation-review rows) |
 | `automation-fix` | Automation fix | `fixareview`, `fixdirect` (SPEC-verify-areview-cost §4.3, D3) | `fix.success`, `fix.precision`, `fix.false-fix`, `fix.unauthorized`, `turnaround.fix-merge`; counts: fixes attempted, draft / PRs opened, merged, proposal only (with the owner's reasons), by origin; the fix episode list; Cost by step over both fix skills |
 | `rtt-verify` | RTT verify | `verify` (`defect-verify`) | `verify.precision`, `verify.fallback`, `verify.coverage` |
-| `new-feature-test` | New feature test | `plan`, `run`, `author` | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code` |
+| `new-feature-test` | New feature test | `plan`, `run`, `author` (plus the `qa-test-explore` `explore_run` task metrics in its totals, X7b) | `plan.*`, `run.detection.*`, `defect.discovery-coverage` (`defect.precision` with `workflow = qa-test-run` removed 2026-11-20: it repeated *Reported findings confirmed real*, owner), `author.*`, `escape.rate`, `escape.recall`, `escape.by-step`, `escape.by-code`, `explore.candidates`, `explore.bombadil-only`, `explore.replay-rate`, `explore.live-minutes` (section Exploration); Cost by feature → round with Plan / Run / Explore USD |
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
 per-skill columns below like every skill key.
@@ -482,8 +490,11 @@ in the contract: `tokens.per-success` of an adopted key is `unavailable` (`TOKEN
 no success metric (`areviewfile`) stays `NO_SUCCESS_METRIC` for per-success and coverage.
 `cost.total:automation-review` is the sum over every attempt of the review records, `cost.total:rtt-verify`
 over `defect-verify`; `cost.total:automation-fix` adds the `script_fix` records to the direct
-qa-wdio-fix-jobs sessions. `time.active-total:*` follow the table. These totals need the `taskmetrics`
-source (Automation fix also `usage`).
+qa-wdio-fix-jobs sessions, and `cost.total:new-feature-test` adds the `qa-test-explore` `explore_run` records
+(every attempt; elapsed = the sum of the attempts) to its plan, run and author sessions (X7b; qa-test-explore
+stamps are never priced by the usage reader, so nothing counts twice). `time.active-total:*` follow the table.
+These totals need the `taskmetrics` source; Automation fix and New feature test need `usage` and read
+`taskmetrics` as optional (not collected → partial `OPTIONAL_SOURCE_NOT_COLLECTED:taskmetrics`).
 
 **New automation-review metrics** (rows `failure_triage`, source `taskmetrics`; dimensions as every
 areview metric plus `attempt`):
