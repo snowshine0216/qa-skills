@@ -10,7 +10,8 @@ ok()  { echo "  [PASS] $1"; (( PASS++ )) || true; }
 nok() { echo "  [FAIL] $1"; (( FAIL++ )) || true; }
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 RPT=2077EB09EB4C62C849138E958B2DCC89
-printf 'QA_EXPLORE_TEC_L_1183620_LIBRARY_USER=user-value-never-printed\nQA_EXPLORE_TEC_L_1183620_LIBRARY_PASS=\nQA_ENV_TEC_L_1183620_LIBRARY_URL=https://lib.example.test/MicroStrategyLibrary/\nQA_LIBRARY_ADMINISTRATOR_PASS=admin-pw-never-printed\n' > "$TMP/.env"
+printf 'QA_EXPLORE_TEC_L_1183620_LIBRARY_USER=user-value-never-printed\nQA_EXPLORE_TEC_L_1183620_LIBRARY_PASS=\nQA_ENV_TEC_L_1183620_LIBRARY_URL=https://lib.example.test/MicroStrategyLibrary/\nQA_LIBRARY_ADMINISTRATOR_USER=admin-user-placeholder\nQA_LIBRARY_ADMINISTRATOR_PASS=admin-pw-never-printed\n' > "$TMP/.env"
+printf 'QA_EXPLORE_TEC_L_1183620_LIBRARY_USER=user-value-never-printed\nQA_EXPLORE_TEC_L_1183620_LIBRARY_PASS=\nQA_ENV_TEC_L_1183620_LIBRARY_URL=https://lib.example.test/MicroStrategyLibrary/\n' > "$TMP/noadmin.env"
 printf 'OTHER=1\n' > "$TMP/empty.env"
 run() { env -i PATH="$PATH" HOME="$HOME" QA_SKILLS_MAIN_ROOT="$TMP" ENV_FILE="${ENVF:-$TMP/.env}" node "$CLI" "$@"; }
 
@@ -34,6 +35,9 @@ echo "$OUT" | grep -q '"save": false' && ok "save off" || nok "save off: $OUT"
 echo "4. Refusals"
 OUT=$(ENVF="$TMP/empty.env" run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "QA_EXPLORE_TEC_L_1183620_LIBRARY_USER" && ok "missing account variable: exit 2, named" || nok "missing var (got $RC: $OUT)"
+OUT=$(ENVF="$TMP/noadmin.env" run run --env tec-l-1183620 --report "$RPT" --dry-run 2>&1); RC=$?
+[ "$RC" = 2 ] && echo "$OUT" | grep -q "QA_LIBRARY_ADMINISTRATOR_USER" && echo "$OUT" | grep -q "QA_LIBRARY_ADMINISTRATOR_PASS" \
+  && ok "missing admin variables (the connection sweep): exit 2, named" || nok "missing admin vars (got $RC: $OUT)"
 OUT=$(run run --env tec-l-9 --report "$RPT" --dry-run 2>&1); RC=$?
 [ "$RC" = 2 ] && echo "$OUT" | grep -q "no report-mode app" && ok "unknown environment: exit 2" || nok "unknown env (got $RC: $OUT)"
 mkdir -p "$TMP/output/qa-test-explore" && echo "stopped" > "$TMP/output/qa-test-explore/STOP-tec-l-1183620"

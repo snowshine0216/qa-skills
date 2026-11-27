@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { ourConnections } from '../lib/connections.mjs';
 import { gateResult } from '../lib/runHelpers.mjs';
 import { replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
-import { allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
+import { ADMIN_VARS as ADMIN, allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
 import { credentialsFor, restLogin } from '../rest/session.mjs';
 import { copyReport, createRunFolder, deleteRunFolder, ensureRunsFolder, listFolder, myReportsId, originalsSnapshot } from '../rest/objects.mjs';
 import { closeConnections, listUserConnections } from '../rest/monitors.mjs';
@@ -19,7 +19,6 @@ const run = promisify(execFile);
 // The code lives in this checkout; outputs live in the primary checkout (mainRoot).
 const REPO_DIR = join(local.SKILL_DIR, '../..');
 const REPLAY = join(REPO_DIR, 'docs/plans/2026-11-25-formal-integration/pbt/replay-window.mjs');
-const ADMIN = { user: 'QA_LIBRARY_ADMINISTRATOR_USER', pass: 'QA_LIBRARY_ADMINISTRATOR_PASS' };
 
 async function gate({ mainRoot, lib, prefix, bypassReason }) {
   const args = [join(REPO_DIR, 'bin/strategy-test-account-gate'), '--account', prefix, '--url', lib,

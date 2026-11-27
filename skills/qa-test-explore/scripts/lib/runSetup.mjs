@@ -27,3 +27,12 @@ export const bombadilArgs = ({ port, minutes, allow, output, start }) => [
 // One STOP file per environment: a failed safety check writes it, and no run starts on that account until a human
 // removes it.
 export const stopFilePath = (mainRoot, envId) => `${trimmed(mainRoot)}/output/qa-test-explore/STOP-${envId}`;
+
+// The admin account the connection sweep logs in with (run/deps.mjs).
+export const ADMIN_VARS = Object.freeze({ user: 'QA_LIBRARY_ADMINISTRATOR_USER', pass: 'QA_LIBRARY_ADMINISTRATOR_PASS' });
+
+// The variables a live run reads, by name only: the account's (an empty password is valid) and the admin's (both set).
+export const envVarProblems = (env, vars) => [
+  ...[vars.user, vars.pass, vars.libraryUrl].filter(name => !(name in env)),
+  ...[ADMIN_VARS.user, ADMIN_VARS.pass].filter(name => !env[name]),
+].map(name => `ENV_FILE has no ${name}`);

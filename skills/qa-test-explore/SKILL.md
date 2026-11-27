@@ -22,7 +22,8 @@ Only the report editor in V1 (profile `profiles/report-editor/`). Nothing is fil
   exploration account.
 - The account is in the primary checkout's `.env` as `QA_EXPLORE_<ENV>_LIBRARY_USER` / `_PASS` (an empty password is
   allowed). It must pass the account gate; the tec-l-1183620 account keeps its bypass privileges by owner decision
-  (ADR 0061 decision 7, `config/environments.json`).
+  (ADR 0061 decision 7, `config/environments.json`). The connection sweep logs in as
+  `QA_LIBRARY_ADMINISTRATOR_USER` / `_PASS` (both set); a dry run names any of these that is missing.
 - `NODE_OPTIONS=--use-system-ca` (the lab CA). Never `NODE_TLS_REJECT_UNAUTHORIZED=0`.
 - No `output/qa-test-explore/STOP-<env>` file. A failed safety check writes it; read the last run, then remove it.
 

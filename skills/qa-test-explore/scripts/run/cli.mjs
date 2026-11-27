@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { resolveMainRepoRoot } from '../../../../lib/run-trace/paths.mjs';
 import { readEnvFile } from '../rest/session.mjs';
 import { envConfigFor } from '../lib/runHelpers.mjs';
-import { allowPrefix, isRunId, prefixOf, runIdOf, stopFilePath } from '../lib/runSetup.mjs';
+import { allowPrefix, envVarProblems, isRunId, prefixOf, runIdOf, stopFilePath } from '../lib/runSetup.mjs';
 import { SKILL_DIR, profileVersion } from './local.mjs';
 
 const readJson = path => JSON.parse(readFileSync(path, 'utf8'));
@@ -22,9 +22,8 @@ function setup({ plan, inputs, now, port, runId: givenRunId }) {
   const projectId = plan.projectId ?? readJson(join(SKILL_DIR, 'config/environments.json'))[plan.envId]?.project ?? null;
   const envFile = process.env.ENV_FILE || join(mainRoot, '.env');
   const env = existsSync(envFile) ? readEnvFile(envFile) : {};
-  const missing = [plan.vars.user, plan.vars.pass, plan.vars.libraryUrl].filter(name => !(name in env));
   const badRunId = givenRunId !== undefined && !isRunId(givenRunId) ? ['--run-id must be YYYYMMDD-HHMMSS, as a dry run prints it'] : [];
-  const problems = [...cfg.problems, ...(projectId ? [] : ['no project: pass --project']), ...missing.map(n => `ENV_FILE has no ${n}`), ...badRunId];
+  const problems = [...cfg.problems, ...(projectId ? [] : ['no project: pass --project']), ...envVarProblems(env, plan.vars), ...badRunId];
   const runId = givenRunId ?? runIdOf(now);
   const lib = String(env[plan.vars.libraryUrl] ?? '');
   const ctx = { runId, lib, app: cfg.app, key: inputs.key ?? null, port, known: knownFor(plan.envId), exploreDir: `output/qa-test-explore/${inputs.key ?? plan.envId}/${runId}` };

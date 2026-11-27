@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allowPrefix, bombadilArgs, isRunId, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
+import { ADMIN_VARS, allowPrefix, bombadilArgs, envVarProblems, isRunId, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
 
 const LIB = 'https://h.example.test/MicroStrategyLibrary/';
 const APP = '6B59ABCDB05047AB8692F7C756A46ADA';
@@ -41,5 +41,21 @@ describe('bombadilArgs', () => {
 describe('stopFilePath', () => {
   it('is one STOP file per environment under the skill output', () => {
     expect(stopFilePath('/main', 'tec-l-1183620')).toBe('/main/output/qa-test-explore/STOP-tec-l-1183620');
+  });
+});
+
+describe('envVarProblems (review F5)', () => {
+  const vars = { user: 'U', pass: 'P', libraryUrl: 'L' };
+  const full = { U: 'u', P: '', L: 'https://h', QA_LIBRARY_ADMINISTRATOR_USER: 'a', QA_LIBRARY_ADMINISTRATOR_PASS: 'b' };
+  it('is empty with the account variables (an empty account password is valid) and the admin variables', () => {
+    expect(envVarProblems(full, vars)).toEqual([]);
+  });
+  it('names a missing account variable and a missing or empty admin variable (the connection sweep needs both)', () => {
+    const { U, QA_LIBRARY_ADMINISTRATOR_USER, ...rest } = full;
+    expect(envVarProblems({ ...rest, QA_LIBRARY_ADMINISTRATOR_PASS: '' }, vars))
+      .toEqual(['ENV_FILE has no U', 'ENV_FILE has no QA_LIBRARY_ADMINISTRATOR_USER', 'ENV_FILE has no QA_LIBRARY_ADMINISTRATOR_PASS']);
+  });
+  it('names the admin variables the sweep uses', () => {
+    expect(ADMIN_VARS).toEqual({ user: 'QA_LIBRARY_ADMINISTRATOR_USER', pass: 'QA_LIBRARY_ADMINISTRATOR_PASS' });
   });
 });
