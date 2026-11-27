@@ -44,7 +44,7 @@
   },
   "handCheck": {
     "maxCases": 6,
-    "repeats": 3
+    "maxAttempts": 1
   },
   "publish": {
     "copy": true

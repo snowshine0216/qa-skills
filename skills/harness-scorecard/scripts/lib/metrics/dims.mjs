@@ -16,7 +16,7 @@ const match = (re, value) => (typeof value === 'string' ? value.match(re)?.[1] ?
 // up under their key; a shared_session record has none of its own and is on the features of the runs it lists
 // (context.shared_runs: `<skill>/<folder>/...` paths joined by `;`). Only the New feature test skills' keys are
 // features: a defect-verify jira_key is a defect.
-const FEATURE_SKILLS = new Set(['qa-test-plan', 'qa-test-run', 'qa-wdio-author'])
+const FEATURE_SKILLS = new Set(['qa-test-plan', 'qa-test-run', 'qa-test-explore', 'qa-wdio-author'])
 const roundPrefix = (roundId) => (typeof roundId === 'string' ? roundId.split('@')[0] : null)
 const sharedRunKeys = (context) => (typeof context?.shared_runs === 'string'
   ? context.shared_runs.split(';').map((path) => firstJiraKey(path.split('/')[1] ?? '')).filter(Boolean) : [])

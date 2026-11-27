@@ -5,7 +5,7 @@
 #   MODE=grid: the default application (no /app/config/<app>), ABLE_TO_FAIL on: INV_GONE_STAYS_GONE and
 #              INV_RFR_RESETS_UNDO must break (T3.2 acceptance: within 90 s).
 # Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit, default 10m]
-# Env: ENV_FILE (required; the only source of credentials), USER_VAR and PASS_VAR (required: the NAMES of the
+# Env: ENV_FILE (default: the primary checkout .env; the only source of credentials), USER_VAR and PASS_VAR (required: the NAMES of the
 #      account variables in ENV_FILE), APP (32-hex app id, report mode), LIB_VAR (name of the Library URL variable,
 #      default QA_ENV_TEC_L_1183620_LIBRARY_URL), PROJECT (default MicroStrategy Tutorial), CLOSE_DONT_SAVE (0|1),
 #      CHROME, PORT (default 9343), BOMBADIL, DRY_RUN=1 (check inputs, print the URLs, make the run copy; no login,
@@ -14,13 +14,21 @@
 #      FOCUS also takes the round-2 network seams failTemplateUpdate and slowTemplateUpdate (net.ts).
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-. "$HERE/variant.sh"
+# The spec modules live in the qa-test-explore skill's report-editor profile (moved there in X4).
+SPEC_DIR="$(cd "$HERE/../../../../skills/qa-test-explore/profiles/report-editor/spec" && pwd)"
+. "$SPEC_DIR/variant.sh"
 die() { echo "[t32] $1" >&2; exit 2; }
 [ $# -ge 3 ] || die "Usage: bash run.sh <out-dir> <profile-root> <reportId> [time-limit]"
 OUT="$1"; PROFILES="$2"; ID="$3"; LIMIT="${4:-10m}"
 MODE="${MODE:-report}"; PROJECT="${PROJECT:-B7CA92F04B9FAE8D941C3E9B7E0CD754}"; PORT="${PORT:-9343}"
 LIB_VAR="${LIB_VAR:-QA_ENV_TEC_L_1183620_LIBRARY_URL}"
 ENV_FILE="${ENV_FILE:-}"; USER_VAR="${USER_VAR:-}"; PASS_VAR="${PASS_VAR:-}"; APP="${APP:-}"
+# A linked worktree has no .env: default to the primary checkout's (lib/run-trace/mainRoot.sh).
+if [ -z "$ENV_FILE" ]; then
+  # shellcheck disable=SC1091
+  source "$HERE/../../../../lib/run-trace/mainRoot.sh"
+  ENV_FILE="$(qa_skills_main_repo_root "$HERE" 2>/dev/null)/.env"
+fi
 hex32() { [[ "$1" =~ ^[0-9A-Fa-f]{32}$ ]]; }
 varname() { [[ "$1" =~ ^[A-Z0-9_]+$ ]]; }
 inenv() { grep -qE "^$1=." "$ENV_FILE"; }
@@ -64,22 +72,32 @@ echo "allow-url: $URL*"
 ALLOW_ARGS=(--allow-url "$URL*")
 if [ "$CDS" = true ]; then ALLOW_ARGS+=(--allow-url "$LIB/app"); echo "allow-url: $LIB/app"; fi
 mkdir -p "$OUT" || die "cannot create $OUT"
-make_run_copy "$HERE" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
+# cdp-login.mjs writes <profile-root>/bombadil-t32.pid after it starts Chrome: without the folder the write fails and
+# Chrome is orphaned (X9 attempt 1, port 9343).
+mkdir -p "$PROFILES" || die "cannot create $PROFILES"
+make_run_copy "$SPEC_DIR" "$OUT/spec" "$ATF" "$CDS" "$MOBS" "$FOCUS" || die "could not make the run copy"
 [ "${DRY_RUN:-0}" = 1 ] && exit 0
 
 CHROME="${CHROME:-/Applications/Google Chrome.app/Contents/MacOS/Google Chrome}"
 BOMBADIL="${BOMBADIL:-bombadil}"
 PROFILE="$PROFILES/bombadil-t32"; rm -rf "$PROFILE"
+# Stops the Chrome cdp-login.mjs started: by its pid file, and by its --user-data-dir in any case (the pid file can be
+# missing when its write failed), then removes the profile.
+stop_chrome() {
+  [ -f "$PROFILE.pid" ] && kill "$(cat "$PROFILE.pid")" 2>/dev/null
+  pkill -f -- "--user-data-dir=$PROFILE( |\$)" 2>/dev/null
+  sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"
+}
 echo "[t32] login $(date -u +%FT%TZ)"
 ENV_FILE="$ENV_FILE" USER_VAR="$USER_VAR" PASS_VAR="$PASS_VAR" CHROME="$CHROME" \
   node "$HERE/cdp-login.mjs" "$PORT" "$PROFILE" "$START" > "$OUT/login.json" 2>&1
 cat "$OUT/login.json"
 if ! grep -q '"editor":true' "$OUT/login.json"; then
   echo "[t32] the editor did not load after login: no exploration"
-  kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"; exit 1
+  stop_chrome; exit 1
 fi
 echo "[t32] explore $(date -u +%FT%TZ)"
 (cd "$OUT/spec" && "$BOMBADIL" browser test-external --remote-debugger "http://127.0.0.1:$PORT" --time-limit="$LIMIT" \
   --instrument-javascript inline "${ALLOW_ARGS[@]}" --output-path "$OUT/run.bin" "$START" spec.ts) > "$OUT/run.log" 2>&1
 echo "[t32] exit $? $(date -u +%FT%TZ)"
-kill "$(cat "$PROFILE.pid")" 2>/dev/null; sleep 2; rm -rf "$PROFILE" "$PROFILE.pid"
+stop_chrome

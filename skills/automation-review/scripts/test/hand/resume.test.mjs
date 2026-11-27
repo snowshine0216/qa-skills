@@ -112,7 +112,7 @@ describe('hand-resume: one automatic re-dispatch (SPEC-hand-check F1)', () => {
     mkdirSync(join(at, 'extra'))
     expect(await t.resume()).toMatchObject({ exitCode: 0, state: 'awaiting-hand' })
     expect(readdirSync(at).toSorted()).toEqual(['dispatch-1', 'extra', 'setup.json', 'setup.log.json'])
-    expect(readdirSync(join(at, 'dispatch-1')).toSorted()).toEqual(['attempt-1.png', 'attempt-2.png', 'attempt-3.png', 'notes.txt', 'output.json', 'step-3.png'])
+    expect(readdirSync(join(at, 'dispatch-1')).toSorted()).toEqual(['attempt-1.png', 'notes.txt', 'output.json', 'step-3.png'])
   })
 
   it('the second result stands and carries retryOf', async () => {
@@ -160,10 +160,10 @@ describe('hand-resume: the CLI is the clock of a hand check', () => {
   const recordOf = () => readJson(join(t.dir, 'hand', `${PROD_SLUG}.json`))
   const folder = () => join(t.dir, 'hand', PROD_SLUG)
   const stamp = (name, iso) => utimesSync(join(folder(), name), new Date(iso), new Date(iso))
-  const agentLogs = (times) => [1, 2, 3].forEach((n) => {
+  const agentLogs = (times) => [1].forEach((n) => {
     writeFileSync(join(folder(), `attempt-${n}.json`), JSON.stringify({ n, ...times(n), outcome: 'expected', steps: [] }))
   })
-  const stampAll = () => [1, 2, 3].forEach((n) => {
+  const stampAll = () => [1].forEach((n) => {
     stamp(`attempt-${n}.png`, `2026-11-24T06:3${n}:00Z`)
     stamp(`attempt-${n}.json`, `2026-11-24T06:3${n}:30Z`)
   })
@@ -183,9 +183,7 @@ describe('hand-resume: the CLI is the clock of a hand check', () => {
     expect(record).toMatchObject({ verdict: 'PASS', status: 'checked', timesFrom: 'evidence-mtime' })
     expect(record.attempts.map((a) => [a.startedAt, a.endedAt])).toEqual([
       ['2026-11-24T06:31:00Z', '2026-11-24T06:31:30Z'],
-      ['2026-11-24T06:31:30Z', '2026-11-24T06:32:30Z'],
-      ['2026-11-24T06:32:30Z', '2026-11-24T06:33:30Z'],
     ])
-    expect(readJson(join(folder(), 'attempt-2.json'))).toMatchObject({ n: 2, startedAt: '2026-11-24T06:31:30Z', endedAt: '2026-11-24T06:32:30Z', timesFrom: 'evidence-mtime' })
+    expect(readJson(join(folder(), 'attempt-1.json'))).toMatchObject({ n: 1, endedAt: '2026-11-24T06:31:30Z', timesFrom: 'evidence-mtime' })
   })
 })

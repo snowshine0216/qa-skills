@@ -14,8 +14,8 @@ const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const timed = (session, activeMs) => ({ ...session, facts: { ...session.facts, activeMs, timeSkipReason: activeMs === null ? 'TIME_NOT_REPORTED' : null } })
 
 describe('catalog', () => {
-  it('has 132 ids: 38 Stage 1 rates and counts (18 of them the automation-review families, with the three task-metric ones and areview.tc-fail-frequency; on-schedule removed, D4; the Grok metrics removed, D6), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 10 function totals (Feature delivery has none), 4 turnarounds, 1 run duration, 8 formal verification metrics, 14 Feature delivery (T3: rework.count and R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)', () => {
-    expect(CATALOG).toHaveLength(132)
+  it('has 136 ids: 42 Stage 1 rates, counts and totals (18 of them the automation-review families, with the three task-metric ones and areview.tc-fail-frequency; on-schedule removed, D4; the Grok metrics removed, D6; 4 the qa-test-explore outcomes, X7b), 3 Stage 3 escape metrics, 54 per-skill cost and time ids (9 skills: the automation-review file stage and the two fix origins), 10 function totals (Feature delivery has none), 4 turnarounds, 1 run duration, 8 formal verification metrics, 14 Feature delivery (T3: rework.count and R1; T4: rework.time, rework.by-fixer, moss.wasted; T5: moss.close-reason; T6: regression.after-delivery, customer.by-feature; T7: attribution.checked)', () => {
+    expect(CATALOG).toHaveLength(136)
     expect(CATALOG.filter((e) => e.id.endsWith(':verify')).map((e) => e.id).sort()).toEqual([
       'cost.coverage:verify', 'cost.per-run:verify', 'cost.per-success:verify', 'time.active-per-run:verify', 'time.active-per-success:verify', 'tokens.per-success:verify',
     ])
@@ -148,6 +148,22 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(run('time.active-total:formal-verification', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SKILL_KEYS', value: null })
     expect(computeOne('cost.total:formal-verification', rows, { receipts: [], asOf: '2026-11-30' })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
     expect(catalogEntry('cost.total:formal-verification').requiredSources).toEqual(['taskmetrics'])
+  })
+
+  // X7b: qa-test-explore writes explore_run records and has no cost key; New feature test reads them with its other records.
+  const exploreRun = (key, costUsd, elapsed = 300) => tm(key, { skill: 'qa-test-explore', type: 'explore_run', runId: key, attempts: [{ n: 1, kind: 'explore', outcome: 'ok', model: 'm', elapsed_seconds: elapsed, llm_cost_usd: costUsd }] })
+
+  it('cost.total:new-feature-test reads the qa-test-explore explore_run records', () => {
+    expect(run('cost.total:new-feature-test', [exploreRun('e1', 2.5), exploreRun('e2', null)])).toMatchObject({ value: 2.5, k: 1, n: 2, state: 'partial', reasons: ['COST_COVERAGE:1/2'] })
+    expect(run('time.active-total:new-feature-test', [exploreRun('e1', 2.5, 300)])).toMatchObject({ wallMs: 300_000, n: 1 })
+  })
+
+  it('an explore record of another task type is not New feature test spend', () => {
+    expect(run('cost.total:new-feature-test', [tm('x', { skill: 'qa-test-explore', type: 'other' })])).toMatchObject({ state: 'unavailable' })
+  })
+
+  it('New feature test shows the explore outcome metrics (X7b)', () => {
+    expect(FUNCTIONS.find((f) => f.id === 'new-feature-test').metrics).toEqual(expect.arrayContaining(['explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes']))
   })
 })
 

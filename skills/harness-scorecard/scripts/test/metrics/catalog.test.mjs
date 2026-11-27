@@ -45,6 +45,8 @@ describe('metric catalog registry', () => {
       // Formal verification (SPEC-scorecard-formal-tab §2).
       'formal.tla.plans', 'formal.tla.arrow-coverage', 'formal.tla.results-placed', 'formal.tla.able-to-fail',
       'formal.pbt.runs', 'formal.pbt.replayed', 'formal.cost.model-share', 'formal.base.backlog-open',
+      // qa-test-explore outcomes (X7b, exploreFamily.mjs): explore_run task-metric records.
+      'explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes',
     ]
     const cost = ['fixareview', 'fixdirect', 'plan', 'author', 'run', 'verify', 'areview', 'areviewhand', 'areviewfile']
       .flatMap((skill) => ['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'].map((m) => `${m}:${skill}`))
@@ -108,6 +110,20 @@ describe('metric catalog registry', () => {
     expect(catalogEntry('areview.attempts-mean')).toMatchObject({ kind: 'ratio', better: 'lower' })
     expect(catalogEntry('areview.human-minutes')).toMatchObject({ kind: 'total', better: 'lower' })
     expect(catalogEntry('areview.tc-fail-frequency')).toMatchObject({ kind: 'view', better: null, requiredSources: ['areview-summary'], optionalSources: ['taskmetrics'], dims: ['pipeline', 'platform-version'] })
+  })
+
+  it('the explore outcome metrics read the taskmetrics source only, with the task-metric dimensions (X7b)', () => {
+    ;['explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes'].forEach((id) =>
+      expect(catalogEntry(id)).toMatchObject({ stage: 1, requiredSources: ['taskmetrics'], optionalSources: [], dims: expect.arrayContaining(['feature', 'attempt']) }))
+    expect(catalogEntry('explore.candidates')).toMatchObject({ kind: 'count', better: null, title: 'Confirmed explore candidates (CONFIRMED auto-reduced)' })
+    expect(catalogEntry('explore.bombadil-only')).toMatchObject({ kind: 'total', better: 'higher', title: 'Bombadil-only findings the owner triaged real (scripted run missed)' })
+    expect(catalogEntry('explore.replay-rate')).toMatchObject({ kind: 'rate', better: 'higher', title: 'Explore replays confirmed ÷ replays gated' })
+    expect(catalogEntry('explore.live-minutes')).toMatchObject({ kind: 'total', better: 'lower', title: 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)' })
+  })
+
+  it('cost.total:new-feature-test reads the taskmetrics source only, the qa-test-explore records included (X7b, T37)', () => {
+    ;['cost.total:new-feature-test', 'time.active-total:new-feature-test'].forEach((id) =>
+      expect(catalogEntry(id)).toMatchObject({ requiredSources: ['taskmetrics'], optionalSources: [] }))
   })
 
   it('every areview.* metric breaks down by pipeline and platform version', () => {

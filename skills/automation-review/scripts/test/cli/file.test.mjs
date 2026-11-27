@@ -73,12 +73,12 @@ const writeTicket = (over = {}) => {
 const failProduct = () => {
   const at = join(dir, 'hand', PROD_SLUG)
   mkdirSync(at, { recursive: true })
-  for (const n of [1, 2, 3]) {
+  for (const n of [1]) {
     writeFileSync(join(at, `attempt-${n}.png`), PNG)
     writeFileSync(join(at, `attempt-${n}.json`), JSON.stringify({ n, startedAt: '2026-11-19T06:00:00Z', endedAt: '2026-11-19T06:01:00Z', outcome: 'not-expected', steps: [{ action: 'open the report', url: null, observation: 'Close missing' }] }))
   }
   writeFileSync(join(at, 'REPRO.md'), '1. Open the report\n2. Click File\nExpect: Close is listed\nActual: Close is missing\n')
-  const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(at, `attempt-${n}.png`) }))
+  const attempts = [1].map((n) => ({ n, outcome: 'not-expected', observation: 'Close missing', screenshot: join(at, `attempt-${n}.png`) }))
   writeFileSync(join(dir, 'hand', `${PROD_SLUG}.json`), JSON.stringify({
     caseId: PROD, verdict: 'FAIL PRODUCT', class: 'PRODUCT', attempts,
     actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],
@@ -126,13 +126,13 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     expect(adfText(fields.description)).toContain(`hand/${PROD_SLUG}/REPRO.md`)
     expect(create.argv.join('\n')).not.toContain(FAKE_TOKEN)
     expect(attach.argv).toContain('https://example.atlassian.net/rest/api/3/issue/BCIN-777/attachments')
-    expect(attach.argv.filter((a) => a.startsWith('file=@'))).toHaveLength(3)
+    expect(attach.argv.filter((a) => a.startsWith('file=@'))).toHaveLength(1)
     expect(attach.argv.join('\n')).not.toContain(FAKE_TOKEN)
     const [event] = linked()
     expect(validateOutcome(event)).toEqual({ ok: true, errors: [] })
     expect(event).toMatchObject({
       caseKey: 'wdio-jenkins:Menubar:TC85654', settles: PROD,
-      value: { jira: 'BCIN-777', mode: 'filed', commented: false, evidence: [`hand/${PROD_SLUG}/REPRO.md`, `hand/${PROD_SLUG}/attempt-1.png`, `hand/${PROD_SLUG}/attempt-2.png`, `hand/${PROD_SLUG}/attempt-3.png`] },
+      value: { jira: 'BCIN-777', mode: 'filed', commented: false, evidence: [`hand/${PROD_SLUG}/REPRO.md`, `hand/${PROD_SLUG}/attempt-1.png`] },
       source: { kind: 'areview-file' },
     })
     expect(readJson(resultFile())).toEqual({ status: 'filed', jira: 'BCIN-777', at: '2026-11-19T07:00:00Z' })
@@ -201,7 +201,6 @@ describe('attachments: real PNGs inside the derived hand folder only', () => {
     expect(await approveJira()).toMatchObject({ exitCode: 0 })
     writeTicket()
     writeFileSync(join(dir, 'hand', PROD_SLUG, 'attempt-2.png'), 'not a png')
-    rmSync(join(dir, 'hand', PROD_SLUG, 'attempt-3.png'))
     symlinkSync(join(root, 'secret.png'), join(dir, 'hand', PROD_SLUG, 'attempt-3.png'))
     writeFileSync(join(root, 'secret.png'), PNG)
     const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
@@ -228,7 +227,7 @@ describe('approved, an open ticket names the TC → one comment → linked', () 
     expect(comment.body).toContain(TICKET.comment)
     expect(comment.body).toContain('automation-review 2026-11-18')
     expect(comment.body).toContain('Repro: Actual: Close is missing')
-    expect(comment.body).toContain('Screenshots: attempt-1.png, attempt-2.png, attempt-3.png')
+    expect(comment.body).toContain('Screenshots: attempt-1.png')
     expect(linked().map((o) => o.value)).toEqual([expect.objectContaining({ jira: 'BCIN-99', mode: 'linked-existing', commented: true })])
     expect(readJson(resultFile())).toEqual({ status: 'linked', jira: 'BCIN-99', at: '2026-11-19T07:00:00Z' })
     expect(rowOf('TC85654')).toContain('BCIN-99')

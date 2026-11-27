@@ -15,6 +15,7 @@
     "locale-summary-generator.toml",
     "qa-reviewer.toml",
     "qa-summary-refactor.toml",
+    "qa-test-explore-improver.toml",
     "qa-wdio-planner.toml",
     "qa-wiki-compiler.toml",
     "rca-writer.toml",

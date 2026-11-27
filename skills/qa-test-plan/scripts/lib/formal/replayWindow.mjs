@@ -3,6 +3,7 @@
 // The step conversion is traceStep.mjs (re-exported here).
 import { oracleFor } from './replayOracle.mjs';
 import { anchorIndex, lastBefore, lastLoad, loadStart, windowFloor } from './replayAnchors.mjs';
+import { inertReason } from './inertSteps.mjs';
 import { actionOf, isWait, MAX_PAUSE_MS, snapshot, stepOf } from './traceStep.mjs';
 
 export { anchorIndex } from './replayAnchors.mjs';
@@ -52,9 +53,15 @@ export function replayPlan(states, property, { window = 8, onset: given, at, fro
   const anchor = Number.isInteger(given) ? given : anchorIndex(states, property, onset);
   const { from, to, windowMode, load } = planWindow(states, property, anchor, { window, fromLoad });
   const carried = carriedSeam(states, from);
-  const own = foldPauses(states.slice(from, to + 1).map((state, k) => stepOf(states[from + k - 1], state)));
+  const own = foldPauses(states.slice(from, to + 1).map((state, k) => markInert(states, from + k, stepOf(states[from + k - 1], state))));
   const steps = carried === null ? own : [{ ...stepOf(states[carried - 1], states[carried]), carried: true }, ...own];
   return { property, onset, anchor, from, to, window: fromLoad ? null : window, windowMode, load, carriedSeam: carried, steps, oracle: oracleFor(states, property, onset) };
+}
+
+// Round 5: a step the recorded run proves inert carries the reason; the reduction's pre-pass drops it.
+function markInert(states, i, step) {
+  const inert = inertReason(states, i);
+  return inert === null ? step : { ...step, inert };
 }
 
 // Round 3: a seam armed before the window and still armed when it starts is part of the page state the window

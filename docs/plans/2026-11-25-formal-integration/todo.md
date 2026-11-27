@@ -40,6 +40,7 @@ Baseline before the phase: `npx vitest run skills/qa-test-plan skills/harness-sc
 - [x] Automated window reduction: `replay-window.mjs --reduce` (pre-pass, ddmin, gate + control, labels); round 3 live: 10868 and 10935 NOT_CONFIRMED (window) (raw windows do not reproduce, so ddmin never started), 10888 no raw window with its shape, positive CONFIRMED (window), negative NOT_CONFIRMED; round-2 hand-reduced verdicts superseded
 - [x] Re-run F4 for BCIN-10888 with the fixed OK rule: the shape occurs (5 INV_ASK classes); its from-load window does not replay (round 4)
 - [x] Round 4: rule anchors (INV_RFR_RESETS_UNDO, INV_PANELS_STAY, INV_GONE_STAYS_GONE; "no anchor" fails loudly) and `--from-load`; BCIN-10870 CONFIRMED (auto-reduced); 10869 `--reduce` NOT_CONFIRMED (auto-reduced, flaky ddmin); 10868/10888 NOT_CONFIRMED (window, from-load); 10935 NOT_CONFIRMED (window, from-load)
-- [ ] Owner: a pre-pass rule for steps the run proved inert (a Close that stayed on the page with no save question)? It would make the 10868/10888 from-load windows replayable
+- [x] Round 5 (owner pick, option 1): inert-Close pre-pass (`inertSteps.mjs`); BCIN-10868 CONFIRMED (auto-reduced) 2/3 from its from-load window (control does not isolate a trigger); invalid-stop keeps the smallest reproducing candidate; lane sweep between sessions
+- [ ] BCIN-10888 `--reduce --from-load` with the inert-Close pre-pass (dry run drops its 5 Closes)
 - [ ] Optional: a ddmin candidate check stronger than one session (10869 was misled), or gate the smallest twice-reproduced candidate
-- [ ] T3.7 nightly rotation (ADR 0060 measurement: new confirmed findings per week)
+- [x] ~~T3.7 nightly rotation~~ superseded by ADR 0061: the explicitly invoked skill qa-test-explore, measured on four new-feature pilots ([spec](../2026-11-27-qa-test-explore/SPEC.md))

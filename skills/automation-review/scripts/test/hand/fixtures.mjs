@@ -6,7 +6,7 @@ import { AT, PASSWORD, decidedCase } from '../handoff/fixtures.mjs'
 export { AT, PASSWORD }
 export const PATTERNS = Object.freeze(['save', 'share'])
 export const QA_GATE = Object.freeze({ target: 'qa-test', required: [], satisfied: [] })
-export const PROFILE = Object.freeze({ id: 'synth', title: 'Synth', timeZone: 'Asia/Shanghai', handoff: { fix: { mode: 'plan-only' } }, handCheck: { maxCases: 6, repeats: 3 } })
+export const PROFILE = Object.freeze({ id: 'synth', title: 'Synth', timeZone: 'Asia/Shanghai', handoff: { fix: { mode: 'plan-only' } }, handCheck: { maxCases: 6, maxAttempts: 3 } })
 
 const withRun = (kase, runId) => {
   if (!runId) return kase

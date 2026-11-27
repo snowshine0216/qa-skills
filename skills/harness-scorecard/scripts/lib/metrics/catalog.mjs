@@ -72,6 +72,11 @@ const STAGE_1 = [
   tmEntry('areview.attempts-mean', 'Attempts per triaged case (mean)', 'ratio', 'lower'),
   tmEntry('areview.retry-cost-share', 'Share of triage cost spent on retries (attempts after the first)', 'ratio', 'lower'),
   tmEntry('areview.human-minutes', 'Minutes people spent on automation-review records', 'total', 'lower'),
+  // qa-test-explore outcomes (X7b, exploreFamily.mjs): its explore_run records, read from the `taskmetrics` source only.
+  tmEntry('explore.candidates', 'Confirmed explore candidates (CONFIRMED auto-reduced)', 'count', null),
+  tmEntry('explore.bombadil-only', 'Bombadil-only findings the owner triaged real (scripted run missed)', 'total', 'higher'),
+  tmEntry('explore.replay-rate', 'Explore replays confirmed ÷ replays gated', 'rate', 'higher'),
+  tmEntry('explore.live-minutes', 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)', 'total', 'lower'),
   entry('areviewhand.conclusive', 'Conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'Product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.

@@ -39,6 +39,8 @@ export const FUNCTIONS = Object.freeze([
       'run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage', 'escape.rate',
       'escape.recall', 'escape.by-step', 'escape.by-code',
+      // X7b: qa-test-explore outcomes (exploreFamily.mjs); its cost adds to this function's totals (taskCost.mjs).
+      'explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes',
     ],
     workflow: 'qa-test-run',
     turnaround: ['turnaround.author-merge'],

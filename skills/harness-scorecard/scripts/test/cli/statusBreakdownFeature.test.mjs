@@ -35,9 +35,9 @@ describe('status --breakdown feature', () => {
     const out = statusCommand(paths, ['--breakdown', 'feature', '--as-of', AS_OF])
     expect(out.exitCode).toBe(0)
     expect(out.breakdown).toEqual(apiTotals(paths))
-    expect(out.breakdown.map((g) => [g.key, g.totals.usd, g.totals.planUsd, g.totals.tlaUsd])).toEqual([['BCIN-6386', 15.25, 11.25, 1.25], ['BCIN-1140', null, null, null]])
+    expect(out.breakdown.map((g) => [g.key, g.totals.usd, g.totals.planUsd, g.totals.exploreUsd, g.totals.tlaUsd])).toEqual([['BCIN-6386', 17.75, 11.25, 2.5, 1.25], ['BCIN-1140', null, null, 0, null]])
     expect(out.breakdown.map((g) => [g.key, g.totals.planGateSeconds, g.totals.runGateSeconds])).toEqual([['BCIN-6386', 60, null], ['BCIN-1140', 60, 0]])
-    expect(out.breakdown.map((g) => [g.key, g.pricedUsd.usd])).toEqual([['BCIN-6386', { sum: 15.25, k: 2, n: 2 }], ['BCIN-1140', { sum: 0, k: 0, n: 1 }]])
+    expect(out.breakdown.map((g) => [g.key, g.pricedUsd.usd])).toEqual([['BCIN-6386', { sum: 17.75, k: 3, n: 3 }], ['BCIN-1140', { sum: 0, k: 0, n: 1 }]])
     expect(out.results).toBeUndefined()
   })
 

@@ -1,10 +1,10 @@
 // Round 2: the replay side of the network seams and the request log the round-2 oracles read. armSeam re-arms the
-// run's seam (pbt/net.ts t33Seam) at the same step: a one-shot Playwright route on the session's own page that fails
+// run's seam (spec net.ts t33Seam) at the same step: a one-shot Playwright route on the session's own page that fails
 // (HTTP 500 or a network failure) or holds (3-8 s, then continues) the page's next template update
 // (PUT api/model/reports/<id>). Like the spec's seam it only fails or delays a request the page itself made; it never
 // sends one. The rules (which request, the hold clamp) are the spec's own seamRules.ts, imported as TypeScript:
 // this module needs a Node that strips types (22.18+ / 23.6+; the live tools run on Node 25).
-import { editRequests, isTemplateUpdate, maskPath, seamOf } from './seamRules.ts';
+import { editRequests, isTemplateUpdate, maskPath, seamOf } from '../../../../skills/qa-test-explore/profiles/report-editor/spec/seamRules.ts';
 
 const INJECTED = JSON.stringify({ code: 'FORMAL_SEAM', message: 'Injected by the formal backtest replay seam (failTemplateUpdate)' });
 const ROUTE = '**/api/model/reports/**';

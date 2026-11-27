@@ -248,7 +248,8 @@ no Diagnose, Fix or Jira work.
   so the 2-day rule (`unchecked-prod`) is met.
 - **Executor:** an `automation-review-hand` agent using the `strategy-test` knowledge skill and
   `playwright-cli`. It opens the exact open URL as the spec's account, follows the numbered steps,
-  repeats them 3 times (the repeat count), and saves a screenshot per attempt. Browser sessions run
+  stops at the first attempt that reproduces the failure, else tries again up to
+  `handCheck.maxAttempts` (default 1), and saves a screenshot per attempt. Browser sessions run
   one at a time.
 - **Scope guard:** before acting, the agent compares each step with the packet's allowed actions.
   A step marked `needs-permission` without a matching `hand-action` approval is not performed, and

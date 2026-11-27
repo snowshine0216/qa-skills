@@ -4,7 +4,8 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
-import { loadDotenv, requireConfig } from '../../../../lib/env.mjs';
+import { requireConfig } from '../../../../lib/env.mjs';
+import { credentialsFor, readEnvFile } from '../../../../skills/qa-test-explore/scripts/rest/session.mjs';
 import { evaluateOracle } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayOracle.mjs';
 import { invalidReason } from '../../../../skills/qa-test-plan/scripts/lib/formal/replayVerdict.mjs';
 import { errorOkPoint, installRecorder, readPage } from './replay-page.mjs';
@@ -14,11 +15,15 @@ import { runStep } from './replay-steps.mjs';
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const EDITOR = '.object-card-item-unit, .reportObjectsContainer, [data-feature-id=report-authoring-toolbar-undo]';
 
+// ALLOW_EMPTY_PASS=1 (qa-test-explore's exploration account, ADR 0061): an empty password is valid; a missing
+// variable is still an error. Values never reach a log.
 function account() {
   const envFile = requireConfig(process.env, 'ENV_FILE');
   if (!existsSync(envFile)) throw new Error(`ENV_FILE not found: ${envFile}`);
-  const env = loadDotenv(envFile);
-  return { env, user: requireConfig(env, requireConfig(process.env, 'USER_VAR')), pass: requireConfig(env, requireConfig(process.env, 'PASS_VAR')) };
+  const env = readEnvFile(envFile);
+  const vars = { user: requireConfig(process.env, 'USER_VAR'), pass: requireConfig(process.env, 'PASS_VAR') };
+  const { username, password } = credentialsFor(env, vars, { allowEmptyPassword: process.env.ALLOW_EMPTY_PASS === '1' });
+  return { env, user: username, pass: password };
 }
 
 export function libraryUrl() {
@@ -29,8 +34,14 @@ export function libraryUrl() {
 const bodyText = page => page.evaluate(() => (document.body ? document.body.innerText : '')).catch(() => '');
 const onAuth = page => page.url().includes('/auth/');
 
+// The login response carries the session's auth token: the logout needs it (a cookie-only logout returns 401 and
+// leaves the session's connections open; probe 2026-11-27).
+const tokenFrom = page => page.waitForResponse(r => /\/api\/auth\/login(?:[?#]|$)/.test(r.url()), { timeout: 120000 })
+  .then(r => r.headerValue('x-mstr-authtoken'), () => null);
+
 async function login(page, start) {
   const { user, pass } = account();
+  const token = tokenFrom(page);
   await page.goto(start, { timeout: 90000 });
   for (let attempt = 0; attempt < 3 && onAuth(page); attempt += 1) {
     await page.waitForSelector('#loginForm #loginButton', { timeout: 60000 }).catch(() => null);
@@ -42,10 +53,11 @@ async function login(page, start) {
     }, { u: user, p: pass }).catch(() => null);
     for (let i = 0; i < 40 && onAuth(page); i += 1) await sleep(500);
   }
+  return onAuth(page) ? null : token;
 }
 
-async function openEditor(page, start) {
-  await login(page, start);
+async function openEditor(page, start, held) {
+  held.token = await login(page, start);
   if (onAuth(page)) return { onAuth: true, editor: false, text: await bodyText(page) };
   await sleep(8000);
   await page.goto(start, { timeout: 90000 });
@@ -120,14 +132,17 @@ export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, pro
   const browser = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: true, viewport: { width: 1024, height: 768 } });
   const at = new Date().toISOString();
   const page = browser.pages()[0] ?? await browser.newPage();
+  const held = { token: null };
+  const login = { start: Date.now(), end: null };
   try {
     await page.addInitScript(installRecorder);
     // A navigation timeout during login or open is an infrastructure failure too: the editor did not load.
-    const opened = await openEditor(page, start).catch(e => ({ onAuth: false, editor: false, text: `open failed: ${String(e.message || e).split('\n')[0]}` }));
+    const opened = await openEditor(page, start, held).catch(e => ({ onAuth: false, editor: false, text: `open failed: ${String(e.message || e).split('\n')[0]}` }));
+    login.end = Date.now();
     const invalid = invalidReason(opened);
     if (invalid) {
       await page.screenshot({ path: shot }).catch(() => null);
-      return { at, valid: false, invalidReason: invalid, reproduced: false, note: opened.text.replace(/\s+/g, ' ').slice(0, 160) };
+      return { at, login, valid: false, invalidReason: invalid, reproduced: false, note: opened.text.replace(/\s+/g, ' ').slice(0, 160) };
     }
     const consoleErrors = [];
     page.on('console', m => { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 300)); });
@@ -136,13 +151,13 @@ export async function runSession({ plan, start, allowUrl, lib, paceMs, shot, pro
     const replayed = await replaySteps(page, plan, { allowUrl, allowHome, paceMs, live });
     const observation = replayed.left ? null : await hold(page, plan.oracle.holdMs, consoleErrors, replayed.roSamples, live);
     await page.screenshot({ path: shot }).catch(() => null);
-    if (!observation) return { at, valid: true, reproduced: false, note: `left the boundary: ${replayed.left}`, steps: replayed.steps };
+    if (!observation) return { at, login, valid: true, reproduced: false, note: `left the boundary: ${replayed.left}`, steps: replayed.steps };
     const verdict = evaluateOracle(plan.oracle, observation);
     const afterOk = thenOk && verdict.reproduced ? await okThenPanels(page) : undefined;
     if (afterOk) await page.screenshot({ path: shot.replace(/\.png$/, '-after-ok.png') }).catch(() => null);
-    return { at, valid: true, ...verdict, afterOk, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length, requests: live.requests.length } };
+    return { at, login, valid: true, ...verdict, afterOk, steps: replayed.steps, observation: { ...observation, roSamples: observation.roSamples.length, requests: live.requests.length } };
   } finally {
-    await page.evaluate(l => fetch(`${l}/api/auth/logout`, { method: 'POST', credentials: 'include' }).catch(() => null), lib).catch(() => null);
+    await page.evaluate(({ l, t }) => fetch(`${l}/api/auth/logout`, { method: 'POST', credentials: 'include', headers: t ? { 'X-MSTR-AuthToken': t } : {} }).catch(() => null), { l: lib, t: held.token }).catch(() => null);
     await browser.close();
     rmSync(profile, { recursive: true, force: true });
   }

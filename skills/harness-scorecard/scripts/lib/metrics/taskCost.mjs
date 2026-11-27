@@ -44,12 +44,16 @@ export const TASK_SOURCES = Object.freeze({
   verify: wholeSkill('defect-verify'),
 })
 
-// The descriptors by function id (functions.mjs): a function's records are the union of its descriptors'.
+// qa-test-explore's explore_run records (X7b): every attempt; elapsed = the sum of the attempts.
+const EXPLORE_SOURCE = Object.freeze({ skill: 'qa-test-explore', types: ['explore_run'], attempts: 'all', elapsed: 'attempts' })
+
+// The descriptors by function id (functions.mjs): a function's records are the union of its descriptors'. New feature
+// test also reads the qa-test-explore explore_run records (X7b): qa-test-explore has no cost key (no cost.*:explore family).
 export const FUNCTION_TASK_SOURCES = Object.freeze({
   'automation-review': [{ skill: 'automation-review', types: REVIEW_TYPES, attempts: 'all', elapsed: 'review_run' }],
   'automation-fix': [TASK_SOURCES.fixareview, TASK_SOURCES.fixdirect],
   'defect-verify': [TASK_SOURCES.verify],
-  'new-feature-test': [TASK_SOURCES.plan, TASK_SOURCES.run, TASK_SOURCES.author],
+  'new-feature-test': [TASK_SOURCES.plan, TASK_SOURCES.run, TASK_SOURCES.author, EXPLORE_SOURCE],
 })
 
 const sum = (values) => values.reduce((total, v) => total + v, 0)

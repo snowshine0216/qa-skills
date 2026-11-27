@@ -32,4 +32,33 @@ describe('reduceLive', () => {
     expect(lines.filter(l => l.phase === 'control')).toHaveLength(3);
     vi.restoreAllMocks();
   });
+
+  it('asks the runner to sweep the lane after an invalid session and after every 10 sessions', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const out = mkdtempSync(join(tmpdir(), 'reduce-sweep-'));
+    const calls = [];
+    let n = 0;
+    const sweeping = {
+      ...runner,
+      run: async p => { n += 1; calls.push('session'); return n === 2 ? { at: 't', valid: false, invalidReason: 'editor did not load', reproduced: false, note: 'n' } : runner.run(p); },
+      sweep: async why => { calls.push(`sweep: ${why}`); return 'closed 4 -> 0'; },
+    };
+    await reduceLive({ trace: '/t/trace.json', plan, opts: { out, runs: 3, paceMs: 3000, reduceBudget: 30 }, runner: sweeping });
+    expect(calls[2]).toBe('sweep: after an invalid session');
+    const sessionsBefore = k => calls.slice(0, k).filter(c => c === 'session').length;
+    const periodic = calls.map((c, k) => [c, k]).filter(([c]) => c === 'sweep: every 10 sessions').map(([, k]) => sessionsBefore(k));
+    expect(periodic.length).toBeGreaterThan(0);
+    expect(periodic.every(s => s % 10 === 0)).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('runs without a sweep when the runner has none', async () => {
+    vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const out = mkdtempSync(join(tmpdir(), 'reduce-nosweep-'));
+    let n = 0;
+    const flaky = { ...runner, run: async p => { n += 1; return n === 1 ? { at: 't', valid: false, invalidReason: 'login failed', reproduced: false, note: 'n' } : runner.run(p); } };
+    await reduceLive({ trace: '/t/trace.json', plan, opts: { out, runs: 3, paceMs: 3000, reduceBudget: 30 }, runner: flaky });
+    expect(JSON.parse(readFileSync(join(out, 'reduce.json'), 'utf8')).label).toBe('CONFIRMED (auto-reduced)');
+    vi.restoreAllMocks();
+  });
 });

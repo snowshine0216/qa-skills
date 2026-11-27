@@ -15,6 +15,7 @@ EXPECTED_SKILLS=(
   jira-cli
   playwright-cli
   qa-summary
+  qa-test-explore
   qa-test-plan
   qa-test-run
   qa-wdio-author

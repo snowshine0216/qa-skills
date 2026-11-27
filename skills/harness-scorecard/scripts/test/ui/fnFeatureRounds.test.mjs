@@ -35,13 +35,13 @@ describe('Cost by feature → round: the feature table', () => {
     expect(featureBodies().map((b) => b.querySelector('tr.fr-row th').textContent.trim())).toEqual(['BCIN-6386', 'BCIN-1140', 'No feature'])
   })
 
-  it('the columns: key, folders, USD by skill, TLA+, PBT, AI, machine, owner, both gates and k of n priced', () => {
+  it('the columns: key, folders, USD by skill (plan, run, explore), TLA+, PBT, AI, machine, owner, both gates and k of n priced', () => {
     const heads = [...host.querySelectorAll('table.fr-table thead th')].map((th) => th.textContent.replace(/[▲▼]/g, '').trim())
-    expect(heads).toEqual(['Feature', 'Folders', 'USD', 'Plan USD', 'Run USD', 'TLA+ USD', 'PBT USD', 'AI time', 'Machine time', 'Owner minutes', 'Plan gate', 'Run gate', 'Priced'])
+    expect(heads).toEqual(['Feature', 'Folders', 'USD', 'Plan USD', 'Run USD', 'Explore USD', 'TLA+ USD', 'PBT USD', 'AI time', 'Machine time', 'Owner minutes', 'Plan gate', 'Run gate', 'Priced'])
     const cells = [...bodyOf('BCIN-6386').querySelectorAll('tr.fr-row td')].map((td) => td.textContent.trim())
     expect(cells[0]).toContain('BCIN-6386-formal')
-    expect(cells.slice(1, 6)).toEqual(['$22.25', '$11.25', '$11.00', '$1.25', '$1.50'])
-    expect(cells.at(-1)).toBe('3 of 3 priced')
+    expect(cells.slice(1, 7)).toEqual(['$24.75', '$11.25', '$11.00', '$2.50', '$1.25', '$1.50'])
+    expect(cells.at(-1)).toBe('4 of 4 priced')
     expect(bodyOf('BCIN-1140').querySelector('tr.fr-row td:last-child').textContent.trim()).toBe('0 of 1 priced')
   })
 
@@ -61,7 +61,7 @@ describe('Cost by feature → round: the feature table', () => {
     const partial = dom(featureRoundsSection(featureRounds([...featureRoundRows, unpriced], { filter: {} })))
     const row = [...partial.querySelectorAll('tbody.fr-feature')].find((b) => b.dataset.feature === 'BCIN-6386')
     const cells = [...row.querySelectorAll('tr.fr-row td')].map((td) => td.textContent.trim())
-    expect(cells.slice(1, 4)).toEqual(['$15.25+ (2 of 3 priced)', '$11.25', '$4.00+ (1 of 2 priced)'])
+    expect(cells.slice(1, 4)).toEqual(['$17.75+ (3 of 4 priced)', '$11.25', '$4.00+ (1 of 2 priced)'])
   })
 
   it('USD headers are sort buttons for the generic table sort; a USD sort keeps the no-feature row last', () => {
@@ -85,8 +85,8 @@ describe('Cost by feature → round: a chosen row', () => {
   it('expands into one stacked bar per round, per measure, labelled with round, folder and skill version', () => {
     const usdBlock = bodyOf('BCIN-6386').querySelector('.fr-measure-usd')
     const labels = [...usdBlock.querySelectorAll('.fr-round .fv-label')].map((l) => l.textContent)
-    expect(labels).toEqual(['plan r1 / skeleton → no decision', 'run 20261126-0952', 'run 20261126-1200'])
-    expect(usdBlock.querySelectorAll('.fr-round svg.fv-bar')).toHaveLength(3)
+    expect(labels).toEqual(['plan r1 / skeleton → no decision', 'run 20261126-0952', 'run 20261126-1200', 'explore 20261127-101500'])
+    expect(usdBlock.querySelectorAll('.fr-round svg.fv-bar')).toHaveLength(4)
     expect(usdBlock.textContent).toContain('BCIN-6386-formal · qa-test-plan 0.2.0')
     expect(usdBlock.querySelectorAll('.fr-round')[0].querySelectorAll('svg rect:not(.fv-track)')).toHaveLength(2)
   })
@@ -95,6 +95,17 @@ describe('Cost by feature → round: a chosen row', () => {
     const value = bodyOf('BCIN-6386').querySelectorAll('.fr-measure-usd .fr-round .fv-value')[1].textContent
     expect(value).toContain('qa-test-run 0.2.0')
     expect(value).not.toContain('20261126-0952')
+  })
+
+  it('an explore round names its run id in the label only; its value text keeps the skill version (X7b)', () => {
+    const value = bodyOf('BCIN-6386').querySelectorAll('.fr-measure-usd .fr-round .fv-value')[3].textContent
+    expect(value).toContain('qa-test-explore 0.2.0')
+    expect(value).not.toContain('20261127-101500')
+  })
+
+  it('a machine step (Bombadil) takes the machine-time colour, not an agent shade (X7b)', () => {
+    expect(bodyOf('BCIN-6386').querySelector('.fr-measure-machine rect[data-step="bombadil"]').getAttribute('class')).toBe('fr-machine')
+    expect(host.querySelector('.fr-section').textContent).toContain('machine time and machine steps (Bombadil)')
   })
 
   it('the detail content sits in a wrapper that stays inside the scroll viewport on narrow screens', () => {
@@ -122,7 +133,7 @@ describe('Cost by feature → round: a chosen row', () => {
     expect(radios.map((r) => r.value)).toEqual(['usd', 'tokens', 'ai', 'machine'])
     expect(radios[0].checked).toBe(true)
     const body = bodyOf('BCIN-6386')
-    ;['usd', 'tokens', 'ai', 'machine'].forEach((m) => expect(body.querySelectorAll(`.fr-measure-${m} .fr-round`)).toHaveLength(3))
+    ;['usd', 'tokens', 'ai', 'machine'].forEach((m) => expect(body.querySelectorAll(`.fr-measure-${m} .fr-round`)).toHaveLength(4))
     expect(body.querySelector('.fr-measure-machine .fr-round').textContent).toContain('37 s')
     expect(body.querySelector('.fr-measure-tokens .fr-round').textContent).toContain('200')
   })
@@ -200,6 +211,11 @@ describe('Cost by feature → round: mounting and empty states', () => {
     expect(html).toContain('id="h-feature-rounds"')
     expect(html.indexOf('id="h-feature-rounds"')).toBeGreaterThan(html.indexOf('id="h-by-feature"'))
     expect(functionPanel({ ...fn, featureRounds: undefined }, {})).not.toContain('h-feature-rounds')
+  })
+
+  it('the description names the four skills it reads, explore included (X7b)', () => {
+    expect(host.querySelector('#h-feature-rounds + p').textContent).toContain('qa-test-explore runs')
+    expect(dom(featureRoundsSection({ features: [], all: { totals: {}, k: 0, n: 0 } })).textContent).toContain('No plan, run, explore or author round')
   })
 
   it('index.html links featureRounds.css', () => {

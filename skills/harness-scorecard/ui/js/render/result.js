@@ -46,6 +46,7 @@ const UNAVAILABLE_TEXT = {
   NO_SKILL_KEYS: 'no skill of its own, so no records to sum', COST_NOT_REPORTED: 'no record reports its cost', TIME_NOT_REPORTED: 'no record reports AI time',
   TOKENS_NOT_REPORTED: 'no record reports tokens',
   NO_TASK_METRICS: 'No task metrics yet: the skill has not written metrics files for this period',
+  NOT_TRIAGED: 'no explore run triaged yet', LIVE_MINUTES_NOT_REPORTED: 'live minutes not reported',
 };
 export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to measure';
 

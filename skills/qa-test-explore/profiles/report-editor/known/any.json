@@ -1,0 +1,42 @@
+[
+  {
+    "id": "bcin-10869-panels-gone",
+    "property": "INV_PANELS_STAY",
+    "match": "^true$",
+    "kind": "defect",
+    "ref": "BCIN-10869",
+    "note": "Will Not Fix. After OK on the analytical-engine refusal the REPORT OBJECTS, ALL OBJECTS and EDITOR panels are gone. INV_PANELS_STAY broke in r2-F1-ok (5 onsets, 2 episodes, both after an engine-error OK); CONFIRMED (window) in T3.6 C3. The witness is only panelsGone=true, so the match cannot be tighter. Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (Gate verdict; round 2 Task 1); docs/handoffs/2026-11-26-formal-pbt-pilot.md."
+  },
+  {
+    "id": "bcin-10869-engine-refusal",
+    "property": "INV_ERR_noServerErrorDialog",
+    "match": "^Server Error The analytical engine failed to process this report\\.( Show Details)? OK$",
+    "kind": "defect",
+    "ref": "BCIN-10869",
+    "note": "Will Not Fix. The analytical-engine refusal when x removes a metric a derived metric uses (fixture F1, F2); the dialog BCIN-10869 starts from (class C3, CONFIRMED (window) 3/3 in T3.6). The most frequent class on the BCIN-6386 fixtures. Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (T3.6 C3)."
+  },
+  {
+    "id": "bcin-10870-undo-after-derived-metric",
+    "property": "INV_RFR_RESETS_UNDO",
+    "match": "^Undo enabled after removing (DMCost111|DM_Margin)$",
+    "kind": "defect",
+    "ref": "BCIN-10870",
+    "note": "Will Not Fix. In report mode, x on a derived metric leaves Undo enabled. Seen in t36-F5 as 'Undo enabled after removing DMCost111' (C9, CONFIRMED (auto-reduced) in round 4); DM_Margin is the catalog's object (fixtures/catalog.md, F1). Not matched on purpose: 'Undo enabled after removing Year' (C10, the defect's control, NOT_CONFIRMED 0/3). Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (Violation classes C9/C10; round 4)."
+  },
+  {
+    "id": "bcin-10868-10888-close-asks-nothing",
+    "property": "INV_ASK",
+    "match": "^Close left the editor with no save question after # unsaved changes$",
+    "kind": "defect",
+    "ref": "BCIN-10868 BCIN-10888",
+    "note": "Will Not Fix. Close after unsaved changes leaves the editor with no save question. BCIN-10868 (refused removal, OK, Close; r2-F2-10868, CONFIRMED (auto-reduced) in round 5) and BCIN-10888 (failed template update, OK, x, Close; r4-F4-10888, 5 onsets with the catalog shape, not confirmed) give the same witness text, so one signature covers both; telling them apart needs the window, not the item. Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (round 2, round 4, round 5); docs/handoffs/2026-11-26-formal-pbt-pilot.md."
+  },
+  {
+    "id": "bcin-10935-click-dropped",
+    "property": "CLICK_DROPPED",
+    "match": "^x on .+: no request, still in the grid # s later$",
+    "kind": "defect",
+    "ref": "BCIN-10935",
+    "note": "Will Not Fix. A chip x pressed during a held template update sends no request and the chip stays in the grid. CLICK_DROPPED broke once in r2-F4-10935 (x on Metric Names, x on Year); not confirmed (from-load window 0/2 valid). The property has only this message form (pbt/dropRules.ts), so the match is the whole message with any object name. Source: docs/plans/2026-11-25-formal-integration/backtest-results.md (round 2 BCIN-10935 aim; round 4); docs/handoffs/2026-11-26-formal-pbt-pilot.md."
+  }
+]

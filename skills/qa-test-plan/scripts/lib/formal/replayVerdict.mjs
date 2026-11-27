@@ -1,5 +1,5 @@
 // The replay gate's bookkeeping: why a session does not count, when to start another, the 2-of-N verdict, and the
-// click safety rule the replay shares with the spec (docs/plans/2026-11-25-formal-integration/pbt/safety.ts). Pure.
+// click safety rule the replay shares with the spec (skills/qa-test-explore/profiles/report-editor/spec/safety.ts). Pure.
 const MAX_EXTRA = 3;
 const NEEDED = 2;
 

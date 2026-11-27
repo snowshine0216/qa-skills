@@ -1,0 +1,11 @@
+{
+  "tec-l-1183620": {
+    "app": "6B59ABCDB05047AB8692F7C756A46ADA",
+    "appName": "APP_FORMAL_BACKTEST_ReportMode",
+    "bypass": {
+      "reason": "ADR 0061 decision 7: the owner keeps the bypass privileges on this exploration account for now"
+    },
+    "project": "B7CA92F04B9FAE8D941C3E9B7E0CD754",
+    "projectName": "MicroStrategy Tutorial"
+  }
+}
