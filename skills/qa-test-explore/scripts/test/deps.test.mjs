@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { replayClass } from '../run/deps.mjs';
+import { replayClass, sweep } from '../run/deps.mjs';
 
 const PRJ = 'B7CA92F04B9FAE8D941C3E9B7E0CD754';
 const A = 'A'.repeat(32);
@@ -41,5 +41,55 @@ describe('replayClass (review F3)', () => {
     const { opts, env } = setUpReplay(null);
     const exec = async () => { throw Object.assign(new Error('exit 2'), { code: 2, killed: false }); };
     expect((await replayClass({ ...opts, timeoutMinutes: 12 }, { ...env, exec })).label).toBe('INCONCLUSIVE');
+  });
+});
+
+// Review F8: the admin connection sweep closes only our connections and always logs the admin out.
+describe('sweep', () => {
+  const LIB = 'https://host/MicroStrategyLibrary/';
+  const env = { QA_LIBRARY_ADMINISTRATOR_USER: 'admin', QA_LIBRARY_ADMINISTRATOR_PASS: 'admin-pass' };
+  const windows = [{ start: Date.parse('2026-11-27T03:00:00Z'), end: Date.parse('2026-11-27T03:01:00Z') }];
+  const ours = { id: 'c1', username: 'xpl', dateConnectionCreated: '2026-11-27T03:00:30Z' };
+  const someoneElse = { id: 'c2', username: 'xpl', dateConnectionCreated: '2026-11-27T05:00:00Z' };
+  const response = (status, json) => ({ status, headers: { get: n => (n === 'x-mstr-authtoken' ? 'T' : null), getSetCookie: () => [] },
+    text: async () => (json === undefined ? '' : JSON.stringify(json)) });
+  function admin({ nodes = { nodes: [{ name: 'n1' }] }, connections = [[ours, someoneElse], []], close = 204 } = {}) {
+    const calls = [];
+    let listing = 0;
+    const fetch = async (url, init = {}) => {
+      const key = `${init.method} ${url.slice(LIB.length).replace(/\?.*/, '')}`;
+      calls.push(key);
+      if (key === 'POST api/auth/login') return response(204);
+      if (key === 'POST api/auth/logout') return response(204);
+      if (key === 'GET api/monitors/iServer/nodes') return response(200, nodes);
+      if (key === 'GET api/monitors/userConnections') return response(200, { userConnections: connections[Math.min(listing++, connections.length - 1)] });
+      if (key.startsWith('DELETE api/monitors/userConnections/')) return response(close);
+      return response(404);
+    };
+    return { fetch, calls };
+  }
+
+  it('closes only the connections created in our windows, and none is left', async () => {
+    const a = admin();
+    expect(await sweep({ env, lib: LIB, user: 'xpl', windows, fetch: a.fetch })).toEqual({ left: 0 });
+    expect(a.calls.filter(c => c.startsWith('DELETE'))).toEqual(['DELETE api/monitors/userConnections/c1']);
+    expect(a.calls.at(-1)).toBe('POST api/auth/logout');
+  });
+
+  it('a close refused with 403 leaves the connection: left > 0', async () => {
+    const a = admin({ connections: [[ours, someoneElse]], close: 403 });
+    expect(await sweep({ env, lib: LIB, user: 'xpl', windows, fetch: a.fetch })).toEqual({ left: 1 });
+  });
+
+  it('a listing that throws rejects (the flow then reads sessionsLeft as not checked), after the admin logout', async () => {
+    const a = admin({ nodes: { nodes: [] } });
+    await expect(sweep({ env, lib: LIB, user: 'xpl', windows, fetch: a.fetch })).rejects.toThrow(/no cluster nodes/);
+    expect(a.calls.at(-1)).toBe('POST api/auth/logout');
+  });
+
+  it('missing admin variables reject before any request, naming the variable only', async () => {
+    const a = admin();
+    await expect(sweep({ env: {}, lib: LIB, user: 'xpl', windows, fetch: a.fetch })).rejects.toThrow('QA_LIBRARY_ADMINISTRATOR_USER missing or empty in .env');
+    expect(a.calls).toEqual([]);
   });
 });

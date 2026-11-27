@@ -28,7 +28,8 @@ async function gate({ mainRoot, lib, prefix, bypassReason }) {
   return gateResult(r.code, r.out);
 }
 
-async function sweep({ env, lib, user, windows }) {
+// fetch: tests. The admin is logged out whatever the listing or the closes did.
+export async function sweep({ env, lib, user, windows, fetch = globalThis.fetch }) {
   const admin = await restLogin({ fetch, lib, ...credentialsFor(env, ADMIN) });
   try {
     const mine = () => listUserConnections({ session: admin, userName: user }).then(c => ourConnections({ connections: c, user, windows }));
