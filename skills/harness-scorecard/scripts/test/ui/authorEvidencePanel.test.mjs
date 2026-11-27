@@ -12,7 +12,8 @@ const bundle = (patch = {}) => ({
   run: {
     runId: 'r1', status: 'failed', prStage: 'pending', authorStage: 'completed', ref: RUN, handoff: `${RUN}/HANDOFF.md`, reports: [`${RUN}/reports/local-run.md`],
     halts: [`${RUN}/halt_plan.md`], stages: [['author', 'completed'], ['local_run', 'failed']],
-    sessions: [{ file: null, runtime: 'claude', sessionId: 's1', model: 'claude-opus-5-5', costUsd: 21.5, transcript: null }],
+    records: [{ rowId: 'task-metric:qa-wdio-author:r1', path: `${RUN}/metrics/wdio_author_r1.json`, skill: 'qa-wdio-author', taskType: 'wdio_author_run', runId: 'r1',
+      model: 'claude-opus-5-5', costUsd: 21.5, costSource: 'backfill', elapsedSeconds: 60, attempts: [{ n: 1, kind: 'run', outcome: 'ok', model: 'claude-opus-5-5', elapsedSeconds: 60, costUsd: 21.5 }] }],
   },
   contract: [
     { tc: 'BCIN-9416_01', purpose: 'Filter transition', specPath: 'tests/a.spec.js', covered: true, coveredBy: 'mstr-kiai/web-dossier#25357' },
@@ -31,13 +32,18 @@ describe('evidencePanel for an authored PR', () => {
     expect(html).toContain('first CI red')
     expect(html).toContain('merged on 2026-10-30 · joined by the run’s spec files')
   })
-  it('run: status, stages, files as viewer buttons, and its session cost', () => {
+  it('run: status, stages, files as viewer buttons, and its task-metric record with path and cost', () => {
     expect(html).toContain('r1')
     expect(html).toContain('local_run failed')
     expect(html).toContain(`data-evidence-open="${RUN}/HANDOFF.md"`)
     expect(html).toContain(`data-evidence-open="${RUN}/reports/local-run.md"`)
     expect(html).toContain(`data-evidence-open="${RUN}/halt_plan.md"`)
     expect(html).toContain('$21.50')
+    expect(html).toContain(`${RUN}/metrics/wdio_author_r1.json`)
+    expect(html).not.toContain('No task-metric record')
+  })
+  it('a run with no record says so', () => {
+    expect(evidencePanel(bundle({ run: { ...bundle().run, records: [] } }))).toContain('No task-metric record')
   })
   it('contract: each TC with its spec file and the PR that changed it, or why not', () => {
     expect(html).toContain('BCIN-9416_01')

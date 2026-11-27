@@ -4,8 +4,7 @@ import { evidencePanel } from '../../../ui/js/render/evidencePanel.js'
 
 const RUN = 'qa-test-run/BCIN-6386/runs/20261117-1439'
 const receipt = (id, extra = {}) => ({
-  file: `${RUN}/receipts/session-claude-${id}.json`, runtime: 'claude', sessionId: id, model: 'claude-opus-5-5', costUsd: 99.1259,
-  transcript: `~/.claude/projects/…/${id}.jsonl`, ...extra,
+  file: `${RUN}/receipts/session-claude-${id}.json`, runtime: 'claude', sessionId: id, model: 'claude-opus-5-5', costUsd: 99.1259, ...extra,
 })
 const linkedRun = {
   folder: 'BCIN-6386', run: '20261117-1439', ref: RUN, date: '2026-11-17', state: 'finished', unread: false, results: `${RUN}/test-results.md`,
@@ -162,11 +161,9 @@ describe('session subsection', () => {
     expect(html).toContain('$99.13')
     expect(html).toContain(`data-evidence-open="${RUN}/work/lane-brief.md"`)
   })
-  it('shows the transcript location as text to copy, never as a link or a file to open', () => {
-    expect(html).toContain('~/.claude/projects/…/8c1ae057-8daf-4e4a-9f80-3a023d00e929.jsonl')
-    expect(html).toContain('data-copy="~/.claude/projects/…/8c1ae057-8daf-4e4a-9f80-3a023d00e929.jsonl"')
-    expect(html).not.toMatch(/href="[^"]*\.jsonl"/)
-    expect(html).not.toMatch(/data-evidence-open="[^"]*\.jsonl"/)
+  it('names no transcript location, as text or as a link (SPEC-records-only T39)', () => {
+    expect(html).not.toContain('Transcript')
+    expect(html).not.toContain('.jsonl')
   })
   it('says none when a run has no receipt and no lane brief, and cost is unknown', () => {
     const noCost = evidencePanel(bundle({ runs: [{ ...linkedRun, session: { receipts: [receipt('abc', { costUsd: null })], laneBrief: null } }] }))

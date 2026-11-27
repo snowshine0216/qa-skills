@@ -35,6 +35,27 @@ describe('featuresOf (the Jira key, per lane)', () => {
     expect(featuresOf(session)).toEqual(['BCIN-1140'])
     expect(featuresOf(row('session-usage', 'claude:s2', { attribution: { class: 'single', rowIds: ['pipeline-tc:2026-11-06:JOB:BCIN-9416_12'] } }))).toEqual([NO_FEATURE])
   })
+
+  // T39 (SPEC-records-only): a New feature test record's feature is context.jira_key (facts.jiraKey), else the
+  // first Jira key of its folder, run id or round id prefix; a shared_session record is on the features of the
+  // runs it lists (context.shared_runs). Other skills' keys are not features (a defect-verify key is a defect).
+  it.each([
+    ['qa-test-run', { jiraKey: 'BCIN-6386', runId: '20261117-1439' }, ['BCIN-6386']],
+    ['qa-test-plan', { jiraKey: null, runId: 'BCIN-1140-android', context: { folder: 'BCIN-1140-android' } }, ['BCIN-1140']],
+    ['qa-wdio-author', { jiraKey: null, runId: '20261121T073710Z-364a3d9d', roundId: '20261121T073710Z-364a3d9d', taskType: 'shared_session',
+      context: { shared_runs: 'qa-wdio-author/BCVE-11350/runs/r1;qa-test-run/BCIN-2/runs/r2;qa-wdio-author/BCVE-11350/runs/r3' } }, ['BCIN-2', 'BCVE-11350']],
+    ['qa-test-run', { jiraKey: null, runId: '20261117-1439' }, [NO_FEATURE]],
+    ['defect-verify', { jiraKey: 'BCIN-10936', runId: '20261124T0101Z-claude' }, [NO_FEATURE]],
+    ['qa-wdio-fix-jobs', { jiraKey: null, runId: 'BCIN-1-fix', context: { folder: 'BCIN-1-fix' } }, [NO_FEATURE]],
+  ])('a task-metric record of %s %j → %j', (skill, facts, expected) => {
+    const record = row('task-metric', 'r', { skill, ...facts })
+    expect(featuresOf(record)).toEqual(expected)
+    expect(rowPredicate({ feature: expected[0] })(record)).toBe(true)
+  })
+  it('featureKeyOf is the first of a record\'s feature keys, null for none', () => {
+    expect(dims.featureKeyOf({ jiraKey: null, runId: 'x', context: { shared_runs: 'qa-test-run/BCIN-9/runs/a;qa-test-run/BCIN-2/runs/b' } })).toBe('BCIN-2')
+    expect(dims.featureKeyOf({ jiraKey: null, runId: 'x' })).toBeNull()
+  })
 })
 
 describe('the pipeline id of a view (SPEC D6)', () => {

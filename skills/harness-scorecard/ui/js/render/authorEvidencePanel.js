@@ -1,9 +1,9 @@
 // Evidence for one authored PR (SPEC-unit-details §2.7). Pure: the author bundle from
 // GET /api/evidence-bundle → the #evidence-dialog content. Header (PR link, feature, merge and first
-// CI, why), the run (status, stages, HANDOFF.md, reports, halt notes, sessions) and the contract TCs
+// CI, why), the run (status, stages, HANDOFF.md, reports, halt notes, task-metric records) and the contract TCs
 // with their spec files. Every string is escaped; files open in the viewer.
 import { esc } from '../format.js';
-import { fileItem, list, nameOf, sessionList } from './evidenceItems.js';
+import { fileItem, list, nameOf, recordList } from './evidenceItems.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
 
@@ -39,8 +39,8 @@ const runSection = (r) => `<section class="evidence-section" aria-label="Author 
       ...(r.reports ?? []).map((f) => fileItem(f, `Report ${nameOf(f)}`)),
       ...(r.halts ?? []).map((f) => fileItem(f, `Halt note ${nameOf(f)}`)),
     ]) : '<p class="note">The run folder is not on this machine.</p>'}
-    <h4>Sessions</h4>
-    ${r.sessions?.length ? sessionList(r.sessions, null) : '<p class="note">No session in the cost ledger paid for this run.</p>'}`
+    <h4>Task-metric records</h4>
+    ${recordList(r.records)}`
     : '<p class="note">No qa-wdio-author run recorded this PR: it was found as the first PR naming the feature.</p>'}
   </section>`;
 

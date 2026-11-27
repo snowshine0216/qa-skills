@@ -70,11 +70,13 @@ describe('Usage the Spend leaves out, next to it (jsdom)', () => {
   })
 })
 
-describe('Sessions behind the Spend: a priced session says so (jsdom)', () => {
-  it('a priced session shows the priced chip and the partial report it replaced', () => {
-    const root = mount(fnOf(total(), [member('a', { costSource: 'priced', costUsd: 9.5, reportedPartialUsd: 3.1 })]))
-    const cell = root.querySelector('.cost-sessions-table tbody tr td:nth-child(4)')
-    expect(cell.querySelector('.chip-priced')).toBeTruthy()
-    expect(text(cell)).toContain('reported $3.10 covered only the last process')
+describe('Records behind the Spend (jsdom, SPEC-records-only T39)', () => {
+  it('each record row names its path and its cost', () => {
+    const records = [{ rowId: 'r', path: 'defect-verify/BCED-1/r/metrics/BCED-1.json', date: '2026-11-18', skill: 'defect-verify', taskType: 'defect_verification',
+      runId: 'r', key: 'BCED-1', model: 'claude-opus-5-5', costUsd: 9.5, costSource: 'transcript', elapsedSeconds: 60, backfillFrom: null, costNote: null, attempts: [] }]
+    const root = mount({ ...fnOf(total()), records })
+    const row = root.querySelector('.cost-sessions-table tbody tr')
+    expect(text(row.querySelector('td:nth-child(4)'))).toContain('$9.50')
+    expect(text(row)).toContain('defect-verify/BCED-1/r/metrics/BCED-1.json')
   })
 })

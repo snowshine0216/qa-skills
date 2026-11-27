@@ -1,8 +1,8 @@
 // Cost · time · model block of one function tab (SPEC-by-function §3-5): totals strip, per-skill
-// table and turnaround. Reported values, or priced from the transcript where a runtime reported no
-// whole-session total (D1, D9; fnSpend.js names how many); every empty cell says why.
-import { duration, esc, usd } from '../format.js';
-import { pricedChip } from './costCells.js';
+// table, the records behind the Spend and turnaround. Costs come from the task-metric records (SPEC-records-only);
+// every empty cell says why.
+import { duration, esc, plural, usd } from '../format.js';
+import { copyButton } from './evidenceItems.js';
 import { TURNAROUND_LABELS } from './fnConfig.js';
 import { spendStat } from './fnSpend.js';
 import { resultCell } from './result.js';
@@ -33,7 +33,7 @@ const skillRow = (s) => `<tr>
   </tr>`;
 
 const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
-    <caption class="note">Per skill. Spend is counted once per session; a session shared by two skills of this function counts only in the total above.</caption>
+    <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Models</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${fn.skills.map(skillRow).join('')}</tbody>
   </table></div>`;
@@ -41,49 +41,38 @@ const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
 const turnaroundList = (fn) => `<ul class="turnaround" aria-label="Turnaround">${fn.turnaround.map((t) =>
   `<li><span>${esc(TURNAROUND_LABELS[t.metricId] ?? t.metricId)}</span><span>${resultCell(t)}</span></li>`).join('')}</ul>`;
 
-// ── Sessions behind the Spend (SPEC-unit-details §2.4) ──────────────────────
-const minuteUtc = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : '—');
+// ── Records behind the Spend (SPEC-unit-details §2.4, SPEC-records-only T39) ──
+// One row per task-metric record the Spend counts: the record path is text to copy (records are not served).
 const orNote = (value, note) => (value ?? `<span class="note">${esc(note ?? 'not reported')}</span>`);
-const amount = (v) => (v === null || v === undefined ? 'unknown' : usd(v));
-// A session split by its runs: the part the Spend counts of the session total, and what it leaves out.
-const countedCell = (s) => `${esc(amount(s.counted.costUsd))} of ${esc(amount(s.costUsd))}${(s.counted.outsideUsd ?? 0) > 0
-  ? `<br><span class="note">${esc(usd(s.counted.outsideUsd))} outside its runs, not counted</span>` : ''}`;
-// A priced session says so, and names the partial report it replaced (D9).
-const partialNote = (s) => (Number.isFinite(s.reportedPartialUsd)
-  ? `<br><span class="note">reported ${esc(usd(s.reportedPartialUsd))} covered only the last process</span>` : '');
-const pricedMark = (s) => (s.costSource === 'priced' && s.costUsd !== null ? ` ${pricedChip(s.rateAsOf)}${partialNote(s)}` : '');
-// Its run split did not reconcile to the session total, so the whole session is counted instead.
-const unreconciledNote = (s) => (s.unreconciled ? '<br><span class="note">run split did not add up: counted as a whole session</span>' : '');
-const sessionRow = (s) => `<tr>
-    <td class="mono">${esc(minuteUtc(s.startedAt))}</td>
-    <td>${esc(s.skills.join(', '))}<br><span class="note mono">${esc(s.keys.join(', ') || s.runs.join(', '))}</span></td>
-    <td class="mono">${esc(s.model ?? '—')}</td>
-    <td>${s.counted ? countedCell(s) : orNote(s.costUsd === null ? null : esc(usd(s.costUsd)), s.costNote)}${pricedMark(s)}${unreconciledNote(s)}</td>
-    <td>${orNote(s.activeMs === null ? null : esc(duration(s.activeMs)), s.timeNote)}</td>
-    <td class="mono note">${esc(s.runtime ?? '')} ${esc(s.sessionId ?? '')}</td>
+const spendCell = (r) => `${orNote(r.costUsd === null ? null : esc(usd(r.costUsd)), r.costNote)}${r.costSource ? `<br><span class="note">${esc(r.costSource)}</span>` : ''}`;
+const attemptsNote = (r) => (r.attempts.length
+  ? `${esc(plural(r.attempts.length, 'attempt'))}: ${esc(r.attempts.map((a) => [a.kind, a.outcome].filter(Boolean).join(' ')).join(', '))}` : 'no attempt');
+const recordRow = (r) => `<tr>
+    <td class="mono">${esc(r.date ?? '—')}</td>
+    <td>${esc(r.skill)}<br><span class="note mono">${esc(r.key ?? r.runId ?? '')}</span></td>
+    <td class="mono">${esc(r.model ?? '—')}</td>
+    <td>${spendCell(r)}</td>
+    <td>${orNote(Number.isFinite(r.elapsedSeconds) ? esc(duration(r.elapsedSeconds * 1000)) : null, 'not recorded')}</td>
+    <td><span class="note">${attemptsNote(r)}</span><br><span class="mono note evidence-path">${esc(r.path ?? '—')}</span>${r.path ? ` ${copyButton(r.path, 'Copy path')}` : ''}</td>
   </tr>`;
-const sessionTable = (list, caption) => `<div class="table-scroll"><table class="cost-table cost-sessions-table">
-    <caption class="note">${esc(caption)}</caption>
-    <thead><tr><th scope="col">Started</th><th scope="col">Skill · tickets</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Active time</th><th scope="col">Session</th></tr></thead>
-    <tbody>${list.map(sessionRow).join('')}</tbody></table></div>`;
+const recordTable = (records) => `<div class="table-scroll"><table class="cost-table cost-sessions-table">
+    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function and where that cost came from.</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Time</th><th scope="col">Attempts · record</th></tr></thead>
+    <tbody>${records.map(recordRow).join('')}</tbody></table></div>`;
 
-// sessions: /api/functions → sessions { members, shared }.
-export const sessionsBlock = (sessions) => {
-  if (!sessions) return '';
-  const { members, shared } = sessions;
-  const body = [
-    members.length ? sessionTable(members, 'Counted in the Spend and active time above. Reported by the runtime, or priced from the transcript where it reported no whole-session total.') : '',
-    shared.length ? sessionTable(shared, `Shared with another function, not counted (${shared.length})`) : '',
-  ].join('') || '<p class="note">No session in this span.</p>';
-  return `<details class="cost-sessions"><summary>Sessions behind this (${members.length})</summary>${body}</details>`;
+// records: /api/functions → records (null on a release-scoped function).
+export const recordsBlock = (records) => {
+  if (!records) return '';
+  const body = records.length ? recordTable(records) : '<p class="note">No record in this span.</p>';
+  return `<details class="cost-sessions"><summary>Records behind this (${records.length})</summary>${body}</details>`;
 };
 
 export const costBlock = (fn) => `
   <section class="section" aria-labelledby="h-${fn.id}-cost">
     <div class="section-head"><h2 id="h-${fn.id}-cost">Cost · time · model</h2>
-      <p>Reported by the agent runtimes, or priced from the session transcript at the repo rate table where a runtime reported no whole-session total; never estimated. Active time is model plus tool time, not time spent waiting on a person.</p></div>
+      <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
     ${totalsStrip(fn)}
-    ${sessionsBlock(fn.sessions)}
+    ${recordsBlock(fn.records)}
     ${skillTable(fn)}
     <h3 class="sub-head">Turnaround</h3>
     ${turnaroundList(fn)}

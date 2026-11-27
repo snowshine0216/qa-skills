@@ -3,12 +3,31 @@
 import { weekStart } from './week.mjs'
 import { KNOWN_PIPELINES, pipelineOfView } from './pipelineViews.mjs'
 import { AREVIEW_ORIGIN, originOf } from '../ledger/origin.mjs'
+import { firstJiraKey, isJiraKey } from '../jiraKey.mjs'
 
 export const NO_FEATURE = '(no feature key)'
 
 const KEY_PREFIX = /^([A-Z][A-Z0-9]+-\d+)/
 const TC_KEY = /^([A-Z][A-Z0-9]+-\d+)_\d+$/
 const match = (re, value) => (typeof value === 'string' ? value.match(re)?.[1] ?? null : null)
+
+// A New feature test record's feature (SPEC-records-only, T39): context.jira_key (facts.jiraKey), else the first
+// Jira key of its folder, run id or round id prefix, so variant folders (BCIN-6386-formal, BCIN-1140-android) roll
+// up under their key; a shared_session record has none of its own and is on the features of the runs it lists
+// (context.shared_runs: `<skill>/<folder>/...` paths joined by `;`). Only the New feature test skills' keys are
+// features: a defect-verify jira_key is a defect.
+const FEATURE_SKILLS = new Set(['qa-test-plan', 'qa-test-run', 'qa-wdio-author'])
+const roundPrefix = (roundId) => (typeof roundId === 'string' ? roundId.split('@')[0] : null)
+const sharedRunKeys = (context) => (typeof context?.shared_runs === 'string'
+  ? context.shared_runs.split(';').map((path) => firstJiraKey(path.split('/')[1] ?? '')).filter(Boolean) : [])
+const recordKeys = (f) => {
+  if (isJiraKey(f.jiraKey)) return [f.jiraKey]
+  const own = [f.context?.folder, f.runId, roundPrefix(f.roundId)].map(firstJiraKey).find(Boolean)
+  return own ? [own] : [...new Set(sharedRunKeys(f.context))].sort()
+}
+
+// The first feature key of a record's facts, null for none (featureRounds.mjs groups a record under one key).
+export const featureKeyOf = (facts) => recordKeys(facts)[0] ?? null
 
 const LANE_FEATURES = Object.freeze({
   'pipeline-tc': (f) => [match(TC_KEY, f.tc)],
@@ -24,6 +43,7 @@ const LANE_FEATURES = Object.freeze({
   'delivery-defect': (f) => [f.featureKey],
   // Settle records the features of the rows a session paid for (collector/settle/usage.mjs).
   'session-usage': (f) => f.attribution?.features ?? [],
+  'task-metric': (f) => (FEATURE_SKILLS.has(f.skill) ? recordKeys(f) : []),
   // Formal records (SPEC-scorecard-formal-tab §1): the plan folder's key, else a PBT run's feature key.
   formal: (f) => [match(KEY_PREFIX, f.folder) ?? match(KEY_PREFIX, f.featureKey)],
 })

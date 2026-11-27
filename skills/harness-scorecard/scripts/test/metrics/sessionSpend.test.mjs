@@ -1,11 +1,9 @@
 // A priced session total (D1, SPEC-verify-areview-cost §4.8) counts as spend wherever a reported one
-// does, and is labelled priced: the session totals and the sessions list. (The usage join is gone since T40:
-// run units link task-metric records, collector/settle/usage.mjs.)
+// does, and is labelled priced: the session totals. (The usage join is gone since T40: run units link task-metric
+// records, collector/settle/usage.mjs; the Spend lists records since T39.)
 import { describe, expect, it } from 'vitest'
 import { totalMetricFor } from '../../lib/metrics/totals.mjs'
-import { functionById } from '../../lib/metrics/functions.mjs'
 import { TOKEN_STATUSES, hasSessionUsd } from '../../lib/metrics/sessionSpend.mjs'
-import { costSessions } from '../../lib/ui/costSessions.mjs'
 import { run1, sessionRow } from './costFixtures.mjs'
 
 const priced = (row, usd) => ({ ...row, facts: { ...row.facts, status: 'priced', costUsd: usd, costSource: 'priced', rateAsOf: '2026-08-26' } })
@@ -31,13 +29,5 @@ describe('priced sessions in the session totals', () => {
   it('cost.total counts a priced session and names how many were priced', () => {
     const rows = [sessionRow('a', [], { costUsd: 3, runs: REVIEW, date: '2026-11-21' }), priced(sessionRow('b', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)]
     expect(totalMetricFor('cost.total', PLAN_FN, [PLAN_FN])(rows, ctx)).toMatchObject({ state: 'ok', value: 48, k: 2, n: 2, pricedSessions: { sessions: 1, costUsd: 45 } })
-  })
-})
-
-describe('priced sessions in the sessions list', () => {
-  it('the Spend sessions list shows the priced cost and its source', () => {
-    const session = priced(sessionRow('s1', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)
-    const [member] = costSessions(functionById('new-feature-test'), [session], { filter: {} }).members
-    expect(member).toMatchObject({ costUsd: 45, costSource: 'priced', costNote: null })
   })
 })

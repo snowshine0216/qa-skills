@@ -11,7 +11,8 @@ const bundle = (patch = {}) => ({
   plan: {
     folder: PLAN, planFile: `${PLAN}/test-plan.md`, briefing: `${PLAN}/briefing.md`, caseFiles: [`${PLAN}/cases/a.md`],
     frozen: { path: `${PLAN}/draft.frozen.md`, provenance: { kind: 'frozen at approval', frozenAt: '2026-10-30T09:10:00.000Z' } },
-    sessions: [{ file: `${PLAN}/receipts/session-claude-p1.json`, runtime: 'claude', sessionId: 'p1', model: 'claude-opus-5-5', costUsd: 8.45, transcript: null, startedAt: '2026-10-30T09:00:00.000Z', role: 'wrote the frozen draft' }],
+    records: [{ rowId: 'task-metric:qa-test-plan:p', path: `${PLAN}/metrics/plan_round_r1.json`, skill: 'qa-test-plan', taskType: 'plan_round', runId: 'BCIN-1-web', model: 'm', costUsd: 8.45, costSource: 'transcript', elapsedSeconds: 1, attempts: [] }],
+    sessions: [{ file: `${PLAN}/receipts/session-claude-p1.json`, runtime: 'claude', sessionId: 'p1', model: 'claude-opus-5-5', costUsd: 8.45, startedAt: '2026-10-30T09:00:00.000Z', role: 'wrote the frozen draft' }],
   },
   runs: [{ folder: 'BCIN-1-web', run: '20261101-0900', ref: RUN, date: '2026-11-01', state: 'finished', unread: false, results: `${RUN}/test-results.md`, session: { receipts: [], laneBrief: null } }],
   ...patch,
@@ -38,6 +39,7 @@ describe('evidencePanel for a plan', () => {
     expect(html).toContain(`data-evidence-open="${PLAN}/cases/a.md"`)
     expect(html).toContain('$8.45')
     expect(html).toContain('wrote the frozen draft')
+    expect(html).toContain(`${PLAN}/metrics/plan_round_r1.json`)
   })
   it('each run of the feature with its report', () => {
     expect(html).toContain('20261101-0900')
