@@ -6,7 +6,7 @@ import { countStrip } from './fnCounts.js';
 import { deliveryCard, deliveryPanel } from './deliveryTab.js';
 import { aiDefectList } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, workflowLabel } from './fnConfig.js';
+import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
@@ -74,7 +74,7 @@ const BREAKDOWN = {
     extras.pipelines ? pipelineSection(extras.pipelines) : '',
   ].join(''),
   'automation-fix': () => '',
-  'rtt-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
+  'defect-verify': (extras, tables) => (extras.verified ? verifiedSection(extras.verified, tables) : ''),
   'new-feature-test': (extras, tables) => (extras.features ? featureSection(extras.features, tables) : ''),
   'formal-verification': () => '',
 };
@@ -126,4 +126,8 @@ export const overviewCards = (functions) => `<div class="fn-grid">${functions.ma
 export const renderTabs = (active) => TABS.map((t) =>
   `<a role="tab" href="#${t.id}" id="tab-${t.id}" aria-selected="${t.id === active}" aria-controls="fn-panel" class="tab">${esc(t.name)}</a>`).join('');
 
-export const tabFromHash = (hash) => (TABS.some((t) => `#${t.id}` === hash) ? hash.slice(1) : 'overview');
+// An old tab id in the hash (a saved #rtt-verify link) opens its renamed tab (fnConfig.js TAB_ALIASES).
+export const tabFromHash = (hash) => {
+  const id = typeof hash === 'string' && hash.startsWith('#') ? canonicalTabId(hash.slice(1)) : '';
+  return TABS.some((t) => t.id === id) ? id : 'overview';
+};

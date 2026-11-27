@@ -1,5 +1,5 @@
 // cost.total:<function> and time.active-total:<function> for the functions that read task-metric rows
-// (SPEC D6): Automation review and RTT verify read them only; Automation fix adds the records of its
+// (SPEC D6): Automation review and Defect verify read them only; Automation fix adds the records of its
 // automation-review fixes to the spend of its direct qa-wdio-fix-jobs sessions (totals.mjs). Pure.
 import { catalogEntry } from './catalog.mjs'
 import { gate, shownState, withBase } from './taskResult.mjs'

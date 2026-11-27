@@ -1,4 +1,4 @@
-// Evidence for one RTT verify (SPEC-unit-details §2.7). `listVerifyRuns` is the I/O boundary: the
+// Evidence for one Defect verify (SPEC-unit-details §2.7). `listVerifyRuns` is the I/O boundary: the
 // strategy-test run folders under output/defect-verify/<KEY>/, read with the same bounded, symlink-safe
 // folder reader as the other evidence (evidenceListing.mjs). `verifyBundle` is pure: the verify row,
 // its defect's Jira state, why it counts, and each run with its files and its session (reported cost

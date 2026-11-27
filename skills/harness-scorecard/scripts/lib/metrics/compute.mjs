@@ -1,6 +1,7 @@
 // Orchestrates metric computation over ledger rows: filters, quarantine scope, breakdown,
 // invariants. Pure: rows, receipts and options in → results out.
 import { CATALOG, catalogEntry } from './catalog.mjs'
+import { canonicalMetricId } from './functions.mjs'
 import { METRIC_FUNCTIONS } from './index.mjs'
 import { rowPredicate } from './filters.mjs'
 import { sourceStatus } from './sources.mjs'
@@ -28,7 +29,8 @@ const contextFor = (id, { receipts = [], filter = {}, asOf, includeUnits = false
   }
 }
 
-export const computeOne = (id, rows, options = {}) => METRIC_FUNCTIONS[id](rows, contextFor(id, options))
+// An old function id in a total's metric id (cost.total:rtt-verify) computes its new one (functions.mjs).
+export const computeOne = (id, rows, options = {}) => METRIC_FUNCTIONS[canonicalMetricId(id)](rows, contextFor(id, options))
 
 export const computeAll = (rows, options = {}) => {
   const results = CATALOG.map((entry) => computeOne(entry.id, rows, options))

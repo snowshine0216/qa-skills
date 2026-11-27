@@ -33,7 +33,7 @@ const automationReview = (rows) => [
   { id: 'hand-repros', value: areviewTcs(rows).filter((r) => r.facts.hand != null).length },
 ]
 
-const rttVerify = (rows) => [
+const defectVerify = (rows) => [
   { id: 'verified-pass', value: lane(rows, 'verify').filter((r) => r.facts.label === 'pass').length },
   { id: 'verified-fail', value: lane(rows, 'verify').filter((r) => r.facts.label === 'fail').length },
   { id: 'verified-block', value: lane(rows, 'verify').filter((r) => r.facts.label === 'block').length },
@@ -68,6 +68,6 @@ const formalVerification = (rows) => [
   { id: 'backlog-open', value: formalKind(rows, 'backlog-item').filter((r) => r.facts.status === 'open').length },
 ]
 
-const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'automation-fix': fixCounts, 'rtt-verify': rttVerify, 'new-feature-test': newFeatureTest, 'formal-verification': formalVerification })
+const BY_FUNCTION = Object.freeze({ 'automation-review': automationReview, 'automation-fix': fixCounts, 'defect-verify': defectVerify, 'new-feature-test': newFeatureTest, 'formal-verification': formalVerification })
 
 export const functionCounts = (fnId, rows, { filter }) => BY_FUNCTION[fnId]?.(rows.filter(rowPredicate(filter))) ?? []

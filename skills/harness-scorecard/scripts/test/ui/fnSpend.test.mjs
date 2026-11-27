@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { costBlock } from '../../../ui/js/render/fnCost.js'
 
 const total = (patch = {}) => ({
-  metricId: 'cost.total:rtt-verify', kind: 'total', state: 'ok', reason: null, reasons: [], value: 35.75, k: 3, n: 3,
+  metricId: 'cost.total:defect-verify', kind: 'total', state: 'ok', reason: null, reasons: [], value: 35.75, k: 3, n: 3,
   sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 0, costUsd: 0 }, splitSessions: 0 },
   pricedSessions: { sessions: 0, costUsd: 0 }, ...patch,
 })
@@ -15,7 +15,7 @@ const member = (id, patch = {}) => ({
   rowId: `session-usage:claude:${id}`, runtime: 'claude', sessionId: id, startedAt: '2026-11-18T06:04:59.812Z', endedAt: null,
   skills: ['defect-verify'], runs: [], keys: ['BCED-1'], model: 'claude-opus-5-5', costUsd: 10, costSource: 'reported', activeMs: 1000, costNote: null, timeNote: null, ...patch,
 })
-const fnOf = (cost, members = []) => ({ id: 'rtt-verify', totals: { cost, time: total({ value: 1000 }) }, turnaround: [], skills: [], sessions: { members, shared: [] } })
+const fnOf = (cost, members = []) => ({ id: 'defect-verify', totals: { cost, time: total({ value: 1000 }) }, turnaround: [], skills: [], sessions: { members, shared: [] } })
 
 const mount = (fn) => {
   document.body.innerHTML = costBlock(fn)

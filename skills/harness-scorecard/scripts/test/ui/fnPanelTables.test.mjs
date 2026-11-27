@@ -33,14 +33,14 @@ const JIRA = ['summary', 'project', 'release', 'assignee', 'status', 'labels']
 describe('every defect and feature table gets the Jira columns, filters and sorts (§4.8)', () => {
   const nft = functionPanel(fn('new-feature-test'), nftExtras)
   const automation = functionPanel(fn('automation-review'), { untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects'), pipelines: get('/api/pipelines') })
-  const rtt = functionPanel(fn('rtt-verify'), { verified: get('/api/verified') })
+  const verify = functionPanel(fn('defect-verify'), { verified: get('/api/verified') })
 
   it.each([
     ['ai-new-feature', () => nft, ['created', 'updated', 'linkedBy', 'feature']],
     ['escapes', () => nft, ['feature', 'created', 'updated', 'missedAt', 'code', 'customer', 'labelInJira', 'reason']],
     ['features', () => nft, ['planRecall', 'runPrecision', 'authorMerged', 'contractCoverage', 'aiFoundReal', 'leaked', 'escapeRecall', 'customerEscapes', 'planCost', 'runCost', 'authorCost', 'totalCost', 'activeTime', 'models']],
     ['untagged', () => automation, ['created', 'updated', 'tcLink', 'feature']],
-    ['verified', () => rtt, ['resolved', 'verified', 'updated', 'result', 'outcome', 'feature']],
+    ['verified', () => verify, ['resolved', 'verified', 'updated', 'result', 'outcome', 'feature']],
   ])('%s: key, the six Jira columns, then its own columns', (table, html, own) => {
     expect(columnsOf(html(), table)).toEqual(['key', ...JIRA, ...own])
   })

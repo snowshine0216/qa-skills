@@ -60,7 +60,7 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
     const session = sessionRow('s1', [], { runs: run1('automation-review', 'automation-review/afternoon/2026-11-20'), costUsd: 9 })
     expect(run('cost.total:automation-review', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
     expect(run('cost.per-run:areview', [session], { receipts: base.map((id) => receipt(id)) })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics' })
-    expect(run('cost.total:rtt-verify', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    expect(run('cost.total:defect-verify', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })
 
   it('non-adopted skills still read sessions', () => {
@@ -70,7 +70,17 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
 
   it('defect-verify records pay the verify cost', () => {
     const v = tm('v1', { skill: 'defect-verify', type: 'defect_verification', costUsd: 4, view: null, job: null, pipeline: 'bcin' })
-    expect(run('cost.total:rtt-verify', [v]).value).toBe(4)
+    expect(run('cost.total:defect-verify', [v]).value).toBe(4)
+  })
+
+  // T24: the old function id is an alias, so a metric id built from it resolves to Defect verify's.
+  it('cost.total:rtt-verify and time.active-total:rtt-verify resolve like the defect-verify ids', () => {
+    const v = tm('v1', { skill: 'defect-verify', type: 'defect_verification', costUsd: 4, view: null, job: null, pipeline: 'bcin' })
+    expect(run('cost.total:rtt-verify', [v])).toEqual(run('cost.total:defect-verify', [v]))
+    expect(run('time.active-total:rtt-verify', [v])).toEqual(run('time.active-total:defect-verify', [v]))
+    expect(run('cost.total:rtt-verify', [v]).metricId).toBe('cost.total:defect-verify')
+    expect(catalogEntry('cost.total:rtt-verify')).toBe(catalogEntry('cost.total:defect-verify'))
+    expect(breakdown('cost.total:rtt-verify', [v], { ...opts, dim: 'pipeline' })).toEqual(breakdown('cost.total:defect-verify', [v], { ...opts, dim: 'pipeline' }))
   })
 })
 

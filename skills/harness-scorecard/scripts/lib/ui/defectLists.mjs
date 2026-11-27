@@ -1,5 +1,5 @@
 // Defect lists on the function tabs (SPEC-by-function §2, §6). Pure.
-// - verifiedDefects: RTT verify, one row per AI-verified defect in the span;
+// - verifiedDefects: Defect verify, one row per AI-verified defect in the span;
 // - untaggedDefects: Automation review, AI-claimed defects still unlinked after the TC join
 //   (the owner's to-do: name the TC in the ticket and the next collect links it);
 // - aiDefects: AI-discovered defects by the Jira Regression field (owner 2026-11-17): Yes on

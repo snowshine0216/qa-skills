@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { COST_STEP_VIEWS } from '../../lib/ui/costStepViews.mjs'
 
 describe('COST_STEP_VIEWS', () => {
-  it('RTT verify, New feature test and Formal verification are flat step views', () => {
-    expect(COST_STEP_VIEWS['rtt-verify']).toEqual({})
+  it('Defect verify, New feature test and Formal verification are flat step views', () => {
+    expect(COST_STEP_VIEWS['defect-verify']).toEqual({})
     expect(COST_STEP_VIEWS['new-feature-test']).toEqual({})
     expect(COST_STEP_VIEWS['formal-verification']).toEqual({})
   })

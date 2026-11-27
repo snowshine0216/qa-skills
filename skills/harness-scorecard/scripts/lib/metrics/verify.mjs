@@ -1,4 +1,4 @@
-// RTT verify metrics (METRICS-CATALOG §3, SPEC-verify-labels), each unit with the reason it is in
+// Defect verify metrics (METRICS-CATALOG §3, SPEC-verify-labels), each unit with the reason it is in
 // its group (SPEC-unit-details §2.1). Pure.
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'

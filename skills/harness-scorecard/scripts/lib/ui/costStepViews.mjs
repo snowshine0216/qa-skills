@@ -1,5 +1,5 @@
 // The function tabs that show Cost by step and how each groups it (SPEC-verify-areview-cost §4.1,
-// §4.4). Pure data: function id → costSteps options. RTT verify, Automation fix, New feature test and Formal
+// §4.4). Pure data: function id → costSteps options. Defect verify, Automation fix, New feature test and Formal
 // verification are flat step views. Automation review groups by stage, by the run's skill: analyze
 // (the automation-review run: gather … handoff and its judge / synth subagent steps), hand check (automation-review-hand) and file
 // (automation-review-file). A step only one stage has decides by its name, whatever stamp window it fell in
@@ -19,7 +19,7 @@ const STEP_STAGES = Object.freeze({
 const areviewStageOf = (skill, step) => (AREVIEW_STAGES[skill] && STEP_STAGES[step]) || AREVIEW_STAGES[skill] || skill
 
 export const COST_STEP_VIEWS = Object.freeze({
-  'rtt-verify': Object.freeze({}),
+  'defect-verify': Object.freeze({}),
   // Automation fix (§4.3): flat steps of both fix skills (agent work, worktree, validate, scan, candidate,
   // local-run, publish, record-pr, (between steps)), in trace order.
   'automation-fix': Object.freeze({}),

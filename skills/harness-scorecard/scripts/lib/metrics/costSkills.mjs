@@ -16,9 +16,9 @@ export const COST_SKILLS = Object.freeze([
   { key: 'plan', runSkill: 'qa-test-plan', label: 'qa-test-plan', success: 'plan.approved' },
   { key: 'author', runSkill: 'qa-wdio-author', label: 'qa-wdio-author', success: 'author.merged' },
   { key: 'run', runSkill: 'qa-test-run', label: 'qa-test-run', success: 'run.detection.precision' }, // hit = confirmed finding
-  // RTT verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per
+  // Defect verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per
   // defect (output/defect-verify/<KEY>/<run>/receipts/); it pays for that verify row.
-  { key: 'verify', runSkill: 'defect-verify', label: 'RTT verify (strategy-test)', success: 'verify.decided' },
+  { key: 'verify', runSkill: 'defect-verify', label: 'Defect verify (strategy-test)', success: 'verify.decided' },
   // automation-review (SPEC-scorecard-areview §4, T21): its run folders' receipts/ stamps, one skill
   // per stage; the hand session pays for the rows its hand check decided (settle/usage.mjs).
   { key: 'areview', runSkill: 'automation-review', label: 'automation-review', success: 'areview.coverage' },

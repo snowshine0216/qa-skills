@@ -34,7 +34,7 @@ export const pipelineSection = (body) => `
       ${body.pipelines.map(pipelineRow).join('')}</div>` : '<p class="empty">No failed TCs in this span.</p>'}
   </section>`;
 
-// ── RTT verify: AI-verified defects ───────────────────────────────────────────
+// ── Defect verify: AI-verified defects ─────────────────────────────────────────
 const OUTCOMES = {
   held: ['Held 30 days', 'ok'], reopened: ['Reopened within 30 days', 'fail'], 'window-open': ['Holding · 30-day window open', 'pending'],
   'still-reproduces': ['Still reproduces', 'fail'], 'fell-back': ['Fell back to a person', 'block'],
@@ -57,10 +57,10 @@ const VERIFIED_COLUMNS = [
 ];
 
 export const verifiedSection = (body, tables) => `
-  <section class="section" aria-labelledby="h-rtt-verified">
-    <div class="section-head"><h2 id="h-rtt-verified">AI-verified defects <span class="muted">(${body.defects.length})</span></h2>
+  <section class="section" aria-labelledby="h-defect-verified">
+    <div class="section-head"><h2 id="h-defect-verified">AI-verified defects <span class="muted">(${body.defects.length})</span></h2>
       <p>Every defect the AI verified in this span. A pass counts toward precision once it is 30 days old; a block is a fallback.</p></div>
-    ${dataTable({ id: 'verified', labelledBy: 'h-rtt-verified', tableClass: 'verified-table', columns: VERIFIED_COLUMNS, filterColumns: DEFECT_FILTERS, rows: body.defects.map(withFeature('featureKeys')), view: tableView(tables, 'verified'), rowHtml: verifiedRow, empty: 'No AI-verified defect in this span.', defaultSort: newestUpdateFirst })}
+    ${dataTable({ id: 'verified', labelledBy: 'h-defect-verified', tableClass: 'verified-table', columns: VERIFIED_COLUMNS, filterColumns: DEFECT_FILTERS, rows: body.defects.map(withFeature('featureKeys')), view: tableView(tables, 'verified'), rowHtml: verifiedRow, empty: 'No AI-verified defect in this span.', defaultSort: newestUpdateFirst })}
   </section>`;
 
 // ── Automation review → Defect filing: tickets that name no pipeline TC ──────

@@ -13,7 +13,7 @@ const session = (id, runs, facts = {}, date = '2026-11-18') => ({
     attribution: { class: 'shared-skill', rowIds: [], features: [] }, ...facts,
   },
 })
-const rtt = functionById('rtt-verify')
+const rtt = functionById('defect-verify')
 const verifyRuns = [['defect-verify', 'defect-verify/BCED-8036/20261118T0604Z-claude'], ['defect-verify', 'defect-verify/BCVE-11686/20261118T0604Z-claude']]
 
 describe('costSessions', () => {

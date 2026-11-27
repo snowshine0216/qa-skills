@@ -33,10 +33,10 @@ describe('/api/functions', () => {
 
   it('returns the five functions with their own metrics, skills, totals and turnaround', () => {
     expect(status).toBe(200)
-    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification', 'feature-delivery'])
-    expect(fn('rtt-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.coverage'])
-    expect(fn('rtt-verify').skills.map((s) => s.key)).toEqual(['verify'])
-    expect(Object.keys(fn('rtt-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
+    expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification', 'feature-delivery'])
+    expect(fn('defect-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.coverage'])
+    expect(fn('defect-verify').skills.map((s) => s.key)).toEqual(['verify'])
+    expect(Object.keys(fn('defect-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')
     expect(fn('automation-review').turnaround.map((t) => t.metricId)).toEqual(['turnaround.hand-verdict:areview', 'duration.per-run:areview'])
     // Review metrics only (SPEC-verify-areview-cost D3): the automation-review skills, no fix and no Grok metric.
@@ -48,12 +48,12 @@ describe('/api/functions', () => {
   it('each function lists the sessions behind its Spend', () => {
     const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir: 'defect-verify/BCIN-2/r1' }], attribution: { class: 'single', rowIds: [], features: [] } })
     const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session], receipts }, AS_OF).body.functions
-    const rtt = fns.find((f) => f.id === 'rtt-verify')
+    const rtt = fns.find((f) => f.id === 'defect-verify')
     expect(rtt.sessions.members.map((m) => [m.sessionId, m.costUsd, m.keys])).toEqual([['s1', 2, ['BCIN-2']]])
     expect(fns.find((f) => f.id === 'new-feature-test').sessions).toEqual({ members: [], shared: [] })
   })
-  // SPEC-verify-areview-cost §4.1: RTT verify carries its cost by step; New feature test does not.
-  it('RTT verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
+  // SPEC-verify-areview-cost §4.1: Defect verify carries its cost by step; New feature test does not.
+  it('Defect verify carries costSteps from its run-cost rows; a legacy session reads not recorded', () => {
     const runDir = 'defect-verify/BCIN-2/r1'
     const session = row('session-usage', 'claude:s1', '2026-11-18', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000, runs: [{ skill: 'defect-verify', runDir }], attribution: { class: 'single', rowIds: [], features: [] } })
     const nothing = { tokens: null, usd: null }
@@ -62,7 +62,7 @@ describe('/api/functions', () => {
       steps: [], totals: null, sharedWith: [], session: { pricedTotal: nothing, restOfSession: nothing, shared: { ...nothing, runs: [] }, notRecorded: { ...nothing, runs: [runDir] }, rateAsOf: '2026-08-26' },
     })
     const fns = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, session, runCost], receipts }, AS_OF).body.functions
-    const { costSteps } = fns.find((f) => f.id === 'rtt-verify')
+    const { costSteps } = fns.find((f) => f.id === 'defect-verify')
     expect(costSteps.steps).toEqual([expect.objectContaining({ name: 'steps not recorded', runs: 1, usd: 2 })])
     expect(costSteps.runs.map((r) => [r.key, r.stepsFrom])).toEqual([['BCIN-2', 'none']])
     expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['s1', 2, true]])
@@ -88,12 +88,32 @@ describe('/api/functions', () => {
     expect(costSteps.sessions.map((s) => [s.sessionId, s.total, s.reconciles])).toEqual([['a1', 3, true]])
     // SPEC D6: the review total reads task metrics; this stored session pays nothing (the ledger here has no taskmetrics receipt).
     expect(fns.find((f) => f.id === 'automation-review').totals.cost).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
-    expect(fns.find((f) => f.id === 'rtt-verify').costSteps.steps).toEqual([])
+    expect(fns.find((f) => f.id === 'defect-verify').costSteps.steps).toEqual([])
+  })
+  it('Defect verify is named Defect verify, and its totals are the defect-verify metric ids', () => {
+    expect(fn('defect-verify')).toMatchObject({ id: 'defect-verify', name: 'Defect verify' })
+    expect(fn('defect-verify').totals.cost.metricId).toBe('cost.total:defect-verify')
+    expect(fn('defect-verify').totals.time.metricId).toBe('time.active-total:defect-verify')
   })
   it('defect filing is on Automation review only; New feature test reads its findings through run detection', () => {
     const count = (id) => fn(id).metrics.find((m) => m.metricId === 'defect.count')
     expect(count('automation-review')).toMatchObject({ count: 1, workflow: 'pipeline' })
     expect(fn('new-feature-test').metrics.map((m) => m.metricId)).not.toContain('defect.precision')
+  })
+})
+
+// T24: an id from the query may still say rtt-verify; it reads the same as defect-verify.
+describe('the old function id rtt-verify in the query', () => {
+  const both = (path, query) => [get(path, query.replace('@', 'rtt-verify')), get(path, query.replace('@', 'defect-verify'))]
+  it.each([
+    ['/api/breakdown', 'metric=cost.total:@&dim=project'],
+    ['/api/breakdown', 'metric=time.active-total:@&dim=model'],
+    ['/api/rows', 'metric=cost.total:@'],
+    ['/api/rows', 'metric=time.active-total:@'],
+  ])('%s?%s returns the same body for the old and the new id', (path, query) => {
+    const [old, current] = both(path, query)
+    expect(old.status).toBe(200)
+    expect(old).toEqual(current)
   })
 })
 

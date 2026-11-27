@@ -55,8 +55,8 @@ describe('headline counts per function (/api/functions → counts)', () => {
     expect(counts['hand-repros']).toMatchObject({ value: 4 })
   })
 
-  it('RTT verify: verified pass, verified failed and verified block', () => {
-    const counts = countsOf('rtt-verify')
+  it('Defect verify: verified pass, verified failed and verified block', () => {
+    const counts = countsOf('defect-verify')
     expect(Object.keys(counts)).toEqual(['verified-pass', 'verified-fail', 'verified-block'])
     expect(counts['verified-pass'].value).toBe(2)
     expect(counts['verified-fail'].value).toBe(1)

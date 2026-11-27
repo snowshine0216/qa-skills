@@ -1,4 +1,4 @@
-// The evidence panel for one RTT verify (SPEC-unit-details §2.7). Pure HTML from the verify bundle.
+// The evidence panel for one Defect verify (SPEC-unit-details §2.7). Pure HTML from the verify bundle.
 import { describe, expect, it } from 'vitest'
 import { evidencePanel } from '../../../ui/js/render/evidencePanel.js'
 import { unitsDialog } from '../../../ui/js/render/unitsPanel.js'

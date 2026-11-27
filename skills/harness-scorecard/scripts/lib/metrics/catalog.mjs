@@ -5,6 +5,7 @@
 // automation-review form (areview.*, areviewhand.*, turnaround.hand-verdict:areview).
 import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
 import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from './taskCost.mjs'
+import { canonicalMetricId } from './functions.mjs'
 
 export const SOURCES = Object.freeze([
   'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
@@ -126,7 +127,7 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 })
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
-const FUNCTION_IDS = ['automation-review', 'automation-fix', 'rtt-verify', 'new-feature-test', 'formal-verification']
+const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification']
 // A function that reads task metrics needs the `taskmetrics` source; Automation fix reads its direct sessions
 // too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
 const totalSources = (fn) => {
@@ -178,8 +179,9 @@ export const CATALOG = Object.freeze([...STAGE_1, ...STAGE_3, ...costEntries(), 
 
 const BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 
+// An old function id in a total's metric id (cost.total:rtt-verify) reads as its new one (functions.mjs).
 export const catalogEntry = (id) => {
-  const found = BY_ID.get(id)
+  const found = BY_ID.get(canonicalMetricId(id))
   if (!found) throw new Error(`UNKNOWN_METRIC: ${id}`)
   return found
 }
