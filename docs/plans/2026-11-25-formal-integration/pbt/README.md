@@ -44,6 +44,7 @@ Outputs are in `output/formal-backtest/` in the main checkout.
 | `dropRules.ts`, `dropped.ts` | Round 2: CLICK_DROPPED (pure reading; in-page `dropReading`) |
 | `replay-seam.mjs` | Round 2: the replay re-arms a seam (Playwright route on its own page) and reads INV_ASK / CLICK_DROPPED |
 | `replay-reduce.mjs` | Round 3: the live side of `--reduce` (one session per ddmin candidate, the gate and control, `reduce.json`) |
+| `replay-copier.mjs` | `--fresh-copy` (qa-test-explore): one REST session that copies the source before every session; its login window goes to `reduce-sessions.jsonl` |
 
 ## Safety of the feature actions (review fix, 2026-11-25)
 
@@ -276,7 +277,8 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   ddmin result, `... (hand window)` with `--onset`; the same suffixes for NOT_CONFIRMED and INCONCLUSIVE.
 - **Output:** `reduce.json` (`formal-reduce/v1`: window, pre-pass, units, every candidate with its positions (indexes
   into `plan.steps`), state indexes, result and sessions; the ddmin outcome; the final subsequence; trigger, gate,
-  control, label), `reduce-sessions.jsonl` (every session in full as it ends), `cand-<n>-<attempt>.png`,
+  control, label), `reduce-sessions.jsonl` (every session in full as it ends; with `--fresh-copy` also the copier's
+  REST login window, `{"phase":"copier","login":{...}}`), `cand-<n>-<attempt>.png`,
   `gate-session-<k>.png`, `control-session-<k>.png`. `--dry-run` writes `plan.json` with the pre-pass and units.
 
 ## Round 4: window rules and `--from-load`

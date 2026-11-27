@@ -21,7 +21,8 @@
 // qa-test-explore (X5b, ADR 0061): --fresh-copy <sourceId> --copy-folder <folderId> --copy-prefix <p> --project <id>
 //   copies the source into the folder before every session and starts there (a save never leaks between sessions);
 //   --no-sweep keeps the runner from sweeping the account's connections (a shared account; the caller closes its own).
-//   With ALLOW_EMPTY_PASS=1 an empty password is valid.
+//   With ALLOW_EMPTY_PASS=1 an empty password is valid. The copier's REST login window goes to reduce-sessions.jsonl
+//   (replay-copier.mjs), so the caller's sweep closes that connection too.
 // Window ends are rules (lib/formal/replayAnchors.mjs); a property whose rule finds nothing exits 2 ("no anchor").
 // After a batch: run infra/close-lane-sessions.mjs (the per-session logout is not enough on its own). With --reduce
 // the runner also sweeps the lane between sessions (replay-sweep.mjs: after an invalid session, every 10 sessions).
@@ -77,19 +78,21 @@ async function sessionRunner(opts) {
   return { start, allowUrl, run, sweep: opts.reduce && !opts.noSweep ? sweepLane : undefined, close: () => copier?.close() };
 }
 
-// One REST session of the replay account for the whole batch; each call copies the source into the run folder.
+// One REST session of the replay account for the whole batch (replay-copier.mjs); with --reduce its login window goes
+// to <out>/reduce-sessions.jsonl with the sessions', so the caller's connection sweep closes it too.
 async function freshCopier(opts, lib) {
   if (!opts.copyFolder || !opts.copyPrefix || !opts.project) fail('--fresh-copy needs --copy-folder, --copy-prefix and --project');
   const { credentialsFor, readEnvFile, restLogin } = await import('../../../../skills/qa-test-explore/scripts/rest/session.mjs');
   const { copyReport } = await import('../../../../skills/qa-test-explore/scripts/rest/objects.mjs');
+  const copier = await import('./replay-copier.mjs');
   const env = readEnvFile(process.env.ENV_FILE);
   const creds = credentialsFor(env, { user: process.env.USER_VAR, pass: process.env.PASS_VAR }, { allowEmptyPassword: process.env.ALLOW_EMPTY_PASS === '1' });
-  const session = await restLogin({ fetch, lib: `${lib}/`, ...creds });
-  let n = 0;
-  return {
-    next: async () => (await copyReport({ session, projectId: opts.project, sourceId: opts.freshCopy, name: `${opts.copyPrefix}_${(n += 1)}`, folderId: opts.copyFolder })).id,
-    close: () => session.logout(),
-  };
+  return copier.freshCopier({
+    prefix: opts.copyPrefix,
+    login: () => restLogin({ fetch, lib: `${lib}/`, ...creds }),
+    copy: ({ session, name }) => copyReport({ session, projectId: opts.project, sourceId: opts.freshCopy, name, folderId: opts.copyFolder }),
+    record: opts.reduce ? line => copier.appendSessionLine(opts.out, line) : undefined,
+  });
 }
 
 async function liveSessions(plan, opts) {
