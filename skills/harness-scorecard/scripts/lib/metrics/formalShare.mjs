@@ -1,10 +1,12 @@
-// formal.cost.model-share (SPEC-scorecard-formal-tab §2): USD in the model steps (model-author, model-run,
-// coverage) ÷ USD of the plan run, over qa-test-plan run-cost rows split by a stage trace. Pure. A share of
-// sums, not a k/n: its units are the plan runs (each one counted, k = n), the value is Σ model ÷ Σ run,
-// and `share` carries both sums. A run whose model-step or total USD is unknown is pending, never 0.
+// formal.cost.model-share (SPEC-scorecard-formal-tab §2, SPEC-records-only T38): USD in the model steps
+// (model-author, model-run, coverage) ÷ USD of the plan round, over qa-test-plan plan_round records with traced
+// steps (recordSteps.mjs; a backfilled '(not recorded)' record has no split). Pure. A share of sums, not a k/n:
+// its units are the plan rounds (each one counted, k = n), the value is Σ model ÷ Σ round, and `share`
+// carries both sums. A round whose model-step or total USD is unknown is pending, never 0.
 import { catalogEntry } from './catalog.mjs'
 import { buildResult } from './result.mjs'
 import { byLane, unit } from './joins.mjs'
+import { isTraced } from './recordSteps.mjs'
 import { reasonFrom } from './unitReasons.mjs'
 
 export const MODEL_STEPS = Object.freeze(['model-author', 'model-run', 'coverage'])
@@ -15,15 +17,16 @@ const REASONS = Object.freeze({
   unknown: () => 'a model step or the run total has no USD yet',
 })
 
-// → { part, whole } or null when any needed USD is unknown.
+// A plan_round record row → { part, whole } or null when any needed USD is unknown.
 export const runShare = (row) => {
   const model = (row.facts.steps ?? []).filter((s) => MODEL_STEPS.includes(s.name))
-  const whole = row.facts.totals?.usd
-  if (!isUsd(whole) || !model.every((s) => isUsd(s.usd))) return null
-  return { part: model.reduce((sum, s) => sum + s.usd, 0), whole }
+  const whole = row.facts.costUsd
+  if (!isUsd(whole) || !model.every((s) => isUsd(s.llm_cost_usd))) return null
+  return { part: model.reduce((sum, s) => sum + s.llm_cost_usd, 0), whole }
 }
 
-const tracedPlanRuns = (rows) => byLane(rows, 'run-cost').filter((r) => r.facts?.skill === 'qa-test-plan' && r.facts.stepsFrom === 'trace')
+const tracedPlanRuns = (rows) => byLane(rows, 'task-metric')
+  .filter((r) => r.facts?.skill === 'qa-test-plan' && r.facts.taskType === 'plan_round' && isTraced(r.facts.steps))
 
 const unitOf = (row) => {
   const share = runShare(row)

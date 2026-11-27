@@ -1,0 +1,25 @@
+// The steps of a task-metric row (readers/taskmetrics/rows.mjs facts.steps), read the way the record says
+// (SPEC-records-only, T38). Pure. A record is traced when it carries at least one step other than the
+// backfill's '(not recorded)' (a run whose cost had no per-step split). A step's view keeps its numbers in ms;
+// a gate step's wall time is its gate wait (the record has no other gate figure per step). Unknown stays null.
+import { NOT_RECORDED } from '../backfill/steps.mjs'
+
+export { NOT_RECORDED }
+
+const GATE_GROUP = 'gate'
+const msOf = (seconds) => (Number.isFinite(seconds) ? seconds * 1000 : null)
+const numberOrNull = (v) => (Number.isFinite(v) ? v : null)
+
+/** facts.steps → true when one step is a recorded step, not '(not recorded)'. */
+export const isTraced = (steps) => Array.isArray(steps) && steps.some((s) => s.name !== NOT_RECORDED)
+
+/** A record step, the record's cost source → { name, status, group, phase, usd, usdSource, tokens, aiMs, wallMs, gateWaitMs }. */
+export const stepView = (step, costSource) => {
+  const usd = numberOrNull(step.llm_cost_usd)
+  const wallMs = msOf(step.wall_seconds)
+  return {
+    name: step.name, status: step.status ?? null, group: step.group ?? null, phase: step.phase ?? null,
+    usd, usdSource: usd === null ? null : costSource ?? null, tokens: numberOrNull(step.tokens),
+    aiMs: msOf(step.ai_seconds), wallMs, gateWaitMs: step.group === GATE_GROUP ? wallMs : 0, shared: false,
+  }
+}

@@ -4,11 +4,10 @@
 // Both functions now read task metrics (SPEC D6, T11), so these session rows pay neither.
 import { describe, expect, it } from 'vitest'
 import { settle } from '../../../lib/collector/settle/index.mjs'
-import { FUNCTIONS, runSkillsOf } from '../../../lib/metrics/functions.mjs'
+import { FUNCTIONS } from '../../../lib/metrics/functions.mjs'
 import { totalMetricFor } from '../../../lib/metrics/totals.mjs'
 import { applySessionLogs } from '../../../lib/readers/areview/sessionLogRows.mjs'
 import { joinSessionLogs, placeSession } from '../../../lib/readers/areview/sessionLogs.mjs'
-import { costSteps } from '../../../lib/ui/costSteps.mjs'
 import { logName, scheduleLine, sessionJson } from './sessionLogFixtures.mjs'
 
 const READ_AT = '2026-11-22T02:00:00.000Z'
@@ -37,8 +36,6 @@ describe('a scheduled session D with no identifiable case', () => {
   it('its run is `<review run>#fix`, a key apart from the analyze run', () => {
     const runCost = rows.filter((r) => r.lane === 'run-cost')
     expect(runCost.map((r) => [r.facts.skill, r.facts.runKey])).toEqual([['automation-review-fix', `${RUN}#fix`]])
-    const fixRuns = costSteps(rows, { skills: runSkillsOf(fn('automation-fix')) }).runs
-    expect(fixRuns.map((r) => r.runKey)).toEqual([`${RUN}#fix`])
   })
 
   it('pays no fix episode: it is unmatched', () => {

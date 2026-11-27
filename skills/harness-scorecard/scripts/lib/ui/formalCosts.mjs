@@ -1,16 +1,20 @@
-// Formal tab: each qa-test-plan run's cost by step (SPEC-scorecard-formal-tab §3 "Where the extra goes").
-// Pure. One entry per plan folder, summing its run-cost rows (one per session) step by step in first-seen
-// trace order; the model steps (model-author, model-run, coverage) are flagged and totalled. Unknown stays
-// null: one null value nulls its sum, never 0.
+// Formal tab: each qa-test-plan run's cost by step (SPEC-scorecard-formal-tab §3 "Where the extra goes",
+// SPEC-records-only T38). Pure. One entry per plan folder, summing its plan_round records (one per round) step by
+// step in first-seen order; the model steps (model-author, model-run, coverage) are flagged and totalled. A
+// backfilled record's '(not recorded)' step and the owner-review gate step are shown as the record says; the gate
+// wait is the gate step's wall time. Unknown stays null: one null value nulls its sum, never 0.
 import { MODEL_STEPS } from '../metrics/formalShare.mjs'
-import { sumOrNull, tokenTotal } from './costStepsSession.mjs'
+import { isTraced, stepView } from '../metrics/recordSteps.mjs'
+import { sumOrNull } from './costStepsSession.mjs'
 
 const GATE = 'owner-review'
 const UNKNOWN = Object.freeze({ usd: null, aiMs: null, tokens: null })
-const folderOf = (runDir) => String(runDir ?? '').split('/')[1] ?? null
 const groupBy = (list, keyFn) => list.reduce((map, item) => new Map(map).set(keyFn(item), [...(map.get(keyFn(item)) ?? []), item]), new Map())
 
-const stepOf = (s) => ({ name: s.name, usd: s.usd ?? null, aiMs: s.aiMs ?? null, wallMs: s.wallMs ?? null, gateWaitMs: s.gateWaitMs ?? null, tokens: tokenTotal(s.tokens) })
+/** A qa-test-plan task-metric row is a plan round. */
+export const isPlanRound = (r) => r.lane === 'task-metric' && r.facts?.skill === 'qa-test-plan' && r.facts.taskType === 'plan_round'
+const folderOf = (row) => row.facts.context?.folder ?? row.facts.runId ?? null
+const stepsOf = (row) => (row.facts.steps ?? []).map((s) => stepView(s, row.facts.costSource))
 
 const merge = (steps) => ({
   name: steps[0].name, model: MODEL_STEPS.includes(steps[0].name),
@@ -19,35 +23,35 @@ const merge = (steps) => ({
 })
 
 const measures = (list) => ({ usd: sumOrNull(list.map((x) => x.usd)), aiMs: sumOrNull(list.map((x) => x.aiMs)), tokens: sumOrNull(list.map((x) => x.tokens)) })
-const totalsOf = (rows) => measures(rows.map((r) => ({ usd: r.facts.totals?.usd ?? null, aiMs: r.facts.totals?.aiMs ?? null, tokens: tokenTotal(r.facts.totals?.tokens) })))
+// A record's totals: its own USD; AI time and tokens from its steps (null when it has none).
+const recordTotals = (row) => {
+  const steps = stepsOf(row)
+  const sum = (field) => (steps.length ? sumOrNull(steps.map((s) => s[field])) : null)
+  return { usd: Number.isFinite(row.facts.costUsd) ? row.facts.costUsd : null, aiMs: sum('aiMs'), tokens: sum('tokens') }
+}
 const stepsFromOf = (rows) => {
-  const kinds = [...new Set(rows.map((r) => r.facts.stepsFrom ?? 'none'))]
+  const kinds = [...new Set(rows.map((r) => (isTraced(r.facts.steps) ? 'trace' : 'none')))]
   return kinds.length === 1 ? kinds[0] : 'mixed'
 }
 
 const planRun = (folder, rows, ownerMinutes) => {
-  const steps = [...groupBy(rows.flatMap((r) => (r.facts.steps ?? []).map(stepOf)), (s) => s.name).values()].map(merge)
+  const steps = [...groupBy(rows.flatMap(stepsOf), (s) => s.name).values()].map(merge)
   const gate = steps.filter((s) => s.name === GATE)
+  const stepsFrom = stepsFromOf(rows)
   return {
-    folder, runDir: `qa-test-plan/${folder}`, sessions: rows.length, stepsFrom: stepsFromOf(rows),
-    steps, totals: totalsOf(rows), model: stepsFromOf(rows) === 'trace' ? measures(steps.filter((s) => s.model)) : UNKNOWN,
+    folder, runDir: `qa-test-plan/${folder}`, records: rows.length, stepsFrom,
+    steps, totals: measures(rows.map(recordTotals)), model: stepsFrom === 'trace' ? measures(steps.filter((s) => s.model)) : UNKNOWN,
     gateWaitMs: gate.length ? sumOrNull(gate.map((s) => s.gateWaitMs)) : null, ownerMinutes: ownerMinutes ?? null,
   }
 }
 
-// runCostRows: run-cost rows of qa-test-plan (already in the page filter); minutesOf: folder → minutes.
-export const planRunCosts = (runCostRows, minutesOf = () => null) =>
-  [...groupBy(runCostRows, (r) => folderOf(r.facts.runDir)).entries()].filter(([folder]) => folder)
+// planRounds: plan_round task-metric rows (already in the page filter); minutesOf: folder → minutes.
+export const planRunCosts = (planRounds, minutesOf = () => null) =>
+  [...groupBy(planRounds, folderOf).entries()].filter(([folder]) => folder)
     .sort(([a], [b]) => a.localeCompare(b)).map(([folder, rows]) => planRun(folder, rows, minutesOf(folder)))
 
-// A plan with no run-cost row is paid by a session whose only stamped run is that plan (whole session).
-const singleRunSession = (sessions, runDir) => sessions.find((s) => (s.facts.runs ?? []).length === 1 && s.facts.runs[0].runDir === runDir) ?? null
-
-// folder → { usd, aiMs, costFrom } from its plan run's totals, else a single-run session, else unknown.
-export const planCostOf = (planRuns, sessions) => (folder) => {
+// folder → { usd, aiMs, costFrom } from its plan run's records, else unknown.
+export const planCostOf = (planRuns) => (folder) => {
   const run = planRuns.find((r) => r.folder === folder)
-  if (run && run.totals.usd !== null) return { usd: run.totals.usd, aiMs: run.totals.aiMs, costFrom: 'run-cost' }
-  const s = singleRunSession(sessions, `qa-test-plan/${folder}`)
-  if (s) return { usd: Number.isFinite(s.facts.costUsd) ? s.facts.costUsd : null, aiMs: Number.isFinite(s.facts.activeMs) ? s.facts.activeMs : null, costFrom: 'session' }
-  return { usd: null, aiMs: null, costFrom: null }
+  return run ? { usd: run.totals.usd, aiMs: run.totals.aiMs, costFrom: 'record' } : { usd: null, aiMs: null, costFrom: null }
 }

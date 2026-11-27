@@ -23,6 +23,10 @@ describe('traceStepRows (no stages)', () => {
       ['gather', 2], ['judge', 1], ['render', 1], ['hand', 1], ['file', 1], ['(between steps)', 1],
     ])
   })
+  it('a record\'s "(not recorded)" step is a plain step row, after "(between steps)"', () => {
+    const more = [run('defect-verify', 'defect-verify/r0', '2026-11-20T00:00:00Z', [step('(not recorded)', 4)]), ...runs]
+    expect(traceStepRows(more).map((s) => [s.name, s.kind]).slice(-2)).toEqual([['(between steps)', 'between'], ['(not recorded)', 'step']])
+  })
 })
 
 describe('stagedStepRows', () => {

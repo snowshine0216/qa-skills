@@ -9,19 +9,17 @@ import { formalCostVisual } from '../../../ui/js/render/formalCost.js'
 import { formalBaseVisual } from '../../../ui/js/render/formalBase.js'
 import { functionPanel } from '../../../ui/js/render/fnPanel.js'
 import { formalLedger } from './formalLedger.mjs'
+import { recStep, recordRow } from './recordRows.mjs'
 
 const MIN = 60_000
-const step = (name, usd, aiMs, extra = {}) => ({ name, usd, aiMs, wallMs: aiMs, gateWaitMs: 0, tokens: { input: usd * 1000 }, ...extra })
-const runCost = {
-  id: 'run-cost:claude:s1:qa-test-plan/BCIN-6386-formal', lane: 'run-cost', date: '2026-11-24', project: null, view: null, job: null, model: null,
-  source: { kind: 'usage-claude', ref: 'r', hash: null, readAt: '2026-11-25T00:00:00Z' },
-  facts: {
-    skill: 'qa-test-plan', runDir: 'qa-test-plan/BCIN-6386-formal', sessionId: 's1', stepsFrom: 'trace',
-    steps: [step('sources', 1.25, 15 * MIN), step('draft', 2.5, 30 * MIN), step('model-author', 4.75, 42 * MIN), step('model-run', 0.5, 8 * MIN), step('coverage', 0.75, 9 * MIN), step('owner-review', 0, 0, { gateWaitMs: 70 * MIN })],
-    totals: { usd: 9.75, aiMs: 104 * MIN, tokens: { input: 9750 } },
-  },
-}
-const body = apiResponse('/api/functions', new URLSearchParams(), formalLedger([runCost]), '2026-11-30').body
+// The plan run's plan_round record (SPEC-records-only T38): its steps carry the cost by step; the gate's wall is its wait.
+const step = (name, usd, aiMin, extra = {}) => recStep(name, usd, { ai: aiMin * 60, wall: aiMin * 60, ...extra })
+const planRound = recordRow({
+  skill: 'qa-test-plan', taskType: 'plan_round', runDir: 'qa-test-plan/BCIN-6386-formal', taskId: 'plan_round:BCIN-6386-formal:r1',
+  context: { jira_key: 'BCIN-6386', folder: 'BCIN-6386-formal' },
+  steps: [step('sources', 1.25, 15), step('draft', 2.5, 30), step('model-author', 4.75, 42), step('model-run', 0.5, 8), step('coverage', 0.75, 9), step('owner-review', 0, 0, { wall: 70 * 60 })],
+})
+const body = apiResponse('/api/functions', new URLSearchParams(), formalLedger([planRound]), '2026-11-30').body
 const fn = body.functions.find((f) => f.id === 'formal-verification')
 const dom = (html) => {
   const host = document.createElement('div')
