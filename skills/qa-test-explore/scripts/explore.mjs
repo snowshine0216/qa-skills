@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// qa-test-explore CLI (I/O edge). `plan` prints what an invocation would run; no login, no network.
+// qa-test-explore CLI (I/O edge). `plan` prints the run plan (no login, no network); `run` runs it (run/cli.mjs;
+// --dry-run prints what it would run without logging in).
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -7,14 +8,15 @@ import { isMainModule } from '../../../lib/isMainModule.mjs';
 import { inputsFromFlags, inputsFromRunText } from './lib/inputs.mjs';
 import { runPlan } from './lib/runPlan.mjs';
 
-const USAGE = 'Usage: node skills/qa-test-explore/scripts/explore.mjs plan --from-run <runDir> | '
-  + '--env <id|url> --report <id> [--report <id>] [--key K] [--project <id>] [--no-save] [--minutes N] [--runs N]';
+const USAGE = 'Usage: node skills/qa-test-explore/scripts/explore.mjs plan|run --from-run <runDir> | '
+  + '--env <id|url> --report <id> [--report <id>] [--key K] [--project <id>] [--no-save] [--minutes N] [--runs N] [--port N] [--dry-run]';
 
 const OPTIONS = {
   'from-run': { type: 'string' }, env: { type: 'string' }, report: { type: 'string', multiple: true },
   key: { type: 'string' }, project: { type: 'string' }, 'no-save': { type: 'boolean' },
-  minutes: { type: 'string' }, runs: { type: 'string' },
+  minutes: { type: 'string' }, runs: { type: 'string' }, port: { type: 'string' }, 'dry-run': { type: 'boolean' },
 };
+const COMMANDS = ['plan', 'run'];
 
 function fail(lines) {
   process.stderr.write(`${lines.join('\n')}\n`);
@@ -44,15 +46,19 @@ function planOptions(values) {
   };
 }
 
-export function main(argv) {
+export async function main(argv) {
   const { values, positionals, error } = parse(argv);
-  if (error || positionals?.[0] !== 'plan' || (!values['from-run'] && !values.env)) return fail([...(error ? [error] : []), USAGE]);
+  if (error || !COMMANDS.includes(positionals?.[0]) || (!values['from-run'] && !values.env)) return fail([...(error ? [error] : []), USAGE]);
   const inputs = readInputs(values);
   if (!inputs.source) return fail(inputs.problems);
   const plan = runPlan(inputs, planOptions(values));
   if (plan.problems.length) return fail(plan.problems);
+  if (positionals[0] === 'run') {
+    const { runCommand } = await import('./run/cli.mjs');
+    return runCommand({ plan, inputs, dryRun: values['dry-run'] === true, ...(values.port ? { port: Number(values.port) } : {}) });
+  }
   process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
   return 0;
 }
 
-if (isMainModule(import.meta.url)) process.exitCode = main(process.argv.slice(2));
+if (isMainModule(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
