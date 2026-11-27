@@ -74,6 +74,7 @@ describe('validateRecord', () => {
     ['runs', { runs: [{ ...parts.runs[0], objectId: 'nope' }] }, 'runs has a bad entry'],
     ['classes', { classes: [{ ...parts.classes[0], known: { id: 'K', kind: 'bug', ref: null } }, parts.classes[1]] }, 'classes has a bad entry'],
     ['replays', { replays: [{ ...parts.replays[0], label: 'CONFIRMED (window)' }] }, 'replays has a bad entry'],
+    ['replay reason', { replays: [{ ...parts.replays[0], reason: 7 }] }, 'replays has a bad entry'],
     ['deferred', { deferred: [{ classId: 'c1', reason: '' }] }, 'deferred has a bad entry'],
     ['liveMinutes', { liveMinutes: -1 }, 'liveMinutes must be a number >= 0'],
     ['agentCostUsd', { agentCostUsd: 'free' }, 'agentCostUsd must be a number >= 0 or null'],
@@ -83,6 +84,11 @@ describe('validateRecord', () => {
     ['postflightErrors', { postflightErrors: ['sweep: x', ''] }, 'postflightErrors must be a list of text'],
   ])('rejects a bad %s', (_, change, message) => {
     expect(validateRecord(withChange(change))).toContain(message);
+  });
+
+  it('accepts a replay with a text reason or none', () => {
+    expect(validateRecord(withChange({ replays: [{ ...parts.replays[0], label: 'INCONCLUSIVE', reason: 'live cap: replay stopped at its 30 min limit' }] }))).toEqual([]);
+    expect(validateRecord(withChange({ replays: [{ ...parts.replays[0], reason: null }] }))).toEqual([]);
   });
 
   it('accepts a record written before postflightErrors existed (the field left out)', () => {

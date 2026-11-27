@@ -56,7 +56,8 @@ const goodRun = r => isCount(r?.n) && hex32(r.objectId) && (r.copyId === null ||
   && relativeOrNull(r.outDir) && isExit(r.exit) && textOrNull(r.stop) && isCount(r.classes);
 const goodKnown = k => k === null || (text(k?.id) && KNOWN_KINDS.includes(k.kind) && textOrNull(k.ref));
 const goodClass = c => text(c?.id) && text(c.property) && textOrNull(c.item) && isCount(c.run) && isCount(c.first) && goodKnown(c.known);
-const goodReplay = r => text(r?.classId) && LABELS.includes(r.label) && relativeOrNull(r.outDir) && minutes(r.minutes);
+const goodReplay = r => text(r?.classId) && LABELS.includes(r.label) && relativeOrNull(r.outDir) && minutes(r.minutes)
+  && (r.reason === undefined || textOrNull(r.reason));
 const goodDeferred = d => text(d?.classId) && text(d.reason);
 const goodSafety = s => GATES.includes(s?.gate) && countOrNull(s.changedOutsideRunFolder) && boolOrNull(s.inventoryIdentical)
   && boolOrNull(s.runFolderDeleted) && countOrNull(s.sessionsLeft) && boolOrNull(s.chromeLeft)

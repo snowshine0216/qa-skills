@@ -65,28 +65,30 @@ async function readRun(deps, result, known) {
 
 // X5b: gate the unknown classes under the live cap, before the run folder is deleted. Each replay copies the
 // original afresh per session (replay-window --fresh-copy); its login windows join ours for the connection sweep.
+// Minutes used round up, and each replay gets the minutes left under the cap as its time limit (review F3).
 const ESTIMATE_MINUTES = 60;
-const sinceMinutes = (deps, startedMs) => (deps.clock() - startedMs) / 60000;
+const usedMinutes = (deps, startedMs) => Math.ceil((deps.clock() - startedMs) / 60000);
 const tenths = ms => Math.round((ms / 60000) * 10) / 10;
 
-async function replayOne({ deps, ctx, setup, runs, cls, k, windows }) {
+async function replayOne({ deps, ctx, setup, runs, cls, k, windows, timeoutMinutes }) {
   const outDir = `${ctx.exploreDir}/replay-${k}`;
   const t0 = deps.clock();
   const run = runs.find(r => r.n === cls.run);
-  const result = await Promise.resolve().then(() => deps.replay({ cls, run, folderId: setup.folderId, out: outDir, k })).catch(() => ({ label: 'INCONCLUSIVE', windows: [] }));
+  const result = await Promise.resolve().then(() => deps.replay({ cls, run, folderId: setup.folderId, out: outDir, k, timeoutMinutes }))
+    .catch(e => ({ label: 'INCONCLUSIVE', reason: `replay failed: ${message(e)}`, windows: [] }));
   windows.push(...(result.windows ?? []));
-  return { classId: cls.id, label: result.label, outDir, minutes: tenths(deps.clock() - t0) };
+  return { classId: cls.id, label: result.label, reason: result.reason ?? null, outDir, minutes: tenths(deps.clock() - t0) };
 }
 
 async function gateClasses({ plan, ctx, deps, setup, runs, classes, startedMs, windows }) {
   if (!deps.replay || !setup?.folderId) return { replays: [], deferred: [] };
   const cap = plan.replay.liveCapMinutes;
-  const picked = planReplays({ classes, usedMinutes: sinceMinutes(deps, startedMs), capMinutes: cap, maxClasses: plan.replay.maxClasses, estimateMinutes: ESTIMATE_MINUTES });
+  const picked = planReplays({ classes, usedMinutes: usedMinutes(deps, startedMs), capMinutes: cap, maxClasses: plan.replay.maxClasses, estimateMinutes: ESTIMATE_MINUTES });
   const replays = []; const late = [];
   for (const [i, classId] of picked.replay.entries()) {
-    const used = Math.round(sinceMinutes(deps, startedMs));
+    const used = usedMinutes(deps, startedMs);
     if (used + ESTIMATE_MINUTES > cap) { late.push({ classId, reason: `live cap: ${used}+${ESTIMATE_MINUTES} > ${cap} min` }); continue; }
-    replays.push(await replayOne({ deps, ctx, setup, runs, cls: classes.find(c => c.id === classId), k: i + 1, windows }));
+    replays.push(await replayOne({ deps, ctx, setup, runs, cls: classes.find(c => c.id === classId), k: i + 1, windows, timeoutMinutes: cap - used }));
   }
   return { replays, deferred: [...picked.deferred, ...late] };
 }

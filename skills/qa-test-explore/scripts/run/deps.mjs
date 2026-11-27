@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { ourConnections } from '../lib/connections.mjs';
 import { gateResult } from '../lib/runHelpers.mjs';
-import { labelOf, replayCommand, sessionWindows } from '../lib/replayArgs.mjs';
+import { replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
 import { allowPrefix, prefixOf, startUrl } from '../lib/runSetup.mjs';
 import { credentialsFor, restLogin } from '../rest/session.mjs';
 import { copyReport, createRunFolder, deleteRunFolder, ensureRunsFolder, listFolder, myReportsId, originalsSnapshot } from '../rest/objects.mjs';
@@ -42,15 +42,18 @@ async function sweep({ env, lib, user, windows }) {
 const readJson = path => { try { return JSON.parse(readFileSync(path, 'utf8')); } catch { return null; } };
 const readLines = path => (existsSync(path) ? readFileSync(path, 'utf8').split('\n').filter(Boolean) : []);
 
-// One class through replay-window --reduce, on fresh copies of the run's original, with the exploration account.
-async function replayClass({ cls, run: r, folderId, out, k }, { abs, lib, ctx, plan, vars, envFile, profileRoot }) {
+// One class through replay-window --reduce, on fresh copies of the run's original, with the exploration account. The
+// child gets the minutes left under the live cap; one stopped there is INCONCLUSIVE (replayOutcome). exec: tests.
+export async function replayClass({ cls, run: r, folderId, out, k, timeoutMinutes = 120 }, { abs, lib, ctx, plan, vars, envFile, profileRoot, exec = run }) {
   const outAbs = abs(out);
   const args = replayCommand({ script: REPLAY, trace: abs(`${r.outDir}/trace.json`), property: cls.property, at: cls.first, out: outAbs,
     start: startUrl({ lib, app: ctx.app, project: plan.projectId, objectId: r.copyId }), allow: allowPrefix({ lib, app: ctx.app, project: plan.projectId }),
     sourceId: r.objectId, folderId, prefix: `${prefixOf(ctx.runId)}_r${k}`, profileRoot: join(profileRoot, `replay-${k}`), projectId: plan.projectId });
   const childEnv = { ...process.env, ENV_FILE: envFile, USER_VAR: vars.user, PASS_VAR: vars.pass, LIB_VAR: vars.libraryUrl, ALLOW_EMPTY_PASS: '1' };
-  await run(process.execPath, args, { cwd: REPO_DIR, env: childEnv, timeout: 120 * 60000, maxBuffer: 64 * 1024 * 1024 }).catch(() => null);
-  return { label: labelOf(readJson(join(outAbs, 'reduce.json'))), windows: sessionWindows(readLines(join(outAbs, 'reduce-sessions.jsonl'))) };
+  const timedOut = await exec(process.execPath, args, { cwd: REPO_DIR, env: childEnv, timeout: timeoutMinutes * 60000, maxBuffer: 64 * 1024 * 1024 })
+    .then(() => false, e => e?.killed === true);
+  const outcome = replayOutcome({ reduce: readJson(join(outAbs, 'reduce.json')), timedOut, timeoutMinutes });
+  return { ...outcome, windows: sessionWindows(readLines(join(outAbs, 'reduce-sessions.jsonl'))) };
 }
 
 export async function liveDeps({ env, envFile, vars, lib, mainRoot, ctx, plan, bypassReason, stopFile }) {

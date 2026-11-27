@@ -57,7 +57,7 @@ describe('exploreRun replays (X5b)', () => {
     expect(names.indexOf('replay')).toBeLessThan(names.indexOf('listRunFolder'));
     const call = f.calls.find(c => c[0] === 'replay')[1];
     expect(call).toMatchObject({ folderId: 'FOLDER', run: { n: 1, objectId: A, copyId: COPY }, cls: { property: 'noConsoleErrors' } });
-    expect(record.replays).toEqual([{ classId: record.classes[0].id, label: 'CONFIRMED (auto-reduced)', outDir: `${ctx.exploreDir}/replay-1`, minutes: 1 }]);
+    expect(record.replays).toEqual([{ classId: record.classes[0].id, label: 'CONFIRMED (auto-reduced)', reason: null, outDir: `${ctx.exploreDir}/replay-1`, minutes: 1 }]);
     expect(f.calls.find(c => c[0] === 'closeOurConnections')[1]).toEqual(expect.arrayContaining([{ start: 1, end: 2 }]));
     expect(validateRecord(record)).toEqual([]);
   });
@@ -80,8 +80,42 @@ describe('exploreRun replays (X5b)', () => {
   it('records INCONCLUSIVE when the replay crashes, and still runs the postflight', async () => {
     const f = fakes({ replay: () => { throw new Error('replay crashed'); } });
     const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
-    expect(record.replays[0].label).toBe('INCONCLUSIVE');
+    expect(record.replays[0]).toMatchObject({ label: 'INCONCLUSIVE', reason: 'replay failed: replay crashed' });
     expect(f.names()).toContain('deleteFolder');
+  });
+});
+
+// Review F3: the live cap holds during a replay, not only before it.
+describe('exploreRun live cap during replays', () => {
+  const T0 = Date.parse('2026-11-27T03:04:05Z');
+  const twoClasses = () => [state(0), state(1, [violation('noConsoleErrors', ['boom']), violation('INV_ERR', ['unknown error'])])];
+  // A clock that only moves when a replay runs: each replay takes `minutes[k - 1]`.
+  function timed(minutes, result = () => ({ label: 'NOT_CONFIRMED (window)', windows: [] })) {
+    let t = T0;
+    return { clock: () => t, readStates: twoClasses, replay: o => { t += minutes[o.k - 1] * 60000; return result(o); } };
+  }
+  const capped = cap => ({ ...plan, replay: { maxClasses: 2, liveCapMinutes: cap } });
+
+  it('gives each replay the minutes left under the cap as its time limit', async () => {
+    const f = fakes(timed([20, 20]));
+    await exploreRun({ plan: capped(150), inputs, ctx, deps: f.deps });
+    expect(f.calls.filter(c => c[0] === 'replay').map(c => c[1].timeoutMinutes)).toEqual([150, 130]);
+  });
+
+  it('defers class 2 when replay 1 used the cap up, rounding the minutes used up (90.4 + 60 > 150)', async () => {
+    const f = fakes(timed([90.4, 1]));
+    const { record } = await exploreRun({ plan: capped(150), inputs, ctx, deps: f.deps });
+    expect(f.calls.filter(c => c[0] === 'replay')).toHaveLength(1);
+    expect(record.replays).toHaveLength(1);
+    expect(record.deferred).toEqual([{ classId: record.classes.find(c => c.id !== record.replays[0].classId).id, reason: 'live cap: 91+60 > 150 min' }]);
+    expect(validateRecord(record)).toEqual([]);
+  });
+
+  it('keeps the reason of a replay stopped at its time limit', async () => {
+    const f = fakes(timed([150], () => ({ label: 'INCONCLUSIVE', reason: 'live cap: replay stopped at its 150 min limit', windows: [] })));
+    const { record } = await exploreRun({ plan: { ...capped(150), replay: { maxClasses: 1, liveCapMinutes: 150 } }, inputs, ctx, deps: f.deps });
+    expect(record.replays[0]).toMatchObject({ label: 'INCONCLUSIVE', reason: 'live cap: replay stopped at its 150 min limit' });
+    expect(validateRecord(record)).toEqual([]);
   });
 });
 

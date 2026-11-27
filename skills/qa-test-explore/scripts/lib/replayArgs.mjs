@@ -16,3 +16,10 @@ export const sessionWindows = lines => lines.map(parse).filter(s => s?.login && 
   .map(s => ({ start: s.login.start, end: s.login.end }));
 
 export const labelOf = reduce => (LABELS.includes(reduce?.label) ? reduce.label : 'INCONCLUSIVE');
+
+// A replay stopped at its time limit (the minutes left under the live cap) is INCONCLUSIVE whatever it wrote so far.
+export function replayOutcome({ reduce, timedOut, timeoutMinutes }) {
+  if (timedOut) return { label: 'INCONCLUSIVE', reason: `live cap: replay stopped at its ${timeoutMinutes} min limit` };
+  const label = labelOf(reduce);
+  return { label, reason: LABELS.includes(reduce?.label) ? null : 'no reduce.json label' };
+}

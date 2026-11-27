@@ -39,7 +39,8 @@ Only the report editor in V1 (profile `profiles/report-editor/`). Nothing is fil
    `node lib/run-receipt/stamp.mjs --skill qa-test-explore --run-dir <main>/<exploreDir> --phase start`, then the
    same `explore.mjs run` command without `--dry-run` and with `--run-id <runId>`. It copies each run's report into
    `My Reports/QA_EXPLORE_RUNS/<runId>`, explores each copy for the given minutes, gates at most 2 unknown violation
-   classes with `replay-window.mjs --reduce` inside a 90-minute live cap, and always ends with the postflight (below).
+   classes with `replay-window.mjs --reduce` inside a 90-minute live cap (each replay is stopped at the minutes left
+   under the cap and is then INCONCLUSIVE with a reason), and always ends with the postflight (below).
    Output: `<main>/<exploreDir>/` with `summary.json` (`qa-test-explore-run/v1`). Then
    `node lib/run-receipt/stamp.mjs --skill qa-test-explore --run-dir <main>/<exploreDir> --phase end` and
    `node skills/qa-test-explore/scripts/explore.mjs metrics <exploreDir>` (see Metrics).

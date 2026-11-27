@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { freshStartUrl, labelOf, replayCommand, sessionWindows } from '../lib/replayArgs.mjs';
+import { freshStartUrl, labelOf, replayCommand, replayOutcome, sessionWindows } from '../lib/replayArgs.mjs';
 
 const PRE = 'https://h/MicroStrategyLibrary/app/config/6B59ABCDB05047AB8692F7C756A46ADA/B7CA92F04B9FAE8D941C3E9B7E0CD754/';
 const COPY = 'C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1C1';
@@ -34,5 +34,16 @@ describe('labelOf', () => {
     expect(labelOf({ label: 'NOT_CONFIRMED (window)' })).toBe('NOT_CONFIRMED (window)');
     expect(labelOf({ label: 'something else' })).toBe('INCONCLUSIVE');
     expect(labelOf(null)).toBe('INCONCLUSIVE');
+  });
+});
+
+describe('replayOutcome (review F3)', () => {
+  it('a replay stopped at its time limit is INCONCLUSIVE with the reason, whatever reduce.json says', () => {
+    expect(replayOutcome({ reduce: { label: 'CONFIRMED (auto-reduced)' }, timedOut: true, timeoutMinutes: 42 }))
+      .toEqual({ label: 'INCONCLUSIVE', reason: 'live cap: replay stopped at its 42 min limit' });
+  });
+  it('otherwise the reduce.json label, with no reason', () => {
+    expect(replayOutcome({ reduce: { label: 'NOT_CONFIRMED (window)' }, timedOut: false, timeoutMinutes: 42 })).toEqual({ label: 'NOT_CONFIRMED (window)', reason: null });
+    expect(replayOutcome({ reduce: null, timedOut: false, timeoutMinutes: 42 })).toEqual({ label: 'INCONCLUSIVE', reason: 'no reduce.json label' });
   });
 });
