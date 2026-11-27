@@ -5,7 +5,7 @@ import { computeOne } from '../../lib/metrics/compute.mjs'
 import { FUNCTIONS } from '../../lib/metrics/functions.mjs'
 import { quantile } from '../../lib/metrics/turnaround.mjs'
 import { COST_SOURCES, fixRow, run1, sessionRow } from './costFixtures.mjs'
-import { tm } from './taskMetricFixtures.mjs'
+import { attempt, tm } from './taskMetricFixtures.mjs'
 
 const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
 const row = (lane, id, date, facts, extra = {}) => ({ id: `${lane}:${id}`, lane, date, project: 'BCIN', view: null, job: null, model: null, source, facts, corrections: [], verdictOverride: null, ...extra })
@@ -60,27 +60,22 @@ describe('verify.fallback', () => {
   })
 })
 
-describe('time.active-per-*:<skill> (reported active time, as the cost ratios)', () => {
+describe('time.active-per-*:<skill> (elapsed time of the records, as the cost ratios)', () => {
   const fixes = [fixRow('T1'), fixRow('T2', { outcome: 'refailed' })]
+  // T37: fixdirect reads qa-wdio-fix-jobs records; their time is the attempts' elapsed seconds.
+  const fixRecord = (runId, seconds, usd = 1) => tm(`wdio_fix:${runId}`, { skill: 'qa-wdio-fix-jobs', type: 'wdio_fix_run', runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)] })
 
-  it('Σ active ms ÷ successes and ÷ runs over the eligible sessions', () => {
-    const sessions = [timed(sessionRow('s1', [fixes[0].id], { runs: run1('qa-wdio-fix-jobs', 'a') }), 600000), timed(sessionRow('s2', [fixes[1].id], { runs: run1('qa-wdio-fix-jobs', 'b') }), 300000)]
-    expect(run('time.active-per-success:fixdirect', [...fixes, ...sessions])).toMatchObject({ value: 900000, activeMs: 900000, successes: 1 })
-    expect(run('time.active-per-run:fixdirect', [...fixes, ...sessions])).toMatchObject({ value: 450000, runs: 2 })
+  it('Σ elapsed ms ÷ successes and ÷ runs over the records', () => {
+    const records = [fixRecord('a', 600), fixRecord('b', 300)]
+    expect(run('time.active-per-success:fixdirect', [...fixes, ...records])).toMatchObject({ value: 900000, activeMs: 900000, successes: 1 })
+    expect(run('time.active-per-run:fixdirect', [...fixes, ...records])).toMatchObject({ value: 450000, runs: 2 })
   })
 
-  it('eligible sessions with no reported time give TIME_NOT_REPORTED, never 0', () => {
-    const sessions = [timed(sessionRow('s1', [fixes[0].id], { runs: run1('qa-wdio-fix-jobs', 'a') }), null)]
-    expect(run('time.active-per-run:fixdirect', [fixes[0], ...sessions])).toMatchObject({ state: 'unavailable', reason: 'TIME_NOT_REPORTED', value: null })
-  })
-
-  it('a run whose session reports no time is not covered: partial with TIME_COVERAGE, never a cost reason', () => {
-    const sessions = [timed(sessionRow('s1', [fixes[0].id], { runs: run1('qa-wdio-fix-jobs', 'a') }), 600000), timed(sessionRow('s2', [fixes[1].id], { runs: run1('qa-wdio-fix-jobs', 'b') }), null)]
-    const result = run('time.active-per-run:fixdirect', [...fixes, ...sessions])
-    expect(result).toMatchObject({ state: 'partial', value: 600000, runs: 1, coverage: 0.5 })
-    expect(result.reasons).toEqual(['TIME_COVERAGE:1/2'])
-    const noCost = [timed(sessionRow('s1', [fixes[0].id], { runs: run1('qa-wdio-fix-jobs', 'a') }), 1), timed(sessionRow('s2', [fixes[1].id], { status: 'tokens-only', runs: run1('qa-wdio-fix-jobs', 'b') }), 1)]
-    expect(run('time.active-per-run:fixdirect', [...fixes, ...noCost])).toMatchObject({ state: 'ok', reasons: [], coverage: 1 })
+  it('a record with no known cost still counts its time; time never carries a cost reason', () => {
+    const records = [fixRecord('a', 600), fixRecord('b', 300, null)]
+    const result = run('time.active-per-run:fixdirect', [...fixes, ...records])
+    expect(result).toMatchObject({ state: 'ok', value: 450000, runs: 2, reasons: [] })
+    expect(run('cost.per-run:fixdirect', [...fixes, ...records]).reasons).toEqual(['COST_COVERAGE:1/2'])
   })
 
   // Defect verify (SPEC-unit-details §2.3): a strategy-test session stamps a defect-verify run per defect.
@@ -95,37 +90,40 @@ describe('time.active-per-*:<skill> (reported active time, as the cost ratios)',
 })
 
 describe('cost.total:<function> and time.active-total:<function>', () => {
-  const runAuthor = timed(sessionRow('s1', [], { cls: 'shared-cross-skill', costUsd: 4, runs: [{ skill: 'qa-test-run', runDir: 'r' }, { skill: 'qa-wdio-author', runDir: 'a' }] }), 1000)
-  const reviewPlan = timed(sessionRow('s2', [], { cls: 'shared-cross-skill', costUsd: 6.2, runs: [{ skill: 'automation-review', runDir: 'f' }, { skill: 'qa-test-plan', runDir: 'p' }] }), 2000)
-  const reviewOnly = timed(sessionRow('s3', [], { costUsd: 2, runs: run1('automation-review', 'g') }), null)
-  const unreported = timed(sessionRow('s4', [], { status: 'not-covered', runs: run1('qa-test-plan', 'q') }), null)
-  const old = timed(sessionRow('s5', [], { costUsd: 9, date: '2026-11-15', runs: run1('qa-test-plan', 'o') }), 5)
-  const rows = [runAuthor, reviewPlan, reviewOnly, unreported, old]
+  // T37: New feature test reads plan, run and author records; sessions pay no function.
+  const record = (skill, type, runId, usd, seconds) => tm(`${type}:${runId}`, { skill, type, runId, agentVerdict: null, date: '2026-11-16', attempts: [attempt(1, 'session', usd, seconds)] })
+  const testRun = record('qa-test-run', 'test_run', 'r', 4, 1)
+  const planUnknown = record('qa-test-plan', 'plan_round', 'q', null, 0)
+  const review = tm('f', { costUsd: 6.2 })
+  const session = timed(sessionRow('s1', [], { cls: 'shared-cross-skill', costUsd: 4, runs: [{ skill: 'qa-test-run', runDir: 'r' }, { skill: 'qa-wdio-author', runDir: 'a' }] }), 1000)
+  const rows = [testRun, planUnknown, review, session]
 
-  it('a session of two skills of one function counts for that function (owner 2026-11-16)', () => {
+  it('the function\'s records count; one with no known cost lowers coverage, never adds 0', () => {
     expect(run('cost.total:new-feature-test', rows)).toMatchObject({ kind: 'total', value: 4, k: 1, n: 2, state: 'partial', reasons: ['COST_COVERAGE:1/2'] })
   })
 
-  it('a session spanning functions counts for none and is listed as shared across functions', () => {
-    expect(run('cost.total:new-feature-test', rows).sharedAcross).toMatchObject({ sessions: 1, costUsd: 6.2 })
+  it('another function\'s record never counts and nothing is listed as shared across functions', () => {
+    expect(run('cost.total:new-feature-test', rows).sharedAcross).toMatchObject({ sessions: 0, costUsd: 0 })
   })
 
   // SPEC D6: Automation review is adopted. Its total is the sum of task-metric records, and no session is read.
   it('cost.total:automation-review sums its task-metric records and ignores every session row', () => {
-    expect(run('cost.total:automation-review', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
-    expect(run('cost.total:automation-review', [...rows, tm('a', { costUsd: 1.5 }), tm('b', { costUsd: 2 })])).toMatchObject({ value: 3.5, k: 2, n: 2, state: 'ok' })
+    expect(run('cost.total:automation-review', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
+    expect(run('cost.total:automation-review', [session, tm('a', { costUsd: 1.5 }), tm('b', { costUsd: 2 })])).toMatchObject({ value: 3.5, k: 2, n: 2, state: 'ok' })
   })
 
-  it('the same session still counts for neither skill\'s cost.per-success', () => {
+  it('a plan record pays both the plan row and the New feature test total; a session pays neither', () => {
     const plan = row('plan-scenario', 'BCIN-1:plan', '2026-11-16', { kind: 'plan', status: 'approved', key: 'BCIN-1' })
     const shared = sessionRow('s6', [plan.id], { cls: 'shared-cross-skill', runs: [{ skill: 'qa-test-plan', runDir: 'p' }, { skill: 'qa-test-run', runDir: 'r' }] })
-    expect(run('cost.per-success:plan', [plan, shared])).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS' })
-    expect(run('cost.total:new-feature-test', [plan, shared])).toMatchObject({ value: 1, n: 1, state: 'ok' })
+    expect(run('cost.per-success:plan', [plan, shared])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    const planRecord = record('qa-test-plan', 'plan_round', 'BCIN-1', 1, 10)
+    expect(run('cost.per-success:plan', [plan, shared, planRecord])).toMatchObject({ state: 'ok', value: 1 })
+    expect(run('cost.total:new-feature-test', [plan, shared, planRecord])).toMatchObject({ value: 1, n: 1, state: 'ok' })
   })
 
-  it('active time totals follow the same membership, with their own coverage', () => {
-    expect(run('time.active-total:automation-review', rows)).toMatchObject({ value: null, state: 'unavailable', reason: 'NO_TASK_METRICS' })
-    expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 1, n: 2, reasons: ['TIME_COVERAGE:1/2'] })
+  it('active time totals count every record\'s elapsed time, with no coverage reason', () => {
+    expect(run('time.active-total:automation-review', [session])).toMatchObject({ value: null, state: 'unavailable', reason: 'NO_TASK_METRICS' })
+    expect(run('time.active-total:new-feature-test', rows)).toMatchObject({ value: 1000, k: 2, n: 2, reasons: [] })
   })
 
   // SPEC-verify-areview-cost §4.2 (D3): review metrics only; the Grok bots and the fixes leave the tab.

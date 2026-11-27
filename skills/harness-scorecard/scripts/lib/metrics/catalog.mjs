@@ -128,12 +128,9 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
 const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification']
-// A function that reads task metrics needs the `taskmetrics` source; Automation fix reads its direct sessions
-// too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
-const totalSources = (fn) => {
-  if (fn === 'automation-fix') return [['usage'], ['taskmetrics']]
-  return Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []]
-}
+// A function that reads task metrics needs the `taskmetrics` source only (totals.mjs, T37); one with no
+// skill keys (Formal verification) keeps the session rule and `usage`.
+const totalSources = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []])
 const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
   entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),

@@ -1,21 +1,21 @@
 // A priced session total (D1, SPEC-verify-areview-cost §4.8) counts as spend wherever a reported one
-// does, and is labelled priced: cost totals, per-skill cost, the usage join and the sessions list.
+// does, and is labelled priced: the session totals, the usage join and the sessions list.
 import { describe, expect, it } from 'vitest'
 import { attachUsage } from '../../lib/collector/settle/usage.mjs'
-import { computeOne } from '../../lib/metrics/compute.mjs'
+import { totalMetricFor } from '../../lib/metrics/totals.mjs'
 import { functionById } from '../../lib/metrics/functions.mjs'
 import { TOKEN_STATUSES, hasSessionUsd } from '../../lib/metrics/sessionSpend.mjs'
 import { costSessions } from '../../lib/ui/costSessions.mjs'
-import { COST_SOURCES, run1, sessionRow } from './costFixtures.mjs'
+import { run1, sessionRow } from './costFixtures.mjs'
 
-const source = { kind: 'test', ref: 'test', hash: null, readAt: '2026-11-16T00:00:00Z' }
-const receipts = [...COST_SOURCES.keys(), 'jira'].map((sourceId) => ({ sourceId, status: 'ok', startedAt: '2026-11-16T00:00:00Z', finishedAt: '2026-11-16T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }))
-const run = (id, rows) => computeOne(id, rows, { receipts, asOf: '2026-11-30' })
 const priced = (row, usd) => ({ ...row, facts: { ...row.facts, status: 'priced', costUsd: usd, costSource: 'priced', rateAsOf: '2026-08-26' } })
 
-// A priced session pays a function that reads sessions: qa-test-plan is New feature test's. (Automation review and
-// RTT verify are adopted skills that read task metrics, SPEC D6.)
+// A priced session pays a function that reads sessions. Since T37 every function with skill keys reads task
+// metrics, so the session rule is checked on a fake function with formal-verification's id (no task source) and
+// qa-test-plan's key. Per-skill cost reads records only (cost.mjs), so no per-skill case is left here.
 const REVIEW = run1('qa-test-plan', 'qa-test-plan/BCIN-2/r1')
+const PLAN_FN = Object.freeze({ id: 'formal-verification', skills: ['plan'] })
+const ctx = { sources: new Map([['usage', { status: 'ok' }]]) }
 
 describe('hasSessionUsd', () => {
   it('reported and priced sessions have USD; tokens-only and not-covered do not', () => {
@@ -27,17 +27,10 @@ describe('hasSessionUsd', () => {
   })
 })
 
-describe('priced sessions in the cost metrics', () => {
+describe('priced sessions in the session totals', () => {
   it('cost.total counts a priced session and names how many were priced', () => {
     const rows = [sessionRow('a', [], { costUsd: 3, runs: REVIEW, date: '2026-11-21' }), priced(sessionRow('b', [], { status: 'not-covered', runs: REVIEW, date: '2026-11-21' }), 45)]
-    expect(run('cost.total:new-feature-test', rows)).toMatchObject({ state: 'ok', value: 48, k: 2, n: 2, pricedSessions: { sessions: 1, costUsd: 45 } })
-  })
-
-  it('cost.per-success counts a priced session as spend and says so in its notes', () => {
-    const plan = { id: 'plan-scenario:BCIN-152:plan', lane: 'plan-scenario', date: '2026-11-17', project: 'BCIN', view: null, job: null, model: null, source, facts: { kind: 'plan', status: 'approved', key: 'BCIN-152' }, corrections: [], verdictOverride: null }
-    const session = priced(sessionRow('s1', [plan.id], { status: 'not-covered', runs: run1('qa-test-plan', 'qa-test-plan/BCIN-152/r1'), date: '2026-11-17' }), 7)
-    expect(run('cost.per-success:plan', [plan, session])).toMatchObject({ state: 'ok', value: 7, notes: { pricedSessions: 1 } })
-    expect(run('cost.coverage:plan', [plan, session])).toMatchObject({ k: 1, n: 1 })
+    expect(totalMetricFor('cost.total', PLAN_FN, [PLAN_FN])(rows, ctx)).toMatchObject({ state: 'ok', value: 48, k: 2, n: 2, pricedSessions: { sessions: 1, costUsd: 45 } })
   })
 })
 

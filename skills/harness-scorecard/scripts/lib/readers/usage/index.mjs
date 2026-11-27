@@ -14,7 +14,7 @@ import { needsPricing, pricedReading } from './pricedSession.mjs'
 import { priceSession } from './sessionPricing.mjs'
 import { buildSessionRow, groupSessions, notCoveredReading } from './sessionRows.mjs'
 import { readStamps } from './stamps.mjs'
-import { isAdoptedStamp, isAdoptedUsageRow } from './adopted.mjs'
+import { ADOPTED_SKILLS, isAdoptedStamp, isAdoptedUsageRow } from './adopted.mjs'
 import { applySessionLogs, preferScheduled } from '../areview/sessionLogRows.mjs'
 import { readSessionLogs } from '../areview/sessionLogsRead.mjs'
 
@@ -64,13 +64,14 @@ const finalReadings = (sessions, reads, runCost, dirs) => {
   })
 }
 
-export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsRoot, cacheDir, readAt = new Date().toISOString() }) => {
+// adoptedSkills: the skills whose stamps are skipped (ADOPTED_SKILLS; since T37 every stamp skill).
+export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsRoot, cacheDir, readAt = new Date().toISOString(), adoptedSkills = ADOPTED_SKILLS }) => {
   const roots = { claude: claudeProjectsRoot, codex: codexSessionsRoot }
   const startedAt = new Date().toISOString()
   // Adopted skills write task metrics (SPEC D6): their stamps are neither priced nor read from a transcript.
   const all = readStamps(outputRoot)
   const { quarantine } = all
-  const stamps = all.stamps.filter((s) => !isAdoptedStamp(s))
+  const stamps = all.stamps.filter((s) => !isAdoptedStamp(s, adoptedSkills))
   const { sessions, unknownRuntimeRuns, uncoveredEngines } = groupSessions(stamps)
   // One session at a time, so two cache writes never race.
   const reads = await sessions.reduce(async (prior, session) => [...(await prior), await readSession(session, { roots, cacheDir, readAt })], Promise.resolve([]))
@@ -80,7 +81,7 @@ export const readUsage = async ({ outputRoot, claudeProjectsRoot, codexSessionsR
   const readings = finalReadings(sessions, reads, runCost, { projectsDir: claudeProjectsRoot, cacheDir })
   const read = [...sessions.map((session, i) => buildSessionRow(session, readings[i], readAt)), ...runCost.rows]
   const withLogs = applySessionLogs({ rows: read, sessions: scheduled.sessions, readAt })
-  const rows = withLogs.rows.filter((r) => !isAdoptedUsageRow(r))
+  const rows = withLogs.rows.filter((r) => !isAdoptedUsageRow(r, adoptedSkills))
   return {
     rows,
     quarantine,

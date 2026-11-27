@@ -22,7 +22,7 @@ const rows = [
 ]
 
 describe('ADOPTED_SKILLS', () => {
-  it('is the one constant of adopted skills', () => { expect(ADOPTED_SKILLS).toEqual(['automation-review', 'defect-verify']) })
+  it('is the one constant of adopted skills', () => { expect(ADOPTED_SKILLS).toEqual(['automation-review', 'defect-verify', 'qa-test-plan', 'qa-test-run', 'qa-wdio-author', 'qa-wdio-fix-jobs']) })
 })
 
 describe('cost of adopted skills is the sum of task-metric rows', () => {
@@ -63,9 +63,9 @@ describe('cost of adopted skills is the sum of task-metric rows', () => {
     expect(run('cost.total:defect-verify', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })
 
-  it('non-adopted skills still read sessions', () => {
+  it('the skills adopted in T37 never read sessions either', () => {
     const session = sessionRow('s2', [], { runs: run1('qa-test-plan', 'qa-test-plan/X'), costUsd: 3 })
-    expect(run('cost.total:new-feature-test', [session]).value).toBe(3)
+    expect(run('cost.total:new-feature-test', [session])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
   })
 
   it('defect-verify records pay the verify cost', () => {

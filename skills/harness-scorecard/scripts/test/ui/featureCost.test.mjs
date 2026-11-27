@@ -2,8 +2,15 @@
 // that paid for two features shows its full cost in both, marked shared (owner 2026-11-18); the All
 // features row counts each session once and equals the function's Spend.
 import { describe, expect, it } from 'vitest'
-import { computeOne } from '../../lib/metrics/compute.mjs'
+import { rowPredicate } from '../../lib/metrics/filters.mjs'
+import { totalMetricFor } from '../../lib/metrics/totals.mjs'
 import { featureCost } from '../../lib/ui/featureCost.mjs'
+
+// T37: the New feature test Spend reads task-metric records; this table still reads sessions until T39 moves it.
+// Until then its All features row is checked against the session rule it was built on: the session total of the
+// New feature test skills (a fake function with formal-verification's id, the only total with no task source).
+const SESSION_NFT = Object.freeze({ id: 'formal-verification', skills: ['plan', 'run', 'author'] })
+const sessionSpend = (rows, filter = {}) => totalMetricFor('cost.total', SESSION_NFT)(rows, { sources: new Map([['usage', { status: 'ok' }]]), unitFilter: rowPredicate(filter) })
 
 const source = { kind: 'claude-transcript', ref: 't', hash: null, readAt: '2026-11-18T00:00:00Z' }
 const session = (id, skills, features, costUsd, extra = {}) => ({
@@ -47,28 +54,25 @@ describe('featureCost for one feature', () => {
 })
 
 describe('featureCost for all features', () => {
-  it('counts each session once, so the total equals the New feature test Spend', () => {
+  it('counts each session once, so the total equals the session Spend of the New feature test skills', () => {
     const all = featureCost(ROWS, null, options)
-    const receipt = { sourceId: 'usage', status: 'ok', startedAt: '2026-11-18T00:00:00Z', finishedAt: '2026-11-18T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }
-    const spend = computeOne('cost.total:new-feature-test', ROWS, { ...options, receipts: [receipt] })
+    const spend = sessionSpend(ROWS)
     expect(all.total.usd).toBeCloseTo(spend.value, 6)
     expect([all.total.k, all.total.n]).toEqual([spend.k, spend.n])
     expect(all.total.shared).toBe(0)
   })
   // D1, owner 2026-11-22: a priced session (no complete cost-state) is spend for every skill.
-  it('a priced session counts like a reported one, so the total still equals Spend', () => {
+  it('a priced session counts like a reported one, so the total still equals the session Spend', () => {
     const priced = session('pp', ['qa-test-plan'], ['BCIN-1'], 12, { status: 'priced', costSource: 'priced' })
-    const receipt = { sourceId: 'usage', status: 'ok', startedAt: '2026-11-18T00:00:00Z', finishedAt: '2026-11-18T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }
     const rows = [...ROWS, priced]
     const all = featureCost(rows, null, options)
-    const spend = computeOne('cost.total:new-feature-test', rows, { ...options, receipts: [receipt] })
+    const spend = sessionSpend(rows)
     expect(all.skills['qa-test-plan']).toMatchObject({ usd: 24.45, k: 3 })
     expect([all.total.usd, all.total.k, all.total.n]).toEqual([expect.closeTo(spend.value, 6), spend.k, spend.n])
   })
-  it.each([[{ from: '2026-11-17' }],[{ feature: 'BCIN-1' }], [{ to: '2026-11-16' }]])('under the filter %j it still equals Spend', (filter) => {
-    const receipt = { sourceId: 'usage', status: 'ok', startedAt: '2026-11-18T00:00:00Z', finishedAt: '2026-11-18T00:00:01Z', itemsRead: 1, itemsExpected: null, quarantined: [], warnings: [], error: null }
+  it.each([[{ from: '2026-11-17' }],[{ feature: 'BCIN-1' }], [{ to: '2026-11-16' }]])('under the filter %j it still equals the session Spend', (filter) => {
     const all = featureCost(ROWS, null, { ...options, filter })
-    const spend = computeOne('cost.total:new-feature-test', ROWS, { ...options, filter, receipts: [receipt] })
+    const spend = sessionSpend(ROWS, filter)
     expect([all.total.usd ?? null, all.total.k, all.total.n]).toEqual([spend.value === null ? null : expect.closeTo(spend.value, 6), spend.k, spend.n])
   })
 })

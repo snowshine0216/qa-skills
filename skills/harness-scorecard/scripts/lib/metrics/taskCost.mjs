@@ -18,19 +18,32 @@ const KINDS = Object.freeze({
 
 const REVIEW_TYPES = Object.freeze(['failure_triage', 'review_run'])
 
-// The function-level descriptors, by cost key (costSkills.mjs) and by function id (functions.mjs).
+// Every task type of a skill that owns its whole output: its one run type (plan_round, test_run, wdio_author_run,
+// wdio_fix_run) and the backfill's shared_session, which alone carries a shared session's cost (its runs' link
+// attempts are usd 0), so each record is read once. A record's elapsed_seconds is the sum of its attempts.
+const wholeSkill = (skill) => Object.freeze({ skill, types: null, attempts: 'all', elapsed: 'attempts' })
+
+// The descriptors by cost key (costSkills.mjs).
 export const TASK_SOURCES = Object.freeze({
   areview: { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'review', elapsed: 'review_run' },
   areviewhand: { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'hand', elapsed: 'attempts' },
   areviewfile: { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'file', elapsed: 'attempts' },
   fixareview: { skill: 'automation-review', types: ['script_fix'], attempts: 'all', elapsed: 'attempts' },
-  verify: { skill: 'defect-verify', types: null, attempts: 'all', elapsed: 'attempts' },
+  // qa-wdio-fix-jobs writes no record in an automation-review fix folder (its caseFolder.mjs skips a --case
+  // run), so fixdirect and fixareview never read the same record.
+  fixdirect: wholeSkill('qa-wdio-fix-jobs'),
+  plan: wholeSkill('qa-test-plan'),
+  run: wholeSkill('qa-test-run'),
+  author: wholeSkill('qa-wdio-author'),
+  verify: wholeSkill('defect-verify'),
 })
 
+// The descriptors by function id (functions.mjs): a function's records are the union of its descriptors'.
 export const FUNCTION_TASK_SOURCES = Object.freeze({
-  'automation-review': { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'all', elapsed: 'review_run' },
-  'automation-fix': TASK_SOURCES.fixareview,
-  'defect-verify': TASK_SOURCES.verify,
+  'automation-review': [{ skill: 'automation-review', types: REVIEW_TYPES, attempts: 'all', elapsed: 'review_run' }],
+  'automation-fix': [TASK_SOURCES.fixareview, TASK_SOURCES.fixdirect],
+  'defect-verify': [TASK_SOURCES.verify],
+  'new-feature-test': [TASK_SOURCES.plan, TASK_SOURCES.run, TASK_SOURCES.author],
 })
 
 const sum = (values) => values.reduce((total, v) => total + v, 0)

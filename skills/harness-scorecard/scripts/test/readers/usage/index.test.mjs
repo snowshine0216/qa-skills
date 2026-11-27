@@ -6,6 +6,9 @@ import { readUsage } from '../../../lib/readers/usage/index.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 
 const READ_AT = '2026-11-16T02:00:00.000Z'
+// T37 adopted every stamp skill, so collect reads no stamp's log. These tests keep exercising the log readers
+// with the list from before T37 (an explicit readUsage input) until T41 deletes them.
+const PRE_T37_ADOPTED = Object.freeze(['automation-review', 'defect-verify'])
 const stamp = (skill, runtime, sessionId, startedAt = '2026-11-15T01:00:00.000Z') =>
   ({ schema: 1, skill, runtime, sessionId, startedAt, endedAt: null })
 const costLine = (cost, model = 'claude-opus-5-5') => JSON.stringify({
@@ -23,7 +26,7 @@ describe('readUsage (real temp roots)', () => {
     mkdirSync(join(projects, '-proj'), { recursive: true })
     writeFileSync(join(projects, '-proj', `${sessionId}.jsonl`), `${lines.join('\n')}\n`)
   }
-  const read = () => readUsage({ outputRoot, claudeProjectsRoot: projects, codexSessionsRoot: codexRoot, cacheDir, readAt: READ_AT })
+  const read = (adoptedSkills = PRE_T37_ADOPTED) => readUsage({ outputRoot, claudeProjectsRoot: projects, codexSessionsRoot: codexRoot, cacheDir, readAt: READ_AT, adoptedSkills })
 
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), 'hs-usage-'))
@@ -112,10 +115,23 @@ describe('readUsage (real temp roots)', () => {
     expect(out.notes).toMatchObject({ stamps: 1, sessions: 1, adoptedSkipped: 6 })
   })
 
-  it('a direct qa-wdio-fix-jobs run is not adopted: it still gets its rows', async () => {
+  it('with the pre-T37 list a direct qa-wdio-fix-jobs run is not adopted: it still gets its rows', async () => {
     put('qa-wdio-fix-jobs/A/receipts/session-claude-d1.json', stamp('qa-wdio-fix-jobs', 'claude', 'd1'))
     log('d1', [costLine(1)])
     expect((await read()).rows.map((r) => r.id)).toEqual(['session-usage:claude:d1', 'run-cost:claude:d1:qa-wdio-fix-jobs/A'])
+  })
+
+  it('by default (T37) every stamp skill is adopted: no session or run-cost row, no log read; the receipt reads 0 stamps', async () => {
+    put('qa-wdio-fix-jobs/A/receipts/session-claude-d1.json', stamp('qa-wdio-fix-jobs', 'claude', 'd1'))
+    put('qa-wdio-author/BCIN-1/runs/r1/receipts/session-claude-w1.json', stamp('qa-wdio-author', 'claude', 'w1'))
+    put('qa-test-plan/BCIN-2/receipts/session-claude-p1.json', stamp('qa-test-plan', 'claude', 'p1'))
+    put('qa-test-run/BCIN-3/runs/r2/receipts/session-claude-r1.json', stamp('qa-test-run', 'claude', 'r1'))
+    put('defect-verify/BCIN-4/r1/receipts/session-claude-v1.json', stamp('defect-verify', 'claude', 'v1'))
+    ;['d1', 'w1', 'p1', 'r1', 'v1'].forEach((sid) => log(sid, [costLine(1)]))
+    const out = await readUsage({ outputRoot, claudeProjectsRoot: projects, codexSessionsRoot: codexRoot, cacheDir, readAt: READ_AT })
+    expect(out.rows).toEqual([])
+    expect(out.receipts[0]).toMatchObject({ status: 'ok', itemsRead: 0 })
+    expect(out.notes).toMatchObject({ stamps: 0, sessions: 0, adoptedSkipped: 5, fromLog: 0 })
   })
 
   it('a bad stamp makes the receipt partial', async () => {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectCommand } from '../../lib/collector/collect.mjs'
 import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { openStore } from '../../lib/ledger/store.mjs'
+import { sessionRow } from '../metrics/costFixtures.mjs'
 
 const FIXTURE = join(dirname(fileURLToPath(import.meta.url)), '../fixtures/skill-runs/fix-jobs/LibraryWeb_Report_Sort-20261027')
 const FOLDER = 'LibraryWeb_Report_Sort-20261027'
@@ -17,13 +18,6 @@ const costLine = JSON.stringify({
   type: 'cost-state', totalCostUSD: 3.25,
   modelUsage: { 'claude-opus-5-5': { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4, costUSD: 3.25 } },
 })
-
-const CODEX_SID = 'f0f0f0f0-0000-7000-8000-c0de5c0de001' // synthetic: never a real session id
-const codexRollout = [
-  JSON.stringify({ type: 'session_meta', payload: { id: CODEX_SID, session_id: CODEX_SID } }),
-  JSON.stringify({ type: 'turn_context', payload: { model: 'gpt-5.6-sol' } }),
-  JSON.stringify({ type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: 8, cached_input_tokens: 5, cache_write_input_tokens: 0, output_tokens: 2, total_tokens: 10 } } } }),
-].join('\n')
 
 describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () => {
   let main, projects, codexRoot, paths, qaRuns
@@ -56,13 +50,16 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
   })
   afterEach(() => [main, projects, codexRoot].forEach((dir) => rmSync(dir, { recursive: true, force: true })))
 
-  it('writes the session row, attributes it to the fix row, and fills the model', async () => {
+  // T37: qa-wdio-fix-jobs is adopted, so its stamp is skipped: collect reads no log and writes no usage row.
+  it('an adopted stamp writes no session row and the fix row gets no usage; the usage receipt reads 0 stamps', async () => {
     const out = await collect()
     expect(out).toMatchObject({ exitCode: 0, rejected: 0 })
-    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 1 })
+    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 0 })
     const rows = latest()
-    expect(rows[SESSION_ID]).toMatchObject({ lane: 'session-usage', model: 'claude-opus-5-5', facts: { status: 'reported', costUsd: 3.25, attribution: { class: 'single', rowIds: [FIX_ID] } } })
-    expect(rows[FIX_ID]).toMatchObject({ model: 'claude-opus-5-5', facts: { usage: { sessions: [SESSION_ID], covered: true, costUsd: 3.25, tokensOnly: false }, modelSource: 'usage' } })
+    expect(rows[SESSION_ID]).toBeUndefined()
+    expect(rows[FIX_ID]).toBeDefined()
+    expect(rows[FIX_ID].facts.usage).toBeUndefined()
+    expect(rows[FIX_ID].facts.modelSource).not.toBe('usage')
     expect(JSON.stringify(rows)).not.toContain('do not keep')
   })
 
@@ -71,54 +68,40 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     expect(await collect()).toMatchObject({ exitCode: 0, written: 0 })
   })
 
-  it('a deleted log keeps the session row from the cache and retires nothing', async () => {
-    await collect()
-    rmSync(join(projects, '-proj', `${SID}.jsonl`))
-    expect(await collect()).toMatchObject({ exitCode: 0, written: 0, retired: 0 })
-    expect(latest()[SESSION_ID].facts).toMatchObject({ status: 'reported', costUsd: 3.25 })
-  })
-
-  it('a stamp removed from the output tree: the session row stays as stored (never retired); the run row\'s usage is recomputed from the current stamps', async () => {
-    await collect()
-    const before = latest()
-    rmSync(join(main, 'output', 'qa-wdio-fix-jobs', FOLDER, 'receipts'), { recursive: true })
-    expect(await collect()).toMatchObject({ exitCode: 0, retired: 0 })
-    const rows = latest()
-    expect(rows[SESSION_ID]).toEqual(before[SESSION_ID])
-    expect(before[FIX_ID].facts.usage).toBeDefined()
-    expect(rows[FIX_ID].facts.usage).toBeUndefined()
-    expect(rows[FIX_ID].facts.modelSource).not.toBe('usage')
-  })
-
-  it('a partial collect keeps the usage join: run-row sources alone keep the fix row\'s usage and model; usage alone keeps the attribution; each writes 0 rows', async () => {
-    await collect()
-    const before = latest()
-    for (const sources of ['skills', 'fixjobs']) {
-      expect(await collect(sources), sources).toMatchObject({ exitCode: 0, written: 0, rejected: 0 })
-      expect(latest()[FIX_ID], sources).toEqual(before[FIX_ID])
+  // What the next collect does to the history already in the ledger (T37 report; T40 removes the carry-over).
+  describe('a session row stored before T37', () => {
+    const RUN_DIR = `qa-wdio-fix-jobs/${FOLDER}`
+    const stored = () => sessionRow(SID, [FIX_ID], { costUsd: 3.25, date: '2026-10-27', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: RUN_DIR }] })
+    const seed = () => {
+      const store = openStore(paths.store)
+      try {
+        store.appendRows([stored()], '2026-11-20T00:00:00.000Z')
+      } finally {
+        store.close()
+      }
     }
-    expect(latest()[FIX_ID]).toMatchObject({ model: 'claude-opus-5-5', facts: { usage: { sessions: [SESSION_ID], covered: true }, modelSource: 'usage' } })
-    expect(await collect('usage')).toMatchObject({ exitCode: 0, written: 0, rejected: 0 })
-    expect(latest()[SESSION_ID]).toEqual(before[SESSION_ID])
-    expect(latest()[SESSION_ID].facts.attribution).toMatchObject({ class: 'single', rowIds: [FIX_ID] })
-  })
 
-  it('a codex stamp is read from a rollout under the injected Codex sessions root: tokens-only; a second collect writes 0', async () => {
-    writeFileSync(join(main, 'output', 'qa-wdio-fix-jobs', FOLDER, 'receipts', `session-codex-${CODEX_SID}.json`), JSON.stringify({ schema: 1, skill: 'qa-wdio-fix-jobs', runtime: 'codex', sessionId: CODEX_SID, startedAt: '2026-10-27T05:00:00.000Z', endedAt: '2026-10-27T06:00:00.000Z', cwd: '/work' }))
-    mkdirSync(join(codexRoot, '2026', '10', '27'), { recursive: true })
-    writeFileSync(join(codexRoot, '2026', '10', '27', `rollout-2026-10-27T05-00-00-${CODEX_SID}.jsonl`), codexRollout)
-    expect(await collect()).toMatchObject({ exitCode: 0, rejected: 0 })
-    expect(latest()[`session-usage:codex:${CODEX_SID}`]).toMatchObject({
-      model: 'gpt-5.6-sol', facts: { status: 'tokens-only', costUsd: null, attribution: { class: 'single', rowIds: [FIX_ID] } },
+    it('stays as stored and is never retired; a full collect reads no session, so the fix row has no usage', async () => {
+      seed()
+      expect(await collect()).toMatchObject({ exitCode: 0, rejected: 0, retired: 0 })
+      const rows = latest()
+      expect(rows[SESSION_ID].facts).toMatchObject({ status: 'reported', costUsd: 3.25 })
+      expect(rows[FIX_ID].facts.usage).toBeUndefined()
     })
-    expect(await collect()).toMatchObject({ exitCode: 0, written: 0 })
+
+    it('a collect that does not read usage carries it and joins it again, so the fix row regains its usage', async () => {
+      seed()
+      await collect()
+      expect(await collect('fixjobs')).toMatchObject({ exitCode: 0, rejected: 0 })
+      expect(latest()[FIX_ID].facts.usage).toMatchObject({ sessions: [SESSION_ID], covered: true })
+    })
   })
 
   it('a Grok bot usage receipt under the --root folder is never read (SPEC-verify-areview-cost §4.2)', async () => {
     putRun('20261117-afternoon/usage/review-0199f3c2-7a41-7d10-9e55-2b8c4f1a6d03.json', JSON.stringify({ session: { primaryModelId: 'grok-4.5', inputTokens: 1, cachedReadTokens: 0, outputTokens: 1, cacheCreationTokens: 0, costUsdTicks: 1e10 } }))
     const out = await collect('usage')
     expect(out).toMatchObject({ exitCode: 0, rejected: 0 })
-    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 1 })
+    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 0 })
     expect(Object.keys(latest()).filter((id) => id.startsWith('session-usage:grok:'))).toEqual([])
   })
 })

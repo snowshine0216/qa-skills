@@ -59,7 +59,8 @@ describe('readUsage: priced session totals (real temp roots)', () => {
     if (sub) writeFileSync(join(projects, '-proj', sid, 'subagents', 'agent-j1.jsonl'), `${sub.join('\n')}\n`)
   }
   const stamp = (skill, sid) => ({ schema: 1, skill, runtime: 'claude', sessionId: sid, startedAt: '2026-11-21T01:00:00.000Z', endedAt: '2026-11-21T02:00:00.000Z' })
-  const read = () => readUsage({ outputRoot, claudeProjectsRoot: projects, codexSessionsRoot: join(tmp, 'codex'), cacheDir: join(tmp, 'cache'), readAt: '2026-11-22T00:00:00.000Z' })
+  // T37 adopted every stamp skill; the pre-T37 list keeps these log-reader tests running until T41 deletes them.
+  const read = () => readUsage({ outputRoot, claudeProjectsRoot: projects, codexSessionsRoot: join(tmp, 'codex'), cacheDir: join(tmp, 'cache'), readAt: '2026-11-22T00:00:00.000Z', adoptedSkills: ['automation-review', 'defect-verify'] })
 
   beforeEach(() => {
     tmp = mkdtempSync(join(tmpdir(), 'hs-priced-'))

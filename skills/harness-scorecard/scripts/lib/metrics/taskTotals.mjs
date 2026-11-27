@@ -1,6 +1,6 @@
 // cost.total:<function> and time.active-total:<function> for the functions that read task-metric rows
-// (SPEC D6): Automation review and Defect verify read them only; Automation fix adds the records of its
-// automation-review fixes to the spend of its direct qa-wdio-fix-jobs sessions (totals.mjs). Pure.
+// (SPEC D6, T37): every function with skill keys reads them only, the union of its descriptors' records
+// (FUNCTION_TASK_SOURCES; the descriptors read disjoint records). Pure.
 import { catalogEntry } from './catalog.mjs'
 import { gate, shownState, withBase } from './taskResult.mjs'
 import { FUNCTION_TASK_SOURCES, taskShares, taskTotals, taskUnits } from './taskCost.mjs'
@@ -12,9 +12,9 @@ const MEASURES = Object.freeze({
 
 export const hasTaskSource = (fn) => Object.hasOwn(FUNCTION_TASK_SOURCES, fn.id)
 
-/** The task-metric part of a function total: { shares, k, n, amount } over the records inside the filter. */
-export const taskPart = (metric, fn, rows, ctx) => {
-  const shares = taskShares(FUNCTION_TASK_SOURCES[fn.id], rows, ctx.unitFilter)
+// The records of a function total inside the filter: { shares, k, n, amount }.
+const taskPart = (metric, fn, rows, ctx) => {
+  const shares = FUNCTION_TASK_SOURCES[fn.id].flatMap((source) => taskShares(source, rows, ctx.unitFilter))
   const totals = taskTotals(shares)
   const known = metric === 'cost.total' ? totals.costCoverage.k : shares.length
   return { shares, totals, k: known, n: shares.length, amount: MEASURES[metric].amount(totals) }

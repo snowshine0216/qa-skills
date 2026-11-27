@@ -14,8 +14,7 @@ import { FUNCTIONS, isReleaseScoped, runSkillsOf } from './functions.mjs'
 import { partialReasons, requiredError } from './result.mjs'
 import { hasSessionUsd, isPricedSession } from './sessionSpend.mjs'
 import { runCostBySession, runRowsOf, splitSession } from './sessionSplit.mjs'
-import { isAdoptedSkill } from '../readers/usage/adopted.mjs'
-import { hasTaskSource, taskOnlyTotal, taskPart } from './taskTotals.mjs'
+import { hasTaskSource, taskOnlyTotal } from './taskTotals.mjs'
 
 const MEASURES = Object.freeze({
   'cost.total': { has: (s) => hasSessionUsd(s.facts), amount: (s) => s.facts.costUsd, split: 'costUsd', field: 'costUsd', coverage: 'COST_COVERAGE', none: 'COST_NOT_REPORTED' },
@@ -86,13 +85,10 @@ const unitsOf = (members, split, m) => [
   ...split.map((s) => ({ rowId: s.row.id, hit: splitHas(m)(s), corrected: false, source: s.row.source, row: s.row, split: s.split })),
 ]
 
-// Stamp skills a function's sessions pay: an adopted skill's stages are read from its task metrics instead.
-const sessionSkillsOf = (fn) => new Set([...runSkillsOf(fn)].filter((skill) => !isAdoptedSkill(skill)))
-
 const sessionTotalMetricFor = (metric, fn, functions) => (rows, ctx) => {
   const entry = catalogEntry(`${metric}:${fn.id}`)
   const m = MEASURES[metric]
-  const { members, shared, split } = spendMembership(rows, ctx.unitFilter ?? (() => true), sessionSkillsOf(fn), ownedRunSkills(functions))
+  const { members, shared, split } = spendMembership(rows, ctx.unitFilter ?? (() => true), runSkillsOf(fn), ownedRunSkills(functions))
   const counts = { counted: [...members, ...split], n: members.length + split.length, k: members.filter(m.has).length + split.filter(splitHas(m)).length, value: sum(members, m) + splitSum(split, m) }
   const { value = null, ...state } = stateOf(entry, m, counts, ctx)
   return {
@@ -105,28 +101,10 @@ const sessionTotalMetricFor = (metric, fn, functions) => (rows, ctx) => {
   }
 }
 
-// Automation fix: the direct sessions plus the task metrics of its automation-review fixes. A part with
-// nothing to show leaves the other as it is; both parts add their value, k and n.
-const mixedTotal = (metric, fn, functions) => {
-  const sessions = sessionTotalMetricFor(metric, fn, functions)
-  return (rows, ctx) => {
-    const own = sessions(rows, ctx)
-    const part = taskPart(metric, fn, rows, ctx)
-    if (part.n === 0 || own.state === 'error') return own
-    if (own.state === 'unavailable' && own.reason === 'NO_SESSIONS') return taskOnlyTotal(metric, fn)(rows, ctx)
-    const k = own.k + part.k
-    const n = own.n + part.n
-    const complete = k === n || metric === 'time.active-total'
-    return { ...own, value: (own.value ?? 0) + part.amount, k, n, unitCount: n, state: own.state === 'partial' || !complete ? 'partial' : own.state,
-      reasons: [...own.reasons.filter((r) => !/^(COST|TIME)_COVERAGE:/.test(r)), ...(complete ? [] : [`${MEASURES[metric].coverage?.code ?? 'COST_COVERAGE'}:${k}/${n}`])],
-      notes: { ...own.notes, taskRecords: part.n } }
-  }
-}
-
-export const totalMetricFor = (metric, fn, functions = FUNCTIONS) => {
-  if (!hasTaskSource(fn)) return sessionTotalMetricFor(metric, fn, functions)
-  return fn.id === 'automation-fix' ? mixedTotal(metric, fn, functions) : taskOnlyTotal(metric, fn)
-}
+// A function with task sources reads records only (taskTotals.mjs); the session rule stays for a function
+// with none (Formal verification has no skill keys, so it has no sessions).
+export const totalMetricFor = (metric, fn, functions = FUNCTIONS) =>
+  (hasTaskSource(fn) ? taskOnlyTotal(metric, fn) : sessionTotalMetricFor(metric, fn, functions))
 
 // A function with no skill keys (Feature delivery) has no sessions, so no totals.
 export const TOTAL_METRICS = Object.freeze(Object.fromEntries(FUNCTIONS.filter((fn) => !isReleaseScoped(fn)).flatMap((fn) =>

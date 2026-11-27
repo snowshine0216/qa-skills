@@ -519,7 +519,7 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 
 ## Phase 9: Scorecard reads records only
 
-- [ ] **T37 Adopt in the scorecard; Spend and cost.* from records** (M) · deps: G
+- [x] **T37 Adopt in the scorecard; Spend and cost.* from records** (M) · deps: G — done 2026-11-27; Spend = T0 (+BCIN-10750), cost values of the re-fixtured tests kept, 4508 passed. Time values change (open, owner): [t37-spend.md](evidence/metrics/t37-spend.md)
   - The 5 skills join `ADOPTED_SKILLS`. `metrics/totals.mjs`, `cost.mjs` and `costSkills.mjs` read task-metric rows.
   - Acceptance:
     - the re-fixtured tests keep their expected values, and Spend for the T0 window equals T0
