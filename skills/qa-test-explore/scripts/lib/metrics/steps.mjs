@@ -2,7 +2,8 @@
 // attempts' elapsed time. `improver` (group subagent): the qa-test-explore-improver subagents, matched by their task
 // text (the improve manifest's task names improve/input.json and improve/proposals.md; the agent name or the
 // `improve:<runId>` label match too). `subagents` (group subagent): every other subagent. `bombadil` (group machine,
-// not pbt: the scorecard sums pbt steps as plan-time PBT): no LLM cost, the run's live minutes as wall and machine
+// not pbt: the scorecard sums pbt steps as plan-time PBT): no LLM cost, the invocation live minutes (summary
+// liveMinutes: setup, Bombadil runs, replays, postflight; runs[].minutes are planned, not measured) as wall and machine
 // seconds. Agent steps price the same entries as the attempts, so the step costs sum to the record cost.
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs';
 import { usageStepOf } from '../../../../../lib/task-metrics/usageStep.mjs';

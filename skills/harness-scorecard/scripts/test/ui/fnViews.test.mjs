@@ -218,7 +218,7 @@ describe('New feature test → Exploration', () => {
 
   it('has an Exploration section with the four explore tiles, labelled', () => {
     expect(html).toContain('>Exploration</h2>')
-    ;['Confirmed explore candidates', 'Bombadil-only findings triaged real', 'Explore replays confirmed', 'Live Bombadil minutes'].forEach((label) => expect(html).toContain(label))
+    ;['Confirmed explore candidates', 'Bombadil-only findings triaged real', 'Explore replays confirmed', 'Explore invocation live minutes'].forEach((label) => expect(html).toContain(label))
   })
 
   it('the counts read as counts and minutes, never as USD; the replay rate as a rate', () => {

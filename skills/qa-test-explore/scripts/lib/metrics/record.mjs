@@ -5,7 +5,8 @@
 // effort: effortOf(the run's qa-test-explore effort entries); activity: ISO times of agent work (summary
 //   startedAt / endedAt, effort entry times). One unmeasured or unpriced session, or activity outside every stamp
 //   window (context.unstamped_activity), makes the record unavailable: every cost null, never $0.
-// Bombadil is a `machine` step, not `pbt`: the scorecard sums pbt steps as plan-time PBT (qa-test-plan).
+// Bombadil is a `machine` step, not `pbt`: the scorecard sums pbt steps as plan-time PBT (qa-test-plan). Its seconds
+// are the invocation live minutes (setup, Bombadil runs, replays, postflight), not Bombadil time alone.
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs';
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs';
 import { SCHEMA } from '../../../../../lib/task-metrics/schema.mjs';

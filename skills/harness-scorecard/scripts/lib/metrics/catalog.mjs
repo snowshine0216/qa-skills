@@ -76,7 +76,7 @@ const STAGE_1 = [
   tmEntry('explore.candidates', 'Confirmed explore candidates (CONFIRMED auto-reduced)', 'count', null),
   tmEntry('explore.bombadil-only', 'Bombadil-only findings the owner triaged real (scripted run missed)', 'total', 'higher'),
   tmEntry('explore.replay-rate', 'Explore replays confirmed ÷ replays gated', 'rate', 'higher'),
-  tmEntry('explore.live-minutes', 'Explore live minutes', 'total', 'lower'),
+  tmEntry('explore.live-minutes', 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)', 'total', 'lower'),
   entry('areviewhand.conclusive', 'Conclusive verdicts', 'rate', 'higher', ['areview-hand']),
   entry('areviewhand.product-precision', 'Product verdicts confirmed real', 'rate', 'higher', ['areview-hand', 'jira']),
   // Owner answer 5 to Checkpoint E (T22c): hand.product-recall-observed over local hand rows.

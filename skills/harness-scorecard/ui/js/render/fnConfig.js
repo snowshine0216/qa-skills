@@ -104,7 +104,7 @@ export const LABELS = Object.freeze({
   'explore.candidates': 'Confirmed explore candidates',
   'explore.bombadil-only': 'Bombadil-only findings triaged real',
   'explore.replay-rate': 'Explore replays confirmed',
-  'explore.live-minutes': 'Live Bombadil minutes',
+  'explore.live-minutes': 'Explore invocation live minutes',
   'escape.recall': 'Defects the AI found before people did',
   'delivery.lead-time': 'Lead time',
   'delivery.stage-time.dev': 'Dev',

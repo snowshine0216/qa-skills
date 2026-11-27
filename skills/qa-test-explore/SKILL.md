@@ -96,7 +96,9 @@ after triage; each write keeps the previous file in `metrics/versions/`. It neve
 - Attempts: one per stamped session; the last carries the explore status (`ok`, `invalid`, `stopped`), earlier ones
   `continued`.
 - Steps: `coordinator` (the main thread), `improver` (the qa-test-explore-improver subagent), `subagents` (any
-  other), and `bombadil` (group `machine`: no LLM cost, the live minutes as machine seconds).
-- Context: the run's classes, unknown classes, replays, CONFIRMED candidates, deferred classes, live minutes, and
-  after triage the triaged count and `bombadil_only` (triaged real and `--new`).
+  other), and `bombadil` (group `machine`: no LLM cost; its machine seconds are the invocation live minutes: setup,
+  Bombadil runs, replays, postflight).
+- Context: the run's classes, unknown classes, replays, CONFIRMED candidates, deferred classes, invocation live
+  minutes (setup, Bombadil runs, replays, postflight), and after triage the triaged count and `bombadil_only`
+  (triaged real and `--new`).
 - Owner minutes: `lib/task-metrics/cli/effort.mjs` (activity `triage`) becomes `human_intervention_minutes`.

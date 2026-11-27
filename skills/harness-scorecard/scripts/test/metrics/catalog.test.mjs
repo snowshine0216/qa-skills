@@ -118,7 +118,7 @@ describe('metric catalog registry', () => {
     expect(catalogEntry('explore.candidates')).toMatchObject({ kind: 'count', better: null, title: 'Confirmed explore candidates (CONFIRMED auto-reduced)' })
     expect(catalogEntry('explore.bombadil-only')).toMatchObject({ kind: 'total', better: 'higher', title: 'Bombadil-only findings the owner triaged real (scripted run missed)' })
     expect(catalogEntry('explore.replay-rate')).toMatchObject({ kind: 'rate', better: 'higher', title: 'Explore replays confirmed ÷ replays gated' })
-    expect(catalogEntry('explore.live-minutes')).toMatchObject({ kind: 'total', better: 'lower', title: 'Explore live minutes' })
+    expect(catalogEntry('explore.live-minutes')).toMatchObject({ kind: 'total', better: 'lower', title: 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)' })
   })
 
   it('cost.total:new-feature-test reads its sessions and, optionally, the qa-test-explore task metrics (X7b)', () => {

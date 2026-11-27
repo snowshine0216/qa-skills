@@ -7,7 +7,8 @@
 //   explore.bombadil-only  Σ context.bombadil_only (triaged real, not found by the scripted run) over the triaged
 //                          runs; an untriaged run (null) lowers coverage (TRIAGE_COVERAGE:k/n), none triaged is
 //                          unavailable NOT_TRIAGED, never 0
-//   explore.live-minutes   Σ context.live_minutes (the Bombadil sessions' live minutes)
+//   explore.live-minutes   Σ context.live_minutes (each invocation's live minutes: setup, Bombadil runs, replays,
+//                          postflight; summary.json liveMinutes)
 // No explore record in scope is NO_TASK_METRICS (taskResult.mjs), never 0.
 import { catalogEntry } from './catalog.mjs'
 import { unit } from './joins.mjs'
