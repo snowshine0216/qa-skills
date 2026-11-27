@@ -106,7 +106,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
 
 ## Phase 4: Gateway and Desktop
 
-- [ ] **10. `gateway start|stop|status|logs`.** Dependencies: 3. Size M.
+- [x] **10. `gateway start|stop|status|logs`.** Done 2026-11-27: live cycle passed; restarted gateway keeps Code Mode and the pilot address. Pilot Claude subscription login lapsed at restart (needs re-sign-in). Evidence `task10-gateway*.{txt,json}`. Dependencies: 3. Size M.
   - Acceptance:
     - `start` runs the guarded launch detached and logs to `~/.cache/qa-skills-magpie-pilot/gateway.log`. It does nothing if the pilot already answers.
     - `stop` signals only a pilot `serve` on `127.0.0.1:3445`, as reported by `magpie status --json`.
