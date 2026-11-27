@@ -1,5 +1,8 @@
 # Handoff: formal PBT pilot (Bombadil lane) — continue from a separate worktree (2026-11-26)
 
+> Superseded on 2026-11-27 by [2026-11-27-qa-test-explore.md](2026-11-27-qa-test-explore.md) (ADR 0061: the lane became
+> the explicitly invoked skill qa-test-explore).
+
 Follows [2026-11-25-formal-integration.md](2026-11-25-formal-integration.md) (full history of the TLA+ tools, the
 Formal tab and rounds 1–4). Direction: [ADR 0059](../adr/0059-formal-integration-direction.md),
 [ADR 0060](../adr/0060-property-exploration-lane-unparked.md) (lane un-parked, outside qa-test-run). Results:
