@@ -1,4 +1,4 @@
-/* New feature test → Cost by feature → round (SPEC-plan-run-metrics M5). The frame, bars, legend and toggle pill
+/* New feature test → By feature: each feature's rounds under its row (SPEC-nft-tab-layout L4; SPEC-plan-run-metrics M5). The frame, bars, legend and toggle pill
    come from formal.css (fv-*); TLA+ steps reuse its fv-model-* orange family. Here: the PBT, AI, machine and
    muted fills, the hatched "cost unavailable" bar, and the chosen-row / chosen-measure switches (no script).
    Okabe-Ito hues, no green or red, so no colour reads as pass or fail. */
@@ -32,15 +32,18 @@
 .fv-bar.fr-bar-unavailable rect.fr-hatch { fill: transparent; stroke: none; }
 .fr-unavailable .fv-value b { font-weight: 500; font-style: italic; color: var(--mute); }
 
-/* The feature table: a chosen row (its radio) expands its detail row. */
-.fr-table tbody.fr-feature + tbody.fr-feature { border-top: 1px solid var(--line); }
+/* The by-feature table: a chosen row (its radio) shows the detail row right after it. */
 .fr-key { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .fr-pick { accent-color: var(--accent); margin: 0; }
 .fr-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.fr-feature.no-key .fr-key { font-family: inherit; font-style: italic; }
+.fr-row.no-key .fr-key { font-family: inherit; font-style: italic; }
 .fr-detail { display: none; }
-.fr-feature:has(.fr-pick:checked) .fr-detail { display: table-row; }
-.fr-feature:has(.fr-pick:checked) .fr-row { background: var(--accent-soft); }
+tr.fr-row:has(.fr-pick:checked) + tr.fr-detail { display: table-row; }
+tr.fr-row:has(.fr-pick:checked) { background: var(--accent-soft); }
+.fr-controls { display: grid; gap: var(--s2); margin-bottom: var(--s3); }
+.fr-controls .note { margin: 0; }
+.fr-facts { margin: 0 0 var(--s2); font-size: 12px; color: var(--mute); }
+.fr-facts b { color: var(--ink); font-weight: 500; }
 .fr-detail > td { padding: var(--s3) var(--s4); background: var(--surface); }
 /* The detail cell spans the whole (scrolling) table; its content stays pinned to the visible part of the scroll box.
    The table's scroll box is an inline-size container, so 100cqi is its visible width (less the cell padding);

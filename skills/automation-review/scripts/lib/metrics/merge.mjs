@@ -1,6 +1,6 @@
 // Merging a freshly built record into the one already on disk (SPEC D3 "A new attempt is appended, and earlier
 // entries never change"). Pure. An attempt is the same one when its kind and start time match.
-import { totalsOf } from '../../../../../lib/task-metrics/index.mjs'
+import { joinEfforts, totalsOf, withThinkingEffort } from '../../../../../lib/task-metrics/index.mjs'
 import { normalizeCosts, numbered } from './common.mjs'
 
 const FOLDED = Object.freeze(['re-review', 're-run'])
@@ -34,16 +34,16 @@ export const mergeRecord = (existing, fresh) => {
   }
 }
 
-/** Earlier fires of the same round: the earlier attempts first, then one `re-review` (or `re-run`) attempt for this run's own. */
+/** Earlier fires of the same round: the earlier attempts first, then one `re-review` (or `re-run`) attempt for this run's own (their efforts joined). */
 export const carryOver = ({ record, earlier, parentChanged }) => {
   if (!earlier || earlier.round_id !== record.round_id) return record
   const own = withoutNumbers(record.attempts)
   const total = own.some((a) => a.llm_cost_usd === null) ? null : own.reduce((s, a) => s + a.llm_cost_usd, 0)
   const last = own.at(-1)
-  const folded = {
+  const folded = withThinkingEffort({
     kind: parentChanged ? 're-run' : 're-review', started_at: own[0].started_at, ended_at: last.ended_at, outcome: last.outcome, model: last.model,
     elapsed_seconds: own.reduce((s, a) => s + a.elapsed_seconds, 0), llm_cost_usd: total,
-  }
+  }, joinEfforts(own.map((a) => a.thinking_effort)))
   const norm = normalizeCosts([...withoutNumbers(earlier.attempts), folded])
   const attempts = numbered(norm.attempts)
   return { ...record, attempts, ...totalsOf(attempts), llm_cost_source: norm.source, model: folded.model, reference_verdict: null }

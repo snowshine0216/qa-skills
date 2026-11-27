@@ -5,7 +5,7 @@
 // review) reads "Cost by stage": each stage row (its subtotal) is followed by its own step rows, and the runs
 // table names each run's stage. Panels are keyed by session and run key, so two stages of one record keep
 // their own panels.
-import { esc, plural } from '../format.js';
+import { esc, plural, usd } from '../format.js';
 import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
 import { dataTable, tableView } from './dataTable.js';
 import { hasTickets, ticketStepsTable } from './fnCostStepTickets.js';
@@ -36,6 +36,21 @@ const stepsTable = (cs) => `<div class="table-scroll"><table class="cost-table c
     <caption class="note">Every run in this span, per ${isStaged(cs) ? 'stage and ' : ''}step. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval.${isStaged(cs) ? STAGE_CAPTION : ''}</caption>
     <thead><tr><th scope="col">${isStaged(cs) ? 'Stage · step' : 'Step'}</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
     <tbody>${cs.steps.map(stepRow(cs.rateAsOf)).join('')}</tbody></table></div>`;
+
+// SPEC-nft-tab-layout L3: what the "(not recorded)" row is, with its share of the table. $Y is the sum of the
+// rows, which is the Spend above by construction. Flat views only: a staged view (Automation review) gives one
+// record split across stages a "(not recorded)" row per stage, so its record counts would over-count.
+const NOT_RECORDED = '(not recorded)';
+const knownSum = (rows) => rows.reduce((a, s) => a + (Number.isFinite(s.usd) ? s.usd : 0), 0);
+const recordsOf = (s) => s.usdCoverage?.n ?? s.runs;
+
+const notRecordedNote = (cs) => {
+  const rows = cs.steps.filter((s) => s.name === NOT_RECORDED);
+  if (!rows.length || isStaged(cs)) return '';
+  const n = rows.reduce((a, s) => a + recordsOf(s), 0);
+  const share = rows.some((s) => Number.isFinite(s.usd)) ? `: ${usd(knownSum(rows))} of ${usd(knownSum(cs.steps))}` : '';
+  return `<p class="note cost-steps-note">${esc(NOT_RECORDED)} is the cost of ${esc(plural(n, 'record'))} that ${n === 1 ? 'carries' : 'carry'} no step trace${share}. Today that is the backfilled history; runs that write a stage trace split into steps.</p>`;
+};
 
 const STAGE_COLUMN = { key: 'stage', label: 'Stage' };
 const RUN_COLUMNS = [
@@ -71,7 +86,7 @@ const runsTable = (fn, cs, tables) => {
 };
 
 // Defect verify (byTicket steps, SPEC defect-verify-auto-mode C6, C7): steps expand per ticket, and no Runs table.
-const stepsAndRuns = (fn, cs, tables) => (hasTickets(cs) ? ticketStepsTable(cs) : `${stepsTable(cs)}${runsTable(fn, cs, tables)}`);
+const stepsAndRuns = (fn, cs, tables) => (hasTickets(cs) ? ticketStepsTable(cs) : `${stepsTable(cs)}${notRecordedNote(cs)}${runsTable(fn, cs, tables)}`);
 
 // fn: a /api/functions function with costSteps; tables: the page's table state.
 export const costStepsSection = (fn, tables) => {

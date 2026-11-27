@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { readTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { writeRunMetrics } from '../../lib/metrics/writeIo.mjs'
 import { makeRun, undecided, writeTranscripts } from './fixtures.mjs'
@@ -51,6 +52,26 @@ describe('writeRunMetrics at handed-off', () => {
     const all = records(runDir).reduce((s, r) => s + (r.record.llm_cost_usd ?? 0), 0)
     expect(all).toBeCloseTo(run.llm_cost_usd + 2)
     expect(run.attempts[0].llm_cost_usd).toBeGreaterThan(0) // the orchestrator main thread
+  })
+
+  it('sets thinking_effort on the session-priced attempts when the transcript carries effort (SPEC-nft-tab-layout L5)', async () => {
+    const { root, runDir } = setup()
+    const projectsDir = writeTranscripts(root, runDir)
+    const request = (ts, effort) => `${JSON.stringify({ type: 'api-request', timestamp: ts, params: { model: 'claude-opus-5-5', output_config: { effort } } })}\n`
+    appendFileSync(join(projectsDir, '-repo', 's1.jsonl'), request('2026-11-26T04:00:03.000Z', 'high'))
+    appendFileSync(join(projectsDir, '-repo', 's1', 'subagents', 'agent-j.jsonl'), request('2026-11-26T04:03:00.000Z', 'medium'))
+    await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: projectsDir }, now: NOW })
+    expect(records(runDir).every((r) => r.errors.length === 0)).toBe(true)
+    const triage = byType(runDir, 'failure_triage')
+    expect(triage.filter((r) => r.attempts[0].kind === 'judge').map((r) => r.attempts[0].thinking_effort)).toEqual(['high/medium', 'high/medium'])
+    expect('thinking_effort' in triage.find((r) => r.attempts[0].kind === 'rule').attempts[0]).toBe(false)
+    expect(byType(runDir, 'review_run')[0].attempts[0].thinking_effort).toBe('high/medium')
+  })
+
+  it('leaves thinking_effort absent when the transcript carries none', async () => {
+    const { root, runDir } = setup()
+    await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: writeTranscripts(root, runDir) }, now: NOW })
+    expect(records(runDir).flatMap((r) => r.record.attempts).some((a) => 'thinking_effort' in a)).toBe(false)
   })
 
   it('is idempotent: a second write changes nothing', async () => {

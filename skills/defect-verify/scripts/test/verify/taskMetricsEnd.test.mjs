@@ -96,6 +96,17 @@ describe('runEnd writes a task-metrics record', () => {
     expect(record.llm_cost_usd).toBe(0.4)
     expect(record.steps.reduce((sum, s) => sum + s.llm_cost_usd, 0)).toBeCloseTo(0.4, 12)
   })
+  it('sets thinking_effort on every attempt when the session carries one, and leaves it absent otherwise (SPEC-nft-tab-layout L5)', async () => {
+    const withEffort = setup()
+    const session = metricsDeps().loadSession()
+    await writeEndMetrics(withEffort, metricsDeps({ loadSession: () => ({ ...session, thinkingEffort: 'high/xhigh' }) }))
+    const { record } = readTaskMetrics(withEffort)[0]
+    expect(record.attempts.map((a) => a.thinking_effort)).toEqual(['high/xhigh'])
+    expect(validateTaskMetrics(record, { runDir: withEffort })).toEqual([])
+    const without = setup()
+    await writeEndMetrics(without, metricsDeps())
+    expect(readTaskMetrics(without)[0].record.attempts.some((a) => 'thinking_effort' in a)).toBe(false)
+  })
   it('stage facts whose file is absent are null', async () => {
     const runDir = setup()
     await writeEndMetrics(runDir, metricsDeps())
@@ -277,6 +288,18 @@ describe('writeEndMetrics in a batch (one session stamps several run folders)', 
     expect(ra.llm_cost_usd + rb.llm_cost_usd + batchRecord.llm_cost_usd).toBeCloseTo(usd(main, sub), 12)
     // whichever run's end writes it, the batch record comes out the same
     expect(batchRecord).toEqual(afterFirstEnd)
+    expect('thinking_effort' in batchRecord.attempts[0]).toBe(false)
+  })
+
+  it('the batch record attempt carries the session thinking effort when known', async () => {
+    const { a, b, deps } = batch()
+    const effortDeps = { ...deps, loadSession: (dir) => ({ ...deps.loadSession(dir), thinkingEffort: 'medium' }) }
+    await writeEndMetrics(a, effortDeps)
+    await writeEndMetrics(b, effortDeps)
+    const batchRecord = readTaskMetrics(a).map((x) => x.record).find((r) => r.task_type === 'verify_batch')
+    expect(batchRecord.attempts[0].thinking_effort).toBe('medium')
+    expect(readTaskMetrics(b)[0].record.attempts[0].thinking_effort).toBe('medium')
+    expect(validateTaskMetrics(batchRecord, { runDir: a })).toEqual([])
   })
 })
 

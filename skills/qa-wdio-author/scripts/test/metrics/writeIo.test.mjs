@@ -6,14 +6,34 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { readTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
-import { writeAuthorRunMetrics } from '../../lib/metrics/writeIo.mjs'
+import { gatherAuthorRun, writeAuthorRunMetrics } from '../../lib/metrics/writeIo.mjs'
 import { FEATURE, RUN_ID, T } from './fixtures.mjs'
-import { haltedResumedRun } from './runFolder.mjs'
+import { PLANNER_TEXT, S1, assistantAt, haltedResumedRun, lines, userAt, writeSession } from './runFolder.mjs'
 
 const NOW = new Date(T('15:00:00'))
 const metricsFiles = (runDir) => (existsSync(join(runDir, 'metrics'))
   ? readdirSync(join(runDir, 'metrics')).filter((f) => f.endsWith('.json')) : [])
 const step = (record, name) => record.steps.find((s) => s.name === name)
+
+const request = (ts, effort) => JSON.stringify({ type: 'api-request', timestamp: ts, params: { model: 'claude-opus-5-5', output_config: { effort } } })
+
+describe('gatherAuthorRun: thinking effort (SPEC-nft-tab-layout L5)', () => {
+  it('sets thinking_effort on the attempt whose session transcript carries effort, and leaves it absent on the other', () => {
+    const { base, projects, runDir } = haltedResumedRun()
+    try {
+      writeSession(projects, S1, {
+        main: lines(userAt(T('09:00:30'), 'author BCIN-7001'), request(T('09:00:40'), 'high'), assistantAt(T('09:01:00'), 2000)),
+        subagents: [{ id: 'p1', agentType: 'qa-wdio-planner', text: lines(userAt(T('09:01:30'), PLANNER_TEXT), request(T('09:01:40'), 'xhigh'), assistantAt(T('09:02:00'), 5000)) }],
+      })
+      const { record } = gatherAuthorRun({ runDir, now: NOW, projectsDir: projects })
+      expect(record.attempts.map((a) => a.thinking_effort)).toEqual(['high/xhigh', undefined])
+      expect('thinking_effort' in record.attempts[1]).toBe(false)
+      expect(validateTaskMetrics(record)).toEqual([])
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+})
 
 describe('writeAuthorRunMetrics', () => {
   it('writes one valid record for a halted-then-resumed run: two attempts, both subagents, the gate and the minutes', async () => {

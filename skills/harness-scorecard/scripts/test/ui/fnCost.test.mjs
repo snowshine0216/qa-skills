@@ -49,6 +49,45 @@ describe('recordsBlock', () => {
   })
 })
 
+// SPEC-nft-tab-layout L5: the thinking effort of the records, on the strip, per skill and per record.
+describe('costBlock thinking effort', () => {
+  const total = { kind: 'total', state: 'ok', reasons: [], value: 1, k: 1, n: 1 }
+  const result = { kind: 'ratio', state: 'ok', reasons: [], value: 1, notes: {} }
+  const skill = (key, effort) => ({ key, label: key, success: 'x', models: [], effort, results: Object.fromEntries(['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'].map((id) => [id, result])) })
+  const fn = (effort, skills = []) => ({ id: 'new-feature-test', totals: { cost: total, time: total }, turnaround: [], records: null, skills, effort })
+  const statOf = (html) => /<span class="stat-label">Thinking effort<\/span>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? ''
+
+  it('known: a chip per level and k of n records on the strip', () => {
+    const stat = statOf(costBlock(fn({ levels: ['high', 'xhigh'], k: 3, n: 3 })))
+    expect(stat).toContain('<span class="chip chip-effort">high</span>')
+    expect(stat).toContain('<span class="chip chip-effort">xhigh</span>')
+    expect(stat).toContain('3 of 3 records')
+  })
+  it('mixed: the coverage says how many records carry one', () => {
+    expect(statOf(costBlock(fn({ levels: ['high'], k: 1, n: 4 })))).toContain('1 of 4 records')
+  })
+  it('unknown: not recorded, with the records counted; no effort field also reads not recorded', () => {
+    const stat = statOf(costBlock(fn({ levels: [], k: 0, n: 2 })))
+    expect(stat).toContain('not recorded')
+    expect(stat).toContain('0 of 2 records')
+    expect(stat).not.toContain('chip-effort')
+    expect(statOf(costBlock(fn(undefined)))).toContain('not recorded')
+  })
+  it('an Effort column in the per-skill table, unknown as not recorded', () => {
+    const html = costBlock(fn({ levels: ['high'], k: 1, n: 1 }, [skill('plan', { levels: ['high'], k: 1, n: 2 }), skill('run', { levels: [], k: 0, n: 1 })]))
+    expect(html).toContain('<th scope="col">Effort</th>')
+    const rows = html.split('<tr>').filter((r) => r.includes('<th scope="row">'))
+    expect(rows[0]).toContain('<span class="chip chip-effort">high</span>')
+    expect(rows[0]).toContain('1 of 2 records')
+    expect(rows[1]).toContain('not recorded')
+  })
+  it('a record shows its attempts\' effort under the model, or not recorded', () => {
+    const known = recordsBlock([record({ attempts: [{ ...record().attempts[0], thinkingEffort: 'high' }, { ...record().attempts[0], n: 2, thinkingEffort: 'high/xhigh' }] })])
+    expect(known).toMatch(/claude-opus-5-5<br><span class="note">effort high\/xhigh<\/span>/)
+    expect(recordsBlock([record()])).toMatch(/claude-opus-5-5<br><span class="note">effort not recorded<\/span>/)
+  })
+})
+
 describe('costBlock skill table', () => {
   const result = { kind: 'ratio', state: 'unavailable', reason: 'NO_SUCCESS_METRIC', reasons: [], value: null, notes: {} }
   const total = { kind: 'total', state: 'unavailable', reason: 'NO_SESSIONS', reasons: [], value: null }
@@ -80,5 +119,30 @@ describe('costBlock time tiles', () => {
   })
   it('no wall figure → a dash, never 0', () => {
     expect(html(time({ wallMs: undefined }))).toMatch(/<span class="stat-label">Wall time<\/span><span class="stat-value"><span class="note">—<\/span><\/span>/)
+  })
+})
+
+describe('recordsBlock grouped by feature', () => {
+  const r = (key, costUsd, path) => record({ key, costUsd, path })
+  const html = recordsBlock([r('BCIN-1', 2, 'x/1.json'), r(null, 1, 'x/2.json'), r('BCIN-1', 3, 'x/3.json')], { byFeature: true })
+
+  it('one nested details per feature: key, record count and known spend, each with its own records table', () => {
+    const groups = html.match(/<details class="record-group">[\s\S]*?<\/details>/g)
+    expect(groups).toHaveLength(2)
+    expect(groups[0]).toMatch(/<summary>.*BCIN-1.*2 records.*\$5\.00.*<\/summary>/s)
+    expect(groups[0].match(/<tr>/g)).toHaveLength(3)
+    expect(groups[1]).toContain('(no feature key)')
+    expect(html).toContain('Records behind this (3)')
+  })
+
+  it('without byFeature the flat table stays as it was', () => {
+    expect(recordsBlock([r('BCIN-1', 2, 'x/1.json')])).not.toContain('record-group')
+  })
+
+  it('costBlock groups only when asked', () => {
+    const total = { kind: 'total', state: 'ok', value: 1, k: 1, n: 1 }
+    const fn = { id: 'new-feature-test', totals: { cost: total, time: total }, turnaround: [], skills: [], records: [r('BCIN-1', 2, 'x/1.json')] }
+    expect(costBlock(fn, { recordGroups: 'feature' })).toContain('record-group')
+    expect(costBlock(fn)).not.toContain('record-group')
   })
 })

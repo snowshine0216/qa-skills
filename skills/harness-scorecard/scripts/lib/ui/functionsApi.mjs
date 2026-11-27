@@ -20,6 +20,7 @@ import { newestRelease } from '../delivery/releases.mjs'
 import { formalTab } from './formalTab.mjs'
 import { featureRounds } from './featureRounds.mjs'
 import { defectVerify } from './defectVerify.mjs'
+import { functionEffort, skillEffort } from './thinkingEfforts.mjs'
 import { coverageByOwner, coverageScope } from './verifyOwners.mjs'
 
 const reply = (status, body) => ({ status, body })
@@ -39,6 +40,8 @@ const skillBlock = (skill, rows, options) => ({
   key: skill.key, label: skill.label, runSkill: skill.runSkill, success: skill.success,
   results: Object.fromEntries(Object.keys(COST_METRICS).map((m) => [m, computeOne(costMetricId(m, skill.key), rows, options)])),
   models: modelsOf(skill, rows, options),
+  // SPEC-nft-tab-layout L5: the distinct thinking efforts of the skill's records, k of n records carrying one.
+  effort: skillEffort(skill.key, rows, options),
 })
 
 const functionBlock = (fn, rows, options) => ({
@@ -50,6 +53,7 @@ const functionBlock = (fn, rows, options) => ({
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
   // The task-metric records behind the Spend (SPEC-records-only T39): path, attempts and cost source.
   records: costRecords(fn, rows, options),
+  effort: functionEffort(fn, rows, options),
   // Cost by step (SPEC-verify-areview-cost §4.1) or by stage (§4.4): costStepViews.mjs.
   ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: costStepSkillsOf(fn), filter: options.filter }) } : {}),
   // New feature test: escapes, and Cost by feature → round (SPEC-plan-run-metrics M5, featureRounds.mjs).
@@ -69,7 +73,7 @@ const functionBlock = (fn, rows, options) => ({
 // A release-scoped function (Feature delivery, SPEC-feature-delivery §6): no counts, cost, time,
 // model or records; its metrics are for the newest tracked release (the tab picks any other).
 const deliveryBlock = (fn, ledger, options) => ({
-  id: fn.id, name: fn.name, workflow: null, counts: [], skills: [], totals: null, turnaround: [], records: null,
+  id: fn.id, name: fn.name, workflow: null, counts: [], skills: [], totals: null, turnaround: [], records: null, effort: null,
   metrics: fn.metrics.map((id) => computeOne(id, ledger.rows, deliveryOptions(options, newestRelease(ledger.deliveryReleases ?? [])))),
 })
 const blockOf = (fn, ledger, options) => (isReleaseScoped(fn) ? deliveryBlock(fn, ledger, options) : functionBlock(fn, ledger.rows, options))

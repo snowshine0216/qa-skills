@@ -4,6 +4,7 @@
 // batch-dispatch step, the one message with every case list) and subagents that name no run, or name a
 // run with no trace (that run's own record is unavailable). Run records + this record = the session.
 import { basename, dirname } from 'node:path'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { partitionMain } from './runShare.mjs'
 
 const tokenTotal = (m) => Object.values(m.tokens ?? {}).reduce((s, n) => s + n, 0)
@@ -34,8 +35,9 @@ export const firstRunOf = (runs) => [...runs]
   .sort((a, b) => firstStart(a) - firstStart(b) || a.id.localeCompare(b.id))[0]?.id ?? null
 
 /** One verify_batch record. elapsed_seconds is 0: the batch's wall time is already in its run records.
- *  humanMinutes / effortContext: the batch-round owner minutes (runEffort.mjs batchEffortOf). */
-export const buildBatchRecord = ({ sessionId, runDirs, firstRunName, window, cost, harnessVersion, recordedAt, evidence, humanMinutes = 0, effortContext = {} }) => {
+ *  humanMinutes / effortContext: the batch-round owner minutes (runEffort.mjs batchEffortOf).
+ *  thinkingEffort: the session's thinking effort, on the attempt when known. */
+export const buildBatchRecord = ({ sessionId, runDirs, firstRunName, window, cost, harnessVersion, recordedAt, evidence, humanMinutes = 0, effortContext = {}, thinkingEffort = null }) => {
   const available = priced(cost)
   const model = mainModelOf(cost) ?? 'unknown'
   const usd = available ? cost.usd : null
@@ -43,7 +45,7 @@ export const buildBatchRecord = ({ sessionId, runDirs, firstRunName, window, cos
     schema: 'qa-task-metrics/v1', skill: 'defect-verify', task_id: `verify_batch:${sessionId}`, run_id: firstRunName,
     task_type: 'verify_batch', model, harness_version: harnessVersion, product_area: 'batch', build_id: null, platform_version: null,
     agent_verdict: null, reference_verdict: null, evidence, round_id: firstRunName, attempt: 1,
-    attempts: [{ n: 1, kind: 'batch', started_at: window.startedAt, ended_at: window.endedAt, outcome: 'overhead', model, elapsed_seconds: 0, llm_cost_usd: usd }],
+    attempts: [withThinkingEffort({ n: 1, kind: 'batch', started_at: window.startedAt, ended_at: window.endedAt, outcome: 'overhead', model, elapsed_seconds: 0, llm_cost_usd: usd }, thinkingEffort)],
     human_intervention_minutes: humanMinutes, elapsed_seconds: 0, llm_cost_usd: usd, llm_cost_source: available ? 'transcript' : 'unavailable',
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
     context: { batch_runs: runDirs.map(relativeRun).join(';'), batch_size: runDirs.length, session_id: sessionId, ...effortContext },

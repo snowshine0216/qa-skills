@@ -1,4 +1,6 @@
 // Pure: the qa-task-metrics/v1 record for one verified defect (SPEC D3, D5). No I/O.
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+
 const VERDICTS = Object.freeze({ pass: 'FIXED', failed: 'NOT_FIXED', blocked: 'BLOCKED' })
 const SUPERSEDED = 'superseded'
 
@@ -40,10 +42,10 @@ const mainModelOf = (costs) => {
   return Object.entries(totals).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
-const attemptOf = ({ window, cost, outcome, model, available, n }) => ({
+const attemptOf = ({ window, cost, outcome, model, available, n, thinkingEffort }) => withThinkingEffort({
   n, kind: 'verify', started_at: window.startedAt, ended_at: window.endedAt, outcome, model,
   elapsed_seconds: seconds(window), llm_cost_usd: available ? cost.usd : null,
-})
+}, thinkingEffort)
 
 // A priced record's step costs sum to its total (runSteps.mjs prices the same usage); an unavailable
 // record keeps its steps with null cost (lib/task-metrics stepRules).
@@ -54,11 +56,12 @@ const stepsPart = (steps, available) => {
 
 // windows[i] pairs with costs[i] (a costSession-shaped result). verdict is the last attempt's outcome.
 // facts: flat stage facts (stageFacts.mjs) merged into context; steps: runSteps.mjs output or null.
-export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {} }) => {
+// thinkingEffort: the session's (loadSessionUsage), set on every attempt when known.
+export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {}, thinkingEffort = null }) => {
   const available = costs.every(priced)
   const model = mainModelOf(costs) ?? 'unknown'
   const attempts = windows.map((window, i) => attemptOf({
-    window, cost: costs[i], available, n: i + 1, model: mainModelOf([costs[i]]) ?? model,
+    window, cost: costs[i], available, n: i + 1, model: mainModelOf([costs[i]]) ?? model, thinkingEffort,
     outcome: i === windows.length - 1 ? verdict : SUPERSEDED,
   }))
   const env = inclusion?.target?.env ?? null

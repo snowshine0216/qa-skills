@@ -36,6 +36,14 @@ describe('costSteps: one recorded run', () => {
   })
 })
 
+describe('costSteps: the run carries its record attempts (SPEC-nft-tab-layout L5)', () => {
+  it('each attempt with its kind, model and thinking effort (null = not recorded)', () => {
+    const attempts = [{ ...recAttempt(1, 'session', 0.5), thinking_effort: 'high' }, recAttempt(2, 'session', 0.5)]
+    const out = view([verify('BCIN-3', [recStep('read-ticket', 1)], { attempts })])
+    expect(out.runs[0].attempts.map((a) => [a.n, a.kind, a.model, a.thinkingEffort])).toEqual([[1, 'session', 'claude-opus-5-5', 'high'], [2, 'session', 'claude-opus-5-5', null]])
+  })
+})
+
 describe('costSteps: step order and sums across records', () => {
   const a = [recStep('read-ticket', 0.1), recStep('build-inclusion', 0.2), recStep('comment', 0.1)]
   const b = [recStep('read-ticket', 0.3), recStep('case-list', 0.1), recStep('build-inclusion', 0.4)]

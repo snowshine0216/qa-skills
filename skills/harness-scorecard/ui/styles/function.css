@@ -24,6 +24,7 @@
 .tile-chips:empty { display: none; }
 .big-number.muted { color: var(--mute); }
 .chip-model { color: var(--ink); background: var(--surface-alt); }
+.chip-effort { color: var(--ink); background: var(--surface-alt); }
 
 /* Overview cards */
 .fn-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
@@ -41,6 +42,7 @@
 .fn-facts dd small { display: block; }
 .fn-facts dd .chip { white-space: normal; max-width: 100%; }
 .fn-models { margin: 0; display: flex; gap: var(--s1); flex-wrap: wrap; }
+.fn-efforts { display: inline-flex; gap: var(--s1); flex-wrap: wrap; }
 
 /* Cost and time strip */
 .stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); margin-bottom: var(--s3); }

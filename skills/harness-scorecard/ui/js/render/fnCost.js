@@ -3,10 +3,12 @@
 // every empty cell says why.
 import { duration, esc, plural, usd } from '../format.js';
 import { copyButton } from './evidenceItems.js';
+import { attemptsEffort, effortCell, effortCoverage, effortValue } from './fnEffort.js';
 import { TURNAROUND_LABELS } from './fnConfig.js';
 import { isTicketed, modelChipText, modelTexts, ticketsBlock, ticketsDetail } from './fnCostTickets.js';
 import { spendStat } from './fnSpend.js';
 import { resultCell } from './result.js';
+import { featureGroups } from './recordGroups.js';
 
 const stat = (label, value, detail = '') =>
   `<div class="stat"><span class="stat-label">${esc(label)}</span><span class="stat-value">${value}</span>${detail ? `<span class="stat-detail">${esc(detail)}</span>` : ''}</div>`;
@@ -30,6 +32,7 @@ const totalsStrip = (fn) => `<div class="stat-row${isTicketed(fn) ? ' stat-row-m
     ${stat('Wall time', wallCell(fn.totals.time), 'elapsed time of the records, waiting included')}
     ${stat('Turnaround', fn.turnaround[0] ? resultCell(fn.turnaround[0]) : '—', TURNAROUND_LABELS[fn.turnaround[0]?.metricId] ?? '')}
     ${stat('Models', modelChips(modelTexts(fn, functionModels(fn))))}
+    ${stat('Thinking effort', effortValue(fn.effort), effortCoverage(fn.effort))}
   </div>`;
 
 const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'];
@@ -38,12 +41,13 @@ const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'AI
 const skillRow = (fn) => (s) => `<tr>
     <th scope="row"><b>${esc(s.label)}</b><br><span class="note">${s.success ? `success = ${esc(s.success)}` : 'no success metric yet: cost per run only'}</span></th>
     <td>${modelChips(modelTexts(fn, s.models.map((m) => m.model).filter((m) => m !== '—')))}</td>
+    <td>${effortCell(s.effort)}</td>
     ${CELLS.map((id) => `<td>${resultCell(s.results[id])}</td>`).join('')}
   </tr>`;
 
 const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
-    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${fn.skills.map(skillRow(fn)).join('')}</tbody>
   </table></div>`;
 
@@ -59,7 +63,7 @@ const attemptsNote = (r) => (r.attempts.length
 const recordRow = (r) => `<tr>
     <td class="mono">${esc(r.date ?? '—')}</td>
     <td>${esc(r.skill)}<br><span class="note mono">${esc(r.key ?? r.runId ?? '')}</span></td>
-    <td class="mono">${esc(r.model ?? '—')}</td>
+    <td class="mono">${esc(r.model ?? '—')}<br><span class="note">effort ${esc(attemptsEffort(r.attempts))}</span></td>
     <td>${spendCell(r)}</td>
     <td>${orNote(Number.isFinite(r.elapsedSeconds) ? esc(duration(r.elapsedSeconds * 1000)) : null, 'not recorded')}</td>
     <td><span class="note">${attemptsNote(r)}</span><br><span class="mono note evidence-path">${esc(r.path ?? '—')}</span>${r.path ? ` ${copyButton(r.path, 'Copy path')}` : ''}</td>
@@ -69,19 +73,26 @@ const recordTable = (records) => `<div class="table-scroll"><table class="cost-t
     <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
     <tbody>${records.map(recordRow).join('')}</tbody></table></div>`;
 
-// records: /api/functions → records (null on a release-scoped function).
-export const recordsBlock = (records) => {
+// One nested details per feature: key, record count and known spend (k of n when some record has no cost).
+const groupSpend = (g) => (g.usd === null ? 'spend not reported' : `${usd(g.usd)}${g.k < g.n ? ` (${g.k} of ${g.n} reported)` : ''}`);
+const groupBlock = (g) => `<details class="record-group"><summary><span class="mono">${esc(g.key ?? '(no feature key)')}</span> · ${esc(plural(g.n, 'record'))} · ${esc(groupSpend(g))}</summary>${recordTable(g.records)}</details>`;
+const groupedTables = (records) => featureGroups(records).map(groupBlock).join('');
+
+// records: /api/functions → records (null on a release-scoped function); byFeature: one group per feature key.
+export const recordsBlock = (records, { byFeature = false } = {}) => {
   if (!records) return '';
-  const body = records.length ? recordTable(records) : '<p class="note">No record in this span.</p>';
+  const table = byFeature ? groupedTables : recordTable;
+  const body = records.length ? table(records) : '<p class="note">No record in this span.</p>';
   return `<details class="cost-sessions"><summary>Records behind this (${records.length})</summary>${body}</details>`;
 };
 
-export const costBlock = (fn) => `
+// options.recordGroups: 'feature' groups the records by feature (fnConfig.js RECORD_GROUPS).
+export const costBlock = (fn, { recordGroups = null } = {}) => `
   <section class="section" aria-labelledby="h-${fn.id}-cost">
     <div class="section-head"><h2 id="h-${fn.id}-cost">Cost · time · model</h2>
       <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
     ${totalsStrip(fn)}
-    ${isTicketed(fn) ? ticketsBlock(fn) : recordsBlock(fn.records)}
+    ${isTicketed(fn) ? ticketsBlock(fn) : recordsBlock(fn.records, { byFeature: recordGroups === 'feature' })}
     ${skillTable(fn)}
     <h3 class="sub-head">Turnaround</h3>
     ${turnaroundList(fn)}

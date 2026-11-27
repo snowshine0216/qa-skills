@@ -70,6 +70,17 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(res.subagents[0].active).toEqual([{ ts: '2026-11-21T10:01:20.000Z', ms: 20000 }])
   })
 
+  it('returns the thinking effort of the main log, then the subagent logs; null when none (SPEC-nft-tab-layout L5)', () => {
+    stamp('claude', 'sess-1')
+    const request = (effort) => JSON.stringify({ type: 'api-request', timestamp: '2026-11-21T10:00:10.000Z', params: { model: 'claude-opus-5-5', output_config: { effort } } })
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('hi'), request('high'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user(`RUN_DIR=${runDir}`), request('low'), assistant('2026-11-21T10:01:30.000Z', 'b', 7)])
+    expect(load().thinkingEffort).toBe('high/low')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('hi'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user(`RUN_DIR=${runDir}`), assistant('2026-11-21T10:01:30.000Z', 'b', 7)])
+    expect(load().thinkingEffort).toBe(null)
+  })
+
   it('returns the api requests ({ ts, model, effort }) of the main log and of each subagent log', () => {
     const req = (ts, effort) => JSON.stringify({ type: 'api-request', timestamp: ts, tail: 'SECRET', params: { model: 'claude-opus-5-5', output_config: { effort } } })
     stamp('claude', 'sess-1')

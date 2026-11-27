@@ -58,7 +58,8 @@ export const FUNCTION_TASK_SOURCES = Object.freeze({
 
 const sum = (values) => values.reduce((total, v) => total + v, 0)
 
-const payingAttempts = (source, row) => row.facts.attempts.filter((a) => KINDS[source.attempts](a.kind ?? ''))
+/** source, row → the attempts of the record that pay this source. */
+export const payingAttempts = (source, row) => row.facts.attempts.filter((a) => KINDS[source.attempts](a.kind ?? ''))
 
 const elapsedOf = (source, row, paying) => {
   if (source.elapsed === 'review_run') return row.facts.taskType === 'review_run' ? row.facts.elapsedSeconds : 0

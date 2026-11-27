@@ -129,7 +129,8 @@ describe('defect tables: Updated column, newest update first, paging', () => {
   // A key cell: the Jira link, then the Evidence button where the table has one (SPEC-data-accuracy §4.7).
   const EVIDENCE = '(?: <button[^>]*>Evidence</button>)?'
   const afterKey = (html, key) => html.split(new RegExp(`>${key}</a>${EVIDENCE}</th>`))[1]
-  const keysIn = (html, labelledBy) => [...html.split(`aria-labelledby="${labelledBy}"`)[1].split('</table>')[0].matchAll(new RegExp(`>(BCIN-\\d+)</a>${EVIDENCE}</th>`, 'g'))].map((m) => m[1])
+  // The table is the last element labelled by the heading (a section of its own is labelled by it too).
+  const keysIn = (html, labelledBy) => [...html.split(`aria-labelledby="${labelledBy}"`).at(-1).split('</table>')[0].matchAll(new RegExp(`>(BCIN-\\d+)</a>${EVIDENCE}</th>`, 'g'))].map((m) => m[1])
 
   it('newest update first, falling back to created when a row has none', () => {
     const html = panel()
@@ -139,7 +140,7 @@ describe('defect tables: Updated column, newest update first, paging', () => {
   it('the Updated cell shows the day, or a dash before updated was fetched', () => {
     const html = panel()
     expect(afterKey(html, 'BCIN-32').split('</tr>')[0]).toContain('<td class="mono">2026-11-20</td>')
-    expect(afterKey(html.split('aria-labelledby="h-ai-new-feature"')[1], 'BCIN-31').split('</tr>')[0]).toContain('<td class="mono">—</td>')
+    expect(afterKey(html.split('aria-labelledby="h-ai-new-feature"').at(-1), 'BCIN-31').split('</tr>')[0]).toContain('<td class="mono">—</td>')
   })
   it('a header sort replaces the default order', () => {
     expect(keysIn(panel({ sorts: { 'ai-new-feature': { column: 'key', dir: 'asc' } } }), 'h-ai-new-feature')).toEqual(['BCIN-31', 'BCIN-32'])

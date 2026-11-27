@@ -8,6 +8,7 @@
 // windows; usage outside every stage is the `(between steps)` step.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { inRound } from './rounds.mjs'
 
 const PRICED_RUNTIMES = Object.freeze(['claude'])
@@ -38,14 +39,14 @@ const sliceOf = ({ round, recordedAt, rates }) => (session) => {
   const window = windowOf(round, session, recordedAt)
   const usage = session.usage ? usageIn(round, session.usage) : null
   const priced = PRICED_RUNTIMES.includes(session.runtime) && usage !== null
-  return { window, usage, usd: priced ? costRow(allEntries(usage), rates).usd : null }
+  return { window, usage, usd: priced ? costRow(allEntries(usage), rates).usd : null, effort: session.usage?.thinkingEffort ?? null }
 }
 
 // A session overlaps the round when their windows meet; a zero-length meeting counts only with usage in it.
 const meets = (slice) => ms(slice.window.startedAt) < ms(slice.window.endedAt)
   || (ms(slice.window.startedAt) === ms(slice.window.endedAt) && (slice.usage ? allEntries(slice.usage).length > 0 : false))
 
-/** round, sessions, recordedAt, rates → the round's slices [{ window, usage, usd }] in session order. */
+/** round, sessions, recordedAt, rates → the round's slices [{ window, usage, usd, effort }] in session order. */
 export const slicesIn = ({ round, sessions, recordedAt, rates }) => sessions.map(sliceOf({ round, recordedAt, rates })).filter(meets)
 
 /** The model with the most tokens in the slices' main threads (else any thread), or 'unknown'. */
@@ -58,12 +59,12 @@ export const modelOf = (slices, rates) => {
 
 const seconds = (from, to) => Math.max(0, Math.round((ms(to) - ms(from)) / 1000))
 
-/** slice, n, outcome, rates → a session attempt; its cost is null unless the slice is priced. */
-export const sliceAttempt = ({ slice, n, outcome, rates }) => ({
+/** slice, n, outcome, rates → a session attempt; its cost is null unless the slice is priced; thinking_effort when known. */
+export const sliceAttempt = ({ slice, n, outcome, rates }) => withThinkingEffort({
   n, kind: 'session', started_at: slice.window.startedAt, ended_at: slice.window.endedAt, outcome,
   model: modelOf([slice], rates), elapsed_seconds: seconds(slice.window.startedAt, slice.window.endedAt),
   llm_cost_usd: slice.usd, cost_source: slice.usd === null ? 'unavailable' : 'transcript',
-})
+}, slice.effort)
 
 const mergedUsage = (usages) => {
   const subagents = usages.flatMap((u) => u.subagents)

@@ -1,11 +1,12 @@
 // `run.sh metrics --run-dir <dir> [--dry-run]` (metricsCommand.mjs + writeIo.mjs): the I/O edge that writes a direct
 // run's wdio_fix_run records, one per round (SPEC-fixjobs-metrics). Subprocess tests on real temp folders under
 // a temp primary checkout, with a real fixture transcript in a temp projects dir; never output/.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { readTaskMetrics, validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { BASH_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { gatherWdioFix } from '../../lib/metrics/writeIo.mjs'
 import { prLinkFileName, parsePrUrl } from '../../lib/pr/prLinkEvent.mjs'
 import { DIGEST_1, DIGEST_2, FOLDER, T, planWith, prEvent, short, verb } from './fixtures.mjs'
 import {
@@ -35,6 +36,26 @@ const byRound = (records) => [...records].sort((a, b) => String(a.context.approv
 const recordsOf = (dir) => readTaskMetrics(dir).map((r) => {
   expect(r.errors).toEqual([])
   return r.record
+})
+
+const request = (hms, effort) => JSON.stringify({ type: 'api-request', timestamp: T(hms), params: { model: 'claude-opus-5-5', output_config: { effort } } })
+const sessionAttempts = (folder) => gatherWdioFix({ runDir: folder.dir, now: new Date(T('11:00:00')), projectsDir: folder.projects, skillMdPath: '' })
+  .records.flatMap((r) => r.attempts).filter((a) => a.kind === 'session')
+
+describe('gatherWdioFix: thinking effort (SPEC-nft-tab-layout L5)', () => {
+  it('sets thinking_effort on each session attempt when the transcript carries effort', () => {
+    const folder = approvedFolder()
+    appendFileSync(join(folder.projects, 'proj', `${S1}.jsonl`), lines([request('09:40:10', 'high'), request('10:05:10', 'high')]))
+    const attempts = sessionAttempts(folder)
+    expect(attempts.length).toBeGreaterThan(0)
+    expect(attempts.map((a) => a.thinking_effort)).toEqual(attempts.map(() => 'high'))
+  })
+
+  it('leaves the key absent when the transcript carries none', () => {
+    const attempts = sessionAttempts(approvedFolder())
+    expect(attempts.length).toBeGreaterThan(0)
+    expect(attempts.some((a) => 'thinking_effort' in a)).toBe(false)
+  })
 })
 
 describe('run.sh metrics writes one valid wdio_fix_run record per round', () => {

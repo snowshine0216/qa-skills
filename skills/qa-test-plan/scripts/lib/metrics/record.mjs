@@ -1,7 +1,8 @@
 // One qa-task-metrics/v1 `plan_round` record per closed plan round (SPEC-plan-run-metrics M2) — PURE.
 //
 // sessions are the folder's stamped sessions, their usage already clipped to the stamp windows by the
-// caller: [{ sessionId, runtime, startedAt, endedAt, usage: null | { main, subagents: [{ usage, active, task }], active } }].
+// caller: [{ sessionId, runtime, startedAt, endedAt, usage: null | { main, subagents: [{ usage, active, task }], active, thinkingEffort? } }].
+// A session attempt carries the session's thinking_effort when known (SPEC-nft-tab-layout L5).
 // Only what falls inside the round's (start, end] window counts (roundIndexAt, the same rule machine
 // time uses), so one entry lands in exactly one round. Each overlapping session is one attempt; a
 // session whose usage could not be read, an unpriced model, or a round with no stamped session makes
@@ -15,6 +16,7 @@ import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { partitionByWindows, stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { secretErrors } from '../../../../../lib/task-metrics/safety.mjs'
 import { SCHEMA } from '../../../../../lib/task-metrics/schema.mjs'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { featureKeyOf } from './formalTime.mjs'
 import { roundIndexAt } from './rounds.mjs'
 
@@ -59,7 +61,7 @@ const priceOf = (usage, rates) => costSessionUsage(
 
 const sliceOf = (round, rates) => (session) => {
   const usage = session.usage ? usageIn(round, session.usage) : null
-  return { window: windowOf(round, session), usage, cost: usage ? priceOf(usage, rates) : null }
+  return { window: windowOf(round, session), usage, cost: usage ? priceOf(usage, rates) : null, effort: session.usage?.thinkingEffort ?? null }
 }
 
 // The model with the most tokens across models maps ({ [model]: { tokens } }), or null.
@@ -68,12 +70,12 @@ const topModel = (modelMaps) => {
   return Object.entries(totals).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
 }
 
-const attemptOf = (available) => (slice, i) => ({
+const attemptOf = (available) => (slice, i) => withThinkingEffort({
   n: i + 1, kind: 'session', started_at: slice.window.startedAt, ended_at: slice.window.endedAt, outcome: 'stopped',
   model: slice.cost ? topModel([slice.cost.main.models]) ?? 'unknown' : 'unknown',
   elapsed_seconds: seconds(slice.window.startedAt, slice.window.endedAt),
   llm_cost_usd: available ? slice.cost.usd : null, cost_source: available ? 'transcript' : 'unavailable',
-})
+}, slice.effort)
 
 // No stamped session overlaps the round: one honest unknown attempt over the round window.
 const unstampedAttempt = (round) => {

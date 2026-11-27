@@ -1,6 +1,6 @@
 // One qa-task-metrics/v1 `test_run` record per RUN_ID (SPEC-plan-run-metrics M3). PURE, no I/O.
 // sessions: [{ sessionId, runtime, startedAt, endedAt, usage }] in time order; usage is null (no transcript)
-// or { main: entries, active: intervals | null, subagents: [{ task, usage, active }] }, already clipped to
+// or { main: entries, active: intervals | null, subagents: [{ task, usage, active }], thinkingEffort? }, already clipped to
 // this run's stamp window by the caller. Each session is one attempt; the steps are `coordinator` (every
 // main thread) plus laneStepsOf (every subagent). Attempts and steps price the same entries with costRow,
 // so both sum to the record cost. One unmeasured or unpriced session makes the record unavailable.
@@ -11,6 +11,7 @@ import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext } from '../../../../../lib/task-metrics/effort.mjs'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { unstampedAttempt, unstampedCount } from '../../../../../lib/task-metrics/unstamped.mjs'
 import { usageStepOf } from '../../../../../lib/task-metrics/usageStep.mjs'
 import { laneStepsOf } from './lanes.mjs'
@@ -36,11 +37,11 @@ const sessionModelOf = (usage) => topModelOf(usage.main) ?? topModelOf(allEntrie
 
 const attemptOf = ({ session, n, outcome, rates }) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null
-  return {
+  return withThinkingEffort({
     n, kind: 'session', started_at: session.startedAt, ended_at: session.endedAt, outcome,
     model: (session.usage && sessionModelOf(session.usage)) ?? 'unknown', elapsed_seconds: windowSeconds(session),
     llm_cost_usd: usd, cost_source: usd === null ? 'unavailable' : 'transcript',
-  }
+  }, session.usage?.thinkingEffort)
 }
 
 const outcomeOf = (last, state) => (last && VERDICTS.includes(state) ? state : STOPPED)

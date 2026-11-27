@@ -40,7 +40,7 @@ export const SECTIONS = Object.freeze({
   ],
   'new-feature-test': [
     { title: 'Test plan', who: 'qa-test-plan', ids: ['plan.approved', 'plan.coverage.precision', 'plan.coverage.recall'] },
-    { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage'], lists: ['newFeature'] },
+    { title: 'Test run', who: 'qa-test-run', ids: ['run.detection.precision', 'run.detection.recall-observed', 'defect.discovery-coverage'] },
     // X7b: qa-test-explore outcomes from its explore_run task metrics (exploreFamily.mjs on the server).
     { title: 'Exploration', who: 'qa-test-explore (Bombadil runs on the scripted run\'s feature · Bombadil-only findings are the owner\'s triage)', ids: ['explore.candidates', 'explore.bombadil-only', 'explore.replay-rate', 'explore.live-minutes'] },
     { title: 'Automation', who: 'qa-wdio-author', ids: ['author.merged', 'author.first-ci-green', 'author.contract-coverage'] },
@@ -57,6 +57,18 @@ export const SECTIONS = Object.freeze({
     { title: 'Base health', who: 'references/models/registry.json and each surface backlog.md · current state, not narrowed by the time span', ids: ['formal.base.backlog-open'], visual: 'base' },
   ],
 });
+
+// The order of a function tab's blocks (SPEC-nft-tab-layout L1). 'sections': every SECTIONS entry in turn;
+// { section: title }: one of them (its heading id keeps its SECTIONS index); 'cost': Cost · time · model;
+// 'costSteps': Cost by step; 'breakdown': the tab's own tables; 'newFeatureDefects': the New-feature defects found by AI.
+export const DEFAULT_LAYOUT = Object.freeze(['sections', 'cost', 'costSteps', 'breakdown']);
+export const LAYOUTS = Object.freeze({
+  'new-feature-test': Object.freeze([
+    { section: 'Test plan' }, { section: 'Test run' }, { section: 'Exploration' }, { section: 'Automation' },
+    'cost', 'costSteps', 'breakdown', { section: 'Escapes' }, 'newFeatureDefects',
+  ]),
+});
+export const layoutOf = (id) => LAYOUTS[id] ?? DEFAULT_LAYOUT;
 
 export const HEADLINE = Object.freeze({
   'automation-review': ['areview.prod-precision', 'areviewhand.conclusive', 'defect.precision'],
@@ -171,3 +183,6 @@ export const TURNAROUND_LABELS = Object.freeze({
   'turnaround.author-merge': 'Author run → PR merged',
   'duration.per-run:areview': 'Wall time per run',
 });
+
+// How a tab groups "Records behind this" (owner, 2026-11-27): New feature test by feature; the rest stay flat.
+export const RECORD_GROUPS = Object.freeze({ 'new-feature-test': 'feature' });

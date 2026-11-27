@@ -7,6 +7,7 @@ import { attributeCosts } from './attribute.mjs'
 import { requestsOf } from './requests.mjs'
 import { handAttempts, runAttempts } from './triage.mjs'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
+import { joinEfforts } from '../../../../../lib/task-metrics/index.mjs'
 
 const sum = (values) => values.reduce((s, v) => s + v, 0)
 const phaseOf = (run, name) => (run.phases ?? []).find((p) => p.name === name) ?? {}
@@ -43,11 +44,11 @@ const reviewRunOf = ({ common, facts, now, att }) => {
   const end = phaseOf(run, 'handoff').endedAt ?? run.phases?.at(-1)?.endedAt
   const review = attemptOf({
     kind: 'review', startedAt: start, endedAt: end, outcome: run.state, elapsed: secondsBetween(start, end),
-    cost: att.runRemainder === null ? null : att.runRemainder + orphan,
+    cost: att.runRemainder === null ? null : att.runRemainder + orphan, effort: att.efforts.run,
   })
   const hand = run.hand?.endedAt ? [attemptOf({
     kind: 'hand-stage', startedAt: run.hand.startedAt, endedAt: run.hand.endedAt, outcome: run.state, elapsed: secondsBetween(run.hand.startedAt, run.hand.endedAt),
-    cost: att.handRemainder === null ? null : att.handRemainder,
+    cost: att.handRemainder === null ? null : att.handRemainder, effort: att.efforts.hand,
   })] : []
   return reviewRunRecord({ common, cases: facts.cases, attempts: [review, ...hand], evidence: ['run.json'], now })
 }
@@ -61,6 +62,7 @@ const fixOf = ({ common, facts, now, att, fix }) => {
   const attempt = attemptOf({
     kind: 'fix', startedAt: fix.session.startedAt, endedAt: fix.result.at, outcome: fix.result.status,
     model: mine[0]?.model, elapsed: secondsBetween(fix.session.startedAt, fix.result.at), cost: own,
+    effort: joinEfforts([...mine.map((r) => r.effort), att.efforts.fix[fix.caseId]]),
   })
   const files = [`handoff/fix/${slug(fix.caseId)}.result.json`]
   return scriptFixRecord({ common, kase, status: fix.result.status, attempts: [attempt], evidence: files, now })

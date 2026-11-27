@@ -1,8 +1,9 @@
 // The cost panel of one run (SPEC-verify-areview-cost §4.1; SPEC-records-only T38). Pure: a costSteps run from
 // /api/functions → the #evidence-dialog content: the run's steps and total, then the task-metric record its
-// cost comes from. Every string is escaped.
+// cost comes from, with its attempts (model and thinking effort; unknown reads "not recorded"). Every string is escaped.
 import { esc } from '../format.js';
 import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
+import { attemptEffort } from './fnEffort.js';
 
 const REASONS = Object.freeze({
   STEPS_NOT_RECORDED: 'This run predates step records: its folder has no trace.jsonl or cost_report.json.',
@@ -34,7 +35,15 @@ const stepsSection = (run, rateAsOf) => {
       <tbody>${run.steps.map(stepRow(rateAsOf)).join('')}${totalRow(run.totals, rateAsOf)}</tbody></table></div></section>`;
 };
 
+const attemptItem = (a) => `<li>${esc([a.n, a.kind, a.outcome].filter((v) => v !== null && v !== undefined).join(' '))}
+    · <span class="mono">${esc(a.model ?? '—')}</span> · <span class="note">effort ${esc(attemptEffort(a))}</span></li>`;
+
+// The record's attempts (recordRuns.mjs attempts); a run without any shows none.
+const attemptsSection = (run) => (Array.isArray(run.attempts) && run.attempts.length
+  ? `<section class="evidence-section" aria-label="Attempts"><h3>Attempts</h3><ul class="run-cost-attempts">${run.attempts.map(attemptItem).join('')}</ul></section>`
+  : '');
+
 const recordNote = (run) => `<p class="note">Cost from this run's task-metric record${run.record ? ` <span class="mono">${esc(run.record)}</span>` : ''}.</p>`;
 
 // run: a costSteps run; rateAsOf: the rate table date.
-export const runCostPanel = (run, rateAsOf) => `${header(run)}${stepsSection(run, rateAsOf)}${recordNote(run)}`;
+export const runCostPanel = (run, rateAsOf) => `${header(run)}${stepsSection(run, rateAsOf)}${attemptsSection(run)}${recordNote(run)}`;

@@ -1,5 +1,5 @@
 // What every record of a run shares (SPEC D3/D4): the pipeline, round and the record skeleton. Pure.
-import { costSourceOf, totalsOf } from '../../../../../lib/task-metrics/index.mjs'
+import { costSourceOf, totalsOf, withThinkingEffort } from '../../../../../lib/task-metrics/index.mjs'
 
 export const SKILL_NAME = 'automation-review'
 export const NO_MODEL = 'none'
@@ -25,11 +25,11 @@ export const roundOf = (run, cases) => {
 
 const flat = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null))
 
-/** One attempt without its number; cost null is allowed here, normalizeCosts makes the record consistent. */
-export const attemptOf = ({ kind, startedAt, endedAt, outcome, model, elapsed, cost }) => ({
+/** One attempt without its number; cost null is allowed here, normalizeCosts makes the record consistent. effort: thinking_effort when known. */
+export const attemptOf = ({ kind, startedAt, endedAt, outcome, model, elapsed, cost, effort }) => withThinkingEffort({
   kind, started_at: startedAt, ended_at: endedAt, outcome: clip(outcome), model: model ?? NO_MODEL,
   elapsed_seconds: elapsed ?? 0, llm_cost_usd: cost === undefined ? null : cost,
-})
+}, effort)
 
 export const numbered = (attempts) => attempts.map((a, i) => ({ ...a, n: i + 1 }))
 
