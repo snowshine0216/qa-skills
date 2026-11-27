@@ -355,6 +355,25 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
   - Backfill input noted for Phase 8: 15 of 17 defect-verify runs write no record ("no verdict recorded": no apply.json/results.json), and the BCIN-1140 and BCIN-152 runs have no qa-test-run stamps (invalid record, no attempt), and the older plan folders have no closed owner-review stage.
 - [ ] Review the two views with the owner.
 
+### Owner decisions (2026-11-27, answers to the handoff's open questions)
+
+Accepted by the owner when Phase 7 was started. The tasks below change Phase 0–6 code; they are queued, not yet done.
+
+- **Q1, feature total when some rounds are unpriced:** show `$X+ (k of n priced)` as a lower bound, in place of "not recorded". → **T27a**
+- **Q2, agent cost while the owner-review gate is open:** keep it as its own `gate` step (the current behaviour; no change).
+- **Q3, `questions` in plan_round is always null:** add an open-questions count to the plan reader and fill `questions`. → **T27b**
+- **Q4, no plan_round record on owner-review `--fail`/`--skip`:** write one (the decision says how the round ended). → **T27c**
+
+- [ ] **T27a Feature total as a lower bound** (S) · deps: T23
+  - Acceptance: a feature with k of n rounds priced shows `$X+ (k of n priced)`, where X sums the priced rounds; all priced → `$X`; none priced → "not recorded". Desktop and mobile Playwright evidence.
+  - Files: `skills/harness-scorecard/scripts/lib/ui/featureRounds*.mjs`, tests
+- [ ] **T27b Open-questions count in plan_round** (S) · deps: T13
+  - Acceptance: `questions` holds the plan's open-questions count; a plan with no questions section gives 0 only when the section exists and is empty, otherwise null.
+  - Files: `skills/qa-test-plan/scripts/lib/metrics/planFacts.mjs`, `record.mjs`, tests
+- [ ] **T27c plan_round record on owner-review `--fail`/`--skip`** (S) · deps: T14
+  - Acceptance: `stage.mjs --stage owner-review --fail|--skip` writes the round's record, best effort, with the decision `failed`/`skipped`; `--close` is unchanged.
+  - Files: `skills/qa-test-plan/scripts/lib/stage*.mjs`, `scripts/lib/metrics/rounds.mjs`, tests
+
 ## Phase 7: Other skills (one checkout each, in parallel)
 
 - [ ] **T28 qa-wdio-author record builder** (M) · deps: T6
