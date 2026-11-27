@@ -573,3 +573,29 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 - [x] Every spec's success criteria is met, with evidence (records-only criterion 1 as amended by the owner's 2026-11-27 decisions; t43-status-diff.md).
 - [x] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings (2026-11-27: all required and optional findings fixed; 4250 + 4126 tests green; Playwright `output/playwright/review-fixes/`).
 - [ ] Owner review before merge. Push or PR only when the owner asks.
+
+## Phase 10: New feature test tab layout and thinking effort ([SPEC-nft-tab-layout](SPEC-nft-tab-layout.md))
+
+Owner asks, 2026-11-27. Stacked on `claude/task-metrics-phase9`. There are two tracks: UI (T44 → T45 → T46, which share
+`fnPanel.js`, so they run in series) and effort (T47 → T48 → T49). T50 closes both. Every task is TDD: RED, GREEN, refactor, commit.
+
+- [ ] **T44 Layout order (L1).** A per-tab layout in `ui/js/render/fnConfig.js` drives `fnPanel.js`. The New-feature
+  defects list becomes the tab's last section, titled with its count.
+  Accept: a test of New feature test's h2 order gives the L1 list, and the other tabs' panel HTML is byte-identical before and after
+  (a test with fixed fixtures). Verify: `npx vitest run skills/harness-scorecard/scripts/test/ui`.
+- [ ] **T45 Cost by step note (L3).** `fnCostSteps.js`: a data-driven note under the step table when a `(not recorded)`
+  row exists. Accept: there are tests with the row and without it. Verify: `fnCostSteps.test.mjs`.
+- [ ] **T46 One By feature table (L4).** `fnFeatures.js` takes the rounds block, and the row detail reuses
+  `fnFeatureRoundsBars.js`. The `fnFeatureRounds.js` section is removed, and its CSS moves to per-row selectors.
+  Accept: there are tests for a matched row with a detail, an unmatched rounds feature appended, the no-feature group, sorting keeping each
+  detail under its row, the toggle and fallback rendered once, and no "Cost by feature → round" heading. Verify: the ui tests.
+- [ ] **T47 Effort contract and reader (L5).** `schema.mjs`, `validate.mjs`, the new `thinkingEffort.mjs`, and `ownCostIo.mjs`
+  and `costIo.mjs`, which return `thinkingEffort`. Accept: there are reader tests (Claude, Codex, mixed, invalid, none) and
+  validation tests (accepted, rejected, absent). The I/O tests use a temp projects dir. Verify: `npx vitest run lib/task-metrics lib/tests`.
+- [ ] **T48 Effort in the writers (L5).** Each writer listed in the spec sets `thinking_effort` on the attempts it builds from a read
+  session. Accept: each writer's test with a transcript that carries effort, and one without it (key absent). Verify: each skill's tests.
+- [ ] **T49 Effort on the scorecard (L5).** `attemptView`, the function and skill effort summary (server), `fnCost.js`
+  (stat, Effort column, records), and `runCostPanel.js`. Accept: there are tests for known, mixed and unknown effort (shown as "not recorded"),
+  with coverage k/n. Verify: `npx vitest run skills/harness-scorecard`.
+- [ ] **T50 Verify and hand off.** Run the full vitest. Serve the t43 sandbox and capture desktop and mobile Playwright of the New feature test tab
+  (default, a feature row expanded, mobile expanded) under `output/playwright/nft-layout/`, with 0 console errors. Update the handoff.
