@@ -117,6 +117,21 @@ by --onset); 10868/10888/10935 not confirmed (round-2 hand reductions superseded
 BCIN-10869. Next (round 4): anchor rules for INV_RFR_RESETS_UNDO / INV_PANELS_STAY, windows from the last page load,
 a new F4 run for 10888 with the fixed OK rule.
 
+## Round 4 (2026-11-26): window rules and from-load windows
+
+Built test-first: rule anchors for INV_RFR_RESETS_UNDO, INV_PANELS_STAY and INV_GONE_STAYS_GONE (`replayAnchors.mjs`;
+any anchor rule that finds nothing now fails loudly, no fallback to the onset) and `replay-window.mjs --from-load`
+(the window starts after the last page load before the anchor). Live (06:57–09:10Z, 2 h 13 min, no `--onset`, no `--window`):
+**BCIN-10870 CONFIRMED (auto-reduced)**: the rule anchor gives the old hand end, and ddmin cut 19 steps to the one
+"x" on DMCost111, gate 2/3. BCIN-10869 `--reduce` at the default window: ddmin was misled by a flaky single session
+to "x" on Category, so the gate gave NOT_CONFIRMED (auto-reduced) 1/3; it keeps its T3.6 CONFIRMED (window). A new
+F4 run produced the BCIN-10888 shape (5 INV_ASK classes, 27 OKs, none left); its from-load window and BCIN-10868's
+did not replay. Both start with Close presses that had no effect in the run, and in a fresh session the first one
+leaves the editor: NOT_CONFIRMED (window, from-load). BCIN-10935 from-load: 208 steps, not reproduced either, NOT_CONFIRMED (window, from-load). **Evidence now:**
+BCIN-10869 CONFIRMED (window), BCIN-10870 CONFIRMED (auto-reduced); 10868/10888/10935 not confirmed. Open question:
+should the pre-pass also drop a Close the run proved inert (it stayed on the page, no save question)? See
+[backtest-results.md](../plans/2026-11-25-formal-integration/backtest-results.md#2026-11-26-round-4-window-rules-and-from-load-windows).
+
 ## Active work
 
 - **Branch:** `feat/formal-integration` (local, not pushed), on top of `feat/r6-pilot-bcin-6386-formal`.

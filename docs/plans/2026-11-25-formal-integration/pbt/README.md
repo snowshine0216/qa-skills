@@ -233,7 +233,7 @@ subsequence of the recorded run window, never a hand choice.**
 ```bash
 ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMAL_BACKTEST_PASS \
   node --use-system-ca replay-window.mjs <run>/trace.json <property> --start <direct /edit path> --out <dir> \
-  --reduce [--reduce-budget 30] [--window 16] [--at i] [--pace-ms 3000] [--allow-home] [--dry-run]
+  --reduce [--reduce-budget 30] [--window 16 | --from-load] [--at i] [--pace-ms 3000] [--allow-home] [--dry-run]
 ```
 
 - **Window.** The last `--window` (default 16 with `--reduce`) non-Wait actions up to the anchor, which is a rule
@@ -241,6 +241,8 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   reading comes a state later); for CLICK_DROPPED the last "x" on the named chip at least 10 s before the onset. A seam
   still armed when the window starts (`netState.armed`) is carried in as the first step (its last `t33Seam` arming).
   `--at` chooses which violation (class) to replay; `--onset` (a hand-set window end) makes the label "hand window".
+  Round 4 adds rules for INV_RFR_RESETS_UNDO, INV_PANELS_STAY and INV_GONE_STAYS_GONE and the `--from-load` window
+  ([below](#round-4-window-rules-and---from-load)).
   The trace must be a recorded run: a window state without the browser's `resources` (a hand-built trace) is refused.
 - **Pre-pass** (`reduceUnits.mjs prePass`): drops Waits, steps with no replay, scrolls that changed neither the window
   scroll nor the clickable points, and clicks with an empty fingerprint. Its result is replayed once; if it does not
@@ -265,6 +267,36 @@ ENV_FILE=<main checkout>/.env USER_VAR=QA_FORMAL_BACKTEST_USER PASS_VAR=QA_FORMA
   into `plan.steps`), state indexes, result and sessions; the ddmin outcome; the final subsequence; trigger, gate,
   control, label), `reduce-sessions.jsonl` (every session in full as it ends), `cand-<n>-<attempt>.png`,
   `gate-session-<k>.png`, `control-session-<k>.png`. `--dry-run` writes `plan.json` with the pre-pass and units.
+
+## Round 4: window rules and `--from-load`
+
+Owner rule as before: no window end or start is set by hand. Every window end is a rule
+(`skills/qa-test-plan/scripts/lib/formal/replayAnchors.mjs`):
+
+| Property | Window end (anchor) |
+|---|---|
+| INV_GONE_STAYS_GONE | the removal press the tracker's reading names ("Year stayed (x)": the last "x" on Year, or on Metric Names, at or before the start of the tracker's watch of Year; "(removeAll)": the last Remove All) |
+| INV_RFR_RESETS_UNDO | the last removal ("x" on a named object or on Metric Names, a synthetic "x" burst, Remove All) of an object the Undo reading names, before the onset; a later "x" on another chip is not the anchor |
+| INV_PANELS_STAY | the error-dialog OK press before the onset (an OK with the dialog up in the state before it); the window also reaches back to the press that raised that dialog |
+| INV_ASK | the last Close at or before the onset (round 3) |
+| CLICK_DROPPED | the last "x" on the named chip at least 10 s before the onset (round 3) |
+| any other property | the onset (its reading is the state the last action made, e.g. an error dialog) |
+
+A rule that finds nothing exits 2 with `no anchor: <property>: <why>`: there is no fallback to the onset (round 3
+fell back silently for INV_ASK and CLICK_DROPPED).
+
+**`--from-load`** replaces the action count: the window runs from the first state after the last page load before
+the anchor (the anchor's own navigation, a Close whose state is already the next page, does not count) (a Reload, Back or Forward action, or a state whose URL, without the hash, differs from the one
+before) to the anchor, or from state 1 when the run had no load before it. The replay opens the start URL fresh, so
+the load itself is not a step. `plan.json` and `reduce.json` record `windowMode` (`actions` or `from-load`) and
+`load` (the load's state index). Such windows are long (82 and 208 steps on the round-4 classes), so each session
+takes minutes; raise `--reduce-budget` and expect the live time, not the budget, to bind. When the budget runs out the
+smallest reproducing candidate so far is kept (still a subsequence of the recorded run) and gated.
+
+```bash
+node --use-system-ca replay-window.mjs <run>/trace.json INV_ASK --at <i> --allow-home --start <direct /edit path> \
+  --out <dir> --reduce --from-load --reduce-budget 40 [--pace-ms 1000]
+```
 
 ## Offline checks
 
