@@ -51,11 +51,16 @@ async function exploreOne({ run, plan, ctx, deps, setup, windows }) {
   }
 }
 
+// A trace that cannot be read (bombadil trace failed, a bad line) marks only this run; its exit stays as it was.
 async function readRun(deps, result, known) {
   if (!result.explored) return { run: result.run, states: [], classes: [] };
-  const states = await deps.readStates(await deps.trace({ outDir: result.run.outDir }));
-  const classes = runClasses(states, result.run.n, known);
-  return { run: { ...result.run, classes: classes.length }, states, classes };
+  try {
+    const states = await deps.readStates(await deps.trace({ outDir: result.run.outDir }));
+    const classes = runClasses(states, result.run.n, known);
+    return { run: { ...result.run, classes: classes.length }, states, classes };
+  } catch (e) {
+    return { run: { ...result.run, stop: `trace failed: ${message(e)}` }, states: [], classes: [] };
+  }
 }
 
 // X5b: gate the unknown classes under the live cap, before the run folder is deleted. Each replay copies the

@@ -132,6 +132,25 @@ describe('exploreRun', () => {
     expect(record.runs[0].stop).toMatch(/bombadil crashed/);
   });
 
+  it('a trace that fails marks only that run, keeps its exit, and the next run still goes (review F4)', async () => {
+    let n = 0;
+    const twoRuns = { ...plan, runs: [{ n: 1, objectId: A, objectName: 'RPT_A', minutes: 10 }, { n: 2, objectId: A, objectName: 'RPT_A', minutes: 10 }] };
+    const f = fakes({ trace: () => { if (n++ === 0) throw new Error('bombadil trace exit 2'); return 'trace.json'; } });
+    const { record } = await exploreRun({ plan: twoRuns, inputs, ctx, deps: f.deps });
+    expect(f.names().filter(x => x === 'bombadil')).toHaveLength(2);
+    expect(record.runs.map(r => [r.n, r.exit, r.stop])).toEqual([[1, 0, 'trace failed: bombadil trace exit 2'], [2, 0, null]]);
+    expect(record.classes.map(c => c.run)).toEqual([2]);
+    expect(record.status).toBe('invalid');
+    expect(validateRecord(record)).toEqual([]);
+  });
+
+  it('a trace line that is not JSON marks the run as trace failed (review F4)', async () => {
+    const f = fakes({ readStates: () => { throw new SyntaxError('Unexpected token x in JSON'); } });
+    const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
+    expect(record.runs[0]).toMatchObject({ exit: 0, stop: 'trace failed: Unexpected token x in JSON', classes: 0 });
+    expect(record.status).toBe('invalid');
+  });
+
   it('a run whose editor never loaded is invalid, not explored', async () => {
     const f = fakes({ browserLogin: () => ({ editor: false, error: 'login form not found', logout: async () => {}, close: async () => {} }) });
     const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
