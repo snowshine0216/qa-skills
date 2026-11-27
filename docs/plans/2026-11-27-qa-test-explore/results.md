@@ -34,7 +34,13 @@ Code: `origin/main` at `08d628c14` (X9a, X9b, X9d), run from the worktree. Sessi
   `sessionsLeft 0` (bxu 65 connections after), no Chrome on `<exploreDir>/profiles`, password scan 0 hits
   (`QA_LIBRARY_ADMINISTRATOR_PASS`; the exploration password is empty), no STOP file. Metrics:
   `metrics/explore_run_20261127-073311-4c711239.json`.
-- Owner rule: stopped at the first unexpected result (the replay). Triage and improve wait for the owner.
+- Owner rule: stopped at the first unexpected result (the replay).
+- **Triage (owner, 07:58Z):** all 6 classes `real` (product issues), no `--new` because the pilot had no scripted run to
+  compare against, and no Jira ref. Recorded in `triage.json` only. **No signatures added** to
+  `profiles/report-editor/known/any.json` (owner decision). The two error-dialog and promise-rejection signatures would
+  match every later generic "unknown error" dialog and rejection, which `known.test.mjs` forbids. The four
+  INV_GONE_STAYS_GONE classes are not confirmed by a replay, have no Jira key, and may be BCIN-10935 (Will Not Fix).
+  The next run (with X9e) re-reports them so a replay can confirm each, and then it is added with its key.
 
 ### X9e (offline, test-first): the replay child runs without the system CA
 - Cause: `deps.mjs` `replayClass` starts `replay-window.mjs` as `process.execPath <script>`, without the parent's
