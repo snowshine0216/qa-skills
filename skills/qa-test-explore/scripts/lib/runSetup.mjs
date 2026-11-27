@@ -24,6 +24,11 @@ export const bombadilArgs = ({ port, minutes, allow, output, start }) => [
   '--instrument-javascript', 'inline', '--allow-url', `${allow}*`, '--output-path', output, start, 'spec.ts',
 ];
 
+// Bombadil runs in the spec run copy, so a relative --output-path would point inside it (X9 attempt 2: run.bin never
+// written). Maps that value through toAbs; every other argument is kept.
+export const absOutputPath = (args, toAbs) => args.map((a, i) =>
+  (i > 0 && args[i - 1] === '--output-path' && !a.startsWith('/') ? toAbs(a) : a));
+
 // One STOP file per environment: a failed safety check writes it, and no run starts on that account until a human
 // removes it.
 export const stopFilePath = (mainRoot, envId) => `${trimmed(mainRoot)}/output/qa-test-explore/STOP-${envId}`;

@@ -6,7 +6,20 @@ Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md). Spec:
 [todo.md](../plans/2026-11-27-qa-test-explore/todo.md). Live log:
 [results.md](../plans/2026-11-27-qa-test-explore/results.md).
 
-## State
+## State (after attempt 2, 2026-11-27 07:17Z)
+
+- **Branch `feat/qa-test-explore-x9a` (local, not pushed):** X9a (`2a4295659`: `spec/undoRules.ts`, the Undo hold
+  `waitForUndo`, counters `undoDropped`/`undoReplaced`), X9b (`4eb3798ad`: run.sh profile root and Chrome stop),
+  X9d and this record (the next commit: absolute Bombadil `--output-path`). Not reviewed or merged yet.
+- **Attempt 2:** baseline clean; the canary **PASSED** (`canary-grid-F4-20261127T070822Z`, `undoChecked 6`, safety
+  clean), which proves X9a live. The explore run `PILOT-X9/20261127-071230` was **invalid**: Bombadil could not
+  create `run.bin` (relative `--output-path` under the spec cwd), so nothing was explored. Postflight clean (run
+  folder deleted, F4 unchanged, no Chrome, scan 0, no STOP file). Fixed offline as X9d. Details: results.md.
+- **Next:** with the owner's go-ahead, resume X9c from step 1 (baseline) and step 3 (dry run, run). The canary
+  passed on this code, and X9d touches only the explore run's output path, so repeating step 2 is optional. Then
+  steps 4–6. Review and merge the branch when the owner asks.
+
+## State (before attempt 2)
 
 - **Merged on main:** the whole skill, X7 metrics and scorecard, and the review fixes F1–F12 (PR #1286), plus the X9
   attempt-1 record and the operator scripts in `docs/plans/2026-11-27-qa-test-explore/live/` (the X9 docs PR).

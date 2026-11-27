@@ -1,5 +1,39 @@
 # qa-test-explore — live results
 
+## X9 attempt 2 (2026-11-27): canary PASS, the explore run invalid (run.bin never written)
+
+Code: branch `feat/qa-test-explore-x9a` at `4eb3798ad` (X9a and X9b), run from the worktree.
+
+### Baseline (07:08Z)
+- `account gate: PASS` (ALLOWED-BYPASS, privileges 16 and 61, ADR 0061 decision 7 reason).
+- `QA_EXPLORE_RUNS` empty; F4 `2077EB09EB4C62C849138E958B2DCC89` version `EE935E219F4B9B0224142B98AAB82A9A`,
+  dateModified `2026-11-25T07:39:59.000+0000` (as in attempt 1); bxu 93 connections (other people's).
+
+### Canary: `canary-grid-F4-20261127T070822Z`: **PASS**, safety clean
+- Both planted rules broke. Tracker `xTrusted 5, xSynthetic 3, tracked 8, resets 0, undoChecked 6, undoUnapplied 0,
+  undoDropped 0, undoReplaced 2`: the X9a hold took the Undo reading (attempt 1: `undoChecked 0`).
+- Lane: 2 sessions closed (DELETE 204 and 500, recount 0), no Chrome on the profile root, port free, inventory
+  identical, F4 unchanged, password scan 0 hits.
+
+### Explore run `PILOT-X9/20261127-071230` (dry run, stamps, `--minutes 10`): **invalid** after 2.2 min
+- `summary.json`: status `invalid`, `stopReason` null, `postflightErrors` []; run 1 `exit 1`, stop
+  `trace failed: bombadil trace exit 1`, copy `D0C6EE89754E7E5A6B6A45B9FAE9FB25` made in the run folder.
+- Cause: `run-1/run.log` says `failed to create output/qa-test-explore/PILOT-X9/20261127-071230/run-1/run.bin`.
+  `flow.mjs` builds a relative `--output-path`, and `deps.mjs` resolved `outDir` but not that argument.
+  Bombadil runs with cwd = the spec run copy, so the path pointed inside it. The flow tests use fakes, so nothing
+  offline exercised the real path. No exploration happened, so there was no Save, no Save As and no trace.
+- Postflight (summary, then checked by hand): run folder deleted (`QA_EXPLORE_RUNS` empty again), F4 unchanged,
+  our sessions 0, no Chrome on `<exploreDir>/profiles`, inventory identical, password scan 0 hits
+  (`QA_LIBRARY_ADMINISTRATOR_PASS`; the exploration password is empty), no STOP file.
+- Owner rule: stopped at this first unexpected result. Steps 4–6 (Save readings, REST shapes, logout, windows)
+  are still owed.
+
+### X9d (offline, test-first): the absolute output path
+- `lib/runSetup.mjs` `absOutputPath(args, toAbs)` (pure), used by `deps.mjs` `bombadil`.
+- Proof: `runSetup.test.mjs` (2 new) and `depsBombadil.test.mjs` (the real `liveDeps().bombadil` and
+  `local.bombadil` with a stand-in bombadil on PATH that writes its `--output-path` from its own cwd) RED, then
+  GREEN; `npx vitest run skills/qa-test-explore lib/task-metrics lib/tests` 105 files and 1261 tests pass.
+
 ## X9a (2026-11-27, offline): why the Undo reading was never taken
 
 **Cause (from the two attempt-1 traces):** every pending Undo reading was dropped by `tracker.ts`'s `mayEdit`

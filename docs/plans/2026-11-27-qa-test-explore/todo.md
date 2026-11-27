@@ -35,4 +35,6 @@
   - [x] X9b (offline) `run.sh` creates the profile root, and stops its Chrome when the pid file is missing (attempt 1 left an orphan on port 9343).
     - `run.sh`: `mkdir -p` the profile root before the run copy (dry run included); `stop_chrome` kills by the pid file and always by `--user-data-dir=<profile>`, on both exits. Proof: `tests/formal_integration_pbt_run.sh` 6b–6d RED (3 failures), then 35/35 (a stand-in `node` starts a Chrome-like process and writes no pid file).
   - [ ] X9c Resume X9: canary PASS, then dry run, then the 10-minute run, then the independent postflight check.
+    - Attempt 2 (2026-11-27): baseline clean, **canary PASS** (`undoChecked 6`, safety clean); the explore run was **invalid** (run.bin never written: relative `--output-path` under the spec cwd). Postflight clean. Stopped ([results.md](results.md)).
+  - [x] X9d (offline) The explore run's Bombadil `--output-path` is absolute (`runSetup.mjs` `absOutputPath`, `deps.mjs`). Proof: `runSetup.test.mjs` and `depsBombadil.test.mjs` RED then GREEN; 105 files and 1261 tests.
   - Resume from [the X9 handoff](../../handoffs/2026-11-27-qa-test-explore-x9.md); operator scripts in [live/](live/).

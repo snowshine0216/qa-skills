@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ADMIN_VARS, allowPrefix, bombadilArgs, envVarProblems, isRunId, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
+import { ADMIN_VARS, absOutputPath, allowPrefix, bombadilArgs, envVarProblems, isRunId, prefixOf, runIdOf, startUrl, stopFilePath } from '../lib/runSetup.mjs';
 
 const LIB = 'https://h.example.test/MicroStrategyLibrary/';
 const APP = '6B59ABCDB05047AB8692F7C756A46ADA';
@@ -35,6 +35,26 @@ describe('bombadilArgs', () => {
       'browser', 'test-external', '--remote-debugger', 'http://127.0.0.1:9361', '--time-limit=10m',
       '--instrument-javascript', 'inline', '--allow-url', 'https://x/p/*', '--output-path', '/o/run.bin', 'https://x/p/i/edit', 'spec.ts',
     ]);
+  });
+});
+
+// X9 attempt 2: Bombadil runs in the spec run copy, so a relative --output-path pointed inside it and run.bin was
+// never written ("failed to create output/qa-test-explore/.../run.bin").
+describe('absOutputPath', () => {
+  const args = bombadilArgs({ port: 1, minutes: 1, allow: 'https://x/p/', output: 'output/x/run-1/run.bin', start: 'https://x/p/i/edit' });
+  const toAbs = p => `/main/${p}`;
+
+  it('makes a relative --output-path absolute and leaves every other argument as it was', () => {
+    const out = absOutputPath(args, toAbs);
+    expect(out[out.indexOf('--output-path') + 1]).toBe('/main/output/x/run-1/run.bin');
+    expect(out.filter((a, i) => a !== args[i])).toEqual(['/main/output/x/run-1/run.bin']);
+    expect(args).toContain('output/x/run-1/run.bin');
+  });
+
+  it('keeps an absolute --output-path, and arguments with none', () => {
+    const absolute = bombadilArgs({ port: 1, minutes: 1, allow: 'a', output: '/o/run.bin', start: 's' });
+    expect(absOutputPath(absolute, toAbs)).toEqual(absolute);
+    expect(absOutputPath(['trace', '--json', 'x'], toAbs)).toEqual(['trace', '--json', 'x']);
   });
 });
 
