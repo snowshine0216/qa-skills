@@ -1,5 +1,11 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-11-27 — Magpie QA routing
+
+- The owner confirmed that each shared Opus 5.5 route starts with Bedrock through the company Claude gateway, then tries Copilot and the Claude Code subscription in that order.
+- The Magpie Claude subscription bridge must inherit the existing Claude Code subscription proxy configuration and run with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`.
+- Source: owner clarification on 2026-11-27, captured in the [Magpie QA routing spec](../docs/2026-11-27-magpie-qa-routing/SPEC.md). Provider setup and live verification are pending.
+
 ## 2026-11-25 — R6 pilot Bombadil run on tec-l-1183620: tool and environment facts
 
 - Bombadil v0.8.0 `test-external` attaches to the page as it is and does not navigate to the origin URL; log the browser in straight onto the start page.
