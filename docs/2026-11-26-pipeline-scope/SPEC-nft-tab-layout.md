@@ -67,7 +67,7 @@ hard-coded. If there is no such row, there is no note.
 - **I/O**: `readSessionUsage` (ownCostIo) and `costSession` (costIo) also return `thinkingEffort`, from the main
   transcript and then the subagents, in first-seen order.
 - **Writers**: every attempt a skill builds from a session it read sets `thinking_effort` when it is known. This covers
-  qa-test-plan, qa-test-run, qa-wdio-author, qa-wdio-fix-jobs, defect-verify, automation-review and
+  qa-test-plan, qa-test-run, qa-test-explore, qa-wdio-author, qa-wdio-fix-jobs, defect-verify, automation-review and
   `stampedSessionsIo`. Backfilled records keep no effort. The backfill is not re-run.
 - **Scorecard**: `attemptView` adds `thinkingEffort`. For each function and each skill, the distinct attempt efforts
   across the records in the filter, with coverage (k of n records). The UI shows them:

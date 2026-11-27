@@ -4,9 +4,11 @@
 // status ok | invalid | stopped); an earlier one is `continued` — a later session (triage, improve) went on with the
 // same run. `stopped` is not used for that, because it is an explore status of its own (a failed safety check).
 // With no stamped session, the agent activity becomes one unavailable `unstamped` attempt (lib/task-metrics).
+// thinking_effort comes from the clipped usage's thinkingEffort when known, and is absent otherwise.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs';
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs';
 import { unstampedAttempt } from '../../../../../lib/task-metrics/unstamped.mjs';
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs';
 
 export const CONTINUED = 'continued';
 
@@ -25,11 +27,11 @@ const sessionModelOf = (usage, rates) => topModelOf(usage.main, rates) ?? topMod
 
 const attemptOf = ({ session, n, outcome, rates }) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null;
-  return {
+  return withThinkingEffort({
     n, kind: 'session', started_at: session.startedAt, ended_at: session.endedAt, outcome,
     model: (session.usage && sessionModelOf(session.usage, rates)) ?? 'unknown', elapsed_seconds: windowSeconds(session),
     llm_cost_usd: usd, cost_source: usd === null ? 'unavailable' : 'transcript',
-  };
+  }, session.usage?.thinkingEffort);
 };
 
 /** sessions, status (summary.json), activity (ISO times) → attempts; [] with neither a session nor activity. */
