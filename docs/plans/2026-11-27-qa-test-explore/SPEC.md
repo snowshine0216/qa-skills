@@ -1,6 +1,6 @@
 # Spec: qa-test-explore (Bombadil exploration skill) — V1
 
-Status: proposed (2026-11-27). Decision: [ADR 0061](../../adr/0061-qa-test-explore-skill.md). Supersedes the
+Status: approved (owner, 2026-11-27). Decision: [ADR 0061](../../adr/0061-qa-test-explore-skill.md). Supersedes the
 [T3.7 rotation spec](../2026-11-26-pbt-rotation/SPEC.md). Pilot evidence:
 [backtest-results.md](../2026-11-25-formal-integration/backtest-results.md).
 
@@ -19,12 +19,14 @@ User: the QA owner. They invoke it, triage its candidates and approve its improv
 1. **Invocation:** `/qa-test-explore` only (`disable-model-invocation: true`). Inputs: `--from-run <runDir>` (a
    finished qa-test-run: environment, build, objects, plan model if any) or `--env <id> --report <id>...`. A Jira
    key is optional (label and cost by feature).
-2. **Account and app per environment:** `QA_EXPLORE_<ENV>_USER` / `QA_EXPLORE_<ENV>_PASS` in the primary `.env`,
-   passing the account gate. A report-mode application is created once per environment (`create-app.mjs`, owner
+2. **Account and app per environment:** `QA_EXPLORE_<ENV>_LIBRARY_USER` / `QA_EXPLORE_<ENV>_LIBRARY_PASS` in the
+   primary `.env`, passing the account gate. Exception (owner, ADR 0061 decision 7): the tec-l-1183620 account holds the
+   bypass privileges on purpose; the gate result is recorded per run, and the changed-objects check below applies. A report-mode application is created once per environment (`create-app.mjs`, owner
    approval) and recorded in the environment's inventory.
 3. **Budget per invocation:** 2 exploration runs of 10 minutes (one per start object, or two on one), then replays of
    at most 2 unknown classes, with a 90-minute live cap; flags can lower these, raising them needs the owner.
-4. **Save:** allowed on run copies, Save As only into the run folder (ADR 0061 decision 3); `--no-save` turns it off.
+4. **Save:** on by default (owner): allowed on run copies, Save As only into the run folder (ADR 0061 decision 3);
+   `--no-save` turns it off.
 5. **Bombadil-only:** the tool lists the scripted run's defect candidates next to each Bombadil candidate; the owner
    marks "already found" or "new" in triage. The tool never decides it.
 
@@ -109,7 +111,8 @@ export function saveDecision({ kind, openId, runCopies, dialogFolder, runFolder 
 4. Each run writes `summary.json` (`qa-test-explore-run/v1`: inputs, profile version, runs, classes known or unknown,
    replay labels, deferred classes, live minutes, agent cost when known, safety results) and a `formal-pbt-run/v1`
    summary per Bombadil run; `candidates.md` lists each candidate with the scripted run's candidates beside it.
-5. After the run: inventory outside the run folder identical, the run folder deleted, 0 sessions, no Chrome left,
+5. After the run: every object the account changed during the run lies under the run folder (REST), inventory
+   outside the run folder identical, the run folder deleted, 0 sessions, no Chrome left,
    0 password hits; a failed check stops later runs on that account until the owner clears it.
 6. Self-improvement: triage updates `known/<env>.json` (A); `improve` updates `tuning.json` within its bounds and
    records the change (B); `improve` writes a spawn manifest and the improver's `proposals.md` (C). The check of the
@@ -126,8 +129,17 @@ export function saveDecision({ kind, openId, runCopies, dialogFolder, runFolder 
 - Joining qa-test-run as a stage, nightly scheduling, automatic triage or filing.
 - Replicated ddmin and a 1-minimal re-gate (useful loop C proposals, not V1 requirements).
 
-## Open Questions
+## Open Questions (resolved 2026-11-27)
+
+Owner: approved; Save on by default; creating one report-mode application per environment is OK; account
+`QA_EXPLORE_TEC_L_1183620_LIBRARY_USER` / `_PASS` added to the primary `.env`, with the bypass privileges kept on
+purpose for now (ADR 0061 decision 7).
+
+<details><summary>Questions as asked</summary>
+
 
 1. **Account:** which environment, the username, and the variable names (proposed `QA_EXPLORE_<ENV>_USER` / `_PASS`)?
 2. **Report-mode application:** may the skill create one per environment (once, recorded in the inventory)?
 3. **Save default:** on by default inside the fence with `--no-save` to turn it off (proposed), or off by default?
+
+</details>

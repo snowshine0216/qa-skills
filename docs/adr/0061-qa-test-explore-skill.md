@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed, 2026-11-27 (owner direction in chat). Amends [ADR 0060](0060-property-exploration-lane-unparked.md)
+Accepted, 2026-11-27 (owner, in chat: "approve, save on by default, app creation ok"). Amends [ADR 0060](0060-property-exploration-lane-unparked.md)
 decisions 2 and 4 and its "Revisit when". Builds on [ADR 0059](0059-formal-integration-direction.md) decision 3.
 Spec: [SPEC.md](../plans/2026-11-27-qa-test-explore/SPEC.md).
 
@@ -41,6 +41,11 @@ single-session ddmin, replay budget stops) and should shrink with use, not stay 
    nothing filed or sent automatically; credentials only in `.env`; one live session per exploration account; the
    `--allow-url` boundary; logout, lane sweep, `pkill` and a password scan after every run. Each environment needs
    its own exploration account that passes the account gate (no bypass privileges).
+7. **Owner exception (2026-11-27):** the tec-l-1183620 exploration account (`QA_EXPLORE_TEC_L_1183620_LIBRARY_USER`)
+   deliberately holds the bypass privileges; the owner may change it later. The gate's finding is recorded in every
+   run's summary instead of stopping the run, and is accepted only for that account. Because a fence failure could
+   then change objects the account would otherwise not be allowed to touch, the run adds a check: every object the
+   account changed during the run must lie under its run folder.
 
 ## Revisit when
 
