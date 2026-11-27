@@ -1,6 +1,6 @@
 # Implementation plan for Magpie QA routing
 
-[Terminal usage](../README.md) · [Requirements and routing matrix](../SPEC.md) · [Task checklist](todo.md)
+[Usage guide](../../reference/magpie-routing.md) · [Requirements and routing matrix](../SPEC.md) · [Task checklist](todo.md)
 
 ## Approach
 

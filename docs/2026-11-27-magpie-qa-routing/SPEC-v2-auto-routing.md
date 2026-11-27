@@ -22,7 +22,7 @@ Make `cc-magpie` usable without memorising commands:
 - Groups exist only in local Magpie state, created by hand. Live today: `qa-sonnet-medium`, `qa-sonnet-high`, `qa-locator`, `qa-sonnet-sol`, all with the Claude subscription first. No Opus group exists yet.
 - The gateway starts with `node lib/magpie-routing/cli/serve.mjs`, or on demand from `cc-magpie`.
 - Desktop tiers point straight at `claude/claude-{opus,sonnet,haiku}-5-5`.
-- The user guide is `docs/2026-11-27-magpie-qa-routing/README.md`.
+- The user guide was `docs/2026-11-27-magpie-qa-routing/README.md` (moved to `docs/reference/magpie-routing.md` in V2).
 
 ## New behavior
 

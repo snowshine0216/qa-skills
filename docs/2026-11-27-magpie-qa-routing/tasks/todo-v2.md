@@ -153,7 +153,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Verify: fixture JSON in evidence. Findings copied into the doc's fallback section.
   - Files: `lib/magpie-routing/tests/fallback-fixture.test.mjs` (or a script under `tests/` if it needs a live pilot), evidence.
 
-- [ ] **14. Reference doc and drift test.** Dependencies: 6, 9, 13. Size M.
+- [x] **14. Reference doc and drift test.** Done 2026-11-27: `docs/reference/magpie-routing.md` with generated rules, matrix and groups tables; old README removed and links updated; drift test fails on a doc-only or code-only change. Dependencies: 6, 9, 13. Size M.
   - Acceptance:
     - `docs/reference/magpie-routing.md` holds:
       - the commands
