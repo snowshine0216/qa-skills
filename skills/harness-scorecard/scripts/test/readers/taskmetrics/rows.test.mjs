@@ -92,3 +92,35 @@ describe('taskMetricRow facts (T21)', () => {
     expect(row.facts).toMatchObject({ steps: null, context: null, jiraKey: null, gateWallSeconds: null })
   })
 })
+
+describe('taskMetricRow date: the run day, not the write day (T21 follow-up)', () => {
+  const withAttempts = (record, stamps) => ({ ...record, attempts: record.attempts.map((a, i) => ({ ...a, started_at: stamps[i] })) })
+
+  it('a record rewritten days later is dated by its earliest attempt start (Asia/Shanghai)', () => {
+    const plan = fixture('d-bcin-6386-formal-r1.json')
+    expect(plan.recorded_at.slice(0, 10)).toBe('2026-11-26')
+    expect(rowOf(plan).date).toBe('2026-11-24')
+    expect(rowOf(fixture('d-bcin-6386-run-20261118-0952.json')).date).toBe('2026-11-18')
+  })
+
+  it('takes the earliest start, not the first attempt, across a Shanghai midnight', () => {
+    const record = withAttempts(fixture('d-bcin-6386-formal-r1.json'), ['2026-11-20T16:01:00.000Z', '2026-11-20T15:59:00.000Z'])
+    expect(rowOf(record).date).toBe('2026-11-20')
+  })
+
+  it('skips an attempt start that does not parse', () => {
+    const record = withAttempts(fixture('d-bcin-6386-formal-r1.json'), ['not-a-time', '2026-11-22T03:00:00.000Z'])
+    expect(rowOf(record).date).toBe('2026-11-22')
+  })
+
+  it('falls back to recorded_at when no attempt start parses', () => {
+    const record = withAttempts(fixture('d-bcin-6386-formal-r1.json'), [undefined, 'garbage'])
+    expect(rowOf(record).date).toBe('2026-11-26')
+    expect(rowOf({ ...record, attempts: [] }).date).toBe('2026-11-26')
+  })
+
+  it('the attempt timestamps still never leave the row', () => {
+    const record = fixture('d-bcin-6386-formal-r1.json')
+    expect(leaksTimestamps(record, rowOf(record))).toBe(false)
+  })
+})

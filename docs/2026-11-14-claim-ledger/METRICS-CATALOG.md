@@ -446,7 +446,9 @@ folders deep, never `metrics/versions/`, never through a symlink), validates eac
 `validateTaskMetrics` (`lib/task-metrics/`, `qa-task-metrics/v1`) and writes one `task-metric` row per
 valid file. An invalid or unreadable file is a warning and a quarantine entry on the `taskmetrics`
 receipt (reason `INVALID_TASK_METRICS`, status `partial`), never a row. Row id
-`task-metric:<skill>:<run_id>:<task_id>`; `date` is the local date (Asia/Shanghai) of `recorded_at`;
+`task-metric:<skill>:<run_id>:<task_id>`; `date` is the local date (Asia/Shanghai) the run started, the
+earliest `attempts[].started_at` that parses, else `recorded_at` (a record rewritten later stays on its run
+day; the attempt timestamps themselves never reach the row);
 `view` and `job` come from `context`, `model` from `model`. Facts: `skill`, `taskType`, `pipeline`,
 `platformVersion`, `roundId`, `attempt`, `attempts` (`n`, `kind`, `outcome`, `model`, `elapsed_seconds`,
 `llm_cost_usd`), `costUsd`, `costSource`, `elapsedSeconds`, `humanMinutes`, `agentVerdict`,
