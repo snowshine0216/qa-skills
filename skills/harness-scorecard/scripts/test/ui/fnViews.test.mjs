@@ -206,6 +206,35 @@ describe('New feature test → Escapes (SPEC-stage-3 §6)', () => {
   })
 })
 
+// X7b: the qa-test-explore outcomes from its explore_run task-metric records.
+describe('New feature test → Exploration', () => {
+  const explore = tm('explore_run:R1', {
+    date: '2026-11-27', skill: 'qa-test-explore', type: 'explore_run', runId: 'R1', roundId: 'BCIN-1140@explore-R1', pipeline: 'unknown', agentVerdict: 'ok',
+    context: { jira_key: 'BCIN-1140', replays: 2, candidates: 1, bombadil_only: 1, triaged: 3, live_minutes: 55.4 },
+  })
+  const nft = apiResponse('/api/functions', new URLSearchParams(), { rows: [...rows, explore], receipts }, '2026-11-30').body.functions.find((f) => f.id === 'new-feature-test')
+  const html = functionPanel(nft)
+  const tileOf = (id) => html.split('<article class="tile">').find((t) => t.includes(`<span>${id}</span>`)) ?? ''
+
+  it('has an Exploration section with the four explore tiles, labelled', () => {
+    expect(html).toContain('>Exploration</h2>')
+    ;['Confirmed explore candidates', 'Bombadil-only findings triaged real', 'Explore replays confirmed', 'Live Bombadil minutes'].forEach((label) => expect(html).toContain(label))
+  })
+
+  it('the counts read as counts and minutes, never as USD; the replay rate as a rate', () => {
+    expect(tileOf('explore.candidates')).toContain('<b>1</b>')
+    expect(tileOf('explore.bombadil-only')).toMatch(/<b>1 finding<\/b>[\s\S]*1 of 1 run triaged/)
+    expect(tileOf('explore.live-minutes')).toContain('<b>55 min</b>')
+    expect(tileOf('explore.replay-rate')).toContain('50%')
+    ;['explore.candidates', 'explore.bombadil-only', 'explore.live-minutes'].forEach((id) => expect(tileOf(id)).not.toContain('$'))
+    expect(tileOf('explore.live-minutes')).toContain('↓ lower is better')
+  })
+
+  it('an untriaged span says so instead of 0', () => {
+    expect(resultCell({ metricId: 'explore.bombadil-only', kind: 'total', state: 'unavailable', reason: 'NOT_TRIAGED' })).toContain('no explore run triaged yet')
+  })
+})
+
 describe('result cells for the new kinds', () => {
   it('total, duration and time ratios read as USD, days and hours; empty ones say why', () => {
     expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')

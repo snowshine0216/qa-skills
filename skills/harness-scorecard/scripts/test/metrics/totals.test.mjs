@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { TOTAL_METRICS, totalMetricFor } from '../../lib/metrics/totals.mjs'
 import { sessionRow } from './costFixtures.mjs'
 
-const ctx = { sources: new Map([['usage', { status: 'ok' }]]) }
+// New feature test also reads the qa-test-explore task metrics, optionally (X7b): both sources are collected here.
+const ctx = { sources: new Map([['usage', { status: 'ok' }], ['taskmetrics', { status: 'ok' }]]) }
 const DATE = '2026-11-21'
 const HAND_A = 'qa-test-plan/BCIN-1/20261121T0100Z-lib#hand'
 const HAND_B = 'qa-test-plan/BCIN-2/20261121T0300Z-lib#hand'
@@ -45,6 +46,11 @@ describe('a single-function session with run-cost rows', () => {
     const result = TOTAL_METRICS['cost.total:new-feature-test'](rows, ctx)
     expect(result).toMatchObject({ state: 'ok', value: 6, k: 1, n: 1, sharedAcross: { sessions: 0, costUsd: 0 } })
     expect(result.notes.outsideRunWindows).toEqual({ sessions: 1, costUsd: 4 })
+  })
+
+  it('without the taskmetrics source the New feature test total is partial (explore cost unread), never an error (X7b)', () => {
+    const usageOnly = { sources: new Map([['usage', { status: 'ok' }]]) }
+    expect(TOTAL_METRICS['cost.total:new-feature-test'](rows, usageOnly)).toMatchObject({ state: 'partial', value: 6, reasons: ['OPTIONAL_SOURCE_NOT_COLLECTED:taskmetrics'] })
   })
 
   it('time.active-total is Σ its runs\' AI time', () => {

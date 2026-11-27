@@ -16,6 +16,7 @@ import { hasSessionUsd, isPricedSession } from './sessionSpend.mjs'
 import { runCostBySession, runRowsOf, splitSession } from './sessionSplit.mjs'
 import { isAdoptedSkill } from '../readers/usage/adopted.mjs'
 import { hasTaskSource, taskOnlyTotal, taskPart } from './taskTotals.mjs'
+import { MIXED_TOTAL_FUNCTIONS } from './taskCost.mjs'
 
 const MEASURES = Object.freeze({
   'cost.total': { has: (s) => hasSessionUsd(s.facts), amount: (s) => s.facts.costUsd, split: 'costUsd', field: 'costUsd', coverage: 'COST_COVERAGE', none: 'COST_NOT_REPORTED' },
@@ -105,8 +106,9 @@ const sessionTotalMetricFor = (metric, fn, functions) => (rows, ctx) => {
   }
 }
 
-// Automation fix: the direct sessions plus the task metrics of its automation-review fixes. A part with
-// nothing to show leaves the other as it is; both parts add their value, k and n.
+// Automation fix: the direct sessions plus the task metrics of its automation-review fixes; New feature test: its
+// plan / run / author sessions plus the qa-test-explore explore_run records (X7b). A part with nothing to show
+// leaves the other as it is; both parts add their value, k and n.
 const mixedTotal = (metric, fn, functions) => {
   const sessions = sessionTotalMetricFor(metric, fn, functions)
   return (rows, ctx) => {
@@ -125,7 +127,7 @@ const mixedTotal = (metric, fn, functions) => {
 
 export const totalMetricFor = (metric, fn, functions = FUNCTIONS) => {
   if (!hasTaskSource(fn)) return sessionTotalMetricFor(metric, fn, functions)
-  return fn.id === 'automation-fix' ? mixedTotal(metric, fn, functions) : taskOnlyTotal(metric, fn)
+  return MIXED_TOTAL_FUNCTIONS.includes(fn.id) ? mixedTotal(metric, fn, functions) : taskOnlyTotal(metric, fn)
 }
 
 // A function with no skill keys (Feature delivery) has no sessions, so no totals.

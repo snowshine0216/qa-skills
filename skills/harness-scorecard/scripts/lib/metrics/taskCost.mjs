@@ -27,11 +27,17 @@ export const TASK_SOURCES = Object.freeze({
   verify: { skill: 'defect-verify', types: null, attempts: 'all', elapsed: 'attempts' },
 })
 
+// New feature test (X7b): qa-test-explore has no cost key (no cost.*:explore family); its explore_run records add to
+// the function's sessions, as Automation fix's script_fix records do (MIXED_TOTAL_FUNCTIONS, totals.mjs).
 export const FUNCTION_TASK_SOURCES = Object.freeze({
   'automation-review': { skill: 'automation-review', types: REVIEW_TYPES, attempts: 'all', elapsed: 'review_run' },
   'automation-fix': TASK_SOURCES.fixareview,
   'defect-verify': TASK_SOURCES.verify,
+  'new-feature-test': { skill: 'qa-test-explore', types: ['explore_run'], attempts: 'all', elapsed: 'attempts' },
 })
+
+// The functions whose totals are their sessions plus their task-metric records; the rest read only one of the two.
+export const MIXED_TOTAL_FUNCTIONS = Object.freeze(['automation-fix', 'new-feature-test'])
 
 const sum = (values) => values.reduce((total, v) => total + v, 0)
 

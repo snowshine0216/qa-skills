@@ -29,6 +29,12 @@ const run = (runId, key, extra = {}) => record(`test_run:${runId}`, {
   skill: 'qa-test-run', taskType: 'test_run', runId, roundId: `${key}@run-${runId}`, jiraKey: key, costUsd: 6, steps: RUN_STEPS,
   humanMinutes: 2, gateWallSeconds: 30, elapsedSeconds: 2000, agentVerdict: 'finished', ...extra,
 })
+// A qa-test-explore run (X7b): the coordinator agent step and the Bombadil machine step (group machine, not pbt).
+const EXPLORE_STEPS = [step('coordinator', 'agent', 2.5, { tokens: 250, ai: 25 }), step('bombadil', 'machine', 0, { tokens: 0, ai: null, machine: 3324 })]
+const explore = (runId, key, extra = {}) => record(`explore_run:${runId}`, {
+  skill: 'qa-test-explore', taskType: 'explore_run', runId, roundId: `${key}@explore-${runId}`, jiraKey: key, costUsd: 2.5, steps: EXPLORE_STEPS,
+  humanMinutes: 6, gateWallSeconds: null, elapsedSeconds: 900, agentVerdict: 'ok', context: { jira_key: key, unstamped_activity: 0 }, ...extra,
+})
 const options = { filter: {} }
 const featureOf = (view, key) => view.features.find((f) => f.key === key)
 
@@ -74,6 +80,14 @@ describe('featureRounds: round entries and their order', () => {
     expect(ids).toEqual(['BCIN-1@plan-r2', 'BCIN-1@plan-r10', 'BCIN-1@plan-r1', 'BCIN-1@run-20261118-0952', 'BCIN-1@run-20261120-1000', 'BCIN-1-a'])
   })
 
+  it('explore runs sit after the test runs and before the author runs, by runId (X7b)', () => {
+    const author = record('author:BCIN-1', { skill: 'qa-wdio-author', taskType: 'author_run', runId: 'BCIN-1-a', costUsd: 1 })
+    const rows = [author, explore('20261127-1015', 'BCIN-1'), run('20261120-1000', 'BCIN-1'), explore('20261126-0900', 'BCIN-1'), plan('BCIN-1', 1)]
+    const rounds = featureRounds(rows, options).features[0].rounds
+    expect(rounds.map((r) => r.skill)).toEqual(['qa-test-plan', 'qa-test-run', 'qa-test-explore', 'qa-test-explore', 'qa-wdio-author'])
+    expect(rounds.map((r) => r.id ?? r.folder)).toEqual(['BCIN-1@plan-r1', 'BCIN-1@run-20261120-1000', 'BCIN-1@explore-20261126-0900', 'BCIN-1@explore-20261127-1015', 'BCIN-1-a'])
+  })
+
   it('a round carries its skill, version, folder, n, verdict, decision and reason, cost source, steps and attempts', () => {
     const r2 = plan('BCIN-6386-formal', 2, { decision: 'approved', agentVerdict: 'review', context: { folder: 'BCIN-6386-formal', decision_reason: 'ok', unstamped_activity: 0 } })
     const [round] = featureRounds([r2], options).features[0].rounds
@@ -88,9 +102,36 @@ describe('featureRounds: round entries and their order', () => {
   it('round totals split USD by skill and by TLA+ / PBT step group, and sum tokens, AI and machine time', () => {
     const [round] = featureRounds([plan('BCIN-1', 1)], options).features[0].rounds
     expect(round.totals).toEqual({
-      usd: 3.75, planUsd: 3.75, runUsd: 0, authorUsd: 0, tlaUsd: 0.5, pbtUsd: 0.25, tokens: 300, aiSeconds: 30,
+      usd: 3.75, planUsd: 3.75, runUsd: 0, exploreUsd: 0, authorUsd: 0, tlaUsd: 0.5, pbtUsd: 0.25, tokens: 300, aiSeconds: 30,
       machineSeconds: 635, tlaMachineSeconds: 37, pbtMachineSeconds: 598, ownerMinutes: 5, gateWallSeconds: 600, planGateSeconds: 600, runGateSeconds: 0, elapsedSeconds: 1000, unstampedActivity: 0,
     })
+  })
+})
+
+describe('featureRounds: explore rounds (X7b)', () => {
+  it('a qa-test-explore record is a round of its Jira key; its USD lands in exploreUsd only', () => {
+    const view = featureRounds([plan('BCIN-1', 1), explore('20261127-1015', 'BCIN-1')], options)
+    expect(view.features.map((f) => f.key)).toEqual(['BCIN-1'])
+    const round = view.features[0].rounds[1]
+    expect(round).toMatchObject({ skill: 'qa-test-explore', taskType: 'explore_run', folder: '20261127-1015', verdict: 'ok', usd: 2.5 })
+    expect(round.totals).toMatchObject({ usd: 2.5, exploreUsd: 2.5, planUsd: 0, runUsd: 0, authorUsd: 0, planGateSeconds: 0, runGateSeconds: 0 })
+    expect(view.features[0].totals).toMatchObject({ usd: 6.25, planUsd: 3.75, exploreUsd: 2.5 })
+  })
+
+  it('Bombadil machine time counts as machine time, never as plan-time PBT', () => {
+    const [round] = featureRounds([explore('20261127-1015', 'BCIN-1')], options).features[0].rounds
+    expect(round.totals).toMatchObject({ machineSeconds: 3324, pbtMachineSeconds: 0, pbtUsd: 0, tlaUsd: 0, tokens: 250 })
+  })
+
+  it('an unavailable explore run blanks exploreUsd and the feature USD, not the plan USD', () => {
+    const view = featureRounds([plan('BCIN-1', 1), explore('R1', 'BCIN-1', { costUsd: null, costSource: 'unavailable' })], options)
+    expect(view.features[0].totals).toMatchObject({ usd: null, exploreUsd: null, planUsd: 3.75 })
+    expect([view.features[0].k, view.features[0].n]).toEqual([1, 2])
+  })
+
+  it('an explore run keyed by an environment id only (no Jira key) is the no-feature row', () => {
+    const view = featureRounds([explore('R1', null, { roundId: 'tec-l-1183620@explore-R1', context: { jira_key: null, unstamped_activity: 0 } })], options)
+    expect(view.features.map((f) => f.key)).toEqual([null])
   })
 })
 

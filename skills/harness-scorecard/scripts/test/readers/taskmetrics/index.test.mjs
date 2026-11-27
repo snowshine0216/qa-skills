@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readTaskMetricRows } from '../../../lib/readers/taskmetrics/index.mjs'
 import { ownerExample } from '../../../../../../lib/task-metrics/tests/fixtures.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
+import { taskMetricsSlug } from '../../../../../../lib/task-metrics/paths.mjs'
+import { buildExploreRunRecord } from '../../../../../qa-test-explore/scripts/lib/metrics/record.mjs'
+import { T, entry, interval, summary, triage } from '../../../../../qa-test-explore/scripts/test/metrics/fixtures.mjs'
 
 const READ_AT = '2026-11-26T05:00:00.000Z'
 const put = (root, rel, value) => {
@@ -78,6 +81,22 @@ describe('readTaskMetricRows', () => {
     const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
     expect(out.rows).toEqual([])
     expect(out.receipts[0]).toMatchObject({ status: 'ok', itemsRead: 0 })
+  })
+
+  // X7b: a qa-test-explore run writes its explore_run record under output/qa-test-explore/<KEY>/<runId>/metrics/.
+  it('a qa-test-explore explore_run record becomes a task-metric row of its Jira key, context kept', () => {
+    const session = { sessionId: 's1', runtime: 'claude', startedAt: T('10:14:00'), endedAt: T('11:45:00'), usage: { main: [entry('10:14:00', 4000, 200)], active: [interval('10:14:00', 30_000)], subagents: [] } }
+    const record = buildExploreRunRecord({ summary, triage, sessions: [session], activity: [summary.startedAt, summary.endedAt], harnessVersion: '0.2.0', recordedAt: T('12:10:05') })
+    put(root, `qa-test-explore/BCIN-1234/20261127-101500/metrics/${taskMetricsSlug(record.task_id)}.json`, record)
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.receipts[0]).toMatchObject({ sourceId: 'taskmetrics', status: 'ok', itemsRead: 1 })
+    const [row] = out.rows
+    expect(validateRow(row)).toEqual({ ok: true, errors: [] })
+    expect(row.facts).toMatchObject({
+      skill: 'qa-test-explore', taskType: 'explore_run', runId: '20261127-101500', roundId: 'BCIN-1234@explore-20261127-101500', jiraKey: 'BCIN-1234', agentVerdict: 'ok',
+    })
+    expect(row.facts.steps.map((s) => [s.name, s.group])).toEqual([['coordinator', 'agent'], ['bombadil', 'machine']])
+    expect(row.facts.context).toMatchObject({ replays: 2, candidates: 1, bombadil_only: 1, triaged: 3, live_minutes: 55.4 })
   })
 
   it('a main root with no output folder reports the source unavailable', () => {
