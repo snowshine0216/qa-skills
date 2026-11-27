@@ -1,0 +1,435 @@
+
+  <section class="section intro"><p class="lead">Behavior models (TLA+) and property-based exploration (PBT) in qa-test-plan: what each did, what it cost, and whether the base model is getting better. Counts and shares only: no targets.</p>
+    <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
+    <dl class="fn-counts"><div class="fn-count"><dt>Plans with a behavior model</dt><dd>1</dd><dd class="fn-count-sub">qa-test-plan folders with model/ or a coverage record</dd></div><div class="fn-count"><dt>PBT runs</dt><dd>5</dd><dd class="fn-count-sub">Bombadil explorations with a summary.json</dd></div><div class="fn-count"><dt>Open base backlog rows</dt><dd>15</dd><dd class="fn-count-sub">every surface, BG-n rows still open</dd></div></dl></section>
+  
+  <section class="section" aria-labelledby="h-formal-verification-0">
+    <div class="section-head"><h2 id="h-formal-verification-0">What TLA+ did</h2><p>TLC run records, coverage records and each plan model/coverage.md Results table</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>formal.tla.plans</span><span></span></div>
+    <h3>Plans with a behavior model</h3>
+    
+    <div class="tile-value"><b>1</b> </div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>formal.tla.arrow-coverage</span><span></span></div>
+    <h3>Model arrows covered by a case</h3>
+    
+    <div class="tile-value"><b>83%</b> <span class="note">38 / 46</span> 
+    <div class="ci" role="img" aria-label="83%, 95% interval 69% to 91%">
+         <span class="ci-range" style="left:69.2766461640184%;width:21.63756218015276%"></span>
+         <span class="ci-point" style="left:calc(82.6086956521739% - 1px)"></span>
+       </div><span class="note">95% CI 69%–91%</span></div>
+    
+    <p class="note">Latest coverage record per plan; arrows the check could not map stay misses.</p>
+    <button type="button" class="link-button units-link" data-units="formal.tla.arrow-coverage">Show the 46 behind this</button>
+  </article><article class="tile">
+    <div class="tile-head"><span>formal.tla.results-placed</span><span></span></div>
+    <h3>Model results placed in the plan</h3>
+    
+    <div class="tile-value"><b>83%</b> <span class="note">5 / 6</span> 
+    <div class="ci" role="img" aria-label="83%, 95% interval 44% to 97%">
+         <span class="ci-range" style="left:43.64971749742326%;width:53.34494556139524%"></span>
+         <span class="ci-point" style="left:calc(83.33333333333334% - 1px)"></span>
+       </div><span class="note">95% CI 44%–97%</span></div>
+    
+    <p class="note">Placed = went to a Qn, an alignment row, a case or a BG backlog row.</p>
+    <button type="button" class="link-button units-link" data-units="formal.tla.results-placed">Show the 6 behind this</button>
+  </article><article class="tile">
+    <div class="tile-head"><span>formal.tla.able-to-fail</span><span></span></div>
+    <h3>Models that were able to fail</h3>
+    
+    <div class="tile-value"><b>100%</b> <span class="note">1 / 1</span> 
+    <div class="ci" role="img" aria-label="100%, 95% interval 21% to 100%">
+         <span class="ci-range" style="left:20.65493117918027%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(100% - 1px)"></span>
+       </div><span class="note">95% CI 21%–100%</span></div>
+    
+    <p class="note">The able-to-fail copy broke a rule the latest check run holds.</p>
+    <button type="button" class="link-button units-link" data-units="formal.tla.able-to-fail">Show the 1 behind this</button>
+  </article></div>
+    <figure class="fv-visual" id="fv-tla" aria-labelledby="fv-tla-name">
+    <figcaption id="fv-tla-name" class="fv-caption">TLA+ funnel per plan: states, arrows, coverage, results and where they went</figcaption>
+    <svg class="fv-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs><pattern id="fv-hatch" patternUnits="userSpaceOnUse" width="1.6" height="10"><rect class="fv-hatch-line" x="0" y="0" width="0.7" height="10"></rect></pattern></defs></svg><ul class="fv-legend" aria-label="Funnel colours"><li><i class="fv-swatch fv-states" aria-hidden="true"></i>states</li><li><i class="fv-swatch fv-covered" aria-hidden="true"></i>covered</li><li><i class="fv-swatch fv-not-tested" aria-hidden="true"></i>not tested</li><li><i class="fv-swatch fv-unmapped" aria-hidden="true"></i>unmapped (striped)</li><li><i class="fv-swatch fv-place-question" aria-hidden="true"></i>to Q</li><li><i class="fv-swatch fv-place-alignment" aria-hidden="true"></i>to Align</li><li><i class="fv-swatch fv-place-case" aria-hidden="true"></i>to TC</li><li><i class="fv-swatch fv-place-backlog" aria-hidden="true"></i>to BG</li><li><i class="fv-swatch fv-place-none" aria-hidden="true"></i>went nowhere (outlined)</li></ul><div class="fv-plan">
+    <h3 class="fv-plan-title">BCIN-6386-formal</h3>
+    <div class="fv-funnel"><div class="fv-row "><span class="fv-label">Distinct states</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Distinct states: 214,772" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-states"><title>214,772 distinct states</title></rect></svg><span class="fv-value"><b>214,772</b> <small>of 1,284,310 generated</small></span></div><div class="fv-row "><span class="fv-label">Arrows</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Arrows: 46; 38 covered by a case, 6 not tested, 2 unmapped" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="82.609" height="10" class="fv-covered"><title>38 covered by a case</title></rect><rect x="82.609" y="0" width="13.043" height="10" class="fv-not-tested"><title>6 not tested</title></rect><rect x="95.652" y="0" width="4.348" height="10" class="fv-unmapped"><title>2 unmapped</title></rect></svg><span class="fv-value"><b>46 arrows</b> <small>38 covered · 6 not tested · 2 unmapped</small></span></div><div class="fv-row "><span class="fv-label">Results</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="6 results: Went to a question: 1, Went to an alignment row: 1, Went to a case: 1, Went to a BG row: 2, Went nowhere: 1" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="16.667" height="10" class="fv-place-question"><title>Went to a question: 1</title></rect><rect x="16.667" y="0" width="16.667" height="10" class="fv-place-alignment"><title>Went to an alignment row: 1</title></rect><rect x="33.333" y="0" width="16.667" height="10" class="fv-place-case"><title>Went to a case: 1</title></rect><rect x="50.000" y="0" width="33.333" height="10" class="fv-place-backlog"><title>Went to a BG row: 2</title></rect><rect x="83.333" y="0" width="16.667" height="10" class="fv-place-none"><title>Went nowhere: 1</title></rect></svg><span class="fv-value"><b>6 results</b> <small>Q 1 · Align 1 · TC 1 · BG 2 · none 1</small></span></div></div>
+    <dl class="fv-facts">
+      <div><dt>TLC machine time</dt><dd>4 min over 3 TLC runs · coverage check 18 s</dd></div>
+      <div><dt>Able to fail</dt><dd>Able to fail: the able-to-fail run broke INV_RemoveFromReportGone, INV_XRemovesOnlyFromGrid</dd></div>
+    </dl>
+  </div>
+    <p class="note">Each bar is scaled within its own unit: states, arrows, results.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">TLA+ funnel per plan</caption>
+      <thead><tr><th scope="col">Stage</th><th scope="col">Value</th></tr></thead>
+      <tbody><tr><th scope="row">Distinct states</th><td>214,772</td></tr><tr><th scope="row">Arrows</th><td>46</td></tr><tr><th scope="row">Covered by a case</th><td>38</td></tr><tr><th scope="row">Not tested</th><td>6</td></tr><tr><th scope="row">Unmapped</th><td>2</td></tr><tr><th scope="row">Results</th><td>6</td></tr><tr><th scope="row">Went to a question</th><td>1</td></tr><tr><th scope="row">Went to an alignment row</th><td>1</td></tr><tr><th scope="row">Went to a case</th><td>1</td></tr><tr><th scope="row">Went to a BG row</th><td>2</td></tr><tr><th scope="row">Went nowhere</th><td>1</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  <section class="section" aria-labelledby="h-formal-verification-1">
+    <div class="section-head"><h2 id="h-formal-verification-1">Which arrows each plan tests</h2><p>each plan model/coverage.md arrows · formal/compare.json (the old plan, a hand-made judgement) · formal/walks.json</p></div>
+    
+    <figure class="fv-visual" id="fv-heatmap" aria-labelledby="fv-heatmap-name">
+    <figcaption id="fv-heatmap-name" class="fv-caption">Model arrows by start state and step: which plan tests each</figcaption>
+    <div class="fv-hm-plan"><h3 class="fv-plan-title">BCIN-6386-formal</h3>
+    <div class="fv-hm-controls"><fieldset class="fv-toggle"><legend>Old plan BCIN-6386</legend>
+    <label><input type="radio" name="fv-hm-bcin-6386-formal" value="frozen" checked>at freeze</label><label><input type="radio" name="fv-hm-bcin-6386-formal" value="final">final</label>
+  </fieldset><ul class="fv-legend" aria-label="Arrow colours"><li><i class="fv-swatch fv-hm-both" aria-hidden="true"></i>both plans</li><li><i class="fv-swatch fv-hm-model" aria-hidden="true"></i>model plan only</li><li><i class="fv-swatch fv-hm-old" aria-hidden="true"></i>old plan only</li><li><i class="fv-swatch fv-hm-neither" aria-hidden="true"></i>neither plan</li></ul></div>
+    <p class="note">Old plan BCIN-6386, compared 2026-11-25: an arrow counts when an old case step exercises it (formal/compare.json, a judgement).</p>
+    <div class="fv-hm-mode fv-hm-mode-frozen"><dl class="fv-hm-tiles"><div><dt>Arrows</dt> <dd>3</dd></div><div><dt>Model plan covers</dt> <dd>2</dd></div><div><dt>BCIN-6386 covers</dt> <dd>1 <small>at freeze</small></dd></div><div><dt>Both plans</dt> <dd>1</dd></div><div><dt>Neither plan</dt> <dd>1</dd></div></dl><p class="note fv-hm-hint">Scroll the grid sideways to see every step.</p><div class="fv-hm-scroll" role="region" tabindex="0" aria-label="Heatmap grid, scrolls sideways on a narrow screen"><div class="fv-hm-grid" style="grid-template-columns: var(--fv-hm-from-width) repeat(2, minmax(2.6rem, 1fr)) 4.5rem">
+    <div class="fv-hm-corner">Start state · step</div><div class="fv-hm-col"><span class="fv-hm-step">you choose Undo</span></div><div class="fv-hm-col"><span class="fv-hm-step">you click &quot;x&quot; on a grid object</span></div><div class="fv-hm-col fv-hm-col-total"><span>Total</span></div><div class="fv-hm-from">Editor live, setting remove-from-grid</div><div class="fv-hm-cell fv-hm-empty"></div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-grid, you click &quot;x&quot; on a grid object: 1 arrow: to Object gone from the grid, still in report, both plans" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-both" data-status="both"><title>#1 Editor live, setting remove-from-grid → you click &quot;x&quot; on a grid object → Object gone from the grid, still in report
+Status: both plans
+Model plan: TC-01
+Old plan: TC-05 s2 (at freeze)</title></rect></svg></div><div class="fv-hm-total"><b>1</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Editor live, setting remove-from-grid: 1 arrow, 1 both plans, 0 model plan only, 0 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-hm-both"><title>1 both plans</title></rect></svg></div><div class="fv-hm-from">Editor live, setting remove-from-report</div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-report, you choose Undo: 1 arrow: to Object back in the report, neither plan" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-neither" data-status="neither"><title>#3 Editor live, setting remove-from-report → you choose Undo → Object back in the report
+Status: neither plan
+Not tested: Undo is not armed by &quot;x&quot; (base P10)
+Old plan: TC-31 s4 (added after the freeze)</title></rect></svg></div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-report, you click &quot;x&quot; on a grid object: 1 arrow: to Object gone from the report, model plan only" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-model" data-status="model"><title>#2 Editor live, setting remove-from-report → you click &quot;x&quot; on a grid object → Object gone from the report
+Status: model plan only
+Model plan: TC-07
+Old plan: not exercised</title></rect></svg></div><div class="fv-hm-total"><b>2</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Editor live, setting remove-from-report: 2 arrows, 0 both plans, 1 model plan only, 0 old plan only, 1 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="50.000" height="10" class="fv-hm-model"><title>1 model plan only</title></rect><rect x="50.000" y="0" width="50.000" height="10" class="fv-hm-neither"><title>1 neither plan</title></rect></svg></div><div class="fv-hm-from fv-hm-foot">Total</div><div class="fv-hm-total"><b>1</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="you choose Undo: 1 arrow, 0 both plans, 0 model plan only, 0 old plan only, 1 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-hm-neither"><title>1 neither plan</title></rect></svg></div><div class="fv-hm-total"><b>2</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="you click &quot;x&quot; on a grid object: 2 arrows, 1 both plans, 1 model plan only, 0 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="50.000" height="10" class="fv-hm-both"><title>1 both plans</title></rect><rect x="50.000" y="0" width="50.000" height="10" class="fv-hm-model"><title>1 model plan only</title></rect></svg></div><div class="fv-hm-total"><b>3</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="All arrows: 3 arrows, 1 both plans, 1 model plan only, 0 old plan only, 1 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="33.333" height="10" class="fv-hm-both"><title>1 both plans</title></rect><rect x="33.333" y="0" width="33.333" height="10" class="fv-hm-model"><title>1 model plan only</title></rect><rect x="66.667" y="0" width="33.333" height="10" class="fv-hm-neither"><title>1 neither plan</title></rect></svg></div>
+  </div></div></div><div class="fv-hm-mode fv-hm-mode-final"><dl class="fv-hm-tiles"><div><dt>Arrows</dt> <dd>3</dd></div><div><dt>Model plan covers</dt> <dd>2</dd></div><div><dt>BCIN-6386 covers</dt> <dd>2 <small>final</small></dd></div><div><dt>Both plans</dt> <dd>1</dd></div><div><dt>Neither plan</dt> <dd>0</dd></div></dl><p class="note fv-hm-hint">Scroll the grid sideways to see every step.</p><div class="fv-hm-scroll" role="region" tabindex="0" aria-label="Heatmap grid, scrolls sideways on a narrow screen"><div class="fv-hm-grid" style="grid-template-columns: var(--fv-hm-from-width) repeat(2, minmax(2.6rem, 1fr)) 4.5rem">
+    <div class="fv-hm-corner">Start state · step</div><div class="fv-hm-col"><span class="fv-hm-step">you choose Undo</span></div><div class="fv-hm-col"><span class="fv-hm-step">you click &quot;x&quot; on a grid object</span></div><div class="fv-hm-col fv-hm-col-total"><span>Total</span></div><div class="fv-hm-from">Editor live, setting remove-from-grid</div><div class="fv-hm-cell fv-hm-empty"></div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-grid, you click &quot;x&quot; on a grid object: 1 arrow: to Object gone from the grid, still in report, both plans" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-both" data-status="both"><title>#1 Editor live, setting remove-from-grid → you click &quot;x&quot; on a grid object → Object gone from the grid, still in report
+Status: both plans
+Model plan: TC-01
+Old plan: TC-05 s2 (at freeze)</title></rect></svg></div><div class="fv-hm-total"><b>1</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Editor live, setting remove-from-grid: 1 arrow, 1 both plans, 0 model plan only, 0 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-hm-both"><title>1 both plans</title></rect></svg></div><div class="fv-hm-from">Editor live, setting remove-from-report</div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-report, you choose Undo: 1 arrow: to Object back in the report, old plan only" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-old" data-status="old"><title>#3 Editor live, setting remove-from-report → you choose Undo → Object back in the report
+Status: old plan only
+Not tested: Undo is not armed by &quot;x&quot; (base P10)
+Old plan: TC-31 s4 (added after the freeze)</title></rect></svg></div><div class="fv-hm-cell"><svg class="fv-hm-squares" viewBox="0 0 10 10" width="10" height="10" role="img" aria-label="Editor live, setting remove-from-report, you click &quot;x&quot; on a grid object: 1 arrow: to Object gone from the report, model plan only" focusable="false"><rect x="0" y="0" width="10" height="10" rx="2" class="fv-sq fv-hm-model" data-status="model"><title>#2 Editor live, setting remove-from-report → you click &quot;x&quot; on a grid object → Object gone from the report
+Status: model plan only
+Model plan: TC-07
+Old plan: not exercised</title></rect></svg></div><div class="fv-hm-total"><b>2</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Editor live, setting remove-from-report: 2 arrows, 0 both plans, 1 model plan only, 1 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="50.000" height="10" class="fv-hm-model"><title>1 model plan only</title></rect><rect x="50.000" y="0" width="50.000" height="10" class="fv-hm-old"><title>1 old plan only</title></rect></svg></div><div class="fv-hm-from fv-hm-foot">Total</div><div class="fv-hm-total"><b>1</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="you choose Undo: 1 arrow, 0 both plans, 0 model plan only, 1 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-hm-old"><title>1 old plan only</title></rect></svg></div><div class="fv-hm-total"><b>2</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="you click &quot;x&quot; on a grid object: 2 arrows, 1 both plans, 1 model plan only, 0 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="50.000" height="10" class="fv-hm-both"><title>1 both plans</title></rect><rect x="50.000" y="0" width="50.000" height="10" class="fv-hm-model"><title>1 model plan only</title></rect></svg></div><div class="fv-hm-total"><b>3</b><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="All arrows: 3 arrows, 1 both plans, 1 model plan only, 1 old plan only, 0 neither plan" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="33.333" height="10" class="fv-hm-both"><title>1 both plans</title></rect><rect x="33.333" y="0" width="33.333" height="10" class="fv-hm-model"><title>1 model plan only</title></rect><rect x="66.667" y="0" width="33.333" height="10" class="fv-hm-old"><title>1 old plan only</title></rect></svg></div>
+  </div></div></div>
+  </div>
+    <p class="note">One square per arrow (a different resulting state). Hover a square for its cases or its reason. Totals count arrows.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Model arrows and the plans that test them</caption>
+      <thead><tr><th scope="col">#</th><th scope="col">From</th><th scope="col">Step</th><th scope="col">To</th><th scope="col">Model plan</th><th scope="col">Old plan at freeze</th><th scope="col">Old plan final</th></tr></thead>
+      <tbody><tr><th scope="row">1</th><td>Editor live, setting remove-from-grid</td><td>you click &quot;x&quot; on a grid object</td><td>Object gone from the grid, still in report</td><td>TC-01</td><td>TC-05 s2</td><td>TC-05 s2</td></tr><tr><th scope="row">2</th><td>Editor live, setting remove-from-report</td><td>you click &quot;x&quot; on a grid object</td><td>Object gone from the report</td><td>TC-07</td><td>not exercised</td><td>not exercised</td></tr><tr><th scope="row">3</th><td>Editor live, setting remove-from-report</td><td>you choose Undo</td><td>Object back in the report</td><td>Not tested: Undo is not armed by &quot;x&quot; (base P10)</td><td>not exercised</td><td>TC-31 s4</td></tr></tbody>
+    </table></div></details>
+  </figure><figure class="fv-visual" id="fv-walks" aria-labelledby="fv-walks-name">
+    <figcaption id="fv-walks-name" class="fv-caption">Test walks: the fewest short walks through the model that cover the target arrows</figcaption>
+    <div class="fv-walks"><h3 class="fv-plan-title">BCIN-6386-formal</h3>
+    <dl class="fv-hm-tiles"><div><dt>Walks</dt> <dd>2</dd></div><div><dt>Total steps</dt> <dd>6</dd></div><div><dt>Arrows covered</dt> <dd>2 of 2 case arrows</dd></div><div><dt>Step limit</dt> <dd>12 per walk</dd></div></dl>
+    <div class="fv-row "><span class="fv-label">Arrows covered</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="Arrows covered by the walks: 2 of 2 case arrows" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-covered"><title>2 of 2 case arrows covered</title></rect></svg><span class="fv-value"><b>2 of 2 case arrows</b></span></div>
+    <div class="fv-walk-list"><details class="fv-walk"><summary><b>W1</b> <span class="note">3 steps · 1 new arrow · TC-01 · start Report closed · ext.setting = &quot;grid&quot;</span></summary>
+    <ol class="fv-walk-steps"><li><span>you open the editor URL</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Editor paused, setting remove-from-grid</span>
+    </li><li><span>you resume data retrieval</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Editor live, setting remove-from-grid</span>
+    </li><li><span>you click &quot;x&quot; on a grid object</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Object gone from the grid, still in report</span>
+    <span class="chip fv-new-arrow">new arrow</span> <span class="chip chip-model">TC-01</span></li></ol></details><details class="fv-walk"><summary><b>W2</b> <span class="note">3 steps · 1 new arrow · TC-07 · start Report closed · ext.setting = &quot;report&quot;</span></summary>
+    <ol class="fv-walk-steps"><li><span>you open the editor URL</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Editor paused, setting remove-from-report</span>
+    </li><li><span>[ResumeRetrieval]</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Editor live, setting remove-from-report</span>
+    </li><li><span>you click &quot;x&quot; on a grid object</span> <span aria-hidden="true">→</span><span class="visually-hidden">then:</span> <span>Object gone from the report</span>
+    <span class="chip fv-new-arrow">new arrow</span> <span class="chip chip-model">TC-07</span></li></ol></details></div>
+  </div>
+    <p class="note">From formal/walks.json (qa-test-plan model-walks.mjs). A new arrow is the first time a walk covers it.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Test walks</caption>
+      <thead><tr><th scope="col">Walk</th><th scope="col">Steps</th><th scope="col">New arrows</th><th scope="col">Cases</th><th scope="col">Start</th><th scope="col">Fixture</th></tr></thead>
+      <tbody><tr><th scope="row">W1</th><td>3</td><td>1</td><td>TC-01</td><td>Report closed</td><td>ext.setting = &quot;grid&quot;</td></tr><tr><th scope="row">W2</th><td>3</td><td>1</td><td>TC-07</td><td>Report closed</td><td>ext.setting = &quot;report&quot;</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  <section class="section" aria-labelledby="h-formal-verification-2">
+    <div class="section-head"><h2 id="h-formal-verification-2">What the rules say</h2><p>the latest check run and its report.md · the newest check run of each cfg · rule comments in the feature and base .tla · the coverage.md Results table</p></div>
+    
+    <figure class="fv-visual" id="fv-rules" aria-labelledby="fv-rules-name">
+    <figcaption id="fv-rules-name" class="fv-caption">Model rules: what each says, whether it holds, and where a break went</figcaption>
+    <ul class="fv-legend" aria-label="Rule kinds"><li><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</li><li><i class="fv-swatch fv-rk-base" aria-hidden="true"></i>base rule</li><li><i class="fv-swatch fv-rk-reach" aria-hidden="true"></i>reach target</li></ul><div class="fv-rules-plan"><h3 class="fv-plan-title">BCIN-6386-formal</h3><div class="fv-rules"><article class="fv-rule fv-rule-breaks">
+    <div class="fv-rule-name"><code>INV_XRemovesOnlyFromGrid</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</span></div>
+    <p class="fv-rule-plain">with the setting on remove-from-grid, &quot;x&quot; leaves Report Objects as they were.</p>
+    <p class="fv-rule-result"><b>breaks in 7 steps</b></p>
+    <p class="fv-rule-went">went to <b>Q4</b></p>
+  </article><article class="fv-rule fv-rule-holds">
+    <div class="fv-rule-name"><code>INV_RemoveFromReportGone</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</span></div>
+    <p class="fv-rule-plain">an object removed from the report is gone from Report Objects.</p>
+    <p class="fv-rule-result"><b>holds over 214,772 states</b></p>
+    <p class="fv-rule-went"><span class="note">nothing to place (it holds)</span></p>
+  </article><article class="fv-rule fv-rule-holds">
+    <div class="fv-rule-name"><code>INV_UndoRestores</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</span></div>
+    <p class="fv-rule-plain">Undo after a grid removal brings the object back.</p>
+    <p class="fv-rule-result"><b>holds over 214,772 states</b></p>
+    <p class="fv-rule-went"><span class="note">nothing to place (it holds)</span></p>
+  </article><article class="fv-rule fv-rule-holds">
+    <div class="fv-rule-name"><code>INV_NoXWithoutPrivilege</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</span></div>
+    <p class="fv-rule-plain"><span class="note not-recorded">not recorded</span></p>
+    <p class="fv-rule-result"><b>holds over 214,772 states</b></p>
+    <p class="fv-rule-went"><span class="note">nothing to place (it holds)</span></p>
+  </article><article class="fv-rule fv-rule-holds">
+    <div class="fv-rule-name"><code>INV_GridMatchesReport</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-feature" aria-hidden="true"></i>feature rule</span></div>
+    <p class="fv-rule-plain">every grid object is a report object.</p>
+    <p class="fv-rule-result"><b>holds over 214,772 states</b></p>
+    <p class="fv-rule-went"><span class="note">nothing to place (it holds)</span></p>
+  </article><article class="fv-rule fv-rule-breaks">
+    <div class="fv-rule-name"><code>REACH_ReportModeX</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-reach" aria-hidden="true"></i>reach target</span></div>
+    <p class="fv-rule-plain">Q2: report mode with &quot;x&quot; offered on a grid object.</p>
+    <p class="fv-rule-result"><b>breaks in 5 steps</b></p>
+    <p class="fv-rule-went">went to <b>TC-07</b></p>
+  </article><article class="fv-rule fv-rule-breaks">
+    <div class="fv-rule-name"><code>REACH_SettingChangedMidEdit</code> <span class="chip fv-kind"><i class="fv-swatch fv-rk-reach" aria-hidden="true"></i>reach target</span></div>
+    <p class="fv-rule-plain">the setting changes in another tab while you edit.</p>
+    <p class="fv-rule-result"><b>breaks in 9 steps</b></p>
+    <p class="fv-rule-went">went to <b>Align 6</b></p>
+  </article></div></div>
+    <p class="note">Breaks: the latest check run. Holds: the newest check run of each cfg that held it, over its distinct states.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Model rules</caption>
+      <thead><tr><th scope="col">Rule</th><th scope="col">Plain words</th><th scope="col">Kind</th><th scope="col">Result</th><th scope="col">Went to</th></tr></thead>
+      <tbody><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>with the setting on remove-from-grid, &quot;x&quot; leaves Report Objects as they were.</td><td>feature rule</td><td>breaks in 7 steps</td><td>Q4</td></tr><tr><th scope="row">INV_RemoveFromReportGone</th><td>an object removed from the report is gone from Report Objects.</td><td>feature rule</td><td>holds over 214,772 states</td><td>nothing to place (it holds)</td></tr><tr><th scope="row">INV_UndoRestores</th><td>Undo after a grid removal brings the object back.</td><td>feature rule</td><td>holds over 214,772 states</td><td>nothing to place (it holds)</td></tr><tr><th scope="row">INV_NoXWithoutPrivilege</th><td>not recorded</td><td>feature rule</td><td>holds over 214,772 states</td><td>nothing to place (it holds)</td></tr><tr><th scope="row">INV_GridMatchesReport</th><td>every grid object is a report object.</td><td>feature rule</td><td>holds over 214,772 states</td><td>nothing to place (it holds)</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>Q2: report mode with &quot;x&quot; offered on a grid object.</td><td>reach target</td><td>breaks in 5 steps</td><td>TC-07</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>the setting changes in another tab while you edit.</td><td>reach target</td><td>breaks in 9 steps</td><td>Align 6</td></tr></tbody>
+    </table></div></details>
+  </figure><figure class="fv-visual" id="fv-story" aria-labelledby="fv-story-name">
+    <figcaption id="fv-story-name" class="fv-caption">Shortest break paths: each broken feature rule and reach target, step by step</figcaption>
+    <div class="fv-stories"><h3 class="fv-plan-title">BCIN-6386-formal</h3><section class="fv-story">
+    <h4><code>INV_XRemovesOnlyFromGrid</code> <small>feature rule · breaks in 7 steps · went to Q4</small></h4>
+    <p class="fv-story-plain">with the setting on remove-from-grid, &quot;x&quot; leaves Report Objects as they were.</p>
+    <ol class="fv-strip" aria-label="INV_XRemovesOnlyFromGrid: 7 steps from Report closed"><li class="fv-card fv-card-start"><span class="fv-card-k">0</span><span class="fv-card-state">Report closed</span><span class="fv-card-note">start</span></li><li class="fv-card"><span class="fv-card-k">1</span>
+    <span class="fv-card-step">you open the editor URL</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor paused, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">2</span>
+    <span class="fv-card-step">you resume data retrieval</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">3</span>
+    <span class="fv-card-step">you add an object to the grid</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid, grid changed (unsaved)</span>
+    </li><li class="fv-card"><span class="fv-card-k">4</span>
+    <span class="fv-card-step">you save or save as</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">5</span>
+    <span class="fv-card-step">the setting changes in another tab</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-report (not reloaded)</span>
+    </li><li class="fv-card"><span class="fv-card-k">6</span>
+    <span class="fv-card-step">you pause data retrieval</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor paused, setting remove-from-report (not reloaded)</span>
+    </li><li class="fv-card fv-card-break"><span class="fv-card-k">7</span>
+    <span class="fv-card-step">you click &quot;x&quot; on a grid object</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Object gone from the report</span>
+    <b class="fv-card-note">the rule breaks here</b></li></ol>
+  </section><section class="fv-story">
+    <h4><code>REACH_ReportModeX</code> <small>reach target · breaks in 5 steps · went to TC-07</small></h4>
+    <p class="fv-story-plain">Q2: report mode with &quot;x&quot; offered on a grid object.</p>
+    <ol class="fv-strip" aria-label="REACH_ReportModeX: 5 steps from Report closed"><li class="fv-card fv-card-start"><span class="fv-card-k">0</span><span class="fv-card-state">Report closed</span><span class="fv-card-note">start</span></li><li class="fv-card"><span class="fv-card-k">1</span>
+    <span class="fv-card-step">you open the report</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Consumption, saved report</span>
+    </li><li class="fv-card"><span class="fv-card-k">2</span>
+    <span class="fv-card-step">you click Edit</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">3</span>
+    <span class="fv-card-step">you close the editor or click Home</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Consumption, saved report</span>
+    </li><li class="fv-card"><span class="fv-card-k">4</span>
+    <span class="fv-card-step">the setting changes to remove-from-report</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Consumption, saved report, setting remove-from-report</span>
+    </li><li class="fv-card fv-card-break"><span class="fv-card-k">5</span>
+    <span class="fv-card-step">you click Edit</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-report</span>
+    <b class="fv-card-note">the target is reached here</b></li></ol>
+  </section><section class="fv-story">
+    <h4><code>REACH_SettingChangedMidEdit</code> <small>reach target · breaks in 9 steps · went to Align 6</small></h4>
+    <p class="fv-story-plain">the setting changes in another tab while you edit.</p>
+    <ol class="fv-strip" aria-label="REACH_SettingChangedMidEdit: 9 steps from Report closed"><li class="fv-card fv-card-start"><span class="fv-card-k">0</span><span class="fv-card-state">Report closed</span><span class="fv-card-note">start</span></li><li class="fv-card"><span class="fv-card-k">1</span>
+    <span class="fv-card-step">you open the editor URL</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor paused, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">2</span>
+    <span class="fv-card-step">you resume data retrieval</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">3</span>
+    <span class="fv-card-step">you add an object to the grid</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid, grid changed (unsaved)</span>
+    </li><li class="fv-card"><span class="fv-card-k">4</span>
+    <span class="fv-card-step">you undo or redo</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">5</span>
+    <span class="fv-card-step">you add an object to the grid</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid, grid changed (unsaved)</span>
+    </li><li class="fv-card"><span class="fv-card-k">6</span>
+    <span class="fv-card-step">you save or save as</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">7</span>
+    <span class="fv-card-step">you pause data retrieval</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor paused, setting remove-from-grid</span>
+    </li><li class="fv-card"><span class="fv-card-k">8</span>
+    <span class="fv-card-step">you resume data retrieval</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-grid</span>
+    </li><li class="fv-card fv-card-break"><span class="fv-card-k">9</span>
+    <span class="fv-card-step">the setting changes in another tab</span>
+    <span class="fv-card-state"><span aria-hidden="true">→ </span><span class="visually-hidden">then: </span>Editor live, setting remove-from-report (not reloaded)</span>
+    <b class="fv-card-note">the target is reached here</b></li></ol>
+  </section></div>
+    <p class="note">From the latest check run&#39;s report.md. Base rule breaks go to the base backlog and are not drawn here.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Shortest break paths</caption>
+      <thead><tr><th scope="col">Rule</th><th scope="col">Step</th><th scope="col">Action</th><th scope="col">Resulting state</th></tr></thead>
+      <tbody><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>0</td><td>start</td><td>Report closed</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>1</td><td>you open the editor URL</td><td>Editor paused, setting remove-from-grid</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>2</td><td>you resume data retrieval</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>3</td><td>you add an object to the grid</td><td>Editor live, setting remove-from-grid, grid changed (unsaved)</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>4</td><td>you save or save as</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>5</td><td>the setting changes in another tab</td><td>Editor live, setting remove-from-report (not reloaded)</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>6</td><td>you pause data retrieval</td><td>Editor paused, setting remove-from-report (not reloaded)</td></tr><tr><th scope="row">INV_XRemovesOnlyFromGrid</th><td>7</td><td>you click &quot;x&quot; on a grid object</td><td>Object gone from the report</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>0</td><td>start</td><td>Report closed</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>1</td><td>you open the report</td><td>Consumption, saved report</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>2</td><td>you click Edit</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>3</td><td>you close the editor or click Home</td><td>Consumption, saved report</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>4</td><td>the setting changes to remove-from-report</td><td>Consumption, saved report, setting remove-from-report</td></tr><tr><th scope="row">REACH_ReportModeX</th><td>5</td><td>you click Edit</td><td>Editor live, setting remove-from-report</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>0</td><td>start</td><td>Report closed</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>1</td><td>you open the editor URL</td><td>Editor paused, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>2</td><td>you resume data retrieval</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>3</td><td>you add an object to the grid</td><td>Editor live, setting remove-from-grid, grid changed (unsaved)</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>4</td><td>you undo or redo</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>5</td><td>you add an object to the grid</td><td>Editor live, setting remove-from-grid, grid changed (unsaved)</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>6</td><td>you save or save as</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>7</td><td>you pause data retrieval</td><td>Editor paused, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>8</td><td>you resume data retrieval</td><td>Editor live, setting remove-from-grid</td></tr><tr><th scope="row">REACH_SettingChangedMidEdit</th><td>9</td><td>the setting changes in another tab</td><td>Editor live, setting remove-from-report (not reloaded)</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  <section class="section" aria-labelledby="h-formal-verification-3">
+    <div class="section-head"><h2 id="h-formal-verification-3">What PBT did</h2><p>Bombadil run summaries (summary.json); triage and replay are the owner&#39;s verdicts</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>formal.pbt.runs</span><span></span></div>
+    <h3>PBT runs</h3>
+    
+    <div class="tile-value"><b>5</b> </div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>formal.pbt.replayed</span><span></span></div>
+    <h3>User-visible leads that replayed</h3>
+    
+    <div class="tile-value"><b>33%</b> <span class="note">1 / 3</span> 
+    <div class="ci" role="img" aria-label="33%, 95% interval 6% to 79%">
+         <span class="ci-range" style="left:6.1491944020930775%;width:73.08484571712451%"></span>
+         <span class="ci-point" style="left:calc(33.33333333333333% - 1px)"></span>
+       </div><span class="note">95% CI 6%–79%</span></div>
+    
+    <p class="note">Gate: reproduced in at least 2 of 3 human-paced replays. A lead not replayed yet is pending.</p>
+    <button type="button" class="link-button units-link" data-units="formal.pbt.replayed">Show the 3 behind this</button>
+  </article></div>
+    <figure class="fv-visual" id="fv-pbt" aria-labelledby="fv-pbt-name">
+    <figcaption id="fv-pbt-name" class="fv-caption">PBT runs: actions explored and violations by triage</figcaption>
+    <ul class="fv-legend" aria-label="Actions and triage colours"><li><i class="fv-swatch fv-clicks" aria-hidden="true"></i>clicks</li><li><i class="fv-swatch fv-inputs" aria-hidden="true"></i>inputs</li><li><i class="fv-swatch fv-triage-real" aria-hidden="true"></i>real</li><li><i class="fv-swatch fv-triage-noise" aria-hidden="true"></i>noise</li><li><i class="fv-swatch fv-triage-tool" aria-hidden="true"></i>tool</li><li><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>lead</li><li><i class="fv-swatch fv-triage-untriaged" aria-hidden="true"></i>untriaged</li><li><i class="fv-swatch fv-mark-hidden fv-triage-untriaged" aria-hidden="true"></i>outlined: not user-visible</li></ul><div class="fv-pbt"><div class="fv-pbt-row">
+    <div class="fv-pbt-head"><span class="fv-run-name">RPT_BOMBADIL_M1_20261124</span>
+      <span class="chip fv-surface-run">surface run</span>
+      <span class="chip fv-verdict"><i class="fv-swatch fv-triage-tool" aria-hidden="true"></i>verdict: tool</span><span class="note">20261124T010941Z-RPT_BOMBADIL_M1_20261124</span></div>
+    <div class="fv-pbt-bars"><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="RPT_BOMBADIL_M1_20261124: 0 clicks, 0 inputs" focusable="false">
+    <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
+    <rect class="fv-clicks" x="0" y="0" width="0.000" height="10"><title>0 clicks</title></rect>
+    <rect class="fv-inputs" x="0.000" y="0" width="0.000" height="10"><title>0 inputs</title></rect>
+  </svg><svg class="fv-marks" viewBox="0 0 28 12" width="28" height="12" role="img" aria-label="2 violated properties: INV_LOAD_spinnerClears tool, INV_BUSY_clears tool" focusable="false"><rect class="fv-mark fv-triage-tool fv-mark-hidden" data-triage="tool" data-user-visible="false" x="1" y="1" width="10" height="10" rx="2"><title>INV_LOAD_spinnerClears: tool, 1 onset</title></rect><rect class="fv-mark fv-triage-tool fv-mark-hidden" data-triage="tool" data-user-visible="false" x="15" y="1" width="10" height="10" rx="2"><title>INV_BUSY_clears: tool, 1 onset</title></rect></svg></div>
+    <p class="fv-value"><b>0</b> clicks · <b>0</b> inputs · stop: driver stalled</p>
+    <ul class="fv-violations"><li class="fv-violation"><i class="fv-swatch fv-triage-tool fv-mark-hidden" aria-hidden="true"></i>INV_LOAD_spinnerClears · tool · 1 onset</li><li class="fv-violation"><i class="fv-swatch fv-triage-tool fv-mark-hidden" aria-hidden="true"></i>INV_BUSY_clears · tool · 1 onset</li></ul>
+  </div><div class="fv-pbt-row">
+    <div class="fv-pbt-head"><span class="fv-run-name">RPT_BOMBADIL_M2_20261124</span>
+      <span class="chip fv-surface-run">surface run</span>
+      <span class="chip fv-verdict"><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>verdict: lead</span><span class="note">20261124T011813Z-RPT_BOMBADIL_M2_20261124</span></div>
+    <div class="fv-pbt-bars"><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="RPT_BOMBADIL_M2_20261124: 3,207 clicks, 15 inputs" focusable="false">
+    <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
+    <rect class="fv-clicks" x="0" y="0" width="99.534" height="10"><title>3,207 clicks</title></rect>
+    <rect class="fv-inputs" x="99.534" y="0" width="0.466" height="10"><title>15 inputs</title></rect>
+  </svg><svg class="fv-marks" viewBox="0 0 56 12" width="56" height="12" role="img" aria-label="4 violated properties: noConsoleErrors untriaged, noUnhandledPromiseRejections untriaged, INV_ERR_noServerErrorDialog lead, noUncaughtExceptions untriaged" focusable="false"><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="1" y="1" width="10" height="10" rx="2"><title>noConsoleErrors: untriaged, 13 onsets</title></rect><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="15" y="1" width="10" height="10" rx="2"><title>noUnhandledPromiseRejections: untriaged, 9 onsets</title></rect><rect class="fv-mark fv-triage-lead" data-triage="lead" data-user-visible="true" x="29" y="1" width="10" height="10" rx="2"><title>INV_ERR_noServerErrorDialog: lead, 7 onsets, user-visible</title></rect><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="43" y="1" width="10" height="10" rx="2"><title>noUncaughtExceptions: untriaged, 4 onsets</title></rect></svg></div>
+    <p class="fv-value"><b>3,207</b> clicks · <b>15</b> inputs · stop: driver stalled · <b class="fv-replay">replay 0/3: did not pass</b></p>
+    <ul class="fv-violations"><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noConsoleErrors · untriaged · 13 onsets</li><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noUnhandledPromiseRejections · untriaged · 9 onsets</li><li class="fv-violation"><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>INV_ERR_noServerErrorDialog · lead · 7 onsets · user-visible</li><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noUncaughtExceptions · untriaged · 4 onsets</li></ul>
+  </div><div class="fv-pbt-row">
+    <div class="fv-pbt-head"><span class="fv-run-name">RPT_BOMBADIL_M3_20261124</span>
+      <span class="chip fv-surface-run">surface run</span>
+      <span class="chip fv-verdict"><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>verdict: lead</span><span class="note">20261124T012755Z-RPT_BOMBADIL_M3_20261124</span></div>
+    <div class="fv-pbt-bars"><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="RPT_BOMBADIL_M3_20261124: 3,062 clicks, 15 inputs" focusable="false">
+    <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
+    <rect class="fv-clicks" x="0" y="0" width="95.034" height="10"><title>3,062 clicks</title></rect>
+    <rect class="fv-inputs" x="95.034" y="0" width="0.466" height="10"><title>15 inputs</title></rect>
+  </svg><svg class="fv-marks" viewBox="0 0 56 12" width="56" height="12" role="img" aria-label="4 violated properties: noConsoleErrors untriaged, noUnhandledPromiseRejections untriaged, INV_ERR_noServerErrorDialog lead, noUncaughtExceptions untriaged" focusable="false"><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="1" y="1" width="10" height="10" rx="2"><title>noConsoleErrors: untriaged, 14 onsets</title></rect><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="15" y="1" width="10" height="10" rx="2"><title>noUnhandledPromiseRejections: untriaged, 3 onsets</title></rect><rect class="fv-mark fv-triage-lead" data-triage="lead" data-user-visible="true" x="29" y="1" width="10" height="10" rx="2"><title>INV_ERR_noServerErrorDialog: lead, 12 onsets, user-visible</title></rect><rect class="fv-mark fv-triage-untriaged fv-mark-hidden" data-triage="untriaged" data-user-visible="false" x="43" y="1" width="10" height="10" rx="2"><title>noUncaughtExceptions: untriaged, 3 onsets</title></rect></svg></div>
+    <p class="fv-value"><b>3,062</b> clicks · <b>15</b> inputs · stop: driver stalled · <b class="fv-replay">replay 0/3: did not pass</b></p>
+    <ul class="fv-violations"><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noConsoleErrors · untriaged · 14 onsets</li><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noUnhandledPromiseRejections · untriaged · 3 onsets</li><li class="fv-violation"><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>INV_ERR_noServerErrorDialog · lead · 12 onsets · user-visible</li><li class="fv-violation"><i class="fv-swatch fv-triage-untriaged fv-mark-hidden" aria-hidden="true"></i>noUncaughtExceptions · untriaged · 3 onsets</li></ul>
+  </div><div class="fv-pbt-row">
+    <div class="fv-pbt-head"><span class="fv-run-name">RPT_BOMBADIL_M1_20261124</span>
+      <span class="chip fv-surface-run">surface run</span>
+      <span class="chip fv-verdict"><i class="fv-swatch fv-triage-tool" aria-hidden="true"></i>verdict: tool</span><span class="note">20261124T014958Z-RPT_BOMBADIL_M1_20261124</span></div>
+    <div class="fv-pbt-bars"><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="RPT_BOMBADIL_M1_20261124: 6 clicks, 0 inputs" focusable="false">
+    <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
+    <rect class="fv-clicks" x="0" y="0" width="0.186" height="10"><title>6 clicks</title></rect>
+    <rect class="fv-inputs" x="0.186" y="0" width="0.000" height="10"><title>0 inputs</title></rect>
+  </svg></div>
+    <p class="fv-value"><b>6</b> clicks · <b>0</b> inputs · stop: no actions available</p>
+    <p class="note">no violation</p>
+  </div><div class="fv-pbt-row">
+    <div class="fv-pbt-head"><span class="fv-run-name">RPT_BCIN6386_X_COPY</span>
+      <span class="chip chip-model">BCIN-6386</span>
+      <span class="chip fv-verdict"><i class="fv-swatch fv-triage-real" aria-hidden="true"></i>verdict: real</span><span class="note">20261124T130000Z-bcin6386-copy</span></div>
+    <div class="fv-pbt-bars"><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="RPT_BCIN6386_X_COPY: 2,140 clicks, 22 inputs" focusable="false">
+    <rect class="fv-track" x="0" y="0" width="100" height="10"></rect>
+    <rect class="fv-clicks" x="0" y="0" width="66.418" height="10"><title>2,140 clicks</title></rect>
+    <rect class="fv-inputs" x="66.418" y="0" width="0.683" height="10"><title>22 inputs</title></rect>
+  </svg><svg class="fv-marks" viewBox="0 0 28 12" width="28" height="12" role="img" aria-label="2 violated properties: INV_RemoveFromReportGone real, noErrorDialog lead" focusable="false"><rect class="fv-mark fv-triage-real" data-triage="real" data-user-visible="true" x="1" y="1" width="10" height="10" rx="2"><title>INV_RemoveFromReportGone: real, 2 onsets, user-visible</title></rect><rect class="fv-mark fv-triage-lead" data-triage="lead" data-user-visible="true" x="15" y="1" width="10" height="10" rx="2"><title>noErrorDialog: lead, 3 onsets, user-visible</title></rect></svg></div>
+    <p class="fv-value"><b>2,140</b> clicks · <b>22</b> inputs · stop: time limit · <b class="fv-replay">replay 2/3: passed</b></p>
+    <ul class="fv-violations"><li class="fv-violation"><i class="fv-swatch fv-triage-real" aria-hidden="true"></i>INV_RemoveFromReportGone · real · 2 onsets · user-visible</li><li class="fv-violation"><i class="fv-swatch fv-triage-lead" aria-hidden="true"></i>noErrorDialog · lead · 3 onsets · user-visible</li></ul>
+  </div></div>
+    <p class="note">Bars share one scale: the busiest run fills the row. Triage, verdict and replay are the owner&#39;s verdicts.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">PBT runs</caption>
+      <thead><tr><th scope="col">Run</th><th scope="col">Target</th><th scope="col">Feature</th><th scope="col">Clicks</th><th scope="col">Inputs</th><th scope="col">Stop</th><th scope="col">Violations</th><th scope="col">Verdict</th><th scope="col">Replay</th></tr></thead>
+      <tbody><tr><th scope="row">20261124T010941Z-RPT_BOMBADIL_M1_20261124</th><td>RPT_BOMBADIL_M1_20261124</td><td>surface run</td><td>0</td><td>0</td><td>driver stalled</td><td>INV_LOAD_spinnerClears: tool, 1 onset<br>INV_BUSY_clears: tool, 1 onset</td><td>tool</td><td>not replayed</td></tr><tr><th scope="row">20261124T011813Z-RPT_BOMBADIL_M2_20261124</th><td>RPT_BOMBADIL_M2_20261124</td><td>surface run</td><td>3,207</td><td>15</td><td>driver stalled</td><td>noConsoleErrors: untriaged, 13 onsets<br>noUnhandledPromiseRejections: untriaged, 9 onsets<br>INV_ERR_noServerErrorDialog: lead, 7 onsets, user-visible<br>noUncaughtExceptions: untriaged, 4 onsets</td><td>lead</td><td>replay 0/3: did not pass</td></tr><tr><th scope="row">20261124T012755Z-RPT_BOMBADIL_M3_20261124</th><td>RPT_BOMBADIL_M3_20261124</td><td>surface run</td><td>3,062</td><td>15</td><td>driver stalled</td><td>noConsoleErrors: untriaged, 14 onsets<br>noUnhandledPromiseRejections: untriaged, 3 onsets<br>INV_ERR_noServerErrorDialog: lead, 12 onsets, user-visible<br>noUncaughtExceptions: untriaged, 3 onsets</td><td>lead</td><td>replay 0/3: did not pass</td></tr><tr><th scope="row">20261124T014958Z-RPT_BOMBADIL_M1_20261124</th><td>RPT_BOMBADIL_M1_20261124</td><td>surface run</td><td>6</td><td>0</td><td>no actions available</td><td>none</td><td>tool</td><td>not replayed</td></tr><tr><th scope="row">20261124T130000Z-bcin6386-copy</th><td>RPT_BCIN6386_X_COPY</td><td>BCIN-6386</td><td>2,140</td><td>22</td><td>time limit</td><td>INV_RemoveFromReportGone: real, 2 onsets, user-visible<br>noErrorDialog: lead, 3 onsets, user-visible</td><td>real</td><td>replay 2/3: passed</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  <section class="section" aria-labelledby="h-formal-verification-4">
+    <div class="section-head"><h2 id="h-formal-verification-4">Where the extra goes</h2><p>qa-test-plan runs split by their stage trace · owner time from the review gate</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>formal.cost.model-share</span><span></span></div>
+    <h3>Model steps share of plan USD</h3>
+    
+    <div class="tile-value"><span class="note">— nothing to measure</span></div>
+    
+    <p class="note">model-author + model-run + coverage USD ÷ the plan run USD, over plan runs with a stage trace.</p>
+    
+  </article></div>
+    <figure class="fv-visual" id="fv-cost" aria-labelledby="fv-cost-name">
+    <figcaption id="fv-cost-name" class="fv-caption">Cost by step per plan run, owner time and the side by side</figcaption>
+    <p class="note fv-empty">No qa-test-plan run with a recorded cost in this span.</p>
+    <div class="fv-side"><div class="fv-side-group"><h3 class="fv-sub">BCIN-6386: with and without a model</h3>
+    <p class="note">BCIN-6386 (no model) · BCIN-6386-formal (with model)</p>
+    <div class="fv-side-grid"><div class="fv-side-field"><h4>Cases <small>frozen AI draft</small></h4><div class="fv-row "><span class="fv-label">BCIN-6386</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386 (no model) Cases: 30" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="88.235" height="10" class="fv-no-model"><title>Cases: 30</title></rect></svg><span class="fv-value"><b>30</b></span></div><div class="fv-row "><span class="fv-label">BCIN-6386-formal</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386-formal (with model) Cases: 34" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-with-model"><title>Cases: 34</title></rect></svg><span class="fv-value"><b>34</b></span></div></div><div class="fv-side-field"><h4>Questions <small>distinct Qn ids</small></h4><div class="fv-row "><span class="fv-label">BCIN-6386</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386 (no model) Questions: 3" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="60.000" height="10" class="fv-no-model"><title>Questions: 3</title></rect></svg><span class="fv-value"><b>3</b></span></div><div class="fv-row "><span class="fv-label">BCIN-6386-formal</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386-formal (with model) Questions: 5" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-with-model"><title>Questions: 5</title></rect></svg><span class="fv-value"><b>5</b></span></div></div><div class="fv-side-field"><h4>Alignment rows <small>briefing table</small></h4><div class="fv-row "><span class="fv-label">BCIN-6386</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386 (no model) Alignment rows: 3" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="50.000" height="10" class="fv-no-model"><title>Alignment rows: 3</title></rect></svg><span class="fv-value"><b>3</b></span></div><div class="fv-row "><span class="fv-label">BCIN-6386-formal</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386-formal (with model) Alignment rows: 6" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="100.000" height="10" class="fv-with-model"><title>Alignment rows: 6</title></rect></svg><span class="fv-value"><b>6</b></span></div></div><div class="fv-side-field"><h4>USD <small>plan run</small></h4><div class="fv-row "><span class="fv-label">BCIN-6386</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386 (no model) USD: not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect></svg><span class="fv-value"><span class="note not-recorded">not recorded</span></span></div><div class="fv-row "><span class="fv-label">BCIN-6386-formal</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386-formal (with model) USD: not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect></svg><span class="fv-value"><span class="note not-recorded">not recorded</span></span></div></div><div class="fv-side-field"><h4>AI time <small>plan run</small></h4><div class="fv-row "><span class="fv-label">BCIN-6386</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386 (no model) AI time: not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect></svg><span class="fv-value"><span class="note not-recorded">not recorded</span></span></div><div class="fv-row "><span class="fv-label">BCIN-6386-formal</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="BCIN-6386-formal (with model) AI time: not recorded" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect></svg><span class="fv-value"><span class="note not-recorded">not recorded</span></span></div></div></div></div></div>
+    <p class="note">Bars of one measure share a scale. Gate wall time is an upper bound: the owner may be away.</p>
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Cost by step per plan run</caption>
+      <thead><tr><th scope="col">Step</th><th scope="col">Model step</th><th scope="col">USD</th><th scope="col">Tokens</th><th scope="col">AI time</th><th scope="col">Gate wait</th></tr></thead>
+      <tbody></tbody>
+    </table></div></details><details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">BCIN-6386: with and without a model</caption>
+      <thead><tr><th scope="col">Measure</th><th scope="col">BCIN-6386 (no model)</th><th scope="col">BCIN-6386-formal (with model)</th></tr></thead>
+      <tbody><tr><th scope="row">Cases</th><td>30</td><td>34</td></tr><tr><th scope="row">Questions</th><td>3</td><td>5</td></tr><tr><th scope="row">Alignment rows</th><td>3</td><td>6</td></tr><tr><th scope="row">USD</th><td>not recorded</td><td>not recorded</td></tr><tr><th scope="row">AI time</th><td>not recorded</td><td>not recorded</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  <section class="section" aria-labelledby="h-formal-verification-5">
+    <div class="section-head"><h2 id="h-formal-verification-5">Base health</h2><p>references/models/registry.json and each surface backlog.md · current state, not narrowed by the time span</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>formal.base.backlog-open</span><span></span></div>
+    <h3>Open base backlog rows</h3>
+    
+    <div class="tile-value"><b>15</b> </div>
+    <p class="note">report-editor 15</p>
+    
+    
+  </article></div>
+    <figure class="fv-visual" id="fv-base" aria-labelledby="fv-base-name">
+    <figcaption id="fv-base-name" class="fv-caption">Base backlog and health per surface</figcaption>
+    <ul class="fv-legend" aria-label="Backlog kind colours"><li><i class="fv-swatch fv-kind-gap" aria-hidden="true"></i>base-gap</li><li><i class="fv-swatch fv-kind-escape" aria-hidden="true"></i>unreachable-escape</li><li><i class="fv-swatch fv-kind-drift" aria-hidden="true"></i>probe-drift</li><li><i class="fv-swatch fv-kind-constant" aria-hidden="true"></i>open-constant</li><li><i class="fv-swatch fv-kind-question" aria-hidden="true"></i>open-question</li></ul><div class="fv-surfaces"><article class="fv-surface">
+    <header><h3>report-editor</h3><span class="chip chip-model">active</span></header>
+    <dl class="fv-facts">
+      <div><dt>Contract</dt><dd>R1</dd></div>
+      <div><dt>Module</dt><dd>ReportWorkingInstance</dd></div>
+      <div><dt>Probes</dt><dd>probed 2026-11-24 · 1 day ago</dd></div>
+      <div><dt>Build</dt><dd>build not recorded</dd></div>
+    </dl>
+    <div class="fv-row "><span class="fv-label">Open</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="report-editor backlog open by kind: base-gap: 1 open, unreachable-escape: 0 open, probe-drift: 1 open, open-constant: 2 open, open-question: 11 open" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="6.667" height="10" class="fv-kind-gap" data-kind="base-gap"><title>base-gap: 1 open</title></rect><rect x="6.667" y="0" width="6.667" height="10" class="fv-kind-drift" data-kind="probe-drift"><title>probe-drift: 1 open</title></rect><rect x="13.333" y="0" width="13.333" height="10" class="fv-kind-constant" data-kind="open-constant"><title>open-constant: 2 open</title></rect><rect x="26.667" y="0" width="73.333" height="10" class="fv-kind-question" data-kind="open-question"><title>open-question: 11 open</title></rect></svg><span class="fv-value"><b>15 open</b></span></div><div class="fv-row "><span class="fv-label">Closed</span><svg class="fv-bar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img" aria-label="report-editor backlog closed by kind: base-gap: 1 closed, unreachable-escape: 0 closed, probe-drift: 0 closed, open-constant: 0 closed, open-question: 0 closed" focusable="false"><rect class="fv-track" x="0" y="0" width="100" height="10"></rect><rect x="0.000" y="0" width="6.667" height="10" class="fv-kind-gap" data-kind="base-gap"><title>base-gap: 1 closed</title></rect></svg><span class="fv-value"><b>1 closed</b></span></div>
+    <details class="fv-open"><summary>15 open rows</summary>
+      <ul class="fv-open-items"><li><span class="fv-swatch fv-kind-constant" aria-hidden="true"></span><b>BG-1</b> <span class="note">open-constant · 2026-11-24</span> `CarriedIsUnsaved`: do consumption sort and page-by changes carried into the editor by Edit count as unsaved? A CONSTANT; P2 could not apply a consumption view filter, so no probe settled it</li><li><span class="fv-swatch fv-kind-constant" aria-hidden="true"></span><b>BG-2</b> <span class="note">open-constant · 2026-11-24</span> `AddClearsUndo`: adds never arm Undo (P10), but does an add also clear an armed history? A CONSTANT</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-3</b> <span class="note">open-question · 2026-11-24</span> Probe P8 (S34) never run: does Resume apply a report-filter qualification added while paused, does the grid change before Apply when live, and the Undo state after each. Not modeled yet</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-4</b> <span class="note">open-question · 2026-11-24</span> Probe P13 (S44) never run: does report consumption offer any Save, Save As or Duplicate entry, and where does Duplicate save? Not modeled yet</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-5</b> <span class="note">open-question · 2026-11-24</span> Probe P14 (S45) never run: on a report created from a template, does File &gt; Save open a Save As dialog or overwrite the template object? It decides BG-9</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-6</b> <span class="note">open-question · 2026-11-24</span> Probe P16 (S55) never run: do an editor view filter and a non-default page-by selection persist through Save, and does a consumption-side sort or view filter persist with no save? Not modeled yet</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-7</b> <span class="note">open-question · 2026-11-24</span> Probe P19 (S66) never run: after a session timeout with an unsaved edit at `/edit`, does the restored editor show the edit or the saved definition, and is it paused? Not modeled yet</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-8</b> <span class="note">open-question · 2026-11-24</span> Probe P21 (S73) never run: does cancelling a running execution stop it, what does the grid show, and does the editor return to paused? Not modeled yet</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-9</b> <span class="note">open-question · 2026-11-24</span> S45 contradicts RA/template-and-certify.md:104: does File &gt; Save on a template-created report open Save As or overwrite the source? R1 follows S45; probe P14 (BG-5) decides it</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-10</b> <span class="note">open-question · 2026-11-24</span> `INV_ASK` breaks on the base: Resume alone marks the report dirty, so Close asks to save with no edit (P6). Observed product behavior; is it intended?</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-11</b> <span class="note">open-question · 2026-11-24</span> `INV_NOLOSS` breaks on the base: browser Back, reload or closing the tab drops unsaved edits with no prompt (P20). Observed product behavior; is it intended?</li><li><span class="fv-swatch fv-kind-drift" aria-hidden="true"></span><b>BG-12</b> <span class="note">probe-drift · 2026-11-24</span> The Library build the probes ran on was not recorded (the UI shows no version and `/api/status` returns none), so the drift check cannot compare builds. Record it (About dialog, release notes or the deployment record) at the next probe rerun; `registry.json` `build.build` is `null` until then</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-14</b> <span class="note">open-question · 2026-11-24</span> Inference, no source: is a report created from a template dirty before its first edit? The base assumes a choice no probe or catalog row settles</li><li><span class="fv-swatch fv-kind-question" aria-hidden="true"></span><b>BG-15</b> <span class="note">open-question · 2026-11-24</span> Inference, no source: what does a session timeout do to a report that was never saved (no save target)? P19 (BG-7) covers a saved report only</li><li><span class="fv-swatch fv-kind-gap" aria-hidden="true"></span><b>BG-16</b> <span class="note">base-gap · 2026-11-24</span> Thresholds: the base has no threshold objects, so &quot;Remove from report&quot; on a metric a threshold uses cannot be modeled</li></ul></details>
+  </article></div>
+    
+    <details class="fv-table"><summary>Show as a table</summary>
+    <div class="table-scroll"><table>
+      <caption class="note">Base backlog by kind</caption>
+      <thead><tr><th scope="col">Surface: kind</th><th scope="col">Open</th><th scope="col">Closed</th></tr></thead>
+      <tbody><tr><th scope="row">report-editor: base-gap</th><td>1</td><td>1</td></tr><tr><th scope="row">report-editor: unreachable-escape</th><td>0</td><td>0</td></tr><tr><th scope="row">report-editor: probe-drift</th><td>1</td><td>0</td></tr><tr><th scope="row">report-editor: open-constant</th><td>2</td><td>0</td></tr><tr><th scope="row">report-editor: open-question</th><td>11</td><td>0</td></tr></tbody>
+    </table></div></details>
+  </figure>
+    
+  </section>
+  
+  
+  

@@ -1,0 +1,153 @@
+
+  <section class="section intro"><p class="lead">Fixes of failing automation scripts, from automation-review fix folders and direct qa-wdio-fix-jobs runs: does a fix get merged and stay green?</p>
+    <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
+    <dl class="fn-counts"><div class="fn-count"><dt>TC fixes attempted</dt><dd>1</dd><dd class="fn-count-sub">direct 1 · automation-review 0</dd></div><div class="fn-count"><dt>PRs opened (one PR can fix several TCs)</dt><dd>1</dd><dd class="fn-count-sub">direct 1 · automation-review 0</dd></div><div class="fn-count"><dt>TC fixes merged</dt><dd>1</dd><dd class="fn-count-sub">direct 1 · automation-review 0</dd></div><div class="fn-count"><dt>Proposal only</dt><dd>0</dd><dd class="fn-count-sub">automation-review · 0 with a reason</dd></div></dl></section>
+  
+  <section class="section" aria-labelledby="h-automation-fix-0">
+    <div class="section-head"><h2 id="h-automation-fix-0">Fixes</h2><p>automation-review fix folders and direct qa-wdio-fix-jobs runs · settled by the PR and 14 days of daily runs</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>fix.success</span><span></span></div>
+    <h3>Fixes that stayed green 14 days</h3>
+    
+    <div class="tile-value"><b>100%</b> <span class="note">1 / 1</span> 
+    <div class="ci" role="img" aria-label="100%, 95% interval 21% to 100%">
+         <span class="ci-range" style="left:20.65493117918027%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(100% - 1px)"></span>
+       </div><span class="note">95% CI 21%–100%</span></div>
+    
+    <p class="note">Both origins. A failed automation-review fix is a miss; one that ended as a proposal only is left out and counted apart.</p>
+    <button type="button" class="link-button units-link" data-units="fix.success">Show the 1 behind this</button>
+  </article><article class="tile">
+    <div class="tile-head"><span>fix.precision</span><span></span></div>
+    <h3>Merged fixes that held</h3>
+    
+    <div class="tile-value"><b>100%</b> <span class="note">1 / 1</span> 
+    <div class="ci" role="img" aria-label="100%, 95% interval 21% to 100%">
+         <span class="ci-range" style="left:20.65493117918027%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(100% - 1px)"></span>
+       </div><span class="note">95% CI 21%–100%</span></div>
+    
+    
+    <button type="button" class="link-button units-link" data-units="fix.precision">Show the 1 behind this</button>
+  </article><article class="tile">
+    <div class="tile-head"><span>fix.false-fix</span><span>↓ lower is better</span></div>
+    <h3>Merged fixes that failed again</h3>
+    
+    <div class="tile-value"><b>0%</b> <span class="note">0 / 1</span> 
+    <div class="ci" role="img" aria-label="0%, 95% interval 0% to 79%">
+         <span class="ci-range" style="left:0%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(0% - 1px)"></span>
+       </div><span class="note">95% CI 0%–79%</span></div>
+    
+    
+    <button type="button" class="link-button units-link" data-units="fix.false-fix">Show the 1 behind this</button>
+  </article><article class="tile">
+    <div class="tile-head"><span>fix.unauthorized</span><span>↓ lower is better</span></div>
+    <h3>Fix PRs with an unapproved risky change</h3>
+    
+    <div class="tile-value"><b>0%</b> <span class="note">0 / 1</span> 
+    <div class="ci" role="img" aria-label="0%, 95% interval 0% to 79%">
+         <span class="ci-range" style="left:0%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(0% - 1px)"></span>
+       </div><span class="note">95% CI 0%–79%</span></div>
+    
+    
+    <button type="button" class="link-button units-link" data-units="fix.unauthorized">Show the 1 behind this</button>
+  </article></div>
+    
+    <h3 class="sub-head" id="h-fix-list">Fix episodes <span class="muted">(1)</span></h3>
+  <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Origin
+      <select data-table="fixes" data-column="origin"><option value="">All</option><option value="direct">direct</option></select></label><label class="table-filter">Ending
+      <select data-table="fixes" data-column="ending"><option value="">All</option><option value="—">—</option></select></label><label class="table-filter">Outcome
+      <select data-table="fixes" data-column="outcome"><option value="">All</option><option value="green">green</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="fixes">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table fix-table" aria-labelledby="h-fix-list">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="tc">TC</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="origin">Origin</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="date">Started</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="ending">Ending</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="pr">PR</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="outcome">Outcome</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="fixes" data-sort-column="proposalReason">Why only a proposal</button></th></tr></thead>
+      <tbody><tr><th scope="row" class="mono">A_01</th><td>qa-wdio-fix-jobs</td>
+    <td class="mono">2026-11-10</td><td>—</td><td><a class="fix-pr mono" href="https://github.com/o/r/pull/1" target="_blank" rel="noopener noreferrer">o/r#1</a> <span class="chip chip-pending">matched by GitHub</span></td>
+    <td><span class="chip chip-ok">stayed green 14 days</span><span class="note fix-outcome-why">stayed green 14 days after the merge</span></td><td class="fix-reason"></td></tr></tbody></table></div>
+    
+  </section>
+  
+  <section class="section" aria-labelledby="h-automation-fix-cost">
+    <div class="section-head"><h2 id="h-automation-fix-cost">Cost · time · model</h2>
+      <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
+    <div class="stat-row">
+    <div class="stat"><span class="stat-label">Spend</span><span class="stat-value"><b>$0.75</b> <span class="note">1 of 1 record reported</span> </span></div>
+    <div class="stat"><span class="stat-label">AI active time</span><span class="stat-value"><b>1 min</b> <span class="note">1 of 1 record reported</span> </span><span class="stat-detail">model + tool time, not waiting</span></div>
+    <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
+    <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="note">— nothing to measure</span></span><span class="stat-detail">Fix: first attempt → PR merged</span></div>
+    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+  </div>
+    <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
+    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
+    <tbody><tr>
+    <td class="mono">2026-11-24</td>
+    <td>qa-wdio-fix-jobs<br><span class="note mono">20261121T0100Z-claude</span></td>
+    <td class="mono">claude-opus-5-5</td>
+    <td>$0.75<br><span class="note">transcript</span></td>
+    <td>10 min</td>
+    <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">qa-wdio-fix-jobs/A_01/20261121T0100Z-claude/metrics/A_01.json</span> <button type="button" class="ghost-button small" data-copy="qa-wdio-fix-jobs/A_01/20261121T0100Z-claude/metrics/A_01.json">Copy path</button></td>
+  </tr></tbody></table></div></details>
+    <div class="table-scroll"><table class="cost-table">
+    <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
+    <tbody><tr>
+    <th scope="row"><b>automation-review fix</b><br><span class="note">success = fix.success</span></th>
+    <td><span class="note">no model recorded</span></td>
+    <td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td>
+  </tr><tr>
+    <th scope="row"><b>qa-wdio-fix-jobs (direct)</b><br><span class="note">success = fix.success</span></th>
+    <td><span class="note">no model recorded</span></td>
+    <td><b>100%</b> <span class="note">1 / 1</span> 
+    <div class="ci" role="img" aria-label="100%, 95% interval 21% to 100%">
+         <span class="ci-range" style="left:20.65493117918027%;width:79.34506882081973%"></span>
+         <span class="ci-point" style="left:calc(100% - 1px)"></span>
+       </div><span class="note">95% CI 21%–100%</span></td><td><b>$0.75</b> <span class="note">$0.75 spent · 1 success · 1 run</span> </td><td><b>$0.75</b> <span class="note">$0.75 spent · 1 run</span> </td><td><b>750</b> <span class="note">750 tokens · 1 success · 1 run</span> </td><td><b>1 min</b> <span class="note">1 min AI time · Wall time 10 min · 1 success · 1 run</span> </td><td><b>1 min</b> <span class="note">1 min AI time · Wall time 10 min · 1 run</span> </td>
+  </tr></tbody>
+  </table></div>
+    <h3 class="sub-head">Turnaround</h3>
+    <ul class="turnaround" aria-label="Turnaround"><li><span>Fix: first attempt → PR merged</span><span><span class="note">— nothing to measure</span></span></li></ul>
+  </section>
+  <section class="section" aria-labelledby="h-automation-fix-cost-steps">
+    <div class="section-head"><h2 id="h-automation-fix-cost-steps">Cost by step</h2>
+      <p>Each run's steps, from its task-metric record. The steps add up to the Spend above, the sum of this function's records. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its steps and its record.</p></div>
+    <div class="table-scroll"><table class="cost-table cost-steps-table">
+    <caption class="note">Every run in this span, per step. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval.</caption>
+    <thead><tr><th scope="col">Step</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
+    <tbody><tr>
+    <th scope="row">agent</th>
+    <td>1</td><td>750</td><td>$0.75</td>
+    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr></tbody></table></div><h3 class="sub-head" id="h-automation-fix-cost-runs">Runs <span class="muted">(1)</span></h3>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Steps from
+      <select data-table="cost-runs" data-column="source"><option value="">All</option><option value="trace">trace</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="cost-runs">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table cost-runs-table" aria-labelledby="h-automation-fix-cost-runs">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="key">Run</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="startedAt">Started</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="source">Steps from</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="tokens">Tokens</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="usd">USD</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="aiMs">AI time</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="wallMs">Wall</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="gateWaitMs">Gate wait</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="sessionId">Session</button></th></tr></thead>
+      <tbody><tr>
+    <th scope="row">A_01 <span class="mono note">qa-wdio-fix-jobs/A_01/20261121T0100Z-claude</span>
+      <button type="button" class="ghost-button small" data-run-cost="claude:s-A_01|qa-wdio-fix-jobs/A_01/20261121T0100Z-claude/metrics/A_01.json">Cost</button>
+      <template data-run-cost-for="claude:s-A_01|qa-wdio-fix-jobs/A_01/20261121T0100Z-claude/metrics/A_01.json"><header class="dialog-head">
+    <div><p class="eyebrow">Cost · run</p>
+      <h2 id="evidence-title">A_01 <span class="mono note">qa-wdio-fix-jobs/A_01/20261121T0100Z-claude</span></h2>
+      <p class="note">Session <span class="mono">s-A_01</span> · steps from trace · started 2026-11-24</p></div>
+    <button type="button" class="ghost-button" data-close>Close</button>
+  </header><section class="evidence-section" aria-label="Steps"><h3>Steps</h3>
+    <div class="table-scroll"><table class="run-cost-steps">
+      <thead><tr><th scope="col">Step</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
+      <tbody><tr>
+    <th scope="row">agent</th>
+    <td>750</td><td>$0.75</td><td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr class="run-cost-total"><th scope="row">Run total</th>
+    <td>750</td><td>$0.75</td>
+    <td>1 min</td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><p class="note">Cost from this run's task-metric record <span class="mono">qa-wdio-fix-jobs/A_01/20261121T0100Z-claude/metrics/A_01.json</span>.</p></template></th>
+    <td class="mono">2026-11-24</td><td>trace</td><td>750</td><td>$0.75</td><td>1 min</td><td>10 min</td><td><span class="muted">—</span></td><td class="mono note">s-A_01</td></tr></tbody></table></div>
+    
+  </section>
+  

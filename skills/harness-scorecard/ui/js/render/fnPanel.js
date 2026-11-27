@@ -4,10 +4,10 @@ import { costBlock, functionModels } from './fnCost.js';
 import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
 import { deliveryCard, deliveryPanel } from './deliveryTab.js';
-import { aiDefectList } from './fnDefects.js';
+import { aiDefectList, aiDefectSection } from './fnDefects.js';
 import { defectVerifySection } from './fnDefectVerify.js';
 import { escapeSection } from './fnEscapes.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, workflowLabel } from './fnConfig.js';
+import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { featureRoundsSection } from './fnFeatureRounds.js';
 import { fixSection } from './fnFixes.js';
@@ -86,19 +86,30 @@ const BREAKDOWN = {
 // Formal verification shows its own cost (the "Where the extra goes" section), not the per-skill block.
 const ownCost = (fn) => Boolean(fn.formal);
 
+// The blocks a tab layout names (fnConfig.js layoutOf); ctx: { fn, byId, extras, tables }.
+const BLOCKS = {
+  sections: ({ fn, byId, extras, tables }) => SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join(''),
+  cost: ({ fn }) => (ownCost(fn) ? '' : costBlock(fn)),
+  costSteps: ({ fn, tables }) => (fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''),
+  breakdown: ({ fn, extras, tables }) => BREAKDOWN[fn.id](extras, tables, fn),
+  newFeatureDefects: ({ extras, tables }) => (extras.aiDefects ? aiDefectSection('newFeature', extras.aiDefects, tables) : ''),
+};
+const oneSection = ({ fn, byId, extras, tables }, title) => {
+  const i = SECTIONS[fn.id].findIndex((s) => s.title === title);
+  return section(fn, byId, extras, tables)(SECTIONS[fn.id][i], i);
+};
+const block = (ctx) => (b) => (typeof b === 'string' ? BLOCKS[b](ctx) : oneSection(ctx, b.section));
+
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
 // tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
 export const functionPanel = (fn, extras = {}, tables = {}) => {
   if (fn.id === 'feature-delivery') return deliveryPanel(fn, extras, tables); // SPEC-feature-delivery §6
-  const byId = new Map(fn.metrics.map((r) => [r.metricId, r]))
+  const ctx = { fn, byId: new Map(fn.metrics.map((r) => [r.metricId, r])), extras, tables };
   return `
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
     ${countStrip(fn)}</section>
-  ${SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join('')}
-  ${ownCost(fn) ? '' : costBlock(fn)}
-  ${fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''}
-  ${BREAKDOWN[fn.id](extras, tables, fn)}`;
+  ${layoutOf(fn.id).map(block(ctx)).join('\n  ')}`;
 };
 
 // A card line: the rate and its k/n only; any other state keeps the full cell's wording.

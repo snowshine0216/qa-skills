@@ -1,0 +1,289 @@
+
+  <section class="section intro"><p class="lead">Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.</p>
+    <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
+    <dl class="fn-counts"><div class="fn-count"><dt>Pipeline runs reviewed</dt><dd>0</dd><dd class="fn-count-sub">daily report × pipeline · 0 jobs · 0 failed TCs</dd></div><div class="fn-count"><dt>Regression defects found by AI</dt><dd>1</dd><dd class="fn-count-sub">ai-discovered · Regression = Yes</dd></div><div class="fn-count"><dt>Hand repros done</dt><dd>0</dd><dd class="fn-count-sub">automation-review hand check verdicts</dd></div></dl></section>
+  
+  <section class="section" aria-labelledby="h-automation-review-0">
+    <div class="section-head"><h2 id="h-automation-review-0">Product issue classification</h2><p>automation-review (local review of the Jenkins runs)</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>areview.coverage</span><span></span></div>
+    <h3>Failed TCs triaged</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.prod-precision</span><span></span></div>
+    <h3>Possible-prod calls that were product</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.prod-recall-observed</span><span></span></div>
+    <h3>Product issues called prod first (observed)</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    <p class="note">Upper bound: only misses that surfaced later.</p>
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.misclassified</span><span>↓ lower is better</span></div>
+    <h3>Product issues first called script / env</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.unchecked-prod</span><span>↓ lower is better</span></div>
+    <h3>Possible-prod calls not followed up (2+ days)</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.fallback</span><span>↓ lower is better</span></div>
+    <h3>Failed TCs the pipeline gave up on</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.script-precision</span><span></span></div>
+    <h3>SCRIPT calls that were script</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.image-precision</span><span></span></div>
+    <h3>IMAGE calls that were only a baseline change</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.field-completeness</span><span></span></div>
+    <h3>Possible-prod cards complete enough to reproduce</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areview.rule-share</span><span></span></div>
+    <h3>Assessed TCs decided by a rule (no LLM)</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+  </article></div>
+    
+    
+  </section>
+  <section class="section" aria-labelledby="h-automation-review-1">
+    <div class="section-head"><h2 id="h-automation-review-1">Product issue confirmation</h2><p>automation-review hand check (local hand repro)</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>areviewhand.conclusive</span><span></span></div>
+    <h3>Hand checks that reached a verdict</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areviewhand.product-precision</span><span></span></div>
+    <h3>Hand-check product verdicts Jira agreed with</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areviewhand.product-recall-observed</span><span></span></div>
+    <h3>Product issues the hand check caught (observed)</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
+    
+    
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>areviewhand.blocked-by-scope</span><span>↓ lower is better</span></div>
+    <h3>Hand checks stopped by the scope guard</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
+    
+    
+    
+  </article></div>
+    
+    
+  </section>
+  <section class="section" aria-labelledby="h-automation-review-2">
+    <div class="section-head"><h2 id="h-automation-review-2">Defect filing</h2><p>AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes</p></div>
+    <div class="tile-grid"><article class="tile">
+    <div class="tile-head"><span>defect.precision</span><span></span></div>
+    <h3>Pipeline-filed defects confirmed real</h3>
+    
+    <div class="tile-value"><b>100%</b> <span class="note">2 / 2</span> 
+    <div class="ci" role="img" aria-label="100%, 95% interval 34% to 100%">
+         <span class="ci-range" style="left:34.23802239546494%;width:65.76197760453506%"></span>
+         <span class="ci-point" style="left:calc(100% - 1px)"></span>
+       </div><span class="note">95% CI 34%–100%</span></div>
+    
+    <p class="note">Real = a merged fix PR naming the key, or an AI verify pass. Duplicate / Not Reproducible = not real. Anything else goes to Needs your input.</p>
+    
+  </article><article class="tile">
+    <div class="tile-head"><span>defect.count</span><span></span></div>
+    <h3>Pipeline-filed defects (all AI labels)</h3>
+    
+    <div class="tile-value"><b>2</b> </div>
+    
+    
+    
+  </article></div>
+    
+    <div class="ai-defects">
+    <h3 id="h-ai-regression">Regression defects found by AI <span class="muted">(1)</span></h3>
+    <p class="note">ai-discovered and Jira Regression = Yes, by created date. By the Jira Regression field: Yes 1 · Found by new feature testing 1 · No 0 · Not set 1 (every AI-claimed defect in this span).</p>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Project
+      <select data-table="ai-regression" data-column="project"><option value="">All</option><option value="BCIN">BCIN</option></select></label><label class="table-filter">Release
+      <select data-table="ai-regression" data-column="release"><option value="">All</option></select></label><label class="table-filter">Assignee
+      <select data-table="ai-regression" data-column="assignee"><option value="">All</option><option value="—">—</option></select></label><label class="table-filter">Status
+      <select data-table="ai-regression" data-column="status"><option value="">All</option><option value="To Do">To Do</option></select></label><label class="table-filter">Labels
+      <select data-table="ai-regression" data-column="labels"><option value="">All</option><option value="ai-discovered">ai-discovered</option></select></label><label class="table-filter">Feature
+      <select data-table="ai-regression" data-column="feature"><option value="">All</option><option value="BCIN-9416">BCIN-9416</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="ai-regression">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table ai-defect-table" aria-labelledby="h-ai-regression">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="key">Defect</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="summary">Summary</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="project">Project</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="release">Release</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="assignee">Assignee</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="status">Status</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="labels">Labels</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="created">Created</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="updated">Updated</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="linkedBy">Linked by</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="ai-regression" data-sort-column="feature">Feature</button></th></tr></thead>
+      <tbody><tr><th scope="row"><a class="mono jira-link" href="https://strategyagile.atlassian.net/browse/BCIN-32" target="_blank" rel="noopener noreferrer">BCIN-32</a></th><td class="cell-summary"><span class="muted">—</span></td><td class="mono">BCIN</td><td class="mono"><span class="muted">—</span></td><td><span class="muted">—</span></td><td>To Do</td><td class="cell-labels"><span class="chip chip-model">ai-discovered</span></td><td class="mono">2026-11-12</td><td class="mono">—</td>
+    <td><span class="chip chip-ok">Pipeline TC</span> <span class="note mono">BCIN-9416_12</span></td>
+    <td class="mono">BCIN-9416</td></tr></tbody></table></div>
+    
+  </div>
+  <div class="untagged">
+    <h3 id="h-untagged">AI defects with no TC in the ticket <span class="muted">(1)</span></h3>
+    <p class="note">Write the TC id (e.g. <span class="mono">BCIN-9416_12</span> or <span class="mono">TC85100_3</span>) in the ticket's summary or description; the next collect links it. Only TC ids are read from the ticket, never its text.</p>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Project
+      <select data-table="untagged" data-column="project"><option value="">All</option><option value="BCIN">BCIN</option></select></label><label class="table-filter">Release
+      <select data-table="untagged" data-column="release"><option value="">All</option></select></label><label class="table-filter">Assignee
+      <select data-table="untagged" data-column="assignee"><option value="">All</option><option value="—">—</option></select></label><label class="table-filter">Status
+      <select data-table="untagged" data-column="status"><option value="">All</option><option value="To Do">To Do</option></select></label><label class="table-filter">Labels
+      <select data-table="untagged" data-column="labels"><option value="">All</option><option value="ai-discovered">ai-discovered</option></select></label><label class="table-filter">Feature
+      <select data-table="untagged" data-column="feature"><option value="">All</option><option value="BCIN-9416">BCIN-9416</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="untagged">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table untagged-table" aria-labelledby="h-untagged">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="key">Defect</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="summary">Summary</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="project">Project</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="release">Release</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="assignee">Assignee</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="status">Status</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="labels">Labels</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="created">Created</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="updated">Updated</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="tcLink">TC link</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="untagged" data-sort-column="feature">Feature</button></th></tr></thead>
+      <tbody><tr><th scope="row"><a class="mono jira-link" href="https://strategyagile.atlassian.net/browse/BCIN-33" target="_blank" rel="noopener noreferrer">BCIN-33</a></th><td class="cell-summary"><span class="muted">—</span></td><td class="mono">BCIN</td><td class="mono"><span class="muted">—</span></td><td><span class="muted">—</span></td><td>To Do</td><td class="cell-labels"><span class="chip chip-model">ai-discovered</span></td><td class="mono">2026-11-12</td><td class="mono">—</td>
+    <td><span class="chip chip-block">No TC named</span></td><td class="mono">BCIN-9416</td></tr></tbody></table></div>
+    
+  </div>
+  </section>
+  
+  <section class="section" aria-labelledby="h-automation-review-cost">
+    <div class="section-head"><h2 id="h-automation-review-cost">Cost · time · model</h2>
+      <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
+    <div class="stat-row">
+    <div class="stat"><span class="stat-label">Spend</span><span class="stat-value"><b>$1.50</b> <span class="note">1 of 1 record reported</span> </span></div>
+    <div class="stat"><span class="stat-label">AI active time</span><span class="stat-value"><b>2 min</b> <span class="note">1 of 1 record reported</span> </span><span class="stat-detail">model + tool time, not waiting</span></div>
+    <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
+    <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span><span class="stat-detail">Run created → hand verdict</span></div>
+    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+  </div>
+    <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
+    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
+    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
+    <tbody><tr>
+    <td class="mono">2026-11-24</td>
+    <td>automation-review<br><span class="note mono">20261121T0100Z-claude</span></td>
+    <td class="mono">claude-opus-5-5</td>
+    <td>$1.50<br><span class="note">transcript</span></td>
+    <td>10 min</td>
+    <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span> <button type="button" class="ghost-button small" data-copy="automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json">Copy path</button></td>
+  </tr></tbody></table></div></details>
+    <div class="table-scroll"><table class="cost-table">
+    <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
+    <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
+    <tbody><tr>
+    <th scope="row"><b>automation-review</b><br><span class="note">success = areview.coverage</span></th>
+    <td><span class="note">no model recorded</span></td>
+    <td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td>
+  </tr><tr>
+    <th scope="row"><b>automation-review hand check</b><br><span class="note">success = areviewhand.conclusive</span></th>
+    <td><span class="note">no model recorded</span></td>
+    <td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td><td><span class="chip chip-pending">Not collected yet: areview-hand</span></td>
+  </tr><tr>
+    <th scope="row"><b>automation-review file</b><br><span class="note">no success metric yet: cost per run only</span></th>
+    <td><span class="note">no model recorded</span></td>
+    <td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td><td><span class="note">— No task metrics yet: the skill has not written metrics files for this period</span></td>
+  </tr></tbody>
+  </table></div>
+    <h3 class="sub-head">Turnaround</h3>
+    <ul class="turnaround" aria-label="Turnaround"><li><span>Run created → hand verdict</span><span><span class="chip chip-pending">Not collected yet: areview-summary</span></span></li><li><span>Wall time per run</span><span><span class="chip chip-pending">Not collected yet: areview-summary</span></span></li></ul>
+  </section>
+  <section class="section" aria-labelledby="h-automation-review-cost-steps">
+    <div class="section-head"><h2 id="h-automation-review-cost-steps">Cost by stage</h2>
+      <p>Each run's stages and steps, from its task-metric record. The steps add up to the Spend above, the sum of this function's records. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its steps and its record.</p></div>
+    <div class="table-scroll"><table class="cost-table cost-steps-table">
+    <caption class="note">Every run in this span, per stage and step. Tokens include cache reads and writes. AI time is the model and tool time the record reports, waiting on a person left out; wall is the step's window; gate wait is the time a person took at an approval. Each stage row is the subtotal of the steps listed under it.</caption>
+    <thead><tr><th scope="col">Stage · step</th><th scope="col">Runs</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
+    <tbody><tr class="stage-row">
+    <th scope="row" title="Stage subtotal: the sum of the step rows under it">analyze</th>
+    <td>1</td><td>1.5k</td><td>$1.50</td>
+    <td>2 min</td><td>2 min</td><td><span class="muted">—</span></td></tr><tr class="stage-step">
+    <th scope="row">gather</th>
+    <td>1</td><td>500</td><td>$0.50</td>
+    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr class="stage-step">
+    <th scope="row">judge</th>
+    <td>1</td><td>1.0k</td><td>$1.00</td>
+    <td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr></tbody></table></div><h3 class="sub-head" id="h-automation-review-cost-runs">Runs <span class="muted">(1)</span></h3>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Stage
+      <select data-table="cost-runs" data-column="stage"><option value="">All</option><option value="analyze">analyze</option></select></label><label class="table-filter">Steps from
+      <select data-table="cost-runs" data-column="source"><option value="">All</option><option value="trace">trace</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="cost-runs">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table cost-runs-table" aria-labelledby="h-automation-review-cost-runs">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="key">Run</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="stage">Stage</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="startedAt">Started</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="source">Steps from</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="tokens">Tokens</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="usd">USD</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="aiMs">AI time</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="wallMs">Wall</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="gateWaitMs">Gate wait</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="cost-runs" data-sort-column="sessionId">Session</button></th></tr></thead>
+      <tbody><tr>
+    <th scope="row">R-1 <span class="mono note">automation-review/R-1/20261121T0100Z-claude</span>
+      <button type="button" class="ghost-button small" data-run-cost="claude:s-R-1|automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json">Cost</button>
+      <template data-run-cost-for="claude:s-R-1|automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json"><header class="dialog-head">
+    <div><p class="eyebrow">Cost · run</p>
+      <h2 id="evidence-title">R-1 <span class="mono note">automation-review/R-1/20261121T0100Z-claude</span></h2>
+      <p class="note">Session <span class="mono">s-R-1</span> · steps from trace · stage analyze · started 2026-11-24</p></div>
+    <button type="button" class="ghost-button" data-close>Close</button>
+  </header><section class="evidence-section" aria-label="Steps"><h3>Steps</h3>
+    <div class="table-scroll"><table class="run-cost-steps">
+      <thead><tr><th scope="col">Step</th><th scope="col">Tokens</th><th scope="col">USD</th><th scope="col">AI time</th><th scope="col">Wall</th><th scope="col">Gate wait</th></tr></thead>
+      <tbody><tr>
+    <th scope="row">gather</th>
+    <td>500</td><td>$0.50</td><td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr>
+    <th scope="row">judge</th>
+    <td>1.0k</td><td>$1.00</td><td>1 min</td><td>1 min</td><td><span class="muted">—</span></td></tr><tr class="run-cost-total"><th scope="row">Run total</th>
+    <td>1.5k</td><td>$1.50</td>
+    <td>2 min</td><td>10 min</td><td><span class="muted">—</span></td></tr></tbody></table></div></section><p class="note">Cost from this run's task-metric record <span class="mono">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span>.</p></template></th>
+    <td>analyze</td><td class="mono">2026-11-24</td><td>trace</td><td>1.5k</td><td>$1.50</td><td>2 min</td><td>10 min</td><td><span class="muted">—</span></td><td class="mono note">s-R-1</td></tr></tbody></table></div>
+    
+  </section>
+  
+  <section class="section" aria-labelledby="h-by-pipeline">
+    <div class="section-head"><h2 id="h-by-pipeline">By pipeline</h2>
+      <p>0 failed TCs in this span. Each pipeline opens into its Jenkins jobs, and each job into its TCs; the levels add up.</p></div>
+    <p class="empty">No failed TCs in this span.</p>
+  </section>
