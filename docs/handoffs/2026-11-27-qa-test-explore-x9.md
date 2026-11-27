@@ -1,4 +1,19 @@
-# Handoff: qa-test-explore — X9 (the first supervised live run), after attempt 3 (2026-11-27)
+# Handoff: qa-test-explore — X9 (the first supervised live run): closed after attempt 3 (2026-11-27)
+
+**Status: X9 is closed (owner decision, 2026-11-27).** Attempt 3 produced the first valid 10-minute run with a clean
+postflight, and every fix (X9a, X9b, X9d, X9e) is on main (PRs #1289, #1290, #1291). The owner triaged all 6 classes
+`real`; the verdicts are in that run's `triage.json` only, with no known signatures (see results.md). What is left is
+not more X9 work. It moves to the new-feature pilots (the owner names the features), whose runs exercise it anyway:
+
+- A replay end to end with X9e live: login, fresh copy, `reduce.json`; check `replay-<k>/replay.log`.
+- Save As (`xplSaveAs`), its editor readings, `#waitBox` and INV_SAVE_ROUNDTRIP. In attempt 3 the 65 Save clicks
+  never opened a Save dialog. Find out offline whether Save As is reachable before relying on it.
+- The four INV_GONE_STAYS_GONE classes: confirm each by replay and compare it with BCIN-10935 (Will Not Fix). Add
+  known signatures only with a Jira key, and never a generic error-dialog signature (`known.test.mjs`).
+- The replay cap: with 90 minutes and the 60-minute estimate, only one replay fits after a 10-minute run (owner's call).
+- Not checked live yet: the browser token logout status, the connection windows against the server clock.
+
+The sections below are the X9 record, kept for reference.
 
 Follows [2026-11-27-qa-test-explore.md](2026-11-27-qa-test-explore.md) (X1–X8, X7 and the ship are done).
 Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md). Spec:
@@ -22,8 +37,7 @@ Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md). Spec:
   comments). **The first valid 10-minute run** `PILOT-X9/20261127-073311`: status ok, 6 unknown classes (2 come
   about 5 s after the `failTemplateUpdate` seam; 4 are INV_GONE_STAYS_GONE), Undo readings taken (`undoChecked 5`),
   postflight clean. Two things are unexpected. (1) The one replay was INCONCLUSIVE within seconds: its child had no
-  `--use-system-ca`, so the copier login failed on TLS. That is **X9e**, fixed offline on branch
-  `feat/qa-test-explore-x9e` (not merged; it needs a PR). (2) The 65 Save clicks never opened a Save dialog
+  `--use-system-ca`, so the copier login failed on TLS. That is **X9e**, fixed offline and merged (PR #1290). (2) The 65 Save clicks never opened a Save dialog
   (`saveDialog` was false in every state) and no `xplSaveAs` ran.
 - **Attempt 2 (07:08–07:15Z):** baseline clean; **canary PASS** (`canary-grid-F4-20261127T070822Z`: both planted
   rules broke, `undoChecked 6, undoDropped 0, undoReplaced 2`, lane safety clean). The explore run
