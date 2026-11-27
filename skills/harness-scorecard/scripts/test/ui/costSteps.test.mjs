@@ -120,7 +120,7 @@ describe('costSteps: filters and scope', () => {
     expect(names({})).toEqual(['read-ticket', 'comment'])
   })
   it('nothing in span → empty lists', () => {
-    expect(view(rows, { from: '2026-12-01' })).toEqual({ steps: [], runs: [], sessions: [], rateAsOf: null })
+    expect(view(rows, { from: '2026-12-01' })).toEqual({ steps: [], runs: [], sessions: [], rateAsOf: null, models: [] })
   })
 })
 
@@ -212,5 +212,19 @@ describe('costSteps: model, effort and tickets per step', () => {
 
   it('without byTicket, step rows carry no tickets', () => {
     expect(view(rows).steps[0].tickets).toBe(undefined)
+  })
+})
+
+// SPEC defect-verify-auto-mode C2: the efforts each model ran at, from the steps (the record's when a step names none).
+describe('costSteps: model efforts', () => {
+  it('one entry per model with its distinct efforts, by model; a model with no effort has []', () => {
+    const rows = [
+      verify('BCIN-1', [recStep('read-ticket', 0.1, { model: 'claude-opus-5-5', effort: 'high' }), recStep('verdict', 0.1, { model: 'gpt-6.2-sol' })]),
+      verify('BCIN-2', [recStep('read-ticket', 0.1, { effort: 'medium' })], { n: 2 }),
+    ]
+    expect(view(rows).models).toEqual([
+      { model: 'claude-opus-5-5', efforts: ['high', 'medium'] }, { model: 'gpt-6.2-sol', efforts: [] },
+    ])
+    expect(view([]).models).toEqual([])
   })
 })

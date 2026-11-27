@@ -8,6 +8,7 @@
 import { esc, plural } from '../format.js';
 import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
 import { dataTable, tableView } from './dataTable.js';
+import { hasTickets, ticketStepsTable } from './fnCostStepTickets.js';
 import { runCostPanel } from './runCostPanel.js';
 
 const ROW_TITLES = Object.freeze({
@@ -69,12 +70,15 @@ const runsTable = (fn, cs, tables) => {
   })}`;
 };
 
+// Defect verify (byTicket steps, SPEC defect-verify-auto-mode C6, C7): steps expand per ticket, and no Runs table.
+const stepsAndRuns = (fn, cs, tables) => (hasTickets(cs) ? ticketStepsTable(cs) : `${stepsTable(cs)}${runsTable(fn, cs, tables)}`);
+
 // fn: a /api/functions function with costSteps; tables: the page's table state.
 export const costStepsSection = (fn, tables) => {
   const cs = fn.costSteps;
   return `<section class="section" aria-labelledby="h-${fn.id}-cost-steps">
     <div class="section-head"><h2 id="h-${fn.id}-cost-steps">${isStaged(cs) ? 'Cost by stage' : 'Cost by step'}</h2>
       <p>Each run's ${isStaged(cs) ? 'stages and ' : ''}steps, from its task-metric record. The steps add up to the Spend above, the sum of this function's records. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its steps and its record.</p></div>
-    ${cs.runs.length ? `${stepsTable(cs)}${runsTable(fn, cs, tables)}` : '<p class="empty">No run in this span.</p>'}
+    ${cs.runs.length ? stepsAndRuns(fn, cs, tables) : '<p class="empty">No run in this span.</p>'}
   </section>`;
 };

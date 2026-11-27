@@ -3,6 +3,6 @@
 // session shared across functions, so nothing is left out beside it (the session-era notes are gone, T41).
 import { resultCell } from './result.js';
 
-// fn: a /api/functions function → the Spend stat.
-export const spendStat = (fn) =>
-  `<div class="stat"><span class="stat-label">Spend</span><span class="stat-value">${resultCell(fn.totals.cost)}</span></div>`;
+// fn: a /api/functions function; detail: an optional line under the value (Defect verify: its tickets, C3) → the Spend stat.
+export const spendStat = (fn, detail = '') =>
+  `<div class="stat"><span class="stat-label">Spend</span><span class="stat-value">${resultCell(fn.totals.cost)}</span>${detail}</div>`;

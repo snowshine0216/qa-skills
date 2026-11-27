@@ -4,42 +4,47 @@
 import { duration, esc, plural, usd } from '../format.js';
 import { copyButton } from './evidenceItems.js';
 import { TURNAROUND_LABELS } from './fnConfig.js';
+import { isTicketed, modelChipText, modelTexts, ticketsBlock, ticketsDetail } from './fnCostTickets.js';
 import { spendStat } from './fnSpend.js';
 import { resultCell } from './result.js';
 
 const stat = (label, value, detail = '') =>
   `<div class="stat"><span class="stat-label">${esc(label)}</span><span class="stat-value">${value}</span>${detail ? `<span class="stat-detail">${esc(detail)}</span>` : ''}</div>`;
 
+export { modelChipText };
+
 const modelChips = (models) => (models.length
   ? `<span class="fn-models">${models.map((m) => `<span class="chip chip-model">${esc(m)}</span>`).join('')}</span>`
   : '<span class="note">no model recorded</span>');
 
-export const functionModels = (fn) => [...new Set(fn.skills.flatMap((s) => s.models.map((m) => m.model)).filter((m) => m && m !== '—'))].sort();
+// The skills' models; a ticketed tab (Defect verify) adds the models its records' steps ran on (costSteps.models, C2).
+export const functionModels = (fn) => [...new Set([...fn.skills.flatMap((s) => s.models.map((m) => m.model)), ...(isTicketed(fn) ? (fn.costSteps?.models ?? []).map((m) => m.model) : [])].filter((m) => m && m !== '—'))].sort();
 
 // The records' elapsed time (end − start of the attempts), waiting included: never AI time (T43B).
 const wallCell = (time) => (Number.isFinite(time?.wallMs) ? esc(duration(time.wallMs)) : '<span class="note">—</span>');
 
-const totalsStrip = (fn) => `<div class="stat-row">
-    ${spendStat(fn)}
+// Defect verify (SPEC defect-verify-auto-mode C1-C3): a compact strip, a Spend naming its tickets, efforts on the chips.
+const totalsStrip = (fn) => `<div class="stat-row${isTicketed(fn) ? ' stat-row-mini' : ''}">
+    ${spendStat(fn, isTicketed(fn) ? ticketsDetail(fn) : '')}
     ${stat('AI active time', resultCell(fn.totals.time), 'model + tool time, not waiting')}
     ${stat('Wall time', wallCell(fn.totals.time), 'elapsed time of the records, waiting included')}
     ${stat('Turnaround', fn.turnaround[0] ? resultCell(fn.turnaround[0]) : '—', TURNAROUND_LABELS[fn.turnaround[0]?.metricId] ?? '')}
-    ${stat('Models', modelChips(functionModels(fn)))}
+    ${stat('Models', modelChips(modelTexts(fn, functionModels(fn))))}
   </div>`;
 
 const CELLS = ['cost.coverage', 'cost.per-success', 'cost.per-run', 'tokens.per-success', 'time.active-per-success', 'time.active-per-run'];
 const HEADS = ['Coverage', 'USD / success', 'USD / run', 'Tokens / success', 'AI time / success', 'AI time / run'];
 
-const skillRow = (s) => `<tr>
+const skillRow = (fn) => (s) => `<tr>
     <th scope="row"><b>${esc(s.label)}</b><br><span class="note">${s.success ? `success = ${esc(s.success)}` : 'no success metric yet: cost per run only'}</span></th>
-    <td>${modelChips(s.models.map((m) => m.model).filter((m) => m !== '—'))}</td>
+    <td>${modelChips(modelTexts(fn, s.models.map((m) => m.model).filter((m) => m !== '—')))}</td>
     ${CELLS.map((id) => `<td>${resultCell(s.results[id])}</td>`).join('')}
   </tr>`;
 
 const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Models</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
-    <tbody>${fn.skills.map(skillRow).join('')}</tbody>
+    <tbody>${fn.skills.map(skillRow(fn)).join('')}</tbody>
   </table></div>`;
 
 const turnaroundList = (fn) => `<ul class="turnaround" aria-label="Turnaround">${fn.turnaround.map((t) =>
@@ -76,7 +81,7 @@ export const costBlock = (fn) => `
     <div class="section-head"><h2 id="h-${fn.id}-cost">Cost · time · model</h2>
       <p>From the task-metric records each skill writes (the cost and time of each attempt); never estimated. A record with no cost lowers coverage, never adds 0.</p></div>
     ${totalsStrip(fn)}
-    ${recordsBlock(fn.records)}
+    ${isTicketed(fn) ? ticketsBlock(fn) : recordsBlock(fn.records)}
     ${skillTable(fn)}
     <h3 class="sub-head">Turnaround</h3>
     ${turnaroundList(fn)}
