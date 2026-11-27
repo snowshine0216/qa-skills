@@ -2,7 +2,7 @@
 // spec/dropRules.ts (CLICK_DROPPED: a chip "x" that sends no request and leaves no change; BCIN-10935). Each test
 // group includes the able-to-fail case: the reading the defect produces breaks the property.
 import { describe, expect, it } from 'vitest';
-import { askState, freshAsk, OPEN_SETTLE_MS, onClose, onUncertain } from '../../profiles/report-editor/spec/askRules.ts';
+import { askState, freshAsk, OPEN_SETTLE_MS, onClose, onSaved, onUncertain } from '../../profiles/report-editor/spec/askRules.ts';
 import { DROP_MS, dropStep } from '../../profiles/report-editor/spec/dropRules.ts';
 
 const PUT = '/MicroStrategyLibrary/api/model/reports/<id>';
@@ -39,7 +39,7 @@ describe('askState: INV_ASK', () => {
 
   it('able to fail: a change, then Close, then the editor left with no save question (the BCIN-10868/10888 symptom)', () => {
     const closed = onClose(changed(), 20000);
-    expect(closed.close).toEqual({ at: 20000, dirty: true, asked: false });
+    expect(closed.close).toEqual({ at: 20000, dirty: true, asked: false, clean: false });
     const [after, v] = askState(closed, view({ now: 22000, onEdit: false }));
     expect(v).toBe('Close left the editor with no save question after 2 unsaved changes');
     expect(after).toEqual(freshAsk());
@@ -103,5 +103,37 @@ describe('dropStep: CLICK_DROPPED', () => {
   it('a synthetic click or one made while busy is counted apart, never a violation', () => {
     const r = dropStep([click({ trusted: false }), click({ quiet: false, name: 'Region' })], { now: due, requests: [], chips: ['Category', 'Region'] });
     expect(r).toMatchObject({ dropped: [], syntheticDropped: 1, busyDropped: 1, resolved: 2 });
+  });
+});
+
+describe('onSaved: a completed save (X4 save fence)', () => {
+  const reqs = [req(1, 10000, 'PUT', PUT), req(3, 11000, 'PUT', PUT)];
+
+  it('clears the counted changes and ignores template updates at or before the save', () => {
+    const saved = onSaved(changed(), 13000);
+    expect(saved.changeIds).toEqual([]);
+    const [after] = askState(saved, view({ now: 14000, requests: [...reqs, req(4, 12900, 'PUT', PUT)] }));
+    expect(after.changeIds).toEqual([]);
+  });
+
+  it('counts a change made after the save again', () => {
+    const [after] = askState(onSaved(changed(), 13000), view({ now: 16000, requests: [...reqs, req(5, 15000, 'PUT', PUT)] }));
+    expect(after.changeIds).toEqual([5]);
+  });
+
+  it('a Close right after the save is clean, not dirty: INV_ASK holds when no question comes', () => {
+    const closed = onClose(onSaved(changed(), 13000), 14000);
+    expect(closed.close).toEqual({ at: 14000, dirty: false, asked: false, clean: true });
+    expect(askState(closed, view({ now: 15000, onEdit: false }))[1]).toBeNull();
+  });
+
+  it('a change after the save makes the Close dirty and not clean', () => {
+    const [changedAgain] = askState(onSaved(changed(), 13000), view({ now: 16000, requests: [...reqs, req(5, 15000, 'PUT', PUT)] }));
+    expect(onClose(changedAgain, 17000).close).toEqual({ at: 17000, dirty: true, asked: false, clean: false });
+  });
+
+  it('a new editor page forgets the save', () => {
+    const [fresh] = askState(onSaved(changed(), 13000), view({ now: 30000, newPage: true }));
+    expect(onClose(fresh, 31000).close.clean).toBe(false);
   });
 });

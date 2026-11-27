@@ -5,7 +5,9 @@
 // make the change state unknown (Undo, Redo, Re-Execute, Re-Prompt).
 import { always } from "@antithesishq/bombadil";
 import { extract } from "@antithesishq/bombadil/browser";
-import { askState, freshAsk, onClose, onUncertain, type Ask, type Close } from "./askRules.ts";
+import { askState, freshAsk, onClose, onSaved, onUncertain, type Ask, type Close } from "./askRules.ts";
+import { SAVED_AT_KEY } from "./save.ts";
+import { savedCleanViolation } from "./saveRules.ts";
 import { netOf } from "./net.ts";
 import { nameOf, onEdit, safely, saveQuestions } from "./page.ts";
 
@@ -32,16 +34,27 @@ const install = (d: Document, w: Window) => d.addEventListener("click", (ev) => 
   if (label) write(w, onUncertain(read(w), label));
 }, true);
 
-export type AskReading = { violation: string | null; changes: number; uncertain: string | null; close: Close | null };
-export const askReading = extract((s) => safely<AskReading>({ violation: null, changes: 0, uncertain: null, close: null }, () => {
+// A save completed in this editor session (save.ts): nothing is unsaved any more (X4 save fence).
+const withSave = (w: Window, a: Ask): Ask => {
+  const at = Number(safely("", () => w.sessionStorage.getItem(SAVED_AT_KEY) || "")) || null;
+  const fresh = at !== null && a.session !== null && at >= a.session && (a.savedAt === null || at > a.savedAt);
+  return fresh && at !== null ? onSaved(a, at) : a;
+};
+
+export type AskReading = { violation: string | null; savedClean: string | null; changes: number; uncertain: string | null; close: Close | null };
+export const askReading = extract((s) => safely<AskReading>({ violation: null, savedClean: null, changes: 0, uncertain: null, close: null }, () => {
   const w = s.window as unknown as Window & { __t33AskInstalled?: boolean };
   const newPage = !w.__t33AskInstalled;
   if (newPage) { install(s.document, s.window); w.__t33AskInstalled = true; }
   const view = { now: Date.now(), onEdit: onEdit(s.window), saveDialog: saveQuestions(s.document).length > 0, newPage, requests: netOf(s.window).requests };
-  const [next, violation] = askState(read(s.window), view);
+  const before = withSave(s.window, read(s.window));
+  const savedClean = savedCleanViolation(before.close, view.saveDialog);
+  const [next, violation] = askState(before, view);
   write(s.window, next);
-  return { violation, changes: next.changeIds.length, uncertain: next.uncertain, close: next.close };
+  return { violation, savedClean, changes: next.changeIds.length, uncertain: next.uncertain, close: next.close };
 }));
 
 // INV_ASK (model: an unsaved change makes Close ask the save question). Needs CLOSE_DONT_SAVE (the Close itself).
 export const INV_ASK = always(() => askReading.current.violation === null);
+// INV_SAVED_CLEAN (X4): right after a completed save with no change since, Close asks nothing.
+export const INV_SAVED_CLEAN = always(() => askReading.current.savedClean === null);

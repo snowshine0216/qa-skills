@@ -9,8 +9,10 @@
 // No imports, no DOM: ask.ts runs these in the page (state in sessionStorage); vitest tests them.
 
 type Req = { id: number; at: number; method: string; path: string; status: number | null };
-export type Close = { at: number; dirty: boolean; asked: boolean };
-export type Ask = { session: number | null; changeIds: number[]; uncertain: string | null; close: Close | null };
+// clean: a completed save (onSaved, X4 save fence) and no change since, at the press (INV_SAVED_CLEAN, saveRules.ts).
+export type Close = { at: number; dirty: boolean; asked: boolean; clean: boolean };
+// savedAt: the last completed save in this editor session; template updates at or before it are not changes.
+export type Ask = { session: number | null; changeIds: number[]; uncertain: string | null; close: Close | null; savedAt: number | null };
 export type AskView = { now: number; onEdit: boolean; saveDialog: boolean; newPage: boolean; requests: Req[] };
 
 export const OPEN_SETTLE_MS = 5000;
@@ -18,19 +20,24 @@ export const OPEN_SETTLE_MS = 5000;
 export const ASK_GIVE_UP_MS = 15000;
 const KEEP_IDS = 60;
 
-export const freshAsk = (): Ask => ({ session: null, changeIds: [], uncertain: null, close: null });
+export const freshAsk = (): Ask => ({ session: null, changeIds: [], uncertain: null, close: null, savedAt: null });
 
 const isChange = (r: Req) => r.status !== null && r.status >= 200 && r.status < 300
   && r.method === "PUT" && /\/api\/model\/reports\/<id>$/.test(r.path);
 
 const counted = (ask: Ask, requests: Req[], session: number): number[] => {
-  const fresh = requests.filter((r) => r.at >= session + OPEN_SETTLE_MS && isChange(r) && !ask.changeIds.includes(r.id)).map((r) => r.id);
+  const after = (r: Req) => r.at >= session + OPEN_SETTLE_MS && (ask.savedAt === null || r.at > ask.savedAt);
+  const fresh = requests.filter((r) => after(r) && isChange(r) && !ask.changeIds.includes(r.id)).map((r) => r.id);
   return [...ask.changeIds, ...fresh].slice(-KEEP_IDS);
 };
 
 // The title-bar Close was pressed on the editor (ask.ts listener).
-export const onClose = (ask: Ask, at: number): Ask =>
-  ({ ...ask, close: { at, dirty: ask.changeIds.length > 0 && ask.uncertain === null, asked: false } });
+export const onClose = (ask: Ask, at: number): Ask => {
+  const unchanged = ask.changeIds.length === 0 && ask.uncertain === null;
+  return { ...ask, close: { at, dirty: ask.changeIds.length > 0 && ask.uncertain === null, asked: false, clean: unchanged && ask.savedAt !== null } };
+};
+// A save completed (save.ts, saveRules.ts savingStep): nothing is unsaved any more.
+export const onSaved = (ask: Ask, at: number): Ask => ({ ...ask, changeIds: [], uncertain: null, savedAt: at });
 export const onUncertain = (ask: Ask, label: string): Ask => ({ ...ask, uncertain: ask.uncertain ?? label });
 
 const nextClose = (close: Close | null, v: AskView): Close | null => {

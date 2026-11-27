@@ -4,10 +4,12 @@
 import { clicks } from "@antithesishq/bombadil/browser/defaults/actions";
 import { isAction } from "@antithesishq/bombadil/actions";
 import { extract, getFingerprint, type ActionTemplate, type Fingerprint } from "@antithesishq/bombadil/browser";
-import { ABLE_TO_FAIL, CLOSE_DONT_SAVE, STUCK_SECONDS } from "./config.ts";
+import { ABLE_TO_FAIL, CLOSE_DONT_SAVE, RUN_COPIES, SAVE_ON, STUCK_SECONDS } from "./config.ts";
 import { okState } from "./errorOk.ts";
 import { errorOkAllowed } from "./okRules.ts";
 import { centreOf, errorDialogs, safely, saveQuestions, shownEls, spinning, SPINNING, type Pt } from "./page.ts";
+import { saveReading } from "./save.ts";
+import { saveAllowed } from "./saveRules.ts";
 
 export const onLoginPage = extract((s) => s.window.location.pathname.includes("/auth/"));
 
@@ -83,9 +85,17 @@ export const dontSaveAllowed = (f: Fingerprint) => CLOSE_DONT_SAVE && saveDialog
 // stayed on /edit); blocked for the session-timeout dialog and after an earlier OK that left (R6: Library home).
 // okRules.ts decides; errorOk.ts records the presses. Blocked, the recovery is Reload (spec.ts recoverFromError).
 export const okAllowed = () => errorOkAllowed(errorDialog.current, okState.current.presses).allow;
+// X4 save fence (SAVE_ON only): "Save" and "Save As" on a run copy or an object a fenced Save As created. "Save and
+// View", "Save Template As" and every other save control stay blocked. While the Save As editor or an overwrite
+// question is up, no default click at all (save.ts offers the fenced Save As and Cancel instead).
+const SAVE = /^\s*save( as(\.\.\.|…)?)?\s*$/i;
+export const saveClickAllowed = (f: Fingerprint) => SAVE_ON && texts(f).some((t) => SAVE.test(t))
+  && saveAllowed({ urlId: saveReading.current.urlId, copies: RUN_COPIES, created: saveReading.current.created }).allow;
+const inSaveModal = () => saveReading.current.modal;
 const errorOk = (f: Fingerprint) => errorDialog.current !== null && /^ok$/i.test((f.textContent || f.accessibleName || "").trim()) && !okAllowed();
 const blocked = (f: Fingerprint) =>
-  (BLOCK.test(label(f)) && !allowed(f) && !dontSaveAllowed(f)) || (promptOpen.current && PROMPT_EXIT.test(label(f))) || errorOk(f)
+  (BLOCK.test(label(f)) && !allowed(f) && !dontSaveAllowed(f) && !saveClickAllowed(f)) || inSaveModal()
+  || (promptOpen.current && PROMPT_EXIT.test(label(f))) || errorOk(f)
   || texts(f).some((t) => KNOWN_TRAP.test(t));
 
 type Click = { fingerprint: Fingerprint; point: { x: unknown; y: unknown } };

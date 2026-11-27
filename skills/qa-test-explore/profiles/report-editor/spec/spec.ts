@@ -30,7 +30,10 @@ import { gridNotInReport, panelsGone, staleGrid } from "./oracles.ts";
 // T3.4: the modelObs snapshot per state, behind config.ts MODEL_OBS (modelObs.ts).
 export { OBS_recorded } from "./modelObs.ts";
 // Round 2 (2026-11-26): INV_ASK (ask.ts) and CLICK_DROPPED (dropped.ts); the network seams (net.ts).
-export { INV_ASK } from "./ask.ts";
+export { INV_ASK, INV_SAVED_CLEAN } from "./ask.ts";
+// X4 save fence (SAVE_ON): INV_SAVE_ROUNDTRIP, the fenced Save As and the way out of the Save As editor (save.ts).
+export { INV_SAVE_ROUNDTRIP, leaveSaveDialog, saveAsInRunFolder } from "./save.ts";
+import { saveReading } from "./save.ts";
 export { CLICK_DROPPED } from "./dropped.ts";
 import { netState, seamFail, seamSlow } from "./net.ts";
 
@@ -121,7 +124,7 @@ const reading = () => {
   const o = okState.current;
   return o.phase === "reading" && (panelsGone.current || (o.sinceMs !== null && o.sinceMs < C.OK_GRACE_MS));
 };
-export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current);
+export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current && !saveReading.current.modal);
 
 // Real-input bursts (BCIN-10935): right after a ready "x", Undo, Redo, Pause/Resume or Remove All click, the same
 // click again, up to BURST_MAX in a row. Exported on its own so busy does not gate it: Bombadil weighs every

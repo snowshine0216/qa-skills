@@ -28,6 +28,14 @@ export const MODEL_OBS = false;
 // the round-2 network seams, net.ts).
 export const FOCUS: string[] = [];
 
+// X4 save fence (qa-test-explore, ADR 0061 decision 3). SAVE_ON false keeps the pilot's "never Save". With SAVE_ON:
+// Save on a run copy (RUN_COPIES, or an object a fenced Save As created), and a fenced Save As (save.ts
+// saveAsInRunFolder) only into RUN_FOLDER, named RUN_PREFIX_<n>. variant.sh rewrites these four lines in the run copy.
+export const SAVE_ON = false;
+export const RUN_COPIES: string[] = [];
+export const RUN_FOLDER = "";
+export const RUN_PREFIX = "";
+
 // How long a product oracle's bad reading may last before it counts (seconds).
 export const STALE_GRID_SECONDS = 15;
 export const GRID_IN_REPORT_SECONDS = 10;

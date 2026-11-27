@@ -24,6 +24,8 @@ const productOracles: Formula[] = [
 const runGuards: Formula[] = [spec.INV_SESSION_kept, spec.INV_BUSY_clears];
 // Round 2 (2026-11-26): the catalog's INV_ASK and CLICK_DROPPED, and the per-state seam snapshot.
 const round2: Formula[] = [spec.INV_ASK, spec.CLICK_DROPPED, spec.SEAMS_recorded];
+// X4 save fence (qa-test-explore): the two save checks.
+const saveChecks: Formula[] = [spec.INV_SAVED_CLEAN, spec.INV_SAVE_ROUNDTRIP];
 const generators: ActionGenerator<ActionTemplate>[] = [
   spec.explore,
   spec.burstRepeat,
@@ -31,6 +33,8 @@ const generators: ActionGenerator<ActionTemplate>[] = [
   spec.waitWhileBusy,
   spec.escapeStuck,
   spec.backFromHome,
+  spec.saveAsInRunFolder,
+  spec.leaveSaveDialog,
 ];
 
-export const checked = [topOfTarget, topOfBurst, safetyRule].length + modelRules.length + productOracles.length + runGuards.length + round2.length + generators.length;
+export const checked = [topOfTarget, topOfBurst, safetyRule].length + modelRules.length + productOracles.length + runGuards.length + round2.length + saveChecks.length + generators.length;
