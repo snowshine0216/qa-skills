@@ -12,6 +12,7 @@ import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mj
 import { reportSummary } from './costReport.mjs'
 import { endGapWarnings, writeEndMetrics } from './taskMetricsEnd.mjs'
 import { gateOf, missingGate, refusalLine } from './stepGate.mjs'
+import { buildModeRecord, MODE_FILE, parseModeFlag } from './runMode.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const usageError = (message) => ({ code: 1, stdout: '', stderr: `${message}\n` })
@@ -47,15 +48,30 @@ const makeRunDir = (keyDir, base, deps) => {
   }
 }
 
+// Best effort: a run whose mode.json is missing reads as interactive (runMode.mjs), so say so.
+const writeMode = (runDir, mode, deps) => {
+  try {
+    deps.writeJson(join(runDir, MODE_FILE), buildModeRecord(mode, deps.now()))
+    return ''
+  } catch (err) {
+    return `${MODE_FILE} not written: ${describe(err)}; the run reads as interactive`
+  }
+}
+
+const startKeyOf = (args) => args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--mode')[0]
+
 export const runStart = async (args, deps) => {
-  const [key] = args
+  const key = startKeyOf(args)
+  const { mode, error: modeError } = parseModeFlag(args)
+  if (modeError) return usageError(`start: ${modeError}`)
   if (!isIssueKey(key)) return usageError(`start needs an issue key like BCVE-123, got ${JSON.stringify(key ?? '')}`)
   const { root, error } = resolveRoot(deps.mainRoot)
   if (error) return usageError(error)
   const [, base] = runFolderName({ key, now: deps.now(), runtime: runtimeOf(deps.env).runtime }).split('/')
   const { runDir, error: dirError } = makeRunDir(join(root, ...VERIFY_OUTPUT, key), base, deps)
   if (dirError) return usageError(dirError)
-  return ok(`RUN_DIR=${runDir}\n`, warning(stampWarning({ runDir, phase: 'start' }, deps.writeStamp)))
+  const modeWarning = warning(writeMode(runDir, mode, deps))
+  return ok(`RUN_DIR=${runDir}\n`, modeWarning + warning(stampWarning({ runDir, phase: 'start' }, deps.writeStamp)))
 }
 
 // Closes every step still open as failed: 'not closed'. Returns the warning text. Never throws.
