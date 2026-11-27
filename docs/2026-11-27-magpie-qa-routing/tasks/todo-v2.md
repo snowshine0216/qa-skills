@@ -38,7 +38,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
 
 ## Phase 2: Groups live
 
-- [ ] **4. `groups sync|check`.** Dependencies: 2, 3. Size M.
+- [x] **4. `groups sync|check`.** Done 2026-11-27: 7 groups live, drift caught and restored, `qa-haiku` waits for a verified member. Evidence `task4-groups-sync.json`. Dependencies: 2, 3. Size M.
   - Acceptance:
     - `sync` runs `magpie group add` per group, base pools before wrappers, with verified members only, and touches no non-`qa-*` group.
     - `check` parses `magpie groups` and exits non-zero naming each drifted group.
