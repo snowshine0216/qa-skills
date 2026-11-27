@@ -126,10 +126,28 @@ describe('By feature: one table with the rounds', () => {
     const sorted = dom(featureSection(features, { sorts: { features: { column: 'key', dir: 'desc' } } }, block))
     const trs = tableRows(sorted)
     const order = trs.filter((tr) => !tr.classList.contains('fr-detail')).map(keyOf)
-    expect(order).toEqual(['No feature', 'BCIN-9999', 'BCIN-6386', 'BCIN-1140'])
+    expect(order).toEqual(['BCIN-9999', 'BCIN-6386', 'BCIN-1140', 'No feature'])
     trs.filter((tr) => tr.classList.contains('fr-detail')).forEach((detail) => {
       expect(detail.previousElementSibling.querySelector('input.fr-pick').getAttribute('aria-controls')).toBe(detail.id)
     })
+  })
+
+  it.each(['asc', 'desc'])('the appended "No feature" row stays last under a key sort %s, its detail right under it', (dir) => {
+    const sorted = dom(featureSection(features, { sorts: { features: { column: 'key', dir } } }, block))
+    const trs = tableRows(sorted)
+    const order = trs.filter((tr) => !tr.classList.contains('fr-detail')).map(keyOf)
+    expect(order.at(-1)).toBe('No feature')
+    expect(trs.at(-1).classList.contains('fr-detail')).toBe(true)
+    expect(trs.at(-2)).toBe(rowOf('No feature', sorted))
+  })
+
+  it('the appended "No feature" row stays last under every other column sort too', () => {
+    const columns = [...host.querySelectorAll('table.feature-table thead [data-sort-column]')].map((b) => b.dataset.sortColumn)
+    const lastKeys = columns.flatMap((column) => ['asc', 'desc'].map((dir) => {
+      const rows = tableRows(dom(featureSection(features, { sorts: { features: { column, dir } } }, block)))
+      return keyOf(rows.filter((tr) => !tr.classList.contains('fr-detail')).at(-1))
+    }))
+    expect(new Set(lastKeys)).toEqual(new Set(['No feature']))
   })
 
   it('a saved URL with the old feature-rounds sort is ignored', () => {

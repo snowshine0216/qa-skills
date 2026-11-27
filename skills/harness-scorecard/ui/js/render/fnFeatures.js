@@ -26,8 +26,12 @@ const costColumn = ([key, label, field]) => ({ key, label, cls: 'num', sort: (f)
 
 const metricColumn = ([key, label, id]) => ({ key, label, sort: (f) => metricValue(f.metrics?.[id]) });
 
+// The appended rounds-only "No feature" row has no sortable key: an empty value sorts last in both directions,
+// so it stays last under any sort, as the no-feature row always has (its other cells are empty too).
+const keySort = (f) => (f.roundsOnly && f.noKey ? null : f.key);
+
 const COLUMNS = [
-  { key: 'key', label: 'Feature' }, ...JIRA_COLUMNS, ...METRICS.map(metricColumn),
+  { key: 'key', label: 'Feature', sort: keySort }, ...JIRA_COLUMNS, ...METRICS.map(metricColumn),
   { key: 'aiFoundReal', label: 'AI-found real', cls: 'num' }, { key: 'leaked', label: 'Leaked', cls: 'num' },
   ...ESCAPE_METRICS.map(metricColumn), ...COST_CELLS.map(costColumn), ...COST_METRICS.map(metricColumn), { key: 'models', label: 'Models' },
 ];
