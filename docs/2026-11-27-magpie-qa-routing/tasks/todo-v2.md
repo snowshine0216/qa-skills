@@ -14,7 +14,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Verify: usage CSV row saved to evidence. Plain `claude` shows no change.
   - Files: scratch only (evidence plus a decision note in `plan-v2.md`).
 
-- [ ] **2. Group definitions as data.** Dependencies: none. Size S.
+- [x] **2. Group definitions as data.** Done 2026-11-27 (16 tests). Verified from V1 probes: Bedrock Opus, subscription Opus/Sonnet at medium/high, Sol. Pending: Copilot, Bedrock Sonnet/Haiku, subscription Haiku at low. Dependencies: none. Size S.
   - Acceptance:
     - `groups.mjs` holds the spec's five base pools and three wrappers, each member with an explicit effort and `verified`/`pending`.
     - Tests prove that `codex/` appears only last in the three wrappers, that Copilot appears only as `claude-opus-5.5`, and that every member has an effort.
@@ -22,7 +22,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Verify: `npx vitest run lib/magpie-routing/tests/groups.test.mjs`.
   - Files: `lib/magpie-routing/groups.mjs`, `lib/magpie-routing/tests/groups.test.mjs`.
 
-- [ ] **3. Command router.** Dependencies: none. Size M.
+- [x] **3. Command router.** Done 2026-11-27: `command-router.mjs`, `pilot-env.mjs`, `cli/commands/magpie.mjs`; V1 flags kept. Dependencies: none. Size M.
   - Acceptance:
     - `cc-magpie` dispatches `routes | groups | gateway | desktop | magpie` to `cli/commands/*.mjs`, and treats anything else as Claude arguments.
     - `--` forces Claude arguments.
