@@ -27,10 +27,35 @@ Environment notes in the [phase 8 handoff](2026-11-27-phase8-metrics.md) still h
 - **The first collect on the primary checkout** retires the 81 usage rows (the `usage` family) and relinks about 316 run units
   (`facts.records`, `facts.declaredModel`). A second collect is a no-op (checked on the sandbox). Back up the ledger first, as in T36.
 
-## Follow-ups (not blocking)
+## Follow-ups (not blocking; refreshed 2026-11-27)
 
-- The run Cost panel still reads "Session — ·" in its header for records.
-- `costSteps` still returns `sessions: []` and `rateAsOf: null`; `cost.js` `sharedSessions` notes and the `run-cost-recon` / `subrow` CSS may be dead.
-- `settle/usage.mjs` holds `linkRecords`; renaming it to `records.mjs` would read better.
-- Records from automation-review and defect-verify have no feature in `dims.mjs`.
-- On Defect verify, one Playwright click on a run's Cost button timed out and went through with a scripted click; check for an overlay.
+Small, independent items. None changes a number on the page. Each fits in a TDD slice of under an hour.
+
+**Scorecard UI copy and dead code**
+1. Run Cost panel header: `skills/harness-scorecard/ui/js/render/runCostPanel.js:14` prints "Session — ·" for every record run (records
+   have no session id). Show the record's task type and skill instead, and drop the session part when `sessionId` is null.
+2. `skills/harness-scorecard/scripts/lib/ui/costSteps.mjs:19` still returns `sessions: []` and `rateAsOf: null`. Drop both and their
+   readers in `functionsApi` and the UI.
+3. `skills/harness-scorecard/ui/js/render/cost.js:99` `sharedSessions` and `renderSharedSessions` (called from `ui/js/main.js:63`) read
+   the old per-skill `shared.sessions` notes, which records never produce. Delete them, or move the coverage line to records.
+4. The CSS classes `run-cost-recon` and `subrow` in `ui/styles/cost.css` and `ui/styles/function.css` no longer have a JS user. Delete them.
+5. On Defect verify, a Playwright click on a run's Cost button timed out once (a scripted click worked). Check whether a sticky
+   element covers the button (`ui/js/render/fnCostSteps.js` runs table), and capture desktop and mobile Playwright after fixing it.
+
+**Scorecard structure**
+6. Rename `collector/settle/usage.mjs` (it exports `linkRecords`) to `records.mjs`, with its test, and update `settle/index.mjs`.
+7. `metrics/dims.mjs` gives no feature to automation-review or defect-verify records. An areview `tc_id` could map to a feature as TC ids
+   do; defect-verify keys are defects, mapped through the verify and defect rows (as `ui/defectVerify.mjs` does).
+8. `readers/formal/planRead.mjs` and `backfill/planRecords.mjs` duplicate the plan reader that `planFacts` used. Make one shared reader.
+
+**Shared code**
+9. `harnessVersionOf` is copied in the `metrics/writeIo.mjs` of qa-test-plan, qa-test-run, qa-wdio-author and qa-wdio-fix-jobs, and in
+   defect-verify (`verify/taskMetrics.mjs`). Move it to `lib/task-metrics` and import it everywhere.
+
+**Earlier UI gaps (T27a Playwright, still open)**
+10. On mobile, the lower-bound cell of the feature table wraps. The 1008 px feature table scrolls inside its box with no hint. The
+    Folders column lists only plan folders.
+
+**Data, not code**
+11. AI time stays mostly "not reported" until skills write stage-traced records (step `ai_seconds`). Only 3 records carry it today.
+    Re-check coverage after the next plan, run and author runs.
