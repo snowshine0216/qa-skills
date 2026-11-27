@@ -9,7 +9,6 @@ import { defectVerifySection } from './fnDefectVerify.js';
 import { escapeSection } from './fnEscapes.js';
 import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, workflowLabel } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
-import { featureRoundsSection } from './fnFeatureRounds.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
 import { formalBaseVisual } from './formalBase.js';
@@ -78,8 +77,8 @@ const BREAKDOWN = {
   'automation-fix': () => '',
   // The AI-verified defects list, then Cost by defect → run → stage (SPEC-verify-metrics verify-view) from /api/functions.
   'defect-verify': (extras, tables, fn) => `${extras.verified ? verifiedSection(extras.verified, tables) : ''}${defectVerifySection(fn.defectVerify)}`,
-  // The by-feature table, then Cost by feature → round (SPEC-plan-run-metrics M5) from /api/functions.
-  'new-feature-test': (extras, tables, fn) => `${extras.features ? featureSection(extras.features, tables) : ''}${featureRoundsSection(fn.featureRounds, tables)}`,
+  // The by-feature table with each feature's rounds under its row (SPEC-nft-tab-layout L4) from /api/functions.
+  'new-feature-test': (extras, tables, fn) => (extras.features ? featureSection(extras.features, tables, fn.featureRounds) : ''),
   'formal-verification': () => '',
 };
 

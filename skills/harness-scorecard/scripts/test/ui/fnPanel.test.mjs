@@ -64,7 +64,7 @@ describe('New feature test section order (L1)', () => {
     expect(n).toBe(1)
     expect(headings(body, 'h2')).toEqual([
       'Test plan', 'Test run', 'Exploration', 'Automation', 'Cost · time · model', 'Cost by step',
-      'By feature', 'Cost by feature → round', 'Escapes', `New-feature defects found by AI (${n})`,
+      'By feature', 'Escapes', `New-feature defects found by AI (${n})`,
     ])
   })
   it('the Test run section holds its tiles only; the defects list is its own section with one heading', () => {
