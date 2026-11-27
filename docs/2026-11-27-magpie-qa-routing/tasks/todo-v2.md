@@ -72,7 +72,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Verify: `npx vitest run lib/magpie-routing/tests/agent-routes.test.mjs`.
   - Files: `lib/magpie-routing/agent-routes.mjs`, `tests/agent-routes.test.mjs`.
 
-- [ ] **7. Automatic routing in `cc-magpie`.** Dependencies: 1, 3, 5, 6. Size M.
+- [x] **7. Automatic routing in `cc-magpie`.** Done 2026-11-27: all six routed agents and both tier defaults hit their groups live. Tier defaults ride in the child env because `magpie claude run` overrides settings. Evidence `task7-auto-routing.json`. Dependencies: 1, 3, 5, 6. Size M.
   - Acceptance:
     - The default `cc-magpie` launch injects:
       - the tier defaults (`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL` → groups)
