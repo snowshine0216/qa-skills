@@ -19,6 +19,7 @@ import { deliveryOptions } from './deliveryApi.mjs'
 import { newestRelease } from '../delivery/releases.mjs'
 import { formalTab } from './formalTab.mjs'
 import { featureRounds } from './featureRounds.mjs'
+import { defectVerify } from './defectVerify.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
@@ -51,6 +52,8 @@ const functionBlock = (fn, rows, options) => ({
   ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: costStepSkillsOf(fn), filter: options.filter }) } : {}),
   // New feature test: escapes, and Cost by feature → round (SPEC-plan-run-metrics M5, featureRounds.mjs).
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options), featureRounds: featureRounds(rows, options) } : {}),
+  // Defect verify: defect → run → stage drilldown, batch overhead, stage table (SPEC-verify-metrics, defectVerify.mjs).
+  ...(fn.id === 'defect-verify' ? { defectVerify: defectVerify(rows, options) } : {}),
   // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
   ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),
   // Formal verification (SPEC-scorecard-formal-tab §3): funnels, PBT runs, plan-run costs, side by side, surfaces.

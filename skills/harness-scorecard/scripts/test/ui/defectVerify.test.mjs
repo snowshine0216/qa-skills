@@ -1,0 +1,158 @@
+// Defect verify drilldown (SPEC-verify-metrics verify-view). Pure: task-metric rows made from real defect-verify
+// records in; defects → runs → stages, the batch overhead row, the per-stage summary and the nextAction mix out.
+import { describe, expect, it } from 'vitest'
+import { defectVerify } from '../../lib/ui/defectVerify.mjs'
+import { NO_FEATURE } from '../../lib/metrics/dims.mjs'
+import { tm } from '../metrics/taskMetricFixtures.mjs'
+import { RECORDS, defectVerifyRows } from './defectVerifyFixtures.mjs'
+
+const AS_OF = '2026-11-30'
+const view = (filter = {}, rows = defectVerifyRows) => defectVerify(rows, { filter, asOf: AS_OF })
+const defectOf = (v, key) => v.defects.find((d) => d.key === key)
+const sum = (values) => values.reduce((a, b) => a + b, 0)
+
+describe('defectVerify: defects and runs', () => {
+  const v = view()
+
+  it('one entry per defect key, sorted by latest run date desc; foreign skills are ignored', () => {
+    const withForeign = view({}, [...defectVerifyRows, tm('x', { skill: 'automation-review', date: '2026-11-29' })])
+    expect(withForeign.defects.map((d) => d.key)).toEqual(['BCIN-3', 'BCIN-1', 'BCIN-2', 'BCIN-4'])
+  })
+
+  it('a defect with a single and a batch run: runs newest first, totals summed, mode from the batch record', () => {
+    const d = defectOf(v, 'BCIN-1')
+    expect(d.runs.map((r) => [r.id, r.date, r.mode, r.verdict, r.costSource])).toEqual([
+      ['20261125T0100Z-claude', '2026-11-25', 'batch', 'FIXED', 'transcript'],
+      ['20261124T0100Z-claude', '2026-11-24', 'single', 'FIXED', 'transcript'],
+    ])
+    expect(d.latestVerdict).toBe('FIXED')
+    expect(d.nextAction).toBe('VERIFY')
+    expect(d.totals.runs).toBe(2)
+    expect(d.totals.usd).toBeCloseTo(RECORDS.runA.llm_cost_usd + RECORDS.runB.llm_cost_usd, 12)
+    expect(d.totals.aiSeconds).toBe(296)
+    expect(d.totals.ownerMinutes).toBe(4)
+    expect(d.runs[0].traceComplete).toBe(1)
+  })
+
+  it('the Jira settle comes from the verify lane row of that key, null when there is none', () => {
+    expect(defectOf(v, 'BCIN-1').jiraSettle).toEqual({ result: 'pass', labelName: 'ai-verify-pass', verified: '2026-11-25', outcome: 'window-open', status: null })
+    expect(defectOf(v, 'BCIN-2').jiraSettle).toBeNull()
+  })
+
+  it('a skipped run keeps its verdict SKIPPED, the stages it ran and its nextAction', () => {
+    const d = defectOf(v, 'BCIN-2')
+    expect(d.latestVerdict).toBe('SKIPPED')
+    expect(d.nextAction).toBe('AWAIT_ENV_UPGRADE')
+    expect(d.runs[0].mode).toBe('batch')
+    expect(d.runs[0].stages.map((s) => s.name)).toEqual(['read-ticket', 'build-inclusion', '(between steps)'])
+  })
+
+  it('a pilot defect_assessment is mode pilot, with no stages and unknown AI time', () => {
+    const [run] = defectOf(v, 'BCIN-3').runs
+    expect(run).toMatchObject({ id: 'pilot-20261126T0100Z', mode: 'pilot', verdict: 'testable', usd: RECORDS.pilot.llm_cost_usd, aiSeconds: null, traceComplete: null, stages: [] })
+    expect(defectOf(v, 'BCIN-3').nextAction).toBeNull()
+  })
+
+  it('an unavailable record stays null, never 0', () => {
+    const d = defectOf(v, 'BCIN-4')
+    expect(d.runs[0]).toMatchObject({ usd: null, costSource: 'unavailable', aiSeconds: null, stages: [] })
+    expect(d.totals.usd).toBeNull()
+    expect(d.totals.aiSeconds).toBeNull()
+  })
+})
+
+describe('defectVerify: stages', () => {
+  const v = view()
+  const runA = defectOf(v, 'BCIN-1').runs[1]
+
+  it('one stage per record step, with phase, status, cost and time', () => {
+    expect(runA.stages.map((s) => [s.phase, s.name, s.status])).toEqual([
+      ['Jira read', 'read-ticket', 'ok'], ['Build inclusion', 'build-inclusion', 'ok'], ['Case plan', 'case-list', 'ok'], ['Case plan', 'approve-cases', 'ok'],
+      ['Case verify', 'browser-confirm', 'ok'], ['Verdict', 'verdict', 'ok'], ['Verdict', 'approve-verdict', 'ok'], ['Comment post', 'comment', 'ok'],
+      ['Apply', 'apply', 'ok'], [null, '(between steps)', null],
+    ])
+    expect(runA.stages[4]).toMatchObject({ tokens: 20000, aiSeconds: 120, wallSeconds: 360 })
+  })
+
+  it('each stage carries the plain context facts of that stage', () => {
+    const by = Object.fromEntries(runA.stages.map((s) => [s.name, s.facts]))
+    expect(by['build-inclusion']).toEqual({ inclusion_next_action: 'VERIFY', inclusion_checks: 1, inclusion_build: 'build-7', install_app: 0 })
+    expect(by['read-ticket']).toEqual({ linked_prs: 1 })
+    expect(by['browser-confirm']).toEqual({ cases_passed: 2, cases_failed: 0, cases_blocked: 0, screenshots: null })
+    expect(by.apply).toEqual({ label_applied: 1, transition: 'closed' })
+    expect(by['(between steps)']).toEqual({})
+  })
+
+  it('a priced run: its stage USD sums to the record total', () => {
+    const priced = v.defects.flatMap((d) => d.runs).filter((r) => r.usd !== null && r.stages.length > 0)
+    expect(priced.map((r) => r.id).sort()).toEqual(['20261124T0100Z-claude', '20261125T0100Z-claude', '20261125T0130Z-claude'])
+    priced.forEach((r) => expect(sum(r.stages.map((s) => s.usd))).toBeCloseTo(r.usd, 12))
+  })
+})
+
+describe('defectVerify: batch overhead', () => {
+  it('verify_batch records are their own row, never a defect and never spread over the defects', () => {
+    const v = view()
+    expect(v.defects.flatMap((d) => d.runs).map((r) => r.id)).not.toContain('verify_batch')
+    expect(v.batchOverhead.usd).toBeCloseTo(RECORDS.batch.llm_cost_usd + RECORDS.pilotBatch.llm_cost_usd, 12)
+    expect(v.batchOverhead.aiSeconds).toBeNull()
+    expect(v.batchOverhead.runs.map((r) => [r.id, r.date, r.batchSize, r.ownerMinutes])).toEqual([
+      ['pilot-20261126T0100Z', '2026-11-26', 1, 0], ['20261125T0100Z-claude', '2026-11-25', 2, 3],
+    ])
+    expect(defectOf(v, 'BCIN-1').totals.usd).toBeCloseTo(RECORDS.runA.llm_cost_usd + RECORDS.runB.llm_cost_usd, 12)
+  })
+
+  it('no batch rows: usd and aiSeconds 0, runs empty', () => {
+    const rows = defectVerifyRows.filter((r) => r.facts?.taskType !== 'verify_batch')
+    expect(view({}, rows).batchOverhead).toEqual({ usd: 0, aiSeconds: 0, runs: [] })
+  })
+})
+
+describe('defectVerify: stageSummary and nextActionMix', () => {
+  const v = view()
+  const byPhase = Object.fromEntries(v.stageSummary.map((s) => [s.phase, s]))
+
+  it('one row per phase in the owner order, then the unphased steps', () => {
+    expect(v.stageSummary.map((s) => [s.phase, s.n])).toEqual([
+      ['Jira read', 3], ['Build inclusion', 3], ['Case plan', 2], ['Case verify', 2], ['Verdict', 2], ['Comment post', 2], ['Apply', 2], ['(between steps)', 3],
+    ])
+  })
+
+  it('means are per run (a phase sums its steps), and skip null values', () => {
+    expect(byPhase['Case plan']).toMatchObject({ meanAiSeconds: 4, meanWallSeconds: 120 })
+    expect(byPhase['Case plan'].meanUsd).toBeCloseTo(0.016, 12)
+    expect(byPhase['Case verify']).toMatchObject({ meanAiSeconds: 120, meanWallSeconds: 360 })
+    expect(byPhase['(between steps)'].meanWallSeconds).toBeNull()
+  })
+
+  it('failed and skipped rates are over the runs that have that phase', () => {
+    expect(byPhase['Case verify']).toMatchObject({ failedRate: 0.5, skippedRate: 0 })
+    expect(byPhase['Comment post']).toMatchObject({ failedRate: 0, skippedRate: 0.5 })
+    expect(byPhase['Jira read']).toMatchObject({ failedRate: 0, skippedRate: 0 })
+  })
+
+  it('nextActionMix counts each defect\'s latest inclusion nextAction', () => {
+    expect(v.nextActionMix).toEqual({ VERIFY: 2, AWAIT_ENV_UPGRADE: 1 })
+  })
+})
+
+describe('defectVerify: filter', () => {
+  it('the date filter applies to runs and batch rows', () => {
+    const v = view({ from: '2026-11-25' })
+    expect(v.defects.map((d) => d.key)).toEqual(['BCIN-3', 'BCIN-1', 'BCIN-2'])
+    expect(defectOf(v, 'BCIN-1').runs.map((r) => r.id)).toEqual(['20261125T0100Z-claude'])
+    expect(v.stageSummary.find((s) => s.phase === 'Case plan').n).toBe(1)
+  })
+
+  it('a feature filter keeps the defects on that feature and the batches that ran them', () => {
+    const v = view({ feature: 'BCIN-100' })
+    expect(v.defects.map((d) => d.key)).toEqual(['BCIN-1'])
+    expect(v.batchOverhead.runs.map((r) => r.id)).toEqual(['20261125T0100Z-claude'])
+  })
+
+  it('the no-feature filter keeps the defects with no feature key', () => {
+    const v = view({ feature: NO_FEATURE })
+    expect(v.defects.map((d) => d.key)).toEqual(['BCIN-3', 'BCIN-2', 'BCIN-4'])
+    expect(v.batchOverhead.runs.map((r) => r.id)).toEqual(['pilot-20261126T0100Z', '20261125T0100Z-claude'])
+  })
+})

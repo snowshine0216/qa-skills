@@ -15,6 +15,7 @@ import { withViewPipelines } from '../metrics/pipelineViews.mjs'
 import { loadViewPipelines } from '../metrics/pipelineViewsIo.mjs'
 import { sampleRows } from '../delivery/sampleRows.mjs'
 import { featureRounds } from '../ui/featureRounds.mjs'
+import { defectVerify } from '../ui/defectVerify.mjs'
 
 const OPTIONS = {
   from: { type: 'string' }, to: { type: 'string' }, project: { type: 'string' }, view: { type: 'string' },
@@ -66,6 +67,13 @@ const single = (id, ledger, options, values) => {
 // same featureRounds() call as /api/functions. With --metric, `feature` stays the metric's feature dimension.
 const featureTotals = (rows, options) => featureRounds(rows, options).features.map(({ key, totals }) => ({ key, totals }))
 
+// `--breakdown defect-stage`: the Defect verify per-stage table and the batch overhead (SPEC-verify-metrics), from the
+// same defectVerify() call as /api/functions.
+const defectStage = (rows, options) => {
+  const { stageSummary, batchOverhead } = defectVerify(rows, options)
+  return { breakdown: stageSummary, batchOverhead }
+}
+
 export const statusCommand = (paths, args) => {
   const { values } = parseArgs({ args, options: OPTIONS })
   const filter = filterFrom(values)
@@ -79,6 +87,7 @@ export const statusCommand = (paths, args) => {
   if (limit.error) return { exitCode: 1, error: limit.error, limit: limit.limit }
   if (values.metric) return { ...meta, ...single(values.metric, ledger, { ...options, limit: limit.limit }, values) }
   if (values.breakdown === 'feature') return { exitCode: 0, ...meta, breakdown: featureTotals(ledger.rows, options) }
+  if (values.breakdown === 'defect-stage') return { exitCode: 0, ...meta, ...defectStage(ledger.rows, options) }
   const { results, violations } = computeAll(ledger.rows, options)
   return { exitCode: 0, ...meta, results, violations }
 }
