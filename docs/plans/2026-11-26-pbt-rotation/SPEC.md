@@ -1,6 +1,6 @@
 # Spec: T3.7 PBT nightly rotation (the ADR 0060 measurement) — V1
 
-Status: proposed (2026-11-26). Parent: [integration-plan T3.7](../2026-11-25-formal-integration/integration-plan.md),
+Status: approved (owner, 2026-11-27; open questions resolved below). Parent: [integration-plan T3.7](../2026-11-25-formal-integration/integration-plan.md),
 [ADR 0060](../../adr/0060-property-exploration-lane-unparked.md) "Revisit when". Pilot state:
 [handoff](../../handoffs/2026-11-26-formal-pbt-pilot.md), [backtest-results](../2026-11-25-formal-integration/backtest-results.md).
 
@@ -132,7 +132,12 @@ export function nightPlan(date, { start, slots }) {
 - A cloud or CI scheduler (the lab host is reachable only from here).
 - Automatic triage or Jira filing (ADR 0060 decision 3).
 
-## Open Questions
+## Open Questions (resolved 2026-11-27)
+
+Owner approved the spec. Resolution: 1) the recommendation stands; consumption joins from week 2 as a V1.1 delta
+spec. 2) Still open; it is needed only after night 0 (success criterion 6), and nights are run by hand until then.
+3) No ceiling; the digest reports the cost and the owner decides on day 28.
+
 
 1. **Surfaces:** start week 1 with the report editor only and add consumption (no new objects: the same fixtures in
    Library view) in week 2? Prompts and the dashboard editor need new lane fixtures (owner approval).
