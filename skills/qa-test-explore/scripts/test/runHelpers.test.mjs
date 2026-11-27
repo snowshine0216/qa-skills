@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { envConfigFor, gateResult, scanHits } from '../lib/runHelpers.mjs';
+import { envConfigFor, gateResult, scanHits, secretForms } from '../lib/runHelpers.mjs';
 
 describe('gateResult', () => {
   it('reads an allowed bypass with its privilege numbers', () => {
@@ -18,6 +18,18 @@ describe('scanHits', () => {
   it('counts each secret found, and ignores empty or short ones', () => {
     expect(scanHits('a pw-one b pw-one', ['pw-one', '', 'ab'])).toBe(1);
     expect(scanHits('nothing here', ['pw-one'])).toBe(0);
+  });
+  it('finds a secret in its JSON-escaped or URL-encoded form, counting it once (review F6)', () => {
+    expect(scanHits('{"p":"a\\"b&c d"}', ['a"b&c d'])).toBe(1);
+    expect(scanHits('pw=a%22b%26c%20d', ['a"b&c d'])).toBe(1);
+    expect(scanHits('a"b&c d a\\"b&c d a%22b%26c%20d', ['a"b&c d'])).toBe(1);
+  });
+});
+
+describe('secretForms', () => {
+  it('is the plain, JSON-escaped and URL-encoded forms, without repeats', () => {
+    expect(secretForms('a"b&c d')).toEqual(['a"b&c d', 'a\\"b&c d', 'a%22b%26c%20d', 'a%22b%26c+d']);
+    expect(secretForms('plain1')).toEqual(['plain1']);
   });
 });
 

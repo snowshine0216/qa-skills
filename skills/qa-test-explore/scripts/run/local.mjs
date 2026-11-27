@@ -1,7 +1,7 @@
 // Local I/O for a run (no server): the spec run copy, Bombadil, its trace, Chrome cleanup, the password scan, files.
 // Paths given here are absolute.
 import { execFile, spawn } from 'node:child_process';
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -59,9 +59,13 @@ export async function chromeLeft(profileRoot) {
   return left !== '';
 }
 
+// Regular files only, found through real folders: a symlink (Chrome's dangling SingletonLock), a socket or a FIFO is
+// never followed or read (lstat).
 const files = dir => (existsSync(dir) ? readdirSync(dir).flatMap(f => {
   const p = join(dir, f);
-  return statSync(p).isDirectory() ? files(p) : [p];
+  const st = lstatSync(p);
+  if (st.isDirectory()) return files(p);
+  return st.isFile() ? [p] : [];
 }) : []);
 export const passwordHits = (dir, secrets) => files(dir).reduce((n, f) => n + scanHits(readFileSync(f).toString('latin1'), secrets), 0);
 

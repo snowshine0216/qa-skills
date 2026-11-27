@@ -9,7 +9,13 @@ export function gateResult(exitCode, stdout) {
 }
 
 // Secrets shorter than 4 characters (or empty) are not scanned: they would match everywhere (or nowhere).
-export const scanHits = (text, secrets) => secrets.filter(s => typeof s === 'string' && s.length >= 4 && text.includes(s)).length;
+// A secret as it may land in a file: plain, JSON-escaped (a request body in a trace), URL-encoded and form-encoded.
+export const secretForms = secret => {
+  const url = encodeURIComponent(secret);
+  return [...new Set([secret, JSON.stringify(secret).slice(1, -1), url, url.replace(/%20/g, '+')])];
+};
+// How many of the secrets appear in the text in any form. Empty or short secrets are never scanned.
+export const scanHits = (text, secrets) => secrets.filter(s => typeof s === 'string' && s.length >= 4 && secretForms(s).some(f => text.includes(f))).length;
 
 export function envConfigFor(config, envId) {
   const entry = config?.[envId];
