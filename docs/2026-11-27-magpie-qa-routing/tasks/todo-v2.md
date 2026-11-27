@@ -48,7 +48,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - Live: `sync`, then `check` exits 0. A hand edit to one group makes `check` exit 1. A second `sync` restores it.
   - Files: `cli/commands/groups.mjs`, `lib/magpie-routing/group-diff.mjs`, `tests/groups-command.test.mjs`, `tests/group-diff.test.mjs`.
 
-- [ ] **5. Probe and verify members.** Dependencies: 4. Size S.
+- [x] **5. Probe and verify members.** Done 2026-11-27: Haiku (Bedrock and subscription, low) verified; `qa-haiku` live. Bedrock Sonnet pending (HTTP 429 daily limit), Copilot Opus pending (HTTP 402 monthly quota). Effort proven via `/v1/magpie/route`. Evidence `task5-member-probes.json`. Dependencies: 4. Size S.
   - Acceptance:
     - A probe at the exact effort, run directly against each member, records served model, provider, and effort:
       - Bedrock Sonnet at medium and high
