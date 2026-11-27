@@ -94,7 +94,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - A captured TUI `/model` screenshot in evidence.
   - Files: `lib/magpie-routing/picker-policy.mjs`, `tests/picker.test.mjs`.
 
-- [ ] **9. `cc-magpie routes`.** Dependencies: 3, 6. Size S.
+- [x] **9. `cc-magpie routes`.** Done 2026-11-27: rules, matrix and groups with live/missing and pending marks; `--json` too; works with the gateway down. Output `task9-routes.{txt,json}`. Dependencies: 3, 6. Size S.
   - Acceptance:
     - It prints agent routes, tier defaults, and the matrix, each row as group → members with effort → `live | pending | missing`, where live comes from the catalog.
     - `--json` prints the same structure.
