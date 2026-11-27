@@ -38,29 +38,37 @@ export const aggregate = (entries, known = knownRecords(entries)) => ({
   tokens: sumOrNull(entries.map((e) => e.tokens)), ...knownUsd(entries, known),
   usdSources: sortedUnique(entries.map((e) => e.usdSource).filter(Boolean)),
   wallMs: sumOrNull(entries.map((e) => e.wallMs)), aiMs: sumOrNull(entries.map((e) => e.aiMs ?? null)), gateWaitMs: sumOrNull(entries.map((e) => e.gateWaitMs)),
+  // The distinct models and thinking efforts the entries ran on (SPEC defect-verify-auto-mode C6); [] = not recorded.
+  models: sortedUnique(entries.map((e) => e.model).filter(Boolean)), efforts: sortedUnique(entries.map((e) => e.effort).filter(Boolean)),
 })
 
 const runCount = (entries) => new Set(entries.map((e) => e.runDir)).size
 
 const entriesOf = (runs, stageOf) => [...runs].sort(byStart).flatMap((run) => run.steps
   .filter((s) => !s.shared)
-  .map((step) => ({ ...step, runDir: run.runDir, recordKey: run.recordId ?? run.runKey ?? run.runDir, stage: stageOf ? stageOf(run.skill, step.name) : null })))
+  .map((step) => ({ ...step, runDir: run.runDir, key: run.key ?? null, recordKey: run.recordId ?? run.runKey ?? run.runDir, stage: stageOf ? stageOf(run.skill, step.name) : null })))
 
 const TRAILING = Object.freeze([BETWEEN_STEPS, NOT_RECORDED])
 
-const stepRows = (entries, known) => {
+// One row per Jira key of a step's entries (SPEC defect-verify-auto-mode C6), by key; a run with no key is its own row.
+const byTicketKey = (a, b) => (a.key === null) - (b.key === null) || String(a.key).localeCompare(String(b.key), 'en', { numeric: true })
+const ticketRows = (entries, known) => [...Map.groupBy(entries, (e) => e.key).entries()]
+  .map(([key, own]) => ({ key, runs: runCount(own), ...aggregate(own, known) })).sort(byTicketKey)
+
+const stepRows = (entries, known, byTicket = false) => {
   const names = [...new Set(entries.map((e) => e.name))]
   const inOrder = [...names.filter((n) => !TRAILING.includes(n)), ...TRAILING.filter((n) => names.includes(n))]
   return inOrder.map((name) => {
     const own = entries.filter((e) => e.name === name)
-    return { name, kind: name === BETWEEN_STEPS ? 'between' : 'step', runs: runCount(own), ...aggregate(own, known) }
+    const row = { name, kind: name === BETWEEN_STEPS ? 'between' : 'step', runs: runCount(own), ...aggregate(own, known) }
+    return byTicket ? { ...row, tickets: ticketRows(own, known) } : row
   })
 }
 
-// runs: costSteps run views ({ skill, runDir, startedAt, steps }).
-export const traceStepRows = (runs) => {
+// runs: costSteps run views ({ skill, runDir, key, startedAt, steps }); byTicket: each step row also lists its tickets.
+export const traceStepRows = (runs, { byTicket = false } = {}) => {
   const entries = entriesOf(runs, null)
-  return stepRows(entries, knownRecords(entries))
+  return stepRows(entries, knownRecords(entries), byTicket)
 }
 
 // stageOf(skill, step) → the stage name; stages: the stage order (any other stage follows, first seen).

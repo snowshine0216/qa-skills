@@ -13,8 +13,9 @@ const newestFirst = (a, b) => String(b.startedAt ?? '').localeCompare(String(a.s
 
 // rows: ledger rows; skills: the function's stamp skills (functions.mjs costStepSkillsOf); filter: the page
 // filter; stageOf(skill, step) and stages (optional, costStepViews.mjs): group the steps into stages.
-export const costSteps = (rows, { skills, filter = {}, stageOf = null, stages = [] }) => {
+// byTicket (optional): each flat step row also lists one row per Jira key (Defect verify, SPEC defect-verify-auto-mode C6).
+export const costSteps = (rows, { skills, filter = {}, stageOf = null, stages = [], byTicket = false }) => {
   const runs = recordRuns(rows, skills, rowPredicate(filter)).map((run) => ({ ...run, stage: stageOf ? stageOf(run.skill, null) : null }))
-  const steps = stageOf ? stagedStepRows(runs, { stageOf, stages }) : traceStepRows(runs)
+  const steps = stageOf ? stagedStepRows(runs, { stageOf, stages }) : traceStepRows(runs, { byTicket })
   return { steps, runs: [...runs].sort(newestFirst), sessions: [], rateAsOf: null }
 }

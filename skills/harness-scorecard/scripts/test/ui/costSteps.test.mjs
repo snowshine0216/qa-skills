@@ -185,3 +185,32 @@ describe('costSteps: Automation review follows Spend per record', () => {
     expect(known(out.steps.filter((s) => s.kind === 'stage'))).toBe(spend.costUsd)
   })
 })
+
+// SPEC defect-verify-auto-mode C6: each step row's model and effort, and (byTicket) one row per Jira key.
+describe('costSteps: model, effort and tickets per step', () => {
+  const a = [recStep('read-ticket', 0.1, { model: 'claude-opus-5-5', effort: 'high' }), recStep('verdict', 0.2)]
+  const b = [recStep('read-ticket', 0.3, { model: 'claude-opus-5-5', effort: 'medium' })]
+  const rows = [
+    verify('BCIN-1', a, { startedAt: '2026-11-21T01:00:00Z', context: { jira_key: 'BCIN-1', effort: 'high' } }),
+    verify('BCIN-2', b, { n: 2, startedAt: '2026-11-22T01:00:00Z' }),
+    verify('BCIN-1', [recStep('read-ticket', 0.4)], { n: 3, startedAt: '2026-11-23T01:00:00Z' }),
+  ]
+  const out = costSteps(rows, { skills: SKILLS, byTicket: true })
+  const step = (name) => out.steps.find((s) => s.name === name)
+
+  it('a step row lists its distinct models and efforts; a step with none falls back to the record\'s', () => {
+    expect(step('read-ticket')).toMatchObject({ models: ['claude-opus-5-5'], efforts: ['high', 'medium'] })
+    expect(step('verdict')).toMatchObject({ models: ['claude-opus-5-5'], efforts: ['high'] })
+  })
+
+  it('byTicket: one row per Jira key with runs, tokens, USD, AI and wall time, model and effort', () => {
+    expect(step('read-ticket').tickets.map((t) => [t.key, t.runs, t.tokens, t.efforts])).toEqual([
+      ['BCIN-1', 2, 500, ['high']], ['BCIN-2', 1, 300, ['medium']],
+    ])
+    expect(step('read-ticket').tickets[0]).toMatchObject({ usd: expect.closeTo(0.5, 12), aiMs: 120_000, wallMs: 120_000, models: ['claude-opus-5-5'] })
+  })
+
+  it('without byTicket, step rows carry no tickets', () => {
+    expect(view(rows).steps[0].tickets).toBe(undefined)
+  })
+})
