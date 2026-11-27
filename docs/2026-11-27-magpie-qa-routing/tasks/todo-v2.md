@@ -142,7 +142,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
 
 ## Phase 5: Fallback proof and docs
 
-- [ ] **13. Fallback fixture.** Dependencies: 2. Size M.
+- [x] **13. Fallback fixture.** Done 2026-11-27 with an isolated Magpie and fake upstreams: order, Copilot only in Opus, Codex only after the whole pool, exhaustion with no unlisted model, pinned effort all pass. 400 returns to the client; 401/429/503 fall back; each member is retried up to 5 times; a failed member is skipped for about 60 s across sessions. Evidence `task13-fallback.json`, scripts in `task13-fixture/`. Dependencies: 2. Size M.
   - Acceptance:
     - A loopback fixture (extending V1's synthetic provider test) shows, for each base pool and wrapper:
       - ordered traversal
