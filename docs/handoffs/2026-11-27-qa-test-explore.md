@@ -1,5 +1,13 @@
 # Handoff: qa-test-explore — X7, then ship and merge, then X9 (2026-11-27)
 
+> **Update 2026-11-27 (later):** X7 done; PR #1286 merged (`e2c97f9b`) after code, security and test reviews,
+> with fixes F1–F12 in it. X9 attempt 1 **stopped at the canary**: INV_RFR_RESETS_UNDO was never read twice
+> (`undoChecked 0`). Lane safety was clean and no explore run happened. See
+> [results.md](../plans/2026-11-27-qa-test-explore/results.md). Resume at todo.md X9a and X9b (offline), then X9c,
+> on branch `feat/qa-test-explore-x9` (from main). Run the live scripts with the default node (v25,
+> `node --use-system-ca`), not nvm's 22.13 (`NODE_OPTIONS=--use-system-ca` is refused there, and the TypeScript
+> views need ≥ 22.18). Create the canary's profile root first (`mkdir -p <out>/profiles`).
+
 Follows [2026-11-26-formal-pbt-pilot.md](2026-11-26-formal-pbt-pilot.md). Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md)
 (accepted). Spec: [SPEC.md](../plans/2026-11-27-qa-test-explore/SPEC.md) (approved). Plan and proof per slice:
 [plan.md](../plans/2026-11-27-qa-test-explore/plan.md), [todo.md](../plans/2026-11-27-qa-test-explore/todo.md). Live probe:
