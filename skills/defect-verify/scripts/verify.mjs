@@ -10,7 +10,7 @@ import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
 import { parseCommentResponse } from './lib/verify/comment.mjs'
-import { runBounded, jiraTimeoutMs, fetchTransitions } from './lib/verify/jiraIo.mjs'
+import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
 import { sessionPeers } from './lib/verify/sessionPeers.mjs'
 import { readEffort, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
@@ -31,7 +31,7 @@ const jiraDeps = (env) => {
   }
   const postComment = async (key, payloadPath) =>
     parseCommentResponse(await runBounded('bash', [resolve(JIRA_SCRIPTS, 'comment-jira.sh'), key, payloadPath], opts))
-  return { listIssues, runJira, fetchTransitions, postComment }
+  return { listIssues, runJira, fetchTransitions, fetchIssueWithNames, postComment }
 }
 
 const parseJsonLine = (line) => {

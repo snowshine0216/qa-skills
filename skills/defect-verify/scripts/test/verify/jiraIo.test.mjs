@@ -1,6 +1,6 @@
 // I/O edge for Jira: bounded child processes and the transitions fetch.
 import { describe, it, expect } from 'vitest'
-import { runBounded, jiraTimeoutMs, fetchTransitions, DEFAULT_JIRA_TIMEOUT_MS } from '../../lib/verify/jiraIo.mjs'
+import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames, DEFAULT_JIRA_TIMEOUT_MS } from '../../lib/verify/jiraIo.mjs'
 
 describe('jiraTimeoutMs', () => {
   it('defaults to 60000', () => {
@@ -74,5 +74,26 @@ describe('fetchTransitions', () => {
   it('a timeout abort rejects with "timed out after <n> ms"', async () => {
     const impl = async () => { throw Object.assign(new Error('aborted'), { name: 'TimeoutError' }) }
     await expect(fetchTransitions('BCVE-7', ENV, { fetchImpl: impl })).rejects.toThrow(/timed out after 1234 ms/)
+  })
+})
+
+describe('fetchIssueWithNames (owner verb)', () => {
+  it('GETs the issue with expand=names and returns the body', async () => {
+    const body = { key: 'BCVE-7', names: { customfield_1: 'QA Owner' }, fields: {} }
+    const f = fakeFetch(jsonResponse(200, body))
+    expect(await fetchIssueWithNames('BCVE-7', ENV, { fetchImpl: f.impl })).toEqual(body)
+    const [{ url, init }] = f.calls
+    expect(url).toBe('https://jira.example.invalid/rest/api/3/issue/BCVE-7?expand=names')
+    expect(init.method).toBe('GET')
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+  it('a non-2xx response rejects with the status', async () => {
+    const f = fakeFetch(jsonResponse(404, { errorMessages: ['Issue does not exist'] }))
+    await expect(fetchIssueWithNames('BCVE-7', ENV, { fetchImpl: f.impl })).rejects.toThrow(/404/)
+  })
+  it('missing Jira config rejects before any request', async () => {
+    const f = fakeFetch(jsonResponse(200, {}))
+    await expect(fetchIssueWithNames('BCVE-7', {}, { fetchImpl: f.impl })).rejects.toThrow(/missing Jira config/)
+    expect(f.calls).toEqual([])
   })
 })

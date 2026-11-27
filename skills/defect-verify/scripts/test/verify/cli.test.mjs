@@ -331,6 +331,22 @@ describe('runVerify apply --run-dir', () => {
   })
 })
 
+describe('runVerify owner (auto-mode A5)', () => {
+  const withIssue = (issue) => deps({ fetchIssueWithNames: async () => issue })
+  it('prints the QA owner as JSON', async () => {
+    const res = await runVerify(['owner', 'BCIN-1', '--json'], withIssue({ names: { customfield_7: 'QA Owner' }, fields: { customfield_7: { accountId: 'a1', displayName: 'Q' } } }))
+    expect(res.code).toBe(0)
+    expect(JSON.parse(res.stdout)).toEqual({ accountId: 'a1', displayName: 'Q', source: 'qa-owner' })
+  })
+  it('a Jira failure exits 3', async () => {
+    const res = await runVerify(['owner', 'BCIN-1'], deps({ fetchIssueWithNames: async () => { throw new Error('401') } }))
+    expect(res).toMatchObject({ code: 3, stderr: 'owner failed: Jira error: 401\n' })
+  })
+  it('is in the usage text', async () => {
+    expect((await runVerify(['nope'], deps())).stderr).toContain('owner <KEY> [--json]')
+  })
+})
+
 describe('runVerify usage', () => {
   it('exits 1 on an unknown verb', async () => {
     expect((await runVerify(['nope'], deps())).code).toBe(1)

@@ -2,6 +2,7 @@
 import { queueJql, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
 import { runApply } from './apply.mjs'
 import { runComment } from './comment.mjs'
+import { runOwner } from './owner.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
@@ -15,6 +16,7 @@ export const USAGE = [
   '                                                   lib/qa-owners roster); --mine: yours (assignee or reporter)',
   '  apply <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]',
   '        Without --confirmed: print the plan and exit 4. With it: label (and, on pass, close).',
+  '        In an auto-mode run (--run-dir whose mode.json is auto) --confirmed is implied and no gate applies.',
   '        On pass the close transition is the one leading to Done (DEFECT_VERIFY_CLOSE_TRANSITION overrides).',
   '        With --run-dir: writes <RUN_DIR>/apply.json; with --confirmed also an apply step in trace.jsonl.',
   '        With --run-dir and --confirmed: refused (exit 2) until approve-verdict closed ok.',
@@ -26,12 +28,15 @@ export const USAGE = [
   '        Alternative: post the comment ({"body": <ADF>}) with jira-cli comment-jira.sh inside a comment step;',
   '        save comment.json and comment-receipt.json. Refused (exit 2) until approve-verdict closed ok.',
   '        --dry-run (either mode): check the inputs and the gate, print what would happen, write nothing.',
-  '  start <KEY>                                      Create the run folder at the main checkout, stamp start,',
-  '                                                   print RUN_DIR=<path>',
+  '  owner <KEY> [--json]                             Read-only: the defect\'s QA Owner, else its assignee, as',
+  '                                                   { accountId, displayName, source: qa-owner|assignee|none }',
+  '  start <KEY> [--mode auto|interactive]            Create the run folder at the main checkout, write mode.json',
+  '                                                   (default auto), stamp start, print RUN_DIR=<path>',
   '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]',
   '        Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,',
   '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.',
-  '        Opening comment or apply needs approve-verdict closed ok; browser-confirm needs approve-cases.',
+  '        Interactive runs only: opening comment or apply needs approve-verdict closed ok; browser-confirm',
+  '        needs approve-cases. An auto-mode run (and its comment and apply) has no gate.',
   '  end <RUN_DIR>                                    Close any open step as failed (not closed), stamp the end,',
   '                                                   write the cost report and print its totals line;',
   '                                                   warn about each artifact whose step was never recorded',
@@ -64,8 +69,8 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, comment: runComment, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
-const JIRA_VERBS = new Set(['list', 'apply', 'envs'])
+const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).
 const thrown = (verb, e) => {
