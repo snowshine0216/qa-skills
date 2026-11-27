@@ -44,11 +44,11 @@ export const saveReading = extract((s) => safely<SaveReading>(NONE, () => {
   const newPage = !w.__xplSaveSeen;
   w.__xplSaveSeen = true;
   const urlId = urlObjectId(w.location.pathname);
-  const view = { now: Date.now(), newPage, saving: savingShown(s.document), error: errorDialogs(s.document).length > 0, urlId, units: unitsOf(s.document) };
+  const box = editorOf(s.document) || overwriteOf(s.document);
+  const view = { now: Date.now(), newPage, saving: savingShown(s.document), error: errorDialogs(s.document).length > 0, urlId, units: unitsOf(s.document), modal: box !== null };
   const [next, violation] = saveStep(read(w), view);
   write(w, next);
   if (next.saving.completed) safely(undefined, () => w.sessionStorage.setItem(SAVED_AT_KEY, String(next.saving.completed?.at)));
-  const box = editorOf(s.document) || overwriteOf(s.document);
   return { violation, urlId, created: next.track.created, modal: box !== null, exits: exitsOf(s.window, box) };
 }));
 

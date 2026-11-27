@@ -37,21 +37,31 @@ export const saveAsReady = (r: SaveAsReading): { ready: boolean; reason: string 
   return { ready: true, reason: "run folder" };
 };
 
-// The ids a fenced Save As created, and its name counter.
-export type Track = { count: number; created: string[]; pending: { at: number; fromId: string | null } | null };
+// A completed save: the wait box seen, then gone, with no error dialog. `completed` is set on that state only.
+export type Completed = { at: number; id: string | null; units: string[] | null };
+
+// The ids a fenced Save As created, and its name counter. The pending Save As (armed before its Save is pressed) turns
+// into a created id only once that save completed and the URL names another object (review F10). It is dropped when
+// the save fails, when the dialog closes with no save started (a cancel; a save too quick to see is dropped too,
+// which only blocks Save), and after SAVE_AS_TRACK_MS.
+export type Pending = { at: number; fromId: string | null; saving: boolean; saved: boolean };
+export type Track = { count: number; created: string[]; pending: Pending | null };
+export type TrackView = { now: number; urlId: string | null; modal: boolean; saving: boolean; completed: Completed | null; failed: boolean };
 export const freshTrack = (): Track => ({ count: 0, created: [], pending: null });
 export const saveAsName = (prefix: string, n: number): string => `${prefix}_${n}`;
-export const onFencedSaveAs = (t: Track, at: number, fromId: string | null): Track => ({ ...t, count: t.count + 1, pending: { at, fromId } });
-export const trackStep = (t: Track, v: { now: number; urlId: string | null }): Track => {
-  if (!t.pending) return t;
-  if (v.now - t.pending.at > SAVE_AS_TRACK_MS) return { ...t, pending: null };
-  if (v.urlId === null || v.urlId === t.pending.fromId) return t;
+export const onFencedSaveAs = (t: Track, at: number, fromId: string | null): Track =>
+  ({ ...t, count: t.count + 1, pending: { at, fromId, saving: false, saved: false } });
+const cancelled = (p: Pending, v: TrackView) => !p.saving && !v.saving && !v.modal && !v.completed;
+export const trackStep = (t: Track, v: TrackView): Track => {
+  const p = t.pending;
+  if (!p) return t;
+  if (v.now - p.at > SAVE_AS_TRACK_MS || v.failed || cancelled(p, v)) return { ...t, pending: null };
+  const next = { ...p, saving: p.saving || v.saving, saved: p.saved || v.completed !== null };
+  if (!next.saved || v.urlId === null || v.urlId === p.fromId) return { ...t, pending: next };
   const created = t.created.includes(v.urlId) ? t.created : [...t.created, v.urlId];
   return { ...t, created, pending: null };
 };
 
-// A completed save: the wait box seen, then gone, with no error dialog. `completed` is set on that state only.
-export type Completed = { at: number; id: string | null; units: string[] | null };
 export type Saving = { phase: "idle" | "saving"; completed: Completed | null; failed: number };
 export type SavingView = { now: number; saving: boolean; error: boolean; urlId: string | null; units: string[] | null };
 export const savingStep = (s: Saving, v: SavingView): Saving => {
@@ -92,7 +102,7 @@ export const roundtripStep = (rt: Roundtrip, v: RoundtripView): [Roundtrip, stri
 
 // All of it per state: completion, the created ids, the round trip.
 export type Save = { saving: Saving; track: Track; roundtrip: Roundtrip };
-export type SaveView = SavingView & { newPage: boolean };
+export type SaveView = SavingView & { newPage: boolean; modal?: boolean };
 export const freshSave = (): Save => ({ saving: { phase: "idle", completed: null, failed: 0 }, track: freshTrack(), roundtrip: done });
 const armed = (rt: Roundtrip, c: Completed | null): Roundtrip => (c ? { saved: { id: c.id, units: c.units }, check: null } : rt);
 // A Save As moves the URL to the new id: the round trip follows it.
@@ -103,7 +113,7 @@ const followNew = (rt: Roundtrip, before: Track, after: Track): Roundtrip => {
 };
 export const saveStep = (s: Save, v: SaveView): [Save, string | null] => {
   const saving = savingStep(s.saving, v);
-  const track = trackStep(s.track, v);
+  const track = trackStep(s.track, { now: v.now, urlId: v.urlId, modal: v.modal === true, saving: v.saving, completed: saving.completed, failed: saving.failed > s.saving.failed });
   const [roundtrip, violation] = roundtripStep(followNew(armed(s.roundtrip, saving.completed), s.track, track), v);
   return [{ saving, track, roundtrip }, violation];
 };

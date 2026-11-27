@@ -76,24 +76,57 @@ describe('the Save As name counter and the created ids', () => {
     expect([saveAsName('xpl', one.count), saveAsName('xpl', two.count)]).toEqual(['xpl_1', 'xpl_2']);
   });
 
-  it('adds the new URL id after a fenced Save As, once', () => {
-    const t = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), { now: 3000, urlId: NEW });
+  // The view trackStep reads: the save completed this state (savingStep), or failed, and whether the dialog is up.
+  const tv = o => ({ now: 0, urlId: COPY, modal: false, saving: false, completed: null, failed: false, ...o });
+  const done = { at: 2500, id: NEW, units: null };
+
+  it('adds the new URL id once the fenced Save As completed, once', () => {
+    const saving = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), tv({ now: 2000, saving: true }));
+    const t = trackStep(saving, tv({ now: 3000, urlId: NEW, completed: done }));
     expect(t.created).toEqual([NEW]);
     expect(t.pending).toBeNull();
-    expect(trackStep(onFencedSaveAs(t, 4000, NEW), { now: 6000, urlId: NEW }).created).toEqual([NEW]);
+    const again = trackStep(onFencedSaveAs(t, 4000, NEW), tv({ now: 5000, urlId: NEW, saving: true }));
+    expect(trackStep(again, tv({ now: 6000, urlId: NEW, completed: done })).created).toEqual([NEW]);
   });
 
   it('adds nothing without a fenced Save As, or after the tracking window', () => {
-    expect(trackStep(freshTrack(), { now: 3000, urlId: NEW }).created).toEqual([]);
-    const late = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), { now: 1000 + SAVE_AS_TRACK_MS + 1, urlId: COPY });
+    expect(trackStep(freshTrack(), tv({ now: 3000, urlId: NEW, completed: done })).created).toEqual([]);
+    const late = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), tv({ now: 1000 + SAVE_AS_TRACK_MS + 1, modal: true }));
     expect(late.pending).toBeNull();
-    expect(trackStep(late, { now: 3e6, urlId: NEW }).created).toEqual([]);
+    expect(trackStep(late, tv({ now: 3e6, urlId: NEW, completed: done })).created).toEqual([]);
   });
 
-  it('keeps waiting while the URL still names the source, or names nothing', () => {
+  it('keeps waiting while the dialog is up, or the save runs, or the URL still names the source or nothing', () => {
     const p = onFencedSaveAs(freshTrack(), 1000, COPY);
-    expect(trackStep(p, { now: 2000, urlId: COPY }).pending).toEqual({ at: 1000, fromId: COPY });
-    expect(trackStep(p, { now: 2000, urlId: null }).pending).toEqual({ at: 1000, fromId: COPY });
+    expect(trackStep(p, tv({ now: 2000, modal: true })).pending).toEqual({ at: 1000, fromId: COPY, saving: false, saved: false });
+    const s = trackStep(p, tv({ now: 2000, saving: true }));
+    expect(s.pending).toEqual({ at: 1000, fromId: COPY, saving: true, saved: false });
+    const c = trackStep(s, tv({ now: 3000, completed: { at: 3000, id: COPY, units: null } }));
+    expect(c.pending).toEqual({ at: 1000, fromId: COPY, saving: true, saved: true });
+    expect(trackStep(c, tv({ now: 3500, urlId: null })).pending).toEqual(c.pending);
+    expect(trackStep(c, tv({ now: 4000, urlId: NEW })).created).toEqual([NEW]);
+  });
+
+  // Review F10: a Save As that never completed must not make the next object Save-allowed.
+  it('a URL change before the save completed is not an object it created', () => {
+    const s = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), tv({ now: 2000, saving: true }));
+    const moved = trackStep(s, tv({ now: 2500, urlId: NEW, saving: true }));
+    expect(moved.created).toEqual([]);
+  });
+
+  it('a failed Save As (error dialog), then a navigation, creates nothing', () => {
+    const s = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), tv({ now: 2000, saving: true }));
+    const failed = trackStep(s, tv({ now: 3000, failed: true }));
+    expect(failed.pending).toBeNull();
+    expect(trackStep(failed, tv({ now: 4000, urlId: ORIGINAL })).created).toEqual([]);
+  });
+
+  it('a cancelled Save As (the dialog closed with no save started) clears the pending, so a later Save and navigation create nothing', () => {
+    const asked = trackStep(onFencedSaveAs(freshTrack(), 1000, COPY), tv({ now: 1500, modal: true }));
+    const cancelled = trackStep(asked, tv({ now: 2000 }));
+    expect(cancelled.pending).toBeNull();
+    const plainSave = trackStep(trackStep(cancelled, tv({ now: 3000, saving: true })), tv({ now: 4000, completed: { at: 4000, id: COPY, units: null } }));
+    expect(trackStep(plainSave, tv({ now: 5000, urlId: ORIGINAL })).created).toEqual([]);
   });
 });
 
@@ -161,6 +194,18 @@ describe('saveStep: completion, created ids and the round trip together', () => 
     const [c] = saveStep(b, v({ now: 5000, newPage: true, units: null }));
     const [d] = saveStep(c, v({ now: 6000, units: ['Region'] }));
     expect(saveStep(d, v({ now: 6000 + ROUNDTRIP_STABLE_MS, units: ['Region'] }))[1]).toMatch(/missing \[Year\]/);
+  });
+
+  it('a failed or cancelled Save As, then another report: that report is not Save-allowed (review F10)', () => {
+    const armed = { ...freshSave(), track: onFencedSaveAs(freshTrack(), 500, COPY) };
+    const [a] = saveStep(armed, v({ now: 1000, saving: true }));
+    const [failed] = saveStep(a, v({ now: 2000, error: true }));
+    const [f2] = saveStep(failed, v({ now: 3000, urlId: ORIGINAL }));
+    expect(f2.track.created).toEqual([]);
+    const [b] = saveStep(armed, v({ now: 1000, modal: true }));
+    const [cancelled] = saveStep(b, v({ now: 2000 }));
+    const [c2] = saveStep(cancelled, v({ now: 3000, urlId: ORIGINAL }));
+    expect(c2.track.created).toEqual([]);
   });
 
   it('a Save As: the URL moves to the new id, which joins created and becomes the round trip id', () => {
