@@ -2,7 +2,7 @@
 name: qa-wdio-author
 disable-model-invocation: true
 description: Author Library WDIO from a QA plan into a skill-managed web-dossier worktree via an approved automation contract, with halt/resume and local+CI gates.
-version: 0.1.0
+version: 0.2.0
 command: bash skills/qa-wdio-author/scripts/run.sh
 ---
 
@@ -19,11 +19,7 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # qa-wdio-author
 
-Authors Library WDIO from any supplied test/QA plan or approved `qa-plans` automation rows into a **skill-managed**
-web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a
-Documents checkout. The machine authority is the approved
-`ledger/automation_contract.json` plus `context/page_object_reuse.json`.
-Halt/resume is CLI.
+Authors Library WDIO from any supplied test/QA plan or approved `qa-plans` automation rows into a **skill-managed** web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a Documents checkout. The machine authority is the approved `ledger/automation_contract.json` plus `context/page_object_reuse.json`. Halt/resume is CLI.
 
 - Halt taxonomy: [references/halt.md](references/halt.md)
 - Stage legend (`GENERIC_V2_PIPELINE`): [references/stage-legend.md](references/stage-legend.md)
@@ -41,7 +37,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
   (--qa-plan <path> [--plan-text <extracted-text>] | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \
   [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \
   [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \
-  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]
+  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE] [--human-minutes <n>]
 ```
 
 - `FEATURE` is required (usage exit **1** if missing).
@@ -55,6 +51,7 @@ Usage: bash skills/qa-wdio-author/scripts/run.sh <FEATURE> [--env <alias>] [--en
 - Operator-ask halt: exit **5**. Local-red, CI-red, and author-gate fail: exit **3**
   (no `HALT_REASON:`). Resolve-run refusal is also exit **3**.
 - Always pass `--request-file` with the operator's verbatim request.
+- `--human-minutes <n>` (0–1440, with `--resume`) records the owner's minutes for the stop being answered; see [Metrics](#metrics).
 
 ## Pipeline
 
@@ -73,31 +70,16 @@ The reader supplies full cases and used objects; successful author confirmation 
 
 Done when `ledger/automation_contract.draft.json` validates and is promoted.
 
-Default requirement source is the whole supplied plan. Optional adjacent
-`qa_automation_requirements.json` metadata enriches it; broken or absent metadata
-cannot reject usable text. Intake freezes the original and text; the planner
-normalizes all requirements with stable IDs and source references into
-`context/automation_requirements.json` through a validated draft. See
-[plan input](references/plan-input.md) for readers and the normalization schema.
+Default requirement source is the whole supplied plan. Optional adjacent `qa_automation_requirements.json` metadata enriches it; broken or absent metadata cannot reject usable text. Intake freezes the original and text; the planner normalizes all requirements with stable IDs and source references into `context/automation_requirements.json` through a validated draft. See [plan input](references/plan-input.md) for readers and the normalization schema.
 
-May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open.
-The planner writes three JSON outputs plus conditional whole-plan normalization: source inventory at
-`context/source_inventory.json`, reuse evidence at
-`context/page_object_reuse.json`, and the contract draft at
-`ledger/automation_contract.draft.json`. Agent label is
-`analyze-wdio-r${round}`. Bounded retry, then halt `analysis-unconfirmed`.
+May print `SPAWN_MANIFEST:` for `qa-wdio-planner` and exit 0 with cost open. The planner writes three JSON outputs plus conditional whole-plan normalization: source inventory at `context/source_inventory.json`, reuse evidence at `context/page_object_reuse.json`, and the contract draft at `ledger/automation_contract.draft.json`. Agent label is `analyze-wdio-r${round}`. Bounded retry, then halt `analysis-unconfirmed`.
 
 ### Plan
 
 Done when `--approve-plan` matches the contract digest and page-object reuse digest
 that were displayed together.
 
-Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed`
-until that digest matches. `--plan-feedback FEEDBACK_FILE` archives the prior
-contract/plan, persists verbatim feedback, and re-enters analyze; it never
-approves. Attestation covers both canonical JSON artifacts, not the markdown
-bytes. Mutating either artifact invalidates approval. Feedback:
-[references/halt.md](references/halt.md).
+Writes the human projection `work/automation_plan.md`. Halt `plan-unconfirmed` until that digest matches. `--plan-feedback FEEDBACK_FILE` archives the prior contract/plan, persists verbatim feedback, and re-enters analyze; it never approves. Attestation covers both canonical JSON artifacts, not the markdown bytes. Mutating either artifact invalidates approval. Feedback: [references/halt.md](references/halt.md).
 
 ### Bind
 
@@ -188,6 +170,12 @@ WDIO writes go in the skill-managed worktree (`WEB_DOSSIER_ROOT` /
 
 The run root is the **primary checkout** (`QA_SKILLS_MAIN_ROOT` override). A
 Grok/Codex/Claude managed clone is not the data root.
+
+## Metrics
+
+Every exit (spawn, halt exit **5**, fail, finalize) writes or rewrites the run's one `qa-task-metrics/v1` `wdio_author_run` record (task `wdio_author:<run-id>`, round `<FEATURE>@author-<run-id>`) at `<run-dir>/metrics/`, after the end stamp; older versions stay in `metrics/versions/`. It has one attempt per session (its `receipts/` stamp window), a step per stage with the `qa-wdio-planner` and `implementer` cost on analyze and author, `local_run`/`ci_run` machine time, and each halt gap as a `gate` step. Cost comes only from the session transcripts, else `unavailable`. The write is best effort: a problem is one `METRICS_WARNING:` line and never changes the exit code. Rewrite on demand: `bash skills/qa-wdio-author/scripts/run.sh metrics <run-dir> [--dry-run]` (`--dry-run` prints the record JSON and writes nothing).
+
+**Owner minutes (coordinator):** before resuming any stop, ask the owner how many minutes they spent on it, then add `--human-minutes <n>` to the resume (`--approve-plan`, `--plan-feedback`, `--bind-map`, `--ci-job`, the inputs flags, or plain `--resume` at `analysis-unconfirmed`). It appends one `qa-human-effort/v1` entry to `<run-dir>/metrics/human-effort.jsonl` whose activity is the halt reason answered; an invalid `<n>` is usage exit **1** before anything runs. Effort not tied to a resume verb: `node lib/task-metrics/cli/effort.mjs --run-dir <run-dir> --skill qa-wdio-author --activity <slug> --minutes <n> --round <FEATURE>@author-<run-id>`.
 
 ## Telemetry (run last)
 

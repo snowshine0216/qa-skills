@@ -1,3 +1,4 @@
+import { humanMinutesProblem, withHumanMinutes } from './humanMinutes.mjs'
 import { canonicalizeLibraryUrl } from './libraryUrl.mjs'
 
 export const USAGE = [
@@ -5,7 +6,7 @@ export const USAGE = [
   '  (--qa-plan <path> [--plan-text <extracted-text>] | --qa-run <feature/runs/run>) --automation-user <name> [--ineligible-user <name>] \\',
   '  [--user role=username] [--password-env role=ENV_VAR] [--bind-map <path>] \\',
   '  [--ci-job <name>] [--request-file <path>] [--supersede-run <id>] \\',
-  '  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE]',
+  '  [--resume] [--legacy-plan] [--run-id <id>] [--approve-plan] [--plan-feedback FEEDBACK_FILE] [--human-minutes <n>]',
 ].join('\n')
 
 export class UsageError extends Error {
@@ -30,6 +31,7 @@ const VALUE_FLAGS = Object.freeze({
   '--run-id': 'runId',
   '--supersede-run': 'supersedeRun',
   '--plan-feedback': 'planFeedback',
+  '--human-minutes': 'humanMinutes',
 })
 
 const BOOLEAN_FLAGS = Object.freeze({
@@ -135,6 +137,8 @@ export function parseArgs(argv = [], config) {
   if (!feature.trim()) throw new UsageError('FEATURE is required')
   if (parsed.qaRun && parsed.qaPlan) throw new UsageError('--qa-run and --qa-plan are mutually exclusive')
   if (parsed.planText && parsed.qaRun) throw new UsageError('--plan-text requires --qa-plan, not --qa-run')
+  const minutesProblem = humanMinutesProblem(parsed)
+  if (minutesProblem) throw new UsageError(minutesProblem)
   const env = resolveEnv(parsed, config)
-  return { ...parsed, ...env, feature: feature.trim() }
+  return { ...withHumanMinutes(parsed), ...env, feature: feature.trim() }
 }
