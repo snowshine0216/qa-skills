@@ -8,7 +8,9 @@ Resume from this file. Read it, then `docs/2026-11-26-pipeline-scope/todo-metric
 
 - Branch `claude/task-metrics-phase8` from main `98bbc83bc`; not pushed, no PR.
 - Commits: `0b2f3d320` T27a, `7b6e329a7` T27b, `ea9032770` T27c, `58fb6ffa3` T34, `6606d1ec0` T35, then the docs commit carrying this file.
-- **Checkpoint G is open (owner gate).** The dry-run report is
+- **Checkpoint G passed 2026-11-27:** the owner approved; the real backfill and the ledger collect are recorded in
+  [t36-backfill-real.md](../2026-11-26-pipeline-scope/evidence/metrics/t36-backfill-real.md). Next: Phase 9 (T37). The section "After the owner approves" below is done.
+- **Checkpoint G (was the owner gate).** The dry-run report is
   [t36-backfill-dry-run.md](../2026-11-26-pipeline-scope/evidence/metrics/t36-backfill-dry-run.md). No backfill record has been written to the
   primary checkout's `output/`.
 

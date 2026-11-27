@@ -513,7 +513,8 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0â€
     - Focused run (`lib/task-metrics lib/tests` and the harness-scorecard, qa-test-plan, defect-verify, qa-test-run, qa-wdio-author, qa-wdio-fix-jobs suites) on Node 22.13: 7569 passed, 1 skipped, 10 failed, all 10 known on main (9 Node â‰¥ 22.18 model views, `hardcodePolicy` `tqmsuser`).
 
 ### Checkpoint G: owner gate
-- [ ] **The owner approves the dry-run report.** Then the real backfill writes records into the primary checkout's `output/`, and the result goes to `evidence/metrics/t36-backfill-real.md`.
+- [x] **The owner approves the dry-run report.** Then the real backfill writes records into the primary checkout's `output/`, and the result goes to `evidence/metrics/t36-backfill-real.md`.
+  - Approved 2026-11-27. Real run: 25 records written and valid, a second run wrote 0; `collect --sources taskmetrics` loaded them into the primary ledger (0 retired). Plan, run, author and automation-fix totals unchanged against T0; defect-verify now 52.557. Proof: [t36-backfill-real.md](evidence/metrics/t36-backfill-real.md).
 
 ## Phase 9: Scorecard reads records only
 
