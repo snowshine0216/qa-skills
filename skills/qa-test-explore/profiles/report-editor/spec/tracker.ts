@@ -3,16 +3,19 @@
 // page against what was removed. State lives on window.__t32Gone and is replaced, never edited in place.
 // Selectors: chip "x" span.clear-icon JUSTIFIED (R6); Remove All / Don't Save text and the Undo state UNVERIFIED.
 import { extract } from "@antithesishq/bombadil/browser";
-import { GONE_STAYED_MS, RECENT_REMOVAL_MS, UNDO_GIVE_UP_MS, UNDO_SETTLE_MS } from "./config.ts";
+import { GONE_STAYED_MS, RECENT_REMOVAL_MS, UNDO_GIVE_UP_MS, UNDO_HOLD_MS, UNDO_SETTLE_MS } from "./config.ts";
 import { allChips, CHIP, chipsIn, METRIC_NAMES, onEdit, roFiltered, roList, spinning, textOf, undoEnabled, type Removed } from "./page.ts";
+import { armUndo, dropUndo, holdForUndo, stepUndo, type Pending, type UndoOutcome } from "./undoRules.ts";
 
 type Entry = { name: string; via: string; at: number; seenGone: boolean };
-type Pending = { names: string[]; at: number; appliedAt: number | null };
-const STAT_KEYS = ["xTrusted", "xSynthetic", "removeAll", "tracked", "resets", "checked", "skipped", "undoChecked", "undoUnapplied", "dragStarts", "drops", "dontSave"] as const;
+// How a pending Undo reading ends: undoChecked (read), undoUnapplied (the grid never showed the removal), undoDropped
+// (another control was clicked first), undoReplaced (a newer removal took its place before it was read).
+const STAT_KEYS = ["xTrusted", "xSynthetic", "removeAll", "tracked", "resets", "checked", "skipped", "undoChecked", "undoUnapplied", "undoDropped", "undoReplaced", "dragStarts", "drops", "dontSave"] as const;
 type Stats = { [K in (typeof STAT_KEYS)[number]]: number };
 type Tracker = { entries: Entry[]; pending: Pending | null; removed: Removed[]; stats: Stats };
 type Holder = { t: Tracker };
-export type TrackerReading = { gone: string[]; undoArmed: string[]; stats: Stats; watch: string[] };
+// undoHold: an Undo reading is pending and the removal is less than UNDO_HOLD_MS old; spec.ts then offers only Wait.
+export type TrackerReading = { gone: string[]; undoArmed: string[]; undoHold: boolean; stats: Stats; watch: string[] };
 
 const X_ICON = CHIP + " .clear-icon";
 // Only a click on a control outside the object panels can be another edit that arms Undo. Clicks on plain overlay
@@ -31,12 +34,18 @@ const reset = (t: Tracker): Tracker => bump({ ...t, entries: [], pending: null }
 const removedNow = (t: Tracker, names: string[], via: string, now: number): Tracker => {
   const ns = names.filter(Boolean);
   const keep = t.removed.filter((r) => now - r.at <= RECENT_REMOVAL_MS && !ns.includes(r.name));
-  return bump({
+  const armed = armUndo(t.pending, ns, now);
+  const next = bump({
     ...t,
     entries: [...t.entries, ...ns.map((name) => ({ name, via, at: now, seenGone: false }))],
-    pending: { names: [...(t.pending ? t.pending.names : []), ...ns], at: now, appliedAt: null },
+    pending: armed.pending,
     removed: [...keep, ...ns.map((name) => ({ name, at: now }))],
   }, "tracked", ns.length);
+  return armed.replaced ? bump(next, "undoReplaced") : next;
+};
+const dropped = (t: Tracker): Tracker => {
+  const d = dropUndo(t.pending);
+  return d.dropped ? bump({ ...t, pending: d.pending }, "undoDropped") : t;
 };
 
 // "x" on Metric Names removes every metric (C2).
@@ -64,7 +73,7 @@ const onClick = (t: Tracker, d: Document, ev: Event): Tracker => {
   if (/^don['’]?t save$/i.test(text)) return bump(t, "dontSave");
   if (/^add\b/i.test(text) || liveUndoRedo(el)) return reset(t);
   // Any other edit may arm Undo by itself, so the pending Undo reading can no longer be tied to the removal.
-  return mayEdit(el) ? { ...t, pending: null } : t;
+  return mayEdit(el) ? dropped(t) : t;
 };
 // A double-click adds only on an object row (aria-label "Attribute, Region." / "Metric, Cost."), not on a folder.
 const onDblClick = (t: Tracker, ev: Event): Tracker => {
@@ -93,25 +102,23 @@ const goneCheck = (t: Tracker, ro: string[], now: number): [Tracker, string[]] =
   return [bump({ ...t, entries }, "checked"), gone];
 };
 
-// INV_RFR_RESETS_UNDO, browser form: once the grid shows the removal (and UNDO_SETTLE_MS later, with no spinner),
-// Undo is read once. A removal the grid never shows is dropped after UNDO_GIVE_UP_MS.
+// INV_RFR_RESETS_UNDO, browser form (undoRules.ts): once the grid shows the newest removal (and UNDO_SETTLE_MS later,
+// with no spinner), Undo is read once. A removal the grid never shows is dropped after UNDO_GIVE_UP_MS.
+const COUNTED: Partial<Record<UndoOutcome, keyof Stats>> = { checked: "undoChecked", unapplied: "undoUnapplied" };
 const undoCheck = (t: Tracker, d: Document, now: number): [Tracker, string[]] => {
-  const p = t.pending;
-  if (!p) return [t, []];
-  const chips = allChips(d);
-  const applied = p.names.every((n) => !chips.includes(n));
-  if (!applied) return now - p.at > UNDO_GIVE_UP_MS ? [bump({ ...t, pending: null }, "undoUnapplied"), []] : [t, []];
-  if (p.appliedAt === null) return [{ ...t, pending: { ...p, appliedAt: now } }, []];
-  if (now - p.appliedAt < UNDO_SETTLE_MS || spinning(d)) return [t, []];
-  const armed = undoEnabled(d) === true ? ["Undo enabled after removing " + p.names.join(", ")] : [];
-  return [bump({ ...t, pending: null }, "undoChecked"), armed];
+  if (!t.pending) return [t, []];
+  const view = { chips: allChips(d), spinning: spinning(d), undoEnabled: undoEnabled(d) };
+  const s = stepUndo(t.pending, view, now, { settleMs: UNDO_SETTLE_MS, giveUpMs: UNDO_GIVE_UP_MS });
+  const stat = COUNTED[s.outcome];
+  const next = { ...t, pending: s.pending };
+  return [stat ? bump(next, stat) : next, s.armed];
 };
 
 // What the tracker is watching, for the trace: "<name> <age>s <in Report Objects: ro | gone | ?>".
 const watchOf = (t: Tracker, ro: string[] | null, now: number): string[] =>
   t.entries.slice(-12).map((e) => e.name + " " + Math.round((now - e.at) / 1000) + "s " + (ro === null ? "?" : ro.includes(e.name) ? "ro" : "gone"));
 const reading = (t: Tracker, ro: string[] | null, now: number, gone: string[], undoArmed: string[]): TrackerReading =>
-  ({ gone, undoArmed, stats: t.stats, watch: watchOf(t, ro, now) });
+  ({ gone, undoArmed, undoHold: holdForUndo(t.pending, now, UNDO_HOLD_MS), stats: t.stats, watch: watchOf(t, ro, now) });
 
 // Leaving the editor starts over. A state with no readable, unfiltered Report Objects list (still loading, or a
 // dialog's own list on top) says nothing and is skipped; it does not reset (the first live run, 2026-11-25 08:25Z,
@@ -141,6 +148,6 @@ export const tracker = extract((s): TrackerReading => {
     hold.t = next;
     return reading;
   } catch (e) {
-    return { gone: ["tracker error: " + String(e).slice(0, 200)], undoArmed: [], stats: zeroStats(), watch: [] };
+    return { gone: ["tracker error: " + String(e).slice(0, 200)], undoArmed: [], undoHold: false, stats: zeroStats(), watch: [] };
   }
 });

@@ -30,7 +30,8 @@
   - Proof: `lib/tests` 50 files green (linkedSkillHumanInvocation needed the Codex policy file), `tests/setup.sh` 15/15.
 - [ ] X9 Supervised live run on tec-l-1183620 with Save on.
   - Attempt 1 (2026-11-27) **stopped at the canary** ([results.md](results.md)). Baseline clean (gate PASS as allowed-bypass, QA_EXPLORE_RUNS empty, F4 recorded, clock skew 0–1 s). The grid able-to-fail canary failed twice: INV_RFR_RESETS_UNDO was never read (`undoChecked 0`). Lane safety clean every time. No explore run happened.
-  - [ ] X9a (offline) Find why the Undo reading is never taken in grid able-to-fail. Fix it test-first, or show that it is the lane's state.
+  - [x] X9a (offline) Find why the Undo reading is never taken in grid able-to-fail. Fix it test-first, or show that it is the lane's state.
+    - Cause: a control click (panel tab, Switch to SQL/Grid View, Page-by) 37–400 ms after each "x" dropped the reading before the 800 ms settle. Fix: `spec/undoRules.ts` (the newest removal alone decides; `undoDropped` and `undoReplaced` counters) and an Undo hold (`waitForUndo`, up to `UNDO_HOLD_MS` 4 s). Proof: `pbtUndoRules.test.mjs` RED then 13/13; check.sh ok; 104 files and 1258 tests; variant 15/15. Live proof owed at X9c step 2 ([results.md](results.md)).
   - [ ] X9b (offline) `run.sh` creates the profile root, and stops its Chrome when the pid file is missing (attempt 1 left an orphan on port 9343).
   - [ ] X9c Resume X9: canary PASS, then dry run, then the 10-minute run, then the independent postflight check.
   - Resume from [the X9 handoff](../../handoffs/2026-11-27-qa-test-explore-x9.md); operator scripts in [live/](live/).

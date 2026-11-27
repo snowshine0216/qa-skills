@@ -46,7 +46,8 @@ const settles = (ok: () => boolean, seconds: number) => always(now(() => !ok()).
 // until it is added back. Leaving the editor, a reload, Undo/Redo, an add or a drop starts over (Q4).
 export const INV_GONE_STAYS_GONE = always(() => tracker.current.gone.length === 0);
 // INV_RFR_RESETS_UNDO (model: kind[wVer] = "feature" ∧ rfr ⇒ undoS = ⟨⟩; C2, AC4b): right after a removal from the
-// report, once the grid shows it, Undo is disabled (tracker.ts undoCheck; the disabled look is UNVERIFIED).
+// report, once the grid shows it, Undo is disabled (tracker.ts undoCheck; the disabled look is UNVERIFIED). Until
+// that reading is taken, exploration holds (waitForUndo below; X9a).
 export const INV_RFR_RESETS_UNDO = always(() => tracker.current.undoArmed.length === 0);
 // INV_GRID_IN_REPORT (model: G(wVer) ⊆ R(wVer)): every grid chip is in REPORT OBJECTS (oracles.ts).
 export const INV_GRID_IN_REPORT = settles(() => gridNotInReport.current.length === 0, C.GRID_IN_REPORT_SECONDS);
@@ -126,7 +127,10 @@ const reading = () => {
   const o = okState.current;
   return o.phase === "reading" && (panelsGone.current || (o.sinceMs !== null && o.sinceMs < C.OK_GRACE_MS));
 };
-export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current && !saveReading.current.modal);
+export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current && !saveReading.current.modal && !tracker.current.undoHold);
+// A removal's Undo reading is pending: only Wait (and burstRepeat), for at most config.ts UNDO_HOLD_MS (undoRules.ts).
+// X9 attempt 1: a panel tab, Switch to SQL View or Page-by click came 50-400 ms after each "x" and dropped the reading.
+export const waitForUndo = actions(() => (tracker.current.undoHold && !onLoginPage.current ? ["Wait"] : []));
 
 // Real-input bursts (BCIN-10935): right after a ready "x", Undo, Redo, Pause/Resume or Remove All click, the same
 // click again, up to BURST_MAX in a row. Exported on its own so busy does not gate it: Bombadil weighs every

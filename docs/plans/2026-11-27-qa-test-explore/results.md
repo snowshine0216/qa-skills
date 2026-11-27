@@ -1,5 +1,32 @@
 # qa-test-explore — live results
 
+## X9a (2026-11-27, offline): why the Undo reading was never taken
+
+**Cause (from the two attempt-1 traces):** every pending Undo reading was dropped by `tracker.ts`'s `mayEdit`
+rule before `UNDO_SETTLE_MS` (800 ms) had passed. A replay of the trace looked at the first non-"x" click after
+each removal. In `…T061606Z` it came 37–400 ms after the "x" almost every time, and it was a control outside the object
+panels: a panel tab (`role=tab`, 89 clicks in the run, e.g. EDITOR, FILTER, THEMES), Switch to SQL/Grid View (47 + 25),
+Page-by (54), Certified Only (14). `…T061935Z` shows the same: tab EDITOR 82 ms after the "x", then Page-by at 299 ms.
+The grid itself showed the removal at once (the chip left `featureTargets` in the same state). Since round 4 the grid
+able-to-fail mix offers many more of those controls (`clicks: 40` reaches the tabs and toolbar), so the 800 ms quiet
+gap that r4 and r6 sometimes got never came. T3.6's report-mode backtests point the same way: `undoChecked` was
+2–10 per 10-minute run.
+
+**Fix (test-first):**
+- `spec/undoRules.ts` (new, pure): `armUndo` (a removal arms a reading for **its own names only**, so an older
+  name whose chip never left the grid can no longer stall it), `dropUndo`, `stepUndo` (the reading as before:
+  applied, settle, no spinner, then read), and `holdForUndo`.
+- The tracker counts how each reading ends: `undoChecked`, `undoUnapplied`, new `undoDropped` and
+  `undoReplaced`. Its reading gains `undoHold`.
+- `spec.ts`: while `undoHold` is true (a reading is pending and the removal is under `UNDO_HOLD_MS` = 4 s old),
+  `explore` is off and the new `waitForUndo` offers only Wait. `burstRepeat` still repeats an "x" (BCIN-10935).
+  This also applies in report mode: each "x" now costs about 1 s of Waits, and in return its Undo reading gets taken.
+- Proof: `pbtUndoRules.test.mjs` RED (module missing), then 13/13 GREEN; `check.sh` tsc and the five loads ok;
+  `npx vitest run skills/qa-test-explore lib/task-metrics lib/tests` 104 files and 1258 tests pass;
+  `tests/qa_test_explore_variant.sh` 15/15.
+- Live proof is still owed: the next canary (X9c step 2) must show `undoChecked > 0` and INV_RFR_RESETS_UNDO
+  broken. If it does not, the new counters say which rule ended each reading.
+
 ## X9 attempt 1 (2026-11-27): stopped at the canary, before any explore run
 
 PR #1286 merged (`e2c97f9b`). The run followed the handoff's X9 steps and stopped at step 2, as the owner's rule
