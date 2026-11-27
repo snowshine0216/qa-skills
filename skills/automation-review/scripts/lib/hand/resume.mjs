@@ -35,12 +35,15 @@ import { retryableResults } from './retry.mjs'
 import { markRetried, startRetry, verifyRetry } from './retryIo.mjs'
 import { removeHandSecrets } from './secrets.mjs'
 import { validateHandOutput } from './validate.mjs'
+
+// A run started before maxAttempts (2026-11-27) recorded hand.repeats: that is its attempt limit.
+const handAttemptsOf = (hand) => hand.maxAttempts ?? hand.repeats
 import { verifyHandManifest } from './verify.mjs'
 
-const validationOf = (read, ctx, repeats) => {
+const validationOf = (read, ctx, maxAttempts) => {
   if (read.missing) return null
   if (read.parseError) return { ok: false, errors: ['output: not JSON'] }
-  return validateHandOutput(read.output, { caseId: read.request.caseId, slug: read.request.slug, runDir: ctx.runDir, repeats, files: read.files, logs: read.logs })
+  return validateHandOutput(read.output, { caseId: read.request.caseId, slug: read.request.slug, runDir: ctx.runDir, maxAttempts, files: read.files, logs: read.logs })
 }
 
 const outputOf = (read) => (read.missing ? null : read.parseError ? {} : read.output)
@@ -49,7 +52,7 @@ const outputOf = (read) => (read.missing ? null : read.parseError ? {} : read.ou
 // date, so a resume after midnight cannot add a second hand-verdict event for the same check.
 const resultsOf = (ctx, run, reads, secrets) => {
   const today = run.hand.when
-  const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, run.hand.repeats), today }))
+  const checked = reads.map((read) => handResult({ request: read.request, output: outputOf(read), validation: validationOf(read, ctx, handAttemptsOf(run.hand)), today }))
   const blocked = run.hand.selection.blocked.map((entry) => blockedResult(entry, today))
   return { checked: checked.map((r) => scrubHand(r, secrets)), blocked }
 }

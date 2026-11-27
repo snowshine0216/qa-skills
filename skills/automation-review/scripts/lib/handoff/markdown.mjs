@@ -1,6 +1,6 @@
 // Handoff markdown per target (SPEC-handoff "Packets"), pure: what a person or bot reads.
 //   qa-test   Jira STR shape (exact URL as user / password, numbered steps, Expect), evidence,
-//             the ask (repeats, screenshots, Test Bot verdict), allowed actions, the scripted actions that
+//             the ask (attempts, screenshots, Test Bot verdict), allowed actions, the scripted actions that
 //             change data (information, not a gate: owner decision C, 2026-11-19)
 //   diagnose  confirmed steps, hand evidence, builds and commits, uncertainties; authorizes nothing else
 //   fix       TC ids, spec, build, error, attempts, mode; the product doubt printed at the top
@@ -8,6 +8,7 @@
 // Only qa-test fills the password (its file is written 0600); the others show `user / (password not in this packet)`.
 import { display, isResolved } from '../../../../../lib/qa-review/index.mjs'
 import { errorOf } from './gate.mjs'
+import { handMaxAttempts } from '../runstate/profile.mjs'
 import {
   bullets, evidenceLines, expectActual, factLines, handLine, loginFor, notesLines, section, stepLines, titleLine, unresolvedLines,
 } from './markdownParts.mjs'
@@ -17,7 +18,6 @@ export const JIRA_NOTICE = '> Do not file or rewrite an existing ticket unless t
 export const PLAN_ONLY_TEXT = 'Mode: plan-only. Queue / plan only, do not implement.'
 export const APPROVED_DRAFT_TEXT = 'Mode: approved-draft. After the owner approves this case (run.sh approve --for fix), session D opens a draft PR with locator / interaction-step changes only; assertion, timeout, retry and skip changes stay proposals. Until then, plan only.'
 export const VERDICTS = 'PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (reason), INCONCLUSIVE (reason), SKIPPED_KNOWN (Jira key)'
-const DEFAULT_REPEATS = 3
 const ENV_SIGNALS = Object.freeze(['network', 'worker-crash', 'trigger-failed', 'npm-install-failed'])
 
 export const CHANGES_DATA = 'changes data — scripted, allowed for the hand check'
@@ -33,16 +33,21 @@ const changesDataLines = (kase, packet, approvals) => {
   return [...bullets(packet.needsPermission.map((n) => `action ${n.step}: \`${n.action}\` — ${CHANGES_DATA}`)), '', SCRIPTED_NOTE, ...handActionLines(kase, approvals)]
 }
 
+// Owner change 2026-11-27: stop at the first reproduction, else try again up to handCheck.maxAttempts.
+const attemptsAsk = (maxAttempts) => (maxAttempts === 1
+  ? 'Run the steps once, in a fresh browser session.'
+  : `Run the steps in a fresh browser session; stop at the first attempt that reproduces the failure, else try again in a new session, up to ${maxAttempts} attempts in all.`)
+
 const qaTest = ({ kase, packet, gate, profile, approvals }) => {
   const login = loginFor(kase, true)
-  const repeats = profile?.handCheck?.repeats ?? DEFAULT_REPEATS
+  const maxAttempts = handMaxAttempts(profile)
   return [
     titleLine('QA-Test', kase), '', ...factLines(kase, packet, gate), `Login: ${login('{{login}}')}`,
     ...section('Steps to reproduce', stepLines(packet, login)),
     ...expectActual(packet, login),
     ...section('Evidence', evidenceLines(kase)),
     ...section('Ask', bullets([
-      `Repeat the steps ${repeats} times, each in a fresh browser session.`,
+      attemptsAsk(maxAttempts),
       'Take a screenshot at the Expect step of every attempt.',
       `Give the verdict in the Test Bot format: one of ${VERDICTS}; Class PRODUCT, SCRIPT or ENV on every FAIL.`,
     ])),

@@ -36,14 +36,14 @@ const toolsFor = (root, dir, stamps) => {
   const outcomes = () => (existsSync(outcomesPath(root)) ? readText(outcomesPath(root)).trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [])
   const shots = (attempts = []) => {
     mkdirSync(join(dir, 'hand', PROD_SLUG), { recursive: true })
-    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`), PNG)
+    for (const n of [1]) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`), PNG)
     // SPEC-hand-check F1 "Evidence on disk": a step log per attempt and REPRO.md.
     for (const a of attempts) writeFileSync(join(dir, 'hand', PROD_SLUG, `attempt-${a.n}.json`), JSON.stringify(attemptLog(a.n, a.outcome)))
     writeFileSync(join(dir, 'hand', PROD_SLUG, 'REPRO.md'), '1. Open the report as tqmsuser\n2. Click File\nExpect: Close is listed\nActual: Close is listed (attempt-1.png)\n')
   }
   const agentOutput = (over = {}) => ({
     caseId: PROD, verdict: 'PASS', class: null,
-    attempts: [1, 2, 3].map((n) => ({ n, outcome: 'expected', observation: 'File menu lists Close', screenshot: join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`) })),
+    attempts: [1].map((n) => ({ n, outcome: 'expected', observation: 'File menu lists Close', screenshot: join(dir, 'hand', PROD_SLUG, `attempt-${n}.png`) })),
     actionsPerformed: [{ step: 2, action: "reportMenubar.clickMenuItem('File')", target: 'File menu' }],
     notes: `Logged in with ${PLANTED}; Close is listed every time.`, when: '2026-11-19', jira: null, ...over,
   })
@@ -51,10 +51,10 @@ const toolsFor = (root, dir, stamps) => {
   const writeOutputOf = (caseId, over = {}) => {
     const s = slug(caseId)
     mkdirSync(join(dir, 'hand', s), { recursive: true })
-    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.png`), PNG)
-    for (const n of [1, 2, 3]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.json`), JSON.stringify({ ...attemptLog(n), steps: [] }))
+    for (const n of [1]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.png`), PNG)
+    for (const n of [1]) writeFileSync(join(dir, 'hand', s, `attempt-${n}.json`), JSON.stringify({ ...attemptLog(n), steps: [] }))
     writeFileSync(join(dir, 'hand', s, 'REPRO.md'), '1. Open the report\nExpect: it renders\nActual: it renders (attempt-1.png)\n')
-    const attempts = [1, 2, 3].map((n) => ({ n, outcome: 'expected', observation: 'it renders', screenshot: join(dir, 'hand', s, `attempt-${n}.png`) }))
+    const attempts = [1].map((n) => ({ n, outcome: 'expected', observation: 'it renders', screenshot: join(dir, 'hand', s, `attempt-${n}.png`) }))
     writeFileSync(join(dir, 'hand', `${s}.json`), JSON.stringify({ caseId, verdict: 'PASS', class: null, attempts, actionsPerformed: [], notes: 'It renders.', when: '2026-11-19', jira: null, ...over }))
   }
   return {

@@ -10,9 +10,14 @@ const log = (n, outcome = 'expected') => ({
 const LOGS = { 'attempt-1.json': log(1), 'attempt-2.json': log(2), 'attempt-3.json': log(3) }
 const FILES = ['attempt-1.png', 'attempt-2.png', 'attempt-3.png', 'attempt-1.json', 'attempt-2.json', 'attempt-3.json', 'REPRO.md']
 const pass = (over = {}) => ({ verdict: 'PASS', attempts: [attempt(1), attempt(2), attempt(3)], ...over })
-const errorsOf = (out, { files = FILES, logs = LOGS } = {}) => evidenceErrors(out, { repeats: 3, files, logs })
+const errorsOf = (out, { files = FILES, logs = LOGS } = {}) => evidenceErrors(out, { maxAttempts: 3, files, logs })
 
 describe('PASS / FAIL need one attempt log per attempt and REPRO.md', () => {
+  it('a FAIL that stopped at attempt 1 needs only attempt-1.json', () => {
+    const fail = { verdict: 'FAIL PRODUCT', attempts: [attempt(1, 'not-expected')] }
+    expect(errorsOf(fail, { files: ['attempt-1.png', 'attempt-1.json', 'REPRO.md'], logs: { 'attempt-1.json': log(1, 'not-expected') } })).toEqual([])
+  })
+
   it('accepts the full evidence', () => {
     expect(errorsOf(pass())).toEqual([])
   })

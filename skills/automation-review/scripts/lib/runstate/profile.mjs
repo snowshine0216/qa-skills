@@ -137,6 +137,18 @@ const batchSizeErrors = ({ maxCases, batchSize } = {}) => {
   return check(maxCases === undefined || maxCases === batchSize, 'handCheck.batchSize', 'must equal handCheck.maxCases when both are set')
 }
 
+// Owner change 2026-11-27: a hand check stops at the first attempt that reproduces the failure and
+// otherwise tries again, up to handCheck.maxAttempts (default 1). The fixed `repeats` count is retired.
+export const DEFAULT_MAX_ATTEMPTS = 1
+
+/** The most hand-check attempts per case: handCheck.maxAttempts, default 1. */
+export const handMaxAttempts = (profile) => profile?.handCheck?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS
+
+const attemptsErrors = (hand = {}) => [
+  ...check(hand.maxAttempts === undefined || isPositiveInt(hand.maxAttempts), 'handCheck.maxAttempts', 'must be a positive integer (optional, default 1)'),
+  ...check(hand.repeats === undefined, 'handCheck.repeats', 'is retired: use handCheck.maxAttempts (stop at the first reproduction)'),
+]
+
 /** The hand-check batch size: handCheck.batchSize (alias) or handCheck.maxCases. */
 export const handBatchSize = (profile) => profile.handCheck.batchSize ?? profile.handCheck.maxCases
 
@@ -144,7 +156,7 @@ const policyErrors = (p) => [
   ...fixErrors(p.handoff?.fix),
   ...jiraErrors(p.handoff?.jira),
   ...batchSizeErrors(p.handCheck),
-  ...check(isPositiveInt(p.handCheck?.repeats), 'handCheck.repeats', 'must be a positive integer'),
+  ...attemptsErrors(p.handCheck),
   ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
   ...check(p.publish?.dir === undefined || isHomeOrAbsolute(p.publish.dir), 'publish.dir', 'must be an absolute path or start with ~/ (optional)'),
   ...scheduleErrors(p.schedule),

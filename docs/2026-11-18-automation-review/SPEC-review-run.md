@@ -56,7 +56,7 @@ Exit 0, or 1 for USAGE, NOT_A_RUN and INVALID_RUN_FILES (the awaited manifest un
   "spectre": { "baseUrl": "http://10.23.33.4:3000" },
   "rulePack": "rules/wdio-jenkins.json",
   "handoff": { "fix": { "mode": "plan-only" } },
-  "handCheck": { "maxCases": 6, "repeats": 3 },
+  "handCheck": { "maxCases": 6, "maxAttempts": 1 },
   "publish": { "copy": true },
   "schedule": { "at": "13:30" } }
 ```

@@ -11,7 +11,8 @@
 //   BLOCKED           never: a dispatched check has already started.
 // A missing file makes the first error exactly 'missing evidence' (the verdict reason becomes
 // INCONCLUSIVE (invalid output: missing evidence)); the next errors name the files.
-// ctx = { repeats, files (names in hand/<slug>/), logs ({ 'attempt-<n>.json': parsed | null }) }.
+// ctx = { files (names in hand/<slug>/), logs ({ 'attempt-<n>.json': parsed | null }) }; one log per
+// attempt the output lists (a FAIL stops at its first reproduction, validate.mjs checks the count).
 
 export const AGENT_INCONCLUSIVE_REASONS = Object.freeze(['host unreachable', 'login rejected', 'setup failed: <status>', 'unresolved <field>'])
 const OUTCOMES = Object.freeze(['expected', 'not-expected', 'blocked'])
@@ -39,7 +40,7 @@ const logErrors = (name, log, n, expected) => {
 const missing = (names) => (names.length === 0 ? [] : [MISSING, ...names.map((f) => `evidence: ${f} does not exist`)])
 
 const conclusiveErrors = (out, ctx) => {
-  const names = Array.from({ length: ctx.repeats }, (_, i) => `attempt-${i + 1}.json`)
+  const names = out.attempts.map((_, i) => `attempt-${i + 1}.json`)
   const absent = [...names, REPRO].filter((f) => !ctx.files.includes(f))
   if (absent.length > 0) return missing(absent)
   return names.flatMap((name, i) => logErrors(name, ctx.logs[name], i + 1, out.attempts[i]?.outcome))

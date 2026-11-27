@@ -46,14 +46,14 @@ describe('approvedSteps / actionList', () => {
   it('an unresolved action list stops as the tool gap INCONCLUSIVE (unresolved actions), never BLOCKED (SPEC-hand-check F1)', () => {
     const item = qaItem({ tcId: 'TC1001_01' })
     const g = groupOf({ ...item, kase: { ...item.kase, actions: { unresolved: 'spec not found' } } })
-    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN })
+    const t = handTask({ group: g, runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
     expect(t).toContain('If a step needs more, stop with INCONCLUSIVE (unresolved actions) naming it.')
     expect(t).not.toContain('BLOCKED (owner stop)')
   })
 })
 
 describe('handTask', () => {
-  const task = () => handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: '2026-11-19' })
+  const task = () => handTask({ group: group(), runDir: RUN_DIR, maxAttempts: 3, when: '2026-11-19' })
 
   it('names the case, the exact URL, the account and the secrets file, never the password', () => {
     const t = task()
@@ -67,11 +67,18 @@ describe('handTask', () => {
     expect(t).not.toContain('{{login}}')
   })
 
-  it('lists the steps, the Expect line, repeats with screenshot paths, the output file and the date', () => {
+  it('asks for one attempt under the default limit', () => {
+    const t = handTask({ group: group(), runDir: RUN_DIR, maxAttempts: 1, when: WHEN })
+    expect(t).toContain('Run the whole sequence once, in a fresh browser session')
+    expect(t).not.toContain('attempt-2.png')
+  })
+
+  it('lists the steps, the Expect line, attempts with screenshot paths, the output file and the date', () => {
     const t = task()
     expect(t).toContain('1. Open the grid')
     expect(t).toContain('Expect: total 42')
-    expect(t).toContain('Repeat the whole sequence 3 times')
+    expect(t).toContain('Run the whole sequence in a fresh browser session, up to 3 attempts')
+    expect(t).toContain('Stop at the first attempt that reproduces the failure')
     for (const n of [1, 2, 3]) expect(t).toContain(`${RUN_DIR}/hand/${group().slug}/attempt-${n}.png`)
     expect(t).toContain(`Output: write the result JSON to ${RUN_DIR}/hand/${group().slug}.json`)
     expect(t).toContain('when: 2026-11-19')
@@ -103,12 +110,12 @@ describe('handTask', () => {
 
   it('names the siblings that inherit the verdict', () => {
     const g = selectHandChecks({ current: [qaItem({ tcId: 'TC1001_01' }), qaItem({ tcId: 'TC1001_02' })], earlier: [] }).selected[0]
-    expect(handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: '2026-11-19' })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
+    expect(handTask({ group: g, runDir: RUN_DIR, maxAttempts: 3, when: '2026-11-19' })).toContain('synth:2026-11-18:wdio-jenkins:Cluster_WDIO:TC1001_02')
   })
 })
 
 describe('handTask: prose steps are context only (owner decision C)', () => {
-  const proseTask = (steps) => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, repeats: 3, when: WHEN })
+  const proseTask = (steps) => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps }) })), runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
 
   it('passes every prose step through as written, a "Share the dashboard" step included: no stop marker', () => {
     const lines = proseTask(['Open x as {{login}}', '1. Share the dashboard', '2. Click Share and send it to bob', '3. Expect total 42']).split('\n')
@@ -126,7 +133,7 @@ describe('handTask: prose steps are context only (owner decision C)', () => {
 })
 
 describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () => {
-  const urlTask = () => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', openUrl: false })), runDir: RUN_DIR, repeats: 3, when: WHEN })
+  const urlTask = () => handTask({ group: groupOf(qaItem({ tcId: 'TC1001_01', openUrl: false })), runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
 
   it('names the best known start instead of a broken URL', () => {
     const lines = urlTask().split('\n')
@@ -140,14 +147,14 @@ describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () 
 
   it('names an unresolved step the same way and keeps the exact URL when it is resolved', () => {
     const g = groupOf(qaItem({ tcId: 'TC1001_01', p: prose({ steps: ['Open x as {{login}}', '1. Open UNRESOLVED — need sourceReport GUID', '2. Expect total 42'] }) }))
-    const t = handTask({ group: g, runDir: RUN_DIR, repeats: 3, when: WHEN })
+    const t = handTask({ group: g, runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
     expect(t).toContain('Open: https://lib.test/MicroStrategyLibrary/app/')
     expect(t).toContain('UNRESOLVED step 1 — need sourceReport GUID. Follow the spec\'s Actions in order')
     expect(t).toContain('the verdict is INCONCLUSIVE (unresolved step 1), not BLOCKED.')
   })
 
   it('a resolved check has no UNRESOLVED block', () => {
-    expect(handTask({ group: group(), runDir: RUN_DIR, repeats: 3, when: WHEN })).not.toContain('UNRESOLVED')
+    expect(handTask({ group: group(), runDir: RUN_DIR, maxAttempts: 3, when: WHEN })).not.toContain('UNRESOLVED')
   })
 
   it('the scripted Save action is allowed without an approval (owner decision C)', () => {
@@ -156,7 +163,7 @@ describe('handTask: unresolved inputs warn and go ahead (owner decision B)', () 
 })
 
 describe('buildHandManifest', () => {
-  const manifest = (approvals = []) => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: '2026-11-19', approvals })
+  const manifest = (approvals = []) => buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], maxAttempts: 3, when: '2026-11-19', approvals })
 
   it('one automation-review-hand request per selected check, dispatched sequentially', () => {
     const m = manifest()
@@ -174,7 +181,7 @@ describe('buildHandManifest', () => {
   // Clarified (2026-11-22): batches, not a cap. The manifest names its batch; without one it names none.
   it('names its batch position when given one', () => {
     const batch = { index: 2, of: 3 }
-    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: WHEN, approvals: [], batch }).batch).toEqual(batch)
+    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], maxAttempts: 3, when: WHEN, approvals: [], batch }).batch).toEqual(batch)
     expect(manifest()).not.toHaveProperty('batch')
   })
 
@@ -195,7 +202,7 @@ describe('buildHandManifest', () => {
 
 describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shape (b))', () => {
   const g = () => groupOf(setupItem({ tcId: 'TC76714' }))
-  const task = () => handTask({ group: g(), runDir: RUN_DIR, repeats: 3, when: WHEN })
+  const task = () => handTask({ group: g(), runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
   const paths = () => handPaths(g().slug)
 
   it('handPaths names the setup file in the case folder', () => {
@@ -216,9 +223,9 @@ describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shap
   })
 
   it('the request names the setup file', () => {
-    const m = buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [g()], repeats: 3, when: WHEN, approvals: [] })
+    const m = buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [g()], maxAttempts: 3, when: WHEN, approvals: [] })
     expect(m.requests[0].setup).toBe(paths().setup)
-    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], repeats: 3, when: WHEN, approvals: [] }).requests[0].setup).toBeUndefined()
+    expect(buildHandManifest({ runId: 'synth:2026-11-18', runDir: RUN_DIR, groups: [group()], maxAttempts: 3, when: WHEN, approvals: [] }).requests[0].setup).toBeUndefined()
   })
 
   // Coordinator decision (2026-11-21): a judge step marker the setup step meets is no UNRESOLVED block;
@@ -227,7 +234,7 @@ describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shap
     const steps = ['Open x as {{login}}', '1. Create the custom app; UNRESOLVED — need customAppIdLibraryHomeDisableFavorite GUID', '2. Expect total 42']
     const grp = groupOf(setupItem({ tcId: 'TC78888', p: prose({ steps }) }))
     expect(grp.warnings).toEqual([])
-    const t = handTask({ group: grp, runDir: RUN_DIR, repeats: 3, when: WHEN })
+    const t = handTask({ group: grp, runDir: RUN_DIR, maxAttempts: 3, when: WHEN })
     expect(t).not.toContain('UNRESOLVED step 1')
     expect(t.split('\n')).toContain('Step 1 names the custom app the setup creates (need customAppIdLibraryHomeDisableFavorite GUID): its id is the one in the openUrl hand-setup prints (…/app/config/‹id›); it is not missing.')
   })
@@ -243,7 +250,7 @@ describe('handTask / manifest: the script\'s REST setup (SPEC-hand-check F1 shap
 describe('handTask: REST copies made by hand-setup', () => {
   const STEPS = ['Open x as {{login}}', '1. Edit the copy; UNRESOLVED — need copyB.id', '2. Edit from the app; UNRESOLVED — need reportModeAppId GUID', '3. Expect total 42']
   const grp = () => groupOf(copySetupItem({ tcId: 'BCIN-6386_32', p: prose({ steps: STEPS }) }))
-  const lines = () => handTask({ group: grp(), runDir: RUN_DIR, repeats: 3, when: WHEN }).split('\n')
+  const lines = () => handTask({ group: grp(), runDir: RUN_DIR, maxAttempts: 3, when: WHEN }).split('\n')
   const p = () => handPaths(grp().slug)
 
   it('explains the objects block with the script variables the setup makes', () => {

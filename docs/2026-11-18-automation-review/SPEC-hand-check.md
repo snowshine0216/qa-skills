@@ -41,8 +41,10 @@ from there (the agent never reads it; Checkpoint D fixes), and `hand-resume` del
 - Model `sonnet` (Codex: medium). Tools: Read, Write, Bash (for `playwright-cli` only), Skill
   (`strategy-test` topics for Library navigation). Mirrored like the other agents.
 - Steps: open the exact URL as the account, follow the numbered steps, and check the Expect line.
-  Repeat the whole sequence `handCheck.repeats` times (default 3) in fresh sessions, with a
-  screenshot at the Expect step of each attempt (`hand/<slug>/attempt-<n>.png`). Close the browser.
+  Run the whole sequence in a fresh session; stop at the first attempt that reproduces the failure,
+  else try again in a new session, up to `handCheck.maxAttempts` attempts (default 1; owner change
+  2026-11-27, replacing the fixed `repeats` count of 3), with a screenshot at the Expect step of each
+  attempt (`hand/<slug>/attempt-<n>.png`). Close the browser.
 - **Scope guard:** perform only the actions of the script's Actions list (`allowedActions` and the
   data-changing `needsPermission` ones alike). Superseded by owner decision C below: a scripted action
   needs no approval and has no `BLOCKED (owner stop)` marker.
@@ -141,8 +143,9 @@ them (same profile).
 - **Validation:** the spec's vocabulary (PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (…), INCONCLUSIVE (…);
   SKIPPED_KNOWN is not a hand-check result); a reason is plain words (no angle brackets, braces, pipes,
   line breaks: it lands in the page and the HAND-REPORT table). FAIL PRODUCT needs class PRODUCT, FAIL
-  SCRIPT class SCRIPT or ENV. PASS / FAIL need `handCheck.repeats` attempts (PASS all `expected`, FAIL at
-  least one `not-expected`); BLOCKED / INCONCLUSIVE at most that many. Attempts are numbered from 1; a
+  SCRIPT class SCRIPT or ENV. a FAIL needs a `not-expected` attempt (it stops at the first one, so it
+  may have fewer than `handCheck.maxAttempts`); a PASS needs `handCheck.maxAttempts` attempts, all
+  `expected`; no verdict has more than that many. Attempts are numbered from 1; a
   screenshot is required except on a `blocked` attempt and must name an existing file directly in
   `hand/<slug>/`. `jira` must be present (a Jira key or null). **No repair round for hand checks:** an
   invalid output is `INCONCLUSIVE (invalid output: <first error, plain words>)`.
@@ -641,7 +644,7 @@ Evidence: afternoon:2026-11-21-2. Four open calls ended `Deferred (cap)` at `han
 
 - Never: perform an action that is not in the script's Actions list (owner decision C); leave the secrets file behind; run
   two browser sessions at once.
-- Ask first: raising `maxCases` above 10 or `repeats` above 5.
+- Ask first: raising `maxCases` above 10 or `maxAttempts` above 5.
 
 ## Success criteria
 

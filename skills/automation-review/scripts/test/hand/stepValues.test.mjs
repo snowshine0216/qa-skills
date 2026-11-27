@@ -50,7 +50,7 @@ describe('handTask with step values', () => {
     const item = qaItem({ p: prose({ steps: ['Open x as {{login}}', '1. Open the info window of the tested dossier (consts.testedDossier.name)', '2. Expect total 42'] }) })
     const kase = { ...item.kase, actions: { ...item.kase.actions, value: ['libraryPage.openDossierInfoWindow(consts.testedDossier.name)'] }, stepValues: [NAME] }
     const group = selectHandChecks({ current: [{ ...item, kase }], earlier: [] }).selected[0]
-    const lines = handTask({ group, runDir: '/data/run', repeats: 3, when: '2026-11-19' }).split('\n')
+    const lines = handTask({ group, runDir: '/data/run', maxAttempts: 3, when: '2026-11-19' }).split('\n')
     expect(lines).toContain('1. Open the info window of the tested dossier (consts.testedDossier.name = "1.Dossier with multi-layer links")')
     expect(lines).toContain('- consts.testedDossier.name = "1.Dossier with multi-layer links"')
     expect(lines).toContain('1. libraryPage.openDossierInfoWindow(consts.testedDossier.name) — allowed (scripted)')

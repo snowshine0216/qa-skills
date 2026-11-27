@@ -41,14 +41,15 @@ describe('qa-test markdown', () => {
     expect(steps[1]).toBe('UNRESOLVED — need reportConstants.thresholdReport GUID')
   })
 
-  it('asks for 3 repeats, screenshots and a Test Bot verdict', () => {
-    expect(text).toContain('Repeat the steps 3 times')
+  it('asks for one attempt by default, screenshots and a Test Bot verdict', () => {
+    expect(text).toContain('Run the steps once, in a fresh browser session.')
     expect(text).toMatch(/screenshot/i)
     expect(text).toContain('PASS, FAIL PRODUCT, FAIL SCRIPT, BLOCKED (reason), INCONCLUSIVE (reason), SKIPPED_KNOWN (Jira key)')
   })
 
-  it('uses the profile repeats', () => {
-    expect(md(decidedCase(), 'qa-test', { profile: { ...PROFILE, handCheck: { repeats: 5 } } })).toContain('Repeat the steps 5 times')
+  it('uses the profile maxAttempts: stop at the first reproduction, else retry up to the limit', () => {
+    expect(md(decidedCase(), 'qa-test', { profile: { ...PROFILE, handCheck: { maxAttempts: 5 } } }))
+      .toContain('Run the steps in a fresh browser session; stop at the first attempt that reproduces the failure, else try again in a new session, up to 5 attempts in all.')
   })
 
   it('lists allowed actions, the data-changing scripted actions as information (owner decision C) and evidence links', () => {
