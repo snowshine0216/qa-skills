@@ -285,63 +285,74 @@ Plan: [plan-metrics.md](plan-metrics.md). Every code task is TDD (RED → GREEN 
 ### Checkpoint D
 - [x] Live run on temp copies: BCIN-6386-formal (a traced plan, its transcripts still on disk) and one qa-test-run run → records validate. Evidence saved.
   - Proof: `evidence/metrics/d-bcin-6386-formal-r1.json` (r1 $11.6265, transcript, equal to the ledger run-cost rows $1.7713 + $9.8552; TLA+ 37 s = 5 TLC runs 36.6 s; gate 53427 s; owner 1 min); `d-bcin-6386-formal-r2-drill.json` (a real owner-review close on the copy: decision changes-requested, 3 min, PBT 598 s, coverage 28 s, unavailable because 2 activities were unstamped); `d-bcin-6386-run-20261118-0952.json` (test_run finished, counts 15/13/0/26, unavailable: transcript gone). Full suite: 13478 passed; failures limited to the Node 22.18 model views (pass on 22.23.4) and the known /private/tmp credential-store test.
-- [ ] Review with the owner.
+- [x] Review with the owner. (2026-11-27: the owner said go ahead after the Checkpoint D report; the qa-test-run unstamped rule was added first: 38806d545.)
 
 ## Phase 6: Scorecard views (read the new records; the old sources still in place)
 
-- [ ] **T21 The `taskmetrics` reader carries the new fields** (S) · deps: T3
+- [x] **T21 The `taskmetrics` reader carries the new fields** (S) · deps: T3
   - Into the row facts: `steps`, `roundId`, `humanMinutes`, `gateWallSeconds`, `harnessVersion`, `jiraKey`, `phase`/`status` per step, and `decision`.
   - Acceptance:
     - the row tests cover a `plan_round`, a `test_run` and a `defect_verification` with steps
   - Verify: `npx vitest run skills/harness-scorecard/scripts/test/readers`
   - Files: `readers/taskmetrics/rows.mjs`, test
+  - Proof: 3fa092c48 (implementer; reviewed). RED 5/5, GREEN readers 1309 tests. No facts allowlist exists. Follow-up ace3895ae: a row is dated by the earliest attempt start (backfill and rewrites keep the run day).
 
-- [ ] **T22 Feature → rounds view model, API and `status --breakdown feature`** (M) · deps: T21
+- [x] **T22 Feature → rounds view model, API and `status --breakdown feature`** (M) · deps: T21
   - The pure `ui/featureRounds.mjs`, grouped by Jira key, with variant folders rolled up and a "no feature" row.
   - Acceptance:
     - the feature totals (plan, run, author, TLA+, PBT, AI, machine, owner minutes, gate) equal the sum of their rounds
     - unknown stays null, and the API and status give the same numbers
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `ui/featureRounds.mjs`, `ui/functionsApi.mjs`, `cli/statusCommand.mjs`, tests
+  - Proof: f7f78d96c (implementer; reviewed). featureRounds + featureRoundTotals; USD and gate clock split by skill (planGateSeconds/runGateSeconds) so an unavailable run never blanks the plan; status and API share one call. Suite 3636 passed.
 
-- [ ] **T23 Feature → rounds UI** (M) · deps: T22
+- [x] **T23 Feature → rounds UI** (M) · deps: T22
   - The `fnFeatureRounds.js` table, the round stacked bars (TLA+ and PBT highlighted), the measure toggle, the time bar and a table fallback.
   - Acceptance:
     - renders from the API fixture, and the render tests pass
     - Playwright, desktop and mobile, → `output/playwright/feature-rounds-*.png`
   - Verify: `npx vitest run skills/harness-scorecard` plus Playwright
   - Files: `ui/js/render/fnFeatureRounds.js`, `ui/styles/featureRounds.css`, `fnPanel.js`, `fnConfig.js`, test
+  - Proof: a9ad870bc (implementer; reviewed). Playwright on a sandbox root (real BCIN-6386 records) → output/playwright/feature-rounds-*.png; mobile width fix in follow-up.
 
-- [ ] **T24 Rename RTT verify → Defect verify (server side, with an alias)** (S) · deps: —
+- [x] **T24 Rename RTT verify → Defect verify (server side, with an alias)** (S) · deps: —
   - The function id becomes `defect-verify`, and `rtt-verify` is still accepted in the URL, the API filter and saved state.
   - Acceptance:
     - old and new ids return the same `/api/functions` body, and `verify.*` metric ids are unchanged
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `metrics/functions.mjs`, `metrics/catalog.mjs`, `ui/server.mjs` (alias), tests
+  - Proof: 809470e3c with T25 (implementer; reviewed). FUNCTION_ALIASES/canonicalFunctionId/canonicalMetricId; cost.total:rtt-verify computes the defect-verify total. /api/functions has no fn filter, so no alias is needed there.
 
-- [ ] **T25 Rename (UI labels)** (S) · deps: T24
+- [x] **T25 Rename (UI labels)** (S) · deps: T24
   - The labels in `fnConfig.js`, `cost.js`, `scorecard.js`, `verifyEvidencePanel.js`, `fnLists.js` and `api.js`.
   - Acceptance:
     - `rg -n "RTT verify|Verify \(RTT\)"` finds nothing in the UI. "RTT" stays only for the pilot queue
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: the 6 UI files above (split in two commits if needed)
+  - Proof: 809470e3c. rg "RTT verify|Verify \(RTT\)" in ui/ finds nothing; TAB_ALIASES opens #rtt-verify; a test pins it to the server alias map.
 
-- [ ] **T26 Defect verify drilldown model, API and `--breakdown defect-stage`** (M) · deps: T21, T9
+- [x] **T26 Defect verify drilldown model, API and `--breakdown defect-stage`** (M) · deps: T21, T9
   - The pure `ui/defectVerify.mjs`: defects → runs → stages, the per-stage aggregates, the batch overhead row and the inclusion mix.
   - Acceptance:
     - the stage costs of a defect sum to its record total, and batch overhead is never spread over defects
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `ui/defectVerify.mjs`, `ui/functionsApi.mjs`, `cli/statusCommand.mjs`, tests
+  - Proof: ac20238d1 (implementer; reviewed). Mode from verify_batch batch_runs; settle from verifiedDefects. Follow-up e392d53ae: an unavailable defect-verify run keeps its stage steps with null cost.
 
-- [ ] **T27 Defect verify drilldown UI** (M) · deps: T26, T25
+- [x] **T27 Defect verify drilldown UI** (M) · deps: T26, T25
   - The `fnDefectVerify.js` defect table, the run rows, the stage bars with the toggle and the stage table.
   - Acceptance:
     - Playwright, desktop and mobile, a defect expanded to its stages → `output/playwright/defect-verify-*.png`
   - Verify: `npx vitest run skills/harness-scorecard` plus Playwright
   - Files: `ui/js/render/fnDefectVerify.js`, `ui/styles/defectVerify.css`, `fnPanel.js`, test
+  - Proof: 585b68ea1 (implementer; reviewed). Playwright on the sandbox root, BCIN-10936 expanded to its 9 stages → output/playwright/defect-verify-*.png (desktop and mobile).
 
 ### Checkpoint E
-- [ ] The scorecard suite is green, and the Playwright evidence is saved.
+- [x] The scorecard suite is green, and the Playwright evidence is saved.
+  - harness-scorecard 3719 passed. Wide run (lib, qa-test-plan, qa-test-run, defect-verify, automation-review): 9989 passed; the 10 failures are the known ones (9 Node 22.18 model views, the /private/tmp credential-store test).
+  - Evidence: output/playwright/feature-rounds-{desktop-table,desktop-expanded-usd,desktop-expanded-machine,mobile-expanded}.png and defect-verify-{desktop-table,desktop-expanded-wall,desktop-expanded-usd,mobile-expanded}.png, from a sandbox root (a copy of the ledger plus records written by the real skills from copies of the BCIN-6386 plan and runs and the 17 defect-verify runs; the r2 drill record copied from evidence).
+  - Found by the sandbox and fixed: e392d53ae (unavailable defect runs keep stages), ace3895ae (row date = run start).
+  - Backfill input noted for Phase 8: 15 of 17 defect-verify runs write no record ("no verdict recorded": no apply.json/results.json), and the BCIN-1140 and BCIN-152 runs have no qa-test-run stamps (invalid record, no attempt), and the older plan folders have no closed owner-review stage.
 - [ ] Review the two views with the owner.
 
 ## Phase 7: Other skills (one checkout each, in parallel)
