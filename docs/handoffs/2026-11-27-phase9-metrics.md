@@ -15,7 +15,7 @@ Environment notes in the [phase 8 handoff](2026-11-27-phase8-metrics.md) still h
 - **Do not collect on the primary checkout until this branch is merged.** The first collect after the merge retires the 81 usage rows
   (the `usage` family) and relinks about 316 run units. A sandbox run did exactly that, and a second collect was a no-op.
 
-## Open: owner decisions (block T43 and the merge)
+## Owner decisions (answered 2026-11-27: 1 agree with the recommendation, 2 agree, 3 agree, 4 yes)
 
 1. **Time.** Records carry `elapsed_seconds`; backfilled attempts hold wall time, not the AI active time sessions reported, so
    `time.active-*` for plan, run, author and fixdirect rise (new-feature-test 276.1 M → 484.8 M ms). Options: (a) accept and relabel the
