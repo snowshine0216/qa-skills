@@ -1,5 +1,54 @@
 # qa-test-explore — live results
 
+## X9 attempt 3 (2026-11-27): the first valid 10-minute explore run; the replay child failed on TLS (X9e)
+
+Code: `origin/main` at `08d628c14` (X9a, X9b, X9d), run from the worktree. Session-start suite: 105 files, 1261 tests.
+
+### Baseline (07:32Z)
+- `account gate: PASS` (ALLOWED-BYPASS, privileges 16 and 61, ADR 0061 decision 7 reason).
+- `QA_EXPLORE_RUNS` empty; F4 version `EE935E219F4B9B0224142B98AAB82A9A`, dateModified `2026-11-25T07:39:59.000+0000`;
+  bxu 93 connections (other people's).
+- Canary skipped (optional): the spec changed since the attempt-2 PASS only in comments (`c54dca73a`).
+
+### Explore run `PILOT-X9/20261127-073311` (dry run, stamps, `--minutes 10`, Save on): **valid, status ok**
+- Dry run: `save: true`, run folder `My Reports/QA_EXPLORE_RUNS/20261127-073311`, prefix `XPL_20261127-073311`.
+- 07:34:17–07:46:30Z (12.2 live minutes). `run.bin` written from the first second (X9d holds live). Copy
+  `0ACD0868134F005E6F1D67ABA31CE1A6`. Bombadil exit 2 (violations found), `stop` null.
+- Trace: 11 870 states. Actions: Wait 9222, Click 2280, Custom 250, DoubleClick 69, Reload 45, TypeText 2, PressKey 1.
+- Tracker (summed over the 46 segments between Reloads): `xTrusted 8, xSynthetic 3, tracked 13, resets 16,
+  undoChecked 5, undoUnapplied 0, undoDropped 1, undoReplaced 5`. The X9a hold takes Undo readings in report mode too.
+- **Save:** 65 actions touched a Save control, but `saveDialog` was `false` and `saveReading` was
+  `{violation: null, created: [], modal: false}` in every state, and no `xplSaveAs` ran. The Save As dialog, its
+  readings, `#waitBox` and INV_SAVE_ROUNDTRIP are still not proven live.
+- 6 classes, none known:
+  - `INV_ERR_noServerErrorDialog:0e940331` ("An unknown error has occurred", state 104), and
+    `noUnhandledPromiseRejections:e198b413` (state 105). Both came about 5 s after `t33Seam("failTemplateUpdate",
+    "network", 0)`, so the planted seam is the likely cause. The owner gives the verdict.
+  - `INV_GONE_STAYS_GONE` ×4: Category (x-synthetic, 214), Year (x, 295), Revenue and Cost (x-synthetic, 458).
+- Replays: one ran, `INV_ERR_noServerErrorDialog:0e940331` → **INCONCLUSIVE, "no reduce.json label", 0 min**. Five were
+  deferred: `noUnhandledPromiseRejections` because 73+60 > 90 (the planner reserves a 60-minute estimate for the first
+  replay, so with a 90-minute cap only one replay fits after a 10-minute run), and the four GONE classes because they
+  were over the per-run class limit.
+- Postflight (summary, then checked by hand): `status ok`, `stopReason` null, `postflightErrors` [];
+  `changedOutsideRunFolder 0`, inventory identical, run folder deleted (`QA_EXPLORE_RUNS` empty again), F4 unchanged,
+  `sessionsLeft 0` (bxu 65 connections after), no Chrome on `<exploreDir>/profiles`, password scan 0 hits
+  (`QA_LIBRARY_ADMINISTRATOR_PASS`; the exploration password is empty), no STOP file. Metrics:
+  `metrics/explore_run_20261127-073311-4c711239.json`.
+- Owner rule: stopped at the first unexpected result (the replay). Triage and improve wait for the owner.
+
+### X9e (offline, test-first): the replay child runs without the system CA
+- Cause: `deps.mjs` `replayClass` starts `replay-window.mjs` as `process.execPath <script>`, without the parent's
+  `--use-system-ca`. Its copier REST login therefore failed (`node -e fetch(<lib>/api/status)` gives
+  `SELF_SIGNED_CERT_IN_CHAIN` without the flag, 200 with it). `replay-copier.mjs` writes its login line in a
+  `finally`, which is why `reduce-sessions.jsonl` showed a copier window. No session or profile was created. The
+  child's stdout and stderr were thrown away, so the summary said only "no reduce.json label".
+- Fix: `replayArgs.mjs` `childNodeFlags` (passes on only `--use-system-ca`) and `lastLine`; `replayOutcome` names
+  the exit code and the last output line (`replay exit N: … (see replay.log)`); `replayClass` writes `<out>/replay.log`.
+- Proof: `replayArgs.test.mjs` and `deps.test.mjs` RED (4 failures), then GREEN. A new wiring test runs the real
+  `replay-window.mjs` child through the default exec. `npx vitest run skills/qa-test-explore lib/task-metrics lib/tests`:
+  105 files, 1266 tests.
+- Live proof still owed: the next run's replay must log in, copy and write `reduce.json`.
+
 ## X9 attempt 2 (2026-11-27): canary PASS, the explore run invalid (run.bin never written)
 
 Code: branch `feat/qa-test-explore-x9a` at `4eb3798ad` (X9a and X9b), run from the worktree.

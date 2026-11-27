@@ -17,9 +17,21 @@ export const sessionWindows = lines => lines.map(parse).filter(s => s?.login && 
 
 export const labelOf = reduce => (LABELS.includes(reduce?.label) ? reduce.label : 'INCONCLUSIVE');
 
+// The node flags the replay child inherits: only --use-system-ca, so it trusts the certificates the parent trusts
+// (X9 attempt 3: without it the child's first REST login failed on SELF_SIGNED_CERT_IN_CHAIN).
+export const childNodeFlags = execArgv => execArgv.filter(flag => flag === '--use-system-ca');
+
+// The last non-empty line of the child's output, for the reason of a replay that wrote no label.
+export const lastLine = text => String(text ?? '').split('\n').map(l => l.trim()).filter(Boolean).at(-1) ?? '';
+
+const noLabelReason = (exitCode, line) => {
+  if (!exitCode) return 'no reduce.json label';
+  return `replay exit ${exitCode}${line ? `: ${line}` : ''} (see replay.log)`;
+};
+
 // A replay stopped at its time limit (the minutes left under the live cap) is INCONCLUSIVE whatever it wrote so far.
-export function replayOutcome({ reduce, timedOut, timeoutMinutes }) {
+export function replayOutcome({ reduce, timedOut, timeoutMinutes, exitCode = 0, lastLine: line = '' }) {
   if (timedOut) return { label: 'INCONCLUSIVE', reason: `live cap: replay stopped at its ${timeoutMinutes} min limit` };
   const label = labelOf(reduce);
-  return { label, reason: LABELS.includes(reduce?.label) ? null : 'no reduce.json label' };
+  return { label, reason: LABELS.includes(reduce?.label) ? null : noLabelReason(exitCode, line) };
 }

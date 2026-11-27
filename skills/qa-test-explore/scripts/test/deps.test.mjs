@@ -1,7 +1,7 @@
 // scripts/run/deps.mjs with the boundaries faked: the replay child (an injected exec) and the admin REST calls (an
 // injected fetch, as monitors.test.mjs does). Real temp dirs; no network, no browser.
 import { describe, it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { replayClass, sweep } from '../run/deps.mjs';
@@ -35,6 +35,35 @@ describe('replayClass (review F3)', () => {
     const exec = async () => { throw Object.assign(new Error('killed'), { killed: true, signal: 'SIGTERM' }); };
     const result = await replayClass({ ...opts, timeoutMinutes: 12 }, { ...env, exec });
     expect(result).toMatchObject({ label: 'INCONCLUSIVE', reason: 'live cap: replay stopped at its 12 min limit', windows: [{ start: 1000, end: 2000 }] });
+  });
+
+  it('runs the child with the parent\'s --use-system-ca before the script (X9 attempt 3)', async () => {
+    const { opts, env } = setUpReplay({ label: 'NOT_CONFIRMED (window)' });
+    const seen = [];
+    const exec = async (file, args) => { seen.push(args); return { stdout: '', stderr: '' }; };
+    await replayClass({ ...opts, timeoutMinutes: 12 }, { ...env, exec, execArgv: ['--inspect', '--use-system-ca'] });
+    expect(seen[0][0]).toBe('--use-system-ca');
+    expect(seen[0][1]).toMatch(/replay-window\.mjs$/);
+    expect(seen[0]).not.toContain('--inspect');
+  });
+
+  it('keeps the child\'s output in replay.log and names its exit code when it wrote no label (X9 attempt 3)', async () => {
+    const { opts, env } = setUpReplay(null);
+    const exec = async () => { throw Object.assign(new Error('exit 1'), { code: 1, killed: false, stdout: '[replay] INV_ERR: onset 5\n', stderr: 'TypeError: fetch failed\n' }); };
+    const result = await replayClass({ ...opts, timeoutMinutes: 12 }, { ...env, exec, execArgv: [] });
+    expect(result.reason).toBe('replay exit 1: TypeError: fetch failed (see replay.log)');
+    const log = readFileSync(env.abs('x/replay-1/replay.log'), 'utf8');
+    expect(log).toContain('[replay] INV_ERR: onset 5');
+    expect(log).toContain('TypeError: fetch failed');
+  });
+
+  // The lesson of attempts 1-3: the I/O edge is tested through the real child, not only a fake exec.
+  it('runs the real replay-window child with --use-system-ca and keeps why it stopped', async () => {
+    const { opts, env } = setUpReplay(null);
+    const result = await replayClass({ ...opts, out: 'x/replay-2', timeoutMinutes: 1 }, { ...env, execArgv: ['--use-system-ca'] });
+    expect(result.label).toBe('INCONCLUSIVE');
+    expect(result.reason).toMatch(/^replay exit 2: \[replay\] .*trace\.json.* \(see replay\.log\)$/);
+    expect(readFileSync(env.abs('x/replay-2/replay.log'), 'utf8')).toMatch(/\[exit 2\]\n$/);
   });
 
   it('a child that exits non-zero keeps the label it wrote', async () => {
