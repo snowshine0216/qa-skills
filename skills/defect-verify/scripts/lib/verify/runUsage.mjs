@@ -2,9 +2,12 @@
 // A run's record prices ONE usage set, so its attempts and its steps (runSteps.mjs) sum to the same
 // total: a single run's usage is the session clipped to the run's stamp window (singleRunUsage); a
 // batch run's is its own share (runShare.mjs runShareUsage). Run usage is
-//   { main: entries, mainActive: intervals | null, subagents: [{ id, usage, active: intervals | null }] }
-// or { reason } when it cannot be measured.
+//   { main: entries, mainActive: intervals | null, mainRequests: requests | null,
+//     subagents: [{ id, usage, active: intervals | null, requests: requests | null }] }
+// or { reason } when it cannot be measured. Requests are api-request { ts, model, effort } (apiRequests.mjs);
+// null when the session log carried none.
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
+import { mostUsed } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 
 const timeOf = (item) => Date.parse(item.ts)
 const listOrNull = (v) => (Array.isArray(v) ? v : null)
@@ -27,7 +30,11 @@ export const singleRunUsage = ({ session, from, to }) => {
   return {
     main: session.main.usage.filter(keep),
     mainActive: keepOrNull(listOrNull(session.main.active), keep),
-    subagents: (session.subagents ?? []).map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: (s.usage ?? []).filter(keep), active: keepOrNull(listOrNull(s.active), keep) })),
+    mainRequests: keepOrNull(listOrNull(session.main.requests), keep),
+    subagents: (session.subagents ?? []).map((s, n) => ({
+      id: `run-subagent-${n + 1}`, usage: (s.usage ?? []).filter(keep), active: keepOrNull(listOrNull(s.active), keep),
+      requests: keepOrNull(listOrNull(s.requests), keep),
+    })),
   }
 }
 
@@ -41,4 +48,11 @@ export const attemptCostsOf = ({ run, windows, rates }) => {
     const usage = { main: run.main.filter(keep), subagents: run.subagents.map((s) => ({ id: s.id, usage: s.usage.filter(keep) })) }
     return { transcriptFound: true, ...costSessionUsage(usage, rates ? { rates } : {}) }
   })
+}
+
+/** run usage → the most-used effort of all its requests (main and subagents), or null when unknown. Never guessed. */
+export const runEffortLevelOf = (run) => {
+  if (run.reason) return null
+  const requests = [...(run.mainRequests ?? []), ...run.subagents.flatMap((s) => s.requests ?? [])]
+  return mostUsed(requests.map((r) => r.effort))
 }

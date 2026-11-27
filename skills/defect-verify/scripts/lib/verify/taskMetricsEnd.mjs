@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { attemptWindows, buildDefectRecord, harnessVersionOf, outcomeOf } from './taskMetrics.mjs'
 import { parseRunDir } from './runDir.mjs'
 import { runShareUsage, stepWindowsOf } from './runShare.mjs'
-import { attemptCostsOf, singleRunUsage } from './runUsage.mjs'
+import { attemptCostsOf, runEffortLevelOf, singleRunUsage } from './runUsage.mjs'
 import { runStepsOf } from './runSteps.mjs'
 import { stageFactsOf } from './stageFacts.mjs'
 import { artifactGaps, renderGapWarning, traceGaps } from './traceGaps.mjs'
@@ -106,7 +106,7 @@ const recordOf = async (runDir, deps) => {
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
-      facts: { mode: readRunMode(runDir, deps), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
+      facts: { mode: readRunMode(runDir, deps), effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps),
     }),
   }

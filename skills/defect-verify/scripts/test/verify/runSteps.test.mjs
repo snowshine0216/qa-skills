@@ -89,6 +89,19 @@ describe('runStepsOf (full 9-stage run)', () => {
   it('is null for a run with no stage', () => {
     expect(runStepsOf({ trace: [], nowMs: NOW, run })).toBeNull()
   })
+  it('steps carry the most-used model and effort of the run requests; browser-confirm takes its subagent\'s', () => {
+    const req = (s, effort) => ({ ts: T(s), model: OPUS, effort })
+    const withReq = { ...run, mainRequests: [req('01:02:00', 'high'), req('01:02:01', 'high'), req('01:02:40', 'medium')],
+      subagents: [{ ...run.subagents[0], requests: [req('01:10:00', 'low')] }] }
+    const by = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: withReq }).map((s) => [s.name, s]))
+    expect(by['read-ticket']).toMatchObject({ model: OPUS, effort: 'high' })
+    expect(by['build-inclusion']).toMatchObject({ model: OPUS, effort: 'medium' })
+    expect(by['browser-confirm']).toMatchObject({ model: OPUS, effort: 'low' })
+    expect(by.verdict).toMatchObject({ model: null, effort: null })
+  })
+  it('without requests the steps have no model or effort key (records before A6 stay identical)', () => {
+    expect(steps.some((s) => 'effort' in s || 'model' in s)).toBe(false)
+  })
 })
 
 describe('runStepsOf (cost unavailable)', () => {

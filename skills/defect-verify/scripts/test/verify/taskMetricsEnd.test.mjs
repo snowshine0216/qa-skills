@@ -120,6 +120,25 @@ describe('runEnd writes a task-metrics record', () => {
     expect(record.human_intervention_minutes).toBe(0)
     expect(validateTaskMetrics(record, { runDir: auto })).toEqual([])
   })
+  it('context.effort is the run\'s most-used effort, and steps carry model and effort (auto-mode A6)', async () => {
+    const runDir = setup()
+    const req = (s, effort) => ({ ts: T(s), model: OPUS, effort })
+    const loadSession = () => ({
+      runtime: 'claude', sessionId: 's1', startedAt: T('10:00:00'), endedAt: T('10:05:00'),
+      main: { measured: true, usage: SESSION_USAGE, requests: [req('10:00:40', 'high'), req('10:01:00', 'high'), req('10:02:00', 'medium'), req('11:00:00', 'low')] },
+      subagents: [],
+    })
+    await writeEndMetrics(runDir, metricsDeps({ loadSession, readTrace: () => SETUP_TRACE }))
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.context.effort).toBe('high')
+    expect(record.steps.find((s) => s.name === 'read-ticket')).toMatchObject({ model: OPUS, effort: 'high' })
+    expect(validateTaskMetrics(record, { runDir })).toEqual([])
+  })
+  it('context.effort is null when no request named one', async () => {
+    const runDir = setup()
+    await writeEndMetrics(runDir, metricsDeps())
+    expect(readTaskMetrics(runDir)[0].record.context.effort).toBeNull()
+  })
 })
 
 describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () => {
