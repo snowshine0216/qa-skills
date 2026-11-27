@@ -70,12 +70,11 @@ describe('explore.mjs plan (subprocess smoke)', () => {
     expect(result.stderr).toMatch(/test-results\.md/);
   });
 
-  it('exits 2 with usage without a subcommand, with an unknown one, or without inputs', () => {
-    for (const args of [[], ['sweep'], ['plan'], ['plan', '--bogus']]) {
-      const result = run(args);
-      expect(result.status).toBe(2);
-      expect(result.stderr).toMatch(/Usage: node skills\/qa-test-explore\/scripts\/explore\.mjs plan/);
-    }
+  // One spawn per case, so each case fits its own test budget (lib/tests/spawn-timeout-budget.test.mjs).
+  it.each([[[]], [['sweep']], [['plan']], [['plan', '--bogus']]])('exits 2 with usage for %j (no subcommand, unknown one, no inputs)', (args) => {
+    const result = run(args);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toMatch(/Usage: node skills\/qa-test-explore\/scripts\/explore\.mjs plan/);
   });
 
   it('does nothing when imported', async () => {

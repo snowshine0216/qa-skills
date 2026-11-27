@@ -4,9 +4,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { NODE_TIMEOUT_MS } from '../../../../test-support/childTimeouts.mjs';
 
 const SKILL = fileURLToPath(new URL('../..', import.meta.url));
-const run = args => spawnSync(process.execPath, ['scripts/list-classes.mjs', ...args], { cwd: SKILL, encoding: 'utf8' });
+const run = args => spawnSync(process.execPath, ['scripts/list-classes.mjs', ...args], { cwd: SKILL, encoding: 'utf8', timeout: NODE_TIMEOUT_MS });
 const violation = (name, value) => ({ name, violation: { Always: { violation: { False: { time: 1, condition: '() => x', snapshots: [{ index: 1, name: 'w', value, time: 1 }] } } } } });
 const state = (index, violations) => JSON.stringify({ index, metadata: { timestamp: index * 1000, action: 'Wait', snapshots: [], violations } });
 
