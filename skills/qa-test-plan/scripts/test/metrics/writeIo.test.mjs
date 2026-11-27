@@ -84,7 +84,7 @@ describe('metrics.mjs writes one plan_round record per closed owner-review round
     expect(one.record).toMatchObject({ reference_verdict: null, human_intervention_minutes: 12, harness_version: harnessVersion(), llm_cost_source: 'transcript' })
     expect(one.record.context).toMatchObject({ cases: null, questions: null, has_model: null })
     expect(two.record).toMatchObject({ reference_verdict: 'approved', round_id: 'BCIN-1@plan-r2' })
-    expect(two.record.context).toMatchObject({ cases: 5, questions: null, has_model: 1, tla_machine_seconds: 45, pbt_machine_seconds: 90, pbt_runs: 1, owner_minutes_reported: 0, unstamped_activity: 0 })
+    expect(two.record.context).toMatchObject({ cases: 5, questions: 0, has_model: 1, tla_machine_seconds: 45, pbt_machine_seconds: 90, pbt_runs: 1, owner_minutes_reported: 0, unstamped_activity: 0 })
     expect(one.record.context.unstamped_activity).toBe(0)
     expect(two.record.steps.find((s) => s.name === 'pbt').machine_seconds).toBe(90)
     expect(two.record.evidence).toEqual(['trace.jsonl', 'test-plan.md', 'formal/runs.jsonl', 'formal/coverage.json', 'metrics/human-effort.jsonl', 'receipts/'])
