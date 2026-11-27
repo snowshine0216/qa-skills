@@ -61,7 +61,7 @@ describe('Cost by feature → round: the feature table', () => {
     const partial = dom(featureRoundsSection(featureRounds([...featureRoundRows, unpriced], { filter: {} })))
     const row = [...partial.querySelectorAll('tbody.fr-feature')].find((b) => b.dataset.feature === 'BCIN-6386')
     const cells = [...row.querySelectorAll('tr.fr-row td')].map((td) => td.textContent.trim())
-    expect(cells.slice(1, 4)).toEqual(['$15.25+ (2 of 3 priced)', '$11.25', '$4.00+ (1 of 2 priced)'])
+    expect(cells.slice(1, 4)).toEqual(['$17.75+ (3 of 4 priced)', '$11.25', '$4.00+ (1 of 2 priced)'])
   })
 
   it('USD headers are sort buttons for the generic table sort; a USD sort keeps the no-feature row last', () => {
