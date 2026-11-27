@@ -366,13 +366,13 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 
 - [ ] **T27a Feature total as a lower bound** (S) · deps: T23
   - Acceptance: a feature with k of n rounds priced shows `$X+ (k of n priced)`, where X sums the priced rounds; all priced → `$X`; none priced → "not recorded". Desktop and mobile Playwright evidence.
-  - Files: `skills/harness-scorecard/scripts/lib/ui/featureRounds*.mjs`, tests
+  - Files: `skills/harness-scorecard/scripts/lib/ui/featureRounds.mjs`, `featureRoundTotals.mjs`, tests
 - [ ] **T27b Open-questions count in plan_round** (S) · deps: T13
   - Acceptance: `questions` holds the plan's open-questions count; a plan with no questions section gives 0 only when the section exists and is empty, otherwise null.
-  - Files: `skills/qa-test-plan/scripts/lib/metrics/planFacts.mjs`, `record.mjs`, tests
+  - Files: `skills/qa-test-plan/scripts/lib/metrics/planFacts.mjs`, `roundFacts.mjs`, `record.mjs`, tests
 - [ ] **T27c plan_round record on owner-review `--fail`/`--skip`** (S) · deps: T14
   - Acceptance: `stage.mjs --stage owner-review --fail|--skip` writes the round's record, best effort, with the decision `failed`/`skipped`; `--close` is unchanged.
-  - Files: `skills/qa-test-plan/scripts/lib/stage*.mjs`, `scripts/lib/metrics/rounds.mjs`, tests
+  - Files: `skills/qa-test-plan/scripts/stage.mjs`, `scripts/lib/stages.mjs`, `scripts/lib/metrics/rounds.mjs`, `writeIo.mjs`, tests
 
 ## Phase 7: Other skills (one checkout each, in parallel)
 
@@ -388,12 +388,16 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
     - Fixtures: finalized; halted at plan then resumed in a second session (a `run` and a `resume` attempt, a `plan-unconfirmed` gate step with its wall seconds and the reported minutes); failed at local_run; halted at ci_job with the gate open; no transcript → every cost null; trace activity outside every stamp → unavailable.
     - Spec corrections: `pr_url` and `ci_job` live in `task.json`; a resume inside the same Claude session is one attempt, and its gate closes at the first non-io trace record after the halt; `clipSessionUsage` drops `agentType`, so subagents are matched by the output file in their task text, then by stage window.
 
-- [ ] **T29 qa-wdio-author hook, `--human-minutes` and SKILL.md 0.2.0** (M) · deps: T28, T5
+- [x] **T29 qa-wdio-author hook, `--human-minutes` and SKILL.md 0.2.0** (M) · deps: T28, T5
   - The `runDriver` finally writes the record on every exit path. Resume verbs take `--human-minutes` (activity = halt reason). `run.sh metrics`.
   - Acceptance:
     - a halt (exit 5) and a success both write a valid record, and the guard is green
   - Verify: `npx vitest run skills/qa-wdio-author lib/tests` plus a subprocess test
   - Files: `runDriver.mjs`, `run.mjs`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
+  - Proof (43e36d605):
+    - RED: 20 new tests failed first (`--human-minutes` an unknown flag, no record written, `metrics` read as a FEATURE); `answerEffort` and `writeIo` tests could not load.
+    - GREEN: in the focused run below, the only qa-wdio-author failure is the `tqmsuser` hardcode-policy test, which also fails on main. A halt (exit 5) and a resume that runs on (exit 0) both write a valid record through the real `runSkill` path; `--human-minutes` shows in the record; a subprocess smoke test covers `run.sh metrics`.
+    - Decisions: `--human-minutes` needs `--resume` on a halted run, and is saved before the run continues; it also accepts `analysis-unconfirmed`. The halt reason comes from `task.json` `stages.<stage>.reason`.
 
 - [x] **T30 qa-wdio-fix-jobs record builder (rounds by plan digest)** (M) · deps: T6
   - The `wdio_fix_run` record: draft and digest rounds, the verdict from `pr-link` events and trace fails, and `(between steps)`.
@@ -408,12 +412,18 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
     - Fixtures: draft only; one approved round with a PR; two digests → two rounds whose costs sum to the session cost; a Codex session → unavailable; a `--case` folder (`handoff/fix/<slug>` or an approved-draft plan) → no record.
     - Findings handed to T31: `fix_plan.json` holds only the current approval (the builder takes `priorApprovals`; records store `context.plan_digest` and `approved_at`); no halt time is written, so the `plan-review` gate needs a trace stage; work before the first stamped verb is outside every session window.
 
-- [ ] **T31 qa-wdio-fix-jobs hooks, `plan-review` gate and SKILL.md 0.2.0** (M) · deps: T30, T5
+- [x] **T31 qa-wdio-fix-jobs hooks, `plan-review` gate and SKILL.md 0.2.0** (M) · deps: T30, T5
   - `record-pr` and a new `run.sh metrics` write the record. The `plan-review` stage gives the gate clock, and the effort calls at plan and assertion approval are added.
   - Acceptance:
     - subprocess tests for both verbs, and the guard is green
   - Verify: `npx vitest run skills/qa-wdio-fix-jobs lib/tests`
   - Files: `scripts/run.sh`, `scripts/lib/stamp.sh`, `scripts/lib/metrics/writeIo.mjs`, `SKILL.md`, guard
+  - Proof (bf8cafadc):
+    - RED: 12 tests failed first (no `priorApprovals.mjs`; `begin`, `plan-review` and `metrics` printed usage; `record-pr` wrote no record).
+    - GREEN: `npx vitest run skills/qa-wdio-fix-jobs` passes in the focused run below; `bash tests/qa-wdio-fix-jobs-session-stamp.sh` and `bash tests/qa-wdio-fix-jobs-trace.sh` pass.
+    - Covered: subprocess tests of `record-pr` and `run.sh metrics` with a real transcript; a `--case` folder untouched; two digests → two records plus draft, stable on a re-run; Codex → unavailable.
+    - Resolved T30's findings: earlier approvals rebuilt from existing records (`priorApprovals.mjs`); `run.sh plan-review open|close` traces the gate (no script writes `approved_at`; the agent does); `run.sh begin` stamps the start of a direct run.
+    - ADR-0044 amended 2026-11-27: fix-jobs writes its own task metrics; the recorder route stays banned (`workflowDocs.test.mjs` updated openly).
 
 - [x] **T32 Scheduled automation-review: session JSON → attempts** (M) · deps: T4
   - `sessionJsonCost` moves into `automation-review/scripts/lib/metrics/sessionJson.mjs`. `run.sh metrics session` adds the attempt for each letter, as `reported`, and the transcript window with the same session id is dropped.
@@ -428,17 +438,23 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
     - Design: attempts carry no session id in the contract, so a record keeps `context.reported_session_ids`. The same session's transcript-priced attempts, in every record of the run, are set to 0 with `cost_source: reported` (kept in place so the end-step merge never adds them back). `normalizeCosts` (automation-review `common.mjs`) now uses `costSourceOf`, so a later merge keeps `reported`.
     - Findings handed to T33: D's `script_fix` record exists only after `finish-fix`; B runs per run folder, with no case.
 
-- [ ] **T33 `scheduled.sh` hook and backfill of `logs/sessions`** (S) · deps: T32
+- [x] **T33 `scheduled.sh` hook and backfill of `logs/sessions`** (S) · deps: T32
   - Calls `metrics session` after each `run_session`. `metrics backfill` reads the 5 existing files.
   - Acceptance:
     - a dry path test with a fixture JSON
     - the backfilled totals for the 5 sessions equal the scorecard's current values
   - Verify: `npx vitest run skills/automation-review` plus `bash tests/` if applicable
   - Files: `scripts/scheduled.sh`, `scripts/lib/metrics/backfill.mjs`, tests
+  - Proof (0a4083e5c):
+    - RED: 8 vitest tests failed and `sessionFiles.test.mjs` could not load; `bash tests/automation_review_scheduled.sh` had 8 failures in the new section 27.
+    - GREEN: `npx vitest run skills/automation-review` passes in the focused run below; `bash tests/automation_review_scheduled.sh` 110 passed, 0 failed.
+    - Real data, dry run only, against the primary checkout: the 5 historic sessions total $10.1444834 in the backfill and in the scorecard reader, each session equal; a checksum listing of `output/automation-review` (328,058 entries) was identical before and after.
+    - Decisions: B without `--case` goes to the run's `review_run` (SPEC-areview-scheduled updated); D is added after `finish-fix`/`settle-fix`; in a backfill D's case comes from the run's fix facts (`no-case` when none), untested on real D files because none exist.
 
 ### Checkpoint F
-- [ ] All the skill suites and the guard (now 6 skills plus automation-review scheduled) are green.
-- [ ] Merge the parallel checkouts one at a time, then run the full focused suite.
+- [x] All the skill suites and the guard (now 6 skills plus automation-review scheduled) are green.
+- [x] Merge the parallel checkouts one at a time, then run the full focused suite.
+  - Proof: the three skills were built in one checkout (disjoint skill folders, coordinator commits per task), so there was nothing to merge. Focused run `npx vitest run lib/task-metrics lib/tests skills/defect-verify skills/qa-test-plan skills/qa-test-run skills/qa-wdio-author skills/qa-wdio-fix-jobs skills/automation-review skills/harness-scorecard` on Node 22.13: 1066 of 1069 files, 10988 passed, 10 failed, 1 skipped. All 10 failures also fail on main: 9 qa-test-plan model-view tests need Node ≥ 22.18 (`check-model-coverage`, `model-walks`), and `hardcodePolicy.test.mjs` flags `tqmsuser` in qa-wdio-author `references/planner-task.md`. Both bash suites pass.
 
 ## Phase 8: Backfill from the ledger
 
