@@ -159,6 +159,71 @@ describe('exploreRun', () => {
     const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
     expect(f.names()).toContain('restLogout');
     expect(f.names()).not.toContain('browserLogin');
-    expect(['invalid', 'stopped']).toContain(record.status);
+    expect(f.names()).not.toContain('listRunFolder');
+    expect(record.status).toBe('stopped');
+    expect(record.stopReason).toBe('not checked: changedOutsideRunFolder');
+    expect(record.runs[0].stop).toBe('setup failed: folder refused');
+  });
+
+  it('a copy that fails after the run folder exists still lists and deletes the run folder (review F2)', async () => {
+    let n = 0;
+    const twoRuns = { ...plan, runs: [{ n: 1, objectId: A, objectName: 'RPT_A', minutes: 10 }, { n: 2, objectId: A, objectName: 'RPT_A', minutes: 10 }] };
+    const f = fakes({ copy: () => { if (n++ === 1) throw new Error('copy: HTTP 500'); return COPY; } });
+    const { record } = await exploreRun({ plan: twoRuns, inputs, ctx, deps: f.deps });
+    expect(f.calls.find(c => c[0] === 'listRunFolder')[2]).toBe('FOLDER');
+    expect(f.calls.find(c => c[0] === 'deleteFolder')[2]).toEqual({ folderId: 'FOLDER', runsFolderId: 'RUNS' });
+    expect(f.names()).not.toContain('browserLogin');
+    expect(record.status).toBe('stopped');
+    expect(record.stopReason).toBe('not checked: changedOutsideRunFolder');
+    expect(record.safety.runFolderDeleted).toBe(true);
+    expect(record.runs.map(r => r.stop)).toEqual(['setup failed: copy: HTTP 500', 'setup failed: copy: HTTP 500']);
+    expect(f.calls.find(c => c[0] === 'writeStop')[1]).toBe('not checked: changedOutsideRunFolder');
+  });
+});
+
+// Review F1: every postflight probe that throws reads as "not checked" (null), the other cleanup steps still run, and
+// STOP and summary.json are always written.
+describe('exploreRun postflight when a probe throws', () => {
+  const boom = text => () => { throw new Error(text); };
+  const secondSnapshotThrows = () => { let n = 0; return () => { if (n++ === 1) throw new Error('snapshot: HTTP 500'); return [{ id: A, dateModified: 't', version: 'v' }]; }; };
+  const CLEANUP = ['listRunFolder', 'deleteFolder', 'restLogout', 'closeOurConnections', 'chromeLeft', 'passwordScan', 'writeStop', 'writeSummary'];
+  const cases = [
+    ['listRunFolder', boom('list folder FOLDER: HTTP 401'), 'not checked: changedOutsideRunFolder', 'listRunFolder: list folder FOLDER: HTTP 401'],
+    ['snapshot', secondSnapshotThrows(), 'not checked: changedOutsideRunFolder', 'snapshot: snapshot: HTTP 500'],
+    ['deleteFolder', boom('delete: HTTP 403'), 'not checked: runFolderDeleted', 'deleteFolder: delete: HTTP 403'],
+    ['closeOurConnections', boom('no cluster nodes listed; cannot list connections'), 'not checked: sessionsLeft', 'closeOurConnections: no cluster nodes listed; cannot list connections'],
+    ['chromeLeft', boom('pgrep failed'), 'not checked: chromeLeft', 'chromeLeft: pgrep failed'],
+    ['passwordScan', boom('EACCES'), 'not checked: passwordHits', 'passwordScan: EACCES'],
+  ];
+  for (const [probe, fake, reason, error] of cases) {
+    it(`${probe} throws: ${reason}, the rest of the cleanup runs, STOP and summary written`, async () => {
+      const f = fakes({ [probe]: fake });
+      const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
+      expect(f.names()).toEqual(expect.arrayContaining(CLEANUP));
+      expect(f.calls.find(c => c[0] === 'writeStop')[1]).toBe(reason);
+      const summary = f.calls.find(c => c[0] === 'writeSummary')[1];
+      expect(summary).toMatchObject({ status: 'stopped', stopReason: reason, postflightErrors: [error] });
+      expect(validateRecord(summary)).toEqual([]);
+      expect(record).toBe(summary);
+    });
+  }
+
+  it('a failed REST logout is recorded, and the sweep, Chrome check and scan still run', async () => {
+    const f = fakes({ openRest: () => ({ logout: async () => { throw new Error('logout: HTTP 401'); } }) });
+    const { record } = await exploreRun({ plan, inputs, ctx, deps: f.deps });
+    expect(f.names()).toEqual(expect.arrayContaining(['closeOurConnections', 'chromeLeft', 'passwordScan', 'writeSummary']));
+    expect(record.postflightErrors).toEqual(['restLogout: logout: HTTP 401']);
+    expect(record.status).toBe('ok');
+  });
+
+  it('writes summary.json even when writing STOP throws', async () => {
+    const f = fakes({ chromeLeft: () => true, writeStop: boom('EROFS') });
+    await expect(exploreRun({ plan, inputs, ctx, deps: f.deps })).rejects.toThrow('EROFS');
+    expect(f.calls.find(c => c[0] === 'writeSummary')[1]).toMatchObject({ status: 'stopped', stopReason: 'Chrome left running' });
+  });
+
+  it('a clean run has no postflight errors', async () => {
+    const { record } = await exploreRun({ plan, inputs, ctx, deps: fakes().deps });
+    expect(record.postflightErrors).toEqual([]);
   });
 });

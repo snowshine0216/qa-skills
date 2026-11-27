@@ -20,6 +20,7 @@ export function buildRecord(parts) {
     runs: copyList(parts.runs), classes: copyList(parts.classes), replays: copyList(parts.replays), deferred: copyList(parts.deferred),
     liveMinutes: parts.liveMinutes, agentCostUsd: parts.agentCostUsd ?? null,
     safety: { ...parts.safety }, status: parts.status, stopReason: parts.stopReason ?? null,
+    postflightErrors: [...(parts.postflightErrors ?? [])],
   });
 }
 
@@ -85,6 +86,8 @@ function fieldChecks(r) {
     [goodSafety(r?.safety), 'safety has a bad field'],
     [STATUSES.includes(r?.status), 'status must be ok, invalid or stopped'],
     [textOrNull(r?.stopReason), 'stopReason must be text or null'],
+    // Optional: records written before the field existed leave it out.
+    [r?.postflightErrors === undefined || allGood(r.postflightErrors, text), 'postflightErrors must be a list of text'],
   ];
 }
 

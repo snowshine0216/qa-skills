@@ -19,13 +19,13 @@ export function runClasses(states, n, known) {
 const minutesBetween = (a, b) => Math.round(((b - a) / 60000) * 10) / 10;
 const iso = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
 
-export function runRecord({ ctx, plan, inputs, gate, runs, classes, replays = [], deferred = [], startedMs, endedMs, safety, status }) {
+export function runRecord({ ctx, plan, inputs, gate, runs, classes, replays = [], deferred = [], startedMs, endedMs, safety, status, postflightErrors = [] }) {
   return buildRecord({
     runId: ctx.runId, key: inputs.key ?? null, startedAt: iso(startedMs), endedAt: iso(endedMs),
     inputs: { source: inputs.source, runDir: inputs.runDir ?? null, envId: inputs.envId, envUrl: inputs.envUrl ?? null, build: inputs.build ?? null, projectId: inputs.projectId ?? null },
     account: { prefix: plan.vars.gatePrefix, gate: gate.gate, bypass: gate.bypass ?? [] },
     profile: { surface: 'report-editor', version: ctx.profileVersion },
     save: plan.save, runs, classes, replays, deferred,
-    liveMinutes: minutesBetween(startedMs, endedMs), agentCostUsd: null, safety, ...status,
+    liveMinutes: minutesBetween(startedMs, endedMs), agentCostUsd: null, safety, ...status, postflightErrors,
   });
 }

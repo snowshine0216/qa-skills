@@ -73,7 +73,8 @@ Only the report editor in V1 (profile `profiles/report-editor/`). Nothing is fil
 ## What a result means
 
 - `summary.json` `status`: `ok` (clean safety, every run reached the editor), `invalid` (a run did not reach the editor
-  or crashed), `stopped` (a safety check failed; STOP written).
+  or crashed), `stopped` (a safety check failed; STOP written). `postflightErrors` lists each postflight step that
+  threw (`<step>: <message>`, no credential values); its check reads "not checked", which stops the run.
 - A replay label `CONFIRMED (auto-reduced)` is a **candidate**. It becomes a finding only when the owner triages it
   `real`; it counts for ADR 0061 only when also `--new` (not found by the scripted run).
 - Classes whose replay needs a Save, or a save check (INV_SAVED_CLEAN, INV_SAVE_ROUNDTRIP), come back INCONCLUSIVE:

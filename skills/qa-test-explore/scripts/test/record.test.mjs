@@ -23,7 +23,7 @@ const parts = {
   deferred: [],
   liveMinutes: 55, agentCostUsd: null,
   safety: cleanSafety,
-  status: 'ok', stopReason: null,
+  status: 'ok', stopReason: null, postflightErrors: [],
 };
 const good = buildRecord(parts);
 const withChange = change => ({ ...good, ...change });
@@ -36,9 +36,9 @@ describe('buildRecord', () => {
   });
 
   it('fills the nullable and list fields when they are left out', () => {
-    const { key, agentCostUsd, stopReason, runs, classes, replays, deferred, ...rest } = parts;
+    const { key, agentCostUsd, stopReason, runs, classes, replays, deferred, postflightErrors, ...rest } = parts;
     const record = buildRecord(rest);
-    expect(record).toMatchObject({ key: null, agentCostUsd: null, stopReason: null, runs: [], classes: [], replays: [], deferred: [] });
+    expect(record).toMatchObject({ key: null, agentCostUsd: null, stopReason: null, runs: [], classes: [], replays: [], deferred: [], postflightErrors: [] });
   });
 
   it('does not share its lists with the parts passed in', () => {
@@ -80,8 +80,14 @@ describe('validateRecord', () => {
     ['safety', { safety: { ...cleanSafety, sessionsLeft: -1 } }, 'safety has a bad field'],
     ['status', { status: 'done' }, 'status must be ok, invalid or stopped'],
     ['stopReason', { status: 'invalid', stopReason: 3 }, 'stopReason must be text or null'],
+    ['postflightErrors', { postflightErrors: ['sweep: x', ''] }, 'postflightErrors must be a list of text'],
   ])('rejects a bad %s', (_, change, message) => {
     expect(validateRecord(withChange(change))).toContain(message);
+  });
+
+  it('accepts a record written before postflightErrors existed (the field left out)', () => {
+    const { postflightErrors, ...older } = good;
+    expect(validateRecord(older)).toEqual([]);
   });
 
   it('rejects a safety gate that differs from the account gate', () => {

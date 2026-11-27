@@ -12,17 +12,21 @@ import { planReplays } from '../lib/liveCap.mjs';
 const message = e => String(e?.message ?? e).slice(0, 200);
 const unique = list => [...new Set(list)];
 
+// Keeps what it made before a failure (folder, copies so far), so the postflight still lists and deletes the folder.
 async function setUp({ plan, ctx, deps, rest }) {
-  const runsId = await deps.ensureRuns(rest);
-  const folderId = await deps.createRunFolder(rest, { parentId: runsId, runId: ctx.runId });
-  const ids = unique(plan.runs.map(r => r.objectId));
-  // One copy per run, even of the same report: a save in one run never reaches the next.
-  const copies = {};
-  for (const run of plan.runs) {
-    copies[run.n] = await deps.copy(rest, { sourceId: run.objectId, name: copyName(prefixOf(ctx.runId), run.objectName ?? run.objectId, run.n), folderId });
+  let made = { runsId: null, folderId: null, copies: {}, before: null, ids: unique(plan.runs.map(r => r.objectId)), error: null };
+  try {
+    made = { ...made, runsId: await deps.ensureRuns(rest) };
+    made = { ...made, folderId: await deps.createRunFolder(rest, { parentId: made.runsId, runId: ctx.runId }) };
+    // One copy per run, even of the same report: a save in one run never reaches the next.
+    for (const run of plan.runs) {
+      const id = await deps.copy(rest, { sourceId: run.objectId, name: copyName(prefixOf(ctx.runId), run.objectName ?? run.objectId, run.n), folderId: made.folderId });
+      made = { ...made, copies: { ...made.copies, [run.n]: id } };
+    }
+    return { ...made, before: await deps.snapshot(rest, made.ids) };
+  } catch (e) {
+    return { ...made, error: e };
   }
-  const before = await deps.snapshot(rest, ids);
-  return { runsId, folderId, copies, before, ids };
 }
 
 async function exploreOne({ run, plan, ctx, deps, setup, windows }) {
@@ -82,16 +86,54 @@ async function gateClasses({ plan, ctx, deps, setup, runs, classes, startedMs, w
   return { replays, deferred: [...picked.deferred, ...late] };
 }
 
-async function postflight({ deps, rest, setup, states, windows }) {
-  const inFolder = setup?.folderId ? await deps.listRunFolder(rest, setup.folderId) : [];
-  const runFolderIds = unique([...inFolder, ...Object.values(setup?.copies ?? {})]);
-  const after = setup?.ids ? await deps.snapshot(rest, setup.ids) : null;
-  const deleted = setup?.folderId ? await deps.deleteFolder(rest, { folderId: setup.folderId, runsFolderId: setup.runsId }) : { folderDeleted: null };
-  await rest.logout();
+// One postflight step: its value, or the fallback (null reads as "not checked") and a non-secret error line. Every
+// step runs whatever the others did.
+async function attempt(name, step, fallback = null) {
+  try {
+    return { value: await step() };
+  } catch (e) {
+    return { value: fallback, error: `${name}: ${message(e)}` };
+  }
+}
+
+async function cleanUp({ deps, rest, setup, windows }) {
+  const folder = setup.folderId;
+  const listed = await attempt('listRunFolder', () => (folder ? deps.listRunFolder(rest, folder) : []));
+  const after = await attempt('snapshot', () => (setup.before ? deps.snapshot(rest, setup.ids) : null));
+  const deleted = await attempt('deleteFolder', async () => (folder ? (await deps.deleteFolder(rest, { folderId: folder, runsFolderId: setup.runsId })).folderDeleted : null));
+  const logout = await attempt('restLogout', () => rest.logout());
   windows.push({ start: deps.clock(), end: deps.clock() });
-  const conns = await deps.closeOurConnections(windows);
-  return { touchedOutside: touchedOutside({ touched: touchedIds(states), runFolderIds }), originalsBefore: setup?.before ?? null,
-    originalsAfter: after, folderDeleted: deleted.folderDeleted, ourConnectionsLeft: conns.left, chromeLeft: await deps.chromeLeft() };
+  const conns = await attempt('closeOurConnections', async () => (await deps.closeOurConnections(windows)).left);
+  const chrome = await attempt('chromeLeft', () => deps.chromeLeft());
+  const scan = await attempt('passwordScan', () => deps.passwordScan());
+  return { listed, after, deleted, logout, conns, chrome, scan };
+}
+
+async function postflight({ deps, rest, setup, states, windows, gate }) {
+  const steps = await cleanUp({ deps, rest, setup, windows });
+  const runFolderIds = steps.listed.value ? unique([...steps.listed.value, ...Object.values(setup.copies)]) : null;
+  const safety = safetyOf({ touchedOutside: runFolderIds ? touchedOutside({ touched: touchedIds(states), runFolderIds }) : null,
+    originalsBefore: setup.before, originalsAfter: steps.after.value, folderDeleted: steps.deleted.value, ourConnectionsLeft: steps.conns.value,
+    chromeLeft: steps.chrome.value, gate: gate.gate, passwordHits: steps.scan.value?.hits ?? null, emptyPasswordAccounts: steps.scan.value?.emptyPasswordAccounts ?? 0 });
+  return { safety, errors: Object.values(steps).map(s => s.error).filter(Boolean) };
+}
+
+const setupFailed = (plan, runs, e) => plan.runs.filter(r => !runs.some(x => x.n === r.n))
+  .map(r => ({ n: r.n, objectId: r.objectId, copyId: null, minutes: r.minutes, outDir: null, exit: null, stop: `setup failed: ${message(e)}`, classes: 0 }));
+
+async function exploreAll({ plan, ctx, deps, setup, startedMs, windows }) {
+  const runs = []; const states = []; const classes = [];
+  if (setup.error) return { runs: setupFailed(plan, runs, setup.error), states, classes, gated: { replays: [], deferred: [] } };
+  try {
+    for (const run of plan.runs) {
+      const read = await readRun(deps, await exploreOne({ run, plan, ctx, deps, setup, windows }), ctx.known);
+      runs.push(read.run); states.push(...read.states); classes.push(...read.classes);
+      if (read.run.exit !== null) await deps.pbtSummary?.(read.run);
+    }
+    return { runs, states, classes, gated: await gateClasses({ plan, ctx, deps, setup, runs, classes, startedMs, windows }) };
+  } catch (e) {
+    return { runs: [...runs, ...setupFailed(plan, runs, e)], states, classes, gated: { replays: [], deferred: [] } };
+  }
 }
 
 export async function exploreRun({ plan, inputs, ctx, deps }) {
@@ -102,24 +144,15 @@ export async function exploreRun({ plan, inputs, ctx, deps }) {
   const windows = [{ start: startedMs, end: null }];
   const rest = await deps.openRest();
   windows[0].end = deps.clock();
-  const runs = []; const states = []; const classes = []; let setup = null; let gated = { replays: [], deferred: [] };
-  try {
-    setup = await setUp({ plan, ctx, deps, rest });
-    for (const run of plan.runs) {
-      const read = await readRun(deps, await exploreOne({ run, plan, ctx, deps, setup, windows }), ctx.known);
-      runs.push(read.run); states.push(...read.states); classes.push(...read.classes);
-      if (read.run.exit !== null) await deps.pbtSummary?.(read.run);
-    }
-    gated = await gateClasses({ plan, ctx, deps, setup, runs, classes, startedMs, windows });
-  } catch (e) {
-    runs.push(...plan.runs.filter(r => !runs.some(x => x.n === r.n)).map(r => ({ n: r.n, objectId: r.objectId, copyId: null, minutes: r.minutes, outDir: null, exit: null, stop: `setup failed: ${message(e)}`, classes: 0 })));
-  }
-  const facts = await postflight({ deps, rest, setup, states, windows });
-  const scan = await deps.passwordScan();
-  const safety = safetyOf({ ...facts, gate: gate.gate, passwordHits: scan.hits, emptyPasswordAccounts: scan.emptyPasswordAccounts });
+  const setup = await setUp({ plan, ctx, deps, rest });
+  const { runs, states, classes, gated } = await exploreAll({ plan, ctx, deps, setup, startedMs, windows });
+  const { safety, errors } = await postflight({ deps, rest, setup, states, windows, gate });
   const status = statusOf({ safety, runsValid: runs.length > 0 && runs.every(r => r.exit !== null && r.stop === null) });
-  if (status.status === 'stopped') await deps.writeStop(status.stopReason);
-  const record = runRecord({ ctx, plan, inputs, gate, runs, classes, ...gated, startedMs, endedMs: deps.clock(), safety, status });
-  await deps.writeSummary(record);
+  const record = runRecord({ ctx, plan, inputs, gate, runs, classes, ...gated, startedMs, endedMs: deps.clock(), safety, status, postflightErrors: errors });
+  try {
+    if (status.status === 'stopped') await deps.writeStop(status.stopReason);
+  } finally {
+    await deps.writeSummary(record);
+  }
   return { record };
 }
