@@ -87,3 +87,9 @@
   .dv-detail > td { padding: var(--s2); }
   .dv-detail-inner { width: calc(100cqi - 2 * var(--s2)); max-width: min(100%, calc(100vw - 3rem)); }
 }
+
+/* Verify section: the coverage tile's scope and the QA owner drilldown (SPEC defect-verify-auto-mode B2, B3). */
+.verify-scope { font-weight: 600; }
+.verify-owners { margin-top: var(--s3); }
+.verify-owners > summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+.verify-owner-keys { display: flex; flex-wrap: wrap; gap: 2px var(--s2); }
