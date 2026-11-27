@@ -81,14 +81,11 @@ The skill-and-stage matrix in `route-policy.mjs` keeps its V1 rows and stays the
 
 ### 3. Automatic routing in `cc-magpie`
 
-`cc-magpie` passes the tier defaults and a `PreToolUse` hook on the `Agent` tool in its inline settings. The hook looks up `subagent_type` in the agent routes and sets the subagent's model to the group ID. Unknown agents pass through unchanged, so the tier default applies. The hook exists only in `cc-magpie` sessions; plain `claude` is unchanged.
+`cc-magpie` passes the tier defaults in its inline settings, plus an `--agents` JSON. In that JSON, each routed agent is its `.claude/agents/*.agent.md` definition (prompt, tools, and other fields unchanged) with `model` set to its group ID. An `--agents` entry overrides the project agent of the same name. Unrouted agents keep their file definition, so the tier default applies. Only `cc-magpie` sessions get the overrides; plain `claude` is unchanged.
 
-The mechanism depends on a spike (plan slice 1):
-
-- **A (preferred):** the hook returns an updated `Agent` input with `model: "group/<id>"`.
-- **B (fallback):** `cc-magpie` passes `--agents` JSON that redefines each routed agent with `model: "group/<id>"`, keeping the prompt, tools, and other fields from its `.claude/agents/*.agent.md` file.
-
-If neither works, automatic routing is limited to the tier defaults and the spec returns for review.
+Decided by the Task 1 spike (2026-11-27):
+- A `PreToolUse` hook cannot do this. Its `updatedInput` is checked against the `Agent` tool's schema, which accepts only `sonnet | opus | haiku | fable`.
+- `--agents` with `model: "group/<id>"` reached Magpie unchanged and was served by the group.
 
 ### 4. Visible rules
 
@@ -152,7 +149,6 @@ cc-magpie magpie <args>                 any magpie command in the pilot profile
 - **Ask first:**
   - flipping a member to `verified` without a recorded live probe
   - adding any provider or model to a pool
-  - committing a hook to project-level `.claude/settings*.json`
   - turning on the Desktop launcher's separate Claude config folder
 - **Never:** put Codex in a base pool or first in any group. Allow Copilot models other than Opus 5.5. Use `magpie daemon` for the pilot, because it does not carry the pilot profile, port, or Code Mode. Make scripts shell out to a model CLI to stand in for a subagent (repo Spawn Bridge rule).
 
@@ -160,7 +156,7 @@ cc-magpie magpie <args>                 any magpie command in the pilot profile
 
 - Magpie intent-classifier rules (`group rule … intent=`): non-deterministic, and a cost on every turn.
 - Per-agent routing in Desktop Cowork: Cowork exposes tiers only.
-- Changing scheduled `claude -p` launches. They keep `run.mjs`. Applying the agent hook to scheduled runs comes after the interactive path is proven.
+- Changing scheduled `claude -p` launches. They keep `run.mjs`. Applying the `--agents` overrides to scheduled runs comes after the interactive path is proven.
 - Copilot Sonnet or Haiku.
 - The regular (non-pilot) Magpie profile.
 
@@ -169,5 +165,5 @@ cc-magpie magpie <args>                 any magpie command in the pilot profile
 1. **Haiku effort.** The spec assumes `low`, since Haiku serves only the Desktop haiku tier and `model: haiku` agents (`locale-*`, `image-comparison-reviewer`).
 2. **Bedrock Haiku model ID.** `claude-haiku-5-5` is assumed from the Opus and Sonnet naming; the probe confirms it.
 3. **Sonnet tier default.** The spec sends `model: sonnet` agents to `qa-sonnet-high`, matching V1's main-session default. `qa-sonnet-medium` is cheaper.
-4. **Desktop Code tab auto-routing.** Option one: the launcher's separate config folder, which drops user-level `~/.claude` skills, agents, and `CLAUDE.md` from that tab. Option two: a project-level hook that does nothing unless the request targets the pilot gateway. Decide after the hook spike.
+4. **Desktop Code tab auto-routing.** Option one: the launcher's separate config folder, which drops user-level `~/.claude` skills, agents, and `CLAUDE.md` from that tab. Option two: give the Desktop Code tab the same `--agents` overrides, if its launcher can pass them. Hooks are ruled out (Task 1).
 5. **Claude subscription sign-in.** The pilot listed the subscription account as signed out while the TUI is signed in. The first group probe settles whether a re-sign-in in the pilot profile is needed.

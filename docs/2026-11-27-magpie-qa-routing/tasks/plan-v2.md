@@ -17,7 +17,13 @@ Move group definitions and route rules into the repository as data. Apply them t
 
   Pure functions derive everything else from that data: Magpie group arguments, picker options, the routes table, and the hook's decision. I/O stays in `cli/`.
 - **Subcommand router.** `cli/tui.mjs` becomes a thin dispatcher. Each subcommand lives in `cli/commands/<name>.mjs`, which keeps every module under about 200 lines. The V1 `--magpie*` flags map onto the new `magpie` subcommand.
-- **The hook is a tiny script with one pure core.** `cli/agent-route-hook.mjs` reads the hook JSON from stdin, calls the pure `decideAgentRoute(input)` from `agent-routes.mjs`, and writes the hook JSON response. Unknown agents get an empty response, so they pass through unchanged.
+- **Automatic routing uses `--agents` (mechanism B), decided by the Task 1 spike on 2026-11-27.**
+  - Mechanism A failed. A `PreToolUse` hook's `updatedInput` is checked against the `Agent` tool's schema, which only accepts `sonnet | opus | haiku | fable`, so `group/<id>` is rejected.
+  - Mechanism B passed. An `--agents` entry with `model: "group/qa-sonnet-medium"` reached Magpie as `requested_model = group/qa-sonnet-medium` and was served by Sonnet at medium effort.
+  - An `--agents` entry also overrides a project `.claude/agents/` agent of the same name.
+  - Claude Code logs `unrecognized_model` for `group/` IDs but sends them unchanged.
+  - Evidence: `output/magpie-qa-routing/2026-11-27-v2/task1-hook-spike.json`.
+  - Task 7 therefore builds `--agents` JSON when the session starts. It reads each routed `.claude/agents/*.agent.md` file (frontmatter plus body), keeps the prompt, tools, and other fields, and replaces only `model`. A pure function does the transform, and a test proves that only `model` changes.
 - **Sync is a full replace per group by name.** Group IDs come from names, so `magpie group add <name> …` replaces an existing group, and a replacement can't leave stale members behind. `check` compares what `magpie groups` reports with the definitions. Wrapper groups sync after the base pools they contain.
 - **launchd, not `magpie daemon`.** The pilot needs its own profile, port, Code Mode, and proxy preflight, which `magpie daemon` doesn't carry. The plist runs `node <repo>/lib/magpie-routing/cli/serve.mjs` with absolute paths. A pure function renders the plist so it can be tested. `ThrottleInterval` keeps a failing preflight from respawning in a tight loop.
 - **Desktop through `magpie claude-desktop <tier> <model>`** in the pilot profile. `direct` writes the V1 values back from a constant. No snapshot file is kept.
@@ -39,14 +45,14 @@ Move group definitions and route rules into the repository as data. Apply them t
 all ──→ 15 final verification and rollback
 ```
 
-The riskiest task, the hook spike (1), goes first. If its fallback is needed, the design of 7 changes, and nothing else does.
+The riskiest task, the hook spike (1), went first. It chose `--agents`, which changes only Task 7.
 
 ## Task list
 
 See [todo-v2.md](todo-v2.md) for acceptance criteria, verification, and files for each task.
 
 ### Phase 1: Foundation
-- Task 1: Hook spike: can a `PreToolUse` hook set a subagent's model to `group/<id>`?
+- [x] Task 1: Hook spike: done, `--agents` chosen
 - Task 2: Group definitions as data, with invariant tests
 - Task 3: Command router (`cc-magpie <subcommand>`) with `magpie` passthrough
 
@@ -60,7 +66,7 @@ See [todo-v2.md](todo-v2.md) for acceptance criteria, verification, and files fo
 
 ### Phase 3: Automatic routing and visibility
 - Task 6: Agent routes and tier defaults as data, cross-checked with the matrix
-- Task 7: Automatic routing in `cc-magpie` (hook or `--agents`, per Task 1)
+- Task 7: Automatic routing in `cc-magpie` through generated `--agents` JSON
 - Task 8: `/model` built from the groups data
 - Task 9: `cc-magpie routes [--json]`
 
@@ -88,7 +94,7 @@ Tasks 10–12 (gateway and Desktop) don't depend on routing and touch different 
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| The hook can't set a `group/` model, or Claude Code rejects a non-Claude model ID for a subagent | High | Task 1 first. The fallback is `--agents` JSON. The last resort is tier defaults only, and the spec goes back for review. |
+| The hook can't set a `group/` model | Resolved | Task 1 proved the hook is rejected and `--agents` works. |
 | `--agents` drifts from `.claude/agents/*.agent.md` | Med | Generate it from the agent files when the session starts, changing only `model`. A test compares the prompt and tools fields. |
 | Bedrock Sonnet or Haiku IDs or efforts don't work | Med | The members stay pending. Pools run with the subscription alone, and `routes` shows the gap. |
 | Pilot Claude subscription sign-in is stale | Med | Task 5 probes it first. If it fails, stop and ask you to sign in again in the pilot profile. Never copy credentials. |

@@ -6,7 +6,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
 
 ## Phase 1: Foundation
 
-- [ ] **1. Hook spike.** Dependencies: none. Size S.
+- [x] **1. Hook spike.** Done 2026-11-27: mechanism B (`--agents`); A rejected by the Agent tool schema. Evidence `task1-hook-spike.json`. Dependencies: none. Size S.
   - Acceptance:
     - In a throwaway `cc-magpie` session, a `PreToolUse` hook on `Agent` that sets `model: "group/qa-sonnet-medium"` makes a benign subagent request arrive at Magpie as `requested_model = group/qa-sonnet-medium`.
     - Record A (hook works) or B (`--agents` works) in `plan-v2.md`.
@@ -68,7 +68,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Acceptance:
     - `agent-routes.mjs` holds the spec's six agent routes, the three tier defaults, and the main default.
     - A test proves each agent route's group equals `resolveRoute()` for the matrix row it cites, and that every group named exists in `groups.mjs`.
-    - Pure `decideAgentRoute(hookInput)` returns the model override for routed agents, and `null` otherwise.
+    - Pure `routeForAgent(name)` returns the group for routed agents, and `null` otherwise.
   - Verify: `npx vitest run lib/magpie-routing/tests/agent-routes.test.mjs`.
   - Files: `lib/magpie-routing/agent-routes.mjs`, `tests/agent-routes.test.mjs`.
 
@@ -77,13 +77,13 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - The default `cc-magpie` launch injects:
       - the tier defaults (`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL` → groups)
       - the main model `group/qa-sonnet-high`
-      - mechanism A (a `PreToolUse` `Agent` hook running `cli/agent-route-hook.mjs`) or mechanism B (generated `--agents` JSON)
+      - generated `--agents` JSON: each routed `.claude/agents/*.agent.md` with only `model` replaced by its group (Task 1 decision)
     - It no longer borrows the `qa-test-plan draft` route.
   - Verify:
     - Unit tests on the inline settings.
-    - A subprocess test of the hook script (stdin to stdout).
+    - A unit test proving the generated `--agents` entry equals the agent file except `model`.
     - Live: dispatch each routed agent with a benign prompt, plus one unrouted `sonnet` agent. The usage CSV shows the expected `requested_model` for each (spec criterion 3).
-  - Files: `cli/run.mjs`, `cli/agent-route-hook.mjs`, `tests/run.test.mjs`, `tests/agent-route-hook.test.mjs`.
+  - Files: `cli/run.mjs`, `lib/magpie-routing/agent-overrides.mjs`, `tests/run.test.mjs`, `tests/agent-overrides.test.mjs`.
 
 - [ ] **8. `/model` from groups.** Dependencies: 2. Size S.
   - Acceptance:
