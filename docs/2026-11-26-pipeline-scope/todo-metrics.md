@@ -519,49 +519,49 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
 
 ## Phase 9: Scorecard reads records only
 
-- [ ] **T37 Adopt in the scorecard; Spend and cost.* from records** (M) · deps: G
+- [x] **T37 Adopt in the scorecard; Spend and cost.* from records** (M) · deps: G — done 2026-11-27; Spend = T0 (+BCIN-10750), cost values of the re-fixtured tests kept, 4508 passed. Time values change (open, owner): [t37-spend.md](evidence/metrics/t37-spend.md)
   - The 5 skills join `ADOPTED_SKILLS`. `metrics/totals.mjs`, `cost.mjs` and `costSkills.mjs` read task-metric rows.
   - Acceptance:
     - the re-fixtured tests keep their expected values, and Spend for the T0 window equals T0
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `readers/usage/adopted.mjs`, `metrics/totals.mjs`, `metrics/cost.mjs`, `metrics/costSkills.mjs`, tests
 
-- [ ] **T38 Formal tab and Cost by step from records** (M) · deps: T37
+- [x] **T38 Formal tab and Cost by step from records** (M) · deps: T37 — done 2026-11-27; Cost by step run totals = Spend for every function on the real records
   - `formalShare`, `formalCosts`, `formalTab` and `costSteps*` read `steps` from records.
   - Acceptance:
     - the formalApi, formalCosts and costStepsSession tests keep their output
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `metrics/formalShare.mjs`, `ui/formalCosts.mjs`, `ui/formalTab.mjs`, `ui/costSteps.mjs`, `ui/costStepRows.mjs`
 
-- [ ] **T39 Feature cost, dims and the evidence panels from records** (M) · deps: T37
+- [x] **T39 Feature cost, dims and the evidence panels from records** (M) · deps: T37 — done 2026-11-27; All features = New feature test Spend (543.1560); panels list record paths; costSessions → costRecords
   - `featureCost`, `featureTable`, `dims` (feature from `jira_key`), `costSessions` ("records behind a number"), and `plan`/`author`/`evidenceParts` (the record list, transcript location removed).
   - Acceptance:
     - the tests keep their values, and the panels show record paths
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `ui/featureCost.mjs`, `metrics/dims.mjs`, `ui/costSessions.mjs`, `ui/evidenceParts.mjs`, `ui/planEvidence.mjs` (`authorEvidence` in a follow-up commit)
 
-- [ ] **T40 Settle and merge without usage lanes** (M) · deps: T37
+- [x] **T40 Settle and merge without usage lanes** (M) · deps: T37 — done 2026-11-27; linkRecords links the same 316 units the usage join did; no flip-flop across collects
   - `collector/settle/usage.mjs` links units to records by run id, key and PR, and takes the model from the record. The `collector/merge.mjs` carry-over is removed.
   - Acceptance:
     - the settle tests keep their unit links
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: `collector/settle/usage.mjs`, `collector/merge.mjs`, `ledger/origin.mjs`, tests
 
-- [ ] **T41 Delete the log readers; retire the usage lanes** (M) · deps: T38, T39, T40
+- [x] **T41 Delete the log readers; retire the usage lanes** (M) · deps: T38, T39, T40 — done 2026-11-27; sandbox collect retired 81 usage rows once, second collect 0; 64 cost/time values identical
   - Deletes `readers/usage/` log readers and `readers/areview/sessionLog*`. The usage source keeps only stamps. The `session-usage` and `run-cost` families are retired once.
   - Acceptance:
     - the suite is green, and `collect` writes no usage-lane row
   - Verify: `npx vitest run skills/harness-scorecard`
   - Files: deletions under `readers/usage/` and `readers/areview/`, `collector/sources.mjs`, `collector/families.mjs`
 
-- [ ] **T42 Guard and docs** (S) · deps: T41
+- [x] **T42 Guard and docs** (S) · deps: T41 — done 2026-11-27; guard green, RED on planted and on the two indirect backfill readers before their exemption; backfill exempt by name (SPEC revised)
   - Adds `lib/tests/noSessionLogInScorecard.test.mjs` (comments included, with a planted-violation self-test), and updates `METRICS-CATALOG.md`, the harness-scorecard SKILL.md collect line and AGENTS.md.
   - Acceptance:
     - the guard is green and fails on a planted violation
   - Verify: `npx vitest run lib/tests`
   - Files: `lib/tests/noSessionLogInScorecard.test.mjs`, `docs/2026-11-14-claim-ledger/METRICS-CATALOG.md`, `skills/harness-scorecard/SKILL.md`, `AGENTS.md`
 
-- [ ] **T43 Before/after diff and final evidence** (S) · deps: T42
+- [x] **T43 Before/after diff and final evidence** (S) · deps: T42 — done 2026-11-27 with the owner's four decisions; cost = T0 (+BCIN-10750), AI time from steps with wall time apart, tokens from steps; Playwright saved ([t43-status-diff.md](evidence/metrics/t43-status-diff.md))
   - Collects, then diffs `status --json` against T0, and captures every tab in Playwright.
   - Acceptance:
     - `evidence/metrics/t43-status-diff.md` shows no cost or time change beyond tolerance for the T0 window
@@ -570,6 +570,6 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0�
   - Files: evidence only
 
 ### Final checkpoint
-- [ ] Every spec's success criteria is met, with evidence.
-- [ ] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings.
+- [x] Every spec's success criteria is met, with evidence (records-only criterion 1 as amended by the owner's 2026-11-27 decisions; t43-status-diff.md).
+- [x] Review with the code-reviewer, security-auditor and test-engineer personas, and resolve their findings (2026-11-27: all required and optional findings fixed; 4250 + 4126 tests green; Playwright `output/playwright/review-fixes/`).
 - [ ] Owner review before merge. Push or PR only when the owner asks.

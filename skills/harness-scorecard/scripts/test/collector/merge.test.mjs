@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { carriedRows, evidenceCounts, keepStoredRunCost, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
+import { linkRecords } from '../../lib/collector/settle/usage.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -19,67 +20,73 @@ describe('mergeArchived', () => {
   })
 })
 
-describe('carriedRows: the stored side of the usage join a partial collect did not read', () => {
+// T40: the record join (settle/usage.mjs) needs both sides every collect: run units and task-metric records.
+// The usage lanes are never carried: a stored session or run-cost row stays as stored and joins nothing.
+describe('carriedRows: the stored side of the record join a partial collect did not read', () => {
   const stored = (lane, id, kind, facts = {}) => ({ id: `${lane}:${id}`, lane, date: '2026-11-17', project: null, view: null, job: null, model: 'm', revision: 3, source: { kind, ref: id, hash: null, readAt: 't' }, facts })
   const rows = [
     stored('session-usage', 'claude:s1', 'usage-claude', { attribution: { class: 'single', rowIds: [] } }),
-    stored('fix', 'direct:TC1', 'fixjobs-run', { outcome: 'green', usage: { covered: true }, models: ['a', 'b'], modelSource: 'usage' }),
+    stored('run-cost', 'claude:s1:qa-test-plan/BCIN-2', 'usage-run-cost', { runDir: 'qa-test-plan/BCIN-2' }),
+    stored('fix', 'direct:TC1', 'fixjobs-run', { outcome: 'green', usage: { covered: true }, records: { ids: ['task-metric:x'], costUsd: 1 }, models: ['a', 'b'], modelSource: 'record' }),
     stored('pipeline-tc', 'd:J:TC2', 'grok-summary-json'), // the retired Grok source: never carried
     stored('plan-scenario', 'BCIN-2:plan', 'qa-test-plan'),
     stored('defect', 'BCIN-5', 'jira-issue'),
-    stored('verify', 'BCED-8036', 'jira-issue', { label: 'pass', usage: { covered: false } }),
+    stored('verify', 'BCED-8036', 'jira-issue', { label: 'pass', records: { ids: ['task-metric:y'], costUsd: null } }),
+    stored('task-metric', 'qa-wdio-fix-jobs:A', 'taskmetrics', { skill: 'qa-wdio-fix-jobs', costUsd: 1 }),
   ]
   const ids = (read) => carriedRows(rows, new Set(read)).map((r) => r.id)
 
-  it('session rows when usage was not read; run rows when their own source was not read; never other lanes', () => {
-    expect(ids(['fixjobs', 'skills', 'jira'])).toEqual(['session-usage:claude:s1'])
-    expect(ids(['usage', 'jira'])).toEqual(['fix:direct:TC1', 'plan-scenario:BCIN-2:plan'])
-    expect(ids(['usage', 'fixjobs', 'skills', 'jira'])).toEqual([])
+  it('records when taskmetrics was not read; run rows when their own source was not read; never the usage lanes or other lanes', () => {
+    expect(ids(['fixjobs', 'skills', 'jira'])).toEqual(['task-metric:qa-wdio-fix-jobs:A'])
+    expect(ids(['usage', 'jira', 'taskmetrics'])).toEqual(['fix:direct:TC1', 'plan-scenario:BCIN-2:plan'])
+    expect(ids(['fixjobs', 'skills', 'jira', 'taskmetrics'])).toEqual([])
   })
 
-  // An rtt-verify session pays for verify rows (Jira). A collect whose Jira read failed or was
-  // skipped must still join it, or the session reads "unmatched" and RTT verify loses its spend.
-  it('verify rows when Jira was not read, without their old usage facts', () => {
-    expect(ids(['usage', 'fixjobs', 'skills'])).toEqual(['verify:BCED-8036'])
-    expect(carriedRows(rows, new Set(['usage'])).find((r) => r.lane === 'verify').facts).toEqual({ label: 'pass' })
+  it('a collect that does not read usage carries no session or run-cost row', () => {
+    expect(ids(['fixjobs', 'skills', 'jira', 'taskmetrics'])).toEqual([])
+    expect(ids([])).not.toContain('session-usage:claude:s1')
+    expect(ids([])).not.toContain('run-cost:claude:s1:qa-test-plan/BCIN-2')
   })
 
-  it('drops the stored revision and the run row\'s old usage facts (the join recomputes them); session rows keep theirs', () => {
-    const [session, fix] = carriedRows(rows, new Set())
-    expect(session).not.toHaveProperty('revision')
-    expect(session.facts.attribution).toEqual({ class: 'single', rowIds: [] })
+  // A defect-verify record links verify rows (Jira). A collect whose Jira read failed or was skipped must
+  // still join them, or the verify rows lose their records.
+  it('verify rows when Jira was not read, without their old link facts', () => {
+    expect(ids(['fixjobs', 'skills', 'taskmetrics'])).toEqual(['verify:BCED-8036'])
+    expect(carriedRows(rows, new Set(['taskmetrics'])).find((r) => r.lane === 'verify').facts).toEqual({ label: 'pass' })
+  })
+
+  it('drops the stored revision and the run row\'s old link facts, legacy usage included (the join recomputes them); records keep theirs', () => {
+    const carried = carriedRows(rows, new Set())
+    const fix = carried.find((r) => r.lane === 'fix')
+    const record = carried.find((r) => r.lane === 'task-metric')
     expect(fix).not.toHaveProperty('revision')
     expect(fix.facts).toEqual({ outcome: 'green' })
-    expect(rows[1].facts.usage).toEqual({ covered: true })
+    expect(record).not.toHaveProperty('revision')
+    expect(record.facts).toEqual({ skill: 'qa-wdio-fix-jobs', costUsd: 1 })
+    expect(rows[2].facts.usage).toEqual({ covered: true })
   })
 })
 
-describe('run-cost rows follow the session rows (SPEC-verify-areview-cost §4.8)', () => {
-  const runCost = (id, transcriptFound, usd, revision = 2) => ({
-    id: `run-cost:claude:${id}`, lane: 'run-cost', date: '2026-11-21', project: null, view: null, job: null, model: null, revision,
-    source: { kind: 'usage-run-cost', ref: `output/${id}`, hash: null, readAt: 't' },
-    facts: { runDir: id, totals: usd === null ? null : { usd }, session: { transcriptFound, pricedTotal: { usd } } },
-  })
+// Review finding 6: a carried row whose model came from its records must not keep that model, or a carry that links
+// no record labels it (e.g. 'mixed') as declared. The reader's hint (facts.declaredModel, set when linking) comes back.
+describe('carriedRows: a record-derived model is replaced by the reader\'s hint', () => {
+  const unit = (model, facts) => ({ id: 'plan-scenario:BCIN-1:x', lane: 'plan-scenario', date: '2026-11-20', project: null, view: null, job: null, model, source: { kind: 'qa-test-plan', ref: 'qa-test-plan/BCIN-1/x' }, facts })
+  const carry = (row) => carriedRows([row], new Set(['taskmetrics']))[0]
+  const records = { ids: ['task-metric:r'], costUsd: null }
 
-  it('carried with their revision dropped when usage was not read, never otherwise', () => {
-    const stored = [runCost('s1:automation-review/a/d', true, 3)]
-    const { revision: _revision, ...plain } = stored[0]
-    expect(carriedRows(stored, new Set(['jira', 'fixjobs']))).toEqual([plain])
-    expect(carriedRows(stored, new Set(['usage']))).toEqual([])
+  it('restores the hint the reader gave, or null when it gave none', () => {
+    const hinted = carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record', declaredModel: 'claude-opus-5-5' }))
+    expect([hinted.model, hinted.facts]).toEqual(['claude-opus-5-5', {}])
+    expect(carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record' })).model).toBeNull()
   })
-
-  it('a rerun whose session log is gone keeps the stored split, like the session row keeps its cached reading', () => {
-    const stored = [runCost('s1:r1', true, 3, 4), runCost('s2:r2', true, 5), runCost('s3:r3', false, null)]
-    const fresh = [runCost('s1:r1', false, null, undefined), runCost('s2:r2', true, 6, undefined), runCost('s3:r3', false, null, undefined), runCost('s4:r4', false, null, undefined)]
-    const kept = keepStoredRunCost(fresh, stored)
-    expect(kept.map((r) => r.facts.session.pricedTotal.usd)).toEqual([3, 6, null, null])
-    expect(kept[0]).not.toHaveProperty('revision')
-    expect(stored[0].revision).toBe(4)
+  it('a declared model stays (it is the reader\'s own hint)', () => {
+    expect(carry(unit('claude-opus-5-5', { modelSource: 'declared' })).model).toBe('claude-opus-5-5')
   })
-
-  it('leaves other lanes alone', () => {
-    const row = { id: 'session-usage:claude:s1', lane: 'session-usage', facts: { status: 'not-covered' } }
-    expect(keepStoredRunCost([row], [{ ...row, facts: { status: 'reported' } }])).toEqual([row])
+  it('carried and joined with no record: never "mixed" marked declared', () => {
+    const [none] = linkRecords([carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record' }))])
+    expect([none.model, none.facts.modelSource]).toEqual([null, undefined])
+    const [hint] = linkRecords([carry(unit('mixed', { records, models: ['a', 'b'], modelSource: 'record', declaredModel: 'claude-opus-5-5' }))])
+    expect([hint.model, hint.facts.modelSource]).toEqual(['claude-opus-5-5', 'declared'])
   })
 })
 

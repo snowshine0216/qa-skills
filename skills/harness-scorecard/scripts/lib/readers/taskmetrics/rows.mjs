@@ -5,8 +5,8 @@
 // their numbers and names, never their timestamps. Steps keep their plain numbers (null stays null); context is a
 // shallow copy of the validator-checked flat scalars, so a view reads cases_*, *_machine_seconds etc. directly.
 import { rowId } from '../../../../../../lib/scorecard-ledger/rowId.mjs'
-import { shanghaiDay } from '../usage/sessionRows.mjs'
 
+const shanghaiDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date(iso))
 const startedMs = (a) => Date.parse(a?.started_at)
 const runDayOf = (r) => {
   const starts = (r.attempts ?? []).map(startedMs).filter(Number.isFinite)
@@ -15,9 +15,12 @@ const runDayOf = (r) => {
 
 const attemptOf = (a) => ({ n: a.n, kind: a.kind, outcome: a.outcome, model: a.model, elapsed_seconds: a.elapsed_seconds, llm_cost_usd: a.llm_cost_usd })
 
+// model / effort: optional step keys (SPEC defect-verify-auto-mode A6), kept only when the record has them.
+const optional = (s, key) => (s[key] === undefined ? {} : { [key]: s[key] })
 const stepOf = (s) => ({
   name: s.name, group: s.group, phase: s.phase ?? null, status: s.status ?? null, llm_cost_usd: s.llm_cost_usd,
   tokens: s.tokens, ai_seconds: s.ai_seconds, wall_seconds: s.wall_seconds, machine_seconds: s.machine_seconds,
+  ...optional(s, 'model'), ...optional(s, 'effort'),
 })
 
 // failed / skipped: an owner-review gate closed with --fail / --skip (qa-test-plan rounds.mjs, T27c).

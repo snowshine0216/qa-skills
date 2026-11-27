@@ -1,9 +1,9 @@
 // Evidence for one plan (SPEC-unit-details §2.7, N1). Pure: the plan bundle from
 // GET /api/evidence-bundle → the #evidence-dialog content. Header (feature, folder, status, case
-// count), coverage of the plan, the plan's files and sessions, and each run of the feature. Every
+// count), coverage of the plan, the plan's files, sessions and task-metric records, and each run of the feature. Every
 // string is escaped; files open in the viewer.
 import { esc } from '../format.js';
-import { fileItem, list, nameOf, receiptItem, sessionList, unreadLabel } from './evidenceItems.js';
+import { fileItem, list, nameOf, receiptItem, recordList, sessionList, unreadLabel } from './evidenceItems.js';
 import { coverageSection } from './planEvidencePanel.js';
 import { jiraLink } from './jira.js';
 import { chip } from './primitives.js';
@@ -33,7 +33,9 @@ const filesSection = (p, folder) => `<section class="evidence-section" aria-labe
       caseFiles(p.caseFiles ?? []),
     ]) : `<p class="note">No plan folder under output/qa-test-plan/${esc(folder ?? '')}/ on this machine.</p>`}
     <h4>Plan sessions</h4>
-    ${p.sessions?.length ? list(p.sessions.map(receiptItem)) : '<p class="note">No plan session was recorded for this plan: no receipt in the plan folder and no session in the cost ledger.</p>'}
+    ${p.sessions?.length ? list(p.sessions.map(receiptItem)) : '<p class="note">No plan session was recorded for this plan: no receipt in the plan folder.</p>'}
+    <h4>Task-metric records</h4>
+    ${recordList(p.records)}
   </section>`;
 
 const runChip = (r) => (r.unread ? chip(unreadLabel(r), 'pending') : chip(r.state ?? 'read', 'ok'));
@@ -43,6 +45,8 @@ const runBlock = (r) => `<details class="evidence-run">
     ${list([fileItem(r.results, 'Run report (test-results.md)')])}
     <h4>Session</h4>
     ${sessionList(r.session?.receipts, r.session?.laneBrief)}
+    <h4>Task-metric records</h4>
+    ${recordList(r.records)}
   </details>`;
 
 const runsSection = (feature, runs) => `<section class="evidence-section" aria-label="Runs"><h3>Runs of ${esc(feature ?? '')}</h3>

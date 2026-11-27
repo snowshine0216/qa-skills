@@ -9,7 +9,7 @@ import { FUNCTIONS, costStepSkillsOf, isReleaseScoped } from '../metrics/functio
 import { pipelineDrill } from './pipelineDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
-import { costSessions } from './costSessions.mjs'
+import { costRecords } from './costRecords.mjs'
 import { costSteps } from './costSteps.mjs'
 import { COST_STEP_VIEWS } from './costStepViews.mjs'
 import { allFeaturesRow, featureTable } from './featureTable.mjs'
@@ -20,6 +20,7 @@ import { newestRelease } from '../delivery/releases.mjs'
 import { formalTab } from './formalTab.mjs'
 import { featureRounds } from './featureRounds.mjs'
 import { defectVerify } from './defectVerify.mjs'
+import { coverageByOwner, coverageScope } from './verifyOwners.mjs'
 
 const reply = (status, body) => ({ status, body })
 const WORKFLOW_METRICS = new Set(['defect.precision', 'defect.count'])
@@ -47,13 +48,18 @@ const functionBlock = (fn, rows, options) => ({
   skills: COST_SKILLS.filter((s) => fn.skills.includes(s.key)).map((s) => skillBlock(s, rows, options)),
   totals: { cost: computeOne(`cost.total:${fn.id}`, rows, options), time: computeOne(`time.active-total:${fn.id}`, rows, options) },
   turnaround: fn.turnaround.map((id) => computeOne(id, rows, options)),
-  sessions: costSessions(fn, rows, options),
+  // The task-metric records behind the Spend (SPEC-records-only T39): path, attempts and cost source.
+  records: costRecords(fn, rows, options),
   // Cost by step (SPEC-verify-areview-cost §4.1) or by stage (§4.4): costStepViews.mjs.
   ...(Object.hasOwn(COST_STEP_VIEWS, fn.id) ? { costSteps: costSteps(rows, { ...COST_STEP_VIEWS[fn.id], skills: costStepSkillsOf(fn), filter: options.filter }) } : {}),
   // New feature test: escapes, and Cost by feature → round (SPEC-plan-run-metrics M5, featureRounds.mjs).
   ...(fn.id === 'new-feature-test' ? { escapes: escapeTab(rows, options), featureRounds: featureRounds(rows, options) } : {}),
   // Defect verify: defect → run → stage drilldown, batch overhead, stage table (SPEC-verify-metrics, defectVerify.mjs).
-  ...(fn.id === 'defect-verify' ? { defectVerify: defectVerify(rows, options) } : {}),
+  // and the coverage tile's scope and QA owner drilldown (SPEC defect-verify-auto-mode B2, B3, verifyOwners.mjs).
+  ...(fn.id === 'defect-verify' ? {
+    defectVerify: defectVerify(rows, options),
+    verifyCoverage: { scope: coverageScope(options.receipts), owners: coverageByOwner(rows, options) },
+  } : {}),
   // Automation fix (SPEC-verify-areview-cost §4.3): every fix episode of both origins, in the page filter.
   ...(fn.id === 'automation-fix' ? { fixes: fixEpisodes(rows.filter(rowPredicate(options.filter))) } : {}),
   // Formal verification (SPEC-scorecard-formal-tab §3): funnels, PBT runs, plan-run costs, side by side, surfaces.
@@ -61,9 +67,9 @@ const functionBlock = (fn, rows, options) => ({
 })
 
 // A release-scoped function (Feature delivery, SPEC-feature-delivery §6): no counts, cost, time,
-// model or sessions; its metrics are for the newest tracked release (the tab picks any other).
+// model or records; its metrics are for the newest tracked release (the tab picks any other).
 const deliveryBlock = (fn, ledger, options) => ({
-  id: fn.id, name: fn.name, workflow: null, counts: [], skills: [], totals: null, turnaround: [], sessions: null,
+  id: fn.id, name: fn.name, workflow: null, counts: [], skills: [], totals: null, turnaround: [], records: null,
   metrics: fn.metrics.map((id) => computeOne(id, ledger.rows, deliveryOptions(options, newestRelease(ledger.deliveryReleases ?? [])))),
 })
 const blockOf = (fn, ledger, options) => (isReleaseScoped(fn) ? deliveryBlock(fn, ledger, options) : functionBlock(fn, ledger.rows, options))

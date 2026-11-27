@@ -3,6 +3,11 @@ const source = { kind: 'test', ref: 't', hash: null, readAt: '2026-11-26T00:00:0
 
 export const attempt = (n, kind, cost, elapsed = 10, outcome = 'ok') => ({ n, kind, outcome, model: 'm', elapsed_seconds: elapsed, llm_cost_usd: cost })
 
+// A record step (readers/taskmetrics/rows.mjs stepOf): ai = ai_seconds, tokens; unknown stays null.
+export const step = (name, { ai = null, tokens = null, usd = 0, wall = null } = {}) => ({
+  name, group: 'agent', phase: null, status: 'ok', llm_cost_usd: usd, tokens, ai_seconds: ai, wall_seconds: wall, machine_seconds: null,
+})
+
 // A task-metric row. facts override any default; attempts default to one `judge` attempt of `costUsd`.
 export const tm = (key, { date = '2026-11-26', view = 'Grid', job = 'J1', type = 'failure_triage', skill = 'automation-review', costUsd = 1, attempts, ...facts } = {}) => {
   const list = attempts ?? [attempt(1, 'judge', costUsd)]

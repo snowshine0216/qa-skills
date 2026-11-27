@@ -58,7 +58,7 @@ The mode defaults to **auto** and is written to `<RUN_DIR>/mode.json` (`{ mode, 
 ```text
 <RUN_DIR>/
   mode.json                 { mode: auto|interactive, at } written by start
-  receipts/session-*.json   start/end stamp (scorecard prices the session)
+  receipts/session-*.json   start/end stamp (the end step prices the session in its window)
   trace.jsonl               step open/close records
   inclusion.json            build-inclusion --json result
   cases.json                approved case list

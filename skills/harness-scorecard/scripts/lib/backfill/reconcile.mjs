@@ -1,5 +1,5 @@
 // The backfill's reconciliation (design-backfill.md T35, decision 2). Pure. Per skill the reference is what the
-// scorecard pays that skill today: Σ facts.costUsd over skillSessionRows(rows, skill) (metrics/skillSessions.mjs:
+// scorecard pays that skill today: Σ facts.costUsd over skillSessionRows(rows, skill) (skillSessions.mjs:
 // a session with the skill's run-cost rows counts only its split, sessionSplit.mjs, never the rest of the session),
 // for the sessions that stamped the skill, on or after RECEIPTS_SINCE, with a USD value (hasSessionUsd). These are
 // the amounts metrics/totals.mjs adds for a function. Transcript-priced runs are compared with the ledger split of
@@ -8,8 +8,8 @@
 // A transcript run with no ledger row at all is "records only", outside the reference.
 import { SUM_TOLERANCE } from '../../../../../lib/task-metrics/schema.mjs'
 import { RECEIPTS_SINCE } from '../metrics/costSkills.mjs'
-import { hasSessionUsd } from '../metrics/sessionSpend.mjs'
-import { skillSessionRows } from '../metrics/skillSessions.mjs'
+import { hasSessionUsd } from './sessionSpend.mjs'
+import { skillSessionRows } from './skillSessions.mjs'
 import { runSkillOf } from '../readers/usage/stamps.mjs'
 import { usageKey } from './usageIndex.mjs'
 

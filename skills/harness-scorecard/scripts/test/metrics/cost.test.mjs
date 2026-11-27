@@ -3,14 +3,12 @@ import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { CATALOG, catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { COST_SKILLS, RECEIPTS_SINCE } from '../../lib/metrics/costSkills.mjs'
-import { sessionTokens } from '../../lib/metrics/costPopulation.mjs'
 import { traceOf } from '../../lib/metrics/trace.mjs'
-import { COST_SOURCES, TOKENS, covered, fixRow, notCovered, pipelineRow, run1, sessionRow } from './costFixtures.mjs'
+import { COST_SOURCES, fixRow, pipelineRow } from './costFixtures.mjs'
 import { attempt, tm } from './taskMetricFixtures.mjs'
 
 const ctx = { sources: COST_SOURCES, asOf: '2026-11-30' }
 const run = (id, rows, extra = {}) => METRIC_FUNCTIONS[id](rows, { ...ctx, ...extra })
-const S = (sid) => `session-usage:claude:${sid}`
 
 describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () => {
   it('RECEIPTS_SINCE is the day the stamps shipped', () => {
@@ -31,167 +29,108 @@ describe('cost metric ids: one id per (metric, skill), `<metric>:<skill>`', () =
     expect(ids).not.toContain('tokens.per-success:hand')
   })
 
-  it('cost.coverage is a rate; the other three are ratios of sums; all need the usage source and the success sources', () => {
-    expect(catalogEntry('cost.coverage:plan')).toMatchObject({ kind: 'rate', better: 'higher', stage: 2, requiredSources: ['qa-test-plan', 'usage'] })
-    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['github', 'usage'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix'] })
+  it('cost.coverage is a rate; the other three are ratios of sums; all need the taskmetrics source and the success sources (T37)', () => {
+    expect(catalogEntry('cost.coverage:plan')).toMatchObject({ kind: 'rate', better: 'higher', stage: 2, requiredSources: ['qa-test-plan', 'taskmetrics'] })
+    expect(catalogEntry('cost.per-success:fixdirect')).toMatchObject({ kind: 'ratio', better: 'lower', requiredSources: ['github', 'taskmetrics'], optionalSources: ['qa-wdio-fix-jobs', 'areview-fix'] })
     expect(catalogEntry('cost.per-run:fixdirect').dims).toContain('model')
   })
 })
 
-describe('sessionTokens: the four disjoint categories summed; any null category = unknown', () => {
-  it('sums input, output, cache read and cache creation', () => {
-    expect(sessionTokens({ tokens: TOKENS(10, 20, 30, 40) })).toBe(100)
-  })
-  it('a null category or no tokens makes the session unknown, never zero', () => {
-    expect(sessionTokens({ tokens: TOKENS(10, 20, null, 40) })).toBeNull()
-    expect(sessionTokens({ tokens: null })).toBeNull()
-  })
-})
+// T37: plan, run, author and fixdirect read task-metric rows (taskCostMetrics.mjs). A record pays its run in
+// full; the session-population rules (pending, before receipts, shared across skills) are gone with the sessions.
+const fixRecord = (key, costUsd, extra = {}) => tm(`wdio_fix:${key}`, { skill: 'qa-wdio-fix-jobs', type: 'wdio_fix_run', runId: key, view: null, job: null, pipeline: null, agentVerdict: null, date: '2026-11-16', costUsd, ...extra })
 
 describe('cost.coverage', () => {
-  const rows = [
-    fixRow('A', { usage: covered([S('s1')]) }),
-    fixRow('B', { outcome: 'refailed', usage: notCovered([S('s2')], true) }),
-    fixRow('C', { outcome: 'abandoned' }),
-    fixRow('P', { outcome: 'open', usage: covered([S('s3')]) }),
-    fixRow('OLD', { date: '2026-11-15', usage: covered([S('s0')]) }),
-    sessionRow('s1', [fixRow('A').id]), sessionRow('s2', [fixRow('B', { outcome: 'refailed' }).id], { status: 'tokens-only' }),
-    sessionRow('s3', [fixRow('P', { outcome: 'open' }).id]), sessionRow('s0', [fixRow('OLD', { date: '2026-11-15' }).id]),
-  ]
+  const rows = [fixRow('A'), fixRow('B', { outcome: 'refailed' }), fixRow('C', { outcome: 'abandoned' }),
+    fixRecord('run-a', 1), fixRecord('run-b', null, { attempts: [attempt(1, 'session', null)] }), fixRecord('run-c', null, { attempts: [attempt(1, 'session', null)] })]
 
-  it('covered ÷ settled runs since RECEIPTS_SINCE, with a Wilson CI; pending is a separate count; older runs are beforeReceipts', () => {
+  it('records with a known cost ÷ records, with a Wilson CI', () => {
     const result = run('cost.coverage:fixdirect', rows)
-    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3, pending: 1, notes: { beforeReceipts: 1, receiptsSince: '2026-11-16', successMetric: 'fix.success' } })
+    expect(result).toMatchObject({ state: 'ok', k: 1, n: 3 })
     expect(result.value).toBeCloseTo(1 / 3)
     expect(result.ci).not.toBeNull()
   })
 
-  it('without the usage source it is an error, never 0%', () => {
-    const noUsage = new Map([...COST_SOURCES].filter(([id]) => id !== 'usage'))
-    expect(run('cost.coverage:fixdirect', rows, { sources: noUsage })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:usage', value: null })
+  it('without the taskmetrics source it is an error, never 0%', () => {
+    const noTm = new Map([...COST_SOURCES].filter(([id]) => id !== 'taskmetrics'))
+    expect(run('cost.coverage:fixdirect', rows, { sources: noTm })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
   })
 })
 
-describe('cost.per-success / cost.per-run: spend per session, never per row', () => {
-  const five = ['A', 'B', 'C', 'D', 'E'].map((tc, i) => fixRow(tc, { outcome: i < 2 ? 'green' : 'refailed', usage: covered([S('s1')]) }))
-  const shared = sessionRow('s1', five.map((r) => r.id), { costUsd: 10, runs: run1('qa-wdio-fix-jobs', 'qa-wdio-fix-jobs/run-a') })
+describe('cost.per-success / cost.per-run: spend per record, never per row', () => {
+  const five = ['A', 'B', 'C', 'D', 'E'].map((tc, i) => fixRow(tc, { outcome: i < 2 ? 'green' : 'refailed' }))
 
-  it('a session paying for a 5-row run is counted once: 10 USD, 2 successes, 1 run (one stamped run folder)', () => {
-    expect(run('cost.per-success:fixdirect', [...five, shared])).toMatchObject({
-      state: 'ok', kind: 'ratio', value: 5, spendUsd: 10, successes: 2, runs: 1, sessions: 1, coverage: 1, ci: null, k: null, n: null, unitCount: 5,
+  it('a record paying for a 5-row run is counted once: 10 USD, 2 successes, 1 run', () => {
+    const rows = [...five, fixRecord('run-a', 10)]
+    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({
+      state: 'ok', kind: 'ratio', value: 5, spendUsd: 10, successes: 2, runs: 1, coverage: 1, ci: null, k: null, n: null, unitCount: 1,
     })
-    expect(run('cost.per-run:fixdirect', [...five, shared])).toMatchObject({ state: 'ok', value: 10, spendUsd: 10, runs: 1 })
+    expect(run('cost.per-run:fixdirect', rows)).toMatchObject({ state: 'ok', value: 10, spendUsd: 10, runs: 1 })
   })
 
-  it('a session with any pending row is left out with all its rows', () => {
-    const rows = [
-      fixRow('A', { usage: covered([S('s1')]) }), fixRow('P', { outcome: 'open', usage: covered([S('s1')]) }),
-      fixRow('C', { usage: covered([S('s2')]) }),
-      sessionRow('s1', [fixRow('A').id, fixRow('P').id], { cls: 'shared-skill', costUsd: 100 }), sessionRow('s2', [fixRow('C').id], { costUsd: 3 }),
-    ]
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ value: 3, spendUsd: 3, successes: 1, runs: 1, sessions: 1, notes: { sessionsLeftOut: { pending: 1 } } })
-  })
-
-  it('a session with a row before RECEIPTS_SINCE is left out', () => {
-    const old = fixRow('OLD', { date: '2026-11-15', usage: covered([S('s1')]) })
-    const rows = [old, fixRow('A', { usage: covered([S('s1')]) }), sessionRow('s1', [old.id, fixRow('A').id], { cls: 'shared-skill' })]
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', value: null, notes: { sessionsLeftOut: { beforeReceipts: 1 } } })
-  })
-
-  it('a shared-cross-skill session is never spend; its count and USD are in the notes', () => {
-    const rows = [fixRow('A', { usage: notCovered([S('x')]) }), fixRow('B', { usage: covered([S('s2')]) }),
-      sessionRow('x', [fixRow('A').id, 'author-pr:BCIN-1:r1'], { cls: 'shared-cross-skill', costUsd: 9 }), sessionRow('s2', [fixRow('B').id], { costUsd: 2 })]
-    const result = run('cost.per-success:fixdirect', rows)
-    expect(result).toMatchObject({ state: 'partial', value: 2, spendUsd: 2, coverage: 0.5, notes: { sharedCrossSkill: { sessions: 1, costUsd: 9, sessionIds: [S('x')] } } })
-    expect(result.reasons).toContain('COST_COVERAGE:1/2')
-  })
-
-  it('a reported session on a run that another session left unreported is not spend (the run is not covered)', () => {
-    const a = fixRow('A', { usage: notCovered([S('s1'), S('s2')], true) })
-    const rows = [a, sessionRow('s1', [a.id], { costUsd: 5 }), sessionRow('s2', [a.id], { status: 'tokens-only', runtime: 'claude' })]
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', notes: { sessionsLeftOut: { incomplete: 1, notReported: 1 } } })
-  })
-
-  it('zero successes among eligible sessions is unavailable, never 0 or a division by zero; cost per run still has a value', () => {
-    const rows = [fixRow('A', { outcome: 'refailed', usage: covered([S('s1')]) }), sessionRow('s1', [fixRow('A').id], { costUsd: 4 })]
+  it('zero successes is unavailable, never 0 or a division by zero; cost per run still has a value', () => {
+    const rows = [fixRow('A', { outcome: 'refailed' }), fixRecord('run-a', 4)]
     expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_COVERED_SUCCESS', value: null, spendUsd: 4, successes: 0 })
     expect(run('cost.per-run:fixdirect', rows)).toMatchObject({ state: 'ok', value: 4 })
   })
 
-  it('no sessions at all: unavailable', () => {
-    expect(run('cost.per-run:fixdirect', [fixRow('A')])).toMatchObject({ state: 'unavailable', reason: 'NO_ELIGIBLE_SESSIONS', value: null })
+  it('no records at all: unavailable', () => {
+    expect(run('cost.per-run:fixdirect', [fixRow('A')])).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS', value: null })
   })
 
-  it('pending units are left out of the success count and the coverage', () => {
-    const rows = [fixRow('P', { outcome: 'pending-window', usage: covered([S('s1')]) }), fixRow('A', { usage: covered([S('s2')]) }),
-      sessionRow('s1', [fixRow('P').id], { costUsd: 50 }), sessionRow('s2', [fixRow('A').id], { costUsd: 1 })]
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'ok', value: 1, coverage: 1, settled: 1 })
+  it('a pending unit is no success', () => {
+    const rows = [fixRow('P', { outcome: 'pending-window' }), fixRow('A'), fixRecord('run-a', 1)]
+    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'ok', value: 1, successes: 1, coverage: 1, settled: 1 })
   })
 })
 
-describe('spend belongs to the skill whose run the session stamped (§4.3)', () => {
-  const withRuns = (session, skill) => ({ ...session, facts: { ...session.facts, runs: [{ skill, runDir: 'x' }] } })
-  const rows = [fixRow('A', { usage: covered([S('s1')]) }), fixRow('B', { usage: covered([S('s2')]) })]
-
-  it('a session stamped by another skill (e.g. an automation-review session touching the same rows) is never this skill\'s spend', () => {
-    const own = withRuns(sessionRow('s1', [fixRow('A').id], { costUsd: 3 }), 'qa-wdio-fix-jobs')
-    const other = withRuns(sessionRow('s2', [fixRow('B').id], { costUsd: 50 }), 'automation-review')
-    expect(run('cost.per-success:fixdirect', [...rows, own, other])).toMatchObject({ spendUsd: 3, sessions: 1, notes: { sessionsLeftOut: { otherSkill: 1 } } })
+describe('spend belongs to the skill that wrote the record (§4.3)', () => {
+  it('another skill\'s record (e.g. automation-review triage on the same rows) is never this skill\'s spend', () => {
+    const rows = [fixRow('A'), fixRow('B'), fixRecord('run-a', 3), tm('triage-B', { costUsd: 50 })]
+    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ spendUsd: 3, runs: 1 })
+  })
+  it('a ratio from records carries no session count (records have none)', () => {
+    expect(run('cost.per-success:fixdirect', [fixRow('A'), fixRecord('run-a', 3)])).not.toHaveProperty('sessions')
   })
 })
 
 describe('tokens.per-success', () => {
-  it('counts reported and tokens-only (Codex) sessions; never adds tokens to USD', () => {
-    const a = fixRow('A', { usage: covered([S('s1')]) })
-    const b = fixRow('B', { usage: notCovered(['session-usage:codex:c1'], true) })
-    const rows = [a, b, sessionRow('s1', [a.id], { costUsd: 2, tokens: TOKENS(100, 100, 100, 100) }),
-      sessionRow('c1', [b.id], { status: 'tokens-only', runtime: 'codex', model: 'gpt-5.6-sol', tokens: TOKENS(200, 200, 200, 0) })]
-    expect(run('tokens.per-success:fixdirect', rows)).toMatchObject({ state: 'partial', value: 500, tokens: 1000, successes: 2, runs: 2, sessions: 2, coverage: 0.5 })
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ value: 2, spendUsd: 2, sessions: 1 })
-  })
-
-  it('a session with a null token category is left out of tokens', () => {
-    const a = fixRow('A', { usage: covered([S('s1')]) })
-    const rows = [a, sessionRow('s1', [a.id], { tokens: TOKENS(1, 1, null, 1) })]
-    expect(run('tokens.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', value: null })
-    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ state: 'ok', value: 1 })
+  it('a record with no step tokens → TOKENS_NOT_REPORTED, never a number; the USD is unaffected', () => {
+    const rows = [fixRow('A'), fixRow('B'), fixRecord('run-a', 2)]
+    expect(run('tokens.per-success:fixdirect', rows)).toMatchObject({ state: 'unavailable', reason: 'TOKENS_NOT_REPORTED', value: null })
+    expect(run('cost.per-success:fixdirect', rows)).toMatchObject({ value: 1, spendUsd: 2 })
   })
 })
 
 describe('success comes from the success metric itself', () => {
   const plan = (id, facts) => ({ ...fixRow(id), id: `plan-scenario:BCIN-2:${id}`, lane: 'plan-scenario', facts })
+  const record = (skill, type, runId, costUsd) => tm(`${type}:${runId}`, { skill, type, runId, view: null, job: null, pipeline: null, agentVerdict: null, date: '2026-11-16', costUsd })
 
   it('plan.approved: scenario rows under the same run are not runs; only the plan row counts', () => {
-    const p = plan('plan', { kind: 'plan', status: 'approved', usage: covered([S('s1')]) })
-    const sc = plan('sc1', { kind: 'scenario', inDraft: true, usage: covered([S('s1')]) })
-    const rows = [p, sc, sessionRow('s1', [p.id, sc.id], { costUsd: 6 })]
-    expect(run('cost.per-success:plan', rows)).toMatchObject({ state: 'ok', value: 6, successes: 1, runs: 1 })
+    const p = plan('plan', { kind: 'plan', status: 'approved' })
+    const sc = plan('sc1', { kind: 'scenario', inDraft: true })
+    expect(run('cost.per-success:plan', [p, sc, record('qa-test-plan', 'plan_round', 'BCIN-2', 6)])).toMatchObject({ state: 'ok', value: 6, successes: 1, runs: 1 })
   })
 
   it('run.detection: a confirmed finding (real or duplicate) is the success', () => {
-    const f = (id, verdict) => ({ ...fixRow(id), id: `run-finding:BCIN-3:${id}`, lane: 'run-finding', facts: { kind: 'finding', verdict, usage: covered([S('s1')]) } })
-    const rows = [f('1', 'real'), f('2', 'duplicate'), f('3', 'false-alarm'), sessionRow('s1', ['run-finding:BCIN-3:1', 'run-finding:BCIN-3:2', 'run-finding:BCIN-3:3'], { costUsd: 9 })]
-    expect(run('cost.per-success:run', rows)).toMatchObject({ value: 4.5, successes: 2, runs: 1, unitCount: 3 })
+    const f = (id, verdict) => ({ ...fixRow(id), id: `run-finding:BCIN-3:${id}`, lane: 'run-finding', facts: { kind: 'finding', verdict } })
+    const rows = [f('1', 'real'), f('2', 'duplicate'), f('3', 'false-alarm'), record('qa-test-run', 'test_run', '20261116-0900', 9)]
+    expect(run('cost.per-success:run', rows)).toMatchObject({ value: 4.5, successes: 2, runs: 1, unitCount: 1 })
   })
 })
 
-describe('trace: every cost number drills down to its sessions and run rows', () => {
-  it('lists the counted sessions with their cache-file refs, and the run rows as hits and misses', () => {
-    const a = fixRow('A', { usage: covered([S('s1')]) })
-    const b = fixRow('B', { outcome: 'refailed', usage: covered([S('s1')]) })
-    const rows = [a, b, sessionRow('s1', [a.id, b.id], { cls: 'shared-skill', costUsd: 7 })]
-    const trace = traceOf(run('cost.per-success:fixdirect', rows, { includeUnits: true }))
-    expect(trace.hits.map((t) => t.rowId)).toEqual([a.id])
-    expect(trace.misses.map((t) => t.rowId)).toEqual([b.id])
-    expect(trace.sessions).toEqual([{
-      rowId: S('s1'), status: 'reported', costUsd: 7, tokens: 4, attribution: 'shared-skill', runRowIds: [a.id, b.id],
-      source: expect.objectContaining({ ref: 'harness-scorecard/cache/usage/claude-s1.json' }),
-    }])
+describe('trace: every cost number drills down to its records', () => {
+  it('lists the records behind the number: hits have a known cost, misses do not', () => {
+    const known = fixRecord('run-a', 7)
+    const unknown = fixRecord('run-b', null, { attempts: [attempt(1, 'session', null)] })
+    const trace = traceOf(run('cost.per-run:fixdirect', [fixRow('A'), known, unknown], { includeUnits: true }))
+    expect(trace.hits.map((t) => t.rowId)).toEqual([known.id])
+    expect(trace.misses.map((t) => t.rowId)).toEqual([unknown.id])
+    expect(trace.sessions).toBeUndefined()
   })
 
-  it('without includeUnits there are no units or sessions on the result', () => {
-    const a = fixRow('A', { usage: covered([S('s1')]) })
-    const result = run('cost.per-success:fixdirect', [a, sessionRow('s1', [a.id])])
+  it('without includeUnits there are no units on the result', () => {
+    const result = run('cost.per-success:fixdirect', [fixRow('A'), fixRecord('run-a', 1)])
     expect(result.units).toBeUndefined()
     expect(result.sessionUnits).toBeUndefined()
   })

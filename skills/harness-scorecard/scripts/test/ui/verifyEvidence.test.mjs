@@ -15,9 +15,15 @@ const defectRow = {
   id: 'defect:BCED-8036', lane: 'defect', date: '2026-11-16', project: 'BCED', view: null, job: null, model: null, source,
   facts: { key: 'BCED-8036', summary: 'Grid selector targeting a dataset', status: 'Done', resolution: 'Done', resolutiondate: '2026-11-18T02:21:50.811-0500' },
 }
+// T41: the run's task-metric record gives the session's model; a stored session-usage row is never read.
+const record = {
+  id: 'task-metric:defect-verify:r1:BCED-8036', lane: 'task-metric', date: '2026-11-18', project: null, view: null, job: null, model: 'claude-opus-5-5',
+  source: { kind: 'taskmetrics', ref: 'defect-verify/BCED-8036/r1/metrics/defect_verification_BCED-8036.json', hash: null, readAt: '2026-11-18T03:00:00Z' },
+  facts: { skill: 'defect-verify', taskType: 'defect_verification', runId: 'r1', costUsd: 14.47, costSource: 'transcript', elapsedSeconds: 3580, attempts: [] },
+}
 const session = {
-  id: 'session-usage:claude:df5ecbea', lane: 'session-usage', date: '2026-11-18', project: null, view: null, job: null, model: null, source,
-  facts: { runtime: 'claude', sessionId: 'df5ecbea', status: 'reported', costUsd: 14.47, primaryModel: 'claude-opus-5-5', activeMs: 3580870 },
+  id: 'session-usage:claude:df5ecbea', lane: 'session-usage', date: '2026-11-18', project: null, view: null, job: null, model: 'claude-sonnet-5', source,
+  facts: { runtime: 'claude', sessionId: 'df5ecbea', status: 'reported', costUsd: 14.47, primaryModel: 'claude-sonnet-5', activeMs: 3580870 },
 }
 
 describe('listVerifyRuns (temp output folder)', () => {
@@ -62,7 +68,7 @@ describe('listVerifyRuns (temp output folder)', () => {
 
 describe('verifyBundle', () => {
   const runs = [{ run: 'r1', ref: 'defect-verify/BCED-8036/r1', results: 'defect-verify/BCED-8036/r1/results.md', headline: 'Pass', shots: [], receipts: [{ file: 'f.json', runtime: 'claude', sessionId: 'df5ecbea', startedAt: null, endedAt: null }] }]
-  const bundle = verifyBundle(verifyRow, [verifyRow, defectRow, session], runs)
+  const bundle = verifyBundle(verifyRow, [verifyRow, defectRow, session, record], runs)
   it('header: the defect, its Jira state, the verify label and why', () => {
     expect(bundle).toMatchObject({ id: 'verify:BCED-8036', kind: 'verify' })
     expect(bundle.header).toEqual({
@@ -71,8 +77,8 @@ describe('verifyBundle', () => {
       features: [], why: 'ai-verify-pass on 2026-11-18: decided by the AI (pass)',
     })
   })
-  it('each run keeps its files and shows its session with the reported cost and model', () => {
+  it('each run keeps its files and shows its session with its record\'s model; the session cost is not recorded', () => {
     expect(bundle.runs[0]).toMatchObject({ run: 'r1', results: 'defect-verify/BCED-8036/r1/results.md', headline: 'Pass' })
-    expect(bundle.runs[0].sessions[0]).toMatchObject({ sessionId: 'df5ecbea', costUsd: 14.47, model: 'claude-opus-5-5' })
+    expect(bundle.runs[0].sessions[0]).toMatchObject({ sessionId: 'df5ecbea', costUsd: null, model: 'claude-opus-5-5' })
   })
 })

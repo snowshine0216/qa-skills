@@ -195,7 +195,9 @@ review page and the hand report, then sign at the bottom. Once signed, `answerKe
   (`SOURCE_NOT_COLLECTED:usage`). The cost rules (METRICS-CATALOG §3 "Cost per success") are checked
   against a small synthetic ledger instead, `fixtures/answer-key-cost/ledger.json`. Its rows are the
   state **before** settle, so the test runs the §4.3 attribution first. `RECEIPTS_SINCE` = 2026-11-16,
-  all sources `ok`.
+  all sources `ok`. *(That fixture was removed on 2026-11-27 (SPEC-records-only T41). It held
+  `session-usage` rows, which are retired; cost now comes from `task-metric` rows. The worksheet below is
+  kept as history.)*
 
   Sessions (USD as reported; tokens = input + output + cache read + cache creation):
 

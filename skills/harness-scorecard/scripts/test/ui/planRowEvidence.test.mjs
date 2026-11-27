@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { bundleScope, evidenceBundle, evidenceTarget } from '../../lib/ui/evidenceBundle.mjs'
 import { planRowBundle } from '../../lib/ui/planRowEvidence.mjs'
+import { tm } from '../metrics/taskMetricFixtures.mjs'
 
 const PLAN = 'qa-test-plan/BCIN-1-web'
 const RUN = 'qa-test-run/BCIN-1-web/runs/20261101-0900'
@@ -18,7 +19,11 @@ const scenario = (caseId, facts = {}) => ({
 const feature = { id: 'feature:BCIN-1', lane: 'feature', date: '2026-10-01', facts: { summary: 'Cancel prompted reports' } }
 const runRow = { id: 'run-finding:BCIN-1-web:20261101-0900:run', lane: 'run-finding', date: '2026-11-01', model: 'claude-opus-5-5', facts: { kind: 'run', feature: 'BCIN-1-web', run: '20261101-0900', planKey: 'BCIN-1', runState: 'finished' } }
 const usage = { id: 'session-usage:claude:p1', lane: 'session-usage', facts: { runtime: 'claude', sessionId: 'p1', costUsd: 8.45, primaryModel: 'claude-opus-5-5', firstStartedAt: '2026-10-30T09:00:00.000Z', lastEndedAt: '2026-10-30T09:30:00.000Z', attribution: { rowIds: [planRow.id] } } }
-const ROWS = [planRow, scenario('TC-01'), scenario('TC-02', { inApproved: false }), scenario('TC-03', { inDraft: false }), feature, runRow, usage]
+// The task-metric records (SPEC-records-only T39) of the plan row's folder and of the run.
+const record = (row, ref) => ({ ...row, model: 'claude-opus-5-5', source: { ...row.source, kind: 'taskmetrics', ref } })
+const planRecord = record(tm('plan_round:BCIN-1-web:r1', { skill: 'qa-test-plan', type: 'plan_round', runId: 'BCIN-1-web', jiraKey: 'BCIN-1', costUsd: 8.45 }), `${PLAN}/metrics/plan_round_BCIN-1-web_r1.json`)
+const runRecord = record(tm('test_run:20261101-0900', { skill: 'qa-test-run', type: 'test_run', runId: '20261101-0900', jiraKey: 'BCIN-1', costUsd: 99.13 }), `${RUN}/metrics/test_run.json`)
+const ROWS = [planRow, scenario('TC-01'), scenario('TC-02', { inApproved: false }), scenario('TC-03', { inDraft: false }), feature, runRow, usage, planRecord, runRecord]
 
 const LISTING = Object.freeze({
   featureKey: 'BCIN-1',
@@ -53,21 +58,23 @@ describe('planRowBundle', () => {
   it('coverage: approved, covered, not covered, drafted and dropped cases of this plan folder', () => {
     expect(bundle.coverage).toMatchObject({ approved: 2, covered: 1, notCovered: ['TC-03'], drafted: 2, dropped: ['TC-02'], runsRead: 1, executed: 1 })
   })
-  it('plan files: test-plan.md, the frozen draft, the briefing and the case files, plus the plan sessions with cost', () => {
+  it('plan files: test-plan.md, the frozen draft, the briefing and the case files, plus the plan sessions (cost on the records, T41)', () => {
     expect(bundle.plan).toMatchObject({ folder: PLAN, planFile: `${PLAN}/test-plan.md`, briefing: `${PLAN}/briefing.md`, caseFiles: [`${PLAN}/cases/a.md`] })
     expect(bundle.plan.frozen.path).toBe(`${PLAN}/draft.frozen.md`)
-    expect(bundle.plan.sessions.map((s) => [s.sessionId, s.costUsd, s.role])).toEqual([['p1', 8.45, 'wrote the frozen draft']])
+    expect(bundle.plan.sessions.map((s) => [s.sessionId, s.costUsd, s.role])).toEqual([['p1', null, 'wrote the frozen draft']])
+    expect(bundle.plan.records.map((r) => [r.path, r.costUsd])).toEqual([[`${PLAN}/metrics/plan_round_BCIN-1-web_r1.json`, 8.45]])
   })
   it('runs: each run of the feature with date, state, its report and session', () => {
     expect(bundle.runs).toEqual([{
       folder: 'BCIN-1-web', run: '20261101-0900', ref: RUN, date: '2026-11-01', state: 'finished', unread: false, results: `${RUN}/test-results.md`,
       session: { receipts: [expect.objectContaining({ sessionId: 'r1', model: 'claude-opus-5-5' })], laneBrief: null },
+      records: [expect.objectContaining({ path: `${RUN}/metrics/test_run.json`, costUsd: 99.13 })],
     }])
   })
-  it('no listing: empty files and runs, sessions from the cost ledger only', () => {
+  it('no listing: empty files, sessions and runs; the plan records still come from the ledger', () => {
     const empty = planRowBundle(planRow, ROWS, null)
-    expect(empty.plan).toMatchObject({ folder: null, planFile: null, frozen: null, caseFiles: [] })
-    expect(empty.plan.sessions.map((s) => [s.sessionId, s.file])).toEqual([['p1', null]])
+    expect(empty.plan).toMatchObject({ folder: null, planFile: null, frozen: null, caseFiles: [], sessions: [] })
+    expect(empty.plan.records.map((r) => r.path)).toEqual([`${PLAN}/metrics/plan_round_BCIN-1-web_r1.json`])
     expect(empty.runs).toEqual([])
   })
 })

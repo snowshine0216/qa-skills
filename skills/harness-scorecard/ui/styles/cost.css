@@ -46,3 +46,20 @@ td.cost-col { min-width: 6.5rem; max-width: 9rem; }
 /* Cost by stage (SPEC-verify-areview-cost §4.4): a stage subtotal row, then its own step rows. */
 .cost-steps-table .stage-row th, .cost-steps-table .stage-row td { font-weight: 600; color: var(--ink); border-top: 2px solid var(--line); }
 .cost-steps-table .stage-step th[scope="row"] { padding-left: var(--s4); font-weight: 400; }
+
+/* Defect verify (SPEC defect-verify-auto-mode C1): a compact totals strip. */
+.stat-row-mini { gap: var(--s2); }
+.stat-row-mini .stat { padding: var(--s2) var(--s3); }
+.stat-row-mini .stat-value { font-size: 1rem; }
+.stat-row-mini .stat-detail { font-size: 10.5px; }
+
+/* Defect verify Cost by step (C6): a ticked step shows its ticket rows (no script); step tbodies stay apart. */
+.cs-tickets-table > tbody.cs-step + tbody.cs-step { border-top: 1px solid var(--line); }
+.cs-key { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.cs-pick { accent-color: var(--accent); margin: 0; }
+.cs-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.cs-ticket-row { display: none; }
+.cs-step:has(.cs-pick:checked) .cs-ticket-row { display: table-row; }
+.cs-step:has(.cs-pick:checked) .cs-step-row { background: var(--accent-soft); }
+.cs-ticket-row th[scope="row"] { padding-left: calc(var(--s4) + var(--s3)); font-weight: 400; }
+.cs-ticket-row td, .cs-ticket-row th { font-size: 12px; }

@@ -4,7 +4,7 @@
 // The Grok bots' sources and metrics are removed (SPEC-verify-areview-cost §4.2, D6): each one has its
 // automation-review form (areview.*, areviewhand.*, turnaround.hand-verdict:areview).
 import { COST_METRICS, COST_SKILLS, costMetricId } from './costSkills.mjs'
-import { FUNCTION_TASK_SOURCES, MIXED_TOTAL_FUNCTIONS, TASK_SOURCES } from './taskCost.mjs'
+import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from './taskCost.mjs'
 import { canonicalMetricId } from './functions.mjs'
 
 export const SOURCES = Object.freeze([
@@ -103,7 +103,7 @@ const STAGE_1 = [
   entry('escape.rate', 'Customer escape rate', 'rate', 'lower', ['jira', 'qa-test-plan', 'qa-test-run'], [], { dims: LANE_DIMS }),
 ]
 
-// Formal verification (SPEC-scorecard-formal-tab §2): the formal records and the plan run-cost split. No
+// Formal verification (SPEC-scorecard-formal-tab §2): the formal records and the plan_round records' steps. No
 // targets (ADR 0041); `better` is only the direction a number moves in, never a pass/fail line.
 const fv = (id, title, kind, better, requiredSources) => entry(id, title, kind, better, requiredSources, [], { dims: LANE_DIMS })
 const FORMAL = [
@@ -113,14 +113,14 @@ const FORMAL = [
   fv('formal.tla.able-to-fail', 'Model plans whose able-to-fail run broke a feature rule', 'rate', 'higher', ['formal-plans', 'formal-tlc']),
   fv('formal.pbt.runs', 'PBT runs', 'count', null, ['formal-pbt']),
   fv('formal.pbt.replayed', 'User-visible leads that passed the replay gate (of leads replayed)', 'rate', 'higher', ['formal-pbt']),
-  fv('formal.cost.model-share', 'Model steps share of the plan run USD (traced plan runs)', 'rate', 'lower', ['usage']),
+  fv('formal.cost.model-share', 'Model steps share of the plan run USD (traced plan runs)', 'rate', 'lower', ['taskmetrics']),
   fv('formal.base.backlog-open', 'Open base backlog rows', 'count', null, ['formal-base']),
 ]
 
 // Each cost metric needs its success metric's sources plus the usage receipts. A skill with no
 // success metric yet (success null) needs only the usage receipts, with the lane dimensions.
 const NO_SUCCESS = Object.freeze({ requiredSources: [], optionalSources: [], dims: LANE_DIMS })
-// An adopted skill (readers/usage/adopted.mjs) reads the `taskmetrics` source, not `usage` (SPEC D6); its entries
+// An adopted skill (taskCost.mjs TASK_SOURCES) reads the `taskmetrics` source, not `usage` (SPEC D6); its entries
 // also break down by attempt.
 const costEntries = () => COST_SKILLS.flatMap((skill) => {
   const success = skill.success === null ? NO_SUCCESS : STAGE_1.find((e) => e.id === skill.success)
@@ -133,16 +133,13 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
 const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification']
-// A function that reads task metrics needs the `taskmetrics` source; Automation fix and New feature test read their
-// sessions too, so `usage` stays required there and `taskmetrics` is optional (totals.mjs).
-const totalSources = (fn) => {
-  if (MIXED_TOTAL_FUNCTIONS.includes(fn)) return [['usage'], ['taskmetrics']]
-  return Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []]
-}
+// Every function total reads the `taskmetrics` source only (totals.mjs, T37); one with no skill keys (Formal
+// verification) has no records of its own, so it is unavailable once the source is read (T41).
+const totalSources = () => [['taskmetrics'], []]
 const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
-  entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
-  entry(`time.active-total:${fn}`, `${fn}: reported AI active time of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
+  entry(`cost.total:${fn}`, `${fn}: USD of its task-metric records`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
+  entry(`time.active-total:${fn}`, `${fn}: AI time of its task-metric records (step ai_seconds)`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),
 ])
 const turnaroundEntries = () => [
   entry('turnaround.hand-verdict:areview', 'Run created → hand verdict (days)', 'duration', 'lower', AREVIEW),

@@ -3,7 +3,7 @@
 // Order matters: fix-jobs tasks become direct fixes first, a direct fix with no recorded PR finds its PR
 // on GitHub (fixPrs.mjs), defects get their evidence, fix outcomes see every settled fix row, escapes
 // are marked once the run list is known, re-reported run issues take an earlier run's key
-// (recurrence.mjs), and session usage is joined last, to the final run rows. Expected defects are
+// (recurrence.mjs), and the run units are linked to their task-metric records last (usage.mjs). Expected defects are
 // not rows: run.detection computes them from corrected defect rows (metrics/runDetection.mjs,
 // SPEC-nft-authentic §4.4).
 import { directFixes, normalizePr } from './fixDirect.mjs'
@@ -12,14 +12,14 @@ import { settleFixOutcomes } from './fixOutcome.mjs'
 import { markEscapes } from './escapes.mjs'
 import { linkAuthorPrs } from './authorPrs.mjs'
 import { linkDefects } from './links.mjs'
-import { attachUsage } from './usage.mjs'
+import { linkRecords } from './usage.mjs'
 import { linkRecurrences } from './recurrence.mjs'
 
 const prMapOf = (prs) => new Map((prs ?? []).map((p) => [normalizePr(`${p.repo}#${p.number}`), p]))
 
 // prs: PR records (GitHub reader); defectEvidence: { KEY: merged PR count }; runs: run list
 // from the run reader or null; carried: already-settled stored rows of sources this collect did
-// not read (collector/merge.mjs carriedRows). They join usage only; a fresh row with the same id wins.
+// not read (collector/merge.mjs carriedRows). They join the records only; a fresh row with the same id wins.
 // readAt: the collect time, stamped on PR rows no author run produced (authorPrs.mjs).
 export const settle = ({ rows, prs = [], defectEvidence = {}, runs = null, asOf, readAt = `${asOf}T00:00:00.000Z`, carried = [] }) => {
   const prMap = prMapOf(prs)
@@ -29,5 +29,5 @@ export const settle = ({ rows, prs = [], defectEvidence = {}, runs = null, asOf,
   const authored = linkAuthorPrs(fixes, prMap, readAt)
   const settled = linkRecurrences(markEscapes(authored, runs))
   const fresh = new Set(settled.map((r) => r.id))
-  return attachUsage([...settled, ...carried.filter((r) => !fresh.has(r.id))])
+  return linkRecords([...settled, ...carried.filter((r) => !fresh.has(r.id))])
 }

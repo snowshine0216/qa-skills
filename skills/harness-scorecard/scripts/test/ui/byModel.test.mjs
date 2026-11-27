@@ -32,6 +32,12 @@ describe('modelRows joins the three breakdowns by model', () => {
     expect(rows.map((r) => r.tooFew)).toEqual([false, true, true])
     expect(rows[0].cost.tooFew).toBe(true)
   })
+  it('a model cell with no success count leaves it out of its tooltip', () => {
+    const none = modelRows({ success: [], cost: [{ key: 'm', result: ratio('cost.per-success:fixdirect', 4.5, { successes: null }), tooFew: false }], tokens: [] })
+    const html = renderByModel('fixdirect', none)
+    expect(html).toContain('title="$9.00 spent · 3 runs"')
+    expect(html).not.toContain('0 successes')
+  })
   it('renders success k/n, cost and tokens per success, with too-few rows muted', () => {
     const html = renderByModel('fixdirect', rows)
     expect(html).toContain('75%')

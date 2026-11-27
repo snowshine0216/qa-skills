@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { taskMetricRow } from '../../../lib/readers/taskmetrics/rows.mjs'
-import { validateTaskMetrics } from '../../../../../../lib/task-metrics/index.mjs'
+import { validateTaskMetrics } from '../../../../../../lib/task-metrics/validate.mjs'
 import { buildDefectRecord } from '../../../../../defect-verify/scripts/lib/verify/taskMetrics.mjs'
 import { validateRow } from '../../../lib/ledger/schema.mjs'
 
@@ -91,6 +91,16 @@ describe('taskMetricRow facts (T21)', () => {
     expect(row.facts.steps).toEqual(record.steps)
     expect(row.facts.context).toEqual({ jira_key: 'BCVE-7', env: 'tec-l-1', cases_planned: 4, comment_id: null })
     expect(leaksTimestamps(record, row)).toBe(false)
+  })
+
+  // SPEC defect-verify-auto-mode A6, C2, C6: a step's optional model and thinking effort reach the row.
+  it('a step keeps its optional model and effort; a step without them gains no key', () => {
+    const record = defectRecord()
+    const steps = [{ ...record.steps[0], model: 'claude-opus-5-5', effort: 'high' }, record.steps[1]]
+    const row = rowOf({ ...record, steps, context: { ...record.context, mode: 'auto', effort: 'high' } })
+    expect(row.facts.steps[0]).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' })
+    expect(Object.hasOwn(row.facts.steps[1], 'model')).toBe(false)
+    expect(row.facts.context).toMatchObject({ mode: 'auto', effort: 'high' })
   })
 
   it('a record without steps or context has null steps, context, jiraKey and gateWallSeconds', () => {

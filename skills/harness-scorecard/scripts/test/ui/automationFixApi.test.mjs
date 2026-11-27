@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { apiResponse } from '../../lib/ui/api.mjs'
 import { COST_STEP_VIEWS } from '../../lib/ui/costStepViews.mjs'
+import { recAttempt, recStep, recordRow } from './recordRows.mjs'
 
 const AS_OF = '2026-11-30'
 const source = (ref = 't', kind = 't') => ({ kind, ref, hash: null, readAt: '2026-11-16T00:00:00Z' })
@@ -70,13 +71,16 @@ describe('/api/functions → automation-fix', () => {
     expect(byTc.K_01).toMatchObject({ ending: 'proposal-only', proposalReason: null })
   })
 
-  it('carries Cost by step over both fix skills, a flat step view', () => {
+  it('carries Cost by step over both fix skills\' records, a flat step view', () => {
     expect(COST_STEP_VIEWS['automation-fix']).toEqual({})
-    const session = row('session-usage', 'claude:s1', '2026-11-21', { runtime: 'claude', sessionId: 's1', status: 'reported', costUsd: 2, activeMs: 60000,
-      runs: [{ skill: 'automation-review-fix', runDir: FIX_DIR }, { skill: 'qa-wdio-fix-jobs', runDir: FIX_DIR }], attribution: { class: 'single', rowIds: [], features: [] } })
-    const { costSteps } = fnOf([session])
-    expect(costSteps.runs.map((r) => r.runDir)).toContain(FIX_DIR)
-    expect(costSteps.steps.map((s) => s.name)).toEqual(['steps not recorded'])
+    const DIRECT_DIR = 'qa-wdio-fix-jobs/2026-11-21-grid'
+    const records = [
+      recordRow({ skill: 'automation-review', taskType: 'script_fix', runDir: FIX_DIR, steps: null, attempts: [recAttempt(1, 'fix', 1.5, { startedAt: '2026-11-21T02:00:00Z' })] }),
+      recordRow({ skill: 'qa-wdio-fix-jobs', taskType: 'wdio_fix_run', runDir: DIRECT_DIR, steps: [recStep('(not recorded)', 0.5, { ai: null, wall: null })], startedAt: '2026-11-21T03:00:00Z', source: 'backfill' }),
+    ]
+    const { costSteps } = fnOf(records)
+    expect(costSteps.runs.map((r) => r.runDir).sort()).toEqual([FIX_DIR, DIRECT_DIR])
+    expect(costSteps.steps.map((s) => [s.name, s.runs, s.usd])).toEqual([['(not recorded)', 2, 2]])
   })
 })
 

@@ -121,9 +121,9 @@ describe('metric catalog registry', () => {
     expect(catalogEntry('explore.live-minutes')).toMatchObject({ kind: 'total', better: 'lower', title: 'Explore invocation live minutes (setup, Bombadil runs, replays, postflight)' })
   })
 
-  it('cost.total:new-feature-test reads its sessions and, optionally, the qa-test-explore task metrics (X7b)', () => {
+  it('cost.total:new-feature-test reads the taskmetrics source only, the qa-test-explore records included (X7b, T37)', () => {
     ;['cost.total:new-feature-test', 'time.active-total:new-feature-test'].forEach((id) =>
-      expect(catalogEntry(id)).toMatchObject({ requiredSources: ['usage'], optionalSources: ['taskmetrics'] }))
+      expect(catalogEntry(id)).toMatchObject({ requiredSources: ['taskmetrics'], optionalSources: [] }))
   })
 
   it('every areview.* metric breaks down by pipeline and platform version', () => {

@@ -12,7 +12,7 @@ const bundle = (patch = {}) => ({
   runs: [{
     run: '20261118T0604Z-claude', ref: 'defect-verify/BCED-8036/20261118T0604Z-claude', results: 'defect-verify/BCED-8036/20261118T0604Z-claude/results.md',
     headline: 'BCED-8036 fix confirmation: Pass', shots: ['defect-verify/BCED-8036/20261118T0604Z-claude/screenshots/01-TC01.png'],
-    sessions: [{ file: 'defect-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', model: 'claude-opus-5-5', costUsd: 14.47, transcript: '~/.claude/projects/…/df5ecbea.jsonl', startedAt: '2026-11-18T06:04:59.812Z' }],
+    sessions: [{ file: 'defect-verify/BCED-8036/20261118T0604Z-claude/receipts/session-claude-df5ecbea.json', runtime: 'claude', sessionId: 'df5ecbea', model: 'claude-opus-5-5', costUsd: 14.47, startedAt: '2026-11-18T06:04:59.812Z' }],
   }],
   ...patch,
 })

@@ -1,27 +1,23 @@
 // The Formal verification tab's data (SPEC-scorecard-formal-tab §3): per-plan funnels, PBT runs, the plan
 // runs' cost by step, the same-key side by side and the base surfaces. Pure, over the fixture rows the
-// formal reader writes plus plain run-cost rows.
+// formal reader writes plus qa-test-plan plan_round records (task-metric rows, SPEC-records-only T38).
 import { rmSync } from 'node:fs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { readFormal } from '../../lib/readers/formal/index.mjs'
 import { formalTab } from '../../lib/ui/formalTab.mjs'
 import { READ_AT, formalRoot, outputOf, registryDirOf } from '../readers/formal/fixtureRoot.mjs'
+import { recStep, recordRow } from './recordRows.mjs'
 
 const MIN = 60_000
-const step = (name, usd, aiMs, extra = {}) => ({ name, usd, aiMs, wallMs: aiMs, gateWaitMs: 0, tokens: { input: usd * 1000, output: 0 }, ...extra })
-const runCost = (session, folder, stepsFrom, steps, totals) => ({
-  id: `run-cost:claude:${session}:qa-test-plan/${folder}`, lane: 'run-cost', date: '2026-11-24', project: null, view: null, job: null, model: null,
-  source: { kind: 'usage-claude', ref: 'r', hash: null, readAt: READ_AT }, corrections: [],
-  facts: { skill: 'qa-test-plan', runDir: `qa-test-plan/${folder}`, sessionId: session, stepsFrom, steps, totals },
+const step = (name, usd, aiMin, extra = {}) => recStep(name, usd, { ai: aiMin * 60, wall: aiMin * 60, ...extra })
+const planRound = (folder, steps, opts = {}) => recordRow({
+  skill: 'qa-test-plan', taskType: 'plan_round', runDir: `qa-test-plan/${folder}`, taskId: `plan_round:${folder}:r1`, steps,
+  startedAt: '2026-11-24T02:00:00Z', context: { jira_key: 'BCIN-6386', folder }, ...opts,
 })
-const session = (id, runDir, costUsd, activeMs) => ({
-  id: `session-usage:claude:${id}`, lane: 'session-usage', date: '2026-11-17', project: null, view: null, job: null, model: null,
-  source: { kind: 'usage-claude', ref: 'r', hash: null, readAt: READ_AT }, corrections: [],
-  facts: { status: 'reported', costUsd, activeMs, runs: [{ skill: 'qa-test-plan', runDir }] },
-})
+const NOT_RECORDED = (usd) => [recStep('(not recorded)', usd, { ai: null, wall: null })]
 const PILOT_STEPS = [
-  step('sources', 1.25, 15 * MIN), step('draft', 2.5, 30 * MIN), step('model-author', 3.25, 28 * MIN), step('model-run', 0.5, 8 * MIN),
-  step('model-author', 1.5, 14 * MIN), step('coverage', 0.75, 9 * MIN), step('freeze', 0.25, 4 * MIN), step('owner-review', 0, 0, { gateWaitMs: 70 * MIN, wallMs: 0 }),
+  step('sources', 1.25, 15), step('draft', 2.5, 30), step('model-author', 3.25, 28), step('model-run', 0.5, 8),
+  step('model-author', 1.5, 14), step('coverage', 0.75, 9), step('freeze', 0.25, 4), step('owner-review', 0, 0, { wall: 70 * 60 }),
 ]
 
 describe('formalTab', () => {
@@ -29,7 +25,7 @@ describe('formalTab', () => {
   beforeAll(() => {
     root = formalRoot()
     const rows = readFormal({ outputRoot: outputOf(root), registryDir: registryDirOf(root), readAt: READ_AT }).rows
-    const costs = [runCost('s1', 'BCIN-6386-formal', 'trace', PILOT_STEPS, { usd: 10, aiMs: 108 * MIN, tokens: { input: 10_000 } }), session('old', 'qa-test-plan/BCIN-6386', 6.4, 52 * MIN)]
+    const costs = [planRound('BCIN-6386-formal', PILOT_STEPS), planRound('BCIN-6386', NOT_RECORDED(6.4), { source: 'backfill' })]
     tab = { ...formalTab([...rows, ...costs], { filter: {} }), rawRows: [...rows, ...costs] }
   })
   afterAll(() => rmSync(root, { recursive: true, force: true }))
@@ -85,32 +81,35 @@ describe('formalTab', () => {
   })
 
   it('plan runs: steps in trace order with the model steps flagged, totals, and the owner gate beside the reported minutes', () => {
-    const [run] = tab.planRuns
-    expect(run).toMatchObject({ folder: 'BCIN-6386-formal', stepsFrom: 'trace', sessions: 1, ownerMinutes: 25, gateWaitMs: 70 * MIN, totals: { usd: 10, aiMs: 108 * MIN, tokens: 10_000 } })
+    const run = tab.planRuns.find((r) => r.folder === 'BCIN-6386-formal')
+    expect(run).toMatchObject({ folder: 'BCIN-6386-formal', stepsFrom: 'trace', records: 1, ownerMinutes: 25, gateWaitMs: 70 * MIN, totals: { usd: 10, aiMs: 108 * MIN, tokens: 10_000 } })
     expect(run.steps.map((s) => [s.name, s.model, s.usd])).toEqual([
       ['sources', false, 1.25], ['draft', false, 2.5], ['model-author', true, 4.75], ['model-run', true, 0.5], ['coverage', true, 0.75], ['freeze', false, 0.25], ['owner-review', false, 0],
     ])
     expect(run.model).toEqual({ usd: 6, aiMs: 59 * MIN, tokens: 6000 })
   })
 
-  it('side by side of the same key with and without a model; a single-run session pays the old plan', () => {
+  it('side by side of the same key with and without a model; each plan is paid by its own records', () => {
     expect(tab.sideBySide).toEqual([{
       key: 'BCIN-6386',
       plans: [
-        { folder: 'BCIN-6386', hasModel: false, cases: 30, questions: 3, alignmentRows: 3, usd: 6.4, aiMs: 52 * MIN, costFrom: 'session', ownerMinutes: null, gateWallMs: null },
-        { folder: 'BCIN-6386-formal', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, usd: 10, aiMs: 108 * MIN, costFrom: 'run-cost', ownerMinutes: 25, gateWallMs: 70 * MIN },
+        { folder: 'BCIN-6386', hasModel: false, cases: 30, questions: 3, alignmentRows: 3, usd: 6.4, aiMs: null, costFrom: 'record', ownerMinutes: null, gateWallMs: null },
+        { folder: 'BCIN-6386-formal', hasModel: true, cases: 34, questions: 5, alignmentRows: 6, usd: 10, aiMs: 108 * MIN, costFrom: 'record', ownerMinutes: 25, gateWallMs: 70 * MIN },
       ],
     }])
   })
 
-  it('a plan run with no stage trace and no run total: model measures unknown, the single-run session pays the side by side', () => {
-    const rows = [
-      ...tab.rawRows,
-      runCost('old', 'BCIN-6386', 'none', [], { usd: null, aiMs: null, tokens: null }),
-    ]
+  it('a plan run with no stage trace: its "(not recorded)" step as the record says, model measures unknown', () => {
+    const old = tab.planRuns.find((r) => r.folder === 'BCIN-6386')
+    expect(old).toMatchObject({ stepsFrom: 'none', model: { usd: null, aiMs: null, tokens: null }, totals: { usd: 6.4, aiMs: null, tokens: 6400 } })
+    expect(old.steps.map((s) => [s.name, s.model, s.usd])).toEqual([['(not recorded)', false, 6.4]])
+  })
+
+  it('an unpriced record: the plan run total and its side by side cost are unknown, never 0', () => {
+    const rows = [...tab.rawRows.filter((r) => !(r.lane === 'task-metric' && r.facts.runId === 'BCIN-6386')), planRound('BCIN-6386', NOT_RECORDED(null), { costUsd: null })]
     const next = formalTab(rows, { filter: {} })
-    expect(next.planRuns.find((r) => r.folder === 'BCIN-6386')).toMatchObject({ stepsFrom: 'none', model: { usd: null, aiMs: null, tokens: null }, totals: { usd: null } })
-    expect(next.sideBySide[0].plans[0]).toMatchObject({ folder: 'BCIN-6386', usd: 6.4, costFrom: 'session' })
+    expect(next.planRuns.find((r) => r.folder === 'BCIN-6386')).toMatchObject({ stepsFrom: 'none', totals: { usd: null } })
+    expect(next.sideBySide[0].plans[0]).toMatchObject({ folder: 'BCIN-6386', usd: null, costFrom: 'record' })
   })
 
   it('base surfaces with their open backlog rows (current state, not narrowed by the span)', () => {

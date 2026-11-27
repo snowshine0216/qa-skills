@@ -1,7 +1,7 @@
-// List items shared by the evidence panels (SPEC-data-accuracy §4.7, §4.9). Pure HTML; every string
-// escaped. Files are buttons (data-evidence-open) for the viewer; a transcript location is text to
-// copy, never a link.
-import { esc, usd } from '../format.js';
+// List items shared by the evidence panels (SPEC-data-accuracy §4.7, §4.9, SPEC-records-only T39). Pure HTML;
+// every string escaped. Files are buttons (data-evidence-open) for the viewer; a task-metric record path is text
+// to copy (records are never served), never a link.
+import { esc, plural, usd } from '../format.js';
 
 const NONE = '<li class="note">none</li>';
 export const list = (items) => `<ul class="evidence-list">${items.filter(Boolean).join('') || NONE}</ul>`;
@@ -25,16 +25,28 @@ export const unreadNote = (r) => `<p class="note">This run folder ${hasReceipts(
 const cost = (r) => (typeof r.costUsd === 'number' ? usd(r.costUsd) : 'cost not recorded');
 const minuteUtc = (iso) => (typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(iso) ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : null);
 const sessionNote = (r) => [`model ${shown(r.model)}`, esc(cost(r)), minuteUtc(r.startedAt)].filter(Boolean).join(' · ');
-const receiptLink = (r) => (r.file ? openButton(r.file, 'receipt') : '<span class="note">no receipt file; from the cost ledger</span>');
-const transcriptNote = (t) => (t ? `<span class="note evidence-path">Transcript (not served, copy the location): <span class="mono">${esc(t)}</span> ${copyButton(t, 'Copy location')}</span>` : '');
+const receiptLink = (r) => (r.file ? openButton(r.file, 'receipt') : '<span class="note">no receipt file</span>');
 
-// r: { file, runtime, sessionId, model, costUsd, transcript, startedAt?, role? }
+// r: { file, runtime, sessionId, model, costUsd, startedAt?, role? }
 export const receiptItem = (r) => `<li>Session <span class="mono">${shown(r.sessionId)}</span>${r.sessionId ? ` ${copyButton(r.sessionId, 'Copy id')}` : ''}
     ${r.role ? `<span class="stage-tag">${esc(r.role)}</span>` : ''}
-    <span class="note">${sessionNote(r)}</span> ${receiptLink(r)}
-    ${transcriptNote(r.transcript)}</li>`;
+    <span class="note">${sessionNote(r)}</span> ${receiptLink(r)}</li>`;
 
 export const sessionList = (receipts, laneBrief) => list([
   ...(receipts ?? []).map(receiptItem),
   laneBrief ? fileItem(laneBrief, 'Lane brief (the prompt the lane got)') : '',
 ]);
+
+// --- task-metric records -------------------------------------------------------------------
+// r: { path, skill, taskType, model, costUsd, costSource, attempts } (evidenceParts.mjs recordsUnder).
+const recordCost = (r) => (typeof r.costUsd === 'number' ? `${usd(r.costUsd)}${r.costSource ? ` (${r.costSource})` : ''}` : `cost not recorded${r.costSource ? ` (${r.costSource})` : ''}`);
+const attemptsOf = (r) => {
+  const attempts = r.attempts ?? [];
+  const kinds = attempts.map((a) => [a.kind, typeof a.costUsd === 'number' ? usd(a.costUsd) : null].filter(Boolean).join(' ')).join(', ');
+  return attempts.length ? `${plural(attempts.length, 'attempt')}${kinds ? `: ${kinds}` : ''}` : 'no attempt';
+};
+export const recordItem = (r) => `<li>${shown(r.taskType)} <span class="note">${[`model ${shown(r.model)}`, esc(recordCost(r)), esc(attemptsOf(r))].join(' · ')}</span>
+    <span class="mono note evidence-path">${shown(r.path)}</span>${r.path ? ` ${copyButton(r.path, 'Copy path')}` : ''}</li>`;
+
+export const recordList = (records) => ((records ?? []).length
+  ? list(records.map(recordItem)) : '<p class="note">No task-metric record for this folder.</p>');

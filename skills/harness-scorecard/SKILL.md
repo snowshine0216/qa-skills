@@ -17,7 +17,7 @@ the code must match it.
 
 ```bash
 bash skills/harness-scorecard/scripts/run.sh --self-test
-bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery,taskmetrics] [--release <r>] [--refresh]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = session stamps + ~/.claude/projects usage, read-only; areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
+bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery,taskmetrics] [--release <r>] [--refresh]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = the session stamps under output/ only, read-only, no rows (cost and time come from taskmetrics); areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
 bash skills/harness-scorecard/scripts/run.sh serve [--port 8126]                       # loopback dashboard; Refresh runs collect
 bash skills/harness-scorecard/scripts/run.sh serve --public [--port 8126]              # LAN can read (prints lanUrls); Refresh and answers only at 127.0.0.1 on this machine
 bash skills/harness-scorecard/scripts/run.sh delivery-release list|add <r>|remove <r>  # tracked Feature delivery releases (same file as the page's Releases panel); add checks Jira for ≥ 1 feature and does not sync
@@ -40,8 +40,8 @@ Output is one JSON object (`apiVersion: harness-scorecard/v1`). Exit codes: 0 ok
 
 Stored at the primary checkout under `output/harness-scorecard/` (`QA_SKILLS_MAIN_ROOT`
 overrides): `ledger.sqlite` (rebuildable) and `corrections.jsonl` (your answers; back it up).
-The `usage` source saves each session's usage reading to `cache/usage/<runtime>-<session-id>.json`
-(numbers and model ids only), so a session row survives its runtime deleting the log.
+The scorecard reads no session log. The `usage` source reads only the session stamps, which feed
+the evidence panels and run attribution. The old `session-usage` and `run-cost` rows are retired.
 Read-only everywhere: no GitHub, Jenkins or `~/Work` writes, and one Jira write only
 (SPEC-stage-3 §4): when you confirm an escape in Needs your input, the server adds the
 `ai-missed` label to that defect through `scripts/jira-label.sh add-ai-missed <KEY>` (the
@@ -60,8 +60,9 @@ Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeli
 
 The `taskmetrics` source reads every skill's `qa-task-metrics/v1` records
 (`output/**/metrics/*.json`, validated by `lib/task-metrics`). An invalid file is a warning, never
-a row. For the adopted skills, automation-review and defect-verify, cost, cost per success and time
-come only from these records, never from session logs. Without records the metric shows
+a row. Every cost, cost per success and time number comes only from these records, never from session
+logs. `lib/tests/noSessionLogInScorecard.test.mjs` fails if scorecard code names a session-log path.
+The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exception. Without records the metric shows
 `NO_TASK_METRICS`, and without the source it shows `SOURCE_NOT_COLLECTED:taskmetrics`.
 
 - **By pipeline:** every automation-review metric shows All pipelines plus `customapp`, `grid`,
@@ -76,3 +77,7 @@ come only from these records, never from session logs. Without records the metri
   [--limit N]`, or `/api/tc-fail-frequency`. Each row is one TC in one pipeline: failed rounds over
   reviewed rounds, last failure and its version, last class, current streak and Jira. MultiJob
   parents are left out.
+- **Defect verify coverage:** a defect is eligible when it is resolved Done and a QA owner on the QA consumption
+  team roster (`lib/qa-owners/consumption.json`) owns it or its feature. The tile names its scope, and
+  *Coverage by QA owner* lists eligible, verified and coverage per owner. Only the owner's account id and display
+  name are stored. Rows collected before this read *no QA owner recorded* until the next `collect --sources jira`.

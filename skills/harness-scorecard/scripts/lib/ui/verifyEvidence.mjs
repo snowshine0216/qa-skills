@@ -1,12 +1,12 @@
 // Evidence for one Defect verify (SPEC-unit-details §2.7). `listVerifyRuns` is the I/O boundary: the
 // strategy-test run folders under output/defect-verify/<KEY>/, read with the same bounded, symlink-safe
 // folder reader as the other evidence (evidenceListing.mjs). `verifyBundle` is pure: the verify row,
-// its defect's Jira state, why it counts, and each run with its files and its session (reported cost
-// and model from the usage row). Network logs (*-network.txt) are never listed or served.
+// its defect's Jira state, why it counts, and each run with its files and its sessions (the model of the run's
+// task-metric record; a session's cost is not recorded, T41). Network logs (*-network.txt) are never listed or served.
 import { join } from 'node:path'
 import { decisionReason } from '../metrics/verify.mjs'
 import { HEAD_BYTES, IMAGE, KEY, folderReader, headingTitle, readCapped, receiptsIn } from './evidenceListing.mjs'
-import { list, receiptView } from './evidenceParts.mjs'
+import { list, receiptView, recordsUnder } from './evidenceParts.mjs'
 
 const ROOT = 'defect-verify'
 const RESULTS = 'results.md'
@@ -45,11 +45,14 @@ const header = (target, defect) => {
   }
 }
 
+// The model of the run folder's first record (by path), or null.
+const recordModel = (rows, ref) => recordsUnder(rows, ref)[0]?.model ?? null
+
 // target: the verify row; rows: the ledger; runs: listVerifyRuns(...).
 export const verifyBundle = (target, rows, runs) => {
   const defect = rows.find((r) => r.id === `defect:${target.id.slice('verify:'.length)}`)
   return {
     id: target.id, kind: 'verify', header: header(target, defect),
-    runs: list(runs).map(({ receipts, ...run }) => ({ ...run, sessions: list(receipts).map(receiptView(rows, null)) })),
+    runs: list(runs).map(({ receipts, ...run }) => ({ ...run, sessions: list(receipts).map(receiptView(recordModel(rows, run.ref))) })),
   }
 }

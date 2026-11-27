@@ -61,5 +61,5 @@ export const featureTable = (rows, options) => {
     .sort((a, b) => b.units - a.units || a.key.localeCompare(b.key))
 }
 
-// The All features row (SPEC-unit-details §2.8): each session once, equal to the function's Spend.
+// The All features row (SPEC-unit-details §2.8): each task-metric record once, equal to the function's Spend.
 export const allFeaturesRow = (rows, options) => ({ cost: featureCost(rows, null, options) })

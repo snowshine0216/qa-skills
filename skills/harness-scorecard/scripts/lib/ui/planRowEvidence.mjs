@@ -1,10 +1,10 @@
 // Evidence for one plan (SPEC-unit-details §2.7, N1): the plan row behind "Plans that reached
 // approval". Pure: ledger rows + a folder listing of the plan row's own folder (evidenceListing.mjs
-// with planFolder) → header (feature, status, case count), coverage of the plan, the plan's files
-// and sessions, and every run of the feature. Paths are relative to the output folder, for GET
+// with planFolder) → header (feature, status, case count), coverage of the plan, the plan's files,
+// receipt sessions and task-metric records (SPEC-records-only T39), and every run of the feature with its records. Paths are relative to the output folder, for GET
 // /api/evidence-file; a missing folder gives an empty section, never an error.
-import { list, receiptView } from './evidenceParts.mjs'
-import { coverage, sessions } from './planEvidence.mjs'
+import { list, receiptView, recordsUnder } from './evidenceParts.mjs'
+import { coverage, planRecords, sessions } from './planEvidence.mjs'
 
 const featureTitle = (rows, key) => rows.find((r) => r.lane === 'feature' && r.id === `feature:${key}`)?.facts?.summary ?? null
 
@@ -18,7 +18,7 @@ const header = (target, rows) => {
 
 const planSection = (target, rows, plan) => ({
   folder: plan?.folder ?? null, planFile: plan?.planFile ?? null, frozen: plan?.frozen ?? null, briefing: plan?.briefing ?? null,
-  caseFiles: list(plan?.caseFiles), sessions: sessions(target, rows, plan),
+  caseFiles: list(plan?.caseFiles), sessions: sessions(target, rows, plan), records: planRecords(target, rows),
 })
 
 const sameRun = (entry) => (row) => row.lane === 'run-finding' && row.facts?.kind === 'run' && row.facts.feature === entry.folder && row.facts.run === entry.run
@@ -28,7 +28,8 @@ const runView = (rows) => (entry) => {
   return {
     folder: entry.folder, run: entry.run, ref: entry.ref, date: runRow?.date ?? null, state: runRow?.facts?.runState ?? null,
     unread: !entry.hasResults, results: entry.hasResults ? `${entry.ref}/test-results.md` : null,
-    session: { receipts: list(entry.receipts).map(receiptView(rows, runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    session: { receipts: list(entry.receipts).map(receiptView(runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    records: recordsUnder(rows, entry.ref),
   }
 }
 

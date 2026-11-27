@@ -1,4 +1,5 @@
 // JQL builders and token-paging outcomes for /rest/api/3/search/jql. Pure.
+import { jqlAccountList } from '../../../../../../lib/qa-owners/consumption.mjs'
 import { cfNumber } from './fields.mjs'
 
 // Claim labels, every verify label (SPEC-verify-labels) and ai-missed (SPEC-stage-3 §1): a
@@ -21,10 +22,15 @@ const assertDate = (cutoff) => {
 
 export const aiLabelJql = (cutoff) => `labels in (${AI_LABELS.join(', ')}) AND created >= "${assertDate(cutoff)}" ORDER BY key ASC`
 
-export const ownedJql = (qaOwnerId) => {
+// accounts: the QA owner roster (lib/qa-owners); empty = only you (currentUser()). A bad account id throws.
+export const ownedJql = (qaOwnerId, accounts = []) => {
   const number = cfNumber(qaOwnerId)
-  return number ? `cf[${number}] = currentUser() ORDER BY key ASC` : null
+  if (!number) return null
+  return accounts.length ? `cf[${number}] in (${jqlAccountList(accounts)}) ORDER BY key ASC` : `cf[${number}] = currentUser() ORDER BY key ASC`
 }
+
+// The owned search also reads the QA Owner field, so each owned issue keeps its owner (account id + name only).
+export const ownedFields = (qaOwnerId) => [...OWNED_FIELDS, qaOwnerId].filter(Boolean)
 
 const validKeys = (keys) => keys.filter((key) => KEY_RE.test(key))
 
