@@ -81,6 +81,8 @@ Only the report editor in V1 (profile `profiles/report-editor/`). Nothing is fil
   `real`; it counts for ADR 0061 only when also `--new` (not found by the scripted run).
 - Classes whose replay needs a Save, or a save check (INV_SAVED_CLEAN, INV_SAVE_ROUNDTRIP), come back INCONCLUSIVE:
   the replay tool has no step or oracle for them yet.
+- The connection sweep matches each connection's creation time (server clock) to our login windows (laptop clock,
+  5 s slack): it assumes the two clocks agree within 5 s, which the X9 live check confirms.
 
 ## Metrics
 
