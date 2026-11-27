@@ -1,7 +1,7 @@
 // Pure rules for the INV_RFR_RESETS_UNDO reading (X9a). A removal arms a reading of Undo for that removal; the
 // reading is taken once the grid shows the removal and settleMs have passed with no spinner. While a reading is
 // pending, exploration holds (spec.ts offers only Wait) for at most holdMs after the removal: in X9 attempt 1 a panel
-// tab, Switch to SQL View or Page-by click came 50-400 ms after each "x" and dropped the reading (undoChecked 0 in
+// tab, Switch to SQL View or Page-by click came 37-400 ms after each "x" and dropped the reading (undoChecked 0 in
 // both grid canaries). The tracker counts how each reading ends (undoChecked, undoUnapplied, undoDropped, undoReplaced).
 // No imports, no DOM: tracker.ts runs these in the page; vitest tests them (skills/qa-test-explore/scripts/test/pbtUndoRules.test.mjs).
 

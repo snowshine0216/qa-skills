@@ -129,7 +129,7 @@ const reading = () => {
 };
 export const explore = weighted(branches).when(() => !onLoginPage.current && !busy.current && !reading() && !atHome.current && !saveReading.current.modal && !tracker.current.undoHold);
 // A removal's Undo reading is pending: only Wait (and burstRepeat), for at most config.ts UNDO_HOLD_MS (undoRules.ts).
-// X9 attempt 1: a panel tab, Switch to SQL View or Page-by click came 50-400 ms after each "x" and dropped the reading.
+// X9 attempt 1: a panel tab, Switch to SQL View or Page-by click came 37-400 ms after each "x" and dropped the reading.
 export const waitForUndo = actions(() => (tracker.current.undoHold && !onLoginPage.current ? ["Wait"] : []));
 
 // Real-input bursts (BCIN-10935): right after a ready "x", Undo, Redo, Pause/Resume or Remove All click, the same

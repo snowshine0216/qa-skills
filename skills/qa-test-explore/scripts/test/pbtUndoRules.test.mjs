@@ -1,5 +1,5 @@
 // spec/undoRules.ts (X9a): the INV_RFR_RESETS_UNDO reading. X9 attempt 1 never took it (undoChecked 0 in both grid
-// canaries): a panel tab, Switch to SQL View or Page-by click came 50-400 ms after each "x", before UNDO_SETTLE_MS, and
+// canaries): a panel tab, Switch to SQL View or Page-by click came 37-400 ms after each "x", before UNDO_SETTLE_MS, and
 // dropped the pending reading. So a removal now holds exploration (only Wait) until the reading is taken, for at most
 // holdMs, and every way a reading ends is counted.
 import { describe, expect, it } from 'vitest';
