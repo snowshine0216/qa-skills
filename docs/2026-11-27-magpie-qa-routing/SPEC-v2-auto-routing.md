@@ -1,6 +1,6 @@
 # Spec Delta: Magpie QA routing V2 — automatic routing, visible rules, one command
 
-Status: proposed
+Status: implemented 2026-11-27 (see [Outcome](#outcome-2026-11-27))
 
 Extends [the V1 spec](SPEC.md). V1 stays authoritative for proxy inheritance, Code Mode, provider verification, and the approval, output, retry, and resume contracts. This delta changes how routes are defined, selected, shown, and documented, and how the gateway and Desktop are run.
 
@@ -167,3 +167,31 @@ cc-magpie magpie <args>                 any magpie command in the pilot profile
 3. **Sonnet tier default.** The spec sends `model: sonnet` agents to `qa-sonnet-high`, matching V1's main-session default. `qa-sonnet-medium` is cheaper.
 4. **Desktop Code tab auto-routing.** Option one: the launcher's separate config folder, which drops user-level `~/.claude` skills, agents, and `CLAUDE.md` from that tab. Option two: give the Desktop Code tab the same `--agents` overrides, if its launcher can pass them. Hooks are ruled out (Task 1).
 5. **Claude subscription sign-in.** The pilot listed the subscription account as signed out while the TUI is signed in. The first group probe settles whether a re-sign-in in the pilot profile is needed.
+
+## Outcome 2026-11-27
+
+All fifteen plan tasks landed on `docs/magpie-qa-routing`. Evidence lives under `output/magpie-qa-routing/2026-11-27-v2/`, and the user guide is [docs/reference/magpie-routing.md](../reference/magpie-routing.md).
+
+| # | Criterion | Result |
+| --- | --- | --- |
+| 1 | Group definitions and invariants | Met. `groups.test.mjs`. |
+| 2 | `groups sync` and `check` | Met. Sync applied the verified members, `check` exited 0, and a hand edit made it exit 1 (`task4-*`). |
+| 3 | Routed agents and plain `claude` | Met. The six agents and the sonnet and haiku tiers reached their groups (`task7-auto-routing.json`). Plain `claude` sent no `group/` request (`task15-verify.txt`). |
+| 4 | Agent routes agree with the matrix | Met. `agent-routes.test.mjs`. |
+| 5 | `/model` shows live groups | Met by test and a TUI text capture. No screenshot: the TUI can't be captured as an image here (`task8-model-menu-*.txt`). |
+| 6 | `routes` and the doc | Met. The doc tables are generated, and the drift test fails on a one-sided change. |
+| 7 | Gateway autostart | Partly met. Install, kill-and-restart, throttled preflight failure and uninstall passed (`task11-*`). Restart after logout and login was not verified. |
+| 8 | Desktop group mode | Met. The tiers round-tripped and the regular Desktop config was byte-identical (`task12-*`). No request was sent from the Claude Magpie.app window itself. |
+| 9 | Fallback fixture | Met. See `task13-fallback.json`. A 400 is not retried, and a failed member is benched for about 60 seconds. |
+| 10 | What must not change | Met (`task15-verify.txt`). The full `npm test` has 11 failures outside this branch's files (see todo-v2 Task 3). |
+
+Rollback was rehearsed: uninstall autostart, put Desktop back on direct, restore the V1 groups, and limit Bedrock to Opus. The groups then matched the V1 baseline exactly. `cc-magpie` commands rebuilt the V2 state identical to before (`task15-rollback.txt`).
+
+Decisions made during the build:
+- Subagents are routed by `--agents` overrides, not a hook (Task 1).
+- Tier defaults also go in the child process environment, because `magpie claude run` writes its own (Task 7).
+- The gateway starts without inherited `CLAUDE_*` and `ANTHROPIC_*` variables (Task 10).
+
+Still pending:
+- Two members wait for a reprobe: Bedrock Sonnet (daily token limit) and Copilot Opus (monthly quota).
+

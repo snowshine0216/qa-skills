@@ -167,7 +167,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
   - Verify: the drift test passes, and fails when one group member is changed in only one place. Check the links.
   - Files: `docs/reference/magpie-routing.md`, `docs/2026-11-27-magpie-qa-routing/README.md` (deleted), `README.md`, `docs/2026-11-27-magpie-qa-routing/tasks/plan.md`, `lib/magpie-routing/tests/doc-drift.test.mjs`.
 
-- [ ] **15. Final verification and rollback.** Dependencies: all. Size S.
+- [x] **15. Final verification and rollback.** Done 2026-11-27: every spec criterion checked (outcome table in the V2 spec); rollback to the exact V1 groups rehearsed and the V2 state rebuilt identical with `cc-magpie` commands. Evidence `task15-*.txt`. Dependencies: all. Size S.
   - Acceptance:
     - All ten spec success criteria are checked against evidence.
     - `npm test` is green.

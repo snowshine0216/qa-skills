@@ -1,6 +1,6 @@
 # Magpie provider integration and QA routing
 
-Status: provider order and proxy inheritance confirmed 2026-11-27. Rollout pending.
+Status: provider order and proxy inheritance confirmed 2026-11-27. V2 implemented the same day: groups as repository data, automatic subagent routing in `cc-magpie`, and Desktop tiers on groups. See [SPEC-v2-auto-routing.md](SPEC-v2-auto-routing.md) for what changed and [docs/reference/magpie-routing.md](../reference/magpie-routing.md) for current usage.
 
 ## Outcome
 
@@ -20,7 +20,7 @@ Use the existing Magpie installation to route QA work by skill and stage. Reuse 
 - Use the company Claude gateway at `https://claude-gw.microstrategy.com` for the Bedrock member of the Opus pool. Verify the gateway's client protocol, authentication method, and Opus 5.5 model ID before enabling it. Keep credentials and any credential-bearing proxy URLs local.
 - Use Copilot solely for Claude Opus 5.5 within this integration. Allow the exact account model and require the pilot client boundary to reject `copilot/auto`, other Copilot models, and any group that can reach them. Enable the Copilot seat for this pilot once the positive and negative checks pass.
 - Keep the existing Codex client profile and sign-in usable. Reuse the intended ChatGPT/Codex account through discovery if it is the right account, or use Magpie's sign-in flow while preserving the source login. Validate `codex/gpt-6.2-sol` at the efforts used by the routes.
-- Pilot Cowork through the separate **Claude Magpie.app** macOS launcher. Use the Claude subscription's Opus 5.5, Sonnet 5.5, and Haiku 5.5 as the three pilot choices. Where the client exposes Code tab tier controls, map `opus`, `sonnet`, and `haiku` to those same subscription models.
+- Pilot Cowork through the separate **Claude Magpie.app** macOS launcher. Use the Claude subscription's Opus 5.5, Sonnet 5.5, and Haiku 5.5 as the three pilot choices (V2: `cc-magpie desktop groups` puts the tiers on `qa-opus-high`, `qa-sonnet-high` and `qa-haiku` instead; `desktop direct` restores these). Where the client exposes Code tab tier controls, map `opus`, `sonnet`, and `haiku` to those same subscription models.
 - Resolve QA routes from explicit workflow stages, manifest roles, or an explicit operator-supplied stage for manual work. Preserve approval, output, permission, retry, and resume contracts. The route selection governs model requests. Existing Jira, GitHub, Jenkins, and browser commands retain their own network and execution settings.
 
 ## QA routing matrix
