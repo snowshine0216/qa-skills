@@ -38,7 +38,7 @@ export const summarize = ({ mode, chosen, plans, problems, reconciliation, t0 = 
     mode, skills, aborted: checks.some((c) => c.level === 'abort') || problems.some(isBlocking),
     reconciliation: reconciliation.skills, t0, checks,
     runs: chosen.runs.filter(keep).map(runRow(plans, problems)), shared: chosen.shared.filter(keep).map(sharedRow(plans)),
-    problems, quarantine: inventory.quarantine ?? [], unstamped: inventory.unstamped ?? [], written,
+    problems, quarantine: inventory.quarantine ?? [], unstamped: inventory.unstamped ?? [], written, writeError: null,
   }
 }
 
@@ -83,12 +83,20 @@ const sharedTable = (shared) => [
 
 const problemLine = (p) => `- ${p.code} ${p.runDir}${p.detail ? `: ${p.detail}` : ''}${isBlocking(p) ? ' (blocking)' : ''}`
 
+const outcomeOf = (result) => {
+  if (result.writeError) return `WRITE FAILED after ${result.written.length} write(s): ${result.writeError}`
+  return result.aborted ? 'ABORTED (nothing written)' : 'ok'
+}
+
+const writtenLines = (result) => (result.written.length ? ['## Written', '', ...result.written.map((p) => `- ${p}`), ''] : [])
+
 const heading = (result) => (result.mode === 'write' ? 'write' : 'dry run (nothing written)')
 
 /** result (summarize) → markdown. */
 export const renderMarkdown = (result) => [
   `# Task-metrics backfill — ${heading(result)}`, '',
-  `Outcome: ${result.aborted ? 'ABORTED (nothing written)' : 'ok'} · skills: ${result.skills.join(', ')} · written: ${result.written.length}`, '',
+  `Outcome: ${outcomeOf(result)} · skills: ${result.skills.join(', ')} · written: ${result.written.length}`, '',
+  ...writtenLines(result),
   '## Reconciliation', '', ...skillTable(result), '', ...t0Totals(result.t0), ...t0Note(result.t0),
   '', '## Checks', '', ...(result.checks.length ? result.checks.map(checkLine) : ['- none']),
   '', '## Runs', '', ...runTable(result.runs),

@@ -498,6 +498,7 @@ Accepted by the owner when Phase 7 was started. The tasks below change Phase 0â€
     - CLI subprocess tests: a dry run leaves the tree checksum unchanged; `--write` writes valid records; a second `--write` writes nothing; a planted mismatch exits 1 with nothing written; bad arguments or a managed root exit 2.
     - Modules: `inventory`, `skillRecords`/`planRecords` (each skill's own builder, nothing written), `steps`, `overlay`, `sharedRecord`, `syntheticRound`, `assemble`, `fallback`, `reconcile`, `t0`, `report`, `writeIo`, `pipeline`; all under 100 lines.
     - Coordinator decisions after a sandbox dry run (design-backfill.md 2 and 11): a transcript run more than $0.01 from its ledger split falls back to the ledger source; T0 differences warn, never abort.
+    - Review fixes (reviewer persona, after the real run; none affected it): any write-plan status other than write/unchanged (LIVE_RECORD, OUTSIDE_OUTPUT, MISSING_FOLDER, INVALID) now aborts the run, so a skipped record can no longer pass reconciliation; records are prechecked with `taskMetricsWriteErrors` (new, read-only, used by `writeTaskMetrics`), so `--write` is all or nothing; `metrics/versions` must resolve inside `output/`. RED 11 tests; GREEN `skills/harness-scorecard lib/task-metrics lib/tests` 4673 passed, 1 skipped. The post-fix dry run on the primary checkout: exit 0, nothing to write, no problems.
 
 - [ ] **T36 Dry run on the primary checkout** (S) Â· deps: T35
   - The report goes to `evidence/metrics/t36-backfill-dry-run.md`, with per-skill totals next to T0.

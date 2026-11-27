@@ -5,8 +5,9 @@
 // anywhere; --write writes only when reconciliation passes and no record is invalid or unrecordable. The main root is
 // resolveMainRepoRoot (QA_SKILLS_MAIN_ROOT overrides) and is refused when it is a managed checkout; the ledger is
 // <main-root>/output/harness-scorecard/ledger.sqlite, read-only (--ledger points elsewhere, dry run only).
-// Exit 0 ok, 1 aborted (reconciliation, an invalid or unrecordable record), 2 bad arguments, a refused root or an
-// unreadable input ({"error"} on stderr). The report is markdown on stdout, or JSON with --json.
+// Exit 0 ok, 1 aborted (reconciliation, an invalid, unrecordable or unwritable record — a live record, a target
+// outside output/ — or a write that failed midway, reported with the paths written before it), 2 bad arguments, a
+// refused root or an unreadable input ({"error"} on stderr). The report is markdown on stdout, or JSON with --json.
 import { parseArgs } from 'node:util'
 import { isMainModule } from '../../../lib/isMainModule.mjs'
 import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'

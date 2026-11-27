@@ -68,6 +68,12 @@ describe('renderMarkdown', () => {
     expect(text).toContain('T0 snapshot (asOf 2026-11-26) predates ledger rows of 1 session(s) written later: claude:c82')
   })
 
+  it('prints the paths written before a failed write and the error', () => {
+    const text = renderMarkdown({ ...summarize(input()), written: ['a/metrics/x.json'], writeError: 'k: invalid task metrics record: e', aborted: true })
+    expect(text).toContain('Outcome: WRITE FAILED after 1 write(s): k: invalid task metrics record: e')
+    expect(text).toContain('## Written\n\n- a/metrics/x.json')
+  })
+
   it('has the checks, the per-run table, the shared units, problems and the unstamped note', () => {
     expect(md).toContain('- warn TRANSCRIPT_DIFFERS qa-test-plan: 0.005000')
     expect(md).toContain('| qa-test-plan | qa-test-plan/A | session | 23.7927 | plan_round:qa-test-plan/A:r1 → qa-test-plan/A/metrics/x.json | — | NOT_IN_SESSION_PARTS |')

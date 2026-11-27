@@ -14,7 +14,7 @@ import { summarize } from './report.mjs'
 import { buildRunRecords } from './skillRecords.mjs'
 import { compareT0 } from './t0.mjs'
 import { indexUsageRows } from './usageIndex.mjs'
-import { applyWrites, planWrites } from './writeIo.mjs'
+import { applyWrites, planProblems, planWrites } from './writeIo.mjs'
 
 const runKey = (run) => `${run.skill}\u0000${run.runDir}`
 
@@ -61,8 +61,11 @@ export const runBackfill = async ({ mainRoot, ledgerPath, t0Path = null, skills,
   const t0 = status ? compareT0({ status, skillRows: reconciliation.skills, rows }) : null
   const plans = planWrites({ outputRoot, items: final.items })
   const result = summarize({
-    mode: write ? 'write' : 'dry-run', chosen: final.chosen, plans, problems: [...chooserProblems(final.chosen, skills), ...final.problems],
+    mode: write ? 'write' : 'dry-run', chosen: final.chosen, plans,
+    problems: [...chooserProblems(final.chosen, skills), ...final.problems, ...planProblems(plans)],
     reconciliation, t0, fallbacks: final.fallbacks, inventory, skills,
   })
-  return { ...result, written: write && !result.aborted ? applyWrites({ outputRoot, plans }) : [] }
+  if (!write || result.aborted) return result
+  const { written, error } = applyWrites({ outputRoot, plans })
+  return { ...result, written, writeError: error, aborted: error !== null }
 }

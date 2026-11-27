@@ -9,7 +9,8 @@ import { HARNESS_UNKNOWN, overlayLedgerCost } from './overlay.mjs'
 import { buildSharedRecord } from './sharedRecord.mjs'
 
 export const TRANSCRIPT_MARK = 'transcript'
-export const BLOCKING_CODES = Object.freeze(['UNRECORDABLE', 'INVALID', 'MULTIPLE_RECORDS', 'PLAN_ROUNDS_SPLIT', 'BUILD_FAILED'])
+// The last three come from the write plan (writeIo.mjs planProblems): a record that cannot be written stops them all.
+export const BLOCKING_CODES = Object.freeze(['UNRECORDABLE', 'INVALID', 'MULTIPLE_RECORDS', 'PLAN_ROUNDS_SPLIT', 'BUILD_FAILED', 'LIVE_RECORD', 'OUTSIDE_OUTPUT', 'MISSING_FOLDER'])
 
 /** problem → true when it stops the backfill (no write). */
 export const isBlocking = (problem) => BLOCKING_CODES.includes(problem.code)

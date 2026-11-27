@@ -128,6 +128,21 @@ describe('backfill-task-metrics.mjs (subprocess)', () => {
     expect(treeSum(base)).toBe(before)
   })
 
+  it.each([
+    ['a run folder', 'qa-test-plan/BCVE-11350', 'qa-test-plan'],
+    ['the host of a shared_session', 'defect-verify/BCED-8036/20261118T0604Z-claude', 'defect-verify'],
+  ])('a live record of the skill in %s aborts with exit 1 and writes nothing', { timeout: NODE_TIMEOUT_MS + 5000 }, (_, runDir, skill) => {
+    setup(rowsOfSessions(...SESSIONS))
+    mkdirSync(join(output, runDir, 'metrics'))
+    writeFileSync(join(output, runDir, 'metrics', 'live.json'), JSON.stringify({ skill, task_id: 'live', context: {} }))
+    const before = treeSum(base)
+    const r = cli(['--write'], env)
+    expect(r.status).toBe(1)
+    expect(r.stdout).toContain(`LIVE_RECORD ${runDir}: ${runDir}/metrics/`)
+    expect(r.stdout).toContain('ABORTED (nothing written)')
+    expect(treeSum(base)).toBe(before)
+  })
+
   it('refuses bad arguments and a managed-checkout main root with exit 2', { timeout: 3 * NODE_TIMEOUT_MS + 5000 }, () => {
     expect(cli(['--write', '--ledger', join(base, 'x.sqlite')], env).status).toBe(2)
     expect(cli(['--skill', 'not-a-skill'], env).status).toBe(2)
