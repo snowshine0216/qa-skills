@@ -1,5 +1,9 @@
 # Knowledge inbox (drafts — operator review required before promotion)
 
+## 2026-11-27 — Jira Test Set shorthand
+
+- The user defines "close ts" as setting the requested Jira Test Sets to **Result = Pass** and **Status = Done**. The user requested this behavior in the [Jira CLI skill](../skills/jira-cli/SKILL.md#when-the-user-says-close-ts).
+
 ## 2026-11-27 — Magpie QA routing
 
 - The owner confirmed that each shared Opus 5.5 route starts with Bedrock through the company Claude gateway, then tries Copilot and the Claude Code subscription in that order.
