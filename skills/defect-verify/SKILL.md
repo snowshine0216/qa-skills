@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Pilot mode samples RTT defects (filter 30581) and records, read-only, whether each one is testable and why not. Lists the current user's defects, proves the fix is in the test env (build-inclusion), confirms it with strategy-test, records every step's time, tokens and cost, then, after human approval, posts the comment and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked.
-version: 3.3.0
+description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it posts the comment, mentioning the QA owner, and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked with no approval gates; interactive mode (start --mode interactive) keeps the human approvals before any Jira write. Pilot mode samples RTT defects (filter 30581) and records, read-only, whether each one is testable and why not.
+version: 3.4.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -20,15 +20,22 @@ _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 
 # Defect Verify Skill
 
-Works through the defects waiting for validation. **Run only when a human invokes it** (`/defect-verify`). The agent never starts it on its own, and it never writes to Jira without the human's explicit go-ahead.
+Works through the defects waiting for validation. **Run only when a human invokes it** (`/defect-verify`). The agent never starts it on its own. Invoking it is the go-ahead for an [auto-mode](#auto-mode-default) run's Jira writes; an [interactive](#human-gate-interactive-mode-approve-verdict) run writes to Jira only after the human approves each verdict.
 
 ## Queue
 
 ```bash
-bash skills/defect-verify/scripts/run.sh list [--json]
+bash skills/defect-verify/scripts/run.sh list [--mine] [--json]
 ```
 
-JQL (reporter or assignee is you, oldest update first):
+By default the queue is the QA consumption team's: Ready For Validation defects whose QA Owner or assignee is one of the
+consumption QA owners in `lib/qa-owners/consumption.json` (the [filter 30581](https://strategyagile.atlassian.net/issues?filter=30581) roster), oldest update first:
+
+```text
+type = Defect AND status = "Ready For Validation" AND ("QA Owner" in (<roster>) OR assignee in (<roster>)) ORDER BY updatedDate ASC
+```
+
+`--mine` lists your own queue instead (reporter or assignee is you):
 
 ```text
 type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC
@@ -41,11 +48,16 @@ Each row shows key, priority, last update, summary, and any earlier `ai-verify-*
 All output for one defect goes to **one run folder in the primary checkout**, never a worktree or managed clone, `~/Work`, or a scratchpad:
 
 ```bash
-bash skills/defect-verify/scripts/run.sh start <KEY>        # prints RUN_DIR=<MAIN>/output/defect-verify/<KEY>/<yyyymmddThhmmZ>-<runtime>
+bash skills/defect-verify/scripts/run.sh start <KEY> [--mode auto|interactive]   # prints RUN_DIR=<MAIN>/output/defect-verify/<KEY>/<yyyymmddThhmmZ>-<runtime>
 ```
+
+The mode defaults to **auto** and is written to `<RUN_DIR>/mode.json` (`{ mode, at }`); every later verb reads it. Use
+`--mode interactive` when the human wants to approve the case list and the verdict. A run folder without `mode.json`
+(any run started before 3.4.0) is interactive.
 
 ```text
 <RUN_DIR>/
+  mode.json                 { mode: auto|interactive, at } written by start
   receipts/session-*.json   start/end stamp (scorecard prices the session)
   trace.jsonl               step open/close records
   inclusion.json            build-inclusion --json result
@@ -68,12 +80,12 @@ bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" <step> close [--status
 
 Shell state may not survive between tool calls: pass the literal `RUN_DIR` printed by `start`. A failed stamp or step record prints a warning and never stops the run.
 
-**Order gate.** Some steps are refused with exit 2, and nothing is recorded, until a gate step has closed with status `ok`:
+**Order gate (interactive runs only).** Some steps are refused with exit 2, and nothing is recorded, until a gate step has closed with status `ok`:
 
 - `browser-confirm` waits for `approve-cases`;
 - `comment`, `apply` and `apply --confirmed --run-dir` wait for `approve-verdict`.
 
-A refusal means the human gate was skipped. Go back to the gate; never work around it. `end` warns about any artifact whose step was never recorded (for example `comment.json` with no `comment` step).
+A refusal means the human gate was skipped. Go back to the gate; never work around it (and never restart the run in auto mode to get past it). An auto-mode run has no gate steps, so nothing is refused. `end` warns about any artifact whose step was never recorded (for example `comment.json` with no `comment` step).
 
 ## Verify one defect
 
@@ -88,7 +100,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
    | `UNKNOWN` | propose `blocked` and name the missing evidence |
 
-3. **Confirm the fix** with the `strategy-test` skill, following its [issue-confirmation workflow](../strategy-test/workflows/issue-confirmation.md) with this `RUN_DIR` as its run folder: list the cases (`case-list`, saved to `cases.json`), get the human's approval of the list (`approve-cases`; when the human answers, ask how many minutes the review took and run `node lib/task-metrics/cli/effort.mjs --run-dir "<RUN_DIR>" --skill defect-verify --activity approve-cases --minutes <n>`, then close the step `ok`), then run the approved cases in the browser (`browser-confirm`, screenshots in `<RUN_DIR>/screenshots/`). Use only accounts that pass `bin/strategy-test-account-gate`. Missing credentials stop the run and become a `blocked` proposal.
+3. **Confirm the fix** with the `strategy-test` skill, following its [issue-confirmation workflow](../strategy-test/workflows/issue-confirmation.md) with this `RUN_DIR` as its run folder: list the cases (`case-list`, saved to `cases.json`), in an interactive run get the human's approval of the list (`approve-cases`; when the human answers, ask how many minutes the review took and run `node lib/task-metrics/cli/effort.mjs --run-dir "<RUN_DIR>" --skill defect-verify --activity approve-cases --minutes <n>`, then close the step `ok`; an auto-mode run skips `approve-cases`), then run the cases in the browser (`browser-confirm`, screenshots in `<RUN_DIR>/screenshots/`). Use only accounts that pass `bin/strategy-test-account-gate`. Missing credentials stop the run and become a `blocked` proposal.
 4. **Propose a verdict** (`verdict`, written to `results.md`) from the evidence:
 
    | Verdict | Use when | Label | Ticket |
@@ -97,9 +109,31 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
    | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
 
-## Human gate (mandatory, `approve-verdict`)
+## Auto mode (default)
 
-Before any Jira write, run `bash skills/defect-verify/scripts/run.sh report "<RUN_DIR>"` and show the human, in one message: the verdict, the case table with observed results, the build-inclusion result, the screenshots, the draft comment, the cost totals line from the report, and the exact plan:
+An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person between the evidence and Jira:
+
+- There is no `approve-cases` or `approve-verdict` step, and no effort entry to ask for: `human_intervention_minutes`
+  stays 0. Do not record the approve steps. `browser-confirm`, `comment` and `apply` are never refused for a missing gate.
+- **Every verdict** (pass, failed, blocked) gets its comment and then its label. Only `pass` also closes the ticket.
+- **Greet and mention the QA owner** in every comment. Before writing it, run:
+
+  ```bash
+  bash skills/defect-verify/scripts/run.sh owner <KEY> --json   # {"accountId","displayName","source":"qa-owner|assignee|none"}
+  ```
+
+  It is read-only: the defect's QA Owner field, else its assignee. Open the comment with "Hi <displayName>," and mention
+  that account (`to: [accountId]` in the [rich comment](../jira-cli/references/rich-comment.md)). On `source: none` it
+  prints a warning: post the comment with no mention (`to: []`) and tell the human the ticket has no QA owner.
+- Then follow [After approval](#after-approval) as written, minus the approval: comment first, then
+  `apply <KEY> --verdict <v> --run-dir "<RUN_DIR>"`. In an auto-mode run `--confirmed` is implied, so apply never prints
+  a plan and exits 4; it labels and, on pass, closes. Then `end`.
+- Still run `report` and show the human the verdict, the evidence and the cost line after the run, so they can correct a
+  wrong verdict by hand.
+
+## Human gate (interactive mode, `approve-verdict`)
+
+Interactive runs only (`start --mode interactive`). Before any Jira write, run `bash skills/defect-verify/scripts/run.sh report "<RUN_DIR>"` and show the human, in one message: the verdict, the case table with observed results, the build-inclusion result, the screenshots, the draft comment, the cost totals line from the report, and the exact plan:
 
 ```bash
 bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>"
@@ -116,11 +150,11 @@ When the human answers:
 ## After approval
 
 1. **Comment first** (`comment`).
-   1. Run `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" comment open`. It is refused until `approve-verdict` has closed `ok`.
+   1. Run `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" comment open`. In an interactive run it is refused until `approve-verdict` has closed `ok`.
    2. Post the evidence comment with `jira-cli` using the HTML path, and save the payload as `<RUN_DIR>/comment.json`.
       - Use the Done shape in [rich-comment.md](../jira-cli/references/rich-comment.md#done--validation-comment-bcin-10451-shape). The verdict lozenge reads Pass, Fail or Blocked.
       - A failed comment says what still reproduces, and a blocked comment says what is missing.
-      - Failed and blocked comments may have no mentions (`to: []`).
+      - In an interactive run failed and blocked comments may have no mentions (`to: []`). An auto-mode comment greets and mentions the QA owner for every verdict (see [Auto mode](#auto-mode-default)).
    3. Record the posted comment:
 
       ```bash
@@ -138,6 +172,8 @@ When the human answers:
    bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>" --confirmed
    ```
 
+   (`--confirmed` is implied in an auto-mode run.)
+
    The label goes on first. On `pass` the ticket is then moved with the transition whose target status is Done (`DEFECT_VERIFY_CLOSE_TRANSITION` overrides the name). No matching transition, more than one, a Jira error or a timeout exits 3: the label stays; tell the human, and do not retry with a guessed transition name. `apply` records its own `apply` step.
 3. **End the run:**
 
@@ -150,11 +186,11 @@ When the human answers:
 
 ## Batch mode
 
-When the human asks to verify several (or all) defects:
+When the human asks to verify several (or all) defects (the default queue is the consumption QA owners'; see [Queue](#queue)):
 
-1. `start` one run folder per defect, and record `batch-dispatch` in the first one while you dispatch.
+1. `start` one run folder per defect (the same mode for all of them), and record `batch-dispatch` in the first one while you dispatch.
 2. Read every ticket and run build-inclusion for each. Record `read-ticket` and `build-inclusion` in **that defect's** run folder.
-3. Present **all case lists in one message** for one approval. When the human answers:
+3. Interactive runs: present **all case lists in one message** for one approval (auto-mode runs skip this step). When the human answers:
    - record `approve-cases` open and close (`--status ok`) in **every** run folder, or that defect's `browser-confirm` is refused;
    - ask how many minutes the review took, and record it once, in the first run folder: `node lib/task-metrics/cli/effort.mjs --run-dir "<FIRST_RUN_DIR>" --skill defect-verify --activity approve-cases --round batch --minutes <n>`.
 4. Dispatch **one browser subagent per defect, in parallel**. Each subagent's prompt names its own `RUN_DIR`; that is how its cost is attributed to that defect. The prompt carries these literal lines for it to run:
@@ -164,14 +200,14 @@ When the human asks to verify several (or all) defects:
    bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" browser-confirm close --status ok|failed
    ```
 
-5. Approve each verdict **separately**: one human gate per defect before its comment and `apply`, as above, with that defect's own `approve-verdict` step and effort entry.
+5. Interactive runs: approve each verdict **separately**: one human gate per defect before its comment and `apply`, as above, with that defect's own `approve-verdict` step and effort entry. Auto-mode runs comment (mentioning each defect's own QA owner) and apply each defect without a gate.
 6. `end` every run folder. Each run record holds only its own share of the session, and the rest goes to one `verify_batch` record in the first run folder.
 
 ## Pilot (sampling) mode
 
 Use when the human asks for a pilot, a sample, or "how many RTT defects could the AI verify". It is **read-only**: it runs no browser cases and makes no Jira writes (no comment, no label, no transition), so no `apply`. It answers whether each sampled defect is testable now and, if not, why.
 
-1. **Sample.** Queries the RTT Ready For Validation queue ([filter 30581](https://strategyagile.atlassian.net/issues?filter=30581); the JQL is embedded in `scripts/lib/pilot/sample.mjs`) and draws a seeded random sample:
+1. **Sample.** Queries the RTT Ready For Validation queue ([filter 30581](https://strategyagile.atlassian.net/issues?filter=30581); the JQL is built in `scripts/lib/pilot/sample.mjs` from the roster in `lib/qa-owners/consumption.json`) and draws a seeded random sample:
 
    ```bash
    bash skills/defect-verify/scripts/run.sh pilot sample [--count 5] [--seed <n>]   # prints PILOT_DIR=<MAIN>/output/defect-verify/_pilot/<ts>-<runtime>
@@ -232,7 +268,9 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - Comment post;
   - Apply.
 
-  The approve steps are gates. Usage outside every step is `(between steps)`.
+  The approve steps are gates. Usage outside every step is `(between steps)`. When the transcript records its API
+  requests, each step also has `model` and `effort`: the most-used model and thinking effort among the requests in its
+  window (null when none).
 - **Stage facts in `context`:**
   - from `inclusion.json`: the next action, the checks, the build;
   - from `cases.json`: cases planned and approved;
@@ -240,7 +278,9 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;
   - from `apply.json`: label applied and transition;
-  - `trace_complete` and `stages_missing`.
+  - `trace_complete` and `stages_missing`;
+  - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
+  - `effort`: the run's most-used thinking effort, null when the transcript names none (never guessed).
 
   A fact whose file is missing is null.
 - **Cost:** this session's own transcripts, read at `end`.
@@ -248,7 +288,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - A batch run prices only its own share: its step windows plus its browser subagent. What no run owns goes to one
     `verify_batch` record in the first run folder, so the batch's records add up to the session.
   - Without a transcript (Codex, or a deleted log), the record is `llm_cost_source: "unavailable"` with a null cost and no steps.
-- **Human effort:** at each owner gate, ask the owner how many minutes they spent and record the answer with
+- **Human effort:** in an interactive run, at each owner gate, ask the owner how many minutes they spent and record the answer with
   `node lib/task-metrics/cli/effort.mjs --run-dir "<RUN_DIR>" --skill defect-verify --activity approve-cases|approve-verdict --minutes <n>`.
   - The record's `human_intervention_minutes` is the sum of the entries.
   - `context.gate_wall_seconds` is the time the gates stayed open.
