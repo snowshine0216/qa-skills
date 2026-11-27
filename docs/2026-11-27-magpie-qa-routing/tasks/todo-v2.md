@@ -128,7 +128,7 @@ Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (ful
     - Live: `install`; kill the gateway and the listener returns; log out and back in and it returns; force a preflight failure and the log shows it with no tight loop; `uninstall` leaves no plist and `launchctl print` finds no job (spec criterion 7).
   - Files: `cli/commands/gateway.mjs`, `lib/magpie-routing/launch-agent.mjs`, `tests/launch-agent.test.mjs`.
 
-- [ ] **12. `desktop groups|direct|status`.** Dependencies: 3, 5. Size S.
+- [x] **12. `desktop groups|direct|status`.** Done 2026-11-27: tiers switch to `qa-opus-high`, `qa-sonnet-high`, `qa-haiku` and back; regular Desktop and `~/.claude` config unchanged; each tier's Desktop model name routed to its group (200). Not verified: a request from the Claude Magpie.app window itself. Left on `direct`. Evidence `task12-desktop*`. Dependencies: 3, 5. Size S.
   - Acceptance:
     - `groups` sets the pilot Desktop tiers to `qa-opus-high`, `qa-sonnet-high`, and `qa-haiku`, and refuses when any target group is not live.
     - `direct` restores the V1 `claude/...` tiers.
