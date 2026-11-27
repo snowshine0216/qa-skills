@@ -1,0 +1,183 @@
+# Magpie QA routing V2 checklist
+
+[V2 spec](../SPEC-v2-auto-routing.md) · [V2 plan](plan-v2.md)
+
+Test commands: `npx vitest run lib/magpie-routing` (focused) and `npm test` (full). Pilot environment for live checks: `cc-magpie magpie …` once Task 3 lands. Evidence goes under `output/magpie-qa-routing/<date>-v2/`. Every code task is RED → GREEN → refactor → commit.
+
+## Phase 1: Foundation
+
+- [ ] **1. Hook spike.** Dependencies: none. Size S.
+  - Acceptance:
+    - In a throwaway `cc-magpie` session, a `PreToolUse` hook on `Agent` that sets `model: "group/qa-sonnet-medium"` makes a benign subagent request arrive at Magpie as `requested_model = group/qa-sonnet-medium`.
+    - Record A (hook works) or B (`--agents` works) in `plan-v2.md`.
+    - If both fail, stop and return the spec for review.
+  - Verify: usage CSV row saved to evidence. Plain `claude` shows no change.
+  - Files: scratch only (evidence plus a decision note in `plan-v2.md`).
+
+- [ ] **2. Group definitions as data.** Dependencies: none. Size S.
+  - Acceptance:
+    - `groups.mjs` holds the spec's five base pools and three wrappers, each member with an explicit effort and `verified`/`pending`.
+    - Tests prove that `codex/` appears only last in the three wrappers, that Copilot appears only as `claude-opus-5.5`, and that every member has an effort.
+    - A pure `toMagpieGroupArgs(group, { verifiedOnly })` returns the `magpie group add` argv.
+  - Verify: `npx vitest run lib/magpie-routing/tests/groups.test.mjs`.
+  - Files: `lib/magpie-routing/groups.mjs`, `lib/magpie-routing/tests/groups.test.mjs`.
+
+- [ ] **3. Command router.** Dependencies: none. Size M.
+  - Acceptance:
+    - `cc-magpie` dispatches `routes | groups | gateway | desktop | magpie` to `cli/commands/*.mjs`, and treats anything else as Claude arguments.
+    - `--` forces Claude arguments.
+    - V1 `--magpie*` flags still work.
+    - Unknown subcommand arguments print usage and exit 2.
+  - Verify:
+    - Existing `tui.test.mjs` cases stay green.
+    - New router tests pass.
+    - Subprocess smoke test: `node cli/tui.mjs magpie status` exits 0 with the pilot up.
+  - Files: `cli/tui.mjs`, `cli/commands/magpie.mjs`, `tests/tui.test.mjs`, `tests/router.test.mjs`.
+
+**Checkpoint A:** `npm test` green. The spike decision is recorded. Review with the user before live pilot changes.
+
+## Phase 2: Groups live
+
+- [ ] **4. `groups sync|check`.** Dependencies: 2, 3. Size M.
+  - Acceptance:
+    - `sync` runs `magpie group add` per group, base pools before wrappers, with verified members only, and touches no non-`qa-*` group.
+    - `check` parses `magpie groups` and exits non-zero naming each drifted group.
+    - Replace semantics are confirmed first on a disposable `qa-sync-probe` group, which is then removed.
+  - Verify:
+    - Unit tests with a fake `spawnSync`.
+    - Live: `sync`, then `check` exits 0. A hand edit to one group makes `check` exit 1. A second `sync` restores it.
+  - Files: `cli/commands/groups.mjs`, `lib/magpie-routing/group-diff.mjs`, `tests/groups-command.test.mjs`, `tests/group-diff.test.mjs`.
+
+- [ ] **5. Probe and verify members.** Dependencies: 4. Size S.
+  - Acceptance:
+    - A probe at the exact effort, run directly against each member, records served model, provider, and effort:
+      - Bedrock Sonnet at medium and high
+      - Bedrock Haiku at low
+      - Claude subscription Opus, Sonnet, and Haiku at their pinned efforts
+      - Copilot Opus at medium and high, if quota is available
+    - Passing members flip to `verified` in `groups.mjs`; failures stay `pending` with the reason noted.
+    - If the subscription sign-in fails, stop for the user.
+  - Verify: probe JSON in evidence. `groups sync && groups check` exits 0.
+  - Files: `lib/magpie-routing/groups.mjs`, evidence.
+
+**Checkpoint B:** The Opus, Sonnet, and Haiku pools are live in the pilot, `check` is clean, and every verified member has a probe on record.
+
+## Phase 3: Automatic routing and visibility
+
+- [ ] **6. Agent routes data.** Dependencies: 2. Size S.
+  - Acceptance:
+    - `agent-routes.mjs` holds the spec's six agent routes, the three tier defaults, and the main default.
+    - A test proves each agent route's group equals `resolveRoute()` for the matrix row it cites, and that every group named exists in `groups.mjs`.
+    - Pure `decideAgentRoute(hookInput)` returns the model override for routed agents, and `null` otherwise.
+  - Verify: `npx vitest run lib/magpie-routing/tests/agent-routes.test.mjs`.
+  - Files: `lib/magpie-routing/agent-routes.mjs`, `tests/agent-routes.test.mjs`.
+
+- [ ] **7. Automatic routing in `cc-magpie`.** Dependencies: 1, 3, 5, 6. Size M.
+  - Acceptance:
+    - The default `cc-magpie` launch injects:
+      - the tier defaults (`ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU}_MODEL` → groups)
+      - the main model `group/qa-sonnet-high`
+      - mechanism A (a `PreToolUse` `Agent` hook running `cli/agent-route-hook.mjs`) or mechanism B (generated `--agents` JSON)
+    - It no longer borrows the `qa-test-plan draft` route.
+  - Verify:
+    - Unit tests on the inline settings.
+    - A subprocess test of the hook script (stdin to stdout).
+    - Live: dispatch each routed agent with a benign prompt, plus one unrouted `sonnet` agent. The usage CSV shows the expected `requested_model` for each (spec criterion 3).
+  - Files: `cli/run.mjs`, `cli/agent-route-hook.mjs`, `tests/run.test.mjs`, `tests/agent-route-hook.test.mjs`.
+
+- [ ] **8. `/model` from groups.** Dependencies: 2. Size S.
+  - Acceptance:
+    - The picker lists every live `qa-*` group once, labelled `<id> · <summary>`, with members in order and the routes that use it as the description.
+    - Groups not in the catalog are hidden.
+  - Verify:
+    - `picker.test.mjs` rewritten RED then GREEN.
+    - A captured TUI `/model` screenshot in evidence.
+  - Files: `lib/magpie-routing/picker-policy.mjs`, `tests/picker.test.mjs`.
+
+- [ ] **9. `cc-magpie routes`.** Dependencies: 3, 6. Size S.
+  - Acceptance:
+    - It prints agent routes, tier defaults, and the matrix, each row as group → members with effort → `live | pending | missing`, where live comes from the catalog.
+    - `--json` prints the same structure.
+    - The table is rendered by a pure function shared with the drift test.
+  - Verify: unit tests on the renderer. Live output saved to evidence.
+  - Files: `cli/commands/routes.mjs`, `lib/magpie-routing/routes-table.mjs`, `tests/routes-table.test.mjs`.
+
+**Checkpoint C:** Spec criteria 3–6 hold. `npm test` is green.
+
+## Phase 4: Gateway and Desktop
+
+- [ ] **10. `gateway start|stop|status|logs`.** Dependencies: 3. Size M.
+  - Acceptance:
+    - `start` runs the guarded launch detached and logs to `~/.cache/qa-skills-magpie-pilot/gateway.log`. It does nothing if the pilot already answers.
+    - `stop` signals only a pilot `serve` on `127.0.0.1:3445`, as reported by `magpie status --json`.
+    - `status` reports the listener and the launch agent state.
+    - `logs` tails the log.
+  - Verify:
+    - Unit tests with fakes.
+    - Live cycle: `start`, `status`, `stop`, `status`.
+    - The regular profile on `3425` is unaffected.
+  - Files: `cli/commands/gateway.mjs`, `tests/gateway.test.mjs`.
+
+- [ ] **11. `gateway install|uninstall`.** Dependencies: 10. Size M.
+  - Acceptance:
+    - Pure `renderLaunchAgentPlist({ node, repo, home })` sets the label `com.qa-skills.magpie-pilot`, `RunAtLoad`, `KeepAlive`, `ThrottleInterval`, and log paths.
+    - `install` writes the plist to `~/Library/LaunchAgents/` and runs `launchctl bootstrap gui/<uid>`.
+    - `uninstall` runs `bootout` and deletes only that plist. Both are idempotent.
+  - Verify:
+    - Plist snapshot test.
+    - Live: `install`; kill the gateway and the listener returns; log out and back in and it returns; force a preflight failure and the log shows it with no tight loop; `uninstall` leaves no plist and `launchctl print` finds no job (spec criterion 7).
+  - Files: `cli/commands/gateway.mjs`, `lib/magpie-routing/launch-agent.mjs`, `tests/launch-agent.test.mjs`.
+
+- [ ] **12. `desktop groups|direct|status`.** Dependencies: 3, 5. Size S.
+  - Acceptance:
+    - `groups` sets the pilot Desktop tiers to `qa-opus-high`, `qa-sonnet-high`, and `qa-haiku`, and refuses when any target group is not live.
+    - `direct` restores the V1 `claude/...` tiers.
+    - `status` shows the current tiers.
+  - Verify:
+    - Unit tests.
+    - Live: hash the regular `~/Library/Application Support/Claude/` config before and after; it must match. `groups` then `direct` restores the V1 values. One benign Desktop request per tier shows the group in the usage CSV (spec criterion 8).
+  - Files: `cli/commands/desktop.mjs`, `tests/desktop.test.mjs`.
+
+**Checkpoint D:** Spec criteria 7 and 8 hold.
+
+## Phase 5: Fallback proof and docs
+
+- [ ] **13. Fallback fixture.** Dependencies: 2. Size M.
+  - Acceptance:
+    - A loopback fixture (extending V1's synthetic provider test) shows, for each base pool and wrapper:
+      - ordered traversal
+      - exhaustion with no unlisted model
+      - Codex reached only after the whole Claude pool fails
+      - `stays=turn` behavior
+    - It records what a 4xx request error does.
+  - Verify: fixture JSON in evidence. Findings copied into the doc's fallback section.
+  - Files: `lib/magpie-routing/tests/fallback-fixture.test.mjs` (or a script under `tests/` if it needs a live pilot), evidence.
+
+- [ ] **14. Reference doc and drift test.** Dependencies: 6, 9, 13. Size M.
+  - Acceptance:
+    - `docs/reference/magpie-routing.md` holds:
+      - the commands
+      - the group tables
+      - the route rules
+      - the effort explanation
+      - the fallback rules
+      - how to read the usage CSV
+    - `docs/2026-11-27-magpie-qa-routing/README.md` is removed. The root `README.md` and `tasks/plan.md` link the new path.
+    - A drift test regenerates the tables with `routes-table.mjs` and compares them with marked blocks in the doc.
+  - Verify: the drift test passes, and fails when one group member is changed in only one place. Check the links.
+  - Files: `docs/reference/magpie-routing.md`, `docs/2026-11-27-magpie-qa-routing/README.md` (deleted), `README.md`, `docs/2026-11-27-magpie-qa-routing/tasks/plan.md`, `lib/magpie-routing/tests/doc-drift.test.mjs`.
+
+- [ ] **15. Final verification and rollback.** Dependencies: all. Size S.
+  - Acceptance:
+    - All ten spec success criteria are checked against evidence.
+    - `npm test` is green.
+    - The must-not-change list is verified: plain `claude`, the regular Magpie profile, `run.mjs`, the V1 preflight, and the agent files.
+    - Rollback is rehearsed:
+      - `gateway uninstall`
+      - `desktop direct`
+      - restore the V1 groups from the captured `magpie groups` output
+    - The SPEC delta `Status:` is updated.
+  - Verify: verifier subagent run plus `npm test` output in evidence.
+  - Files: `SPEC-v2-auto-routing.md`, `SPEC.md` (fold in), evidence.
+
+**Checkpoint E:** Complete and ready for review.
