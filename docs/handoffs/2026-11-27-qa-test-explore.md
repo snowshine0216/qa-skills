@@ -1,5 +1,8 @@
 # Handoff: qa-test-explore — X7, then ship and merge, then X9 (2026-11-27)
 
+> **Superseded for resuming:** X7 and the ship are done. Resume from
+> [2026-11-27-qa-test-explore-x9.md](2026-11-27-qa-test-explore-x9.md).
+
 Follows [2026-11-26-formal-pbt-pilot.md](2026-11-26-formal-pbt-pilot.md). Decision: [ADR 0061](../adr/0061-qa-test-explore-skill.md)
 (accepted). Spec: [SPEC.md](../plans/2026-11-27-qa-test-explore/SPEC.md) (approved). Plan and proof per slice:
 [plan.md](../plans/2026-11-27-qa-test-explore/plan.md), [todo.md](../plans/2026-11-27-qa-test-explore/todo.md). Live probe:
