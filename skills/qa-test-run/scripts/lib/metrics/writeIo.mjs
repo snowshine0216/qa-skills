@@ -3,18 +3,18 @@
 // the previous file kept in metrics/versions/). Never throws: every problem is a { warning }.
 // The record is written only at finish or pause (the run state in test-results.md).
 //   sessions: the run's own stamps (receipts/session-*.json, skill qa-test-run) in time order; a Claude
-//   session's transcript usage is clipped to its stamp window (lib/task-metrics clipUsage.mjs). Other
+//   session's transcript usage is clipped to its stamp window (lib/task-metrics stampedSessionsIo.mjs). Other
 //   runtimes, or no transcript, give usage null, which makes the record cost unavailable.
 //   activity: the ts of every trace.jsonl record plus the `at` of every qa-test-run effort entry; one outside
-//   every stamp window makes the record cost unavailable (record.mjs, unstamped.mjs).
+//   every stamp window makes the record cost unavailable (record.mjs, lib/task-metrics unstamped.mjs).
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { readRun } from '../../../../../lib/qa-plans/readRun.mjs'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
-import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { effortOf } from '../../../../../lib/task-metrics/effort.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
-import { ownSessionsOf, readSessionUsage } from '../../../../../lib/task-metrics/ownCostIo.mjs'
+import { harnessVersionOf } from '../../../../../lib/task-metrics/harnessVersion.mjs'
+import { stampedSessionsOf } from '../../../../../lib/task-metrics/stampedSessionsIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { writeTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { buildTestRunRecord } from './record.mjs'
@@ -25,12 +25,6 @@ const SKILL = 'qa-test-run'
 const VERDICT_STATES = Object.freeze(['finished', 'paused'])
 const EVIDENCE = Object.freeze(['test-results.md', 'trace.jsonl', 'metrics/human-effort.jsonl', 'receipts/'])
 
-/** SKILL.md text → its frontmatter `version:`, or 'unknown'. */
-export const harnessVersionOf = (skillMd) => {
-  const front = /^---\n([\s\S]*?)\n---/.exec(String(skillMd))?.[1] ?? ''
-  return /^version:\s*(\S+)\s*$/m.exec(front)?.[1] ?? 'unknown'
-}
-
 const readTextOr = (path, fallback) => (existsSync(path) ? readFileSync(path, 'utf8') : fallback)
 
 const factsOf = async (runDir) => {
@@ -40,18 +34,6 @@ const factsOf = async (runDir) => {
     return null
   }
 }
-
-const usageOf = ({ stamp, window, projectsDir }) => {
-  if (stamp.runtime !== 'claude') return null
-  const read = readSessionUsage({ sessionId: stamp.sessionId, projectsDir })
-  return read.transcriptFound ? clipSessionUsage({ read, from: window.startedAt, to: window.endedAt }) : null
-}
-
-const sessionsOf = ({ runDir, nowIso, projectsDir }) => sessionsInOrder(ownSessionsOf(runDir, { skill: SKILL }))
-  .map((stamp) => {
-    const window = sessionWindowOf(stamp, nowIso)
-    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: usageOf({ stamp, window, projectsDir }) }
-  })
 
 const traceRecordsOf = (runDir) => (existsSync(join(runDir, 'trace.jsonl')) ? readTraceFile(runDir).records : null)
 
@@ -74,7 +56,7 @@ export const gatherTestRun = async ({ runDir, jiraKey, runId, now, projectsDir, 
   const record = buildTestRunRecord({
     runId, jiraKey, recordedAt: nowIso, facts, effort,
     harnessVersion: harnessVersionOf(readTextOr(skillMdPath, '')),
-    sessions: sessionsOf({ runDir, nowIso, projectsDir }),
+    sessions: stampedSessionsOf({ runDir, skill: SKILL, nowIso, projectsDir }),
     gateWallSeconds: traceRecords ? gateWallSecondsOf(traceRecords) : null,
     activity: [...traceActivityOf(traceRecords), ...effortActivity],
     evidence: EVIDENCE.filter((rel) => existsSync(join(runDir, rel))),

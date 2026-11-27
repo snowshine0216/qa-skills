@@ -5,14 +5,15 @@
 // main thread) plus laneStepsOf (every subagent). Attempts and steps price the same entries with costRow,
 // so both sum to the record cost. One unmeasured or unpriced session makes the record unavailable.
 // activity: ISO timestamps of agent work; one outside every session window makes the record unavailable
-// (unstamped.mjs, context.unstamped_activity counts them). With no session at all, that activity becomes one
-// `unstamped` attempt, and the steps' tokens and AI time are unknown.
+// (lib/task-metrics unstamped.mjs, context.unstamped_activity counts them). With no session at all, that
+// activity becomes one `unstamped` attempt, and the steps' tokens and AI time are unknown.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext } from '../../../../../lib/task-metrics/effort.mjs'
-import { laneStepsOf, usageStepOf } from './lanes.mjs'
-import { unstampedAttempt, unstampedCount } from './unstamped.mjs'
+import { unstampedAttempt, unstampedCount } from '../../../../../lib/task-metrics/unstamped.mjs'
+import { usageStepOf } from '../../../../../lib/task-metrics/usageStep.mjs'
+import { laneStepsOf } from './lanes.mjs'
 
 export const COORDINATOR_STEP = 'coordinator'
 const VERDICTS = Object.freeze(['finished', 'paused'])

@@ -1,10 +1,10 @@
 // qa-test-run lane subagents → record steps (SPEC-plan-run-metrics M3). PURE.
 // A lane signs in with account QA_LANE_<n> (env QA_LANE_<n>_USER); its prompt names that account.
 // Each lane number is one `lane-<n>` step (group lane), several subagents of one lane merged; subagents
-// naming no lane, or two different lanes, go to one `subagents` step (group subagent). Priced with
-// costRow and the shared rate table, the same helper lib/task-metrics ownCost.mjs and cost.mjs use.
-import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
+// naming no lane, or two different lanes, go to one `subagents` step (group subagent). Priced by
+// lib/task-metrics usageStepOf (costRow and the shared rate table).
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
+import { usageStepOf } from '../../../../../lib/task-metrics/usageStep.mjs'
 
 export const SUBAGENTS_STEP = 'subagents'
 const LANE = /\bQA_LANE_(\d+)(?:_USER)?\b/g
@@ -13,22 +13,6 @@ const LANE = /\bQA_LANE_(\d+)(?:_USER)?\b/g
 export const laneOf = (taskText) => {
   const lanes = new Set([...String(taskText ?? '').matchAll(LANE)].map((m) => Number(m[1])))
   return lanes.size === 1 ? [...lanes][0] : null
-}
-
-const tokenTotal = (t) => t.input + t.output + t.cacheRead + t.cacheCreation
-const seconds = (ms) => Math.round(ms / 1000)
-
-// Active seconds over interval lists; unknown (null) when any list is unknown.
-const activeSeconds = (lists) => (lists.some((l) => l === null)
-  ? null : seconds(lists.flat().reduce((sum, i) => sum + i.ms, 0)))
-
-/** One record step priced from usage entries; activeLists: interval lists (null = unknown). Shape of ownCost stepOf. */
-export const usageStepOf = ({ name, group, entries, activeLists, wallSeconds = null, rates = LLM_RATE_AUTHORITY }) => {
-  const { tokens, usd } = costRow(entries, rates)
-  return {
-    name, group, llm_cost_usd: usd, tokens: tokenTotal(tokens),
-    ai_seconds: activeSeconds(activeLists), wall_seconds: wallSeconds, machine_seconds: null,
-  }
 }
 
 const mergedStep = (name, group, subagents, rates) => usageStepOf({
