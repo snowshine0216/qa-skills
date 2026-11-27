@@ -42,4 +42,5 @@ after; F4 unchanged; password scan 0 hits (lane and admin passwords).
    it is the lane's state.
 2. `run.sh`: create the profile root, and stop Chrome by its port or profile when the pid file is missing.
    Test-first in `tests/formal_integration_pbt_run.sh`.
-3. Then resume X9 from step 2 (canary), then step 3 (dry run, run).
+3. Then resume X9 from step 2 (canary, `live/canary.sh`), then step 3 (dry run, run). Handoff:
+   [2026-11-27-qa-test-explore-x9.md](../../handoffs/2026-11-27-qa-test-explore-x9.md).

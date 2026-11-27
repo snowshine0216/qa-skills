@@ -33,3 +33,4 @@
   - [ ] X9a (offline) Find why the Undo reading is never taken in grid able-to-fail. Fix it test-first, or show that it is the lane's state.
   - [ ] X9b (offline) `run.sh` creates the profile root, and stops its Chrome when the pid file is missing (attempt 1 left an orphan on port 9343).
   - [ ] X9c Resume X9: canary PASS, then dry run, then the 10-minute run, then the independent postflight check.
+  - Resume from [the X9 handoff](../../handoffs/2026-11-27-qa-test-explore-x9.md); operator scripts in [live/](live/).
