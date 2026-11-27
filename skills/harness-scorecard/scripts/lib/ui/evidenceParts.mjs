@@ -1,20 +1,15 @@
-// Pieces shared by the evidence bundles (SPEC-data-accuracy §4.7, §4.9, SPEC-records-only T39): a session view
-// (receipt + usage row; no transcript location), the task-metric records under a run folder, and screenshot
+// Pieces shared by the evidence bundles (SPEC-data-accuracy §4.7, §4.9, SPEC-records-only T39, T41): a session
+// view (the receipt only; no transcript location), the task-metric records under a run folder, and screenshot
 // matching. Pure.
 export const list = (value) => (Array.isArray(value) ? value : [])
 
-export const usageRowOf = (rows, runtime, sessionId) => rows.find((row) => row.id === `session-usage:${runtime}:${sessionId}`)
-
-// r: a listed receipt { file, runtime, sessionId, startedAt?, endedAt? } → the session the panel shows.
-export const receiptView = (rows, fallbackModel) => (r) => {
-  const usage = usageRowOf(rows, r.runtime, r.sessionId)
-  return {
-    file: r.file, runtime: r.runtime ?? null, sessionId: r.sessionId ?? null,
-    model: usage?.facts?.primaryModel ?? usage?.model ?? r.model ?? fallbackModel ?? null,
-    costUsd: typeof usage?.facts?.costUsd === 'number' ? usage.facts.costUsd : null,
-    startedAt: r.startedAt ?? usage?.facts?.firstStartedAt ?? null, endedAt: r.endedAt ?? usage?.facts?.lastEndedAt ?? null,
-  }
-}
+// A session's cost is not a record field and the session rows are retired (T41), so it is not recorded here:
+// the run's records (recordsUnder) carry the cost. fallbackModel: the run row's model (the record's,
+// settle/usage.mjs). r: a listed receipt { file, runtime, sessionId, model?, startedAt?, endedAt? } → the session.
+export const receiptView = (fallbackModel) => (r) => ({
+  file: r.file, runtime: r.runtime ?? null, sessionId: r.sessionId ?? null, model: r.model ?? fallbackModel ?? null,
+  costUsd: null, startedAt: r.startedAt ?? null, endedAt: r.endedAt ?? null,
+})
 
 // --- task-metric records -------------------------------------------------------------------
 // A record's attempts as the panels show them: number, kind, outcome, model, time and cost (never timestamps).

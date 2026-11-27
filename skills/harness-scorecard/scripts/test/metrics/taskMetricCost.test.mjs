@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
 import { breakdown, computeOne } from '../../lib/metrics/compute.mjs'
 import { catalogEntry } from '../../lib/metrics/catalog.mjs'
-import { ADOPTED_SKILLS } from '../../lib/readers/usage/adopted.mjs'
 import { attempt, legacyTc, receipt, tm } from './taskMetricFixtures.mjs'
 import { sessionRow, run1 } from './costFixtures.mjs'
 
@@ -20,10 +19,6 @@ const rows = [
   tm('fix1', { type: 'script_fix', agentVerdict: 'draft-pr', costUsd: 6 }),
   legacyTc('TC1_01', { view: 'Grid', build: 1 }),
 ]
-
-describe('ADOPTED_SKILLS', () => {
-  it('is the one constant of adopted skills', () => { expect(ADOPTED_SKILLS).toEqual(['automation-review', 'defect-verify', 'qa-test-plan', 'qa-test-run', 'qa-wdio-author', 'qa-wdio-fix-jobs']) })
-})
 
 describe('cost of adopted skills is the sum of task-metric rows', () => {
   it('cost.total:automation-review sums every non-fix record, and reads the taskmetrics receipt, not usage', () => {

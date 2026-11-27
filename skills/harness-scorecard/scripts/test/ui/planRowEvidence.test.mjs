@@ -58,10 +58,10 @@ describe('planRowBundle', () => {
   it('coverage: approved, covered, not covered, drafted and dropped cases of this plan folder', () => {
     expect(bundle.coverage).toMatchObject({ approved: 2, covered: 1, notCovered: ['TC-03'], drafted: 2, dropped: ['TC-02'], runsRead: 1, executed: 1 })
   })
-  it('plan files: test-plan.md, the frozen draft, the briefing and the case files, plus the plan sessions with cost', () => {
+  it('plan files: test-plan.md, the frozen draft, the briefing and the case files, plus the plan sessions (cost on the records, T41)', () => {
     expect(bundle.plan).toMatchObject({ folder: PLAN, planFile: `${PLAN}/test-plan.md`, briefing: `${PLAN}/briefing.md`, caseFiles: [`${PLAN}/cases/a.md`] })
     expect(bundle.plan.frozen.path).toBe(`${PLAN}/draft.frozen.md`)
-    expect(bundle.plan.sessions.map((s) => [s.sessionId, s.costUsd, s.role])).toEqual([['p1', 8.45, 'wrote the frozen draft']])
+    expect(bundle.plan.sessions.map((s) => [s.sessionId, s.costUsd, s.role])).toEqual([['p1', null, 'wrote the frozen draft']])
     expect(bundle.plan.records.map((r) => [r.path, r.costUsd])).toEqual([[`${PLAN}/metrics/plan_round_BCIN-1-web_r1.json`, 8.45]])
   })
   it('runs: each run of the feature with date, state, its report and session', () => {

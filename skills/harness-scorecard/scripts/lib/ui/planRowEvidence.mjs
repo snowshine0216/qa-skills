@@ -28,7 +28,7 @@ const runView = (rows) => (entry) => {
   return {
     folder: entry.folder, run: entry.run, ref: entry.ref, date: runRow?.date ?? null, state: runRow?.facts?.runState ?? null,
     unread: !entry.hasResults, results: entry.hasResults ? `${entry.ref}/test-results.md` : null,
-    session: { receipts: list(entry.receipts).map(receiptView(rows, runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    session: { receipts: list(entry.receipts).map(receiptView(runRow?.model)), laneBrief: entry.laneBrief ?? null },
     records: recordsUnder(rows, entry.ref),
   }
 }

@@ -2,7 +2,8 @@
 // its session from /api/functions → the #evidence-dialog content. The run's steps (its "(shared)"
 // step is listed but never in its total), then its session reconciled for this function: session
 // total = Σ its runs + its "(shared)" once + rest of session + its not recorded + the other
-// functions' part (shown when not 0). Every string is escaped.
+// functions' part (shown when not 0). Cost by step reads task-metric records (SPEC-records-only), so a
+// run has no session (null): the panel names the run's record instead. Every string is escaped.
 import { esc, plural, usd } from '../format.js';
 import { msText, STEPS_FROM, tokensText, usdText } from './costCells.js';
 
@@ -30,7 +31,8 @@ const totalRow = (t, rateAsOf) => `<tr class="run-cost-total"><th scope="row">Ru
 const stepsSection = (run, session, rateAsOf) => {
   if (run.stepsFrom === 'none' || !run.totals) {
     return `<section class="evidence-section" aria-label="Steps"><h3>Steps not recorded</h3>
-      <p class="note">${esc(REASONS[run.reason] ?? 'This run has no step records.')} Its session cost is shown once, shared by ${esc(plural(session?.runs ?? 1, 'run'))}.</p></section>`;
+      <p class="note">${esc(REASONS[run.reason] ?? 'This run has no step records.')} ${session
+  ? `Its session cost is shown once, shared by ${esc(plural(session.runs ?? 1, 'run'))}.` : 'Its cost is the record\'s total.'}</p></section>`;
   }
   return `<section class="evidence-section" aria-label="Steps"><h3>Steps</h3>
     <div class="table-scroll"><table class="run-cost-steps">
@@ -64,11 +66,11 @@ const splitParts = (s, rateAsOf) => `<ul class="evidence-list">
 
 const unsplitNote = (s) => `<p class="note">No step records and no readable usage: the whole session (${s.total === null ? 'cost unknown' : esc(usd(s.total))}) is shown once, shared by its ${esc(plural(s.runs, 'run'))}.</p>`;
 
-const sessionSection = (session, rateAsOf) => (session
+const sessionSection = (run, session, rateAsOf) => (session
   ? `<section class="evidence-section run-cost-recon" aria-label="Session reconciliation">
       <h3>Session <span class="mono">${esc(session.sessionId ?? '—')}</span></h3>
       ${session.wholeSessionUnsplit ? unsplitNote(session) : splitParts(session, rateAsOf)}</section>`
-  : '<p class="note">This run\'s session is not in this span.</p>');
+  : `<p class="note">Cost from this run's task-metric record${run.record ? ` <span class="mono">${esc(run.record)}</span>` : ''}.</p>`);
 
 // run: a costSteps run; session: its costSteps session (or null); rateAsOf: the rate table date.
-export const runCostPanel = (run, session, rateAsOf) => `${header(run)}${stepsSection(run, session, rateAsOf)}${sessionSection(session, rateAsOf)}`;
+export const runCostPanel = (run, session, rateAsOf) => `${header(run)}${stepsSection(run, session, rateAsOf)}${sessionSection(run, session, rateAsOf)}`;

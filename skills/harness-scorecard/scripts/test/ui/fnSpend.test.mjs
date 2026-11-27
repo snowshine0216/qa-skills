@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
-// The Spend tile of a function tab (SPEC-verify-areview-cost §4.8 "USD", D1, D9; §3 rule 2). Totals
-// include priced sessions, so the tile reads "Spend" with how many were priced and why, and the usage
-// it leaves out (outside every run window; shared with another function) sits right next to it.
+// The Spend tile of a function tab (SPEC-verify-areview-cost §4.8 "USD", D1; SPEC-records-only). The tile reads
+// "Spend", and the usage it leaves out (outside every run window; shared with another function) sits right next to it.
 // Rendered for real into jsdom from /api/functions-shaped data; no mocks.
 import { afterEach, describe, expect, it } from 'vitest'
 import { costBlock } from '../../../ui/js/render/fnCost.js'
@@ -11,11 +10,7 @@ const total = (patch = {}) => ({
   sharedAcross: { sessions: 0, costUsd: 0 }, notes: { outsideRunWindows: { sessions: 0, costUsd: 0 }, splitSessions: 0 },
   pricedSessions: { sessions: 0, costUsd: 0 }, ...patch,
 })
-const member = (id, patch = {}) => ({
-  rowId: `session-usage:claude:${id}`, runtime: 'claude', sessionId: id, startedAt: '2026-11-18T06:04:59.812Z', endedAt: null,
-  skills: ['defect-verify'], runs: [], keys: ['BCED-1'], model: 'claude-opus-5-5', costUsd: 10, costSource: 'reported', activeMs: 1000, costNote: null, timeNote: null, ...patch,
-})
-const fnOf = (cost, members = []) => ({ id: 'defect-verify', totals: { cost, time: total({ value: 1000 }) }, turnaround: [], skills: [], sessions: { members, shared: [] } })
+const fnOf = (cost) => ({ id: 'defect-verify', totals: { cost, time: total({ value: 1000 }) }, turnaround: [], skills: [] })
 
 const mount = (fn) => {
   document.body.innerHTML = costBlock(fn)
@@ -34,23 +29,9 @@ describe('Spend tile (jsdom)', () => {
     expect(root.textContent).not.toMatch(/never priced/i)
     expect(root.textContent).not.toMatch(/reported by the (agent )?runtimes? only/i)
   })
-  it('no priced session → no priced note', () => {
-    expect(spendTile(mount(fnOf(total()))).querySelector('.spend-priced')).toBeNull()
-  })
-  it('"N priced" names why: no reported total, or a reported total that covered only the last process', () => {
-    const members = [
-      member('a', { costSource: 'priced', costUsd: 9.5, reportedPartialUsd: 3.1 }),
-      member('b', { costSource: 'priced', costUsd: 2 }),
-      member('c'),
-    ]
-    const note = spendTile(mount(fnOf(total({ pricedSessions: { sessions: 2, costUsd: 11.5 } }), members))).querySelector('.spend-priced')
-    expect(text(note)).toBe('2 priced ($11.50): 1 with no reported total · 1 reported $3.10 for its last process only')
-    expect(note.getAttribute('title')).toContain('Priced from the session transcript at the repo rate table')
-    expect(note.getAttribute('title')).toContain('covered only the last process of a resumed session')
-  })
-  it('with no session list, the count still shows with the general reason', () => {
-    const fn = { ...fnOf(total({ pricedSessions: { sessions: 1, costUsd: 4 } })), sessions: null }
-    expect(text(spendTile(mount(fn)).querySelector('.spend-priced'))).toBe('1 priced ($4.00)')
+  // T41: records carry no priced-session split, so the tile has no "N priced" note, even for an old payload.
+  it('no priced note, even when a total still names priced sessions', () => {
+    expect(spendTile(mount(fnOf(total({ pricedSessions: { sessions: 2, costUsd: 11.5 } })))).querySelector('.spend-priced')).toBeNull()
   })
 })
 

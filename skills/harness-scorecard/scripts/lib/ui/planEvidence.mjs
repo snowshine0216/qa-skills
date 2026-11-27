@@ -59,10 +59,12 @@ const roleOf = (frozenAt) => (s) => {
 
 const byStart = (a, b) => (time(a.startedAt) || Infinity) - (time(b.startedAt) || Infinity) || String(a.sessionId).localeCompare(String(b.sessionId))
 
-// The plan folder's receipt sessions; what each cost is on the plan's records (planRecords).
+// The plan folder's receipt sessions, with the model of its first record; what each cost is on the plan's
+// records (planRecords).
 export const sessions = (target, rows, plan) => {
   const role = roleOf(plan?.frozen?.provenance?.frozenAt)
-  return list(plan?.receipts).map(receiptView(rows, null)).sort(byStart).map((s) => ({ ...s, role: role(s) }))
+  const model = planRecords(target, rows)[0]?.model ?? null
+  return list(plan?.receipts).map(receiptView(model)).sort(byStart).map((s) => ({ ...s, role: role(s) }))
 }
 
 // target: a plan case or a plan row → the task-metric records of its plan folder.
@@ -89,7 +91,7 @@ const runView = (rows, tc) => (entry) => {
     audit: found ? { file: found.file, heading: found.title ?? null, result: found.result ?? null } : null,
     shots: entry.hasResults ? list(entry.evidence).filter(shotOf(tc)).slice(0, SHOT_CAP) : [],
     issues: issuesNaming(rows, entry, tc),
-    session: { receipts: list(entry.receipts).map(receiptView(rows, runRow?.model)), laneBrief: entry.laneBrief ?? null },
+    session: { receipts: list(entry.receipts).map(receiptView(runRow?.model)), laneBrief: entry.laneBrief ?? null },
     records: recordsUnder(rows, entry.ref),
   }
 }

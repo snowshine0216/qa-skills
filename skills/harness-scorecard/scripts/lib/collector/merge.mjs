@@ -8,8 +8,8 @@ import { sourceOfKind } from './families.mjs'
 // not read. They are joined again and written back (an unchanged digest is a no-op). A run row's old link
 // facts are dropped first (and a pre-T40 `usage`), so the join recomputes them from the current records.
 // Verify rows come from Jira and a defect-verify record links them, so they are carried when Jira was not
-// read (or failed). The usage lanes (session-usage, run-cost) are never carried (T40): a stored session
-// row stays as stored and joins nothing, so a collect with or without `usage` settles the same rows.
+// read (or failed). The usage lanes (session-usage, run-cost) are never carried (T40); a complete usage read
+// retires them (T41, families.mjs), so a collect with or without `usage` settles the same rows.
 const RUN_LANES = ['fix', 'author-pr', 'plan-scenario', 'run-finding']
 const RUN_SOURCES = ['fixjobs', 'skills']
 const RECORD_LANE = 'task-metric'
@@ -30,21 +30,6 @@ const withoutLinks = ({ revision: _revision, ...row }) => {
 // stored: the ledger's latest rows; read: Set of the sources this collect read (a source whose
 // every receipt is an error counts as not read: readSources).
 export const carriedRows = (stored, read) => stored.filter((row) => carries(row, read)).map(withoutLinks)
-
-// A session log deleted by its runtime must not wipe the run split read while it existed: a fresh
-// run-cost row read with no transcript gives way to the stored row of the same id that had one, as
-// the session row keeps its cached reading. Never retired either (families.mjs owns no usage kind).
-const hadTranscript = (row) => row.facts?.session?.transcriptFound === true
-const lostTranscript = (row) => row.lane === 'run-cost' && row.facts?.session?.transcriptFound === false
-
-export const keepStoredRunCost = (rows, stored) => {
-  const before = new Map(stored.filter((r) => r.lane === 'run-cost' && hadTranscript(r)).map((r) => [r.id, r]))
-  return rows.map((row) => {
-    if (!lostTranscript(row) || !before.has(row.id)) return row
-    const { revision: _revision, ...kept } = before.get(row.id)
-    return kept
-  })
-}
 
 // The sources this collect actually read: requested, and at least one receipt that is not an error.
 export const readSources = (requested, receipts, receiptIds) => new Set([...requested].filter((source) => {

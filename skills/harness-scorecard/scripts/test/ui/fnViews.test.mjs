@@ -211,7 +211,7 @@ describe('result cells for the new kinds', () => {
     expect(resultCell(fn('automation-review').totals.cost)).toContain('$38.46')
     expect(resultCell(fn('automation-review').totals.time)).toContain('4.1 h')
     expect(resultCell(fn('new-feature-test').turnaround[0])).toContain('2 d')
-    expect(resultCell(fn('formal-verification').totals.cost)).toContain('no session in this span')
+    expect(resultCell(fn('formal-verification').totals.cost)).toContain('no skill of its own, so no records to sum')
     // Defect verify reads task metrics (SPEC D6); the reason NO_TASK_METRICS has no wording in ui/ yet (T14).
     expect(fn('defect-verify').totals.cost).toMatchObject({ state: 'unavailable', reason: 'NO_TASK_METRICS' })
   })

@@ -42,7 +42,7 @@ export const partialBadge = (r) =>
 
 const UNAVAILABLE_TEXT = {
   NO_ELIGIBLE_SESSIONS: 'no run with a reported cost yet', NO_COVERED_SUCCESS: 'no success among covered runs',
-  NO_SESSIONS: 'no session in this span', COST_NOT_REPORTED: 'no session reported its cost', TIME_NOT_REPORTED: 'time not reported yet',
+  NO_SKILL_KEYS: 'no skill of its own, so no records to sum', COST_NOT_REPORTED: 'no session reported its cost', TIME_NOT_REPORTED: 'time not reported yet',
   NO_TASK_METRICS: 'No task metrics yet: the skill has not written metrics files for this period',
 };
 export const unavailableText = (r) => UNAVAILABLE_TEXT[r.reason] ?? 'nothing to measure';

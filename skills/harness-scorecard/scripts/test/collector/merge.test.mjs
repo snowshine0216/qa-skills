@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriedRows, evidenceCounts, keepStoredRunCost, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
+import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from '../../lib/collector/merge.mjs'
 
 const source = { kind: 'jira-issue', ref: 'jira:BCIN-1', hash: null, readAt: '2026-11-14T00:00:00Z' }
 const defect = (key, facts) => ({ id: `defect:${key}`, lane: 'defect', date: '2026-10-05', project: 'BCIN', view: null, job: null, model: null, source, facts })
@@ -63,28 +63,6 @@ describe('carriedRows: the stored side of the record join a partial collect did 
     expect(record).not.toHaveProperty('revision')
     expect(record.facts).toEqual({ skill: 'qa-wdio-fix-jobs', costUsd: 1 })
     expect(rows[2].facts.usage).toEqual({ covered: true })
-  })
-})
-
-describe('a fresh run-cost row keeps the stored split (SPEC-verify-areview-cost §4.8)', () => {
-  const runCost = (id, transcriptFound, usd, revision = 2) => ({
-    id: `run-cost:claude:${id}`, lane: 'run-cost', date: '2026-11-21', project: null, view: null, job: null, model: null, revision,
-    source: { kind: 'usage-run-cost', ref: `output/${id}`, hash: null, readAt: 't' },
-    facts: { runDir: id, totals: usd === null ? null : { usd }, session: { transcriptFound, pricedTotal: { usd } } },
-  })
-
-  it('a rerun whose session log is gone keeps the stored split, like the session row keeps its cached reading', () => {
-    const stored = [runCost('s1:r1', true, 3, 4), runCost('s2:r2', true, 5), runCost('s3:r3', false, null)]
-    const fresh = [runCost('s1:r1', false, null, undefined), runCost('s2:r2', true, 6, undefined), runCost('s3:r3', false, null, undefined), runCost('s4:r4', false, null, undefined)]
-    const kept = keepStoredRunCost(fresh, stored)
-    expect(kept.map((r) => r.facts.session.pricedTotal.usd)).toEqual([3, 6, null, null])
-    expect(kept[0]).not.toHaveProperty('revision')
-    expect(stored[0].revision).toBe(4)
-  })
-
-  it('leaves other lanes alone', () => {
-    const row = { id: 'session-usage:claude:s1', lane: 'session-usage', facts: { status: 'not-covered' } }
-    expect(keepStoredRunCost([row], [{ ...row, facts: { status: 'reported' } }])).toEqual([row])
   })
 })
 

@@ -115,7 +115,7 @@ const FORMAL = [
 // Each cost metric needs its success metric's sources plus the usage receipts. A skill with no
 // success metric yet (success null) needs only the usage receipts, with the lane dimensions.
 const NO_SUCCESS = Object.freeze({ requiredSources: [], optionalSources: [], dims: LANE_DIMS })
-// An adopted skill (readers/usage/adopted.mjs) reads the `taskmetrics` source, not `usage` (SPEC D6); its entries
+// An adopted skill (taskCost.mjs TASK_SOURCES) reads the `taskmetrics` source, not `usage` (SPEC D6); its entries
 // also break down by attempt.
 const costEntries = () => COST_SKILLS.flatMap((skill) => {
   const success = skill.success === null ? NO_SUCCESS : STAGE_1.find((e) => e.id === skill.success)
@@ -128,9 +128,9 @@ const costEntries = () => COST_SKILLS.flatMap((skill) => {
 
 // By function (SPEC-by-function §3-4): one total per function and measure, and the turnarounds.
 const FUNCTION_IDS = ['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification']
-// A function that reads task metrics needs the `taskmetrics` source only (totals.mjs, T37); one with no
-// skill keys (Formal verification) keeps the session rule and `usage`.
-const totalSources = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [['taskmetrics'], []] : [['usage'], []])
+// Every function total reads the `taskmetrics` source only (totals.mjs, T37); one with no skill keys (Formal
+// verification) has no records of its own, so it is unavailable once the source is read (T41).
+const totalSources = () => [['taskmetrics'], []]
 const totalDims = (fn) => (Object.hasOwn(FUNCTION_TASK_SOURCES, fn) ? [...LANE_DIMS, 'pipeline', 'platform-version', 'attempt'] : LANE_DIMS)
 const totalEntries = () => FUNCTION_IDS.flatMap((fn) => [
   entry(`cost.total:${fn}`, `${fn}: reported USD of its sessions`, 'total', 'lower', ...totalSources(fn), { stage: 2, dims: totalDims(fn) }),

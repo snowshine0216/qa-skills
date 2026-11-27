@@ -32,8 +32,15 @@ describe('recordsUnder', () => {
 
 describe('receiptView', () => {
   it('a receipt\'s session with its model and times, and no transcript location', () => {
-    const view = receiptView([], 'claude-opus-5-5')({ file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1', startedAt: null, endedAt: null })
+    const view = receiptView('claude-opus-5-5')({ file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1', startedAt: null, endedAt: null })
     expect(view).toEqual({ file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1', model: 'claude-opus-5-5', costUsd: null, startedAt: null, endedAt: null })
     expect(view).not.toHaveProperty('transcript')
+  })
+  // T41: the session-usage rows are retired; a session's cost is not a record field, so it reads "not recorded" and
+  // the run's records (recordsUnder) carry the cost. The model is the receipt's, else the run's (record) model.
+  it('reads no ledger row: cost not recorded, model from the receipt or the run', () => {
+    const receipt = { file: `${RUN}/receipts/session-claude-s1.json`, runtime: 'claude', sessionId: 's1' }
+    expect(receiptView('claude-opus-5-5')(receipt)).toMatchObject({ model: 'claude-opus-5-5', costUsd: null, startedAt: null, endedAt: null })
+    expect(receiptView(null)({ ...receipt, model: 'gpt-6-sol' })).toMatchObject({ model: 'gpt-6-sol', costUsd: null })
   })
 })

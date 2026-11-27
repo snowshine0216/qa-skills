@@ -96,12 +96,12 @@ describe('function totals read records only', () => {
     expect(run('cost.total:new-feature-test', [review, fixdirect, plan]).value).toBe(3)
   })
 
-  it('automation-fix and new-feature-test need only taskmetrics; formal-verification keeps usage', () => {
+  it('automation-fix and new-feature-test need only taskmetrics; formal-verification too (T41: it read usage before)', () => {
     ;['automation-fix', 'new-feature-test'].forEach((fn) => {
       expect(catalogEntry(`cost.total:${fn}`)).toMatchObject({ requiredSources: ['taskmetrics'], optionalSources: [] })
       expect(catalogEntry(`time.active-total:${fn}`).dims).toEqual(expect.arrayContaining(['pipeline', 'platform-version', 'attempt']))
     })
-    expect(catalogEntry('cost.total:formal-verification').requiredSources).toEqual(['usage'])
+    expect(catalogEntry('cost.total:formal-verification').requiredSources).toEqual(['taskmetrics'])
   })
 
   it('a fix row of either origin is no record: only records pay', () => {

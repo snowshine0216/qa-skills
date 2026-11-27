@@ -14,16 +14,13 @@ const SID = 'aaaa-1111'
 // The fixture's task carries a Fix Bot signal; with the Grok Fix Bot removed it is a direct fix (D6).
 const FIX_ID = 'fix:direct:TC85322:2026-10-27'
 const SESSION_ID = `session-usage:claude:${SID}`
-const costLine = JSON.stringify({
-  type: 'cost-state', totalCostUSD: 3.25,
-  modelUsage: { 'claude-opus-5-5': { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4, costUSD: 3.25 } },
-})
+const RUN_COST_ID = `run-cost:claude:${SID}:qa-wdio-fix-jobs/${FOLDER}`
 
 describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () => {
-  let main, projects, codexRoot, paths, qaRuns
-  // Temp Claude projects and Codex sessions roots: the usage source never reads the home dir. --root (the
-  // retired Grok qa-runs folder) is still passed, to show it is accepted and never read.
-  const collect = (sources = 'fixjobs,usage') => collectCommand(paths, ['--sources', sources, '--root', qaRuns], { claudeProjectsRoot: projects, codexSessionsRoot: codexRoot })
+  let main, paths, qaRuns
+  // The usage source reads the stamps under output/ only (T41): no session log root exists to point it at.
+  // --root (the retired Grok qa-runs folder) is still passed, to show it is accepted and never read.
+  const collect = (sources = 'fixjobs,usage') => collectCommand(paths, ['--sources', sources, '--root', qaRuns])
   const putRun = (rel, body) => { mkdirSync(join(qaRuns, rel, '..'), { recursive: true }); writeFileSync(join(qaRuns, rel), body) }
   const latest = () => {
     const store = openStore(paths.store)
@@ -36,8 +33,6 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
 
   beforeEach(() => {
     main = mkdtempSync(join(tmpdir(), 'hs-usage-main-'))
-    projects = mkdtempSync(join(tmpdir(), 'hs-usage-projects-'))
-    codexRoot = mkdtempSync(join(tmpdir(), 'hs-usage-codex-'))
     qaRuns = join(main, 'qa-runs')
     mkdirSync(qaRuns)
     paths = dataPaths(main)
@@ -45,22 +40,19 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     cpSync(FIXTURE, runDir, { recursive: true })
     mkdirSync(join(runDir, 'receipts'))
     writeFileSync(join(runDir, 'receipts', `session-claude-${SID}.json`), JSON.stringify({ schema: 1, skill: 'qa-wdio-fix-jobs', runtime: 'claude', sessionId: SID, startedAt: '2026-10-27T03:00:00.000Z', endedAt: '2026-10-27T04:00:00.000Z', cwd: '/work' }))
-    mkdirSync(join(projects, '-proj'))
-    writeFileSync(join(projects, '-proj', `${SID}.jsonl`), `{"type":"user","message":"do not keep"}\n${costLine}\n`)
   })
-  afterEach(() => [main, projects, codexRoot].forEach((dir) => rmSync(dir, { recursive: true, force: true })))
+  afterEach(() => rmSync(main, { recursive: true, force: true }))
 
-  // T37: qa-wdio-fix-jobs is adopted, so its stamp is skipped: collect reads no log and writes no usage row.
-  it('an adopted stamp writes no session row and the fix row gets no usage; the usage receipt reads 0 stamps', async () => {
+  // T41: the usage source reads the stamp (itemsRead 1) and writes no usage-lane row; the fix row gets no usage.
+  it('a stamp writes no session or run-cost row and the fix row gets no usage; the usage receipt reads the stamp', async () => {
     const out = await collect()
     expect(out).toMatchObject({ exitCode: 0, rejected: 0 })
-    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 0 })
+    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 1 })
     const rows = latest()
-    expect(rows[SESSION_ID]).toBeUndefined()
+    expect(Object.values(rows).filter((r) => ['session-usage', 'run-cost'].includes(r.lane))).toEqual([])
     expect(rows[FIX_ID]).toBeDefined()
     expect(rows[FIX_ID].facts.usage).toBeUndefined()
     expect(rows[FIX_ID].facts.modelSource).not.toBe('usage')
-    expect(JSON.stringify(rows)).not.toContain('do not keep')
   })
 
   it('a second collect writes 0 changed rows', async () => {
@@ -68,36 +60,52 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     expect(await collect()).toMatchObject({ exitCode: 0, written: 0 })
   })
 
-  // What a collect does to the history already in the ledger (T37 report). T40 removed the usage-lane carry-over:
-  // a stored session row is never joined again, so a collect with or without usage leaves the fix row the same.
-  describe('a session row stored before T37', () => {
+  // The history already in the ledger (SPEC-records-only, T41): the stored session-usage and run-cost rows are
+  // retired once, as one family, by the first collect whose usage read completes. Retired revisions stay stored
+  // (the backfill reads them, ledgerRead.mjs); latestRows hides them.
+  describe('session-usage and run-cost rows stored before T41', () => {
     const RUN_DIR = `qa-wdio-fix-jobs/${FOLDER}`
-    const stored = () => sessionRow(SID, [FIX_ID], { costUsd: 3.25, date: '2026-10-27', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: RUN_DIR }] })
+    const storedSession = () => sessionRow(SID, [FIX_ID], { costUsd: 3.25, date: '2026-10-27', runs: [{ skill: 'qa-wdio-fix-jobs', runDir: RUN_DIR }] })
+    const storedRunCost = () => ({
+      id: RUN_COST_ID, lane: 'run-cost', date: '2026-10-27', project: null, view: null, job: null, model: 'claude-opus-5-5',
+      facts: { runtime: 'claude', sessionId: SID, skill: 'qa-wdio-fix-jobs', runDir: RUN_DIR, totals: { usd: 3.25 } },
+      source: { kind: 'usage-run-cost', ref: `${RUN_DIR}/trace.jsonl`, hash: null, readAt: '2026-11-20T00:00:00.000Z' },
+    })
     const seed = () => {
       const store = openStore(paths.store)
       try {
-        store.appendRows([stored()], '2026-11-20T00:00:00.000Z')
+        store.appendRows([storedSession(), storedRunCost()], '2026-11-20T00:00:00.000Z')
+      } finally {
+        store.close()
+      }
+    }
+    const revisions = (id) => {
+      const store = openStore(paths.store)
+      try {
+        return store.allRevisions(id)
       } finally {
         store.close()
       }
     }
 
-    it('stays as stored and is never retired; a full collect reads no session, so the fix row has no usage', async () => {
+    it('the first collect reading usage retires both rows; a second collect retires nothing and writes nothing', async () => {
       seed()
-      expect(await collect()).toMatchObject({ exitCode: 0, rejected: 0, retired: 0 })
-      const rows = latest()
-      expect(rows[SESSION_ID].facts).toMatchObject({ status: 'reported', costUsd: 3.25 })
-      expect(rows[FIX_ID].facts.usage).toBeUndefined()
+      expect(await collect()).toMatchObject({ exitCode: 0, rejected: 0, retired: 2 })
+      expect(latest()[SESSION_ID]).toBeUndefined()
+      expect(latest()[RUN_COST_ID]).toBeUndefined()
+      expect(latest()[FIX_ID].facts.usage).toBeUndefined()
+      expect(revisions(SESSION_ID).map((r) => [r.revision, r.retired === true, r.facts.costUsd])).toEqual([[1, false, 3.25], [2, true, 3.25]])
+      expect(revisions(RUN_COST_ID).map((r) => [r.revision, r.retired === true])).toEqual([[1, false], [2, true]])
+      expect(await collect()).toMatchObject({ exitCode: 0, rejected: 0, retired: 0, written: 0 })
+      expect(revisions(SESSION_ID)).toHaveLength(2)
     })
 
-    it('a collect that does not read usage leaves the session as stored and writes nothing: no flip-flop', async () => {
+    it('a collect that does not read usage retires nothing and writes nothing to them: no flip-flop', async () => {
       seed()
-      await collect()
-      const before = latest()
-      expect(await collect('fixjobs')).toMatchObject({ exitCode: 0, rejected: 0, written: 0 })
-      expect(latest()[FIX_ID]).toEqual(before[FIX_ID])
+      expect(await collect('fixjobs')).toMatchObject({ exitCode: 0, rejected: 0, retired: 0 })
+      expect(latest()[SESSION_ID].facts).toMatchObject({ status: 'reported', costUsd: 3.25 })
+      expect(latest()[RUN_COST_ID]).toBeDefined()
       expect(latest()[FIX_ID].facts.usage).toBeUndefined()
-      expect(latest()[SESSION_ID]).toEqual(before[SESSION_ID])
     })
   })
 
@@ -135,7 +143,7 @@ describe('collect --sources fixjobs,usage (real temp roots, real sqlite)', () =>
     putRun('20261117-afternoon/usage/review-0199f3c2-7a41-7d10-9e55-2b8c4f1a6d03.json', JSON.stringify({ session: { primaryModelId: 'grok-4.5', inputTokens: 1, cachedReadTokens: 0, outputTokens: 1, cacheCreationTokens: 0, costUsdTicks: 1e10 } }))
     const out = await collect('usage')
     expect(out).toMatchObject({ exitCode: 0, rejected: 0 })
-    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 0 })
+    expect(out.receipts).toContainEqual({ sourceId: 'usage', status: 'ok', itemsRead: 1 }) // the fix folder's stamp only
     expect(Object.keys(latest()).filter((id) => id.startsWith('session-usage:grok:'))).toEqual([])
   })
 })

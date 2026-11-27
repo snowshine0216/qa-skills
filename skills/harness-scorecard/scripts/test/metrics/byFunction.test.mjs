@@ -1,6 +1,6 @@
 // By-function metrics (SPEC-by-function §2-4, METRICS-CATALOG "By function"). Pure.
 import { describe, expect, it } from 'vitest'
-import { CATALOG } from '../../lib/metrics/catalog.mjs'
+import { CATALOG, catalogEntry } from '../../lib/metrics/catalog.mjs'
 import { computeOne } from '../../lib/metrics/compute.mjs'
 import { FUNCTIONS } from '../../lib/metrics/functions.mjs'
 import { quantile } from '../../lib/metrics/turnaround.mjs'
@@ -140,8 +140,13 @@ describe('cost.total:<function> and time.active-total:<function>', () => {
     expect(run('time.active-total:automation-review', [review])).toMatchObject({ value: 500_000, n: 1, state: 'ok' })
   })
 
-  it('no session in the span: NO_SESSIONS', () => {
-    expect(run('cost.total:formal-verification', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SESSIONS', value: null })
+  // T41: Formal verification has no skill keys, so no records of its own: its totals read taskmetrics, like every
+  // function total, and are unavailable once it is read.
+  it('formal-verification totals are unavailable with NO_SKILL_KEYS; an uncollected taskmetrics source is an error', () => {
+    expect(run('cost.total:formal-verification', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SKILL_KEYS', value: null })
+    expect(run('time.active-total:formal-verification', rows)).toMatchObject({ state: 'unavailable', reason: 'NO_SKILL_KEYS', value: null })
+    expect(computeOne('cost.total:formal-verification', rows, { receipts: [], asOf: '2026-11-30' })).toMatchObject({ state: 'error', reason: 'SOURCE_NOT_COLLECTED:taskmetrics', value: null })
+    expect(catalogEntry('cost.total:formal-verification').requiredSources).toEqual(['taskmetrics'])
   })
 })
 

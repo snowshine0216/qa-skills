@@ -41,8 +41,6 @@ const LANE_FEATURES = Object.freeze({
   // Feature delivery (SPEC-feature-delivery §4): a feature row is its own feature; a defect row its feature.
   'delivery-feature': (f) => [f.key],
   'delivery-defect': (f) => [f.featureKey],
-  // Settle records the features of the rows a session paid for (collector/settle/usage.mjs).
-  'session-usage': (f) => f.attribution?.features ?? [],
   'task-metric': (f) => (FEATURE_SKILLS.has(f.skill) ? recordKeys(f) : []),
   // Formal records (SPEC-scorecard-formal-tab §1): the plan folder's key, else a PBT run's feature key.
   formal: (f) => [match(KEY_PREFIX, f.folder) ?? match(KEY_PREFIX, f.featureKey)],

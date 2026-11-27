@@ -76,7 +76,7 @@ export const costStepsSection = (fn, tables) => {
   const cs = fn.costSteps;
   return `<section class="section" aria-labelledby="h-${fn.id}-cost-steps">
     <div class="section-head"><h2 id="h-${fn.id}-cost-steps">${isStaged(cs) ? 'Cost by stage' : 'Cost by step'}</h2>
-      <p>Each session split into its runs' ${isStaged(cs) ? 'stages and ' : ''}steps. In the Spend above, a session split by runs counts only this function's runs and the parts wholly its own; any other session counts its total, reported or priced where the runtime reported no whole-session total. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its session add up.</p></div>
+      <p>Each run's ${isStaged(cs) ? 'stages and ' : ''}steps, from its task-metric record. The steps add up to the Spend above, the sum of this function's records. A step's USD is "priced" when it comes from tokens and the repo rate table. Open a run's Cost to see its steps and its record.</p></div>
     ${cs.runs.length ? `${stepsTable(cs)}${runsTable(fn, cs, tables)}` : '<p class="empty">No run in this span.</p>'}
   </section>`;
 };

@@ -51,11 +51,11 @@ describe('Cost by step table (jsdom)', () => {
     expect(cellTexts(gate)).toEqual(['approve-cases', '1', '0', '$0.00 priced', '—', '—', '10 min'])
     expect(build.querySelector('.chip-priced').getAttribute('title')).toContain('rate table as of 2026-08-26')
   })
-  it('the section never claims the Spend is reported only (priced sessions count too: D1, D9)', () => {
+  it('the section never claims the Spend is reported only (a priced step counts too: D1, D9)', () => {
     render()
     const head = document.querySelector('.section-head').textContent
     expect(head).not.toContain('reported session total')
-    expect(head).toContain('priced where the runtime reported no whole-session total')
+    expect(head).toContain('A step\'s USD is "priced" when it comes from tokens and the repo rate table')
   })
   it('"(shared)" and "steps not recorded" rows; the legacy session shows its cost once with how many runs share it', () => {
     render()
@@ -122,11 +122,13 @@ describe('per-run cost panel (jsdom)', () => {
     expect(dialog.querySelector('.dialog-head').textContent).toContain('s2')
     expect(dialog.querySelector('.run-cost-total').textContent).toContain('$0.30')
   })
-  it('the section copy never says the Spend counts each split session\'s total', () => {
+  // T41: Cost by step reads the records (T38); the copy says so and never that sessions are split or add up.
+  it('the section copy says the steps are the records\' and add up to the Spend; it names no session', () => {
     render()
     const head = document.querySelector('.section-head').textContent
-    expect(head).not.toContain('counts each session\'s total')
-    expect(head).toContain('a session split by runs counts only this function\'s runs and the parts wholly its own')
+    expect(head).toContain('from its task-metric record')
+    expect(head).toContain('add up to the Spend above')
+    expect(head).not.toMatch(/session/i)
   })
   it('a legacy run says its steps were not recorded and shows the session cost once, shared by its runs', () => {
     const html = runCostPanel(costSteps.runs[1], costSteps.sessions[1], costSteps.rateAsOf)

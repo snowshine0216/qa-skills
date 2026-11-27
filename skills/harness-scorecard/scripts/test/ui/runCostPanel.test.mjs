@@ -19,6 +19,29 @@ const recon = (s) => {
   return document.querySelector('.run-cost-recon').textContent.replace(/\s+/g, ' ')
 }
 
+// T41: Cost by step reads records, so a run has no session view; the panel names the record instead.
+describe('runCostPanel: a run with no session (records only)', () => {
+  afterEach(() => { document.body.innerHTML = '' })
+  const textOf = (r) => {
+    document.body.innerHTML = runCostPanel(r, null, null)
+    return document.body.textContent.replace(/\s+/g, ' ')
+  }
+  const RECORD = 'defect-verify/BCIN-1/r1/metrics/defect_verification_BCIN-1.json'
+
+  it('says the cost is the run\'s task-metric record, with its path; never that the session is not in this span', () => {
+    const text = textOf({ ...run, record: RECORD })
+    expect(text).toContain(`Cost from this run's task-metric record ${RECORD}`)
+    expect(text).not.toContain('not in this span')
+    expect(document.querySelector('.run-cost-recon')).toBeNull()
+  })
+  it('a record with no steps says so, and never that a session cost is shared', () => {
+    const text = textOf({ ...run, record: RECORD, stepsFrom: 'none', reason: 'STEPS_NOT_RECORDED', totals: null })
+    expect(text).toContain('Steps not recorded')
+    expect(text).toContain('Its cost is the record\'s total.')
+    expect(text).not.toContain('shared by')
+  })
+})
+
 describe('runCostPanel: session reconciliation per function', () => {
   afterEach(() => { document.body.innerHTML = '' })
 

@@ -26,7 +26,8 @@ const SCENARIOS = [
 const otherFeature = { ...scenario('TC-01'), id: 'plan-scenario:BCIN-2:scenario:TC-01', facts: { ...scenario('TC-01').facts, key: 'BCIN-2', folder: 'BCIN-2' } }
 const issue = { id: `run-finding:BCIN-1:20261101-0900:I-01`, lane: 'run-finding', date: '2026-11-01', facts: { kind: 'finding', feature: 'BCIN-1', run: '20261101-0900', planKey: 'BCIN-1', issueId: 'I-01', findingId: 'I-01', title: 'Cancel breaks', cases: ['TC-01'], sourceRef: `${RUN}/findings/issues/I-01.md` } }
 const runRow = { id: 'run-finding:BCIN-1:20261101-0900:run', lane: 'run-finding', date: '2026-11-01', model: 'claude-opus-5-5', facts: { kind: 'run', feature: 'BCIN-1', run: '20261101-0900', planKey: 'BCIN-1', runState: 'finished' } }
-const usage = (id, facts) => ({ id: `session-usage:claude:${id}`, lane: 'session-usage', model: 'claude-opus-5-5', facts: { runtime: 'claude', sessionId: id, costUsd: 8.5, primaryModel: 'claude-opus-5-5', ...facts } })
+// T41: stored session-usage rows are never read (their model differs to prove it); the plan record gives the model.
+const usage = (id, facts) => ({ id: `session-usage:claude:${id}`, lane: 'session-usage', model: 'claude-sonnet-5', facts: { runtime: 'claude', sessionId: id, costUsd: 8.5, primaryModel: 'claude-sonnet-5', ...facts } })
 const planUsage = usage('p1', { firstStartedAt: '2026-10-30T09:00:00.000Z', lastEndedAt: '2026-10-30T09:30:00.000Z', attribution: { rowIds: ['plan-scenario:BCIN-1:plan', 'plan-scenario:BCIN-1:scenario:TC-01'] } })
 const reviseUsage = usage('p2', { costUsd: 4, firstStartedAt: '2026-11-02T09:00:00.000Z', lastEndedAt: '2026-11-02T10:00:00.000Z', attribution: { rowIds: ['plan-scenario:BCIN-1:scenario:TC-03'] } })
 const unrelated = usage('x9', { attribution: { rowIds: ['plan-scenario:BCIN-10:plan'] } })
@@ -129,10 +130,10 @@ describe('planScenarioBundle: plan section', () => {
     expect(plan.draftCase).toEqual(LISTING.plan.caseText.draft)
     expect(plan.approvedCase).toEqual(LISTING.plan.caseText.approved)
   })
-  it('sessions: the plan folder\'s receipts, oldest first, with cost and the one that wrote the frozen draft; no transcript location', () => {
+  it('sessions: the plan folder\'s receipts, oldest first, cost not recorded (it is on the records) and the one that wrote the frozen draft; no transcript location', () => {
     const { sessions } = bundleOf('TC-01').plan
     expect(sessions.map((s) => [s.sessionId, s.file, s.costUsd, s.role])).toEqual([
-      ['p1', `${PLAN}/receipts/session-claude-p1.json`, 8.5, 'wrote the frozen draft'],
+      ['p1', `${PLAN}/receipts/session-claude-p1.json`, null, 'wrote the frozen draft'],
     ])
     expect(sessions[0]).toMatchObject({ runtime: 'claude', model: 'claude-opus-5-5', startedAt: '2026-10-30T09:00:00.000Z' })
     expect(sessions[0]).not.toHaveProperty('transcript')

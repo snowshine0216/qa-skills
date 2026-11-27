@@ -6,9 +6,12 @@
 // replaced by the split's, and a priced split reads as a priced session. Sessions with no run-cost
 // row of the skill, no readable transcript, or parts that do not reconcile keep their session
 // totals. Only the amounts move, never who is in the population.
+import { FUNCTIONS, runSkillsOf } from './functions.mjs'
 import { runCostBySession, runRowsOf, splitSession } from './sessionSplit.mjs'
 import { USD_STATUSES } from './sessionSpend.mjs'
-import { ownedRunSkills } from './totals.mjs'
+
+// Every function's run skills: a run-cost row of a skill none owns is listed, never dropped.
+export const ownedRunSkills = (functions = FUNCTIONS) => new Set(functions.flatMap((f) => [...runSkillsOf(f)]))
 
 const statusOf = (facts, split) => {
   if (split.costUsd === null) return facts.status

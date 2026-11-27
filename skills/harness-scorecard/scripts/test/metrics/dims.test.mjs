@@ -30,10 +30,10 @@ describe('featuresOf (the Jira key, per lane)', () => {
     expect(featuresOf(row(lane, 'x', facts))).toEqual(expected)
   })
 
-  it('a session row takes the features settle recorded for the rows it paid for, never a guess from ids', () => {
+  // T41: session rows are retired (records carry the feature); a stored one is on no feature, never a guess from ids.
+  it('a session row has no feature', () => {
     const session = row('session-usage', 'claude:s1', { attribution: { class: 'single', rowIds: ['run-finding:BCIN-1140-web:r1:expected:BCIN-10815'], features: ['BCIN-1140'] } })
-    expect(featuresOf(session)).toEqual(['BCIN-1140'])
-    expect(featuresOf(row('session-usage', 'claude:s2', { attribution: { class: 'single', rowIds: ['pipeline-tc:2026-11-06:JOB:BCIN-9416_12'] } }))).toEqual([NO_FEATURE])
+    expect(featuresOf(session)).toEqual([NO_FEATURE])
   })
 
   // T39 (SPEC-records-only): a New feature test record's feature is context.jira_key (facts.jiraKey), else the
