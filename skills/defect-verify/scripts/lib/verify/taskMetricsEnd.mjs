@@ -62,7 +62,7 @@ const writeBatchRecord = async ({ runs, session, nowIso, harnessVersion }, deps)
   const record = buildBatchRecord({
     sessionId: session.sessionId, runDirs: runs.map((r) => r.id).sort(), firstRunName: parseRunDir(first).run,
     window: { startedAt: session.startedAt ?? nowIso, endedAt: session.endedAt ?? nowIso },
-    cost: await restCost({ session, runs }, deps), harnessVersion, recordedAt: nowIso,
+    cost: await restCost({ session, runs }, deps), harnessVersion, recordedAt: nowIso, thinkingEffort: session.thinkingEffort ?? null,
     evidence: deps.isFile(join(first, 'trace.jsonl')) ? ['trace.jsonl'] : [], humanMinutes: effort.minutes, effortContext: effort.context,
   })
   deps.writeTaskMetrics(first, record)
@@ -106,7 +106,7 @@ const recordOf = async (runDir, deps) => {
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
       facts: { ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
-      evidence: evidenceOf(runDir, screenshots, deps),
+      evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null,
     }),
   }
 }

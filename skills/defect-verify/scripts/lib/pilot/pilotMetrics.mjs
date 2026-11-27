@@ -4,6 +4,7 @@
 // verify_batch record. Assessment records + the batch record = the session. The assessment's free-text
 // reason is never copied into a record.
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { buildBatchRecord, mainModelOf } from '../verify/batchRecord.mjs'
 
 export const ASSESSMENT_TASK = 'defect_assessment'
@@ -38,7 +39,7 @@ const spanOf = (usage) => {
 
 const verdictOf = (entry) => (entry.testable ? 'testable' : entry.category)
 
-const assessmentRecord = ({ entry, pilotName, harnessVersion, cost, span, window, evidence, recordedAt }) => {
+const assessmentRecord = ({ entry, pilotName, harnessVersion, cost, span, window, evidence, recordedAt, thinkingEffort }) => {
   const available = priced(cost)
   const model = mainModelOf(cost) ?? 'unknown'
   const usd = available ? cost.usd : null
@@ -49,7 +50,7 @@ const assessmentRecord = ({ entry, pilotName, harnessVersion, cost, span, window
     schema: 'qa-task-metrics/v1', skill: 'defect-verify', task_id: `${ASSESSMENT_TASK}:${entry.key}`, run_id: pilotName, task_type: ASSESSMENT_TASK,
     model, harness_version: harnessVersion, product_area: PILOT_AREA, build_id: null, platform_version: null,
     agent_verdict: verdict, reference_verdict: null, evidence, round_id: pilotName, attempt: 1,
-    attempts: [{ n: 1, kind: 'assess', started_at: at.startedAt, ended_at: at.endedAt, outcome: verdict, model, elapsed_seconds: elapsed, llm_cost_usd: usd }],
+    attempts: [withThinkingEffort({ n: 1, kind: 'assess', started_at: at.startedAt, ended_at: at.endedAt, outcome: verdict, model, elapsed_seconds: elapsed, llm_cost_usd: usd }, thinkingEffort)],
     human_intervention_minutes: 0, elapsed_seconds: elapsed, llm_cost_usd: usd, llm_cost_source: available ? 'transcript' : 'unavailable',
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
     context: { jira_key: entry.key, category: entry.testable ? null : entry.category ?? null, testable: entry.testable ? 1 : 0 },
@@ -58,7 +59,7 @@ const assessmentRecord = ({ entry, pilotName, harnessVersion, cost, span, window
 }
 
 const batchOf = ({ session, keys, pilotName, window, cost, harnessVersion, recordedAt, evidence }) => {
-  const record = buildBatchRecord({ sessionId: session?.sessionId ?? pilotName, runDirs: [], firstRunName: pilotName, window, cost, harnessVersion, recordedAt, evidence })
+  const record = buildBatchRecord({ sessionId: session?.sessionId ?? pilotName, runDirs: [], firstRunName: pilotName, window, cost, harnessVersion, recordedAt, evidence, thinkingEffort: session?.thinkingEffort ?? null })
   return { ...record, context: { batch_runs: keys.join(';'), batch_size: keys.length, session_id: session?.sessionId ?? null } }
 }
 
@@ -72,7 +73,7 @@ export const assessmentRecords = ({ session, entries, pilotName, harnessVersion,
   const window = { startedAt: session?.startedAt ?? recordedAt, endedAt: session?.endedAt ?? recordedAt }
   const records = entries.map((entry) => {
     const usage = split.byKey?.[entry.key]
-    return assessmentRecord({ entry, pilotName, harnessVersion, cost: costOf(usage, split.reason), span: spanOf(usage), window, evidence: evidenceOf(entry.key), recordedAt })
+    return assessmentRecord({ entry, pilotName, harnessVersion, cost: costOf(usage, split.reason), span: spanOf(usage), window, evidence: evidenceOf(entry.key), recordedAt, thinkingEffort: session?.thinkingEffort ?? null })
   })
   const batch = batchOf({ session, keys, pilotName, window, cost: costOf(split.rest, split.reason), harnessVersion, recordedAt, evidence: batchEvidence })
   return { records, batch }

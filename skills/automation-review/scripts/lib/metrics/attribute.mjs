@@ -6,13 +6,26 @@
 // request claims goes to the run record (run sessions) or to the fix of that session's case (fix sessions), so
 // the sum over requests + runRemainder + handRemainder + fixRemainder equals the sessions' total cost, each dollar once.
 // A session with no transcript, or any unpriced part, makes the whole attribution 'unavailable' (never partial).
-const EMPTY = { usd: null, elapsed: 0, matched: false, model: null, startedAt: null, endedAt: null }
-const unavailable = (requests) => ({ source: 'unavailable', requests: requests.map((r) => ({ ...r, ...EMPTY })), runRemainder: null, handRemainder: null, fixRemainder: {} })
+// Thinking effort (SPEC-nft-tab-layout L5) is per session (costSession thinkingEffort): a claimed request takes its
+// session's; `efforts` joins the run, hand and fix sessions' by role, the same split as the remainders. null = unknown.
+import { joinEfforts } from '../../../../../lib/task-metrics/index.mjs'
+
+const EMPTY = { usd: null, elapsed: 0, matched: false, model: null, startedAt: null, endedAt: null, effort: null }
+const unavailable = (requests, efforts) => ({ source: 'unavailable', requests: requests.map((r) => ({ ...r, ...EMPTY })), runRemainder: null, handRemainder: null, fixRemainder: {}, efforts })
+
+const effortOf = (sessions) => joinEfforts(sessions.map((s) => s.cost?.thinkingEffort))
+const isFix = (s) => s.role === 'fix' && Boolean(s.fixCaseId)
+
+const effortsOf = (sessions) => ({
+  run: effortOf(sessions.filter((s) => !isFix(s) && s.role !== 'hand')),
+  hand: effortOf(sessions.filter((s) => s.role === 'hand')),
+  fix: Object.fromEntries([...new Set(sessions.filter(isFix).map((s) => s.fixCaseId))].map((id) => [id, effortOf(sessions.filter((s) => isFix(s) && s.fixCaseId === id))])),
+})
 
 const isPriced = (s) => s.found === true && typeof s.cost?.usd === 'number' && Number.isFinite(s.cost.usd)
 
 const subagentsOf = (sessions) => sessions.flatMap((s, si) => Object.entries(s.cost?.bySubagent ?? {})
-  .map(([id, part]) => ({ key: `${si}:${id}`, si, part })))
+  .map(([id, part]) => ({ key: `${si}:${id}`, si, part, effort: effortOf([s]) })))
 
 const byStart = (a, b) => String(a.part.firstAt ?? '').localeCompare(String(b.part.firstAt ?? ''))
 
@@ -30,7 +43,7 @@ const claimed = (request, used, subs) => {
   if (!sub) return { request: { ...request, ...EMPTY, usd: 0 }, key: null, si: null }
   const { part } = sub
   return {
-    request: { ...request, usd: part.usd ?? 0, elapsed: elapsedOf(part), matched: true, model: modelOf(part), startedAt: part.firstAt ?? null, endedAt: part.lastAt ?? null },
+    request: { ...request, usd: part.usd ?? 0, elapsed: elapsedOf(part), matched: true, model: modelOf(part), startedAt: part.firstAt ?? null, endedAt: part.lastAt ?? null, effort: sub.effort },
     key: sub.key, si: sub.si,
   }
 }
@@ -42,9 +55,10 @@ const claimAll = (requests, subs) => requests.reduce((acc, request) => {
 
 const sum = (values) => values.reduce((s, v) => s + v, 0)
 
-/** @returns {{ source: 'transcript' | 'unavailable', requests, runRemainder: number | null, fixRemainder: Record<string, number> }} */
+/** @returns {{ source: 'transcript' | 'unavailable', requests, runRemainder: number | null, fixRemainder: Record<string, number>, efforts }} */
 export const attributeCosts = ({ sessions, requests }) => {
-  if (sessions.length === 0 || !sessions.every(isPriced)) return unavailable(requests)
+  const efforts = effortsOf(sessions)
+  if (sessions.length === 0 || !sessions.every(isPriced)) return unavailable(requests, efforts)
   const claimedRequests = claimAll(requests, subagentsOf(sessions))
   const matchedBySession = sessions.map((_, si) => sum(claimedRequests.filter((c) => c.si === si).map((c) => c.request.usd)))
   const remainder = (s, si) => s.cost.usd - matchedBySession[si]
@@ -52,5 +66,5 @@ export const attributeCosts = ({ sessions, requests }) => {
     ? { ...acc, [s.fixCaseId]: (acc[s.fixCaseId] ?? 0) + remainder(s, si) } : acc), {})
   const rest = (role) => sum(sessions.map((s, si) => (s.role === role ? remainder(s, si) : 0)))
   const runRemainder = sum(sessions.map((s, si) => (s.role === 'fix' && s.fixCaseId ? 0 : s.role === 'hand' ? 0 : remainder(s, si))))
-  return { source: 'transcript', requests: claimedRequests.map((c) => c.request), runRemainder, handRemainder: rest('hand'), fixRemainder }
+  return { source: 'transcript', requests: claimedRequests.map((c) => c.request), runRemainder, handRemainder: rest('hand'), fixRemainder, efforts }
 }

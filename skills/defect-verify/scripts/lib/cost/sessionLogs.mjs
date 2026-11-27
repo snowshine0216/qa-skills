@@ -6,11 +6,14 @@
 // active intervals ({ ts, ms }, activeIntervals.mjs) and run-folder booleans right
 // away; no message text is returned. With `names` (e.g. a pilot's sampled keys) each subagent also
 // gets `names`: the given strings its first user message holds as whole tokens, nothing else.
+// A measured Claude session also has `thinkingEffort` (lib/task-metrics thinkingEffort.mjs): the effort
+// levels of the main log, then the subagent logs, in first-seen order; null when none.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseAssistantUsage, namesRunDir, namesAnyRunDir, namedInFirstMessage } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
+import { joinEfforts, thinkingEffortOf } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 
 const STAMP_FILE = /^session-.+\.json$/
 const MAX_STAMP_BYTES = 64 * 1024
@@ -45,7 +48,7 @@ const subagentOf = ({ transcript }, runDir, names) => {
   const namesThisRun = namesRunDir(lines, runDir)
   return {
     namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines),
-    ...(Array.isArray(names) ? { names: namedInFirstMessage(lines, names) } : {}),
+    effort: thinkingEffortOf(lines), ...(Array.isArray(names) ? { names: namedInFirstMessage(lines, names) } : {}),
   }
 }
 
@@ -54,7 +57,12 @@ const claudeUsage = ({ runDir, sessionId, projectsDir, names }) => {
   const session = locateSession({ projectsDir, sessionId })
   if (!session) return { main: notMeasured(`no Claude session log found for session ${sessionId}`), subagents: [] }
   const lines = readLines(session.mainLog)
-  return { main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines) }, subagents: session.subagents.map((s) => subagentOf(s, runDir, names)) }
+  const subagents = session.subagents.map((s) => subagentOf(s, runDir, names))
+  return {
+    main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines) },
+    subagents: subagents.map(({ effort: _e, ...s }) => s),
+    thinkingEffort: joinEfforts([thinkingEffortOf(lines), ...subagents.map((s) => s.effort)]),
+  }
 }
 
 const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)

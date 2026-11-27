@@ -3,7 +3,7 @@
 //                 (no decision; cost 0); else one `judge` attempt per
 //                 dispatch of the case's cluster (`judge`, then `judge-repair`), its cost the cluster's share.
 //   handAttempts  at hand-resume: `hand`, and `hand-retry` for the one re-dispatch.
-// `dispatches` are attribute.mjs requests ({ stage, caseIds, usd, elapsed, matched, model, startedAt, endedAt }).
+// `dispatches` are attribute.mjs requests ({ stage, caseIds, usd, elapsed, matched, model, startedAt, endedAt, effort }).
 import { NO_MODEL, attemptOf, clip } from './common.mjs'
 
 const phaseOf = (run, name) => (run.phases ?? []).find((p) => p.name === name) ?? {}
@@ -17,7 +17,7 @@ const judgeAttempt = (kase, run) => (d, i, all) => {
   return attemptOf({
     kind: d.stage, startedAt: d.startedAt ?? phase.startedAt, endedAt: d.endedAt ?? phase.endedAt, model: d.model ?? NO_MODEL,
     outcome: failedFirst ? 'invalid-output' : kase.decision.llm?.class ?? kase.decision.class, elapsed: d.elapsed,
-    cost: shareOf(d),
+    cost: shareOf(d), effort: d.effort,
   })
 }
 
@@ -41,7 +41,7 @@ const handDispatch = (run, kind, outcome) => (d) => {
   const hand = run.hand ?? {}
   return attemptOf({
     kind, startedAt: d?.startedAt ?? hand.startedAt, endedAt: d?.endedAt ?? hand.endedAt, outcome, model: d?.model ?? NO_MODEL,
-    elapsed: d?.elapsed ?? 0, cost: d ? d.usd ?? undefined : undefined,
+    elapsed: d?.elapsed ?? 0, cost: d ? d.usd ?? undefined : undefined, effort: d?.effort,
   })
 }
 

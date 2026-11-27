@@ -2,11 +2,13 @@
 // One attempt per stamped session window on the run, in time order: kind `run` for the first, `resume`
 // after. Its outcome is the halt reason when the session's last stage event is a phase_halt, else the
 // stage of that last event (`stopped` with none). Each attempt prices its session's clipped usage with
-// costRow; a session without usage (no transcript, another runtime) costs null (`unavailable`). Trace
+// costRow; a session without usage (no transcript, another runtime) costs null (`unavailable`). It carries the
+// session's thinking_effort when known (SPEC-nft-tab-layout L5). Trace
 // activity outside every session window is counted (unstampedCount); with no session at all that
 // activity becomes one `unstamped` attempt of unknown cost.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
+import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { haltNameOf, isHaltRecord } from './halts.mjs'
 
 const STOPPED = 'stopped'
@@ -36,11 +38,11 @@ const sessionModelOf = (usage, rates) => topModelOf(usage.main ?? [], rates) ?? 
 
 const attemptOf = (records, rates) => (session, i) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null
-  return {
+  return withThinkingEffort({
     n: i + 1, kind: i === 0 ? 'run' : 'resume', started_at: session.startedAt, ended_at: session.endedAt,
     outcome: outcomeOf(records, session), model: (session.usage && sessionModelOf(session.usage, rates)) ?? 'unknown',
     elapsed_seconds: seconds(session.startedAt, session.endedAt), llm_cost_usd: usd, cost_source: usd === null ? 'unavailable' : 'transcript',
-  }
+  }, session.usage?.thinkingEffort)
 }
 
 const tracedTimes = (records) => records.map((r) => r?.ts).filter((ts) => typeof ts === 'string' && Number.isFinite(ms(ts)))

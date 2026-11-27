@@ -66,6 +66,13 @@ describe('assessmentRecords', () => {
     expect(batch.llm_cost_usd).toBeCloseTo(usd(main, stray, both), 12)
     expect(a.llm_cost_usd + b.llm_cost_usd + batch.llm_cost_usd).toBeCloseTo(usd(main, subA, subB, stray, both), 12)
   })
+  it('every attempt carries the session thinking effort when known, and none when unknown (SPEC-nft-tab-layout L5)', () => {
+    const known = build({ ...SESSION, thinkingEffort: 'high' })
+    const attemptsOf = ({ records, batch }) => [...records, batch].flatMap((r) => r.attempts)
+    expect(attemptsOf(known).map((a) => a.thinking_effort)).toEqual(['high', 'high', 'high'])
+    for (const r of [...known.records, known.batch]) expect(validateTaskMetrics(r)).toEqual([])
+    expect(attemptsOf(build(SESSION)).some((a) => 'thinking_effort' in a)).toBe(false)
+  })
   it('a key no subagent names alone is measured at zero cost and zero time', () => {
     const { records } = build({ ...SESSION, subagents: [{ names: ['B-2'], usage: subB }] })
     expect(records[0]).toMatchObject({ llm_cost_usd: 0, elapsed_seconds: 0, llm_cost_source: 'transcript' })

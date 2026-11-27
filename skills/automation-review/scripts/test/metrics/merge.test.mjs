@@ -49,6 +49,12 @@ describe('carryOver (a later fire of the same round)', () => {
     expect(carryOver({ record: own(), earlier: { ...base(), round_id: 'grid@other' }, parentChanged: false })).toEqual(own())
   })
 
+  it('the folded attempt carries the distinct thinking efforts of this fire, and none when unknown', () => {
+    const record = { ...own(), attempts: [{ ...hand, n: 1, kind: 'judge', thinking_effort: 'high' }, { ...hand, n: 2, kind: 'hand', thinking_effort: 'high/low' }], attempt: 2, elapsed_seconds: 2400, llm_cost_usd: 0.8 }
+    expect(carryOver({ record, earlier: base(), parentChanged: false }).attempts.at(-1).thinking_effort).toBe('high/low')
+    expect('thinking_effort' in carryOver({ record: own(), earlier: base(), parentChanged: false }).attempts.at(-1)).toBe(false)
+  })
+
   it('a re-merge of the same fire does not add the folded attempts again', () => {
     const first = carryOver({ record: own(), earlier: base(), parentChanged: false })
     expect(mergeRecord(first, own()).attempts).toHaveLength(3)

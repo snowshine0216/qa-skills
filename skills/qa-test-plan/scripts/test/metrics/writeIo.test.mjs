@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { costSessionUsage, readSessionUsage, readTaskMetrics, validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { gatherPlanRounds } from '../../lib/metrics/writeIo.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(HERE, '..', '..', '..')
@@ -65,6 +66,25 @@ const pricedUpTo = (projects, until) => {
   const read = readSessionUsage({ sessionId: S1, projectsDir: projects })
   return costSessionUsage({ main: read.main.filter((e) => Date.parse(e.ts) <= Date.parse(until)), subagents: [] }).usd
 }
+
+const request = (s, effort) => JSON.stringify({ type: 'api-request', timestamp: T(s), params: { model: 'claude-opus-5-5', output_config: { effort } } })
+const gathered = ({ base, projects, featureDir }) => gatherPlanRounds({ featureDir, mainRoot: base, now: new Date(T('10:00:00')), projectsDir: projects, skillMdPath: join(SKILL_ROOT, 'SKILL.md') })
+
+describe('gatherPlanRounds: thinking effort (SPEC-nft-tab-layout L5)', () => {
+  it('sets thinking_effort on each session attempt when the transcript carries effort', () => {
+    const ctx = setup()
+    const transcript = join(ctx.projects, 'proj', `${S1}.jsonl`)
+    writeFileSync(transcript, `${request('09:00:40', 'high')}\n${request('09:30:00', 'xhigh')}\n${readFileSync(transcript, 'utf8')}`)
+    const { records } = gathered(ctx)
+    expect(records.flatMap((r) => r.attempts.map((a) => a.thinking_effort))).toEqual(['high/xhigh', 'high/xhigh'])
+    records.forEach((r) => expect(validateTaskMetrics(r)).toEqual([]))
+  })
+
+  it('leaves the key absent when the transcript carries none', () => {
+    const { records } = gathered(setup())
+    expect(records.flatMap((r) => r.attempts).some((a) => 'thinking_effort' in a)).toBe(false)
+  })
+})
 
 describe('metrics.mjs writes one plan_round record per closed owner-review round', () => {
   it('writes two valid records whose costs sum to the transcript up to the second close', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {

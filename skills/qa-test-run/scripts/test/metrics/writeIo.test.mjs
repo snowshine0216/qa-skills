@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readTaskMetrics, validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { gatherTestRun } from '../../lib/metrics/writeIo.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SKILL_ROOT = join(HERE, '..', '..', '..')
@@ -49,6 +50,27 @@ const setup = (fixture = 'paused.md') => {
 
 const run = (args, env) => spawnSync(process.execPath, ['scripts/metrics.mjs', ...args], { cwd: SKILL_ROOT, env, encoding: 'utf8', timeout: NODE_TIMEOUT_MS })
 const metricsFiles = (runDir) => (existsSync(join(runDir, 'metrics')) ? readdirSync(join(runDir, 'metrics')).filter((f) => f.endsWith('.json')) : [])
+
+const request = (s, effort) => JSON.stringify({ type: 'api-request', timestamp: T(s), params: { model: 'claude-opus-5-5', output_config: { effort } } })
+const gathered = ({ runDir, projects }) => gatherTestRun({ runDir, jiraKey: 'BCIN-1', runId: '20261126-0900', now: new Date(T('11:00:00')), projectsDir: projects, skillMdPath: join(SKILL_ROOT, 'SKILL.md') })
+
+describe('gatherTestRun: thinking effort (SPEC-nft-tab-layout L5)', () => {
+  it('sets thinking_effort on the session attempt from the main transcript, then the lanes', async () => {
+    const ctx = setup()
+    writeSession(ctx.projects, S1, {
+      main: lines(user('09:01:00', 'run the plan'), request('09:01:30', 'high'), assistant(1, '09:02:00', 1000)),
+      lane: lines(user('09:03:00', 'Lane 1: sign in as QA_LANE_1 (env QA_LANE_1_USER) and run TC-01'), request('09:03:30', 'medium'), assistant(2, '09:04:00', 500)),
+    })
+    const { record } = await gathered(ctx)
+    expect(record.attempts.map((a) => a.thinking_effort)).toEqual(['high/medium'])
+    expect(validateTaskMetrics(record)).toEqual([])
+  })
+
+  it('leaves the key absent when the transcript carries none', async () => {
+    const { record } = await gathered(setup())
+    expect(record.attempts.some((a) => 'thinking_effort' in a)).toBe(false)
+  })
+})
 
 describe('metrics.mjs writes one test_run record per RUN_ID', () => {
   it('writes a valid record at pause, then a second session adds an attempt and keeps the old file', { timeout: 2 * NODE_TIMEOUT_MS + 5000 }, () => {

@@ -48,6 +48,25 @@ describe('attributeCosts', () => {
     expect(attributeCosts({ sessions: [{ ...missing, found: true, cost: { usd: null, main: { usd: null }, bySubagent: {} } }], requests: [] }).source).toBe('unavailable')
   })
 
+  it('gives each claimed request its session thinking effort, and the run, hand and fix efforts by session role', () => {
+    const s1 = session('s1', 10, 4, { a: sub(6, '2026-11-26T04:00:00.000Z', '2026-11-26T04:02:00.000Z', OUT('c1')) })
+    const withEffort = (s, e) => ({ ...s, cost: { ...s.cost, thinkingEffort: e } })
+    const hand = withEffort(session('s2', 1, 1, {}, { role: 'hand' }), 'medium')
+    const fix = withEffort(session('s3', 2, 2, {}, { role: 'fix', fixCaseId: 'A' }), 'low')
+    const out = attributeCosts({ sessions: [withEffort(s1, 'high/xhigh'), hand, fix], requests: [judge('c1', ['A']), judge('c2', ['B'])] })
+    expect(out.requests.map((r) => r.effort)).toEqual(['high/xhigh', null])
+    expect(out.efforts).toEqual({ run: 'high/xhigh', hand: 'medium', fix: { A: 'low' } })
+  })
+
+  it('gives null efforts when no session carries one, also when the attribution is unavailable', () => {
+    const s1 = session('s1', 10, 4, { a: sub(6, '2026-11-26T04:00:00.000Z', '2026-11-26T04:02:00.000Z', OUT('c1')) })
+    const out = attributeCosts({ sessions: [s1], requests: [judge('c1', ['A'])] })
+    expect(out.requests[0].effort).toBe(null)
+    expect(out.efforts).toEqual({ run: null, hand: null, fix: {} })
+    const missing = { id: 's1', role: 'run', fixCaseId: null, found: false, cost: null }
+    expect(attributeCosts({ sessions: [missing], requests: [judge('c1', ['A'])] })).toMatchObject({ efforts: { run: null, hand: null, fix: {} }, requests: [{ effort: null }] })
+  })
+
   it('does not mutate its input', () => {
     const s = session('s1', 1, 1, {})
     const frozen = Object.freeze({ sessions: Object.freeze([s]), requests: Object.freeze([]) })
