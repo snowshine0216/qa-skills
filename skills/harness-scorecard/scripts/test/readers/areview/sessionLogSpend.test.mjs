@@ -41,8 +41,9 @@ describe('a scheduled session D with no identifiable case', () => {
     expect(fixRuns.map((r) => r.runKey)).toEqual([`${RUN}#fix`])
   })
 
-  it('pays no fix episode: it is unmatched', () => {
-    expect(rows.find((r) => r.id === 'session-usage:claude:sd').facts.attribution).toMatchObject({ class: 'unmatched', rowIds: [] })
+  // T40: settle links units to task-metric records only; a session row gets no attribution and pays for no row.
+  it('pays no fix episode: settle attributes it to nothing', () => {
+    expect(rows.find((r) => r.id === 'session-usage:claude:sd').facts.attribution).toBeUndefined()
   })
 
   // SPEC D6: automation-review is adopted, so these stored session rows pay nothing; its spend is read from task metrics only.
