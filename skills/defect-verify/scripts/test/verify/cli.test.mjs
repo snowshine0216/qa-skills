@@ -3,6 +3,8 @@ import { spawnSync } from 'node:child_process'
 import { resolve } from 'node:path'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { runVerify } from '../../lib/verify/cli.mjs'
+import { QUEUE_JQL } from '../../lib/verify/query.mjs'
+import { consumptionQueueJql } from '../../../../../lib/qa-owners/consumption.mjs'
 
 const SKILL_ROOT = resolve(import.meta.dirname, '..', '..', '..')
 
@@ -34,6 +36,23 @@ const deps = (over = {}) => {
 }
 
 const RESOLVE_LINE = 'close: jira issue move BCIN-1 Resolve   (transition 31: Resolve -> Done)'
+
+describe('runVerify list scope (auto-mode A4)', () => {
+  const capture = () => {
+    const queries = []
+    return { queries, d: deps({ listIssues: async (where) => { queries.push(where); return [] } }) }
+  }
+  it('list queries the consumption QA owners, ORDER BY split off', async () => {
+    const { queries, d } = capture()
+    await runVerify(['list'], d)
+    expect(queries).toEqual([consumptionQueueJql().replace(/ ORDER BY.*$/, '')])
+  })
+  it('list --mine queries the currentUser queue', async () => {
+    const { queries, d } = capture()
+    await runVerify(['list', '--mine', '--json'], d)
+    expect(queries).toEqual([QUEUE_JQL.replace(/ ORDER BY.*$/, '')])
+  })
+})
 
 describe('runVerify list', () => {
   it('prints the oldest-updated defect first', async () => {

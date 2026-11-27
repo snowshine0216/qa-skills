@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest'
+import { CONSUMPTION_QA_OWNERS } from '../../../../../lib/qa-owners/consumption.mjs'
 import { PILOT_JQL, DEFAULT_COUNT, mulberry32, sampleIssues, parseSeed } from '../../lib/pilot/sample.mjs'
 
 const issues = (keys) => keys.map((key) => ({ key, fields: { summary: `${key} s` } }))
 const KEYS = ['BCFR-7', 'BCDA-12', 'BCVE-3', 'BCED-8', 'BCDA-2', 'BCFR-1', 'BCVE-11']
+
+describe('PILOT_JQL roster (auto-mode A4)', () => {
+  it('lists exactly the shared consumption QA owners, in roster order', () => {
+    expect(PILOT_JQL).toContain(`assignee in (${CONSUMPTION_QA_OWNERS.accounts.join(', ')})`)
+  })
+})
 
 describe('PILOT_JQL', () => {
   it('is the RTT Ready For Validation query of filter 30581', () => {

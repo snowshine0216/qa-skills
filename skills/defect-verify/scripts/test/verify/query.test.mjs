@@ -1,16 +1,28 @@
 import { describe, it, expect } from 'vitest'
 import {
   QUEUE_JQL,
+  queueJql,
   splitOrderBy,
   sortByUpdatedAsc,
   summarizeIssue,
 } from '../../lib/verify/query.mjs'
+import { consumptionQueueJql } from '../../../../../lib/qa-owners/consumption.mjs'
 
 describe('QUEUE_JQL', () => {
   it('is the agreed Ready For Validation query', () => {
     expect(QUEUE_JQL).toBe(
       'type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC',
     )
+  })
+})
+
+describe('queueJql (auto-mode A4)', () => {
+  it('defaults to the consumption QA owners queue', () => {
+    expect(queueJql()).toBe(consumptionQueueJql())
+    expect(queueJql({ mine: false })).toBe(consumptionQueueJql())
+  })
+  it('--mine keeps the currentUser queue', () => {
+    expect(queueJql({ mine: true })).toBe(QUEUE_JQL)
   })
 })
 

@@ -1,5 +1,5 @@
 // defect-verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
-import { QUEUE_JQL, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
+import { queueJql, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
 import { runApply } from './apply.mjs'
 import { runComment } from './comment.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
@@ -10,7 +10,9 @@ import { ENVS_USAGE, runEnvs } from '../envs/cli.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
-  '  list  [--json]                                   Ready For Validation defects, oldest update first',
+  '  list  [--mine] [--json]                          Ready For Validation defects, oldest update first: the',
+  '                                                   consumption QA owners\' queue (QA Owner or assignee on the',
+  '                                                   lib/qa-owners roster); --mine: yours (assignee or reporter)',
   '  apply <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]',
   '        Without --confirmed: print the plan and exit 4. With it: label (and, on pass, close).',
   '        On pass the close transition is the one leading to Done (DEFECT_VERIFY_CLOSE_TRANSITION overrides).',
@@ -50,7 +52,7 @@ const renderRow = (s) =>
   [s.key, s.priority || '-', s.updated.slice(0, 10), s.summary, ...(s.priorVerify.length ? [`[${s.priorVerify.join(',')}]`] : [])].join('\t')
 
 const runList = async (args, { listIssues }) => {
-  const rows = sortByUpdatedAsc(await listIssues(splitOrderBy(QUEUE_JQL).where)).map(summarizeIssue)
+  const rows = sortByUpdatedAsc(await listIssues(splitOrderBy(queueJql({ mine: args.includes('--mine') })).where)).map(summarizeIssue)
   if (args.includes('--json')) return ok(JSON.stringify(rows, null, 2) + '\n')
   if (rows.length === 0) return ok('No defects in Ready For Validation.\n')
   return ok(rows.map(renderRow).join('\n') + '\n')
