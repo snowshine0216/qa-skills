@@ -72,9 +72,14 @@ describe('buildDefectRecord', () => {
     expect(r.steps).toEqual(steps)
     expect(r.context).toEqual({ jira_key: 'BCVE-1', env: 'tec-l-1', cases_planned: 4, comment_id: null })
   })
-  it('omits steps when the cost is unavailable, or when there are none', () => {
-    const steps = [{ name: 'read-ticket', group: 'agent', llm_cost_usd: 0.5, tokens: 1, ai_seconds: null, wall_seconds: 1, machine_seconds: null }]
-    expect(buildDefectRecord(base({ steps, costs: [{ transcriptFound: false, reason: 'NO_TRANSCRIPT' }] }))).not.toHaveProperty('steps')
+  it('keeps steps with null cost when the cost is unavailable, and the record validates', () => {
+    const steps = [{ name: 'read-ticket', group: 'agent', llm_cost_usd: 0.5, tokens: null, ai_seconds: null, wall_seconds: 27, machine_seconds: null, phase: 'Jira read', status: 'ok' }]
+    const r = buildDefectRecord(base({ steps, costs: [{ transcriptFound: false, reason: 'NO_TRANSCRIPT' }] }))
+    expect(r.llm_cost_source).toBe('unavailable')
+    expect(r.steps).toEqual([{ ...steps[0], llm_cost_usd: null }])
+    expect(validateTaskMetrics(r)).toEqual([])
+  })
+  it('omits steps when there are none', () => {
     expect(buildDefectRecord(base({ steps: null }))).not.toHaveProperty('steps')
     expect(buildDefectRecord(base({ steps: [] }))).not.toHaveProperty('steps')
   })

@@ -86,8 +86,28 @@ describe('runStepsOf (full 9-stage run)', () => {
     const [first] = runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: { ...run, mainActive: null, subagents: [{ id: 'a', usage: sub, active: null }] } })
     expect(first.ai_seconds).toBeNull()
   })
-  it('is null for an unavailable run or a run with no stage', () => {
-    expect(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: { reason: 'NO_SESSION' } })).toBeNull()
+  it('is null for a run with no stage', () => {
     expect(runStepsOf({ trace: [], nowMs: NOW, run })).toBeNull()
+  })
+})
+
+describe('runStepsOf (cost unavailable)', () => {
+  const trace = [...pair('read-ticket', '01:01:58', '01:02:25'), ...pair('approve-cases', '01:05:51', '01:05:52'),
+    ...pair('browser-confirm', '01:05:53', '01:21:21', 'fail'), ...pair('read-ticket', '01:30:00', '01:30:10')]
+  const steps = runStepsOf({ trace, nowMs: NOW, run: { reason: 'NO_SESSION' } })
+
+  it('one step per stage, same names, phases, groups and statuses, no (between steps)', () => {
+    expect(steps.map(({ name, phase, group, status }) => ({ name, phase, group, status }))).toEqual([
+      { name: 'read-ticket', phase: 'Jira read', group: 'agent', status: 'ok' },
+      { name: 'approve-cases', phase: 'Case plan', group: 'gate', status: 'ok' },
+      { name: 'browser-confirm', phase: 'Case verify', group: 'agent', status: 'failed' },
+    ])
+  })
+  it('null cost, tokens, AI and machine time; wall seconds from the stage windows (reopened stages merged)', () => {
+    expect(steps.map((s) => s.wall_seconds)).toEqual([37, 1, 928])
+    expect(steps.every((s) => s.llm_cost_usd === null && s.tokens === null && s.ai_seconds === null && s.machine_seconds === null)).toBe(true)
+  })
+  it('is null when no stage was traced', () => {
+    expect(runStepsOf({ trace: [], nowMs: NOW, run: { reason: 'NO_SESSION' } })).toBeNull()
   })
 })

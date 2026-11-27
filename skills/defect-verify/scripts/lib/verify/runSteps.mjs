@@ -3,6 +3,7 @@
 // attempts (runUsage.mjs), so the step costs sum to the record total. The run's subagents are the
 // browser subagent: their usage goes to browser-confirm, which is then group `subagent`. The approve-*
 // stages are group `gate`; usage outside every stage is lib/task-metrics stepsOf's '(between steps)'.
+// An unavailable run keeps one unpriced step per stage (wall time only, no '(between steps)').
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { BATCH_STAGE } from './runShare.mjs'
@@ -34,12 +35,17 @@ export const stageWindowsOf = ({ trace, nowMs, subagentRan }) => {
 
 const activeOf = (run) => (run.mainActive ? { main: run.mainActive, subagents: run.subagents.map((s) => s.active ?? []) } : undefined)
 
-/** trace, nowMs, run usage (runUsage.mjs) → record steps, or null when unavailable or no stage was traced. */
+// An unavailable run: stepsOf over no usage gives the same stages and wall time; cost and tokens are unknown.
+const NO_USAGE = Object.freeze({ main: [], subagents: [] })
+const unpricedStepsOf = (stageWindows) => stepsOf({ usage: NO_USAGE, stageWindows })
+  .map((s) => ({ ...s, llm_cost_usd: null, tokens: null }))
+
+/** trace, nowMs, run usage (runUsage.mjs) → record steps (unpriced when the run is unavailable), or null when no stage was traced. */
 export const runStepsOf = ({ trace, nowMs, run, rates }) => {
-  if (run.reason) return null
-  const subagentRan = run.subagents.some((s) => s.usage.length > 0)
+  const subagentRan = !run.reason && run.subagents.some((s) => s.usage.length > 0)
   const stageWindows = stageWindowsOf({ trace, nowMs, subagentRan })
   if (stageWindows.length === 0) return null
+  if (run.reason) return unpricedStepsOf(stageWindows)
   const usage = { main: run.main, subagents: run.subagents.map((s) => ({ stage: SUBAGENT_STAGE, usage: s.usage })) }
   return stepsOf({ usage, stageWindows, active: activeOf(run), ...(rates ? { rates } : {}) })
 }

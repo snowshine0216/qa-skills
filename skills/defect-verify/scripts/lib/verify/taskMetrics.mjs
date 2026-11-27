@@ -45,8 +45,12 @@ const attemptOf = ({ window, cost, outcome, model, available, n }) => ({
   elapsed_seconds: seconds(window), llm_cost_usd: available ? cost.usd : null,
 })
 
-// Steps only on a priced record: their costs must sum to its total (runSteps.mjs prices the same usage).
-const stepsPart = (steps, available) => (available && Array.isArray(steps) && steps.length > 0 ? { steps } : {})
+// A priced record's step costs sum to its total (runSteps.mjs prices the same usage); an unavailable
+// record keeps its steps with null cost (lib/task-metrics stepRules).
+const stepsPart = (steps, available) => {
+  if (!Array.isArray(steps) || steps.length === 0) return {}
+  return { steps: available ? steps : steps.map((s) => ({ ...s, llm_cost_usd: null })) }
+}
 
 // windows[i] pairs with costs[i] (a costSession-shaped result). verdict is the last attempt's outcome.
 // facts: flat stage facts (stageFacts.mjs) merged into context; steps: runSteps.mjs output or null.

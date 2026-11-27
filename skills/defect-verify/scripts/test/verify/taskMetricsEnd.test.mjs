@@ -72,7 +72,22 @@ describe('runEnd writes a task-metrics record', () => {
     await writeEndMetrics(runDir, metricsDeps({ loadSession: () => ({ sessionId: null }), costSession }))
     const { record } = readTaskMetrics(runDir)[0]
     expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
-    expect(record).not.toHaveProperty('steps')
+    expect(record.steps).toEqual([{ name: 'read-ticket', group: 'agent', phase: 'Jira read', status: 'open',
+      llm_cost_usd: null, tokens: null, ai_seconds: null, wall_seconds: 280, machine_seconds: null }])
+  })
+  it('an unavailable run with a 3-stage trace keeps 3 unpriced steps and validates', async () => {
+    const runDir = setup()
+    const trace = SETUP_TRACE.slice(1)
+    await writeEndMetrics(runDir, metricsDeps({ readTrace: () => trace, loadSession: () => ({ sessionId: null }), costSession }))
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+    expect(record.steps.map(({ name, phase, status, wall_seconds }) => ({ name, phase, status, wall_seconds }))).toEqual([
+      { name: 'build-inclusion', phase: 'Build inclusion', status: 'ok', wall_seconds: 30 },
+      { name: 'browser-confirm', phase: 'Case verify', status: 'ok', wall_seconds: 60 },
+      { name: 'apply', phase: 'Apply', status: 'ok', wall_seconds: 10 },
+    ])
+    expect(record.steps.every((s) => s.llm_cost_usd === null && s.tokens === null && s.ai_seconds === null)).toBe(true)
+    expect(validateTaskMetrics(record, { runDir })).toEqual([])
   })
   it('a single run is priced on the session usage inside its stamp window', async () => {
     const runDir = setup()
