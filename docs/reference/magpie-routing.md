@@ -95,6 +95,21 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | `strategy-test` | `hard-authoring` | `group/qa-opus-medium` |
 <!-- /generated:matrix -->
 
+### Effort outside Magpie
+
+Inside `cc-magpie`, a group member always runs at its own effort, so the group decides. A plain `claude` session, Copilot or Codex has no groups. There, each routed agent file sets its own `effort:`, and that file setting carries the rule. The orchestrator passes no `model` or `effort` on the call.
+
+| Agent | `model` | `effort` | Stages |
+| --- | --- | --- | --- |
+| `automation-review-synth` | `sonnet` | `medium` | `synth`, `pattern-notes`, `synth-repair` |
+| `automation-review-hand` | `sonnet` | `high` | `hand`, `hand-retry` |
+| `automation-review-fix` | `sonnet` | `high` | `approved-locator-fix`, `approved-interaction-fix` |
+| `automation-review-judge` | `sonnet` | none, the session's | `judge`, `judge-repair` |
+
+The scheduled sessions (`scripts/scheduled.sh`) launch `claude --effort` with a fixed level per session, `SESSION_EFFORT` in `skills/automation-review/scripts/lib/schedule/sessionTools.mjs`. A and B only dispatch subagents, which set their own effort, so they run at `medium`. C writes the Jira ticket itself (`jira-handoff`) at `medium`. D writes the approved fix itself at `high`.
+
+`agent-overrides.mjs` keeps an agent file's `effort:` in the `--agents` entry it builds for `cc-magpie`. The Codex converter turns it into `model_reasoning_effort` (see [Codex subagent dispatch](codex-subagent-dispatch.md)).
+
 ## Groups
 
 Every group tries its members in order (`routing=order`). Effort belongs to each member: a member is always sent at its own effort, whatever the client asks for, which is why Opus high and Opus medium are separate groups. A member marked pending has not passed a live check at that exact effort yet, so `groups sync` leaves it out; `cc-magpie routes` shows the current state.
