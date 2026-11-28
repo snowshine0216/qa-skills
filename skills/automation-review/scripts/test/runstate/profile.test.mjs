@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { validateProfile, expandHome, handBatchSize, handMaxAttempts, isProfileId } from '../../lib/runstate/profile.mjs'
 
 const PROFILES = join(dirname(fileURLToPath(import.meta.url)), '../../../profiles')
-const IDS = ['reporteditor', 'grid', 'customapp', 'libraryhome', 'subscription']
+const IDS = ['reporteditor', 'customapp', 'libraryhome', 'subscription']
 const load = (id) => JSON.parse(readFileSync(join(PROFILES, `${id}.json`), 'utf8'))
 
 const set = (obj, path, value) => {
@@ -19,7 +19,7 @@ describe('committed profiles', () => {
     expect(validateProfile(load(id), id)).toEqual({ ok: true, errors: [] })
   })
 
-  it.each([['grid', 'Grid', '11:00'], ['customapp', 'CustomAppWebTest', '13:30'], ['libraryhome', 'LibraryHome', '13:40'], ['subscription', 'SubscriptionWebTest', '13:50']])('%s covers the %s view at %s', (id, view, at) => {
+  it.each([['customapp', 'CustomAppWebTest', '13:30'], ['libraryhome', 'LibraryHome', '13:40'], ['subscription', 'SubscriptionWebTest', '13:50']])('%s covers the %s view at %s', (id, view, at) => {
     const p = load(id)
     expect(p.sources).toEqual([{ kind: 'jenkins-view', name: view }])
     expect(p.title).toBe(view)
@@ -32,16 +32,16 @@ describe('committed profiles', () => {
     expect(load(id).history).toEqual({ legacyProfiles: [{ id: 'afternoon', sources: [load(id).sources[0].name] }] })
   })
 
-  it('afternoon is retired and the other two have no legacy history', () => {
+  it('afternoon and grid are retired and reporteditor has no legacy history', () => {
     expect(existsSync(join(PROFILES, 'afternoon.json'))).toBe(false)
+    expect(existsSync(join(PROFILES, 'grid.json'))).toBe(false)
     expect(load('reporteditor').history).toBeUndefined()
-    expect(load('grid').history).toBeUndefined()
   })
 
   it('validates pipeline, history.legacyProfiles and schedule.roundDeadline', () => {
     const p = load('customapp')
     const bad = (patch) => validateProfile({ ...p, ...patch }, 'customapp').errors.join('|')
-    expect(bad({ pipeline: 'grid' })).toMatch(/pipeline/)
+    expect(bad({ pipeline: 'libraryhome' })).toMatch(/pipeline/)
     expect(bad({ history: { legacyProfiles: [{ id: 'Bad Id', sources: ['x'] }] } })).toMatch(/legacyProfiles\[0\]\.id/)
     expect(bad({ history: { legacyProfiles: [{ id: 'afternoon', sources: [] }] } })).toMatch(/legacyProfiles\[0\]\.sources/)
     expect(bad({ history: { legacyProfiles: 'x' } })).toMatch(/legacyProfiles/)

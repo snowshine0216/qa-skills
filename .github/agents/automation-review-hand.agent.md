@@ -2,6 +2,7 @@
 name: automation-review-hand
 description: Hand-checks one automation-review QA-Test packet in a real browser with playwright-cli (exact URL, numbered steps, Expect check, repeated in fresh sessions with screenshots) and writes a Test Bot verdict as a small validated JSON file.
 model: sonnet
+effort: high
 tools:
   - Read
   - Write

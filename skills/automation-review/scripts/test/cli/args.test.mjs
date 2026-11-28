@@ -9,9 +9,9 @@ describe('parseRunArgs', () => {
   })
 
   it('reads --platform-version <v> and --allow-pending (SPEC D2)', () => {
-    expect(parseRunArgs(['--profile', 'grid', '--platform-version', '11.6.1200.0162', '--allow-pending']).args)
-      .toEqual({ profile: 'grid', date: null, platformVersion: '11.6.1200.0162', allowPending: true, dryRun: false, noJudge: false })
-    expect(parseRunArgs(['--profile', 'grid', '--platform-version']).errors.join()).toMatch(/--platform-version needs a value/)
+    expect(parseRunArgs(['--profile', 'libraryhome', '--platform-version', '11.6.1200.0162', '--allow-pending']).args)
+      .toEqual({ profile: 'libraryhome', date: null, platformVersion: '11.6.1200.0162', allowPending: true, dryRun: false, noJudge: false })
+    expect(parseRunArgs(['--profile', 'libraryhome', '--platform-version']).errors.join()).toMatch(/--platform-version needs a value/)
   })
 
   it('the usage says a manual run never waits and what --allow-pending is for', () => {

@@ -17,9 +17,10 @@ describe('scheduled/grok-bot.md', () => {
     expect(TEXT).toMatch(/primary checkout/)
   })
 
-  it('lists the five pipeline profiles and no retired afternoon task', () => {
-    expect(PROFILES.toSorted()).toEqual(['customapp', 'grid', 'libraryhome', 'reporteditor', 'subscription'])
+  it('lists the four pipeline profiles and no retired afternoon or grid task', () => {
+    expect(PROFILES.toSorted()).toEqual(['customapp', 'libraryhome', 'reporteditor', 'subscription'])
     expect(TEXT).not.toContain('scheduled.sh afternoon')
+    expect(TEXT).not.toContain('scheduled.sh grid')
   })
 
   it('names the sessions scheduled.sh runs, D included (SPEC-actions F5), and its 90 min', () => {

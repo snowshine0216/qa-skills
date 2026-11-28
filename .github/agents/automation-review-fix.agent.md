@@ -1,7 +1,8 @@
 ---
 name: automation-review-fix
 description: Diagnoses one owner-approved automation-review SCRIPT case and writes the qa-wdio-fix-jobs fix plan, the reuse evidence, the PR prose and the locator / interaction-step change in the case's fix worktree; runs no command (run.sh fix-resume validates, runs and opens the draft PR).
-model: opus
+model: sonnet
+effort: high
 tools:
   - Read
   - Write

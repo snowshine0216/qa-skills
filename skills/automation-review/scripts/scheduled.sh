@@ -11,7 +11,7 @@
 # session dispatches subagents itself through the Agent tool, and the skill's scripts still only write
 # manifests and stop. Explicit, never detected: the binary is `claude` on PATH or the run is a logged
 # skip (exit 2, never a fallback to anything else); the model and the tool allow-list come from the
-# profile (schedule.model, schedule.tools) and are passed as flags.
+# profile (schedule.model, schedule.tools) and are passed as flags; the effort is fixed per session (SESSION_EFFORT).
 #
 # Steps: refuse inside an agent session (with --trigger grok-bot, GROK_SESSION_ID alone is accepted: the
 # Grok fire is a trigger that runs this one command, not an orchestrator; every GROK_* variable is then
@@ -241,7 +241,7 @@ run_bounded() {
 # S_OUT (the saved session JSON; empty when the helper refused the session).
 # A session the helper refuses (e.g. a case no longer ready) is still a logged line (reason session-refused).
 run_session() {
-  local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model prompt count
+  local s="$1" limit="$2" target="$3" before="$4" open="$5" stamp out err model effort prompt count
   local target_args=(--open-run "${target}")
   [ "${s}" = B ] && target_args=(--run-dir "${target}")
   [ "${s}" = C ] && target_args=(--due "${TMP}/due.json")
@@ -255,9 +255,9 @@ run_session() {
   fi
   local args=() v
   while IFS= read -r -d '' v; do args[${#args[@]}]="${v}"; done < "${TMP}/session"
-  model="${args[0]}"; prompt="${args[1]}"; count="${args[2]}"
-  local allow=("${args[@]:3:${count}}")
-  local deny=("${args[@]:$((3 + count))}")
+  model="${args[0]}"; effort="${args[1]}"; prompt="${args[2]}"; count="${args[3]}"
+  local allow=("${args[@]:4:${count}}")
+  local deny=("${args[@]:$((4 + count))}")
   local deny_args=()
   [ ${#deny[@]} -gt 0 ] && deny_args=(--disallowedTools "${deny[@]}")
   local case_env=()
@@ -268,7 +268,7 @@ run_session() {
   err="${SESSIONS_DIR}/${PROFILE}-${stamp}-${s}.err.log"
   (umask 077 && : > "${out}" && : > "${err}")
   S_OUT="${out}"
-  run_bounded "${limit}" "${out}" "${err}" ${case_env[@]+"${case_env[@]}"} claude -p "${prompt}" --model "${model}" --permission-mode dontAsk --output-format json \
+  run_bounded "${limit}" "${out}" "${err}" ${case_env[@]+"${case_env[@]}"} claude -p "${prompt}" --model "${model}" --effort "${effort}" --permission-mode dontAsk --output-format json \
     --strict-mcp-config --mcp-config "${MCP_CONFIG}" ${deny_args[@]+"${deny_args[@]}"} --allowedTools "${allow[@]}"
   local result=(--exit-code "${B_RC}")
   [ "${B_TIMED_OUT}" = 1 ] && result=(--exit-code null --reason timeout)

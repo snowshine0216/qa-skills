@@ -62,8 +62,8 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | agent | `implementer` | `group/qa-opus-high` | WDIO authoring |
 | agent | `automation-review-judge` | `group/qa-judge` | Review judge and judge repair |
 | agent | `automation-review-synth` | `group/qa-sonnet-medium` | Review synth and pattern notes |
-| agent | `automation-review-hand` | `group/qa-sonnet-sol` | Review hand check and retry |
-| agent | `automation-review-fix` | `group/qa-locator` | Approved locator/interaction fix |
+| agent | `automation-review-hand` | `group/qa-sonnet-high` | Review hand check and retry |
+| agent | `automation-review-fix` | `group/qa-sonnet-high` | Approved locator/interaction fix |
 | tier | any other `opus` request | `group/qa-opus-high` |  |
 | tier | any other `sonnet` request | `group/qa-sonnet-high` |  |
 | tier | any other `haiku` request | `group/qa-haiku` |  |
@@ -79,15 +79,15 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | --- | --- | --- |
 | `qa-wdio-author` | `analyze`, `author` | `group/qa-opus-high` |
 | `qa-wdio-fix-jobs` | `hard-diagnosis`, `standard-fix`, `possible-assertion-change`, `assertion-change` | `group/qa-opus-high` |
-| `qa-wdio-fix-jobs` | `approved-locator`, `approved-interaction` | `group/qa-locator` |
+| `qa-wdio-fix-jobs` | `approved-locator`, `approved-interaction` | `group/qa-sonnet-high` |
 | `automation-review` | `judge`, `judge-repair` | `group/qa-judge` |
 | `automation-review` | `synth`, `pattern-notes`, `synth-repair` | `group/qa-sonnet-medium` |
-| `automation-review` | `hand`, `hand-retry` | `group/qa-sonnet-sol` |
+| `automation-review` | `hand`, `hand-retry` | `group/qa-sonnet-high` |
 | `automation-review` | `file-handoff`, `jira-handoff` | `group/qa-sonnet-medium` |
-| `automation-review` | `approved-locator-fix`, `approved-interaction-fix` | `group/qa-locator` |
+| `automation-review` | `approved-locator-fix`, `approved-interaction-fix` | `group/qa-sonnet-high` |
 | `qa-test-plan` | `draft`, `regular-scope` | `group/qa-sonnet-high` |
 | `qa-test-plan` | `merge-hard-scope` | `group/qa-opus-medium` |
-| `qa-test-run` | `execute-approved-plan`, `strategy-browser` | `group/qa-sonnet-sol` |
+| `qa-test-run` | `execute-approved-plan`, `strategy-browser` | `group/qa-sonnet-high` |
 | `qa-test-run` | `defect-write-up` | `group/qa-opus-medium` |
 | `build-inclusion` | `prove-merged-pr` | `group/qa-sonnet-medium` |
 | `jira-cli` | `search`, `transition`, `evidence-comment` | `group/qa-sonnet-medium` |
