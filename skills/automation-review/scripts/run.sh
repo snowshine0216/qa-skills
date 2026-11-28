@@ -41,7 +41,7 @@ automation-review: review a Jenkins view's failed WDIO jobs.
   bash skills/automation-review/scripts/run.sh --self-test                 # materialized run on fixtures, temp root
   bash skills/automation-review/scripts/run.sh --help
 
-Profiles: skills/automation-review/profiles/<id>.json (reporteditor, grid, customapp, libraryhome, subscription).
+Profiles: skills/automation-review/profiles/<id>.json (reporteditor, customapp, libraryhome, subscription).
 With cases pending after the rules, `run` writes judgment/manifest.json, stops at awaiting-judgment
 and prints SPAWN_MANIFEST: <path> and RESUME: <command> after the JSON line; dispatch the manifest,
 then run the RESUME command. resume validates the outputs: a missing or invalid one gets one repair

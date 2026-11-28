@@ -12,6 +12,10 @@
 // the session does not fill (`{dataRoot}` everywhere; `{runDir}`, `{worktree}`, `{fixDir}` in fix only; Checkpoint F R2).
 
 export const SESSIONS = Object.freeze({ A: 'review', B: 'hand', C: 'file', D: 'fix' })
+// Each session's --effort (the model routing rule): A and B only orchestrate (their judge / synth / hand subagents
+// pin their own effort), C writes the Jira ticket itself (jira-handoff: medium), D writes the approved locator /
+// interaction fix itself (high).
+export const SESSION_EFFORT = Object.freeze({ A: 'medium', B: 'medium', C: 'medium', D: 'high' })
 const SESSION_KEYS = Object.freeze(Object.values(SESSIONS))
 const MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
 const RULE = /^[A-Z][A-Za-z]*(\(.+\))?$/

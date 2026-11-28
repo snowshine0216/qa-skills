@@ -2,6 +2,7 @@
 name: automation-review-synth
 description: Writes the pattern notes (A, B, C…) and a one-line headline for an automation-review run from its final decisions, signatures and rules fired, as a small validated JSON file.
 model: sonnet
+effort: medium
 tools:
   - Read
   - Write

@@ -218,7 +218,7 @@ describe('run.mjs main guard', () => {
     const root = mkdtempSync(join(tmpdir(), 'ar-smoke-views-'))
     const status = node(['status'], { QA_SKILLS_MAIN_ROOT: root })
     expect(status.status).toBe(0)
-    expect(jsonLine(status.stdout)).toMatchObject({ command: 'status', profiles: ['customapp', 'grid', 'libraryhome', 'reporteditor', 'subscription'].map((profile) => ({ profile, latest: null })) })
+    expect(jsonLine(status.stdout)).toMatchObject({ command: 'status', profiles: ['customapp', 'libraryhome', 'reporteditor', 'subscription'].map((profile) => ({ profile, latest: null })) })
     const list = node(['list', '--profile', 'customapp'], { QA_SKILLS_MAIN_ROOT: root })
     expect(jsonLine(list.stdout)).toMatchObject({ command: 'list', profiles: [{ profile: 'customapp', runs: [] }] })
     const show = node(['show', '--case', 'customapp:2026-11-18:wdio-jenkins:Job:TC1'], { QA_SKILLS_MAIN_ROOT: root })

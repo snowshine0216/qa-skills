@@ -25,7 +25,7 @@ import { logSlot } from '../schedule/gateRuns.mjs'
 import { profileDefaults } from '../schedule/scheduleView.mjs'
 import { appendFireLine, appendScheduleLine, readScheduleLines } from '../schedule/scheduleLogIo.mjs'
 import { lineDestination, pickFields, renderPrompt, scheduleLine, sessionOutcome } from '../schedule/sessionPlan.mjs'
-import { sessionDenyRules, sessionTools } from '../schedule/sessionTools.mjs'
+import { SESSION_EFFORT, sessionDenyRules, sessionTools } from '../schedule/sessionTools.mjs'
 import { parseScheduledArgs } from './scheduledArgs.mjs'
 import { readyBlock } from '../file/readyPrompt.mjs'
 import { readDueFileReady } from './dueFile.mjs'
@@ -87,7 +87,7 @@ const session = async (d, a, dataRoot) => {
   const vars = { PROFILE: a.profile, DATA_ROOT: dataRoot, ...own }
   const prompt = renderPrompt(template, vars)
   const allow = [...sessionTools(loaded.profile, a.session, dataRoot, { runDir: own.RUN_DIR, worktree: own.WORKTREE, fixDir: own.FIX_DIR }), ...(own.handReads ?? [])]
-  d.write(nul([loaded.profile.schedule.model, prompt, String(allow.length), ...allow, ...sessionDenyRules(a.session, dataRoot)]))
+  d.write(nul([loaded.profile.schedule.model, SESSION_EFFORT[a.session], prompt, String(allow.length), ...allow, ...sessionDenyRules(a.session, dataRoot)]))
   return 0
 }
 

@@ -38,8 +38,9 @@ const plantRun = (folder, state) => {
 describe('scheduled session', () => {
   it('A: the pinned model, the prompt filled for a new run, the review tools with the data root', async () => {
     expect(await call(['session', '--profile', 'customapp', '--session', 'A', '--open-run', 'none'])).toBe(0)
-    const [model, prompt, ...tools] = nulFields()
+    const [model, effort, prompt, ...tools] = nulFields()
     expect(model).toBe('claude-sonnet-5-5')
+    expect(effort).toBe('medium')
     expect(prompt).toContain('profile `customapp`')
     expect(prompt).toContain('resume: `none`')
     expect(prompt).toContain('bash skills/automation-review/scripts/run.sh run --profile customapp')
@@ -58,10 +59,11 @@ describe('scheduled session', () => {
 
   it('A with an open run names it; B names the handed-off run and gets the hand tools', async () => {
     await call(['session', '--profile', 'customapp', '--session', 'A', '--open-run', '/d/run 1'])
-    expect(nulFields()[1]).toContain('resume: `/d/run 1`')
+    expect(nulFields()[2]).toContain('resume: `/d/run 1`')
     out = []
     expect(await call(['session', '--profile', 'customapp', '--session', 'B', '--run-dir', '/d/run1'])).toBe(0)
-    const [, prompt, ...tools] = nulFields()
+    const [, effort, prompt, ...tools] = nulFields()
+    expect(effort).toBe('medium')
     expect(prompt).toContain('bash skills/automation-review/scripts/run.sh hand --run /d/run1')
     expect(tools).toEqual(expect.arrayContaining(['Agent(automation-review-hand)', 'Bash(playwright-cli *)']))
   })
@@ -96,8 +98,9 @@ describe('scheduled session C', () => {
     const caseId = plantFailProduct(root, { date: '2026-11-18' })
     const run = runFolder(root, 'customapp', '2026-11-18')
     expect(await callC(profilesWithJira(root, PROFILES_DIR, 'customapp', { project: 'BCIN', issueType: 'Bug' }), dueFile([readyEntry(caseId, '2026-11-18')]))).toBe(0)
-    const [model, prompt, count, ...rules] = nulFields()
+    const [model, effort, prompt, count, ...rules] = nulFields()
     expect(model).toBe('claude-sonnet-5-5')
+    expect(effort).toBe('medium')
     expect(prompt).toContain('session C, the approved tickets')
     expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.ticket.json`)
     expect(prompt).toContain(`${run}/handoff/jira/${slug(caseId)}.json`)
@@ -113,7 +116,7 @@ describe('scheduled session C', () => {
     const late = plantFailProduct(root, { date: '2026-11-18', tc: 'TC2' })
     const foreign = { ...readyEntry('reporteditor:2026-11-18:wdio-jenkins:Menubar:TC9', '2026-11-18'), runId: 'reporteditor:2026-11-18' }
     expect(await callC(profilesWithJira(root, PROFILES_DIR, 'customapp', { project: 'BCIN', issueType: 'Bug' }), dueFile([readyEntry(early, '2026-11-17'), foreign]))).toBe(0)
-    const prompt = nulFields()[1]
+    const prompt = nulFields()[2]
     expect(prompt).toContain(early)
     expect(prompt).not.toContain(late)
     expect(prompt).not.toContain('TC9')
@@ -127,7 +130,7 @@ describe('scheduled session C', () => {
 
   it('nothing ready: the prompt says so (scheduled.sh does not start the session then)', async () => {
     expect(await callC(PROFILES_DIR)).toBe(0)
-    expect(nulFields()[1]).toContain('Ready cases: none')
+    expect(nulFields()[2]).toContain('Ready cases: none')
   })
 })
 
@@ -141,8 +144,9 @@ describe('scheduled session D', () => {
     const fixDir = `${run}/handoff/fix/${slug(caseId)}`
     const worktree = `${root}/output/automation-review/fix-worktrees/customapp/LibraryHome-TC76714`
     expect(await callD(caseId)).toBe(0)
-    const [model, prompt, count, ...rules] = nulFields()
+    const [model, effort, prompt, count, ...rules] = nulFields()
     expect(model).toBe('claude-sonnet-5-5')
+    expect(effort).toBe('high')
     expect(prompt).toContain('session D, one approved script fix')
     expect(prompt).toContain(`fresh fix worktree (yours to edit, \`tests/wdio/specs/\` and \`tests/wdio/pageObjects/\` only): \`${worktree}\``)
     expect(prompt).toContain(`${run}/evidence/_consoles/LibraryHome_812.redacted.txt`)
@@ -167,7 +171,7 @@ describe('scheduled session D', () => {
     writeFileSync(join(later, 'hand', `${handSlug}.json`), '{}')
     writeFileSync(join(later, 'hand', handSlug, 'REPRO.md'), '# repro\n')
     expect(await callD(caseId)).toBe(0)
-    const [, prompt, count, ...rules] = nulFields()
+    const [, , prompt, count, ...rules] = nulFields()
     expect(prompt).toContain(`- hand result (the newest hand check of this TC): \`${later}/hand/${handSlug}.json\``)
     expect(prompt).toContain(`REPRO.md: \`${later}/hand/${handSlug}/REPRO.md\``)
     expect(prompt).not.toContain('the close button moved')

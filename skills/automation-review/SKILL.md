@@ -8,7 +8,7 @@ command: bash skills/automation-review/scripts/run.sh
 
 # automation-review
 
-One profile per Jenkins pipeline view: `customapp`, `grid`, `libraryhome`, `reporteditor`, `subscription` (the retired `afternoon` profile's runs are still read as history, split by view). `run` takes the pipeline's latest round (`<pipeline>@<MSTR_PLATFORM_VERSION>`: the multijob builds on the newest platform version and the child builds they started), fetches the consoles of the round's failed, unstable and aborted child builds not reviewed before (multijobs are never cases), extracts one Case per failed TC, decides what the rule pack can, and hands the rest to the
+One profile per Jenkins pipeline view: `customapp`, `libraryhome`, `reporteditor`, `subscription` (the retired `afternoon` profile's runs are still read as history, split by view; the Grid view is no longer reviewed, and its earlier `grid` runs stay readable). `run` takes the pipeline's latest round (`<pipeline>@<MSTR_PLATFORM_VERSION>`: the multijob builds on the newest platform version and the child builds they started), fetches the consoles of the round's failed, unstable and aborted child builds not reviewed before (multijobs are never cases), extracts one Case per failed TC, decides what the rule pack can, and hands the rest to the
 `automation-review-judge` agent. `resume` validates the judge outputs, applies the guardrails,
 asks the `automation-review-synth` agent for pattern notes, renders `report.html`, copies it to the
 publish folder, then hands off: one packet per eligible case and target under `handoff/` and a
@@ -20,7 +20,7 @@ Human-invoked only: `/automation-review [<verb> <args>]` (Codex `$automation-rev
 ## Commands
 
 ```bash
-bash skills/automation-review/scripts/run.sh run --profile customapp|grid|libraryhome|reporteditor|subscription [--platform-version <v>] [--allow-pending] [--date YYYY-MM-DD] [--dry-run] [--no-judge]
+bash skills/automation-review/scripts/run.sh run --profile customapp|libraryhome|reporteditor|subscription [--platform-version <v>] [--allow-pending] [--date YYYY-MM-DD] [--dry-run] [--no-judge]
 bash skills/automation-review/scripts/run.sh resume --run <run folder> [--finalize]
 bash skills/automation-review/scripts/run.sh hand --run <run folder> [--include-cleared]   # hand check of a handed-off run
 bash skills/automation-review/scripts/run.sh hand-resume --run <run folder> [--finalize]
@@ -60,6 +60,7 @@ A line `SPAWN_MANIFEST: <path>` is followed by `RESUME: <command>`. Read the man
 `request.dispatch.args.task` verbatim. Each agent writes its own `dispatch.args.output_file`. When
 all of them have finished, run the `RESUME:` command exactly as printed. To tell when that is, poll `bash skills/automation-review/scripts/run.sh pending --run <run folder>` (read-only): it lists each request's `output_file` as `missing`, `written-since-dispatch` or `stale` (older than the dispatch, e.g. the invalid first output of a repair or retry round; a plain exists-check passes too early there). Run `RESUME:` when its `summary.ready` is true, or once every dispatched agent has returned (or a bounded wait has passed) with outputs still missing: `resume` sends missing or invalid judge / synth outputs to their repair round (no output at all is `OUTPUTS_MISSING`), and `hand-resume --finalize` dispatches a missing hand output once more, then closes the batch.
 
+- **Model routing** (cost vs quality; `lib/magpie-routing/route-policy.mjs`): each agent file pins its model and `effort`, so never pass `model` or `effort` on the call. synth (pattern notes, synth repair): Sonnet medium; hand / hand-retry: Sonnet high; fix (approved locator / interaction): Sonnet high. Scheduled sessions run with `--effort` medium (A, B, C: C writes the Jira ticket) and high (D: the fix).
 - **Claude Code:** one Agent call per request, all in one message: `subagent_type` = `dispatch.agentName`, `description` = `args.label`, `prompt` = `args.task`. Agent calls may run in the background and return before the agent has written its output: wait until `pending` shows nothing `missing` or `stale`, or until every agent has returned or notified completion, before `RESUME`. Hand requests: one Agent call at a time, waiting until `pending` shows it `written-since-dispatch` (or its agent has ended) before the next. A hand batch picked up again in a new orchestrator call (a long hand stage can outlive one tool call) skips the requests `pending` already shows `written-since-dispatch`, so no check runs twice.
 - **Copilot:** `runSubagent({ agentName: dispatch.agentName, prompt: args.task })` per request.
 - **Codex:** the matching project role `.codex/agents/<agentName>.toml`, task forwarded verbatim (`docs/reference/codex-subagent-dispatch.md`). Before `RESUME`, confirm with `pending` that nothing is missing or stale.
