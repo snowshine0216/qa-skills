@@ -167,9 +167,6 @@ describe('validateProfile rejects', () => {
     ['no hand batch size', set(base, 'handCheck.maxCases', undefined), 'reporteditor', 'handCheck.maxCases'],
     ['a zero batchSize alias', set(base, 'handCheck.batchSize', 0), 'reporteditor', 'handCheck.batchSize'],
     ['a batchSize that differs from maxCases', set(base, 'handCheck.batchSize', 4), 'reporteditor', 'handCheck.batchSize'],
-    ['a non-boolean publish.copy', set(base, 'publish.copy', 'yes'), 'reporteditor', 'publish.copy'],
-    ['an empty publish.dir', set(base, 'publish.dir', ' '), 'reporteditor', 'publish.dir'],
-    ['a relative publish.dir', set(base, 'publish.dir', 'pub/html'), 'reporteditor', 'publish.dir'],
   ])('%s', (_, profile, id, path) => {
     const { ok, errors } = validateProfile(profile, id)
     expect(ok).toBe(false)

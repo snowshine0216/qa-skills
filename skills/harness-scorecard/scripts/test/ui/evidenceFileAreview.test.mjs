@@ -121,4 +121,12 @@ describe('readEvidenceFile: automation-review/ (real temp output folder)', () =>
   it('refuses a symlinked folder that leads into cases/', async () => {
     expect(await read(`${RUN}/evidence/open/c.md`)).toEqual({ status: 403, code: 'LINK_TARGET_NOT_ALLOWED' })
   })
+
+  it('refuses a report under a relocated automation-review root', async () => {
+    const otherOutput = join(tmp, 'other-main', 'output')
+    mkdirSync(otherOutput, { recursive: true })
+    symlinkSync(join(outputDir, 'automation-review'), join(otherOutput, 'automation-review'))
+    const { status, code } = await readEvidenceFile({ outputDir: otherOutput, relPath: `${RUN}/report.html` })
+    expect({ status, code }).toEqual({ status: 403, code: 'OUTSIDE_ROOTS' })
+  })
 })

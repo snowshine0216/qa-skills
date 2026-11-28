@@ -1,5 +1,4 @@
-// Re-render one run folder in place and refresh its publish copy (inPlaceRender.mjs reRenderPublished; skipped when a
-// later run folder of the same date owns the copy, #1265/#1266), for a verb
+// Re-render one run folder in place and verify its canonical report (inPlaceRender.mjs reRenderPublished) for a verb
 // that recorded something about a call of that run: `outcome add` (the reported call's run) and `hand-resume` (the
 // earlier runs whose calls its hand check settled, #1265). I/O edge; the caller holds the profile lock.
 // Only a handed-off, awaiting-hand or re-rendered run is re-rendered (state, run.json and hand/ kept); any other

@@ -54,3 +54,70 @@ export const writeTranscripts = (root, runDir) => {
   write(join(projects, '-repo', 's1', 'subagents', 'agent-j.meta.json'), { agentType: 'automation-review-judge' })
   return projects
 }
+
+const codexTokens = (input, cached, output) => ({
+  input_tokens: input, cached_input_tokens: cached, cache_write_input_tokens: 0,
+  output_tokens: output, reasoning_output_tokens: 0, total_tokens: input + output,
+})
+
+const codexRecord = (timestamp, type, payload) => ({ timestamp, type, payload })
+const codexCount = (timestamp, usage) => codexRecord(timestamp, 'event_msg', { type: 'token_count', info: { total_token_usage: usage, last_token_usage: usage } })
+const codexTask = (timestamp, type, values) => codexRecord(timestamp, 'event_msg', { type, ...values })
+const codexFile = (dir, id) => join(dir, `rollout-2026-11-26T04-00-00-${id}.jsonl`)
+
+/** Native Codex parent + judge child, and a Codex stamp replacing the Claude fixture stamp. */
+export const writeCodexTranscripts = (root, runDir, { childModel = 'gpt-5.6-sol', foreignRunDir = null, orphan = false, sessionId = 'codex-parent' } = {}) => {
+  const dir = join(root, 'codex', 'sessions', '2026', '11', '26')
+  const records = (values) => `${values.map(JSON.stringify).join('\n')}\n`
+  write(codexFile(dir, sessionId), records([
+    codexRecord('2026-11-26T04:00:00Z', 'session_meta', { id: sessionId, session_id: sessionId }),
+    codexRecord('2026-11-26T04:00:01Z', 'turn_context', { model: 'gpt-5.6-sol', effort: 'high' }),
+    codexTask('2026-11-26T04:00:02Z', 'task_started', { started_at: '2026-11-26T04:00:02Z' }),
+    codexCount('2026-11-26T04:00:30Z', codexTokens(1_000, 200, 100)),
+    codexTask('2026-11-26T04:06:00Z', 'task_complete', { completed_at: '2026-11-26T04:06:00Z', duration_ms: 358_000 }),
+  ]))
+  const childId = `${sessionId}-judge`
+  write(codexFile(dir, childId), records([
+    codexRecord('2026-11-26T04:01:30Z', 'session_meta', { id: childId, session_id: childId, parent_thread_id: sessionId, agent_role: 'automation-review-judge', source: { subagent: { thread_spawn: { parent_thread_id: sessionId } } } }),
+    codexRecord('2026-11-26T04:01:31Z', 'response_item', { type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Message Type: NEW_TASK\nTask name: /root/judge\nPayload:\nWrite ${join(runDir, OUT)}` }] }),
+    codexRecord('2026-11-26T04:01:32Z', 'turn_context', { model: childModel, effort: 'xhigh' }),
+    codexTask('2026-11-26T04:01:33Z', 'task_started', { started_at: '2026-11-26T04:01:33Z' }),
+    codexRecord('2026-11-26T04:01:34Z', 'response_item', { type: 'custom_tool_call', input: JSON.stringify({ path: join(runDir, 'judgment', 'manifest.json') }) }),
+    codexRecord('2026-11-26T04:01:35Z', 'response_item', { type: 'custom_tool_call', input: JSON.stringify({ path: join(runDir, OUT) }) }),
+    codexCount('2026-11-26T04:04:00Z', codexTokens(500, 100, 50)),
+    codexTask('2026-11-26T04:04:10Z', 'task_complete', { completed_at: '2026-11-26T04:04:10Z', duration_ms: 157_000 }),
+  ]))
+  if (foreignRunDir) write(codexFile(dir, `${sessionId}-foreign`), records([
+    codexRecord('2026-11-26T04:01:40Z', 'session_meta', { id: `${sessionId}-foreign`, session_id: `${sessionId}-foreign`, parent_thread_id: sessionId, agent_role: 'automation-review-judge' }),
+    codexRecord('2026-11-26T04:01:41Z', 'response_item', { type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Message Type: NEW_TASK\nTask name: /root/foreign\nPayload:\nWrite ${join(foreignRunDir, OUT)}` }] }),
+    codexRecord('2026-11-26T04:01:42Z', 'turn_context', { model: 'gpt-5.6-sol', effort: 'high' }),
+    codexTask('2026-11-26T04:01:43Z', 'task_started', { started_at: '2026-11-26T04:01:43Z' }),
+    codexRecord('2026-11-26T04:01:44Z', 'response_item', { type: 'custom_tool_call', input: JSON.stringify({ path: join(foreignRunDir, 'judgment', 'manifest.json') }) }),
+    codexRecord('2026-11-26T04:01:45Z', 'response_item', { type: 'custom_tool_call', input: JSON.stringify({ path: join(foreignRunDir, OUT) }) }),
+    codexCount('2026-11-26T04:03:00Z', codexTokens(900, 100, 90)),
+    codexTask('2026-11-26T04:03:10Z', 'task_complete', { completed_at: '2026-11-26T04:03:10Z', duration_ms: 87_000 }),
+  ]))
+  if (orphan) write(codexFile(dir, `${sessionId}-orphan`), records([
+    codexRecord('2026-11-26T04:02:00Z', 'session_meta', { id: `${sessionId}-orphan`, session_id: `${sessionId}-orphan`, parent_thread_id: sessionId, agent_role: 'automation-review-judge' }),
+    codexRecord('2026-11-26T04:02:00.500Z', 'response_item', { type: 'message', role: 'developer', content: [{ type: 'input_text', text: 'Message Type: NEW_TASK\nTask name: /root/orphan\nPayload:\nReview a case' }] }),
+    codexRecord('2026-11-26T04:02:01Z', 'turn_context', { model: 'gpt-5.6-sol', effort: 'high' }),
+    codexTask('2026-11-26T04:02:02Z', 'task_started', { started_at: '2026-11-26T04:02:02Z' }),
+    codexCount('2026-11-26T04:03:00Z', codexTokens(200, 50, 20)),
+    codexTask('2026-11-26T04:03:10Z', 'task_complete', { completed_at: '2026-11-26T04:03:10Z', duration_ms: 68_000 }),
+  ]))
+  write(join(runDir, 'receipts', 'session-claude-s1.json'), { schema: 1, skill: 'automation-review', runtime: 'codex', sessionId, startedAt: '2026-11-26T04:00:00Z', endedAt: '2026-11-26T04:06:01Z' })
+  return join(root, 'codex')
+}
+
+export const writeCodexFileTranscript = (root, runDir, codexHome) => {
+  const dir = join(codexHome, 'sessions', '2026', '11', '26')
+  const id = 'codex-file'
+  write(codexFile(dir, id), `${[
+    codexRecord('2026-11-26T06:00:00Z', 'session_meta', { id, session_id: id }),
+    codexRecord('2026-11-26T06:00:01Z', 'turn_context', { model: 'gpt-5.6-sol', effort: 'high' }),
+    codexTask('2026-11-26T06:00:02Z', 'task_started', { started_at: '2026-11-26T06:00:02Z' }),
+    codexCount('2026-11-26T06:01:00Z', codexTokens(300, 50, 30)),
+    codexTask('2026-11-26T06:01:10Z', 'task_complete', { completed_at: '2026-11-26T06:01:10Z', duration_ms: 68_000 }),
+  ].map(JSON.stringify).join('\n')}\n`)
+  write(join(runDir, 'receipts', 'session-codex-file.json'), { schema: 1, skill: 'automation-review-file', runtime: 'codex', sessionId: id, startedAt: '2026-11-26T06:00:00Z', endedAt: '2026-11-26T06:01:10Z' })
+}

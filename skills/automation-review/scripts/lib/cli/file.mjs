@@ -11,9 +11,9 @@
 //   result naming what to check, no Jira call (security L10). Then the jira-linked outcome (settles the
 //   case, value.jira = the key, approval = the approvedAt acted on), handoff/jira/<slug>.result.json
 //   { status: filed | linked | failed, reason?, at } (a failure: the result file only, no outcome), and the
-//   report re-rendered in place (state kept; run.json never written), then its publish copy refreshed
-//   (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }; a failed copy is exit 2 PUBLISH_FAILED, the
-//   filing kept; when the attempt already failed, its error stands and the copy's is `publishError`). The attempt
+//   report re-rendered in place (state kept; run.json never written), then its canonical path verified
+//   (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }; a failed verification is exit 2 PUBLISH_FAILED, the
+//   filing kept; when the attempt already failed, its error stands and verification becomes `publishError`). The attempt
 //   of an approved case is stamped automation-review-file in the run folder (start before, end after, also on failure;
 //   SPEC-verify-areview-cost D5); a stamp failure is a `warnings` entry on the line, never a changed exit code.
 // Exit 0 filed / linked · 1 refused, FILE_FAILED (validation), UNSETTLED_ATTEMPT or RENDER_FAILED · 2 JIRA_FAILED,
@@ -30,7 +30,7 @@ import { createJiraIo } from '../file/jiraIo.mjs'
 import { readPending, unsettledAttempt, unsettledReason, writePending } from '../file/pending.mjs'
 import { handSecretValues } from '../hand/outputs.mjs'
 import { jiraConfigured, jiraFieldsOf } from '../handoff/policy.mjs'
-import { metricsForSettled } from '../metrics/endStep.mjs'
+import { withMetrics } from '../metrics/endStep.mjs'
 import { appendOutcomes } from '../outcomes/events.mjs'
 import { FILE_SKILL } from '../io/stampIo.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
@@ -65,7 +65,6 @@ const recordOutcome = async (ctx, gated, attempt, observedAt) => {
   if (attempt.status === 'failed') return {}
   const event = jiraLinkedEvent({ ...attempt, kase: gated.kase, approval: gated.approval.approvedAt, observedAt, ref: sessionRef(ctx.env) })
   const appended = await appendOutcomes(ctx.dataRoot, [event]).catch((error) => ({ ok: false, errors: [error.message.split('\n')[0]] }))
-  if (appended.ok) await metricsForSettled({ dataRoot: ctx.dataRoot, env: ctx.env, now: ctx.clock }, [gated.kase.caseId])
   return appended.ok ? { url: event.value.url } : { notRecorded: `outcome not recorded (${appended.errors[0]})` }
 }
 
@@ -127,7 +126,7 @@ export const fileLocked = (ctx, args) => async () => {
   if (gated.error) return gated.error
   if (args.status) return recordStatus(ctx, run, args)
   const stamped = await stampAround(ctx.stampIo, ctx.runDir, FILE_SKILL, () => attemptCase(ctx, run, gated, args))
-  return withWarnings(stamped.value, stamped.warnings)
+  return withMetrics(ctx, withWarnings(stamped.value, stamped.warnings))
 }
 
 export const fileCommand = async (argv, deps = {}) => {

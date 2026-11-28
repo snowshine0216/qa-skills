@@ -263,7 +263,7 @@ One JSON file per task, written by the skill that did the task:
     with their results (passed, failed or pending) and the counts.
   - `script_fix`, one per fix. `agent_verdict` is `draft-pr`, `proposal-only` or `failed`.
 - **Cost attribution** comes from the run's own transcripts, found through its receipts in the end
-  step (`resume` reaching `handed-off`, then `hand-resume`, `fix-resume` and `finish-fix`):
+  step (handoff, hand checks, Codex filing, and fix endings):
   - A judge subagent's cost is split evenly over the cases in its cluster. The subagent is matched
     by the `output_file` named in its task. Each judge dispatch is one attempt (`judge`, then
     `judge-repair`), and a judge-less rule decision is attempt 1 with kind `rule` and cost 0.
@@ -272,7 +272,13 @@ One JSON file per task, written by the skill that did the task:
   - The orchestrator, synth and any unmatched cost go to the `review_run` record.
   - Each record holds only its own share. The sum of a run's records is the run's total cost, and
     no cost is counted twice.
-  - Copilot and Codex runs, which have no transcript, get `llm_cost_source: "unavailable"`.
+  - Codex uses cumulative token-count deltas and measured task spans from its local rollouts.
+    The skill prices known models using the shared rate table. An unknown price leaves measured
+    usage intact and records `llm_cost_source: "unavailable"`.
+  - When one Codex thread drives overlapping review runs, the latest open receipt owns the shared
+    coordinator interval. Concrete child artifact paths establish run ownership when available.
+    Unmatched child usage goes to the recorded run overhead. The scorecard reads the resulting
+    steps and attempts under the primary checkout's `output/automation-review/`.
 - **Elapsed time:** `review_run` carries the run's wall time from start to `handed-off`, plus the
   hand stage's wall time. A case carries its agents' active time. The run record is the one totals
   use.

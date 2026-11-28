@@ -1,6 +1,6 @@
 # Spec: `report-render` (automation-review, V1)
 
-Status: **approved 2026-11-18**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
+Status: **approved 2026-11-18, output location updated 2026-11-28**. Module of [CAPABILITY-MAP.md](CAPABILITY-MAP.md).
 Depends on `review-contract`.
 
 ## Objective
@@ -8,7 +8,7 @@ Depends on `review-contract`.
 L6. Turn the decided cases and the run summary into (1) `review-summary.json` (`qa-review/v1`,
 public form) and (2) one self-contained `report.html` with the layout of
 `~/Work/qa-runs/review-html/afternoon-review-2026-10-26-ref.html`. Checksum it, keep any differing
-earlier version, and optionally publish a copy.
+earlier version, and keep the public report in its primary-checkout run folder.
 
 The renderer writes no prose. Every sentence on the page comes from the judge, the synthesizer, a
 rule's note template, or a value from the case. This satisfies the repo rule that agents write
@@ -79,14 +79,9 @@ so long stack-frame paths wrap inside the card. Added after T10 (probe at 390px)
   content is a no-op.
 - The re-render after hand checks (L8) fills the Hand check column. The decisions and first calls
   are unchanged; only `hand` facts are added.
-- **Publish copy** (profile `publish.copy: true`): to
-  `~/Work/qa-runs/review-html/areview-<profile>-<reviewDate>.html`. A differing existing file there
-  is kept as `…-<sha8>.prior.html`. After the copy, the sha256 is re-read and compared; a mismatch
-  is exit 2. The `areview-` prefix is skipped by the scorecard's Grok reader (`scorecard-areview`),
-  so nothing is double counted.
-- **Clarified 2026-11-26 (#1266):** every in-place re-render refreshes the publish copy too (`approve`, `outcome add`,
-  `file`; `runstate/inPlaceRender.mjs`), with the same check. The check compares the copy with `report.sha256` in the run
-  folder, never with `run.json` `publish`, so these verbs leave `run.json` alone past the handoff.
+- The canonical report lives at `<primary checkout>/output/automation-review/<profile>/<run>/report.html`.
+  Report finalization checks that file against the run's `report.sha256`. Each in-place re-render
+  updates the same file. The scorecard links to that run's report.
 
 ## Project structure
 
@@ -95,7 +90,7 @@ skills/automation-review/scripts/lib/render/
   styles.css                ref <style>, verbatim (snapshot-tested)
   escape.mjs  badge.mjs  shell.mjs  counts.mjs  patterns.mjs  summaryTable.mjs
   card.mjs  steps.mjs  shots.mjs  selfCheck.mjs  summaryJson.mjs              (pure)
-  write.mjs  publish.mjs                                                      (I/O edge)
+  write.mjs                                                                  (I/O edge)
 skills/automation-review/scripts/test/render/*.test.mjs
 ```
 
@@ -105,13 +100,13 @@ skills/automation-review/scripts/test/render/*.test.mjs
 - A structural test comparing class names and section order with the ref.
 - Escaping tests (a `<script>` in a console excerpt or in prose renders inert); link allowlist; the
   self-check fails on an injected placeholder; the size cap drops images in order; version rename
-  and the no-op on identical content; publish checksum mismatch → exit 2.
-- Parser round-trip: the scorecard's existing review-page table parser reads the rendered summary
-  table into the same class, job and ids.
+  and the no-op on identical content. A canonical report checksum mismatch is exit 2.
+- Scorecard round-trip: the reader gets each case's class, job and IDs from the run's JSON
+  artifacts, and the evidence endpoint serves the report from that same run.
 
 ## Success criteria
 
 1. The rendered example page uses only the ref's CSS classes, in the ref's section order, with zero
    placeholders.
-2. The scorecard's page parser reads every row of the rendered summary table without quarantine.
+2. The scorecard reads the run's valid summary without quarantine and opens its canonical report.
 3. A changed re-render keeps the earlier version; an identical one changes nothing.

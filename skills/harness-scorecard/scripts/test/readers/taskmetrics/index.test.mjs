@@ -83,6 +83,14 @@ describe('readTaskMetricRows', () => {
     expect(out.receipts[0]).toMatchObject({ status: 'ok', itemsRead: 0 })
   })
 
+  it('only accepts automation-review metrics from the main automation-review output tree', () => {
+    const canonical = 'automation-review/grid/2026-11-26/metrics/t1.json'
+    put(root, canonical, ownerExample())
+    put(root, 'other/grid/2026-11-26/metrics/t1.json', ownerExample())
+    const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })
+    expect(out.rows.map((r) => r.source.ref)).toEqual([canonical])
+  })
+
   // X7b: a qa-test-explore run writes its explore_run record under output/qa-test-explore/<KEY>/<runId>/metrics/.
   it('a qa-test-explore explore_run record becomes a task-metric row of its Jira key, context kept', () => {
     const session = { sessionId: 's1', runtime: 'claude', startedAt: T('10:14:00'), endedAt: T('11:45:00'), usage: { main: [entry('10:14:00', 4000, 200)], active: [interval('10:14:00', 30_000)], subagents: [] } }

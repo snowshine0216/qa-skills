@@ -70,6 +70,13 @@ describe('readStamps (real temp output root)', () => {
   beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'hs-stamps-')) })
   afterEach(() => { rmSync(root, { recursive: true, force: true }) })
 
+  it('does not pick up review stamps through a relocated output folder', () => {
+    put('automation-review/afternoon/2026-11-20/receipts/session-codex-s1.json', stamp({ skill: 'automation-review', runtime: 'codex' }))
+    const alias = join(root, 'linked-output')
+    symlinkSync(root, alias)
+    expect(readStamps(alias).stamps).toEqual([])
+  })
+
   it('finds receipts/session-*.json under the four skill folders only', () => {
     put(REL, stamp())
     put('qa-test-plan/BCIN-2/receipts/session-claude-p1.json', stamp({ skill: 'qa-test-plan', sessionId: 'p1' }))

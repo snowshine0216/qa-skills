@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { slug, validateOutcome } from '../../../../../lib/qa-review/index.mjs'
+import { readTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { approveCommand } from '../../lib/cli/approve.mjs'
 import { fileCommand } from '../../lib/cli/file.mjs'
 import { parseFileArgs } from '../../lib/cli/fileArgs.mjs'
@@ -141,20 +142,18 @@ describe('approved, no open ticket for the TC → create + attach → filed', ()
     expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === PROD).actions.ticket).toMatchObject({ state: 'filed', ref: 'BCIN-777' })
   })
 
-  it('refreshes the publish copy from the re-rendered page (#1266)', async () => {
+  it('returns the re-rendered canonical report', async () => {
     const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
-    const copy = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
     const out = await file({ FAKE_JIRA_SEARCH: 'miss' })
-    expect(out).toMatchObject({ exitCode: 0, status: 'filed', publish: { path: copy, sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
-    expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed', publish: { path: join(dir, 'report.html'), sha256: sha(join(dir, 'report.html')), action: 'canonical' } })
   })
 
-  it('a publish copy that cannot be written: exit 2 PUBLISH_FAILED, the ticket result and the outcome kept (#1266)', async () => {
+  it('ignores the legacy publish override while keeping the ticket result and outcome', async () => {
     const blocker = join(root, 'not-a-folder')
     writeFileSync(blocker, 'x')
     const d = deps({ FAKE_JIRA_SEARCH: 'miss' })
     const out = await fileCommand(['--run', dir, '--case', PROD], { ...d, env: { ...d.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
-    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', status: 'filed', publish: { action: 'failed' } })
+    expect(out).toMatchObject({ exitCode: 0, status: 'filed', publish: { action: 'canonical', path: join(dir, 'report.html') } })
     expect(readJson(resultFile())).toMatchObject({ status: 'filed' })
     expect(linked()).toHaveLength(1)
   })
@@ -471,6 +470,24 @@ describe('session stamps (automation-review-file)', () => {
     const { calls, stampIo } = recorder()
     expect(await file({ FAKE_JIRA_SEARCH: 'miss', FAKE_JIRA_CREATE: 'fail' }, { stampIo })).toMatchObject({ exitCode: 2, error: 'JIRA_FAILED' })
     expect(calls.map((c) => c.phase)).toEqual(['start', 'end'])
+  })
+
+  it('writes the Codex filing attempt after closing its receipt window', async () => {
+    expect(await approveJira()).toMatchObject({ exitCode: 0 })
+    writeTicket()
+    const stampIo = {
+      stamp: async ({ phase }) => {
+        mkdirSync(join(dir, 'receipts'), { recursive: true })
+        writeFileSync(join(dir, 'receipts', 'session-codex-file-test.json'), JSON.stringify({
+          skill: FILE_SKILL, runtime: 'codex', sessionId: 'file-test', startedAt: '2026-11-19T06:59:00Z',
+          endedAt: phase === 'end' ? '2026-11-19T07:00:00Z' : null,
+        }))
+        return { ok: true }
+      },
+    }
+    expect(await file({ FAKE_JIRA_SEARCH: 'miss' }, { stampIo })).toMatchObject({ exitCode: 0 })
+    const review = readTaskMetrics(dir).find(({ record }) => record.task_type === 'review_run')?.record
+    expect(review.attempts).toContainEqual(expect.objectContaining({ kind: 'file', elapsed_seconds: 60 }))
   })
 
   it('a refusal (nothing attempted) is not stamped', async () => {

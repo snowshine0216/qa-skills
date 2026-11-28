@@ -42,7 +42,7 @@ export const writeRunMetrics = async ({ runDir, dataRoot, env = process.env, now
     const facts = await readRunFacts({ runDir, dataRoot })
     if (!facts) return { written: 0, invalid: 0, unavailable: 0, warnings: ['metrics: run.json is missing'] }
     const stamps = [...facts.runStamps, ...facts.fixes.flatMap((f) => f.stamps)]
-    const sessions = priceSessions(stamps, { projectsDir: projectsDirOf(env), now })
+    const sessions = priceSessions(stamps, { projectsDir: projectsDirOf(env), codexHome: env.CODEX_HOME, dataRoot, runDir, now })
     const built = assembleRecords({ facts, sessions, now })
     const results = []
     for (const b of built) results.push(await writeOne({ runDir, facts, built: b, now }).catch((error) => ({ id: b.id, error: error.message.split('\n')[0] })))

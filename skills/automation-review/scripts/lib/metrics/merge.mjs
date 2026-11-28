@@ -10,9 +10,52 @@ const inside = (a, b) => FOLDED.includes(b.kind) && FOLDS(a) && a.started_at >= 
 // The same attempt: same kind and start, or one a carried-over re-review / re-run attempt already holds.
 const same = (a) => (b) => (a.kind === b.kind && a.started_at === b.started_at) || inside(a, b)
 
+const overlaps = (fresh, stored) => Date.parse(fresh.started_at) <= Date.parse(stored.ended_at)
+  && Date.parse(stored.started_at) <= Date.parse(fresh.ended_at)
+const hasIdentity = (attempt) => attempt.model !== 'none' || attempt.llm_cost_usd !== null
+const onlyKind = (attempts, kind) => attempts.filter((attempt) => attempt.kind === kind).length === 1
+const enriches = (fresh, stored, old, incoming) => stored.llm_cost_usd === null && fresh.kind === stored.kind
+  && hasIdentity(fresh) && (overlaps(fresh, stored) || (onlyKind(old, stored.kind) && onlyKind(incoming, fresh.kind)))
+
 const withoutNumbers = (attempts) => attempts.map(({ n: _n, ...rest }) => rest)
 
 const union = (a, b) => [...new Set([...a, ...b])]
+const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+const isNum = (value) => typeof value === 'number' && Number.isFinite(value)
+const MEASUREMENTS = Object.freeze(['tokens', 'ai_seconds', 'wall_seconds', 'machine_seconds'])
+
+const sameIdentity = (a, b) => a.kind === b.kind && a.started_at === b.started_at
+const withMeasurements = (stored, fresh) => Object.fromEntries(Object.entries(stored).map(([key, value]) => (
+  [key, MEASUREMENTS.includes(key) && value === null && isNum(fresh[key]) ? fresh[key] : value]
+)))
+
+const fallbackStep = (attempt) => ({
+  name: attempt.kind, group: 'unrecorded', llm_cost_usd: attempt.llm_cost_usd,
+  tokens: null, ai_seconds: null, wall_seconds: attempt.elapsed_seconds, machine_seconds: null,
+  model: attempt.model ?? null, effort: attempt.thinking_effort ?? null,
+})
+
+const paired = (record) => withoutNumbers(record.attempts).map((attempt, i) => ({
+  attempt, step: record.steps?.[i] ?? fallbackStep(attempt),
+}))
+
+const measuredPair = (stored, incoming) => {
+  const fresh = incoming.find((candidate) => sameIdentity(candidate.attempt, stored.attempt)
+    && candidate.attempt.llm_cost_usd === stored.attempt.llm_cost_usd)
+  return fresh ? { ...stored, step: withMeasurements(stored.step, fresh.step) } : stored
+}
+
+const normalizedSteps = (steps, attempts) => steps.map((step, i) => ({ ...step, llm_cost_usd: attempts[i].llm_cost_usd }))
+const sumKnown = (values) => (values.length > 0 && values.every(isNum) ? values.reduce((sum, value) => sum + value, 0) : null)
+
+const foldedStep = (record, folded) => ({
+  name: folded.kind, group: 'agent', llm_cost_usd: folded.llm_cost_usd,
+  tokens: sumKnown((record.steps ?? []).map((step) => step.tokens)),
+  ai_seconds: sumKnown((record.steps ?? []).map((step) => step.ai_seconds)),
+  wall_seconds: sumKnown((record.steps ?? []).map((step) => step.wall_seconds)) ?? folded.elapsed_seconds,
+  machine_seconds: sumKnown((record.steps ?? []).map((step) => step.machine_seconds)),
+  model: folded.model ?? null, effort: folded.thinking_effort ?? null,
+})
 
 // A settled evaluation is never undone by a later write that sees no settling event.
 const settledOf = (existing, fresh) => (fresh.reference_verdict !== null || existing.reference_verdict === null ? fresh : existing)
@@ -20,17 +63,29 @@ const settledOf = (existing, fresh) => (fresh.reference_verdict !== null || exis
 /** `existing` is a valid record of the same task_id, or null. Earlier attempts and the first call's verdict are kept. */
 export const mergeRecord = (existing, fresh) => {
   if (!existing) return fresh
-  const old = withoutNumbers(existing.attempts)
-  const added = withoutNumbers(fresh.attempts).filter((a) => !old.some(same(a)))
-  const norm = normalizeCosts([...old, ...added])
+  const oldPairs = paired(existing)
+  const incomingPairs = paired(fresh)
+  const old = oldPairs.map((pair) => pair.attempt)
+  const incoming = incomingPairs.map((pair) => pair.attempt)
+  const enriched = oldPairs.map((stored) => {
+    const attempt = incomingPairs.find((candidate) => enriches(candidate.attempt, stored.attempt, old, incoming)) ?? stored
+    return measuredPair(attempt, incomingPairs)
+  })
+  const added = incomingPairs.filter((candidate) => !old.some(same(candidate.attempt))
+    && !old.some((stored) => enriches(candidate.attempt, stored, old, incoming)))
+  const pairs = [...enriched, ...added]
+  const changedAttempts = enriched.some((pair, i) => !equal(pair.attempt, oldPairs[i].attempt))
+  const norm = normalizeCosts(pairs.map((pair) => pair.attempt))
   const attempts = numbered(norm.attempts)
+  const steps = normalizedSteps(pairs.map((pair) => pair.step), attempts)
+  const changedSteps = !equal(existing.steps, steps)
   return {
     ...fresh, agent_verdict: existing.agent_verdict,
     reference_verdict: settledOf(existing, fresh).reference_verdict, evaluation: settledOf(existing, fresh).evaluation,
     evidence: union(existing.evidence, fresh.evidence), context: { ...existing.context, ...fresh.context },
     human_intervention_minutes: Math.max(existing.human_intervention_minutes, fresh.human_intervention_minutes),
-    model: attempts.at(-1).model, attempts, ...totalsOf(attempts), llm_cost_source: norm.source,
-    recorded_at: added.length > 0 || fresh.evidence.length > existing.evidence.length ? fresh.recorded_at : existing.recorded_at,
+    model: attempts.at(-1).model, attempts, steps, ...totalsOf(attempts), llm_cost_source: norm.source,
+    recorded_at: changedAttempts || changedSteps || added.length > 0 || fresh.evidence.length > existing.evidence.length ? fresh.recorded_at : existing.recorded_at,
   }
 }
 
@@ -46,5 +101,6 @@ export const carryOver = ({ record, earlier, parentChanged }) => {
   }, joinEfforts(own.map((a) => a.thinking_effort)))
   const norm = normalizeCosts([...withoutNumbers(earlier.attempts), folded])
   const attempts = numbered(norm.attempts)
-  return { ...record, attempts, ...totalsOf(attempts), llm_cost_source: norm.source, model: folded.model, reference_verdict: null }
+  const steps = normalizedSteps([...paired(earlier).map((pair) => pair.step), foldedStep(record, folded)], attempts)
+  return { ...record, attempts, steps, ...totalsOf(attempts), llm_cost_source: norm.source, model: folded.model, reference_verdict: null }
 }

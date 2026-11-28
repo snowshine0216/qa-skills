@@ -446,8 +446,8 @@ Vitest, test-first, tests in `skills/automation-review/scripts/test/` mirroring 
 Standing assumptions (unchanged unless you correct them): skill name `automation-review`, keys
 `areview` / `areviewhand`; profiles `afternoon` (CustomAppWebTest, LibraryHome,
 SubscriptionWebTest) and `reporteditor` (ReportEditor); the Class cell uses the contract tokens,
-not the friendly badge labels in the pasted Grok text; the publish copy, if enabled, goes to
-`~/Work/qa-runs/review-html/areview-<profile>-<date>.html`, a name the Grok reader is taught to skip.
+not the friendly badge labels in the pasted Grok text. The scorecard opens the report in the
+primary checkout's `output/automation-review/<profile>/<run>/` folder.
 
 Verified facts (2026-11-18): Jenkins and Spectre are reachable only through the lab proxy;
 `jenkins.mjs` lists the ReportEditor view through it with `NODE_USE_ENV_PROXY=1`; the web-dossier

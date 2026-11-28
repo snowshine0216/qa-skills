@@ -1,9 +1,8 @@
 // The runs of a Cost by step view, one per task-metric record share (SPEC-records-only, T38). Pure.
 // A function's stamp skills pick its cost keys (costSkills.mjs runSkill) and so the TASK_SOURCES descriptors its
 // Spend sums (taskCost.mjs), so the view reads exactly the records and the part of each the Spend counts.
-// A share that pays every attempt of its record shows the record's steps; a record split across descriptors
-// (automation-review's analyze · hand · file attempts) or with no steps shows its share's cost as one
-// '(not recorded)' step, so the steps of a run always add up to its share. Unknown stays null. Each run also carries its
+// A share shows its own named steps, or all steps when it pays the entire record.
+// A share with no attributable steps shows its cost as one '(not recorded)' step. Each run also carries its
 // record's attempts (evidenceParts.mjs attemptView: kind, model, thinking effort) for the run Cost panel.
 import { COST_SKILLS } from '../metrics/costSkills.mjs'
 import { NOT_RECORDED, isTraced, stepView } from '../metrics/recordSteps.mjs'
@@ -20,8 +19,6 @@ const msOf = (seconds) => (Number.isFinite(seconds) ? seconds * 1000 : null)
 // stamp skills → [{ runSkill, source }] for every cost key whose run skill is one of them.
 const sourcesOf = (skills) => COST_SKILLS.filter((s) => skills.has(s.runSkill) && TASK_SOURCES[s.key]).map((s) => ({ runSkill: s.runSkill, source: TASK_SOURCES[s.key] }))
 
-const isWhole = (share) => share.whole
-
 // The record's model and its run's main thinking effort (context.effort, SPEC defect-verify-auto-mode A6): what a
 // step that names neither ran on. Unknown stays null.
 const recordModelOf = (row) => ({ model: row.model ?? null, effort: row.facts.context?.effort ?? null })
@@ -33,9 +30,9 @@ const notRecordedStep = (share) => ({
 })
 
 const stepsOf = (share) => {
-  const { steps, costSource } = share.row.facts
+  const { steps, row } = share
   const fallback = recordModelOf(share.row)
-  return isWhole(share) && Array.isArray(steps) && steps.length ? steps.map((s) => stepView(s, costSource, fallback)) : [notRecordedStep(share)]
+  return steps?.length ? steps.map((s) => stepView(s, row.facts.costSource, fallback)) : [notRecordedStep(share)]
 }
 
 const totalsOf = (share, steps) => ({
@@ -50,7 +47,7 @@ const runOf = (runSkill) => (share) => {
   const { row } = share
   const runDir = runDirOf(row.source?.ref)
   const steps = stepsOf(share)
-  const traced = isWhole(share) && isTraced(row.facts.steps)
+  const traced = isTraced(share.steps)
   return {
     runtime: row.facts.context?.runtime ?? null, runDir, runKey: runKeyOf(row, runSkill), key: row.facts.jiraKey ?? keyOf(runDir),
     sessionId: row.facts.context?.session_id ?? null, skill: runSkill, startedAt: row.date, taskType: row.facts.taskType, record: row.source?.ref ?? null, recordId: row.id,

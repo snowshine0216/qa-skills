@@ -5,8 +5,8 @@
 //                        in place. handoff/ is not rebuilt and run.json is not written, so the hand check's
 //                        packets, hand/ folder, manifest and its recorded sha256 stay exactly as hand left them
 //                        (a failed re-render too: RENDER_FAILED, the approval kept, run.json untouched).
-// Both re-render with runstate/inPlaceRender.mjs reRenderPublished: the state kept, then the publish copy refreshed
-// (`publish` in the body; a failed copy is exit 2 PUBLISH_FAILED with the approval kept; run.json not written for it).
+// Both re-render with runstate/inPlaceRender.mjs reRenderPublished: the state is kept, then the canonical report is
+// verified (`publish` in the body; a failed verification is exit 2 PUBLISH_FAILED with the approval kept).
 import { appendApprovals } from '../handoff/io.mjs'
 import { refreshHandoff } from '../runstate/handoffPhase.mjs'
 import { reRenderPublished, withPublish } from '../runstate/inPlaceRender.mjs'

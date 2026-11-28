@@ -59,7 +59,7 @@ returned (resume turns missing judge / synth outputs into their repair round; ha
 a missing hand output once more, then closes the batch).
 resume also continues a run that stopped (crash) at gathered, extracted or decided-by-rules from
 its saved files (checked first; a changed file or rule pack is exit 1, never silently redone).
-After the render and the publish copy every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
+After the canonical report is verified every run hands off (state handed-off): handoff/<target>/<slug>.json + .md
 per eligible case (qa-test: POSSIBLE PROD not hand-checked; fix: SCRIPT with spec, build and error, plan-only unless
 the profile says implement; diagnose / jira: hand FAIL PRODUCT, each waiting for its own owner approval) and
 handoff/QUEUE.md. Only qa-test markdown holds the password (files 0600). The handoff itself sends, files and fixes nothing.
@@ -99,9 +99,7 @@ Session stamps: <run folder>/receipts/ (start at run, end at handed-off; the han
 phase trace: <run folder>/trace/.
 --self-test: one materialized run of the reporteditor profile on committed fixtures (fake Jenkins,
 no network) in a temp data root; prints { ok, checks }, exit 0 / 1.
-Publish copy (profile publish.copy: true): areview-<profile>-<reviewDate>.html in
-AUTOMATION_REVIEW_PUBLISH_DIR, else profile publish.dir, else ~/Work/qa-runs/review-html
-(a differing earlier file kept as …-<sha8>.prior.html; --dry-run never publishes).
+The report stays at report.html inside its run folder. Re-renders keep earlier pages under versions/.
 Output: one JSON line (apiVersion automation-review/v1). Run folder:
   <primary checkout>/output/automation-review/<profile>/<reviewDate>[-n]/  (QA_SKILLS_MAIN_ROOT overrides)
 Registries: <primary checkout>/output/automation-review/registry/{known-issues.json,approvals.jsonl,outcomes.jsonl}
@@ -122,7 +120,7 @@ only one): only for a case whose fix state is approved in a profile with handoff
 worktree; failed → recorded failed), writes handoff/fix/<slug>/manifest.json (one automation-review-fix request; its task
 is the fix prompt shared with session D, its output work/fix_plan.json) and handoff/fix/<slug>/fix-session.json (the start),
 and stops with SPAWN_MANIFEST: + RESUME:. fix-resume after the dispatch: a plan written since the start → validate →
-candidate → local-run → publish (a draft PR only), then fix-record, the report re-rendered and the publish copy refreshed;
+candidate → local-run → publish (a draft PR only), then fix-record and the report re-rendered in place;
 prints status draft-pr (pr) | proposal-only | failed (reason). No plan: exit 1 OUTPUTS_MISSING; --finalize records failed
 (no fix output). The agent writes; the CLI acts; nothing is ever merged or marked ready.
 Exit codes: 0 ok, 1 usage or validation, 2 environment (network, lock held, publish checksum mismatch).

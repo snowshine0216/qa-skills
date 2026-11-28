@@ -4,13 +4,11 @@
 //   types     the task types read (null = every type)
 //   attempts  which attempts of a record pay it: 'all', 'hand' (kind starts with `hand`: a hand check and
 //             its retry), 'file' (kind starts with `file`), 'review' (every attempt that is neither)
-//   elapsed   'attempts' = the time of those attempts; 'review_run' = the review_run record's own elapsed time
+//   elapsed   'attempts' = the time of those attempts; 'review_run' takes that time only from run-level records
 // A record counts for a descriptor when it is of its skill and types and has at least one paying attempt.
 // A cost share is unknown (null), never 0, when one of its attempts has no cost. elapsed is the wall time.
-// AI time and tokens come from the record's steps (T43B): steps carry no attempt, so they belong to a share only
-// when it pays every attempt of its record (`whole`, the rule Cost by step uses); a share of some attempts (the
-// automation-review hand / file / review split) has unknown AI time and tokens. A whole share's AI time is the sum of
-// its steps' finite ai_seconds (tokens likewise), and unknown (null) when no step has one: it lowers coverage, never adds 0.
+// AI time and tokens come from record steps. A stage gets its own steps when each step lines up with
+// a named attempt. Other step lists belong to the whole record.
 import { stepTotal } from './recordSteps.mjs'
 
 const HAND = /^hand/
@@ -62,18 +60,27 @@ const sum = (values) => values.reduce((total, v) => total + v, 0)
 export const payingAttempts = (source, row) => row.facts.attempts.filter((a) => KINDS[source.attempts](a.kind ?? ''))
 
 const elapsedOf = (source, row, paying) => {
-  if (source.elapsed === 'review_run') return row.facts.taskType === 'review_run' ? row.facts.elapsedSeconds : 0
+  if (source.elapsed === 'review_run') {
+    if (row.facts.taskType !== 'review_run') return 0
+    if (paying.length === row.facts.attempts.length) return row.facts.elapsedSeconds
+  }
   return sum(paying.map((a) => a.elapsed_seconds ?? 0))
+}
+
+const stepsOf = ({ attempts, steps }, source, whole) => {
+  if (whole) return steps
+  if (steps?.length !== attempts.length || !steps.every((step, i) => step.name === attempts[i].kind)) return null
+  return steps.filter((step) => KINDS[source.attempts](step.name))
 }
 
 const shareOf = (source, row) => {
   const paying = payingAttempts(source, row)
   const known = paying.every((a) => Number.isFinite(a.llm_cost_usd))
   const whole = paying.length === row.facts.attempts.length
-  const steps = whole ? row.facts.steps : null
+  const steps = stepsOf(row.facts, source, whole)
   return {
     row, runId: row.facts.runId, costUsd: known ? sum(paying.map((a) => a.llm_cost_usd)) : null, elapsedSeconds: elapsedOf(source, row, paying),
-    aiSeconds: stepTotal(steps, 'ai_seconds'), tokens: stepTotal(steps, 'tokens'), paying: paying.length, whole,
+    aiSeconds: stepTotal(steps, 'ai_seconds'), tokens: stepTotal(steps, 'tokens'), paying: paying.length, whole, steps,
   }
 }
 

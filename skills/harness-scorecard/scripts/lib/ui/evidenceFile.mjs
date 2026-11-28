@@ -5,13 +5,12 @@
 // and images. Other run artifacts (step JSON, postman collections) can hold auth tokens and are
 // never served; no dotfile or dot-folder is. checkEvidencePath is the pure lexical check;
 // readEvidenceFile is the I/O boundary that re-checks the real path (symlinks resolved) against
-// the real root. The root itself may be a symlink out of output/ (a relocated output folder): it is
-// served, and containment is measured against its real path. output/automation-review/ follows
+// the real root. Other skill roots may point to a relocated output folder. output/automation-review/ follows
 // evidenceAreview.mjs: its excluded folders are refused first (EXCLUDED_PATH), and its report.html,
 // the only HTML served anywhere, is marked localOnly for the route.
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
-import { join, posix, relative, sep } from 'node:path'
+import { dirname, join, posix, relative, sep } from 'node:path'
 import { AREVIEW_ROOT, areviewExcluded, areviewJsonAllowed, isAreviewReport } from './evidenceAreview.mjs'
 
 const ROOTS = new Set(['qa-test-run', 'qa-test-plan', 'defect-verify', 'qa-wdio-author', AREVIEW_ROOT])
@@ -88,6 +87,9 @@ const result = ({ status, code }) => ({ status, code })
 const realPaths = async (outputDir, check) => {
   try {
     const rootReal = await realpath(join(outputDir, check.root))
+    if (check.root === AREVIEW_ROOT && rootReal !== join(await realpath(dirname(outputDir)), 'output', AREVIEW_ROOT)) {
+      return { failure: fail(403, 'OUTSIDE_ROOTS') }
+    }
     const fileReal = await realpath(join(outputDir, ...check.rel.split('/')))
     return { rootReal, fileReal }
   } catch (error) {

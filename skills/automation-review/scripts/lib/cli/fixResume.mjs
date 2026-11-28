@@ -6,7 +6,7 @@
 //                                       local-run → publish, then fix-record (result file, outcome, report re-rendered)
 //   no plan                             exit 1 OUTPUTS_MISSING (dispatch first); with --finalize recorded failed
 //                                       ("session ended without a result (no fix output)")
-// After a recorded ending the publish copy is refreshed under the profile lock (runstate/publishPhase.mjs).
+// After a recorded ending the canonical report is verified under the profile lock (runstate/publishPhase.mjs).
 // A run ending (finish or settle) stamps the end of the automation-review-fix window `fix` started (fix/stampsIo.mjs,
 // D5), also when it throws; a refusal or a noop is not stamped.
 // Output: status draft-pr (+ pr) | proposal-only | failed, with the reason. Exit 0 an ending is recorded · 1 usage,
@@ -46,7 +46,7 @@ const ownResult = async (runDir, caseId, since) => {
   return result?.at != null && String(result.at) >= since ? result : null
 }
 
-// The publish copy of the re-rendered report, under the profile lock (as hand-resume publishes after its render).
+// Verify the re-rendered canonical report under the profile lock, as hand-resume does after its render.
 const publishLocked = async (d, { runDir, run }) => {
   const loaded = await loadProfile(run.profile, d.profilesDir)
   if (!loaded.ok) return { exitCode: 1, body: { publishError: loaded.errors.join('; ') } }
@@ -56,7 +56,7 @@ const publishLocked = async (d, { runDir, run }) => {
     await saveRun(ctx, p.run)
     return publishBody(p)
   })
-  if (locked.held) return { exitCode: 2, body: { error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run; the publish copy is not refreshed`, holder: locked.holder } }
+  if (locked.held) return { exitCode: 2, body: { error: 'LOCK_HELD', message: `profile ${run.profile} is locked by another run; the canonical report is not verified`, holder: locked.holder } }
   const { exitCode = 0, ...body } = locked.value
   return { exitCode, body }
 }

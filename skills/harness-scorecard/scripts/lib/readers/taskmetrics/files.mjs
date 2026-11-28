@@ -22,16 +22,17 @@ const entriesOf = (dir) => {
 const dirsOf = (entries) => entries.filter((e) => e.isDirectory() && !e.isSymbolicLink() && !SKIP.has(e.name)).map((e) => e.name).sort()
 
 // segments: folders below output/. → POSIX paths of the .json files directly inside metrics folders.
-const walk = (outputRoot, segments) => {
+const walk = (outputRoot, segments, allowReview) => {
   const entries = entriesOf(join(outputRoot, ...segments))
   const own = segments.at(-1) === METRICS
     ? entries.filter((e) => e.isFile() && !e.isSymbolicLink() && e.name.endsWith('.json')).map((e) => [...segments, e.name].join('/')).sort()
     : []
   if (own.length > 0 || segments.at(-1) === METRICS || segments.length > MAX_ANCESTORS) return own
-  return dirsOf(entries).flatMap((name) => walk(outputRoot, [...segments, name]))
+  const next = dirsOf(entries).filter((name) => allowReview || segments.length > 0 || name !== 'automation-review')
+  return next.flatMap((name) => walk(outputRoot, [...segments, name], allowReview))
 }
 
-export const metricsFiles = (outputRoot) => walk(outputRoot, [])
+export const metricsFiles = (outputRoot, { allowReview = true } = {}) => walk(outputRoot, [], allowReview)
 
 const problem = (ref, detail) => ({ ref, reason: 'INVALID_TASK_METRICS', detail })
 const firstLine = (text) => String(text).split('\n')[0]

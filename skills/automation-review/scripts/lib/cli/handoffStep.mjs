@@ -41,5 +41,5 @@ export const publishAndHandOff = async (ctx, run) => {
   return { run: h.run, body: { ...publishBody(p), ...h.body } }
 }
 
-/** A run stopped at rendered: the publish copy when missing or failed, then the handoff. */
+/** A run stopped at rendered: verify its canonical report when missing or failed, then hand off. */
 export const resumeRendered = (ctx, run) => (needsPublish(run) ? publishAndHandOff(ctx, run) : handOff(ctx, run))

@@ -6,6 +6,7 @@ import { settle, withSettlement } from './evaluate.mjs'
 import { attributeCosts } from './attribute.mjs'
 import { requestsOf } from './requests.mjs'
 import { handAttempts, runAttempts } from './triage.mjs'
+import { requestUsage, stepOf, sumUsage, withSteps } from './steps.mjs'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
 import { joinEfforts } from '../../../../../lib/task-metrics/index.mjs'
 
@@ -24,15 +25,26 @@ const evidenceOf = (kase, extra) => [`cases/${slug(kase.caseId)}.json`, ...extra
 
 const judgeEvidence = (dispatches) => dispatches.map((d) => d.output).filter(Boolean)
 
+const requestForAttempt = (requests, attempt) => requests.find((request) => request.stage === attempt.kind)
+const attemptSteps = (attempts, requests) => attempts.map((attempt) => {
+  const request = requestForAttempt(requests, attempt)
+  const usage = request ? requestUsage(request) : ['rule', 'not-judged'].includes(attempt.kind) ? { tokens: 0, aiSeconds: 0 } : null
+  return stepOf(attempt, usage, request ? 'subagent' : 'agent')
+})
+
+const requestsUsage = (requests) => sumUsage(...requests.map(requestUsage))
+
 const triageOf = ({ common, facts, now, att, kase, fieldsCompleteOf }) => {
   const mine = att.requests.filter(forCase(kase.caseId))
-  const run = runAttempts({ kase, run: facts.run, dispatches: mine.filter((d) => d.stage.startsWith('judge')) })
+  const runRequests = mine.filter((d) => d.stage.startsWith('judge'))
+  const run = runAttempts({ kase, run: facts.run, dispatches: runRequests })
   const result = handResult(facts, kase.caseId)
-  const hand = result ? handAttempts({ run: facts.run, result, dispatches: mine.filter((d) => d.stage.startsWith('hand')) }) : []
+  const handRequests = mine.filter((d) => d.stage.startsWith('hand'))
+  const hand = result ? handAttempts({ run: facts.run, result, dispatches: handRequests }) : []
   const extra = [...judgeEvidence(mine.filter((d) => d.stage.startsWith('judge'))), ...(result ? [`hand/${result.slug}.json`] : []), ...(result ? [`hand/${result.slug}/REPRO.md`] : [])]
-  const record = failureTriageRecord({
+  const record = withSteps(failureTriageRecord({
     common, kase, attempts: [...run, ...hand], evidence: evidenceOf(kase, extra), minutes: minutesOf(facts, kase.caseId), now,
-  })
+  }), [...attemptSteps(run, runRequests), ...attemptSteps(hand, handRequests)])
   const settlement = settle({ caseId: kase.caseId, call: kase.decision.class, decidedBy: kase.decision.decidedBy, fieldsComplete: fieldsCompleteOf(kase), outcomes: facts.outcomes, handResult: result })
   return { record: withSettlement(record, settlement), caseId: kase.caseId }
 }
@@ -44,13 +56,21 @@ const reviewRunOf = ({ common, facts, now, att }) => {
   const end = phaseOf(run, 'handoff').endedAt ?? run.phases?.at(-1)?.endedAt
   const review = attemptOf({
     kind: 'review', startedAt: start, endedAt: end, outcome: run.state, elapsed: secondsBetween(start, end),
-    cost: att.runRemainder === null ? null : att.runRemainder + orphan, effort: att.efforts.run,
+    cost: att.runRemainder === null ? null : att.runRemainder + orphan, effort: att.efforts.run, model: att.models.run,
   })
   const hand = run.hand?.endedAt ? [attemptOf({
     kind: 'hand-stage', startedAt: run.hand.startedAt, endedAt: run.hand.endedAt, outcome: run.state, elapsed: secondsBetween(run.hand.startedAt, run.hand.endedAt),
-    cost: att.handRemainder === null ? null : att.handRemainder, effort: att.efforts.hand,
+    cost: att.handRemainder === null ? null : att.handRemainder, effort: att.efforts.hand, model: att.models.hand,
   })] : []
-  return reviewRunRecord({ common, cases: facts.cases, attempts: [review, ...hand], evidence: ['run.json'], now })
+  const files = att.files.filter((file) => file.endedAt).map((file) => attemptOf({
+    kind: 'file', startedAt: file.startedAt, endedAt: file.endedAt, outcome: 'completed', model: file.model,
+    elapsed: secondsBetween(file.startedAt, file.endedAt), cost: file.usd, effort: file.effort,
+  }))
+  const orphans = att.requests.filter((request) => request.caseIds.length === 0)
+  const reviewUsage = sumUsage(att.runUsage, requestsUsage(orphans))
+  const fileSteps = files.map((attempt, i) => stepOf(attempt, att.files.filter((file) => file.endedAt)[i]))
+  const steps = [stepOf(review, reviewUsage), ...hand.map((attempt) => stepOf(attempt, att.handUsage)), ...fileSteps]
+  return withSteps(reviewRunRecord({ common, cases: facts.cases, attempts: [review, ...hand, ...files], evidence: ['run.json'], now }), steps)
 }
 
 const fixOf = ({ common, facts, now, att, fix }) => {
@@ -61,11 +81,12 @@ const fixOf = ({ common, facts, now, att, fix }) => {
   const own = att.source === 'unavailable' ? null : sum(mine.map((r) => r.usd ?? 0)) + (att.fixRemainder[fix.caseId] ?? 0)
   const attempt = attemptOf({
     kind: 'fix', startedAt: fix.session.startedAt, endedAt: fix.result.at, outcome: fix.result.status,
-    model: mine[0]?.model, elapsed: secondsBetween(fix.session.startedAt, fix.result.at), cost: own,
+    model: mine[0]?.model ?? att.models.fix[fix.caseId], elapsed: secondsBetween(fix.session.startedAt, fix.result.at), cost: own,
     effort: joinEfforts([...mine.map((r) => r.effort), att.efforts.fix[fix.caseId]]),
   })
   const files = [`handoff/fix/${slug(fix.caseId)}.result.json`]
-  return scriptFixRecord({ common, kase, status: fix.result.status, attempts: [attempt], evidence: files, now })
+  const usage = sumUsage(att.fixUsage[fix.caseId], requestsUsage(mine))
+  return withSteps(scriptFixRecord({ common, kase, status: fix.result.status, attempts: [attempt], evidence: files, now }), [stepOf(attempt, usage)])
 }
 
 // A --no-judge case renders NOT ASSESSED "pending judgment" with no decision: still a triage task (T16).

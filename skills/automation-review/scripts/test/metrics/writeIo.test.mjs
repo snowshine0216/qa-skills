@@ -3,7 +3,8 @@ import { appendFileSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { readTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
 import { writeRunMetrics } from '../../lib/metrics/writeIo.mjs'
-import { makeRun, undecided, writeTranscripts } from './fixtures.mjs'
+import { priceSessions } from '../../lib/metrics/sessionsIo.mjs'
+import { makeRun, undecided, writeCodexFileTranscript, writeCodexTranscripts, writeTranscripts } from './fixtures.mjs'
 
 let roots = []
 afterEach(() => { roots.forEach((r) => rmSync(r, { recursive: true, force: true })); roots = [] })
@@ -48,10 +49,72 @@ describe('writeRunMetrics at handed-off', () => {
     await writeRunMetrics({ runDir, dataRoot: root, env: { CLAUDE_PROJECTS_DIR: projectsDir }, now: NOW })
     const triage = byType(runDir, 'failure_triage').filter((r) => r.attempts[0].kind === 'judge')
     expect(triage.map((r) => r.llm_cost_usd)).toEqual([1, 1]) // one judge subagent of $2 (1M sonnet input tokens), split over its 2 cases
+    expect(triage.map((r) => r.steps[0].tokens)).toEqual([500_000, 500_000])
+    expect(triage.map((r) => r.steps[0].llm_cost_usd)).toEqual([1, 1])
     const run = byType(runDir, 'review_run')[0]
+    expect(run.steps[0]).toMatchObject({ name: 'review', tokens: 1_000_000, llm_cost_usd: run.llm_cost_usd, wall_seconds: 361 })
     const all = records(runDir).reduce((s, r) => s + (r.record.llm_cost_usd ?? 0), 0)
     expect(all).toBeCloseTo(run.llm_cost_usd + 2)
     expect(run.attempts[0].llm_cost_usd).toBeGreaterThan(0) // the orchestrator main thread
+  })
+
+  it('records Codex cost, tokens, AI time and wall time, and is idempotent', async () => {
+    const { root, runDir } = setup()
+    const env = { CODEX_HOME: writeCodexTranscripts(root, runDir), CLAUDE_PROJECTS_DIR: `${root}/none` }
+    await writeRunMetrics({ runDir, dataRoot: root, env, now: NOW })
+    const judged = byType(runDir, 'failure_triage').filter((record) => record.attempts[0].kind === 'judge')
+    expect(judged.map((record) => record.steps[0].tokens)).toEqual([275, 275])
+    expect(judged.map((record) => record.steps[0].ai_seconds)).toEqual([78.5, 78.5])
+    expect(judged.every((record) => record.llm_cost_source === 'transcript' && record.llm_cost_usd > 0)).toBe(true)
+    expect(byType(runDir, 'review_run')[0]).toMatchObject({ model: 'gpt-5.6-sol', attempts: [{ model: 'gpt-5.6-sol' }] })
+    expect(byType(runDir, 'review_run')[0].steps[0]).toMatchObject({ model: 'gpt-5.6-sol', tokens: 1100, ai_seconds: 358, wall_seconds: 361 })
+    const before = records(runDir).map((record) => readFileSync(record.path, 'utf8'))
+    await writeRunMetrics({ runDir, dataRoot: root, env, now: new Date('2026-11-26T09:00:00Z') })
+    expect(records(runDir).map((record) => readFileSync(record.path, 'utf8'))).toEqual(before)
+  })
+
+  it('keeps Codex tokens and time when a child model has no rate', async () => {
+    const { root, runDir } = setup()
+    const env = { CODEX_HOME: writeCodexTranscripts(root, runDir, { childModel: 'gpt-future' }) }
+    await writeRunMetrics({ runDir, dataRoot: root, env, now: NOW })
+    const judged = byType(runDir, 'failure_triage').filter((record) => record.attempts[0].kind === 'judge')
+    expect(judged.map((record) => record.steps[0])).toEqual(judged.map(() => expect.objectContaining({ llm_cost_usd: null, tokens: 275, ai_seconds: 78.5 })))
+    expect(judged.every((record) => record.llm_cost_source === 'unavailable' && record.llm_cost_usd === null)).toBe(true)
+    expect(records(runDir).every((record) => record.errors.length === 0)).toBe(true)
+  })
+
+  it('records a completed Codex filing stamp as its own review-run attempt and step', async () => {
+    const { root, runDir } = setup()
+    const codexHome = writeCodexTranscripts(root, runDir)
+    writeCodexFileTranscript(root, runDir, codexHome)
+    await writeRunMetrics({ runDir, dataRoot: root, env: { CODEX_HOME: codexHome }, now: NOW })
+    const run = byType(runDir, 'review_run')[0]
+    expect(run.attempts.at(-1)).toMatchObject({ kind: 'file', model: 'gpt-5.6-sol', elapsed_seconds: 70 })
+    expect(run.steps.at(-1)).toMatchObject({ name: 'file', tokens: 330, ai_seconds: 68, wall_seconds: 70 })
+    expect(run.steps.reduce((sum, step) => sum + step.llm_cost_usd, 0)).toBeCloseTo(run.llm_cost_usd)
+  })
+
+  it('deduplicates a shared Codex parent across overlapping runs and excludes foreign children', async () => {
+    const { root, runDir } = setup()
+    const sibling = join(root, 'output', 'automation-review', 'grid', '2026-11-26-2')
+    const { mkdirSync, writeFileSync } = await import('node:fs')
+    mkdirSync(join(sibling, 'receipts'), { recursive: true })
+    writeFileSync(join(sibling, 'receipts', 'session-codex-parent.json'), JSON.stringify({
+      schema: 1, skill: 'automation-review', runtime: 'codex', sessionId: 'codex-parent',
+      startedAt: '2026-11-26T04:00:10Z', endedAt: '2026-11-26T04:05:00Z',
+    }))
+    const codexHome = writeCodexTranscripts(root, runDir, { foreignRunDir: sibling, orphan: true })
+    await writeRunMetrics({ runDir, dataRoot: root, env: { CODEX_HOME: codexHome }, now: NOW })
+    const judged = byType(runDir, 'failure_triage').filter((record) => record.attempts[0].kind === 'judge')
+    expect(judged.map((record) => record.steps[0].tokens)).toEqual([275, 275])
+    expect(byType(runDir, 'review_run')[0].steps[0]).toMatchObject({ tokens: 0, llm_cost_usd: 0 })
+    const siblingStamp = {
+      skill: 'automation-review', runtime: 'codex', sessionId: 'codex-parent', stampDir: sibling,
+      startedAt: '2026-11-26T04:00:10Z', endedAt: '2026-11-26T04:05:00Z',
+    }
+    const [pricedSibling] = priceSessions([siblingStamp], { projectsDir: `${root}/none`, codexHome, dataRoot: root, runDir: sibling, now: NOW })
+    expect(Object.keys(pricedSibling.cost.bySubagent).toSorted()).toEqual(['codex-parent-foreign', 'codex-parent-orphan'])
+    expect(records(runDir).every((record) => record.errors.length === 0)).toBe(true)
   })
 
   it('sets thinking_effort on the session-priced attempts when the transcript carries effort (SPEC-nft-tab-layout L5)', async () => {

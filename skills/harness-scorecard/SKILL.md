@@ -58,10 +58,11 @@ Specs: `docs/2026-11-14-claim-ledger/` (capability map, ledger-core, grok-pipeli
 
 ## Metrics
 
-The `taskmetrics` source reads every skill's `qa-task-metrics/v1` records
-(`output/**/metrics/*.json`, validated by `lib/task-metrics`). An invalid file is a warning, never
-a row. Every cost, cost per success and time number comes only from these records, never from session
-logs. `lib/tests/noSessionLogInScorecard.test.mjs` fails if scorecard code names a session-log path.
+The `taskmetrics` source reads each skill's `qa-task-metrics/v1` records under the primary
+checkout's `output/` tree. For automation-review, the scorecard collects runs, registries and metrics
+and serves report evidence exclusively from `<primary checkout>/output/automation-review/`.
+All cost, token and time figures come from the validated task records. The test
+`lib/tests/noSessionLogInScorecard.test.mjs` enforces this boundary for session logs.
 The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exception. Without records the metric shows
 `NO_TASK_METRICS`, and without the source it shows `SOURCE_NOT_COLLECTED:taskmetrics`.
 

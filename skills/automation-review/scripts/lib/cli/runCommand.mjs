@@ -6,7 +6,7 @@
 // warning), run to `awaiting-judgment` when cases are pending (the body carries `spawnManifest`
 // and `resume`; run.mjs prints them as SPAWN_MANIFEST: / RESUME: lines) or to `rendered`
 // (`--no-judge`, or nothing pending; no synthesis then; QE name from AUTOMATION_REVIEW_QE,
-// omitted when unset), followed by the publish copy (never for --dry-run, which run.json
+// omitted when unset), followed by canonical report verification (skipped for --dry-run, which run.json
 // records as dryRun), the handoff (rendered → handed-off: handoff/ packets + QUEUE.md) and the
 // session end stamp. Returns the one-line result body; exit 0 ok,
 // 1 usage/validation, 2 environment (network, lock, publish checksum mismatch).
@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
 import { readRegistryFile } from '../io/registryIo.mjs'
 import { executeRun } from '../runstate/execute.mjs'
+import { isDirectDescendant } from '../runstate/dataRoot.mjs'
 import { preselectRound } from '../runstate/roundPreselect.mjs'
 import { roundSkipBody } from './roundResult.mjs'
 import { loadProfile } from '../runstate/loadProfile.mjs'
@@ -87,13 +88,16 @@ export const runCommand = async (argv, deps = {}) => {
   if (!rules.ok) return { exitCode: 1, error: 'INVALID_PACK', errors: rules.errors }
   const reviewDate = parsed.args.date ?? reviewDateIn(d.now(), profile.timeZone)
   const dataRoot = await dataRootFor(parsed.args.dryRun, d.env)
+  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
+  if (!(await isDirectDescendant(dataRoot, profileDir))) {
+    return { exitCode: 2, error: 'OUTPUT_ROOT_RELOCATED', message: `${profileDir} contains a symbolic link outside the primary output path` }
+  }
   const registry = await readRegistryFile(dataRoot)
   if (!registry.ok) return { exitCode: 1, error: 'INVALID_REGISTRY', path: registry.path, errors: registry.errors }
   const approvals = await readApprovals(dataRoot)
   if (!approvals.ok) return { exitCode: 1, error: 'INVALID_APPROVALS', path: approvals.path, errors: approvals.errors }
   const outcomes = await readOutcomes(dataRoot)
   if (!outcomes.ok) return { exitCode: 1, error: 'INVALID_OUTCOMES', path: outcomes.path, errors: outcomes.errors }
-  const profileDir = join(dataRoot, 'output', 'automation-review', profile.id)
   const plan = { profile, reviewDate, dataRoot, profileDir, dryRun: parsed.args.dryRun, noJudge: parsed.args.noJudge, platformVersion: parsed.args.platformVersion, rules, registry: registry.loaded }
   const locked = await withProfileLock(profileDir, profile.id, runLocked(d, plan))
   if (locked.held) return { exitCode: 2, error: 'LOCK_HELD', message: `profile ${profile.id} is locked by another run`, holder: locked.holder }
