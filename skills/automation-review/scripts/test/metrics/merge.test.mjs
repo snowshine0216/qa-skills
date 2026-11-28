@@ -11,6 +11,10 @@ import { sessionJson } from './sessionFixtures.mjs'
 
 const base = () => ({ ...ownerExample(), evidence: [] })
 const hand = { kind: 'hand', started_at: '2026-11-26T14:00:00+08:00', ended_at: '2026-11-26T14:20:00+08:00', outcome: 'PASS', model: 'claude-sonnet-5-5', elapsed_seconds: 1200, llm_cost_usd: 0.4 }
+const step = (attempt, tokens = 10) => ({
+  name: attempt.kind, group: 'agent', llm_cost_usd: attempt.llm_cost_usd, tokens,
+  ai_seconds: null, wall_seconds: attempt.elapsed_seconds, machine_seconds: null,
+})
 
 describe('mergeRecord', () => {
   it('returns the fresh record when none is stored', () => {
@@ -32,6 +36,38 @@ describe('mergeRecord', () => {
     expect(merged).toMatchObject({ agent_verdict: 'IMAGE', reference_verdict: 'SCRIPT' })
     expect(merged.evaluation.outcome_correct).toBe(true)
   })
+
+  it('enriches an unavailable placeholder attempt when a later Codex transcript supplies identity and tokens', () => {
+    const placeholder = { ...hand, kind: 'judge', model: 'none', llm_cost_usd: null, n: 1 }
+    const measured = { ...placeholder, started_at: '2026-11-26T13:59:00+08:00', ended_at: '2026-11-26T14:21:00+08:00', model: 'gpt-future', elapsed_seconds: 1320 }
+    const existing = { ...base(), attempts: [placeholder], attempt: 1, elapsed_seconds: 1200, llm_cost_usd: null, llm_cost_source: 'unavailable' }
+    const fresh = {
+      ...existing, attempts: [measured], elapsed_seconds: 960, recorded_at: '2026-11-27T00:00:00Z',
+      steps: [{ name: 'judge', group: 'subagent', llm_cost_usd: null, tokens: 1234, ai_seconds: 40, wall_seconds: 960, machine_seconds: null, model: 'gpt-future', effort: 'high' }],
+    }
+    const merged = mergeRecord(existing, fresh)
+    expect(merged.attempts).toHaveLength(1)
+    expect(merged.attempts[0]).toMatchObject({ started_at: measured.started_at, model: 'gpt-future', llm_cost_usd: null })
+    expect(merged.steps[0]).toMatchObject({ tokens: 1234, ai_seconds: 40 })
+    expect(validateTaskMetrics(merged)).toEqual([])
+    const repeated = mergeRecord(merged, { ...fresh, recorded_at: '2026-11-28T00:00:00Z' })
+    expect(repeated.recorded_at).toBe(merged.recorded_at)
+    expect(repeated.attempts).toEqual(merged.attempts)
+  })
+
+  it('fills missing step token and AI measurements for the same preserved rule attempt', () => {
+    const rule = { ...hand, kind: 'rule', model: 'none', elapsed_seconds: 1, llm_cost_usd: 0, n: 1 }
+    const existing = { ...base(), attempts: [rule], attempt: 1, elapsed_seconds: 1, llm_cost_usd: 0, llm_cost_source: 'reported' }
+    const freshStep = { ...step(rule, 0), ai_seconds: 0 }
+    const fresh = { ...existing, steps: [freshStep], recorded_at: '2026-11-27T00:00:00Z' }
+    const merged = mergeRecord(existing, fresh)
+    expect(merged.attempts[0]).toEqual(rule)
+    expect(merged.steps[0]).toMatchObject({ tokens: 0, ai_seconds: 0 })
+    expect(validateTaskMetrics(merged)).toEqual([])
+
+    const measured = { ...existing, steps: [{ ...freshStep, tokens: 9, ai_seconds: 5 }] }
+    expect(mergeRecord(measured, fresh).steps[0]).toMatchObject({ tokens: 9, ai_seconds: 5 })
+  })
 })
 
 describe('carryOver (a later fire of the same round)', () => {
@@ -41,6 +77,15 @@ describe('carryOver (a later fire of the same round)', () => {
     const out = carryOver({ record: own(), earlier: base(), parentChanged: false })
     expect(out.attempts.map((a) => a.kind)).toEqual(['judge', 'judge-repair', 're-review'])
     expect(out.attempt).toBe(3)
+    expect(validateTaskMetrics(out)).toEqual([])
+  })
+
+  it('keeps priced earlier steps and folds current steps so their costs still sum to the carried record', () => {
+    const earlier = { ...base(), steps: base().attempts.map((attempt) => step(attempt, 20)) }
+    const current = { ...own(), steps: own().attempts.map((attempt) => step(attempt, 30)) }
+    const out = carryOver({ record: current, earlier, parentChanged: false })
+    expect(out.steps.map((item) => item.tokens)).toEqual([20, 20, 30])
+    expect(out.steps.reduce((sum, item) => sum + item.llm_cost_usd, 0)).toBeCloseTo(out.llm_cost_usd)
     expect(validateTaskMetrics(out)).toEqual([])
   })
 
@@ -79,6 +124,20 @@ describe('mergeRecord after a scheduled session (T32 follow-up)', () => {
     expect(merged.attempts.map((a) => [a.kind, a.llm_cost_usd])).toEqual([['review', 0], ['scheduled-analyze', 3.16], ['hand-stage', 0.2]])
     expect(merged.llm_cost_usd).toBeCloseTo(3.36, 9)
     expect(merged.context.reported_session_ids).toBe('sched-a-1')
+    expect(validateTaskMetrics(merged)).toEqual([])
+  })
+
+  it('aligns fresh transcript steps with preserved reported attempts', () => {
+    const initial = { ...endStep([review]), steps: [step(review, 100)] }
+    const [existing] = applySession({
+      records: [initial], letter: 'A', caseKey: null, cost: sessionJsonCost(sessionJson()),
+      startedAt: '2026-11-26T03:59:58Z', stamps: [stamp], now: '2026-11-26T07:00:00Z',
+    }).changed
+    const fresh = { ...endStep([review, handStage]), steps: [step(review, 100), step(handStage, 20)] }
+    const merged = mergeRecord(existing, fresh)
+    expect(merged.attempts.map((attempt) => attempt.kind)).toEqual(['review', 'scheduled-analyze', 'hand-stage'])
+    expect(merged.steps.map((item) => item.name)).toEqual(['review', 'scheduled-analyze', 'hand-stage'])
+    expect(merged.steps.reduce((sum, item) => sum + item.llm_cost_usd, 0)).toBeCloseTo(merged.llm_cost_usd)
     expect(validateTaskMetrics(merged)).toEqual([])
   })
 })

@@ -1,6 +1,6 @@
 // readAreview (SPEC-scorecard-areview §1): automation-review run folders + registry → pipeline-tc
 // rows with origin 'areview'. Real temp data roots built from the qa-review golden example run.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readAreview } from '../../../lib/readers/areview/index.mjs'
@@ -59,6 +59,20 @@ describe('readAreview over the example run', () => {
     const text = JSON.stringify(readAreview({ dataRoot: root, readAt: READ_AT }))
     expect(text).not.toContain('dummy-pass')
     expect(text).not.toMatch(/"(password|ciPassword|webServerPassword|secret)"/)
+  })
+
+  it('does not read case files via a linked cases directory', () => {
+    const cases = join(runDir(root), 'cases')
+    const elsewhere = withExampleRun(makeRoot())
+    try {
+      rmSync(cases, { recursive: true })
+      symlinkSync(join(runDir(elsewhere), 'cases'), cases)
+      const out = readAreview({ dataRoot: root, readAt: READ_AT })
+      expect(out.quarantine).toHaveLength(4)
+      expect(rowOf(out, CASE.prod).facts.fieldsComplete).toBeNull()
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true })
+    }
   })
 
   it('a case whose password is not marked secret is quarantined, never published', () => {

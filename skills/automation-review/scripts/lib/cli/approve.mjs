@@ -14,8 +14,8 @@
 //     without rebuilding handoff/ (hand/, its manifest and sha256 untouched; run.json unchanged).
 //     After recording, the report is re-rendered in place (state kept; the earlier page in versions/; a
 //     re-rendered run keeps its hand results), so its Action column shows the approval at once; a failed
-//     re-render is exit 1 RENDER_FAILED (approval kept). Then the publish copy is refreshed from the new page
-//     (`publish` { path, sha256, action }; a failed copy is exit 2 PUBLISH_FAILED, the approval kept).
+//     re-render is exit 1 RENDER_FAILED (approval kept). Then the canonical page is verified
+//     (`publish` { path, sha256, action }; a failed verification is exit 2 PUBLISH_FAILED, the approval kept).
 //   handoff status --run <dir>
 //     Read-only: QUEUE.md in the JSON line.
 // Exit 0 ok · 1 usage / validation / state · 2 environment (lock held, PUBLISH_FAILED).
@@ -24,7 +24,7 @@ import { dirname, join, resolve } from 'node:path'
 import { API_VERSION } from '../../../../../lib/qa-review/index.mjs'
 import { HANDOFF_DIR, readApprovals } from '../handoff/io.mjs'
 import { QUEUE_FILE } from '../handoff/queue.mjs'
-import { dataRootOf } from '../runstate/dataRoot.mjs'
+import { dataRootOf, isDirectDescendant } from '../runstate/dataRoot.mjs'
 import { runFolderOf } from '../../../../../lib/qa-review/dataRoot.mjs'
 import { realpath } from 'node:fs/promises'
 import { loadProfile } from '../runstate/loadProfile.mjs'
@@ -54,7 +54,8 @@ export const openRun = async (command, runArg, env) => {
   if (run?.apiVersion !== 'automation-review/v1') return { error: { exitCode: 1, command, error: 'NOT_A_RUN', message: `no readable automation-review run.json in ${runDir}`, runDir } }
   const dataRoot = await canonical(dataRootOf(env))
   const expected = runFolderOf(dataRoot, run.runId)
-  const own = expected !== null && run.profile === run.runId.split(':')[0] && (await canonical(runDir)) === (await canonical(expected))
+  const direct = expected !== null && await isDirectDescendant(dataRoot, expected)
+  const own = direct && run.profile === run.runId.split(':')[0] && (await canonical(runDir)) === (await canonical(expected))
   if (!own) return { error: { exitCode: 1, command, error: 'RUN_NOT_IN_DATA_ROOT', message: `${runDir} is not the data root's folder of run ${run.runId} (${expected})`, runDir } }
   return { runDir, run, dataRoot }
 }

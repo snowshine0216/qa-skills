@@ -2,7 +2,6 @@
 // groups and of siblings of another run. A real temp data root: the 2026-11-18 run handed off, then the 2026-11-19
 // run, whose TC85654 check carries the 2026-11-18 TC85654 call as an inherited sibling.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { slug } from '../../../../../lib/qa-review/index.mjs'
@@ -14,7 +13,6 @@ import { PNG, PROD, RUN, createHandRun } from './handRun.mjs'
 
 const LATER = 'reporteditor:2026-11-19'
 const LATER_PROD = `${LATER}:wdio-jenkins:Menubar:TC85654`
-const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
 
 // The hand agent's FAIL PRODUCT output for a run's TC85654 check, with its evidence on disk.
 const failProductAt = (runDir, caseId) => {
@@ -74,7 +72,7 @@ describe('hand-resume on a later run re-renders the earlier run of a settled cal
     expect(out).toMatchObject({ exitCode: 0, state: 're-rendered' })
     expect(out.rerenderedRuns).toEqual([{
       runId: 'reporteditor:2026-11-18', render: expect.objectContaining({ action: 'versioned', reportPath: join(t.dir, 'report.html') }),
-      publish: expect.objectContaining({ action: 'replaced' }),
+      publish: expect.objectContaining({ action: 'canonical', path: join(t.dir, 'report.html') }),
     }])
     expect(earlierRow('TC85654')).toContain(`<td>2026-11-19 FAIL PRODUCT (hand check of ${LATER})</td>`)
     expect(readFileSync(join(t.dir, out.rerenderedRuns[0].render.previous), 'utf8')).toBe(before)
@@ -108,12 +106,10 @@ describe('hand-resume on a later run re-renders the earlier run of a settled cal
   })
 })
 
-// A same-day rerun shares the publish copy areview-<profile>-<reviewDate>.html (#1265/#1266): the newest run of the
-// date owns it, so re-rendering the earlier run of that date keeps the rerun's page as the copy.
+// A same-day rerun and its earlier run each retain their own canonical report.
 describe('hand-resume on a same-day rerun settling a call of the first run of the date', () => {
   const RERUN = 'reporteditor:2026-11-18-2'
   const RERUN_PROD = `${RERUN}:wdio-jenkins:Menubar:TC85654`
-  const copyPath = () => join(t.root, 'publish', 'areview-reporteditor-2026-11-18.html')
   let t
   let rerunDir
 
@@ -129,13 +125,13 @@ describe('hand-resume on a same-day rerun settling a call of the first run of th
   })
   afterEach(() => t.cleanup())
 
-  it('re-renders the first run page but skips its publish: the rerun page stays the publish copy', async () => {
+  it('re-renders the first run page and keeps both run-local canonical reports', async () => {
     const out = await handResumeCli(['--run', rerunDir], t.deps())
-    expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', publish: { action: 'replaced' } })
+    expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', publish: { action: 'canonical', path: join(rerunDir, 'report.html') } })
     expect(out.rerenderedRuns).toEqual([{
       runId: RUN, render: expect.objectContaining({ action: 'versioned' }),
-      publish: { action: 'skipped', reason: `a later run of 2026-11-18 owns the publish copy (${RERUN})` },
+      publish: expect.objectContaining({ action: 'canonical', path: join(t.dir, 'report.html') }),
     }])
-    expect(sha(copyPath())).toBe(sha(join(rerunDir, 'report.html')))
+    expect(existsSync(join(t.root, 'publish'))).toBe(false)
   })
 })

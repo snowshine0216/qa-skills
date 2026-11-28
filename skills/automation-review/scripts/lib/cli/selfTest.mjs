@@ -5,7 +5,7 @@
 // ~/Work are never touched). Then pure checks over what it wrote. The temp root is removed when
 // every check passes and kept (named in the line) when one fails. Exit 0 all ok, 1 otherwise.
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative } from 'node:path'
 import { validateRunSummary } from '../../../../../lib/qa-review/index.mjs'
@@ -18,7 +18,7 @@ import { FIXTURE_NOW, FIXTURE_PARENT, FIXTURE_ROUND_ID, FIXTURE_VERSION, fakeGit
 import { runCommand } from './runCommand.mjs'
 
 export const SELF_TEST_PROFILE = 'reporteditor'
-export const SELF_TEST_CHECKS = Object.freeze(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
+export const SELF_TEST_CHECKS = Object.freeze(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'canonical-report', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
 const TRACED = Object.freeze(['gather', 'extract', 'rules', 'judge', 'synth', 'render', 'handoff'])
 
 const check = (name, ok, detail) => ({ name, ok: Boolean(ok), ...(ok ? {} : { detail }) })
@@ -60,7 +60,7 @@ export const selfTestChecks = (f) => [
   check('report-sha', f.reportSha !== null && f.reportSha === f.summarySha, 'report.html sha256 differs from review-summary.json rendered.sha256'),
   check('trace', TRACED.every((p) => openClose(f.phases[p])), `trace stage records: ${JSON.stringify(f.phases)}`),
   check('stamps', f.stamps.length > 0 && f.stamps.every((s) => s.startedAt && s.endedAt), `stamps: ${JSON.stringify(f.stamps)}`),
-  check('publish-in-temp', f.body.publish?.action === 'written' && isInside(f.root, f.body.publish.path), `publish ${JSON.stringify(f.body.publish ?? null)}`),
+  check('canonical-report', f.body.publish?.action === 'canonical' && isInside(f.root, f.body.publish.path), `report ${JSON.stringify(f.body.publish ?? null)}`),
   check('handoff-queue', f.queue === true, 'handoff/QUEUE.md missing'),
   check('no-secrets', f.summarySecrets === 0, `${f.summarySecrets} case secret values appear in review-summary.json or a public handoff file`),
   roundCheck(f),
@@ -116,7 +116,7 @@ const collectFacts = async (root, body) => {
 }
 
 const selfTestDeps = (root, env) => ({
-  env: { ...env, QA_SKILLS_MAIN_ROOT: root, AUTOMATION_REVIEW_PUBLISH_DIR: join(root, 'publish'), TEST_SPAWN_OUTPUT_MODE: 'materialize', CLAUDE_PROJECTS_DIR: join(root, 'projects') },
+  env: { ...env, QA_SKILLS_MAIN_ROOT: root, TEST_SPAWN_OUTPUT_MODE: 'materialize', CLAUDE_PROJECTS_DIR: join(root, 'projects'), CODEX_HOME: join(root, 'codex') },
   now: () => new Date(FIXTURE_NOW),
   home: root,
   makeJenkinsIo: () => fakeJenkins(),
@@ -127,7 +127,7 @@ const selfTestDeps = (root, env) => ({
 /** @returns {Promise<{ exitCode, command: 'self-test', ok, checks, dataRoot, kept }>} */
 export const selfTestCommand = async (argv, deps = {}) => {
   if (argv.length > 0) return { exitCode: 1, error: 'USAGE', errors: [`unknown argument ${argv[0]}`], usage: 'run.sh --self-test' }
-  const root = await mkdtemp(join(tmpdir(), 'automation-review-selftest-'))
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'automation-review-selftest-')))
   const body = await runCommand(['--profile', SELF_TEST_PROFILE], selfTestDeps(root, deps.env ?? process.env))
     .catch((error) => ({ exitCode: 2, error: 'ENVIRONMENT', message: error.message }))
   const checks = selfTestChecks(await collectFacts(root, body))

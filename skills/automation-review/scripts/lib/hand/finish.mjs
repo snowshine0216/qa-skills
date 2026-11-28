@@ -7,9 +7,9 @@
 //   reRender    hand-done → re-rendered: the page from the stored files with the hand verdicts and
 //               scope notices (renderPhase.renderStored; the earlier report.html kept under
 //               versions/ by the writer), then the earlier runs whose calls the check settled, each
-//               re-rendered in place with its publish copy (earlierRuns.mjs, #1265: `rerenderedRuns`; a
+//               re-rendered in place with its canonical report (earlierRuns.mjs, `rerenderedRuns`; a
 //               failure there is a warning, never the exit code), then the re-rendered state saved, the
-//               publish copy, and the session end stamp (automation-review-hand). The earlier runs come
+//               canonical report record, and the session end stamp (automation-review-hand). The earlier runs come
 //               BEFORE the state moves to re-rendered (they read only the outcomes finishHand appended;
 //               re-rendering is idempotent): a re-rendered run is a hand-resume no-op, so a kill in between
 //               leaves the run at hand-done and the next hand-resume redoes both. A failed render stays at

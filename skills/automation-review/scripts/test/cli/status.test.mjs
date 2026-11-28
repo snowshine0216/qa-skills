@@ -65,7 +65,7 @@ describe('status', () => {
       runId: 'reporteditor:2026-11-18-2', state: 'awaiting-judgment', runDir: join(profileDir(), '2026-11-18-2'),
       spawnManifest: join(profileDir(), '2026-11-18-2', 'judgment/manifest.json'),
       resume: `bash skills/automation-review/scripts/run.sh resume --run ${join(profileDir(), '2026-11-18-2')}`,
-      page: { report: null, published: null }, counts: null,
+      page: { report: null }, counts: null,
     })
     expect(re.latest.next).toMatch(/dispatch .*judgment\/manifest\.json/)
     expect(re.lock).toBeNull()
@@ -86,7 +86,7 @@ describe('list', () => {
     expect(re.runs.map((r) => [r.runId, r.state])).toEqual([['reporteditor:2026-11-18-2', 'awaiting-judgment'], ['reporteditor:2026-11-18', 'handed-off']])
     const rendered = re.runs[1]
     expect(rendered.counts).toEqual(readJson(join(profileDir(), '2026-11-18', 'review-summary.json')).counts)
-    expect(rendered.page).toEqual({ report: join(profileDir(), '2026-11-18', 'report.html'), published: join(root, 'publish', 'areview-reporteditor-2026-11-18.html') })
+    expect(rendered.page).toEqual({ report: join(profileDir(), '2026-11-18', 'report.html') })
     expect(rendered.cases).toBe(readJson(join(profileDir(), '2026-11-18', 'review-summary.json')).cases.length)
   })
 })

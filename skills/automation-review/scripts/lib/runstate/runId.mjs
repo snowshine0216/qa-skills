@@ -1,6 +1,5 @@
 // Pure: review date in the profile time zone and run-folder allocation
-// (`<reviewDate>` then `<reviewDate>-2`, `-3`, …). The newest folder of a date owns that date's publish
-// copy (areview-<profile>-<reviewDate>.html is shared by a run and its same-day reruns, #1265/#1266).
+// (`<reviewDate>` then `<reviewDate>-2`, `-3`, …).
 import { runId } from '../../../../../lib/qa-review/index.mjs'
 
 /** Calendar date (YYYY-MM-DD) of `date` in `timeZone`. */
@@ -19,10 +18,4 @@ const highestSuffix = (reviewDate, names) => names.reduce((max, name) => Math.ma
 export const allocateRun = (profile, reviewDate, existingNames) => {
   const n = highestSuffix(reviewDate, existingNames) + 1
   return { folder: n === 1 ? reviewDate : `${reviewDate}-${n}`, n, runId: runId(profile, reviewDate, n) }
-}
-
-/** The runId of the newest run folder of `reviewDate` among the profile folder's `names`, or null. */
-export const newestRunOf = (profile, reviewDate, names) => {
-  const n = highestSuffix(reviewDate, names)
-  return n === 0 ? null : runId(profile, reviewDate, n)
 }

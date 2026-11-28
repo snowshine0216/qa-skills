@@ -388,43 +388,38 @@ describe('resume: synthesis (L5)', () => {
   })
 })
 
-describe('resume: publish copy (profile publish.copy: true)', () => {
-  const pubDir = () => join(root, 'publish')
-  const pubPath = () => join(pubDir(), 'areview-reporteditor-2026-11-18.html')
-
-  it('after the render: copies report.html, verifies the sha256, records publish in run.json and the JSON line', async () => {
+describe('resume: canonical report', () => {
+  it('after the render: verifies report.html and records its canonical path in run.json and the JSON line', async () => {
     const out = await toHandedOff()
     const sha = readFileSync(join(dir, 'report.sha256'), 'utf8').split(/\s+/)[0]
-    expect(out.publish).toEqual({ path: pubPath(), sha256: sha, action: 'written' })
-    expect(readFileSync(pubPath(), 'utf8')).toBe(readFileSync(join(dir, 'report.html'), 'utf8'))
-    expect(runJson().publish).toEqual({ path: pubPath(), sha256: sha, action: 'written' })
+    expect(out.publish).toEqual({ path: join(dir, 'report.html'), sha256: sha, action: 'canonical' })
+    expect(runJson().publish).toEqual(out.publish)
+    expect(existsSync(join(root, 'publish'))).toBe(false)
   })
 
-  it('a checksum mismatch → exit 2 with a clear error, the run stays rendered, publish recorded as failed', async () => {
+  it('a canonical checksum mismatch → exit 2 with a clear error and the run stays rendered', async () => {
     await toHandedOff()
-    rmSync(pubDir(), { recursive: true })
     writeFileSync(join(dir, 'report.sha256'), `${'0'.repeat(64)}  report.html\n`)
     const run = runJson()
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'synthesized', history: run.history.slice(0, -2), phases: run.phases.slice(0, -2) }))
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', state: 'rendered', publish: { path: pubPath(), action: 'failed' } })
+    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', state: 'rendered', publish: { path: join(dir, 'report.html'), action: 'failed' } })
     expect(out.message).toMatch(/sha256 mismatch/)
     expect(runJson()).toMatchObject({ state: 'rendered', publish: { action: 'failed', expected: '0'.repeat(64) } })
     expect(runJson().errors.some((e) => /^publish: sha256 mismatch/.test(e))).toBe(true)
     expect(existsSync(join(dir, 'handoff', 'QUEUE.md'))).toBe(true) // from the first, successful pass
   })
 
-  it('resume after a failed publish retries the copy, then hands off (T15)', async () => {
+  it('resume after a checksum failure retries canonical verification, then hands off (T15)', async () => {
     await toHandedOff()
     const good = readFileSync(join(dir, 'report.sha256'), 'utf8')
     writeFileSync(join(dir, 'report.sha256'), `${'0'.repeat(64)}  report.html\n`)
     const run = runJson()
     writeFileSync(join(dir, 'run.json'), JSON.stringify({ ...run, state: 'synthesized', history: run.history.slice(0, -2), phases: run.phases.slice(0, -2) }))
-    rmSync(pubDir(), { recursive: true })
     expect(await resume()).toMatchObject({ exitCode: 2, state: 'rendered' })
     writeFileSync(join(dir, 'report.sha256'), good)
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', publish: { action: expect.stringMatching(/^(written|unchanged)$/) } })
+    expect(out).toMatchObject({ exitCode: 0, state: 'handed-off', publish: { action: 'canonical' } })
     expect(runJson().publish.action).not.toBe('failed')
   })
 })

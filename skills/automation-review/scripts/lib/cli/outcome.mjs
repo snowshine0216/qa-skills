@@ -7,8 +7,8 @@
 //     R-HAND reads it through the run history on the next run. The run of that call is then re-rendered in place
 //     (handed-off, awaiting-hand or re-rendered; state, run.json and hand/ kept): a person's verdict as new as or
 //     newer than the run's hand check shows in the Hand check column and drives the actions (actions/personVerdict.mjs).
-//     A failed re-render is exit 1 RENDER_FAILED (the outcome kept). After it the publish copy is refreshed from the
-//     new page (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }); a failed copy is exit 2
+//     A failed re-render is exit 1 RENDER_FAILED (the outcome kept). After it the canonical page is verified
+//     (runstate/inPlaceRender.mjs; `publish` { path, sha256, action }); a failed verification is exit 2
 //     PUBLISH_FAILED (the outcome and the new page kept).
 //   outcome list [--tc <tcId>]
 //     Read-only: the events of outcomes.jsonl (one TC's with --tc).
@@ -38,7 +38,7 @@ export const handVerdictEvent = ({ caseId, caseKey, args, observedAt }) => ({
   observedAt, source: { kind: 'person', ref: 'outcome add' },
 })
 
-// The report of the call's run, re-rendered in place with the outcome just recorded, then its publish copy
+// The report of the call's run, re-rendered in place with the outcome just recorded, then its canonical path
 // (runstate/reRenderRun.mjs); { skipped } for a run that has no page to refresh yet (or none at all).
 const reRenderRun = (d, dataRoot, kase) => {
   const ref = caseRef(kase.caseId)

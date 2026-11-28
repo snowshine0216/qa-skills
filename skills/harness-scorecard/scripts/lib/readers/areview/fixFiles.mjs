@@ -12,15 +12,15 @@ const asIs = (value) => ({ value })
 const posix = (path) => path.split(sep).join('/')
 
 // slug → whether its folder is a real directory (a symlinked folder is never read through).
-const slugsOf = (dir) => {
-  const folders = new Set(listDirs(dir))
-  const results = listFiles(dir).filter((n) => n.endsWith(RESULT)).map((n) => n.slice(0, -RESULT.length))
+const slugsOf = (dataRoot, dir) => {
+  const folders = new Set(listDirs(dataRoot, dir))
+  const results = listFiles(dataRoot, dir).filter((n) => n.endsWith(RESULT)).map((n) => n.slice(0, -RESULT.length))
   return [...new Set([...folders, ...results])].sort().map((slug) => ({ slug, hasFolder: folders.has(slug) }))
 }
 
 // → { held: { value, hash } | null, problem: quarantine entry | null }
-const readOne = (abs, ref) => {
-  const read = readChecked(abs, asIs, 'NOT_JSON')
+const readOne = (dataRoot, abs, ref) => {
+  const read = readChecked(dataRoot, abs, asIs, 'NOT_JSON')
   if (read === null) return { held: null, problem: null }
   if (read.problem) return { held: null, problem: { ref, reason: read.problem.reason, detail: read.problem.detail ?? null, kind: 'fix' } }
   return { held: { value: read.value, hash: read.hash }, problem: null }
@@ -34,7 +34,7 @@ const readCase = (dataRoot, dir, runId, { slug, hasFolder }) => {
     ...inFolder,
     ['result', join(dir, `${slug}${RESULT}`), `output/${dirRef}/${slug}${RESULT}`],
     ['packet', join(dir, `${slug}.json`), `output/${dirRef}/${slug}.json`],
-  ].map(([name, abs, fileRef]) => [name, readOne(abs, fileRef)])
+  ].map(([name, abs, fileRef]) => [name, readOne(dataRoot, abs, fileRef)])
   const { result = null, packet = null, ...files } = Object.fromEntries(named.map(([name, r]) => [name, r.held]))
   return { fix: { runId, slug, ref, files, result, packet }, problems: named.map(([, r]) => r.problem).filter(Boolean) }
 }
@@ -43,7 +43,7 @@ const readCase = (dataRoot, dir, runId, { slug, hasFolder }) => {
 export const readFixCases = (dataRoot, runs) => {
   const read = runs.flatMap((run) => {
     const dir = join(dataRoot, run.ref, 'handoff', 'fix')
-    return slugsOf(dir).map((entry) => readCase(dataRoot, dir, run.runId, entry))
+    return slugsOf(dataRoot, dir).map((entry) => readCase(dataRoot, dir, run.runId, entry))
   })
   return { cases: read.map((r) => r.fix), quarantine: read.flatMap((r) => r.problems) }
 }

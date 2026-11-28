@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
-import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, mkdirSync, realpathSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -137,6 +137,16 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(calls).toEqual([])
   })
 
+  it('refuses a symlinked automation-review output root before writing outside primary output', async () => {
+    const relocated = join(root, 'relocated-output')
+    mkdirSync(join(root, 'output'), { recursive: true })
+    mkdirSync(relocated)
+    symlinkSync(relocated, join(root, 'output', 'automation-review'), 'dir')
+    const out = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
+    expect(out).toMatchObject({ exitCode: 2, error: 'OUTPUT_ROOT_RELOCATED' })
+    expect(readdirSync(relocated)).toEqual([])
+  })
+
   it('the data-root registry decides KNOWN by R-KNOWN and the page lists expired entries', async () => {
     const path = join(root, 'output/automation-review/registry/known-issues.json')
     const key = 'wdio-jenkins:LibraryWeb_Report_DerivedElements:BCIN-152_01'
@@ -195,20 +205,15 @@ describe('run --profile reporteditor (fake io, temp data root)', () => {
     expect(out.runId).toBe('reporteditor:2026-11-16')
   })
 
-  it('--no-judge publishes the copy; a newer round replaces the copy; publish.copy false skips', async () => {
-    const pub = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
+  it('--no-judge keeps the report only in its run folder even when the legacy publish override is set', async () => {
+    const pub = join(root, 'publish')
     const first = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps())
-    expect(first.publish).toEqual({ path: pub, sha256: readJson(join(RUN_DIR(), 'review-summary.json')).rendered.sha256, action: 'written' })
+    expect(first.publish).toEqual({ path: join(RUN_DIR(), 'report.html'), sha256: readJson(join(RUN_DIR(), 'review-summary.json')).rendered.sha256, action: 'canonical' })
     expect(readJson(join(RUN_DIR(), 'run.json')).publish).toEqual(first.publish)
-    expect(readFileSync(pub, 'utf8')).toBe(readFileSync(join(RUN_DIR(), 'report.html'), 'utf8'))
+    expect(existsSync(pub)).toBe(false)
     const second = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ makeJenkinsIo: () => fakeJenkins(calls, { round: 2 }) }))
-    expect(second.publish).toMatchObject({ path: pub, action: 'replaced' }) // the newer round's page differs (version in the header)
-    const profilesDir = join(root, 'profiles')
-    mkdirSync(profilesDir)
-    const profile = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../../../profiles/reporteditor.json'), 'utf8'))
-    writeFileSync(join(profilesDir, 'reporteditor.json'), JSON.stringify({ ...profile, publish: { copy: false } }))
-    const third = await runCommand(['--profile', 'reporteditor', '--no-judge'], deps({ profilesDir, makeJenkinsIo: () => fakeJenkins(calls, { round: 3 }) }))
-    expect(third.publish).toEqual({ action: 'skipped', reason: 'publish.copy is false' })
+    expect(second.publish).toMatchObject({ path: join(`${RUN_DIR()}-2`, 'report.html'), action: 'canonical' })
+    expect(existsSync(pub)).toBe(false)
   })
 
   it('--dry-run writes nothing under the data root', async () => {
@@ -402,7 +407,7 @@ describe('TEST_SPAWN_OUTPUT_MODE=materialize: run → stub outputs → resume �
     expect(section).toContain(`<div class="pat">${prodNote.letter}) ${esc(prodNote.text)}</div>`)
     expect(html).toContain(`· ${esc(run.synthesis.headline)}</p>`)
     expect(countPlaceholders(html)).toBe(0)
-    expect(out.publish).toMatchObject({ action: 'written', path: join(root, 'publish', 'areview-reporteditor-2026-11-18.html') })
+    expect(out.publish).toMatchObject({ action: 'canonical', path: join(RUN_DIR(), 'report.html') })
   })
 
   it('writes handoff packets that agree with the summary; the qa-test markdown opens the URL as user / password (T15)', async () => {

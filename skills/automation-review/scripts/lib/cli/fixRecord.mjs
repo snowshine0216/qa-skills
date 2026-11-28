@@ -10,7 +10,7 @@
 //             { status: draft-pr, pr, at } and the report re-rendered in place.
 //   --status proposal-only|failed --reason "<words>" [--plan]: the attempt's result file only (with the plan path
 //             and its proposals when given; no outcome event), so fix.state shows it; re-rendered.
-// Every re-render refreshes the publish copy (runstate/inPlaceRender.mjs reRenderPublished, as approve and file, #1266;
+// Every re-render verifies the canonical report (runstate/inPlaceRender.mjs reRenderPublished, as approve and file;
 // run.json not written for it); a copy that fails is exit 2 PUBLISH_FAILED with the record kept.
 // Exit 0 recorded / check ok · 1 refused or RENDER_FAILED · 2 GH_FAILED, PUBLISH_FAILED or LOCK_HELD.
 import { dirname, join, relative, resolve } from 'node:path'

@@ -46,9 +46,6 @@
     "maxCases": 6,
     "maxAttempts": 1
   },
-  "publish": {
-    "copy": true
-  },
   "schedule": {
     "at": "13:30",
     "model": "claude-sonnet-5-5",

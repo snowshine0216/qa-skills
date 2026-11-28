@@ -162,20 +162,18 @@ describe('approve re-renders the report (SPEC-actions F3: every writer re-render
     expect(readJson(join(dir, 'run.json'))).toMatchObject({ state: 'handed-off' })
   })
 
-  it('refreshes the publish copy from the new page (#1266)', async () => {
+  it('returns the re-rendered canonical report', async () => {
     const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
-    const copy = join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
     const out = await approve(FIXABLE, 'fix')
-    expect(out).toMatchObject({ exitCode: 0, publish: { path: copy, sha256: sha(join(dir, 'report.html')), action: 'replaced' } })
-    expect(sha(copy)).toBe(sha(join(dir, 'report.html')))
+    expect(out).toMatchObject({ exitCode: 0, publish: { path: join(dir, 'report.html'), sha256: sha(join(dir, 'report.html')), action: 'canonical' } })
   })
 
-  it('a publish copy that cannot be written: exit 2 PUBLISH_FAILED, the approval and the new page kept (#1266)', async () => {
+  it('ignores the legacy publish override and keeps the approval and new page', async () => {
     const blocker = join(root, 'not-a-folder')
     writeFileSync(blocker, 'x')
     const base = deps()
     const out = await approveCommand(['--run', dir, '--case', FIXABLE, '--for', 'fix', '--note', 'owner: fix it'], { ...base, env: { ...base.env, AUTOMATION_REVIEW_PUBLISH_DIR: blocker } })
-    expect(out).toMatchObject({ exitCode: 2, error: 'PUBLISH_FAILED', publish: { action: 'failed' } })
+    expect(out).toMatchObject({ exitCode: 0, publish: { action: 'canonical', path: join(dir, 'report.html') } })
     expect(readFileSync(approvalsPath(root), 'utf8')).toContain(FIXABLE)
     expect(readJson(join(dir, 'review-summary.json')).cases.find((c) => c.caseId === FIXABLE).actions.fix).toEqual({ state: 'approved' })
   })

@@ -159,17 +159,16 @@ describe('run.sh fix-resume', () => {
     expect(readJson(resultFile())).toMatchObject({ status: 'failed', reason: 'session ended without a result (no fix output)' })
   })
 
-  it('with the plan: validate → candidate → local-run → publish, the draft PR recorded, re-rendered and published', async () => {
+  it('with the plan: validate → candidate → local-run → publish, the draft PR is recorded and re-rendered', async () => {
     await approveFix()
     await fix()
     writePlan()
     const out = await resume()
-    expect(out).toMatchObject({ exitCode: 0, command: 'fix-resume', caseId: FIXABLE, status: 'draft-pr', pr: FAKE_PR, publish: { action: expect.stringMatching(/^(replaced|written|unchanged)$/) } })
+    expect(out).toMatchObject({ exitCode: 0, command: 'fix-resume', caseId: FIXABLE, status: 'draft-pr', pr: FAKE_PR, publish: { action: 'canonical', path: join(dir, 'report.html') } })
     expect(verbs()).toEqual(['worktree', 'validate', 'candidate', 'local-run', 'publish'])
     expect(fixVerbs(fake).every(([, sessionCase]) => sessionCase === FIXABLE)).toBe(true)
     expect(readJson(resultFile())).toMatchObject({ status: 'draft-pr', pr: FAKE_PR })
     expect(rowOf('BCIN-152_02')).toMatch(/draft PR #77/)
-    expect(readText(join(root, 'publish', 'areview-reporteditor-2026-11-18.html'))).toBe(readText(join(dir, 'report.html')))
     expect(readJson(join(dir, 'run.json')).publish).toMatchObject({ sha256: expect.any(String) })
   })
 

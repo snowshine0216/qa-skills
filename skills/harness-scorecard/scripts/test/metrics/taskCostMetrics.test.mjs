@@ -4,6 +4,7 @@
 // nothing. The elapsed (wall) time stays on the result as wallMs.
 import { describe, expect, it } from 'vitest'
 import { METRIC_FUNCTIONS } from '../../lib/metrics/index.mjs'
+import { TASK_SOURCES, taskShares } from '../../lib/metrics/taskCost.mjs'
 import { COST_SOURCES, fixRow } from './costFixtures.mjs'
 import { attempt, step, tm } from './taskMetricFixtures.mjs'
 
@@ -45,6 +46,26 @@ describe('time.active-per-*: AI time from step ai_seconds, wall time as wallMs',
     const handOnly = tm('t2', { attempts: [attempt(1, 'hand', 2, 40)], steps: [step('hand', { ai: 15, tokens: 4 })] })
     const result = run('time.active-per-run:areviewhand', [mixed, handOnly])
     expect(result).toMatchObject({ state: 'partial', activeMs: 15_000, wallMs: 70_000, reasons: ['TIME_COVERAGE:1/2'] })
+  })
+
+  it('attributes each named Codex step to its stage when the record has a step for each attempt', () => {
+    const record = tm('codex', {
+      attempts: [attempt(1, 'judge', 1, 10), attempt(2, 'hand', 2, 30)],
+      steps: [step('judge', { ai: 8, tokens: 300, usd: 1 }), step('hand', { ai: 25, tokens: 900, usd: 2 })],
+    })
+    const [review] = taskShares(TASK_SOURCES.areview, [record])
+    const [hand] = taskShares(TASK_SOURCES.areviewhand, [record])
+    expect(review).toMatchObject({ aiSeconds: 8, tokens: 300, costUsd: 1 })
+    expect(hand).toMatchObject({ aiSeconds: 25, tokens: 900, costUsd: 2 })
+    expect(run('time.active-per-run:areviewhand', [record])).toMatchObject({ activeMs: 25_000, wallMs: 30_000, coverage: 1 })
+  })
+
+  it('uses only the review attempt wall time for the analyze stage of a mixed run', () => {
+    const record = tm('codex-run', {
+      type: 'review_run',
+      attempts: [attempt(1, 'review', 1, 10), attempt(2, 'hand-stage', 2, 30), attempt(3, 'file', 1, 20)],
+    })
+    expect(taskShares(TASK_SOURCES.areview, [record])[0].elapsedSeconds).toBe(10)
   })
 })
 

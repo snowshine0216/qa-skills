@@ -1,12 +1,13 @@
 // Session windows of a run (SPEC D4). Pure. A receipt stamp is one window of one session in one role:
-// 'run' (automation-review and any other skill stamp of the run folder), 'hand' (automation-review-hand)
-// or 'fix' (a fix folder's stamps, fixCaseId set). A session that works in two roles at overlapping times
+// 'run' (automation-review), 'hand', 'file' or 'fix'. A session that works in two roles at overlapping times
 // is costed once: a window that overlaps a higher-priority window of the same session (run, hand, fix) is
 // dropped, its cost staying in the higher one, so no dollar is counted twice.
-const PRIORITY = Object.freeze({ run: 0, hand: 1, fix: 2 })
+const PRIORITY = Object.freeze({ run: 0, hand: 1, file: 2, fix: 3 })
 
-// Only the skill's own stamps count; automation-review-file (the Jira filing window) is not attributed in v2.0.0.
-const ROLE_OF_SKILL = Object.freeze({ 'automation-review': 'run', 'automation-review-hand': 'hand', 'automation-review-fix': 'fix' })
+const ROLE_OF_SKILL = Object.freeze({
+  'automation-review': 'run', 'automation-review-hand': 'hand',
+  'automation-review-file': 'file', 'automation-review-fix': 'fix',
+})
 
 export const roleOf = (stamp) => ROLE_OF_SKILL[stamp.skill] ?? null
 

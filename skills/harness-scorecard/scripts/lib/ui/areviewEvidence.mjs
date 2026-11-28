@@ -5,10 +5,10 @@
 // validates the full case (a password not marked secret is refused) and returns toPublic(case). The
 // raw text never leaves readAreviewCase. areviewRefs and areviewBundle are pure; readAreviewCase is
 // the I/O boundary (no symlinked file, a real folder inside output/automation-review/).
-import { realpathSync } from 'node:fs'
-import { dirname, join, sep } from 'node:path'
+import { dirname, join } from 'node:path'
 import { readCandidate } from '../readers/shared/files.mjs'
 import { publicCase } from '../readers/areview/validate.mjs'
+import { requireReviewPath } from '../readers/areview/scope.mjs'
 
 const SEGMENT = '[A-Za-z0-9_][A-Za-z0-9_.-]*'
 const REF = new RegExp(`^output/(automation-review/${SEGMENT}/${SEGMENT})/cases/(${SEGMENT}\\.json)#(c\\d+)$`)
@@ -22,11 +22,6 @@ export const areviewRefs = (row) => {
 }
 
 const problem = (reason, detail = null) => ({ problem: { reason, detail } })
-
-const insideRoot = (outputDir, abs) => {
-  const root = realpathSync(join(outputDir, 'automation-review'))
-  return realpathSync(dirname(abs)).startsWith(root + sep)
-}
 
 const readFailure = (error) => {
   if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return problem('CASE_FILE_MISSING')
@@ -47,12 +42,13 @@ export const readAreviewCase = ({ outputDir, row }) => {
   if (!refs) return null
   const abs = join(outputDir, ...refs.caseRef.split('/'))
   try {
-    if (!insideRoot(outputDir, abs)) return problem('OUTSIDE_ROOT')
+    requireReviewPath(dirname(outputDir), dirname(abs))
     const json = parsed(readCandidate(abs).text)
     if (json.problem) return json
     const checked = publicCase(json.value, row.facts.caseId)
     return checked.error ? problem('INVALID_CASE', checked.error) : { kase: checked.kase, unresolved: checked.unresolved }
   } catch (error) {
+    if (error.message === 'CANDIDATE_OUTSIDE_REVIEW_ROOT') return problem('OUTSIDE_ROOT')
     return readFailure(error)
   }
 }

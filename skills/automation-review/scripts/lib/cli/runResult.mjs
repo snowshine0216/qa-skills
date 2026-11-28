@@ -1,5 +1,5 @@
 // The one-line body for a run result (executeRun / continueFrom*), shared by `run` and by
-// `resume` from gathered, extracted or decided-by-rules. A rendered run gets its publish copy and
+// `resume` from gathered, extracted or decided-by-rules. A rendered run gets its canonical report verified and
 // its handoff here (handoffStep.mjs: exit 2 on a checksum mismatch, the run then stays rendered;
 // otherwise rendered → handed-off).
 import { publishAndHandOff } from './handoffStep.mjs'

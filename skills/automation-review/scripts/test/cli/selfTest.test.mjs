@@ -14,7 +14,7 @@ const RUN_SH = join(dirname(fileURLToPath(import.meta.url)), '../../run.sh')
 const triageFile = (kind, source) => ({ path: `m/${kind}.json`, errors: [], record: { task_type: 'failure_triage', task_id: kind, llm_cost_source: source, attempts: [{ kind }] } })
 
 const goodFacts = () => ({
-  body: { exitCode: 0, state: 'handed-off', materialized: { requests: 3, synth: 1 }, publish: { action: 'written', path: '/t/root/publish/a.html' } },
+  body: { exitCode: 0, state: 'handed-off', materialized: { requests: 3, synth: 1 }, publish: { action: 'canonical', path: '/t/root/output/automation-review/reporteditor/run/report.html' } },
   root: '/t/root',
   summaryErrors: [],
   undecided: 0,
@@ -38,7 +38,7 @@ describe('selfTestChecks (pure)', () => {
   })
 
   it('names the checks: handed-off first, the handoff queue before no-secrets (T15)', () => {
-    expect(SELF_TEST_CHECKS).toEqual(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
+    expect(SELF_TEST_CHECKS).toEqual(['handed-off', 'materialized', 'summary-valid', 'all-decided', 'report-sha', 'trace', 'stamps', 'canonical-report', 'handoff-queue', 'no-secrets', 'round', 'metrics'])
   })
 
   it('the metrics check (SPEC D4): a valid triage record per case, one review_run, rule or judge attempts, judged cost unavailable', () => {
@@ -59,17 +59,17 @@ describe('selfTestChecks (pure)', () => {
     expect(round({ ...goodFacts(), caseJobs: ['A', 'ReportEditor_MultiJob_Perbuild'] }).detail).toContain('multijob')
   })
 
-  it('names what failed: not handed off, invalid summary, a phase without close, no end stamp, a publish outside the temp root, no queue', () => {
+  it('names what failed: not handed off, invalid summary, a phase without close, no end stamp, a report outside the temp root, no queue', () => {
     const facts = {
       ...goodFacts(),
-      body: { exitCode: 1, state: 'awaiting-judgment', publish: { action: 'written', path: '/Users/u/Work/x.html' } },
+      body: { exitCode: 1, state: 'awaiting-judgment', publish: { action: 'canonical', path: '/Users/u/Work/x.html' } },
       summaryErrors: ['counts: bad'],
       phases: { ...goodFacts().phases, render: ['open'] },
       stamps: [{ startedAt: '2026-11-18T05:00:00Z', endedAt: null }],
       queue: false,
     }
     const failed = selfTestChecks(facts).filter((c) => !c.ok).map((c) => c.name)
-    expect(failed).toEqual(expect.arrayContaining(['handed-off', 'summary-valid', 'trace', 'stamps', 'publish-in-temp', 'handoff-queue']))
+    expect(failed).toEqual(expect.arrayContaining(['handed-off', 'summary-valid', 'trace', 'stamps', 'canonical-report', 'handoff-queue']))
     expect(selfTestChecks(facts).find((c) => c.name === 'summary-valid').detail).toContain('counts: bad')
   })
 })

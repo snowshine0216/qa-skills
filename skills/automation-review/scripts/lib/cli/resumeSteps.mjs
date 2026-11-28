@@ -5,9 +5,9 @@
 //   synthesized  awaiting-synthesis → the one synth repair round (SPAWN_MANIFEST + RESUME, stop), a
 //                missing repair output (exit 1 OUTPUTS_MISSING, nothing changed), or synthesized
 //                (valid notes or the fallback) → render
-//   render       synthesized → rendered, then the publish copy (exit 2 on a checksum mismatch) and the
+//   render       synthesized → rendered, then canonical report verification (exit 2 on a checksum mismatch) and the
 //                handoff (rendered → handed-off; handoffStep.mjs)
-//   handOffStored rendered → handed-off for a run stopped between (the publish copy first when it
+//   handOffStored rendered → handed-off for a run stopped between (canonical report verification first when it
 //                is missing or failed)
 // Each state is saved to run.json before the next step starts.
 import { resumeCommand as resumeLine } from '../judgment/manifest.mjs'

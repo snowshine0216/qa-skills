@@ -1,6 +1,7 @@
 // collect --sources areview (SPEC-scorecard-areview §1): the automation-review runs under the data
 // root (the scorecard's primary checkout root) become ledger rows. Real temp roots, real sqlite.
-import { rmSync } from 'node:fs'
+import { mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { collectCommand } from '../../lib/collector/collect.mjs'
 import { ALL_SOURCES } from '../../lib/collector/sources.mjs'
@@ -37,5 +38,18 @@ describe('collect --sources areview', () => {
     const out = await collectCommand(paths, ['--sources', 'areview'])
     expect(out).toMatchObject({ exitCode: 0, written: 0 })
     expect(out.receipts.every((r) => r.status === 'unavailable')).toBe(true)
+  })
+
+  it('does not collect a review directory linked from outside the main output tree', async () => {
+    const elsewhere = withExampleRun(makeRoot())
+    try {
+      mkdirSync(join(main, 'output'), { recursive: true })
+      symlinkSync(join(elsewhere, 'output', 'automation-review'), join(main, 'output', 'automation-review'))
+      const out = await collectCommand(paths, ['--sources', 'areview'])
+      expect(out).toMatchObject({ exitCode: 0, written: 0 })
+      expect(out.receipts.every((r) => r.status === 'unavailable')).toBe(true)
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true })
+    }
   })
 })

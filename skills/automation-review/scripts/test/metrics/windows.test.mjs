@@ -14,7 +14,8 @@ describe('windowsOf', () => {
     expect(w.map((x) => x.role)).toEqual(['run'])
   })
 
-  it('ignores other skills stamps and stamps with no session id', () => {
-    expect(windowsOf([stamp('automation-review-file', '2026-11-26T04:00:00Z', '2026-11-26T04:10:00Z'), { skill: 'automation-review', startedAt: '2026-11-26T04:00:00Z' }])).toEqual([])
+  it('records the filing stage and ignores stamps with no session id', () => {
+    expect(windowsOf([stamp('automation-review-file', '2026-11-26T04:00:00Z', '2026-11-26T04:10:00Z')]).map((window) => window.role)).toEqual(['file'])
+    expect(windowsOf([{ skill: 'automation-review', startedAt: '2026-11-26T04:00:00Z' }])).toEqual([])
   })
 })

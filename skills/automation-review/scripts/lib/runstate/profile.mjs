@@ -38,7 +38,6 @@ const isTimeZone = (tz) => {
 
 const isHttpUrl = (v) => isText(v) && /^https?:\/\/[^\s/]+/.test(v)
 const isRelativeInside = (p) => isText(p) && !p.startsWith('/') && !p.split('/').includes('..')
-const isHomeOrAbsolute = (p) => isText(p) && (p.startsWith('/') || p.startsWith('~/'))
 const isClock = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
 
 const sourceErrors = (sources) => {
@@ -157,8 +156,6 @@ const policyErrors = (p) => [
   ...jiraErrors(p.handoff?.jira),
   ...batchSizeErrors(p.handCheck),
   ...attemptsErrors(p.handCheck),
-  ...check(typeof p.publish?.copy === 'boolean', 'publish.copy', 'must be a boolean'),
-  ...check(p.publish?.dir === undefined || isHomeOrAbsolute(p.publish.dir), 'publish.dir', 'must be an absolute path or start with ~/ (optional)'),
   ...scheduleErrors(p.schedule),
 ]
 

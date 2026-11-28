@@ -1,5 +1,5 @@
 // reRenderRunAt (runstate/reRenderRun.mjs): which runs it re-renders and how a failure before the render reads.
-// The re-render itself (page, versions/, publish copy) is covered end to end by cli/outcomeRerender.test.mjs and
+// The re-render itself (page, versions/, canonical verification) is covered end to end by cli/outcomeRerender.test.mjs and
 // hand/earlierRuns.test.mjs.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'

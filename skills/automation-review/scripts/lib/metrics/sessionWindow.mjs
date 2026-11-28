@@ -10,7 +10,7 @@ import { SUM_TOLERANCE, costSourceOf, totalsOf } from '../../../../../lib/task-m
 import { roleOf } from './windows.mjs'
 
 const ROLE_KINDS = Object.freeze({
-  review_run: Object.freeze({ run: ['review'], hand: ['hand-stage'] }),
+  review_run: Object.freeze({ run: ['review'], hand: ['hand-stage'], file: ['file'] }),
   failure_triage: Object.freeze({ run: ['judge', 'judge-repair'], hand: ['hand', 'hand-retry'] }),
   script_fix: Object.freeze({ fix: ['fix'] }),
 })

@@ -10,7 +10,7 @@
 // not strict ISO-8601 UTC (e.g. 2026-10-27T03:00:00.000Z), quarantines the whole stamp as
 // STAMP_INVALID (detail SESSION_ID / RUNTIME / TIME) rather than nulling the field, so no free
 // text from a stamp reaches the ledger and a stamp with a bad field never counts half-read.
-import { readdirSync } from 'node:fs'
+import { lstatSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { readCandidate } from '../shared/files.mjs'
 import { EVIDENCE_FILE, evidenceDetail, evidenceStamp } from './evidence.mjs'
@@ -139,8 +139,11 @@ const readOne = (outputRoot, rel) => {
   }
 }
 
-const skillRoots = (outputRoot) =>
-  entriesOf(outputRoot).filter((e) => e.isDirectory() && !e.isSymbolicLink() && STAMP_FOLDERS.includes(e.name)).map((e) => e.name).sort()
+const skillRoots = (outputRoot) => {
+  const allowReview = lstatSync(outputRoot, { throwIfNoEntry: false })?.isDirectory()
+  return entriesOf(outputRoot).filter((e) => e.isDirectory() && !e.isSymbolicLink() && STAMP_FOLDERS.includes(e.name))
+    .map((e) => e.name).filter((name) => allowReview || name !== 'automation-review').sort()
+}
 
 export const readStamps = (outputRoot) => {
   const reads = skillRoots(outputRoot).flatMap((skill) => walkStamps(outputRoot, [skill], 0)).map((rel) => readOne(outputRoot, rel))

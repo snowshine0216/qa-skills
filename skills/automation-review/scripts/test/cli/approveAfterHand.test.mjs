@@ -26,7 +26,6 @@ let dir
 const readJson = (path) => JSON.parse(readFileSync(path, 'utf8'))
 const readText = (path) => readFileSync(path, 'utf8')
 const sha = (path) => createHash('sha256').update(readFileSync(path)).digest('hex')
-const copyPath = () => join(root, 'publish', 'areview-reporteditor-2026-11-18.html')
 const deps = () => ({
   ...pipelineDeps(root), packPath: join(root, 'pack.json'), now: () => new Date('2026-11-19T06:00:00Z'),
   stampIo: { stamp: async () => ({ ok: true }), hasSessionStamp: () => false },
@@ -80,8 +79,7 @@ describe('approve --for jira on a re-rendered run (the hand check found FAIL PRO
     const [hand, handoff] = [folderHash('hand'), folderHash('handoff')]
     const out = await approve(PROD, 'jira')
     expect(out).toMatchObject({ exitCode: 0, state: 're-rendered', approved: [PROD], for: 'jira', render: { action: 'versioned' } })
-    expect(out.publish).toMatchObject({ path: copyPath(), sha256: sha(join(dir, 'report.html')), action: 'replaced' })
-    expect(sha(copyPath())).toBe(sha(join(dir, 'report.html')))
+    expect(out.publish).toMatchObject({ path: join(dir, 'report.html'), sha256: sha(join(dir, 'report.html')), action: 'canonical' })
     expect(approvals().map((a) => [a.caseId, a.for])).toEqual([[PROD, 'jira']])
     expect(rowOf('TC85654')).toContain('<td>2026-11-19 FAIL PRODUCT</td><td>ticket: approved</td>')
     expect(readText(join(dir, 'run.json'))).toBe(run)
@@ -105,16 +103,14 @@ describe('approve --for fix on an awaiting-hand run', () => {
     const run = readText(join(dir, 'run.json'))
     const hand = folderHash('hand')
     const out = await approve(FIXABLE, 'fix')
-    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', approved: [FIXABLE], for: 'fix', publish: { action: 'replaced' } })
-    expect(sha(copyPath())).toBe(sha(join(dir, 'report.html')))
+    expect(out).toMatchObject({ exitCode: 0, state: 'awaiting-hand', approved: [FIXABLE], for: 'fix', publish: { action: 'canonical', path: join(dir, 'report.html') } })
     expect(rowOf('BCIN-152_02')).toContain('<td>fix: approved</td>')
     expect(rowOf('TC85654')).toContain('<td></td><td>ticket: pending hand check</td>')
     expect(readText(join(dir, 'run.json'))).toBe(run)
     expect(folderHash('hand')).toBe(hand)
     failProduct()
-    // run.json was not written by approve: the next publish (hand-resume's) still passes its checksum check
-    expect(await handResumeCli(['--run', dir], deps())).toMatchObject({ exitCode: 0, state: 're-rendered', publish: { action: 'replaced' } })
-    expect(sha(copyPath())).toBe(sha(join(dir, 'report.html')))
+    // run.json was not written by approve: hand-resume verifies the new canonical report independently.
+    expect(await handResumeCli(['--run', dir], deps())).toMatchObject({ exitCode: 0, state: 're-rendered', publish: { action: 'canonical', path: join(dir, 'report.html') } })
     expect(rowOf('BCIN-152_02')).toContain('<td>fix: approved</td>')
     expect(rowOf('TC85654')).toContain('<td>2026-11-19 FAIL PRODUCT</td><td>ticket: awaiting approval</td>')
   })

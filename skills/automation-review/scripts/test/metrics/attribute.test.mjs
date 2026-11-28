@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { attributeCosts } from '../../lib/metrics/attribute.mjs'
 
-const sub = (usd, firstAt, lastAt, task) => ({ usd, tokens: {}, models: { 'claude-sonnet-5-5': { tokens: 1, usd } }, firstAt, lastAt, agentType: 'x', file: 'a', task })
-const session = (id, usd, main, bySubagent, over = {}) => ({ id, role: 'run', fixCaseId: null, found: true, cost: { usd, main: { usd: main }, bySubagent }, ...over })
+const tokenCount = (tokens) => ({ input: tokens, output: 0, cacheRead: 0, cacheCreation: 0 })
+const sub = (usd, firstAt, lastAt, task, tokens = 100) => ({ usd, tokens: tokenCount(tokens), models: { 'claude-sonnet-5-5': { tokens: 1, usd } }, firstAt, lastAt, agentType: 'x', file: 'a', task })
+const session = (id, usd, main, bySubagent, over = {}) => {
+  const parts = Object.values(bySubagent)
+  const tokens = parts.reduce((sum, p) => sum + p.tokens.input, 40)
+  return { id, role: 'run', fixCaseId: null, found: true, cost: { usd, tokens: tokenCount(tokens), main: { usd: main, tokens: tokenCount(40) }, bySubagent }, ...over }
+}
 const OUT = (n) => `/run/judgment/out/${n}.json`
 
 const judge = (n, caseIds, stage = 'judge') => ({ stage, outputFile: OUT(n), caseIds })
@@ -15,6 +20,18 @@ describe('attributeCosts', () => {
     expect(out.requests[0]).toMatchObject({ usd: 6, elapsed: 120, matched: true, model: 'claude-sonnet-5-5' })
     expect(out.requests[0].usd / 3).toBe(2)
     expect(out.runRemainder).toBeCloseTo(4)
+    expect(out.requests[0].tokens).toBe(100)
+    expect(out.runUsage.tokens).toBe(40)
+  })
+
+  it('keeps measured tokens when a transcript model has no rate', () => {
+    const part = sub(null, '2026-11-26T04:00:00.000Z', '2026-11-26T04:02:00.000Z', OUT('c1'), 250)
+    part.models = { 'gpt-future': { tokens: 250, usd: null } }
+    const s = session('s1', null, null, { a: part })
+    const out = attributeCosts({ sessions: [s], requests: [judge('c1', ['A', 'B'])] })
+    expect(out.source).toBe('unavailable')
+    expect(out.requests[0]).toMatchObject({ usd: null, tokens: 250, matched: true, model: 'gpt-future' })
+    expect(out.runUsage.tokens).toBe(40)
   })
 
   it('assigns a judge and its repair, which share one output_file, by start time', () => {

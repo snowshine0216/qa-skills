@@ -25,7 +25,7 @@ export const fieldsComplete = (kase) => CASE_FIELD_PATHS.every((path) => isResol
 const stampsIn = async (dir, extra = {}) => {
   const names = (await listNames(join(dir, 'receipts'))).filter((n) => n.endsWith('.json'))
   const stamps = await Promise.all(names.map((n) => readJsonOrNull(join(dir, 'receipts', n))))
-  return stamps.filter((s) => s && typeof s.sessionId === 'string').map((s) => ({ ...s, ...extra }))
+  return stamps.filter((s) => s && typeof s.sessionId === 'string').map((s) => ({ ...s, stampDir: dir, ...extra }))
 }
 
 const fixSlugs = async (runDir) => (await listNames(join(runDir, 'handoff', 'fix'))).filter((n) => !n.includes('.'))

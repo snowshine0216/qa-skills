@@ -46,8 +46,6 @@ export const nextStep = (runDir, state, { synthRepair = false } = {}) => {
   return { next: null }
 }
 
-const PUBLISHED = Object.freeze(['written', 'replaced', 'unchanged'])
-
 const runView = async (profileDir, folder) => {
   const runDir = join(profileDir, folder)
   const run = await readJsonOrNull(join(runDir, 'run.json'))
@@ -60,7 +58,7 @@ const runView = async (profileDir, folder) => {
     platformVersion: run.round?.platformVersion ?? null, roundId: run.round?.roundId ?? null,
     ...(run.round ? { round: roundCounts(run.round) } : {}),
     counts: summary?.counts ?? null, cases: Array.isArray(summary?.cases) ? summary.cases.length : null,
-    page: { report: existsSync(report) ? report : null, published: PUBLISHED.includes(run.publish?.action) ? run.publish.path : null },
+    page: { report: existsSync(report) ? report : null },
     warnings: Array.isArray(run.errors) ? run.errors.length : 0,
     ...nextStep(runDir, run.state, { synthRepair: Boolean(run.synthesis?.repair) }),
   }
