@@ -49,6 +49,13 @@ For every request in `manifest.requests`:
    dispatched one request at a time, each waited for (`written-since-dispatch`) before the next; a
    restarted batch skips requests already `written-since-dispatch`.
 
+Role effort: `scripts/generate-codex-agents.mjs` sets each role's
+`model_reasoning_effort` from its source tier (`haiku` low, `sonnet` medium,
+`opus` high; ADR 0038). An `effort:` line (`low`, `medium` or `high`) in the
+source `.claude/agents/<name>.agent.md` overrides the tier. For example,
+`automation-review-hand` and `automation-review-fix` are `sonnet` with `effort: high`.
+The routing rules: [Effort outside Magpie](magpie-routing.md#effort-outside-magpie).
+
 The existing `SUBAGENT_RUNTIME` setting remains a Copilot/Claude dispatch
 setting. Do not set it to `codex` and do not add a Codex shell-out: Codex uses
 its native subagent workflow and inherits the parent session's permissions and
