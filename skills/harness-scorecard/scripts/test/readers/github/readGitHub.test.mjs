@@ -62,6 +62,22 @@ describe('readGitHub over recorded fixtures (injected gh runner)', () => {
     expect(out.defectEvidence).not.toHaveProperty('QAC-569')
   })
 
+  it('searches many defect keys in batched calls, not one call per key', async () => {
+    const defectKeys = Array.from({ length: 60 }, (_, i) => `BCIN-${20000 + i}`)
+    const { out, calls } = await read({ defectKeys }, [[([g]) => g === 'search', { stdout: '[]' }]])
+    expect(calls.filter(([g]) => g === 'search')).toHaveLength(3)
+    expect(Object.keys(out.defectEvidence)).toHaveLength(60)
+    expect(out.notes.searchedKeys).toBe(60)
+  })
+
+  it('reports each step with done of total through onProgress', async () => {
+    const events = []
+    await read({ defectKeys: ['BCIN-10706'], onProgress: (e) => events.push(e) })
+    expect([...new Set(events.map((e) => e.step))]).toEqual(['pr-list', 'pr-files', 'first-ci', 'defect-search'])
+    expect(events.filter((e) => e.step === 'pr-files').at(-1)).toEqual({ step: 'pr-files', done: 4, total: 4 })
+    expect(events.at(-1)).toEqual({ step: 'defect-search', done: 1, total: 1 })
+  })
+
   it('quarantines a malformed list response and a malformed record, making the receipt partial', async () => {
     const malformed = [[(args) => isList(args) && args.includes('mstr-kiai/visualization-googlemaps'), { stdout: '{"not": "a list"' }]]
     const { out } = await read({}, malformed)

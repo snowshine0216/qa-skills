@@ -1,7 +1,7 @@
 // One gh call → a parsed value or a quarantine entry. Never throws for gh or JSON failures.
 import { restChecks } from './checks.mjs'
 import { failureDetail } from './ghRunner.mjs'
-import { checkRunsArgs, filesArgs, listArgs, prCommitsArgs, revertArgs, searchArgs, statusArgs, viewArgs } from './queries.mjs'
+import { checkRunsArgs, filesArgs, listArgs, prCommitsArgs, revertArgs, statusArgs, viewArgs } from './queries.mjs'
 
 const entry = (ref, reason, detail = null) => ({ ref, reason, detail })
 
@@ -63,8 +63,6 @@ export const commitChecks = async (run, target) => {
   const wellFormed = Array.isArray(runs.value?.check_runs) && Array.isArray(status.value?.statuses)
   return wellFormed ? { ok: true, value: restChecks(runs.value, status.value) } : { ok: false, failed: false, issue: entry(ref, 'MALFORMED_CHECKS') }
 }
-
-export const searchKey = async (run, key) => asList(await callJson(run, searchArgs(key), `search:${key}`), `search:${key}`)
 
 // Runs `task` over `items` with at most `limit` in flight; results keep item order.
 export const mapLimit = async (items, limit, task) => {
