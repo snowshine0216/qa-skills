@@ -8,9 +8,10 @@ const byOrigin = (c) => `direct ${whole(c.parts.direct)} · automation-review ${
 const reasonsText = (c) => [`automation-review · ${whole(c.parts.withReason)} with a reason`, ...c.reasons.map((r) => `${r.tc}: ${r.reason}`)].join(' · ');
 
 export const COUNTS = Object.freeze({
-  'pipelines-reviewed': { label: 'Pipeline runs reviewed', sub: (c) => `daily report × pipeline · ${whole(c.parts.jobs)} jobs · ${whole(c.parts.failedTcs)} failed TCs` },
-  'regression-defects': { label: 'Regression defects found by AI', sub: () => 'ai-discovered · Regression = Yes' },
-  'hand-repros': { label: 'Hand repros done', sub: () => 'automation-review hand check verdicts' },
+  // SPEC areview-tab-disclosure D1: the Automation review counts, in this order.
+  'regression-defects': { label: 'Defects AI discovered', sub: () => 'ai-discovered · Regression = Yes' },
+  'jobs-reviewed': { label: 'Jobs reviewed', sub: (c) => `Jenkins jobs · ${whole(c.parts.pipelineRuns)} pipeline runs · ${whole(c.parts.failedTcs)} failed TCs` },
+  'hand-repros': { label: 'Hand repros done (by TC)', sub: (c) => `distinct TCs with a hand verdict · ${whole(c.parts?.checks ?? c.value)} hand checks` },
   'fixes-attempted': { label: 'TC fixes attempted', sub: byOrigin },
   'fix-prs-opened': { label: 'PRs opened (one PR can fix several TCs)', sub: byOrigin },
   'fixes-merged': { label: 'TC fixes merged', sub: byOrigin },

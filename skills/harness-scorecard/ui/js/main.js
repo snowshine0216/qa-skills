@@ -120,9 +120,9 @@ const onByModelChange = async (skill, { scroll = false } = {}) => {
 
 // A table filter, sort, clear or page (SPEC-nft-authentic §4.8, SPEC-data-accuracy §4.6): URL state,
 // repaint, focus back on the control (the first selector that matches). The patches reset the page.
-const onTableChange = (patch, focusSelectors) => {
+const onTableChange = (patch, focusSelectors, openFolds = []) => {
   update(patch, { refetch: false });
-  repaintFunctionPanel(functionsView, tablesOf(current));
+  repaintFunctionPanel(functionsView, tablesOf(current), openFolds);
   [focusSelectors].flat().map((s) => document.querySelector(s)).find(Boolean)?.focus();
 };
 
@@ -149,6 +149,13 @@ const tableClick = (target) => {
   if (sort) {
     const { sortTable, sortColumn } = sort.dataset;
     onTableChange(sortPatch(current, sortTable, sortColumn), `[data-sort-table="${CSS.escape(sortTable)}"][data-sort-column="${CSS.escape(sortColumn)}"]`);
+    return true;
+  }
+  // A By pipeline "Records" button: filter the records table to its pipeline and open the records fold.
+  const set = target.closest('[data-set-filter]');
+  if (set) {
+    const { setFilter, column, value, openFold } = set.dataset;
+    onTableChange(filterPatch(current, setFilter, column, value), `select[data-table="${CSS.escape(setFilter)}"][data-column="${CSS.escape(column)}"]`, [openFold].filter(Boolean));
     return true;
   }
   const clear = target.closest('[data-clear-table]');

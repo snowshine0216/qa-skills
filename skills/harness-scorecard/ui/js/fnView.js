@@ -2,6 +2,7 @@
 // lists, and renders them. DOM and network only here; the HTML builders are pure.
 import { loadFunctionExtras, loadFunctions } from './api.js';
 import { functionPanel, overviewCards, renderTabs, tabFromHash } from './render/fnPanel.js';
+import { paintKeepingFolds } from './folds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -24,13 +25,14 @@ export const renderFunctionView = async (filter, loaded = null, tables = {}) => 
   const fn = body.functions.find((f) => f.id === active);
   $('fn-panel').innerHTML = functionPanel(fn, {}, tables);
   const extras = await loadFunctionExtras(active, filter);
-  if (tabFromHash(location.hash) === active) $('fn-panel').innerHTML = functionPanel(fn, extras, tables); // still the open tab
+  if (tabFromHash(location.hash) === active) paintKeepingFolds($('fn-panel'), functionPanel(fn, extras, tables)); // still the open tab
   return { body, tab: active, extras };
 };
 
-// A table filter or sort changed: repaint the open tab from what is loaded (no network).
-export const repaintFunctionPanel = (loaded, tables) => {
+// A table filter or sort changed: repaint the open tab from what is loaded (no network); open folds stay open.
+// openFolds: folds to open as well (a By pipeline Records button opens the records).
+export const repaintFunctionPanel = (loaded, tables, openFolds = []) => {
   if (!loaded || loaded.tab === 'overview' || loaded.tab !== tabFromHash(location.hash)) return;
   const fn = loaded.body.functions.find((f) => f.id === loaded.tab);
-  $('fn-panel').innerHTML = functionPanel(fn, loaded.extras, tables);
+  paintKeepingFolds($('fn-panel'), functionPanel(fn, loaded.extras, tables), openFolds);
 };

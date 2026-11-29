@@ -3,18 +3,19 @@
 // under output/, its key, model, attempts, the cost it pays the function and that cost's source (the record's
 // llm_cost_source, and the stored row a backfilled record came from), or why it has no cost, in words.
 // A function with no task source (Formal verification) has none.
-import { featureKeyOf } from '../metrics/dims.mjs'
+import { featureKeyOf, pipelineOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { FUNCTION_TASK_SOURCES, taskShares } from '../metrics/taskCost.mjs'
 import { attemptView } from './evidenceParts.mjs'
 
 const NO_COST = 'no cost in the record: an attempt has no llm_cost_usd'
 
+// pipeline: the record's pipeline ('—' when it names none), for the Automation review record table.
 const view = ({ row, costUsd, elapsedSeconds }) => {
   const f = row.facts
   return {
     rowId: row.id, path: row.source?.ref ?? null, date: row.date, skill: f.skill, taskType: f.taskType ?? null, runId: f.runId ?? null,
-    key: featureKeyOf(f), model: row.model ?? null, costUsd, costSource: f.costSource ?? null, elapsedSeconds,
+    key: featureKeyOf(f), pipeline: pipelineOf(row), tcId: f.tcId ?? null, model: row.model ?? null, costUsd, costSource: f.costSource ?? null, elapsedSeconds,
     backfillFrom: f.context?.backfill_from ?? null, costNote: costUsd === null ? NO_COST : null,
     attempts: (f.attempts ?? []).map(attemptView),
   }

@@ -28,9 +28,10 @@ export const INTRO = Object.freeze({
 
 export const SECTIONS = Object.freeze({
   'automation-review': [
-    { title: 'Product issue classification', who: 'automation-review (local review of the Jenkins runs)', ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
-    { title: 'Product issue confirmation', who: 'automation-review hand check (local hand repro)', ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
-    { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'] },
+    // SPEC areview-tab-disclosure D2: `focus` metrics open with their drill; the rest wait in a closed More fold.
+    { title: 'Product issue classification', who: 'automation-review (local review of the Jenkins runs)', focus: ['areview.prod-precision', 'areview.prod-recall-observed'], ids: ['areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share'] },
+    { title: 'Product issue confirmation', who: 'automation-review hand check (local hand repro)', focus: ['areviewhand.conclusive', 'areviewhand.product-recall-observed'], ids: ['areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope'] },
+    { title: 'Defect filing', who: 'AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes', focus: ['defect.precision', 'defect.count'], ids: ['defect.precision', 'defect.count'], lists: ['regression', 'untagged'], listsTitle: 'Defect lists: regression defects found by AI, and AI defects with no TC in the ticket' },
   ],
   'automation-fix': [
     { title: 'Fixes', who: 'automation-review fix folders and direct qa-wdio-fix-jobs runs · settled by the PR and 14 days of daily runs', ids: ['fix.success', 'fix.precision', 'fix.false-fix', 'fix.unauthorized'], lists: ['fixes'] },
@@ -76,6 +77,26 @@ export const HEADLINE = Object.freeze({
   'defect-verify': ['verify.precision', 'verify.coverage'],
   'new-feature-test': ['plan.coverage.recall', 'run.detection.precision', 'author.merged'],
   'formal-verification': ['formal.tla.plans', 'formal.pbt.runs', 'formal.cost.model-share', 'formal.base.backlog-open'],
+});
+
+// What a drill row's outcome reads per metric (SPEC areview-tab-disclosure D2): hit, miss and pending in words.
+export const DRILL_OUTCOMES = Object.freeze({
+  'areview.coverage': { hit: 'Triaged', miss: 'Not triaged', pending: 'Pending' },
+  'areview.prod-precision': { hit: 'Product', miss: 'Not product', pending: 'Not settled' },
+  'areview.prod-recall-observed': { hit: 'Called prod', miss: 'Missed', pending: 'Not settled' },
+  'areview.misclassified': { hit: 'Called script / env', miss: 'Called prod', pending: 'Not settled' },
+  'areview.unchecked-prod': { hit: 'Not followed up', miss: 'Followed up', pending: 'Under 2 days' },
+  'areview.fallback': { hit: 'Gave up', miss: 'Decided', pending: 'Pending' },
+  'areview.script-precision': { hit: 'Script', miss: 'Not script', pending: 'Not settled' },
+  'areview.image-precision': { hit: 'Baseline only', miss: 'Not baseline only', pending: 'Not settled' },
+  'areview.field-completeness': { hit: 'Complete', miss: 'Incomplete', pending: 'Pending' },
+  'areview.rule-share': { hit: 'Rule', miss: 'LLM', pending: 'Pending' },
+  'areviewhand.conclusive': { hit: 'Verdict', miss: 'No verdict', pending: 'Pending' },
+  'areviewhand.product-precision': { hit: 'Jira agreed', miss: 'Jira disagreed', pending: 'Jira not settled' },
+  'areviewhand.product-recall-observed': { hit: 'Caught', miss: 'Missed', pending: 'Not settled' },
+  'areviewhand.blocked-by-scope': { hit: 'Stopped', miss: 'Ran', pending: 'Pending' },
+  'defect.precision': { hit: 'Real', miss: 'Not real', pending: 'Needs your input' },
+  'defect.count': { hit: 'Filed', miss: 'Filed', pending: 'Filed' },
 });
 
 export const LABELS = Object.freeze({

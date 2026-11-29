@@ -59,12 +59,12 @@ export const loadPipelineColumns = async (filter, ids) => {
 
 const EXTRAS = {
   'automation-review': async (filter) => {
-    const [pipelines, untagged, aiDefects, tcFail, columns] = await Promise.all([
-      ...['pipelines', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)),
+    const [drills, untagged, aiDefects, tcFail, columns] = await Promise.all([
+      ...['areview-drills', 'untagged', 'ai-defects'].map((route) => getJson(`/api/${route}${query(filter)}`)),
       getJson(`/api/tc-fail-frequency${query(filter, { limit: TC_FAIL_LIMIT })}`),
       loadPipelineColumns(filter, uniqueIds),
     ]);
-    return { pipelines, untagged, aiDefects, tcFail, columns };
+    return { drills, untagged, aiDefects, tcFail, columns };
   },
   'defect-verify': async (filter) => ({ verified: await getJson(`/api/verified${query(filter)}`) }),
   'new-feature-test': async (filter) => {

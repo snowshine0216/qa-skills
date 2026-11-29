@@ -1,12 +1,12 @@
 // One function tab, and the Overview cards (SPEC-by-function §1). Pure HTML from /api/functions.
-import { esc, pct } from '../format.js';
+import { esc } from '../format.js';
 import { costBlock, functionModels } from './fnCost.js';
 import { costStepsSection } from './fnCostSteps.js';
 import { countStrip } from './fnCounts.js';
 import { deliveryCard, deliveryPanel } from './deliveryTab.js';
 import { aiDefectList, aiDefectSection } from './fnDefects.js';
 import { escapeSection } from './fnEscapes.js';
-import { HEADLINE, INTRO, LABELS, NOTES, SECTIONS, SUBTITLES, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, workflowLabel, RECORD_GROUPS } from './fnConfig.js';
+import { HEADLINE, INTRO, SECTIONS, TABS, TURNAROUND_LABELS, canonicalTabId, layoutOf, RECORD_GROUPS } from './fnConfig.js';
 import { featureSection } from './fnFeatures.js';
 import { fixSection } from './fnFixes.js';
 import { formalCard } from './formalCard.js';
@@ -18,34 +18,15 @@ import { formalHeatmapVisual } from './formalHeatmap.js';
 import { formalRuleBoardVisual } from './formalRuleBoard.js';
 import { formalStoryVisual } from './formalStory.js';
 import { formalWalkListVisual } from './formalWalkList.js';
-import { pipelineSection, untaggedList, verifiedSection } from './fnLists.js';
-import { resultCell, unitsLink } from './result.js';
-import { COST_COLUMN_METRICS, REVIEW_COLUMN_METRICS } from './fnPipelineConfig.js';
-import { pipelineColumnsTable } from './fnPipelineColumns.js';
+import { untaggedList, verifiedSection } from './fnLists.js';
+import { resultCell } from './result.js';
 import { tcFailSection } from './fnTcFail.js';
-import { verifyOwnersTable, verifyScopeNote } from './fnVerifyOwners.js';
+import { verifyOwnersTable } from './fnVerifyOwners.js';
 
-const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
-const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
-  'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope', 'explore.live-minutes']);
-
-// formal.base.backlog-open: the open count per surface (SPEC-scorecard-formal-tab §2).
-const surfaceSplit = (bySurface) => Object.entries(bySurface).map(([surface, n]) => `${surface} ${n}`).join(' · ');
-
-// A tile's extra line from its function (the coverage tile's scope, SPEC defect-verify-auto-mode B2).
-const TILE_EXTRAS = Object.freeze({ 'verify.coverage': verifyScopeNote });
-const tileExtra = (fn, r) => (TILE_EXTRAS[r.metricId] ? TILE_EXTRAS[r.metricId](fn) : '');
-
-const tile = (fn) => (r) => `<article class="tile">
-    <div class="tile-head"><span>${esc(r.metricId)}</span><span>${LOWER_IS_BETTER.has(r.metricId) ? '↓ lower is better' : ''}</span></div>
-    <h3>${esc(labelOf(r))}</h3>
-    ${SUBTITLES[r.metricId] ? `<p class="tile-sub">${esc(SUBTITLES[r.metricId])}</p>` : ''}
-    <div class="tile-value">${resultCell(r)}</div>
-    ${r.bySurface ? `<p class="note">${esc(surfaceSplit(r.bySurface))}</p>` : ''}
-    ${NOTES[r.metricId] ? `<p class="note">${esc(NOTES[r.metricId])}</p>` : ''}
-    ${tileExtra(fn, r)}
-    ${r.kind === 'rate' && ['ok', 'partial'].includes(r.state) ? unitsLink(r) : ''}
-  </article>`;
+import { compact, labelOf, tile } from './fnTile.js';
+import { focusBody } from './fnFocus.js';
+import { failIndexOf } from './fnDrill.js';
+import { areviewCostBlock } from './fnAreviewCost.js';
 
 // A list under a section: escapes come with /api/functions; the rest once the tab's own lists load.
 const sectionList = (fn, list, extras, tables) => {
@@ -65,21 +46,30 @@ const VISUALS = {
 const visualOf = (fn, s) => (fn.formal ? (s.visuals ?? (s.visual ? [s.visual] : [])).map((v) => VISUALS[v](fn.formal)).join('') : '');
 const tileGrid = (fn, s, byId) => (s.ids.length ? `<div class="tile-grid">${s.ids.map((id) => byId.get(id)).filter(Boolean).map(tile(fn)).join('')}</div>` : '');
 
-const section = (fn, byId, extras, tables) => (s, i) => `
+const sectionLists = (fn, s, extras, tables) => (s.lists ?? []).map((list) => sectionList(fn, list, extras, tables)).join('');
+const focusCtx = (byId, extras) => ({ byId, drills: extras.drills?.drills, failIndex: failIndexOf(extras.tcFail) });
+
+// A section with focus metrics (Automation review, SPEC areview-tab-disclosure D2); the others keep their layout.
+const focusSection = (fn, byId, extras, tables) => (s, i) => `
+  <section class="section" aria-labelledby="h-${fn.id}-${i}">
+    <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
+    ${focusBody(fn, s, focusCtx(byId, extras), sectionLists(fn, s, extras, tables))}
+  </section>`;
+
+const plainSection = (fn, byId, extras, tables) => (s, i) => `
   <section class="section" aria-labelledby="h-${fn.id}-${i}">
     <div class="section-head"><h2 id="h-${fn.id}-${i}">${esc(s.title)}</h2><p>${esc(s.who)}</p></div>
     ${tileGrid(fn, s, byId)}
     ${visualOf(fn, s)}
-    ${(s.lists ?? []).map((list) => sectionList(fn, list, extras, tables)).join('')}
+    ${sectionLists(fn, s, extras, tables)}
   </section>`;
 
+const section = (fn, byId, extras, tables) => (s, i) => (s.focus ? focusSection : plainSection)(fn, byId, extras, tables)(s, i);
+
 const BREAKDOWN = {
-  'automation-review': (extras, tables) => [
-    pipelineColumnsTable({ id: 'h-review-pipelines', title: 'Review metrics by pipeline', caption: 'The All pipelines value, then one column per pipeline, under the page filters.', ids: REVIEW_COLUMN_METRICS, data: extras.columns }),
-    pipelineColumnsTable({ id: 'h-cost-pipelines', title: 'Cost, attempts and retries by pipeline', caption: 'Attempts per triaged case and the share of triage cost spent on retries come from the skill\'s task metrics.', ids: COST_COLUMN_METRICS, data: extras.columns }),
-    tcFailSection(extras.tcFail, tables),
-    extras.pipelines ? pipelineSection(extras.pipelines) : '',
-  ].join(''),
+  // The review metrics by pipeline live in each metric's drill and the cost ones in the cost block's By pipeline
+  // table (SPEC areview-tab-disclosure D2, D3); the TC fail frequency closes the tab.
+  'automation-review': (extras, tables) => tcFailSection(extras.tcFail, tables),
   'automation-fix': () => '',
   // The AI-verified defects list last; Cost by defect → run → stage is "Tickets behind this" in the cost block
   // (SPEC defect-verify-auto-mode C4, C8).
@@ -95,7 +85,10 @@ const ownCost = (fn) => Boolean(fn.formal);
 // The blocks a tab layout names (fnConfig.js layoutOf); ctx: { fn, byId, extras, tables }.
 const BLOCKS = {
   sections: ({ fn, byId, extras, tables }) => SECTIONS[fn.id].map(section(fn, byId, extras, tables)).join(''),
-  cost: ({ fn }) => (ownCost(fn) ? '' : costBlock(fn, { recordGroups: RECORD_GROUPS[fn.id] ?? null })),
+  cost: ({ fn, extras, tables }) => {
+    if (ownCost(fn)) return '';
+    return fn.id === 'automation-review' ? areviewCostBlock(fn, extras, tables) : costBlock(fn, { recordGroups: RECORD_GROUPS[fn.id] ?? null });
+  },
   costSteps: ({ fn, tables }) => (fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''),
   breakdown: ({ fn, extras, tables }) => BREAKDOWN[fn.id](extras, tables, fn),
   newFeatureDefects: ({ extras, tables }) => (extras.aiDefects ? aiDefectSection('newFeature', extras.aiDefects, tables) : ''),
@@ -117,11 +110,6 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
     ${countStrip(fn)}</section>
   ${layoutOf(fn.id).map(block(ctx)).join('\n  ')}`;
 };
-
-// A card line: the rate and its k/n only; any other state keeps the full cell's wording.
-const compact = (r) => (r.kind === 'rate' && (r.state === 'ok' || r.state === 'partial') && r.value !== null
-  ? `<b>${esc(pct(r.value))} <small>${r.k}/${r.n}${r.state === 'partial' ? ' · partial' : ''}</small></b>`
-  : resultCell(r));
 
 const headline = (fn) => {
   const byId = new Map(fn.metrics.map((r) => [r.metricId, r]));
