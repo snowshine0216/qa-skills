@@ -8,8 +8,7 @@ const front = /^---\n([\s\S]*?)\n---/.exec(md)?.[1] ?? ''
 const section = (title) => md.split(/^## /m).find((s) => s.startsWith(title)) ?? ''
 
 describe('defect-verify SKILL.md (auto mode)', () => {
-  it('is version 3.4.0 and its description names auto mode as the default', () => {
-    expect(front).toMatch(/^version: 3\.4\.0$/m)
+  it('its description names auto mode as the default', () => {
     const description = /^description: (.*)$/m.exec(front)?.[1] ?? ''
     expect(description).toMatch(/auto mode \(the default\)/i)
     expect(description).toMatch(/interactive/i)
@@ -32,5 +31,34 @@ describe('defect-verify SKILL.md (auto mode)', () => {
     const queue = section('Queue')
     expect(queue).toContain('lib/qa-owners/consumption.json')
     expect(queue).toContain('--mine')
+  })
+})
+
+// docs/2026-11-28-defect-verify-auto-parallel/SPEC.md
+describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blocked and daily-comment rules)', () => {
+  const auto = section('Auto batch')
+  it('is version 3.5.0', () => {
+    expect(front).toMatch(/^version: 3\.5\.0$/m)
+  })
+  it('dispatches the Sonnet defect-verify-inclusion agent for every defect in one message, with the stage marker', () => {
+    expect(auto).toContain('agentName: "defect-verify-inclusion"')
+    expect(auto).toMatch(/one message/i)
+    expect(auto).toContain('DEFECT_VERIFY_STAGE=build-inclusion')
+  })
+  it('triages, then starts the verify bucket without asking', () => {
+    expect(auto).toContain('run.sh triage')
+    expect(auto).toMatch(/without asking/i)
+  })
+  it('falls back to tec-l-1183620 for waiting tickets and reuses inventory objects first', () => {
+    expect(auto).toContain('tec-l-1183620')
+    expect(auto).toContain('inclusion-original.json')
+    expect(auto).toContain('strategy-object-inventory/scripts/run.sh query')
+    expect(auto).toContain('record')
+  })
+  it('blocked needs tried workarounds, and one comment a day', () => {
+    expect(auto).toContain('workarounds')
+    expect(auto).toContain('run.sh comment-today')
+    expect(auto).toContain('--edit')
+    expect(auto).toContain('Posted by defect-verify (AI).')
   })
 })

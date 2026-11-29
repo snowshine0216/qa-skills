@@ -3,10 +3,12 @@
 // (dv-phase-1..7); the unphased "(between steps)" gap is muted; a failed or skipped stage carries a status class
 // and says so in its label. A run with no cost (usd null) is a hatched bar reading "cost unavailable", never $0, on
 // the cost measures (USD, tokens, AI time come from the record); its wall time still draws by stage.
-// The stage table gives each stage's status (as text), cost, time and facts; an unavailable run's cost cells say so.
+// The stage table gives each stage's status (as text), cost, time, model · thinking effort and facts; an unavailable
+// run's cost cells say so. A bar segment's label names its model · effort too, when the record has one.
 import { compactCount, duration, esc, usd } from '../format.js';
 import { NOT_RECORDED, barRow, isNum, stackedSvg } from './formalSvg.js';
 import { factText } from './fnDefectVerifyFacts.js';
+import { modelEffortCell, modelEffortText } from './fnCostStepTickets.js';
 
 export const PHASES = Object.freeze(['Jira read', 'Build inclusion', 'Case plan', 'Case verify', 'Verdict', 'Comment post', 'Apply']);
 export const secs = (s) => (isNum(s) ? duration(s * 1000) : NOT_RECORDED);
@@ -26,6 +28,12 @@ export const MEASURES = Object.freeze([
 const phaseClass = (stage) => (PHASES.includes(stage.phase) ? `dv-phase-${PHASES.indexOf(stage.phase) + 1}` : 'fr-muted');
 const statusClass = (stage) => (['failed', 'skipped'].includes(stage.status) ? ` dv-status-${stage.status}` : '');
 const stageHead = (s) => (s.phase ? `${s.phase} (${[s.name, s.status].filter(Boolean).join(', ')})` : [s.name, s.status].filter(Boolean).join(', '));
+// A stage's model and effort in the { models, efforts } shape the cost-by-step helpers take.
+const modelEffortOf = (s) => ({ models: s.model ? [s.model] : [], efforts: s.effort ? [s.effort] : [] });
+const modelSuffix = (s) => {
+  const text = modelEffortText(modelEffortOf(s));
+  return text === null ? '' : ` · ${text}`;
+};
 const shown = (v, fmt) => (isNum(v) ? esc(fmt(v)) : `<span class="note">${NOT_RECORDED}</span>`);
 
 const knownSum = (values) => (values.some(isNum) ? values.filter(isNum).reduce((a, b) => a + b, 0) : null);
@@ -38,7 +46,7 @@ const stageParts = (run, m) => {
   if (!run.stages.length) return [{ value: runTotal(run, m), cls: 'fv-step-a', data: { stage: 'stages not recorded' }, label: 'stages not recorded' }];
   return run.stages.map((s) => ({
     value: s[m.stage], cls: `${phaseClass(s)}${statusClass(s)}`, data: { phase: s.phase ?? s.name, stage: s.name },
-    label: `${stageHead(s)}: ${isNum(s[m.stage]) ? m.fmt(s[m.stage]) : NOT_RECORDED}`,
+    label: `${stageHead(s)}: ${isNum(s[m.stage]) ? m.fmt(s[m.stage]) : NOT_RECORDED}${modelSuffix(s)}`,
   }));
 };
 
@@ -73,10 +81,10 @@ const stageRow = (unavailable) => (s) => {
   const cost = costCell(unavailable);
   return `<tr><th scope="row">${esc(s.phase ?? s.name)}</th><td class="mono">${esc(s.name)}</td><td>${statusCell(s)}</td>
     <td class="num">${cost(s.usd, usd)}</td><td class="num">${cost(s.tokens, compactCount)}</td><td class="num">${cost(s.aiSeconds, secs)}</td>
-    <td class="num">${shown(s.wallSeconds, secs)}</td><td>${esc(factText(s.facts)) || '<span class="note">—</span>'}</td></tr>`;
+    <td class="num">${shown(s.wallSeconds, secs)}</td><td class="dv-model">${modelEffortCell(modelEffortOf(s))}</td><td>${esc(factText(s.facts)) || '<span class="note">—</span>'}</td></tr>`;
 };
 
-const STAGE_HEADERS = ['Phase', 'Stage', 'Status', 'USD', 'Tokens', 'AI time', 'Wall time', 'Facts'];
+const STAGE_HEADERS = ['Phase', 'Stage', 'Status', 'USD', 'Tokens', 'AI time', 'Wall time', 'Model · effort', 'Facts'];
 const STAGE_NUMERIC = new Set(['USD', 'Tokens', 'AI time', 'Wall time']);
 
 /** run → its stage table, or a one-line note when the record has no stages. */

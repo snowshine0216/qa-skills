@@ -3,7 +3,8 @@
 //   writeStamp({ runDir, phase }) -> { code, stderr }   appendTrace(runDir, record) -> { written, errors }
 //   end also uses readTrace, loadSession and writeFile (see costReport.mjs).
 // Recording (stamps, trace) never fails a run: problems become stderr warnings with exit 0.
-// The one exception is the order gate (stepGate.mjs): a gated open is refused with exit 2.
+// The exceptions are the order gate (stepGate.mjs) and, in auto mode, comment open (dailyCommentGate.mjs):
+// a refused open exits 2.
 import { join } from 'node:path'
 import { runtimeOf } from '../../../../../lib/run-receipt/session.mjs'
 import { firstFreeRunName, isIssueKey, isVerifyRunDir, runFolderName, VERIFY_OUTPUT } from './runDir.mjs'
@@ -13,6 +14,7 @@ import { reportSummary } from './costReport.mjs'
 import { endGapWarnings, writeEndMetrics } from './taskMetricsEnd.mjs'
 import { gateOf, missingGate, refusalLine } from './stepGate.mjs'
 import { buildModeRecord, MODE_FILE, parseModeFlag, readRunMode } from './runMode.mjs'
+import { commentOpenRefusal, writeEditTarget } from './dailyCommentGate.mjs'
 
 const ok = (stdout, stderr = '') => ({ code: 0, stdout, stderr })
 const usageError = (message) => ({ code: 1, stdout: '', stderr: `${message}\n` })
@@ -133,7 +135,10 @@ export const runStep = async (args, deps) => {
   if (error) return usageError(`step: ${error}`)
   const refusal = step.action === 'open' ? await gateRefusal(step.runDir, step.name, deps) : null
   if (refusal) return refusal
-  return ok('', warning(await recordStep(step, deps)))
+  const daily = await commentOpenRefusal(step, deps)
+  if (daily) return daily
+  const edit = step.edit === undefined ? '' : writeEditTarget(step.runDir, step.edit, deps)
+  return ok('', edit + warning(await recordStep(step, deps)))
 }
 
 // The `apply` step for `apply --run-dir`: a recorder whose calls return warning text (never throw).

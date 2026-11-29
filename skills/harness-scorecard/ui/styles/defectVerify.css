@@ -59,6 +59,8 @@
 .dv-detail h4 { margin: var(--s2) 0; font-size: 12px; font-weight: 600; }
 .dv-detail h4 small { color: var(--mute); font-weight: 400; }
 .dv-detail .table-scroll + .table-scroll, .dv-detail .dv-stages-none { margin-top: var(--s2); }
+/* The stage table's model · effort stays on one line; the table scrolls sideways in its .table-scroll when narrow. */
+.dv-stages .dv-model { white-space: nowrap; }
 .dv-bars { margin-block: var(--s3); padding-top: var(--s2); border-top: 1px dashed var(--line); }
 
 /* Runs: label | bar | value; the value carries the run id. */

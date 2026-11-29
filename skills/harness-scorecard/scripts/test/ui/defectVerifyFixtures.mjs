@@ -36,6 +36,12 @@ const fullSession = (day, times = MAIN_TIMES) => ({
   subagents: [{ usage: [entry(T(day, '01:05:00'), 20000)], active: [{ ts: T(day, '01:05:00'), ms: 120000 }] }],
 })
 
+// Run A's session log carried api requests (auto-mode A6): one opus/high request before read-ticket ends, one
+// medium in verdict; every stage then records the model and effort in force at its end.
+const withRequests = (session, day) => ({
+  ...session, main: { ...session.main, requests: [{ ts: T(day, '01:00:30'), model: OPUS, effort: 'high' }, { ts: T(day, '01:10:30'), model: OPUS, effort: 'medium' }] },
+})
+
 const FULL_FILES = {
   inclusion: { nextAction: 'VERIFY', prs: [{ n: 1 }], target: { env: 'env-1', container: 'build-7' } },
   cases: { cases: [{ id: 'c1' }, { id: 'c2' }], approvedBy: 'owner', revisions: 1 },
@@ -56,7 +62,7 @@ const verifyRecord = ({ key, runName, day, trace, session, files }) => {
   })
 }
 
-const RUN_A = verifyRecord({ key: 'BCIN-1', runName: '20261124T0100Z-claude', day: '24', trace: fullTrace('24'), session: fullSession('24'), files: FULL_FILES })
+const RUN_A = verifyRecord({ key: 'BCIN-1', runName: '20261124T0100Z-claude', day: '24', trace: fullTrace('24'), session: withRequests(fullSession('24'), '24'), files: FULL_FILES })
 const RUN_B = verifyRecord({
   key: 'BCIN-1', runName: '20261125T0100Z-claude', day: '25', trace: fullTrace('25', { confirmEnd: 'fail', commentEnd: 'skip' }), session: fullSession('25'), files: FULL_FILES,
 })

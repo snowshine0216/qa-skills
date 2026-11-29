@@ -62,6 +62,17 @@ describe('run usage requests (auto-mode A6)', () => {
     expect(run.mainRequests.map((r) => r.effort)).toEqual(['high'])
     expect(run.subagents[0].requests.map((r) => r.effort)).toEqual(['medium', 'max'])
   })
+  it('both carry the session main requests up to the run end as sessionRequests (the effort in force; never priced)', () => {
+    const single = singleRunUsage({ session: withReq, from: T('10:00:00'), to: T('10:10:00') })
+    expect(single.sessionRequests.map((r) => r.effort)).toEqual(['low', 'high'])
+    const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:01:00') }] }]
+    const share = runShareUsage({ session: withReq, selfId: 'A', runs })
+    expect(share.mainRequests).toEqual([])
+    expect(share.sessionRequests.map((r) => r.effort)).toEqual(['low'])
+  })
+  it('sessionRequests is null when the session log carried no requests', () => {
+    expect(singleRunUsage({ session, from: T('10:00:00'), to: T('10:10:00') }).sessionRequests).toBeNull()
+  })
 })
 
 describe('runEffortLevelOf', () => {
@@ -87,6 +98,18 @@ describe('runShareUsage (a batch run)', () => {
   it('is a reason for a run with no trace, or an unmeasured session', () => {
     expect(runShareUsage({ session, selfId: 'C', runs: [...runs, { id: 'C', windows: [] }] })).toEqual({ reason: 'SHARED_SESSION_NO_TRACE' })
     expect(runShareUsage({ session: { main: { measured: false, reason: 'x' }, subagents: [] }, selfId: 'A', runs })).toEqual({ reason: 'x' })
+  })
+})
+
+describe('subagent stage marker (P1.3)', () => {
+  const marked = { ...session, subagents: [{ ...session.subagents[0], stage: 'build-inclusion' }, { namesThisRun: true, usage: sub }] }
+  it('singleRunUsage carries each subagent stage (null when unmarked)', () => {
+    const run = singleRunUsage({ session: marked, from: T('09:00:00'), to: T('11:00:00') })
+    expect(run.subagents.map((s) => s.stage)).toEqual(['build-inclusion', null])
+  })
+  it('runShareUsage carries each subagent stage (null when unmarked)', () => {
+    const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:05:30') }] }]
+    expect(runShareUsage({ session: marked, selfId: 'A', runs }).subagents.map((s) => s.stage)).toEqual(['build-inclusion', null])
   })
 })
 

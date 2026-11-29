@@ -250,3 +250,61 @@ describe('verify.mjs comment --posted (record-only, subprocess)', () => {
     expect(comment.map((x) => x.lifecycle)).toEqual(['open', 'close'])
   })
 })
+
+describe('runComment one comment a day (P4.3)', () => {
+  const mine = (id) => ({ id, created: '2026-11-26T08:00:00.000+0000', author: { accountId: 'me' }, body: 'Posted by defect-verify (AI).' })
+  const autoDeps = (jira, over = {}) => fakeDeps({
+    env: { JIRA_BASE_URL: 'https://example.atlassian.net', DEFECT_VERIFY_TZ: 'UTC' },
+    mainRoot: () => '/main',
+    listDir: () => [],
+    readJson: (p) => {
+      if (p.endsWith('/mode.json')) return { mode: 'auto' }
+      throw new Error('ENOENT')
+    },
+    fetchComments: async () => jira,
+    fetchMyself: async () => ({ accountId: 'me' }),
+    ...over,
+  })
+  it('auto mode: --payload is refused (exit 2) and posts nothing while today\'s comment exists, also on --dry-run', async () => {
+    for (const extra of [[], ['--dry-run']]) {
+      const d = autoDeps([mine('30')])
+      const res = await runComment(args(...extra), d)
+      expect(res.code).toBe(2)
+      expect(res.stderr).toContain('comment 30;')
+      expect(d.log).toEqual({ traces: [], files: [], json: [], posted: [] })
+    }
+  })
+  it('auto mode: --payload posts when there is no comment today', async () => {
+    const d = autoDeps([])
+    expect((await runComment(args(), d)).code).toBe(0)
+    expect(d.log.posted).toHaveLength(1)
+  })
+})
+
+describe('runComment --posted after step comment open --edit (P4.3)', () => {
+  const OPEN = [...APPROVED, stage('comment', 'open', '03:00')]
+  const editDeps = (edit) => fakeDeps({
+    readTrace: () => OPEN,
+    isFile: () => false,
+    readJson: (p) => {
+      if (p === `${RUN_DIR}/comment-edit.json` && edit !== undefined) return { commentId: edit }
+      throw new Error('ENOENT')
+    },
+  })
+  const posted = ['BCIN-1', '--run-dir', RUN_DIR, '--posted', '1105694']
+  it('marks the receipt edited when comment-edit.json names the posted id', async () => {
+    const d = editDeps('1105694')
+    expect((await runComment(posted, d)).code).toBe(0)
+    expect(d.log.json[0].value).toMatchObject({ commentId: '1105694', edited: true })
+  })
+  it('leaves edited out for another id or no comment-edit.json', async () => {
+    for (const edit of ['99', undefined]) {
+      const d = editDeps(edit)
+      await runComment(posted, d)
+      expect(d.log.json[0].value).not.toHaveProperty('edited')
+    }
+  })
+  it('buildCommentReceipt takes an optional edited flag', () => {
+    expect(buildCommentReceipt({ key: 'BCIN-1', id: '42', at: 't', edited: true })).toMatchObject({ edited: true })
+  })
+})
