@@ -151,19 +151,6 @@ describe('the old function id rtt-verify in the query', () => {
   })
 })
 
-describe('/api/pipelines (pipeline → job → TC)', () => {
-  it('levels add up to the tab totals', () => {
-    const { body } = get('/api/pipelines')
-    expect(body.pipelines.map((p) => [p.key, p.tcCount, p.jobs.map((j) => [j.key, j.tcCount])])).toEqual([
-      ['reporteditor', 2, [['RE_A', 2]]], ['libraryhome', 1, [['AF_B', 1]]],
-    ])
-    expect(body.total).toBe(3)
-    const job = body.pipelines[0].jobs[0]
-    expect(job.metrics['areviewhand.conclusive']).toMatchObject({ k: 1, n: 1 })
-    expect(job.tcs.map((t) => t.tc).sort()).toEqual(['BCIN-9416_12', 'TC85100_3'])
-  })
-})
-
 describe('/api/verified (RTT: one row per AI-verified defect)', () => {
   it('lists every verify-labelled defect in the span with its outcome', () => {
     const { body } = get('/api/verified')
@@ -270,13 +257,6 @@ describe('/api/features → stage and last activity', () => {
 })
 
 describe('review fixes (Checkpoint C)', () => {
-  it('the drill levels add up to the tab metric, not just in TC counts', () => {
-    const drill = get('/api/pipelines').body
-    const total = get('/api/results').body.results.find((r) => r.metricId === 'areview.coverage')
-    expect(drill.pipelines.reduce((sum, p) => sum + p.metrics['areview.coverage'].n, 0)).toBe(total.n)
-    expect(drill.total).toBe(total.n + total.pending)
-  })
-
   it('a violated invariant shows as an error on the function tabs too, never a silent number', () => {
     const short = receipts.map((r) => (r.sourceId === 'jira' ? { ...r, itemsRead: 19, itemsExpected: 20 } : r))
     const body = apiResponse('/api/functions', new URLSearchParams(), { rows, receipts: short }, AS_OF).body

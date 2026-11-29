@@ -35,9 +35,9 @@ const get = (path) => apiResponse(path, new URLSearchParams(), ledger, '2026-11-
 const functions = get('/api/functions').functions
 const fn = (id) => functions.find((f) => f.id === id)
 
-// Each tab with the extras its page loads (api.js EXTRAS), so the lists render too.
+// The golden captures the lists loaded while metric drills still show their loading placeholders.
 const OTHER_TABS = {
-  'automation-review': () => ({ pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') }),
+  'automation-review': () => ({ untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') }),
   'automation-fix': () => ({}),
   'defect-verify': () => ({ verified: get('/api/verified') }),
   'formal-verification': () => ({}),
@@ -49,6 +49,14 @@ describe('other tabs keep their panel HTML (L1)', () => {
   })
   it.each(Object.keys(OTHER_TABS))('%s renders byte for byte with no extras loaded yet', async (id) => {
     await expect(functionPanel(fn(id))).toMatchFileSnapshot(`__snapshots__/fnPanel/${id}.bare.html`)
+  })
+
+  it('Automation review renders its metric drills after their extras load', () => {
+    const extras = { ...OTHER_TABS['automation-review'](), drills: get('/api/areview-drills') }
+    const html = functionPanel(fn('automation-review'), extras)
+    expect(html).toContain('class="mdrill"')
+    expect(html).toContain('data-fold="drill|defect.count|(no pipeline TC)"')
+    expect(html).not.toContain('mdrill-wait')
   })
 })
 

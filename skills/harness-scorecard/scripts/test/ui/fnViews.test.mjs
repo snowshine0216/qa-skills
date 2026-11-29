@@ -50,7 +50,7 @@ describe('tabs', () => {
 
 describe('function panels', () => {
   it('Automation review: its sections, cost · time · model, the defect to-do and the pipeline drill', () => {
-    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    const html = functionPanel(fn('automation-review'), { drills: get('/api/areview-drills'), untagged: get('/api/untagged') })
     ;['Product issue classification', 'Product issue confirmation', 'Defect filing', 'Cost · time · model', 'By pipeline'].forEach((h) => expect(html).toContain(h))
     // Review metrics only (SPEC-verify-areview-cost D3): no fix section, no Grok bot.
     expect(html).not.toContain('Automation script fixing')
@@ -65,7 +65,7 @@ describe('function panels', () => {
 
   // T22: the automation-review skills sit in the cost table, and the run wall time in the turnaround list.
   it('Automation review lists the automation-review skills and their run wall time', () => {
-    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    const html = functionPanel(fn('automation-review'), { drills: get('/api/areview-drills'), untagged: get('/api/untagged') })
     expect(html).toContain('automation-review hand check')
     expect(html).toContain('<span>Wall time per run</span>')
     expect(html).not.toContain('<span>duration.per-run:areview</span>')
@@ -73,7 +73,7 @@ describe('function panels', () => {
 
   // T22: the areview tiles are the page's way to the units behind them (and each unit's Evidence).
   it('Automation review has the automation-review triage and hand check sections with labelled tiles', () => {
-    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged') })
+    const html = functionPanel(fn('automation-review'), { drills: get('/api/areview-drills'), untagged: get('/api/untagged') })
     ;['Product issue classification', 'Product issue confirmation'].forEach((h) => expect(html).toContain(`>${h}</h2>`))
     ;['areview.coverage', 'areview.prod-precision', 'areview.script-precision', 'areview.image-precision', 'areview.rule-share', 'areviewhand.conclusive', 'areviewhand.blocked-by-scope']
       .forEach((id) => expect(html).toContain(`<span>${id}</span>`))
@@ -140,12 +140,12 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   it('defect keys are Jira links that open in a new tab', () => {
     const verified = functionPanel(fn('defect-verify'), { verified: get('/api/verified') })
     expect(verified).toContain(`<a class="mono jira-link" href="${JIRA}BCIN-1" target="_blank" rel="noopener noreferrer">BCIN-1</a>`)
-    const automation = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
+    const automation = functionPanel(fn('automation-review'), { drills: get('/api/areview-drills'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
     expect(automation).toContain(`href="${JIRA}BCIN-10818"`)
   })
 
   it('Automation review lists the AI regression defects (ai-discovered, Regression = Yes) and the Regression split', () => {
-    const html = functionPanel(fn('automation-review'), { pipelines: get('/api/pipelines'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
+    const html = functionPanel(fn('automation-review'), { drills: get('/api/areview-drills'), untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects') })
     expect(html).toContain('Regression defects found by AI <span class="muted">(1)</span>')
     expect(html).toContain(`href="${JIRA}BCIN-20"`)
     expect(html).toContain('Regression field only')

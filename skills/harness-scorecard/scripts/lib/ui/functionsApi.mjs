@@ -4,10 +4,8 @@ import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
 import { TASK_SOURCES, payingAttempts, taskShares } from '../metrics/taskCost.mjs'
-import { pipelineOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { FUNCTIONS, costStepSkillsOf, isReleaseScoped } from '../metrics/functions.mjs'
-import { pipelineDrill } from './pipelineDrill.mjs'
 import { areviewDrills } from './areviewDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
@@ -111,8 +109,6 @@ const functionsRoute = ({ ledger, options }) => {
   return reply(200, { functions, violations, meta: { asOf: options.asOf, filter: options.filter } })
 }
 
-const pipelinesRoute = ({ ledger, options }) => reply(200, pipelineDrill(ledger.rows, options, pipelineOf))
-
 // Automation review: each metric's units by pipeline → job → TC (SPEC areview-tab-disclosure D2).
 const areviewDrillsRoute = ({ ledger, options }) => reply(200, { drills: areviewDrills(ledger.rows, options) })
 
@@ -126,6 +122,6 @@ const aiDefectsRoute = ({ ledger, options }) => reply(200, aiDefects(ledger.rows
 const featuresRoute = ({ ledger, options }) => reply(200, { features: featureTable(ledger.rows, options), all: allFeaturesRow(ledger.rows, options) })
 
 export const FUNCTION_ROUTES = Object.freeze({
-  '/api/functions': functionsRoute, '/api/pipelines': pipelinesRoute, '/api/areview-drills': areviewDrillsRoute, '/api/verified': verifiedRoute,
+  '/api/functions': functionsRoute, '/api/areview-drills': areviewDrillsRoute, '/api/verified': verifiedRoute,
   '/api/untagged': untaggedRoute, '/api/features': featuresRoute, '/api/ai-defects': aiDefectsRoute,
 })

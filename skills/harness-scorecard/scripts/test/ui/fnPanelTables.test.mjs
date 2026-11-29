@@ -32,7 +32,7 @@ const JIRA = ['summary', 'project', 'release', 'assignee', 'status', 'labels']
 
 describe('every defect and feature table gets the Jira columns, filters and sorts (§4.8)', () => {
   const nft = functionPanel(fn('new-feature-test'), nftExtras)
-  const automation = functionPanel(fn('automation-review'), { untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects'), pipelines: get('/api/pipelines') })
+  const automation = functionPanel(fn('automation-review'), { untagged: get('/api/untagged'), aiDefects: get('/api/ai-defects'), drills: get('/api/areview-drills') })
   const verify = functionPanel(fn('defect-verify'), { verified: get('/api/verified') })
 
   it.each([
