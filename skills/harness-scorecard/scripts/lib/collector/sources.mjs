@@ -55,19 +55,27 @@ const runDelivery = (ctx, skillRows) => {
   return guarded('delivery', read, ctx.readAt, plan.receiptIds)
 }
 
+// ctx.progress (optional): (event) => void — a `source` event as each reader starts, and the github reader's
+// `step` events (collector/progress.mjs). Absent: no progress.
 // ctx: { paths, readAt, asOf, sources: Set, seenKeys: [key], storedDefectKeys: [key], storedRows: [row], githubCache,
 //   delivery?: { inputs, only, refresh, jira: { scriptPath?, run? }, gh: { run?, now?, sleep? }, cachePath } }
 // Jira runs after the skill readers so it can fetch the features their rows name (spec §4.8);
 // the stored rows cover a collect that does not read `skills`.
 export const runReaders = async (ctx) => {
-  const on = (s) => ctx.sources.has(s)
+  const progress = ctx.progress ?? (() => {})
+  const on = (s) => {
+    if (!ctx.sources.has(s)) return false
+    progress({ type: 'source', source: s })
+    return true
+  }
+  const githubStep = (p) => progress({ type: 'step', source: 'github', ...p })
   const output = join(ctx.paths.root, 'output')
   const fixjobs = on('fixjobs') ? await guarded('fixjobs', () => readFixJobs({ root: join(output, 'qa-wdio-fix-jobs'), readAt: ctx.readAt }), ctx.readAt) : EMPTY
   const skills = on('skills') ? await guarded('skills', () => readSkillRuns({ outputRoot: output, readAt: ctx.readAt }), ctx.readAt) : EMPTY
   const features = featureInputs(skills.rows, ctx.storedRows)
   const jira = on('jira') ? await guarded('jira', () => readJira({ readAt: ctx.readAt, seenKeys: ctx.seenKeys, features }), ctx.readAt) : EMPTY
   const defectKeys = [...new Set([...defectKeysOf(jira.rows), ...ctx.storedDefectKeys])].sort()
-  const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf, recordedPrTargets([...(skills.rows ?? []), ...ctx.storedRows])) }), ctx.readAt) : EMPTY
+  const github = on('github') ? await guarded('github', () => readGitHub({ readAt: ctx.readAt, defectKeys, ...githubInputs(ctx.githubCache, ctx.asOf, recordedPrTargets([...(skills.rows ?? []), ...ctx.storedRows])), onProgress: githubStep }), ctx.readAt) : EMPTY
   const usage = on('usage') ? await guarded('usage', () => readUsage(usageInputs(output)), ctx.readAt) : EMPTY
   // automation-review runs live under the primary checkout's output/ (the scorecard's own data root).
   const areview = on('areview') ? await guarded('areview', () => readAreview({ dataRoot: ctx.paths.root, readAt: ctx.readAt }), ctx.readAt) : EMPTY

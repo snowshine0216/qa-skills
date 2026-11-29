@@ -13,13 +13,13 @@ const SKILL_ROOT = fileURLToPath(new URL('../../..', import.meta.url))
 
 describe('serveOptions', () => {
   it('defaults to loopback on 8126', () => {
-    expect(serveOptions([])).toEqual({ ok: true, port: 8126, root: null, public: false })
+    expect(serveOptions([])).toEqual({ ok: true, port: 8126, root: null, public: false, verbose: false })
   })
   it('reads --port, --root and --public', () => {
-    expect(serveOptions(['--port', '8195', '--root', '/x', '--public'])).toEqual({ ok: true, port: 8195, root: '/x', public: true })
+    expect(serveOptions(['--port', '8195', '--root', '/x', '--public', '--verbose'])).toEqual({ ok: true, port: 8195, root: '/x', public: true, verbose: true })
   })
   it('a bad port is a usage error that names --public', () => {
-    expect(serveOptions(['--port', 'abc'])).toMatchObject({ ok: false, message: 'serve [--port 0-65535] [--root <qa-runs>] [--public]' })
+    expect(serveOptions(['--port', 'abc'])).toMatchObject({ ok: false, message: 'serve [--port 0-65535] [--root <qa-runs>] [--public] [--verbose]' })
   })
 })
 

@@ -19,6 +19,7 @@
   <link rel="stylesheet" href="styles/formal-model.css">
   <link rel="stylesheet" href="styles/featureRounds.css">
   <link rel="stylesheet" href="styles/defectVerify.css">
+  <link rel="stylesheet" href="styles/refreshProgress.css">
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -53,6 +54,7 @@
       <span id="freshness"></span>
       <button type="button" class="bar-button" id="refresh">Refresh now</button>
       <span id="load-status" role="status" aria-live="polite"></span>
+      <div id="refresh-progress" class="refresh-progress" role="status" aria-live="polite" hidden></div>
       <p id="read-only-note" class="read-only-note" role="note" hidden></p>
     </div>
     <div class="tabs" id="tabs" role="tablist" aria-label="Functions"></div>
