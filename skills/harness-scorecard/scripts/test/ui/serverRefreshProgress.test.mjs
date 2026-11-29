@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { startServer } from '../../lib/ui/server.mjs'
+import { processStartOf } from '../../lib/collector/processStart.mjs'
 
 const DEAD_PID = 2 ** 22 + 12345 // above macOS / Linux pid_max: never a live process
 
@@ -29,6 +30,16 @@ describe('GET /api/refresh/progress', () => {
   it('returns a running snapshot of a live collect as it is', async () => {
     writeSnapshot({ state: 'running', pid: process.pid, startedAt: 'a', updatedAt: 'b', sources: ['github'], current: { source: 'github', index: 1, step: 'defect-search', done: 25, total: 100 }, completed: [] })
     expect((await get()).body).toMatchObject({ state: 'running', current: { step: 'defect-search', done: 25, total: 100 } })
+  })
+
+  it('marks a running snapshot as stale when its pid now belongs to another process (start time differs)', async () => {
+    writeSnapshot({ state: 'running', pid: process.pid, processStart: 'Mon Jan  1 00:00:00 2001', startedAt: 'a', updatedAt: 'b', sources: [], current: null, completed: [] })
+    expect((await get()).body).toMatchObject({ state: 'stale' })
+  })
+
+  it('keeps a running snapshot whose pid and start time both match', async () => {
+    writeSnapshot({ state: 'running', pid: process.pid, processStart: await processStartOf(process.pid), startedAt: 'a', updatedAt: 'b', sources: [], current: null, completed: [] })
+    expect((await get()).body).toMatchObject({ state: 'running' })
   })
 
   it('marks a running snapshot whose process is gone as stale', async () => {

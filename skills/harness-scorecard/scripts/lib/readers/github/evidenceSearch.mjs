@@ -23,25 +23,33 @@ const asHits = (result, keys) => {
   return Array.isArray(result.value) ? result : { ok: false, issue: { ref: `search:${keys[0]}`, reason: 'NOT_A_LIST', detail: null } }
 }
 
-// → { evidence: { key: { mergedPrs, prs, checkedAt } }, warnings: [quarantine entry] }.
-// onProgress({ done, total }) after each call; `done` counts keys whose evidence is settled.
-export const searchEvidence = async (run, keys, { pause, readAt, batchSize = SEARCH_BATCH, limit = SEARCH_LIMIT, onProgress = () => {} }) => {
-  const queue = chunk(keys, batchSize)
-  const acc = { evidence: {}, warnings: [], calls: 0, done: 0 }
-  while (queue.length) {
-    const batch = queue.shift()
-    if (acc.calls > 0) await pause()
-    acc.calls += 1
-    const result = asHits(await callJson(run, batchSearchArgs(batch, limit), `search:${batch[0]}`), batch)
-    if (result.ok && result.value.length >= limit && batch.length > 1) {
-      const half = Math.ceil(batch.length / 2)
-      queue.unshift(batch.slice(0, half), batch.slice(half))
-      continue
-    }
-    if (result.ok) batch.forEach((key) => { acc.evidence[key] = evidenceFor(key, result.value, readAt) })
-    else acc.warnings.push(...failedKeys(batch, result.issue))
-    acc.done += batch.length
-    onProgress({ done: acc.done, total: keys.length })
+const merge = (a, b) => ({ evidence: { ...a.evidence, ...b.evidence }, warnings: [...a.warnings, ...b.warnings] })
+
+const settled = (batch, result, readAt) => (result.ok
+  ? { evidence: Object.fromEntries(batch.map((key) => [key, evidenceFor(key, result.value, readAt)])), warnings: [] }
+  : { evidence: {}, warnings: failedKeys(batch, result.issue) })
+
+// One batch, depth first: a batch that fills the limit may be cut off, so its halves are searched instead.
+const searchBatch = async (io, batch) => {
+  await io.beforeCall()
+  const result = asHits(await callJson(io.run, batchSearchArgs(batch, io.limit), `search:${batch[0]}`), batch)
+  if (result.ok && result.value.length >= io.limit && batch.length > 1) {
+    const half = Math.ceil(batch.length / 2)
+    return merge(await searchBatch(io, batch.slice(0, half)), await searchBatch(io, batch.slice(half)))
   }
-  return { evidence: acc.evidence, warnings: acc.warnings }
+  io.settledKeys(batch.length)
+  return settled(batch, result, io.readAt)
+}
+
+// → { evidence: { key: { mergedPrs, prs, checkedAt } }, warnings: [quarantine entry] }. Batches run one after
+// another, `pause` before every call but the first; onProgress({ done, total }) after each settled batch.
+export const searchEvidence = async (run, keys, { pause, readAt, batchSize = SEARCH_BATCH, limit = SEARCH_LIMIT, onProgress = () => {} }) => {
+  let calls = 0 // the I/O pacing and progress counters of this one read
+  let done = 0
+  const io = {
+    run, readAt, limit,
+    beforeCall: async () => { if (calls++ > 0) await pause() },
+    settledKeys: (n) => { done += n; onProgress({ done, total: keys.length }) },
+  }
+  return chunk(keys, batchSize).reduce(async (acc, batch) => merge(await acc, await searchBatch(io, batch)), Promise.resolve({ evidence: {}, warnings: [] }))
 }

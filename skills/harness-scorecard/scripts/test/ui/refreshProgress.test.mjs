@@ -34,6 +34,11 @@ describe('renderRefreshProgress', () => {
     expect(renderRefreshProgress({ ...running(null), state: 'stale' }, NOW)).toContain('stopped before it finished')
   })
 
+  it('says a collect ended with an error, and names it', () => {
+    const html = renderRefreshProgress({ ...running(null), state: 'error', error: 'ROWS_REJECTED <1>', seconds: 30 }, NOW)
+    expect(html).toContain('The last refresh ended with an error after 30s: ROWS_REJECTED &lt;1&gt;')
+  })
+
   it('escapes source and step names', () => {
     const html = renderRefreshProgress(running({ source: '<x>', index: 1, step: '<y>', done: 1, total: 2 }), NOW)
     expect(html).not.toContain('<x>')

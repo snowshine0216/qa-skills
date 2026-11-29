@@ -38,6 +38,7 @@ const finished = (progress) => (progress.completed?.length
 export const renderRefreshProgress = (progress, nowMs = Date.now()) => {
   if (!progress || progress.state === 'idle') return '';
   if (progress.state === 'stale') return '<span class="refresh-where">The last refresh stopped before it finished (its process is gone).</span>';
+  if (progress.state === 'error') return `<span class="refresh-where range-error">The last refresh ended with an error after ${duration(progress.seconds ?? 0)}: ${esc(progress.error ?? 'unknown')}</span>`;
   if (progress.state !== 'running') return '';
   return `${bar(progress.current)}<span class="refresh-where">${where(progress)}</span>`
     + `<span class="refresh-elapsed">${duration(elapsed(progress, nowMs))}</span>${finished(progress)}`;

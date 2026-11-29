@@ -157,12 +157,13 @@ const tableClick = (target) => {
   return true;
 };
 
-// The panel under Refresh: a collect started here, by the schedule or in a terminal is shown while it runs;
-// when one this page watched ends, the page reloads its data.
+// The panel under Refresh: a collect started here, by the schedule or in a terminal is shown while it runs.
+// When one this page watched but did not start ends, the page reloads its data (an error or stale end stays
+// in the panel, and the rows it did write are reloaded too).
 const progress = createRefreshProgress($('refresh-progress'), {
   onFinished: async (last) => {
-    progress.clear();
-    if (last?.state === 'done') { setStatus(`Refreshed in ${Math.round(last.seconds ?? 0)}s.`); await reload(); }
+    if (last.state === 'done') setStatus(`Refreshed in ${Math.round(last.seconds ?? 0)}s.`);
+    await reload();
   },
 });
 

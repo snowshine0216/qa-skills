@@ -17,7 +17,8 @@ import { RECEIPT_IDS, receiptOfKind, retireFamilies } from './families.mjs'
 import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from './merge.mjs'
 import { loadGithubCache, mergePrs, saveGithubCache } from './githubCache.mjs'
 import { loadDeliveryInputs } from '../readers/delivery/inputsRead.mjs'
-import { PROGRESS_FILE, createProgressSink } from './progress.mjs'
+import { PROGRESS_FILE } from './progress.mjs'
+import { createProgressSink } from './progressSink.mjs'
 import { releaseArgError } from '../readers/delivery/plan.mjs'
 
 const COMPLETE = ['ok', 'partial']
@@ -110,10 +111,14 @@ const progressSink = (paths, sources, verbose, writeProgress) => createProgressS
   path: join(paths.dir, PROGRESS_FILE), sources: ALL_SOURCES.filter((s) => sources.has(s)), verbose, ...(writeProgress ? { write: writeProgress } : {}),
 })
 
+// The snapshot's end follows the exit code, so a collect that rejected rows never reads `done` (review 2026-11-29). Pure.
+export const endEvent = ({ exitCode, rejected }) =>
+  ({ type: 'end', ok: exitCode === 0, error: exitCode === 0 ? null : `ROWS_REJECTED: ${rejected}` })
+
 const runWithProgress = async (paths, ctx, readAt, progress) => {
   try {
     const result = { ...summarize(await collectOnce(paths, { ...ctx, progress }, readAt)), sources: [...ctx.sources], readAt }
-    progress({ type: 'end', ok: true })
+    progress(endEvent(result))
     return result
   } catch (error) {
     progress({ type: 'end', ok: false, error: String(error.message).split('\n')[0] })

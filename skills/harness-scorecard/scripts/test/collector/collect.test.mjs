@@ -1,7 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { collectCommand, foldRejected } from '../../lib/collector/collect.mjs'
+import { collectCommand, endEvent, foldRejected } from '../../lib/collector/collect.mjs'
 import { ALL_SOURCES } from '../../lib/collector/sources.mjs'
 import { dataPaths } from '../../../../../lib/scorecard-ledger/paths.mjs'
 import { statusCommand } from '../../lib/cli/statusCommand.mjs'
@@ -81,5 +81,10 @@ describe('collect (real temp roots, real sqlite)', () => {
     const out = await collectCommand(paths, ['--root', join(main, 'no-such-qa-runs'), '--sources', 'areview'])
     expect(out).toMatchObject({ exitCode: 0, written: 4 })
     expect(out.receipts.map((r) => r.sourceId)).toEqual(['areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix'])
+  })
+
+  it('the progress end event follows the exit code: rejected rows end as an error', () => {
+    expect(endEvent({ exitCode: 0, rejected: 0 })).toEqual({ type: 'end', ok: true, error: null })
+    expect(endEvent({ exitCode: 1, rejected: 3 })).toEqual({ type: 'end', ok: false, error: 'ROWS_REJECTED: 3' })
   })
 })
