@@ -258,7 +258,7 @@
     <td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td></tr></tbody></table></div>
     <details class="cost-sessions" data-fold="records">
     <summary>Records behind this (1 records · 1 attempt)</summary>
-    <p class="note" id="h-areview-records">One row per attempt of each record: its stage (analyze, hand check, file, by the attempt kind) and whether it retried an earlier attempt of the same stage. Filter by pipeline, day, stage or attempt.</p>
+    <p class="note" id="h-areview-records">One row per attempt of each record: its stage (analyze, hand check, file, by the attempt kind) and whether it retried an earlier attempt of the same stage. A same-day re-run (a <code>-N</code> run) keeps its rows, marked re-run, and its attempts retry the base run's attempts of the same TC. Filter by pipeline, day, stage or attempt.</p>
     <div class="table-filters" role="group" aria-label="Filters">
     <label class="table-filter">Pipeline
       <select data-table="areview-records" data-column="pipeline"><option value="">All</option><option value="reports">reports</option></select></label><label class="table-filter">Day

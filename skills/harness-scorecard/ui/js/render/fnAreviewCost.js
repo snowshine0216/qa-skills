@@ -55,7 +55,7 @@ const COLUMNS = [
 const FILTERS = [['pipeline', 'Pipeline'], ['date', 'Day'], ['stage', 'Stage'], ['attempt', 'Attempt']];
 
 const attemptRow = (r) => `<tr>
-    <td>${esc(r.pipeline)}</td><td class="mono">${esc(r.date)}</td><th scope="row" class="mono">${esc(r.subject)}${r.run ? `<br>${note(r.run)}` : ''}</th><td>${esc(r.stage)}</td>
+    <td>${esc(r.pipeline)}</td><td class="mono">${esc(r.date)}</td><th scope="row" class="mono">${esc(r.subject)}${r.run ? `<br>${note(r.run)}` : ''}${r.rerunOf ? `<br>${note(`re-run of ${r.rerunOf}`)}` : ''}</th><td>${esc(r.stage)}</td>
     <td>${esc(r.attempt)} <span class="note">#${esc(r.n)} ${esc(r.kind)}${r.outcome ? ` → ${esc(r.outcome)}` : ''}</span></td>
     <td class="mono">${esc(r.model ?? '—')}${r.effort ? `<br>${note(`effort ${r.effort}`)}` : ''}</td>
     <td class="num">${Number.isFinite(r.costUsd) ? esc(usd(r.costUsd)) : note('not reported')}</td>
@@ -66,7 +66,7 @@ const recordsFold = (fn, tables) => {
   const rows = recordAttemptRows(fn.records);
   return `<details class="cost-sessions" data-fold="records">
     <summary>Records behind this (${fn.records?.length ?? 0} records · ${plural(rows.length, 'attempt')})</summary>
-    <p class="note" id="h-${RECORDS_TABLE}">One row per attempt of each record: its stage (analyze, hand check, file, by the attempt kind) and whether it retried an earlier attempt of the same stage. Filter by pipeline, day, stage or attempt.</p>
+    <p class="note" id="h-${RECORDS_TABLE}">One row per attempt of each record: its stage (analyze, hand check, file, by the attempt kind) and whether it retried an earlier attempt of the same stage. A same-day re-run (a <code>-N</code> run) keeps its rows, marked re-run, and its attempts retry the base run's attempts of the same TC. Filter by pipeline, day, stage or attempt.</p>
     ${dataTable({ id: RECORDS_TABLE, labelledBy: `h-${RECORDS_TABLE}`, tableClass: 'cost-table areview-records-table', columns: COLUMNS, filterColumns: FILTERS, rows, view: tableView(tables, RECORDS_TABLE), rowHtml: attemptRow, empty: 'No record in this span.' })}
   </details>`;
 };

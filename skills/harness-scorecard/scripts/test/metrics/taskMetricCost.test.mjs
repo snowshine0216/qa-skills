@@ -104,6 +104,17 @@ describe('new areview metrics', () => {
     expect(run('areview.human-minutes', rows).value).toBe(7)
     expect(run('areview.human-minutes', []).state).toBe('unavailable')
   })
+  // Issue #1307: grid:2026-11-26-2 re-ran TC9_01 of grid:2026-11-26 the same day.
+  it('a same-day re-run is a retry of its base run: one case, its attempts are retries, Spend keeps both', () => {
+    const rerunRows = [
+      tm('a', { tcId: 'TC9_01', runId: 'grid:2026-11-26', attempts: [attempt(1, 'judge', 1), attempt(2, 'judge-repair', 2)] }),
+      tm('b', { tcId: 'TC9_01', runId: 'grid:2026-11-26-2', attempts: [attempt(1, 'judge', 4)] }),
+    ]
+    expect(run('areview.attempts-mean', rerunRows)).toMatchObject({ value: 3, runs: 1 })
+    expect(run('areview.retry-cost-share', rerunRows)).toMatchObject({ retryUsd: 6, totalUsd: 7 })
+    expect(run('areview.retry-cost-share', rerunRows).value).toBeCloseTo(6 / 7)
+    expect(run('cost.total:automation-review', rerunRows).value).toBe(7)
+  })
   it('all three are catalogued and break down by pipeline and platform version', () => {
     ;['areview.attempts-mean', 'areview.retry-cost-share', 'areview.human-minutes'].forEach((id) => {
       expect(catalogEntry(id).dims).toEqual(expect.arrayContaining(['pipeline', 'platform-version', 'attempt']))

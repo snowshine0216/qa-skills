@@ -34,6 +34,10 @@ That merges the old **By pipeline** and **Review metrics by pipeline** tables in
 - **Records behind this**: one row per record × stage (analyze / hand check / file, by attempt kind), with that
   stage's attempts, cost and time; first or retry (an attempt n > 1). Filter by pipeline, day, stage or attempt,
   10 rows a page.
+- **Same-day re-runs** (issue #1307): a `-N` run (`grid:2026-11-26-2`) keeps its records in Spend and in the
+  records table, its rows marked `re-run of <base run>`. For first / retry, `areview.attempts-mean` and
+  `areview.retry-cost-share`, a job × TC of the re-run is the same case as that job × TC of the base run: its
+  attempts follow the base run's, so they are retries. METRICS-CATALOG.md "Same-day re-runs" holds the rule.
 - Then Per skill, Turnaround, Cost by stage and TC fail frequency.
 
 Opened folds stay open across a table sort, filter or page.

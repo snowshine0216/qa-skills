@@ -542,9 +542,21 @@ areview metric plus `attempt`):
 | id | Question | Population | Value |
 |---|---|---|---|
 | `areview.cost-usd` | *Not a separate metric:* the cost of a review is `cost.total:automation-review` (one sum, no second definition). | | |
-| `areview.attempts-mean` | How many attempts does a triaged case take? Lower is better | `failure_triage` records in scope | mean of `facts.attempt` (a rule decision is attempt 1) |
-| `areview.retry-cost-share` | How much of the triage cost is retries? Lower is better | `failure_triage` records in scope with every attempt cost known | cost of attempts with `n > 1` ÷ cost of all attempts; unavailable `COST_NOT_REPORTED` when none is known |
+| `areview.attempts-mean` | How many attempts does a triaged case take? Lower is better | `failure_triage` records in scope, grouped into cases (below) | Σ `facts.attempt` ÷ the number of cases (a rule decision is attempt 1); `runs` is the case count |
+| `areview.retry-cost-share` | How much of the triage cost is retries? Lower is better | `failure_triage` records in scope with every attempt cost known | cost of the case attempts numbered `n > 1` ÷ cost of all attempts; unavailable `COST_NOT_REPORTED` when none is known |
 | `areview.human-minutes` | How long did people work on the reviews? Lower is better | `failure_triage` and `review_run` records in scope | sum of `human_intervention_minutes` (what a person reported, else 0) |
+
+**Same-day re-runs** (issue #1307). automation-review writes a re-run of the same pipeline and day to a sibling
+`-N` folder, run id `<pipeline>:<day>-N` (`reporteditor:2026-11-21-2`). A **case** is one job × TC of a base run
+together with the same job × TC in its `-N` re-runs; its attempts are numbered across the records, base run first,
+then the re-runs by `N`. So a re-run adds attempts (retries) to a case, never a case: `areview.attempts-mean`
+divides by cases and `areview.retry-cost-share` counts every re-run attempt as a retry when the base run triaged
+the same job × TC (a job × TC only the re-run triaged is a case of its own, starting at attempt 1). A record with
+no TC is its own case. Spend (`cost.total:automation-review` and every `cost.*` / `time.*` total) and the
+**Records behind this** table keep every record: the money was spent. The records table marks a re-run's rows
+`re-run of <base run>` and decides first / retry across the case the same way. The `attempt` dimension still
+splits by the record's own `facts.attempt`. The TC lane (`pipeline-tc`) reads no `-N` folder, so the review
+rates are unchanged.
 
 **`areview.tc-fail-frequency`** (kind `view`, not a rate: no k, n or CI). Which TCs fail again and again,
 per pipeline. One entry per (pipeline, TC):
