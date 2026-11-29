@@ -2,7 +2,7 @@
 //   --posted <id> [--url <https url>] [--payload <file>]  record-only (commentRecord.mjs): the agent posted
 //       through the Atlassian MCP HTML path inside an open comment step; no Jira call, the payload is never sent.
 //   --payload <{"body": ADF} file>  post through jira-cli comment-jira.sh inside its own comment step,
-//       behind the approve-verdict gate.
+//       behind the approve-verdict gate; in auto mode refused while today's defect-verify comment exists (P4.3).
 // All I/O arrives through deps:
 //   env   now()   isDir(path)   isFile(path)   readTrace(runDir)   readText(path)   appendTrace(runDir, record)
 //   writeFile(path, text)   writeJson(path, value)   postComment(key, payloadPath) -> { key, id }
@@ -10,6 +10,7 @@
 import { isIssueKey, isVerifyRunDir } from './runDir.mjs'
 import { gateRefusal, recordStep } from './runVerbs.mjs'
 import { runCommentRecord } from './commentRecord.mjs'
+import { dailyCommentRefusal } from './dailyCommentGate.mjs'
 import { buildCommentReceipt, commentStep, copyPayload, describe, warning, writeReceipt } from './commentFiles.mjs'
 
 export { buildCommentReceipt }
@@ -108,7 +109,7 @@ const post = async (req, deps) => {
 const dryRun = (req) => result(0, `Dry run: would post ${req.payload} (${Buffer.byteLength(req.text)} bytes) as a comment on ${req.key}; nothing written.\n`, '')
 
 const runCommentPost = async (req, deps) => {
-  const refusal = await gateRefusal(req.runDir, 'comment', deps)
+  const refusal = (await gateRefusal(req.runDir, 'comment', deps)) ?? (await dailyCommentRefusal({ runDir: req.runDir, use: 'post' }, deps))
   if (refusal) return refusal
   return req.dryRun ? dryRun(req) : post(req, deps)
 }

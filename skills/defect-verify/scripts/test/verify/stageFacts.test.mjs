@@ -29,6 +29,7 @@ const trace = [stage('build-inclusion', 'open', '01:00:00'), stage('build-inclus
 
 const NULL_FACTS = {
   linked_prs: null, inclusion_next_action: null, inclusion_checks: null, inclusion_build: null, install_app: null,
+  inclusion_fallback: null, inclusion_original_next_action: null,
   cases_planned: null, cases_approved: null, case_plan_revisions: null,
   cases_passed: null, cases_failed: null, cases_blocked: null, screenshots: null,
   verdict_proposed: null, verdict_corrected: null, comment_posted: null, comment_id: null,
@@ -44,6 +45,7 @@ describe('stageFactsOf', () => {
     const facts = stageFactsOf({ inclusion, cases, results, apply, receipt, trace, screenshotFiles: 5 })
     expect(facts).toEqual({
       linked_prs: 2, inclusion_next_action: 'WAITING_FOR_BUILD', inclusion_checks: 2, inclusion_build: '11.6.1200.0162', install_app: 0,
+      inclusion_fallback: 0, inclusion_original_next_action: null,
       cases_planned: 3, cases_approved: 2, case_plan_revisions: null,
       cases_passed: 2, cases_failed: 1, cases_blocked: 1, screenshots: 5,
       verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1105694',
@@ -58,6 +60,17 @@ describe('stageFactsOf', () => {
 
   it('INSTALL_APP is install_app 1; an untraced inclusion still counts one check', () => {
     expect(stageFactsOf({ inclusion: { ...inclusion, nextAction: 'INSTALL_APP' } })).toMatchObject({ install_app: 1, inclusion_checks: 1 })
+  })
+
+  it('a fallback re-check (inclusion-original.json beside inclusion.json) is inclusion_fallback 1 with the original next action (P3.4)', () => {
+    const original = { ...inclusion, nextAction: 'AWAIT_ENV_UPGRADE' }
+    expect(stageFactsOf({ inclusion: { ...inclusion, nextAction: 'VERIFY' }, inclusionOriginal: original }))
+      .toMatchObject({ inclusion_fallback: 1, inclusion_next_action: 'VERIFY', inclusion_original_next_action: 'AWAIT_ENV_UPGRADE' })
+    expect(stageFactsOf({ inclusion, inclusionOriginal: { key: 'X' } })).toMatchObject({ inclusion_fallback: 1, inclusion_original_next_action: null })
+  })
+
+  it('without inclusion.json the fallback facts are null, even when an original exists', () => {
+    expect(stageFactsOf({ inclusionOriginal: inclusion })).toMatchObject({ inclusion_fallback: null, inclusion_original_next_action: null })
   })
 
   it('a corrected verdict (apply differs from results) is verdict_corrected 1', () => {

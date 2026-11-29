@@ -5,6 +5,8 @@ import { runComment } from './comment.mjs'
 import { runOwner } from './owner.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
+import { runTriage } from './triage.mjs'
+import { runCommentToday } from './commentToday.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
 import { PILOT_USAGE, runPilot } from '../pilot/cli.mjs'
 import { ENVS_USAGE, runEnvs } from '../envs/cli.mjs'
@@ -28,16 +30,25 @@ export const USAGE = [
   '        Alternative: post the comment ({"body": <ADF>}) with jira-cli comment-jira.sh inside a comment step;',
   '        save comment.json and comment-receipt.json. Refused (exit 2) until approve-verdict closed ok.',
   '        --dry-run (either mode): check the inputs and the gate, print what would happen, write nothing.',
+  '  comment-today <KEY> [--json] [--run-dir <RUN_DIR>]',
+  '        Read-only: today\'s defect-verify comments on the key (every run\'s comment-receipt.json, plus your Jira',
+  '        comments of today naming defect-verify). Today is the day in DEFECT_VERIFY_TZ, else the machine time zone.',
+  '        Prints <commentId> <createdAt> receipt|jira <RUN_DIR|->, or none.',
   '  owner <KEY> [--json]                             Read-only: the defect\'s QA Owner, else its assignee, as',
   '                                                   { accountId, displayName, source: qa-owner|assignee|none }',
   '  start <KEY> [--mode auto|interactive]            Create the run folder at the main checkout, write mode.json',
   '                                                   (default auto), stamp start, print RUN_DIR=<path>',
-  '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]',
+  '  step <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>] [--edit <commentId>]',
   '        Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,',
   '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.',
   '        Interactive runs only: opening comment or apply needs approve-verdict closed ok; browser-confirm',
   '        needs approve-cases. An auto-mode run (and its comment and apply) has no gate.',
-  '  end <RUN_DIR>                                    Close any open step as failed (not closed), stamp the end,',
+  '        Auto mode: comment open is refused (exit 2) while today\'s defect-verify comment exists (comment-today)',
+  '        or a blocked verdict lacks results.json blocked { reason, workarounds }; --edit <id> (comment open only)',
+  '        allows one of today\'s ids, to edit that comment in place.',
+  '  triage <RUN_DIR>... [--json]                     Read-only: bucket runs by inclusion.json into verify, install,',
+  '                                                   fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)',
+  '  end <RUN_DIR>                                Close any open step as failed (not closed), stamp the end,',
   '                                                   write the cost report and print its totals line;',
   '                                                   warn about each artifact whose step was never recorded',
   '  report <RUN_DIR> [--json]                        Rebuild <RUN_DIR>/cost_report.json and .md from trace.jsonl',
@@ -69,8 +80,8 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
-const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs'])
+const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, 'comment-today': runCommentToday, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs', 'comment-today'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).
 const thrown = (verb, e) => {

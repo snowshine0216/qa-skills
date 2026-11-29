@@ -21,3 +21,13 @@ describe('stagesOf: phase fallback for records written before phases (C5)', () =
     expect(stagesOf({ steps: [step('(between steps)'), step('mystery')] }).map((s) => s.phase)).toEqual([null, null])
   })
 })
+
+describe('stagesOf: model and thinking effort per stage', () => {
+  it('carries the step model and effort', () => {
+    const [s] = stagesOf({ steps: [step('read-ticket', { model: 'claude-opus-5-5', effort: 'high' })] })
+    expect(s).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' })
+  })
+  it('is null when the step records neither', () => {
+    expect(stagesOf({ steps: [step('read-ticket')] })[0]).toMatchObject({ model: null, effort: null })
+  })
+})

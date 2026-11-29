@@ -117,8 +117,26 @@ describe('Defect verify drilldown: a defect expands to its runs and stages', () 
     const table = bodyOf('BCIN-1').querySelectorAll('table.dv-stages')[0]
     const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.cells].map((c) => c.textContent.trim()))
     const inclusion = rows.find((r) => r[1] === 'build-inclusion')
-    expect(inclusion).toEqual(['Build inclusion', 'build-inclusion', 'ok', '$0.01', '3.0k', '4 s', '1 min', 'VERIFY, 1 check, build build-7'])
+    expect(inclusion).toEqual(['Build inclusion', 'build-inclusion', 'ok', '$0.01', '3.0k', '4 s', '1 min', 'not recorded', 'VERIFY, 1 check, build build-7'])
     expect(rows.find((r) => r[1] === '(between steps)')[0]).toBe('(between steps)')
+  })
+
+  it('the stage table names each stage\'s model and thinking effort; "not recorded" when the record has neither', () => {
+    const heads = [...host.querySelector('table.dv-stages').querySelectorAll('thead th')].map((th) => th.textContent.trim())
+    expect(heads).toEqual(['Phase', 'Stage', 'Status', 'USD', 'Tokens', 'AI time', 'Wall time', 'Model · effort', 'Facts'])
+    const [, runA] = bodyOf('BCIN-1').querySelectorAll('table.dv-stages')
+    const cell = (name) => [...runA.querySelectorAll('tbody tr')].find((tr) => tr.cells[1].textContent === name).cells[7].textContent.trim()
+    expect(cell('read-ticket')).toBe('claude-opus-5-5 · high')
+    expect(cell('approve-cases')).toBe('claude-opus-5-5 · high')
+    expect(cell('verdict')).toBe('claude-opus-5-5 · medium')
+    expect(runBlocks('BCIN-1', 'usd')[1].querySelector('svg').getAttribute('aria-label')).toContain('Jira read (read-ticket, ok): $0.01 · claude-opus-5-5 · high')
+    expect(runBlocks('BCIN-1', 'usd')[0].querySelector('svg').getAttribute('aria-label')).not.toContain('claude-opus-5-5 ·')
+  })
+
+  it('the model · effort cell stays on one line (the stage table scrolls sideways in its .table-scroll on mobile)', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../../ui/styles/defectVerify.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    expect(css).toMatch(/\.dv-stages\s+\.dv-model\s*\{[^}]*white-space:\s*nowrap/)
+    expect(host.querySelector('table.dv-stages td.dv-model')).not.toBeNull()
   })
 
   it('a failed or skipped stage shows its status as text in the table and in the bar label', () => {
@@ -153,6 +171,7 @@ describe('Defect verify drilldown: a defect expands to its runs and stages', () 
     const read = rows.find((r) => r[1] === 'read-ticket')
     expect(read.slice(0, 4)).toEqual(['Jira read', 'read-ticket', 'ok', 'cost unavailable'])
     expect(read[6]).toBe('1 min')
+    expect(read[7]).toBe('not recorded')
   })
 
   it('a run with no cost draws its wall-time bar by stage; the cost measures stay hatched', () => {

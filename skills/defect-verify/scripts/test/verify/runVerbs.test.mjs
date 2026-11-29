@@ -216,6 +216,8 @@ describe('runStep order gate (SPEC-verify-metrics V4)', () => {
     const d = fakeDeps({
       readTrace: () => { throw new Error('must not read') },
       readJson: (p) => { reads.push(p); return { mode: 'auto', at: 'x' } },
+      fetchComments: async () => [],
+      fetchMyself: async () => ({ accountId: 'me' }),
     })
     for (const name of ['comment', 'apply', 'browser-confirm']) expect((await runStep([RUN_DIR, name, 'open'], d)).code).toBe(0)
     expect(reads[0]).toBe(`${RUN_DIR}/mode.json`)
@@ -267,5 +269,52 @@ describe('recordStep', () => {
   it('returns an empty string when written', async () => {
     const warning = await recordStep({ runDir: RUN_DIR, name: 'apply', action: 'open', status: 'ok', note: null }, fakeDeps())
     expect(warning).toBe('')
+  })
+})
+
+describe('runStep comment open: blocked evidence and one comment a day (P4.1, P4.3)', () => {
+  const mine = (id) => ({ id, created: '2026-11-21T08:00:00.000+0000', author: { accountId: 'me' }, body: 'Posted by defect-verify (AI).' })
+  const autoRun = ({ results = { verdict: 'pass' }, jira = [], ...over } = {}) => {
+    const writes = []
+    const d = fakeDeps({
+      env: { DEFECT_VERIFY_TZ: 'UTC' },
+      readTrace: () => { throw new Error('must not read') },
+      readJson: (p) => {
+        if (p.endsWith('/mode.json')) return { mode: 'auto' }
+        if (p.endsWith('/results.json')) return results
+        throw new Error('ENOENT')
+      },
+      writeJson: (p, v) => { writes.push([p, v]) },
+      fetchComments: async () => jira,
+      fetchMyself: async () => ({ accountId: 'me' }),
+      ...over,
+    })
+    return { d, writes }
+  }
+  it('refuses with exit 2 and records nothing when today\'s comment exists', async () => {
+    const { d } = autoRun({ jira: [mine('30')] })
+    const res = await runStep([RUN_DIR, 'comment', 'open'], d)
+    expect(res.code).toBe(2)
+    expect(res.stderr).toContain('comment 30;')
+    expect(d.log.traces).toEqual([])
+  })
+  it('refuses an unproven blocked verdict', async () => {
+    const { d } = autoRun({ results: { verdict: 'blocked' } })
+    const res = await runStep([RUN_DIR, 'comment', 'open'], d)
+    expect(res.code).toBe(2)
+    expect(res.stderr).toMatch(/blocked/)
+  })
+  it('--edit <today\'s id> opens the step and writes comment-edit.json', async () => {
+    const { d, writes } = autoRun({ jira: [mine('30')] })
+    const res = await runStep([RUN_DIR, 'comment', 'open', '--edit', '30'], d)
+    expect(res).toEqual({ code: 0, stdout: '', stderr: '' })
+    expect(writes).toEqual([[`${RUN_DIR}/comment-edit.json`, { commentId: '30' }]])
+    expect(d.log.traces).toHaveLength(1)
+  })
+  it('--edit with another id is refused and writes nothing', async () => {
+    const { d, writes } = autoRun({ jira: [mine('30')] })
+    expect((await runStep([RUN_DIR, 'comment', 'open', '--edit', '31'], d)).code).toBe(2)
+    expect(writes).toEqual([])
+    expect(d.log.traces).toEqual([])
   })
 })

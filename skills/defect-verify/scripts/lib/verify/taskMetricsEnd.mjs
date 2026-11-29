@@ -22,7 +22,7 @@ import { batchEffortOf, readRunEffort, runEffortOf } from './runEffort.mjs'
 import { readRunMode } from './runMode.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
-const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
+const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'inclusion-original.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
 const IMAGE = /\.(png|jpe?g)$/i
 
 const tryOr = (fn, fallback) => {
@@ -35,7 +35,7 @@ const tryOr = (fn, fallback) => {
 
 const readArtifacts = (runDir, deps) => {
   const json = (file) => tryOr(() => deps.readJson(join(runDir, file)), null)
-  return { apply: json('apply.json'), results: json('results.json'), inclusion: json('inclusion.json'), cases: json('cases.json'), receipt: json('comment-receipt.json') }
+  return { apply: json('apply.json'), results: json('results.json'), inclusion: json('inclusion.json'), inclusionOriginal: json('inclusion-original.json'), cases: json('cases.json'), receipt: json('comment-receipt.json') }
 }
 
 const screenshotsOf = (runDir, deps) => deps.listDir(join(runDir, 'screenshots')).filter((f) => IMAGE.test(f)).sort()

@@ -1,4 +1,4 @@
-// gh argument lists. Pure. Read-only commands only: `pr list`, `pr view`, `search prs`, `api` GET.
+// gh argument lists. Pure. Read-only commands only: `pr list`, `pr view`, `search prs` (evidenceSearch.mjs), `api` GET.
 // Scope (SPEC-jira-github-reader owner decision 3): fix PRs in mstr-kiai/web-dossier, authoring PRs
 // in mstr-kiai/visualization-googlemaps and mstr-modules/types-mojo (names verified 2026-11-14).
 export const AUTHOR = 'xuyin_mstr'
@@ -14,7 +14,6 @@ const PR_FIELDS = 'number,title,state,createdAt,updatedAt,mergedAt,closedAt,body
 const REVERT_FIELDS = 'number,title,body,state,createdAt'
 const LIST_LIMIT = '1000'
 const REVERT_LIMIT = '300'
-const SEARCH_LIMIT = '100'
 
 const scopeSearch = (cutoff, since) => [`created:>=${cutoff}`, ...(since ? [`updated:>=${since}`] : [])].join(' ')
 
@@ -44,6 +43,3 @@ export const prCommitsArgs = ({ repo, number }) => ['api', `repos/${repo}/pulls/
 // One commit's check runs and commit statuses (the latest status per context).
 export const checkRunsArgs = ({ repo, sha }) => ['api', `repos/${repo}/commits/${sha}/check-runs?per_page=100`, '--method', 'GET']
 export const statusArgs = ({ repo, sha }) => ['api', `repos/${repo}/commits/${sha}/status?per_page=100`, '--method', 'GET']
-
-export const searchArgs = (key) =>
-  ['search', 'prs', key, 'in:title', '--owner', 'mstr-kiai', '--merged', '--limit', SEARCH_LIMIT, '--json', 'repository,number,title']

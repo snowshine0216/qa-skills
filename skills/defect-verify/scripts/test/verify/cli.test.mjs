@@ -295,7 +295,9 @@ describe('runVerify apply --run-dir', () => {
   })
 
   describe('auto mode (auto-mode A3)', () => {
-    const auto = (over = {}) => traced({ readJson: () => ({ mode: 'auto', at: 'x' }), readTrace: () => [], ...over })
+    const BLOCKED = { verdict: 'blocked', blocked: { reason: 'env down', workarounds: ['fallback env also down'] } }
+    const autoReader = (results) => (p) => (p.endsWith('/results.json') ? results : { mode: 'auto', at: 'x' })
+    const auto = (over = {}) => traced({ readJson: autoReader(BLOCKED), readTrace: () => [], ...over })
     it('an auto run applies without --confirmed or approve-verdict: label, then the close on pass', async () => {
       const d = auto()
       const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
@@ -312,6 +314,27 @@ describe('runVerify apply --run-dir', () => {
         expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', `ai-verify-${verdict}`, '--no-input']])
         expect(d.fetched).toEqual([])
       }
+    })
+    it('blocked without results.json blocked evidence is refused (exit 2) before any Jira call (P4.1)', async () => {
+      for (const results of [{ verdict: 'blocked' }, { verdict: 'pass' }]) {
+        const d = auto({ readJson: autoReader(results) })
+        const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--run-dir', RUN_DIR], d)
+        expect(res.code).toBe(2)
+        expect(res.stderr).toMatch(/refused: .*blocked/)
+        expect(d.calls).toEqual([])
+        expect(d.traces).toEqual([])
+        expect(d.written).toEqual([])
+      }
+    })
+    it('pass and failed do not need blocked evidence (P4.1)', async () => {
+      for (const verdict of ['pass', 'failed']) {
+        const d = auto({ readJson: autoReader({ verdict }) })
+        expect((await runVerify(['apply', 'BCIN-1', '--verdict', verdict, '--run-dir', RUN_DIR], d)).code).toBe(0)
+      }
+    })
+    it('an interactive run applies blocked without blocked evidence (P4.1 is auto only)', async () => {
+      const d = traced({ readJson: (p) => (p.endsWith('/results.json') ? { verdict: 'blocked' } : { mode: 'interactive' }) })
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'blocked', '--confirmed', '--run-dir', RUN_DIR], d)).code).toBe(0)
     })
     it('an interactive mode.json still prints the plan and exits 4', async () => {
       const d = traced({ readJson: () => ({ mode: 'interactive' }) })

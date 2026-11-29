@@ -11,11 +11,17 @@ export const hasTickets = (cs) => cs.steps.some((s) => Array.isArray(s.tickets))
 
 const NOT_RECORDED = '<span class="note">not recorded</span>';
 
-/** a step or ticket row → "model · effort" text, models and efforts each joined; "not recorded" with neither. */
-export const modelEffortCell = ({ models = [], efforts = [] }) => {
-  if (!models.length && !efforts.length) return NOT_RECORDED;
+/** { models, efforts } → plain "model · effort" text, models and efforts each joined; null with neither. */
+export const modelEffortText = ({ models = [], efforts = [] }) => {
+  if (!models.length && !efforts.length) return null;
   const model = models.length ? models.join(', ') : 'model not recorded';
-  return esc(efforts.length ? `${model} · ${efforts.join(', ')}` : model);
+  return efforts.length ? `${model} · ${efforts.join(', ')}` : model;
+};
+
+/** a step or ticket row → "model · effort" HTML; "not recorded" with neither. */
+export const modelEffortCell = (row) => {
+  const text = modelEffortText(row);
+  return text === null ? NOT_RECORDED : esc(text);
 };
 
 const COVERAGE_TITLE = 'The sum of the known costs: a record with no cost adds nothing, never $0';

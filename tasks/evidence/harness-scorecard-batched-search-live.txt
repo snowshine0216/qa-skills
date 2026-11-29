@@ -1,0 +1,7 @@
+  250/1084 keys, 10 calls, 40s
+  500/1084 keys, 20 calls, 83s
+  750/1084 keys, 30 calls, 124s
+  1000/1084 keys, 40 calls, 166s
+  1084/1084 keys, 44 calls, 182s
+{"keys":1084,"calls":44,"seconds":182,"failedKeys":0,"mismatches":1,"mismatchSample":[["BHMO-7124",0,2]]}
+Note: the one mismatch (BHMO-7124 0→2) is new data: both PRs (mstr-kiai/server#15556, #15557) merged 2026-11-28 07:55/08:46Z, after the cache checked the key at 05:47Z. Run 2026-11-29; old per-key path took 3,809 s / 1,063 calls on 2026-11-28.

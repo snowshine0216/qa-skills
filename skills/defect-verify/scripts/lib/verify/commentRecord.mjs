@@ -1,10 +1,11 @@
 // Record-only `comment --posted <id>`: the agent already posted through the Atlassian MCP HTML path inside
 // an open `comment` step (opened with the gated `step <RUN_DIR> comment open`). No Jira call: write
 // comment-receipt.json, keep a copy of the payload, close the step ok. Refused (exit 2) unless the
-// comment step is open. deps: env, now, readTrace, isFile, appendTrace, writeFile, writeJson.
+// comment step is open. deps: env, now, readTrace, isFile, readJson?, appendTrace, writeFile, writeJson.
 import { join } from 'node:path'
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { recordStep } from './runVerbs.mjs'
+import { EDIT_FILE } from './dailyCommentGate.mjs'
 import { COMMENT_FILE, buildCommentReceipt, commentStep, copyPayload, describe, warning, writeReceipt } from './commentFiles.mjs'
 
 const NOT_OPEN = 'defect-verify: refused: comment --posted needs an open comment step (run `step <RUN_DIR> comment open` before posting)\n'
@@ -22,11 +23,20 @@ const openRefusal = async (runDir, deps) => {
 
 const payloadNamed = (req, deps) => (req.payload !== undefined || deps.isFile(join(req.runDir, COMMENT_FILE)) ? COMMENT_FILE : null)
 
+// comment-edit.json (written by `step ... comment open --edit <id>`) naming this id: the post edited it in place.
+const isEdit = (req, deps) => {
+  try {
+    return String(deps.readJson(join(req.runDir, EDIT_FILE))?.commentId) === req.posted
+  } catch {
+    return false
+  }
+}
+
 const record = async (req, deps) => {
   const copied = req.payload === undefined ? '' : copyPayload(req, deps)
   const receipt = buildCommentReceipt({
     key: req.key, id: req.posted, url: req.url, baseUrl: deps.env?.JIRA_BASE_URL, at: deps.now().toISOString(),
-    format: 'html-mcp', payload: payloadNamed(req, deps),
+    format: 'html-mcp', payload: payloadNamed(req, deps), edited: isEdit(req, deps),
   })
   const saved = writeReceipt(req.runDir, receipt, deps)
   const closed = warning(await recordStep(commentStep(req.runDir, 'close'), deps))

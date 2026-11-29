@@ -28,6 +28,7 @@ import { loadDeliveryInputs } from '../readers/delivery/inputsRead.mjs'
 import { createReleaseCheck } from '../readers/delivery/featureCheck.mjs'
 import { handleDeliveryReleases, handleDeliverySync } from './deliveryReleases.mjs'
 import { handleDeliverySample, randomSeed } from './deliverySample.mjs'
+import { readRefreshProgress } from './refreshProgress.mjs'
 
 const LOOPBACK = new Set(['127.0.0.1', '::1', 'localhost'])
 const UI_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'ui')
@@ -129,6 +130,10 @@ const ledgerWithWrites = (paths, loadCodebook) => ({
 
 const handleApi = async (req, res, url, { paths, asOf, collect, port, writeLabel, labelAllowed, loadCodebook, isPublic, releaseCheck, deliverySync, newSeed }) => {
   if (url.pathname === '/api/access') return send(res, 200, { readOnly: !isLocalViewer(viewOf(req), port()), public: isPublic })
+  // Read-only like every GET, so a LAN viewer of --public can watch a refresh too.
+  if (url.pathname === '/api/refresh/progress') {
+    return req.method === 'GET' ? send(res, 200, readRefreshProgress(paths.dir)) : send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
+  }
   if (url.pathname === '/api/refresh') {
     if (req.method !== 'POST') return send(res, 405, { error: 'METHOD_NOT_ALLOWED' })
     const refused = writeRefusal(req, port(), 'FORBIDDEN_REFRESH')

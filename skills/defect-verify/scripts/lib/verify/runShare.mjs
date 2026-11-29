@@ -5,7 +5,7 @@
 // the run whose containing window opened last; an entry outside every run window is the batch's rest.
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { partitionByWindows } from '../../../../../lib/task-metrics/ownCost.mjs'
-import { attemptCostsOf, attemptIndexOf } from './runUsage.mjs'
+import { attemptCostsOf, attemptIndexOf, sessionRequestsUntil, stageOrNull } from './runUsage.mjs'
 
 export { attemptIndexOf }
 
@@ -29,7 +29,8 @@ const listOrNull = (v) => (Array.isArray(v) ? v : null)
 
 /**
  * session: loadSessionUsage() for this run; runs: every batch run's { id, windows } → this run's own share
- * as run usage (runUsage.mjs): the main entries (active intervals, api requests) it owns plus the subagents that name it.
+ * as run usage (runUsage.mjs): the main entries (active intervals, api requests) it owns plus the subagents that name it,
+ * and the session's main requests up to its last step end (sessionRequests: the model and effort in force).
  */
 export const runShareUsage = ({ session, selfId, runs }) => {
   if (!session?.main?.measured) return { reason: session?.main?.reason ?? 'NOT_MEASURED' }
@@ -40,8 +41,9 @@ export const runShareUsage = ({ session, selfId, runs }) => {
     main: partitionMain(session.main.usage, runs).byRun[selfId],
     mainActive: own(listOrNull(session.main.active)),
     mainRequests: own(listOrNull(session.main.requests)),
+    sessionRequests: sessionRequestsUntil(session, Math.max(...self.windows.map((w) => w.end))),
     subagents: session.subagents.filter((s) => s.namesThisRun)
-      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active), requests: listOrNull(s.requests) })),
+      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active), requests: listOrNull(s.requests), stage: stageOrNull(s.stage) })),
   }
 }
 

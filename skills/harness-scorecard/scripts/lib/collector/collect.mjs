@@ -1,8 +1,10 @@
-// `collect [--sources fixjobs,skills,jira,github,usage,areview,formal,taskmetrics,delivery] [--release <r>] [--refresh]` — read
+// `collect [--sources fixjobs,skills,jira,github,usage,areview,formal,taskmetrics,delivery] [--release <r>] [--refresh] [--verbose]` — read
 // every source, settle the rows in memory, then write them to the ledger in one transaction.
 // `--release` reads one tracked release of the delivery source (refused, RELEASE_NEEDS_DELIVERY, when the sources leave delivery out); `--refresh` reads frozen releases too. `--root` (the retired Grok bots' qa-runs
 // folder) is still accepted so old invocations keep working; nothing reads it.
 // Single-flight: a second concurrent collect is refused with COLLECT_RUNNING (never waits).
+// Progress: <data dir>/collect-progress.json is rewritten on every source, step and stage; `--verbose` also
+// prints each as one stderr line (collector/progress.mjs).
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -15,6 +17,8 @@ import { RECEIPT_IDS, receiptOfKind, retireFamilies } from './families.mjs'
 import { carriedRows, evidenceCounts, mergeArchived, readSources, seenUpdates } from './merge.mjs'
 import { loadGithubCache, mergePrs, saveGithubCache } from './githubCache.mjs'
 import { loadDeliveryInputs } from '../readers/delivery/inputsRead.mjs'
+import { PROGRESS_FILE } from './progress.mjs'
+import { createProgressSink } from './progressSink.mjs'
 import { releaseArgError } from '../readers/delivery/plan.mjs'
 
 const COMPLETE = ['ok', 'partial']
@@ -61,19 +65,21 @@ const writeLedger = (paths, { rows, receipts, seen }, readAt) => {
 
 const githubComplete = (receipts) => receipts.some((r) => r.sourceId === 'github' && COMPLETE.includes(r.status))
 
-const collectOnce = async (paths, { sources, delivery }, readAt) => {
+const collectOnce = async (paths, { sources, delivery, progress }, readAt) => {
   const asOf = shanghaiDay(readAt)
   const state = storedState(paths)
   const cachePath = join(paths.dir, 'cache', 'github.json')
   const githubCache = sources.has('github') ? loadGithubCache(cachePath) : null
   const seenKeys = [...state.seen].filter(([, p]) => TRACKED.includes(p)).map(([k]) => k)
   const storedDefectKeys = state.defects.map((r) => r.id.slice('defect:'.length))
-  const out = await runReaders({ paths, readAt, asOf, sources, seenKeys, storedDefectKeys, storedRows: state.latest, githubCache, delivery })
+  const out = await runReaders({ paths, readAt, asOf, sources, seenKeys, storedDefectKeys, storedRows: state.latest, githubCache, delivery, progress })
+  progress({ type: 'stage', stage: 'settle' })
   const fresh = githubComplete(out.receipts)
   const prs = fresh ? mergePrs(githubCache?.prs, out.prs) : githubCache?.prs ?? []
   const evidence = { ...(githubCache?.defectEvidence ?? {}), ...out.defectEvidence }
   const carried = carriedRows(state.latest, readSources(sources, out.receipts, RECEIPT_IDS))
   const rows = settle({ rows: mergeArchived(out.rows, state.defects), prs, defectEvidence: evidenceCounts(evidence), runs: out.runs, asOf, readAt, carried })
+  progress({ type: 'stage', stage: 'write' })
   const written = writeLedger(paths, { rows, receipts: out.receipts, seen: seenUpdates(state.seen, out.seenObservations, readAt) }, readAt)
   if (fresh) saveGithubCache(cachePath, { lastSuccessAt: readAt, prs, defectEvidence: evidence })
   return { written, out }
@@ -94,7 +100,31 @@ const summarize = ({ written, out }) => ({
 
 const parseSources = (text) => new Set(String(text).split(',').map((s) => s.trim()).filter((s) => ALL_SOURCES.includes(s)))
 
-const OPTIONS = { root: { type: 'string' }, sources: { type: 'string', default: ALL_SOURCES.join(',') }, release: { type: 'string' }, refresh: { type: 'boolean', default: false } }
+const OPTIONS = {
+  root: { type: 'string' }, sources: { type: 'string', default: ALL_SOURCES.join(',') }, release: { type: 'string' },
+  refresh: { type: 'boolean', default: false }, verbose: { type: 'boolean', default: false },
+}
+
+// Inside the mutex only, so a refused second collect never overwrites the running one's snapshot.
+// The run order of sources is ALL_SOURCES order (sources.mjs runReaders).
+const progressSink = (paths, sources, verbose, writeProgress) => createProgressSink({
+  path: join(paths.dir, PROGRESS_FILE), sources: ALL_SOURCES.filter((s) => sources.has(s)), verbose, ...(writeProgress ? { write: writeProgress } : {}),
+})
+
+// The snapshot's end follows the exit code, so a collect that rejected rows never reads `done` (review 2026-11-29). Pure.
+export const endEvent = ({ exitCode, rejected }) =>
+  ({ type: 'end', ok: exitCode === 0, error: exitCode === 0 ? null : `ROWS_REJECTED: ${rejected}` })
+
+const runWithProgress = async (paths, ctx, readAt, progress) => {
+  try {
+    const result = { ...summarize(await collectOnce(paths, { ...ctx, progress }, readAt)), sources: [...ctx.sources], readAt }
+    progress(endEvent(result))
+    return result
+  } catch (error) {
+    progress({ type: 'end', ok: false, error: String(error.message).split('\n')[0] })
+    throw error
+  }
+}
 
 // The delivery source's config and tracked releases are read here, at the edge, only when needed.
 // The PR cache lives under the data dir (SPEC-feature-delivery §3): output/harness-scorecard/cache/delivery-prs.json.
@@ -109,7 +139,8 @@ const deliveryContext = (paths, sources, values, { deliveryConfigPath, jiraScrip
 
 // deps.deliveryConfigPath / jiraScriptPath / jiraRun point the delivery source at another config and
 // Jira seam, deps.deliveryGh ({ run, now, sleep }) at another gh runner and pacer clock (tests).
-export const collectCommand = async (paths, args, { now = () => new Date().toISOString(), ...deps } = {}) => {
+// deps.writeProgress: where `--verbose` progress lines go (default stderr, so stdout stays one JSON object).
+export const collectCommand = async (paths, args, { now = () => new Date().toISOString(), writeProgress, ...deps } = {}) => {
   const { values } = parseArgs({ args, options: OPTIONS })
   const sources = parseSources(values.sources)
   if (!sources.size) return { exitCode: 1, error: 'NO_SOURCES', allowed: ALL_SOURCES }
@@ -120,10 +151,7 @@ export const collectCommand = async (paths, args, { now = () => new Date().toISO
   if (releaseError) return { exitCode: 1, error: releaseError, release: values.release }
   const mutex = createProcessMutex(paths.dir, 'collect', { lockAttempts: 1, retryMs: 1, busyLabel: 'collect' })
   try {
-    return await mutex.run(async () => {
-      const readAt = now()
-      return { ...summarize(await collectOnce(paths, { sources, delivery }, readAt)), sources: [...sources], readAt }
-    })
+    return await mutex.run(async () => runWithProgress(paths, { sources, delivery }, now(), progressSink(paths, sources, values.verbose, writeProgress)))
   } catch (error) {
     if (/collect is busy/.test(error.message)) return { exitCode: 1, error: 'COLLECT_RUNNING' }
     throw error
