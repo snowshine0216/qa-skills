@@ -62,7 +62,7 @@ describe('retireFamilies: only sources whose read completed may retire rows', ()
     expect(retireFamilies([r('delivery-causation', 'error')])).toEqual([])
   })
   it('row source kinds map to their receipt (rejected rows are folded into it)', () => {
-    expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan'])
+    expect(['fixjobs-run', 'author-run', 'jira-issue', 'qa-test-plan', 'qa-test-explore'].map(receiptOfKind)).toEqual(['qa-wdio-fix-jobs', 'qa-wdio-author', 'jira', 'qa-test-plan', 'qa-test-explore'])
   })
 })
 

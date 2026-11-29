@@ -227,6 +227,38 @@ describe('/api/features (New feature test → by feature)', () => {
   })
 })
 
+// SPEC-nft-feature-stage §1: each feature says where its plan, run and explore work stands, and when it last moved.
+describe('/api/features → stage and last activity', () => {
+  const draft = [
+    row('plan-scenario', 'BCFR-6864:plan', '2026-11-28', { kind: 'plan', status: 'active', statusRaw: 'skeleton', key: 'BCFR-6864', folder: 'BCFR-6864' }),
+    row('plan-scenario', 'BCFR-6864:scenario:TC-01', '2026-11-28', { kind: 'scenario', key: 'BCFR-6864', folder: 'BCFR-6864', caseId: 'TC-01', inDraft: true, inApproved: null, planApproved: false }),
+    row('explore-run', 'BCIN-77:20261127-073311', '2026-11-27', { key: 'BCIN-77', run: '20261127-073311', state: 'awaiting-triage', status: 'ok', liveMinutes: 12 }),
+  ]
+  const body = apiResponse('/api/features', new URLSearchParams(), { rows: [...rows, ...draft], receipts }, AS_OF).body
+  const byKey = (key) => body.features.find((f) => f.key === key)
+
+  it('a plan in owner review is listed with its stage and day, and stays out of Plan recall', () => {
+    expect(byKey('BCFR-6864')).toMatchObject({ stage: { plan: { state: 'in-progress', label: 'skeleton', folder: 'BCFR-6864' }, run: null, explore: null }, lastActivity: '2026-11-28' })
+    expect(byKey('BCFR-6864').metrics['plan.coverage.recall'].unitCount).toBe(0)
+  })
+
+  it('a feature with only an explore run is listed with its explore stage', () => {
+    expect(byKey('BCIN-77').stage.explore).toEqual({ state: 'in-progress', label: 'awaiting triage', run: '20261127-073311' })
+  })
+
+  it('an approved plan reads approved; a feature with no work row has no stage and no last activity', () => {
+    expect(byKey('BCIN-1140').stage.plan.state).toBe('approved')
+    const escapeOnly = body.features.filter((f) => !f.lastActivity)
+    escapeOnly.forEach((f) => expect(f.stage).toEqual({ plan: null, run: null, explore: null }))
+  })
+
+  it('the stage rows change no metric value', () => {
+    const before = get('/api/functions').body.functions.find((f) => f.id === 'new-feature-test').metrics
+    const after = apiResponse('/api/functions', new URLSearchParams(), { rows: [...rows, draft[2]], receipts }, AS_OF).body.functions.find((f) => f.id === 'new-feature-test').metrics
+    expect(after.map((r) => [r.metricId, r.value, r.unitCount])).toEqual(before.map((r) => [r.metricId, r.value, r.unitCount]))
+  })
+})
+
 describe('review fixes (Checkpoint C)', () => {
   it('the drill levels add up to the tab metric, not just in TC counts', () => {
     const drill = get('/api/pipelines').body

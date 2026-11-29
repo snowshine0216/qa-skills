@@ -1972,3 +1972,31 @@ For tec-l-1183620, BI Web uses /MicroStrategy and the same username/password as 
 - Observed (live, 2026-11-21): devops tags each repository at a container build: `<ver>_installation_start` for full installation builds, `<ver>_container_start` for container-only ones (server). For 11.6.1200.0146 the server, web-dossier and biweb installation tags equal the image component commits. binsource and admin-rest have installation tags only.
 - Observed: web-dossier pins admin-rest as a Nexus build in `artifacts_info.json`, bumped about hourly by the `monitor_admin_rest` Jenkins job; no GitHub source maps an admin-rest build number to a commit.
 - Draft capture only; the build-inclusion SKILL.md documents what the skill relies on.
+
+## 2026-11-28 — Checking a dashboard cache hit (defect-verify BCFR-7092, owner-supplied)
+
+- Owner: to see whether a dashboard has a server cache, open Workstation web Caches at `<env>/MicroStrategyLibrary/apps/workstation/#/caches` (for example https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/apps/workstation/#/caches) and filter by the dashboard name. No row means no cache was created.
+- Observed: QA_BCFR7092_IW_ConsumptionCache (6CFE325D…, Connect Live schema dataset, MicroStrategy Tutorial, tec-l-1183620) had no cache after a full consumption render. Switching to authoring closed the consumption instance and opened a new one, and evaluateInfoWindow was sent on every info-window trigger.
+- Lesson for defect-verify: when a root cause names a cache (consumption cache reused in authoring, report cache, etc.), check Caches for an entry before the step that should hit it. A pass on a run with no cache entry does not exercise the bug path; record it as blocked or owner-confirm, not pass.
+- Draft capture only; promote into strategy-test after operator review.
+
+## 2026-11-28 — How Library creates a dashboard cache when switching editor → consumption (owner-supplied)
+
+- Owner: the `switchToConsumptionMode()` action creator builds a data cache from the current Mojo document model (`mstrApp.rootCtrl.docCtrl.model`) when the user leaves the editor for consumption, so the consumption page matches the editor (Confluence BEC 6169067525, BCED-1804).
+- It recreates the dossier instance with `"enableParallelRendering": true` and `"persistViewState": true`.
+- The seamless switch, and so the cache, happens only when all of these hold:
+  - the object is a dossier (dashboard);
+  - the dashboard's View in Library property "Always open with the last saved dashboard" is off;
+  - the user did not discard changes (closing the editor without saving, `EXIT_EDIT_CASE.CHANGES_DISCARDED`, prevents it);
+  - "Keep the object prompted" was not chosen on save;
+  - the editor is not in pause mode.
+- Not part of the Library web cache: Library Mobile (iOS) offline caches, which are pre-configured and downloaded with `backgroundExecution` on `ExecuteDossierRequest` (Confluence TECCLIENTSMOBILECTCiOSANA 4375774276, F41165).
+- Unconfirmed: whether this switch cache shows as a row in Workstation Caches (`#/caches`). Ask the owner before relying on Caches as the check for this path.
+- Observed 2026-11-28 (BCFR-7092 rerun, tec-l-1183620, QA_BCFR7092_IW_ConsumptionCache):
+  - The switch is triggered by Edit, then Save, then the editor's X. It deletes the editor instance and sends `POST /api/dossiers/<id>/instances` with `persistViewState:true`, `enableParallelRendering:true`, `enablePreExecutionFilters:true` and `initialPageKey:<page>`.
+  - Opening from Library Home sends the same two flags without `initialPageKey`, so `initialPageKey` is what marks the switch request.
+  - Closing an editor opened by the `/edit` URL goes to Library Home, not consumption, and sends a `jsonCache` call instead.
+  - Workstation Caches > Contents showed 0 rows for the dashboard (filtered by name and by owner; a control filter returned rows). ai-admin-2 sees a blank Caches page (plugin load error), and Administrator can read it.
+  - Every new instance reported an all-zero page cache id, with no instance reuse between editor and consumption.
+- Open: what signal proves the server reused a consumption cache in authoring (the BCFR-7092 bug path)? Still unknown; ask the owner or developer.
+- Draft capture only; promote into strategy-test after operator review.

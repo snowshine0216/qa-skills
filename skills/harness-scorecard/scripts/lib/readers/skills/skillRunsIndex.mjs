@@ -1,4 +1,4 @@
-// readSkillRuns: primary-checkout output/ → plan-scenario, run-finding and author-pr rows with one
+// readSkillRuns: primary-checkout output/ → plan-scenario, run-finding, author-pr and explore-run rows with one
 // receipt per source. I/O edge; read-only; size-capped. Folders are walked without following
 // symlinks; a run's issue files may be symlinks whose real path stays inside the run folder
 // (runIssueFiles.mjs).
@@ -11,6 +11,7 @@ import { buildPlanRows } from './testPlan.mjs'
 import { buildRunRows } from './testRun.mjs'
 import { readRunIssueFiles } from './runIssueFiles.mjs'
 import { buildAuthorRow, dedupeAuthorRows } from './author.mjs'
+import { readExploreRuns } from './exploreRunIndex.mjs'
 
 const JIRA_FOLDER = /^[A-Z][A-Z0-9_]*-\d+$/
 
@@ -181,14 +182,15 @@ const guarded = async (root, read) => (existsSync(root) ? read() : EMPTY)
 
 export const readSkillRuns = async ({ outputRoot, readAt = new Date().toISOString(), cutoff = '2026-10-01' }) => {
   const startedAt = new Date().toISOString()
-  const roots = { plan: join(outputRoot, 'qa-test-plan'), run: join(outputRoot, 'qa-test-run'), author: join(outputRoot, 'qa-wdio-author') }
+  const roots = { plan: join(outputRoot, 'qa-test-plan'), run: join(outputRoot, 'qa-test-run'), author: join(outputRoot, 'qa-wdio-author'), explore: join(outputRoot, 'qa-test-explore') }
   const plans = await guarded(roots.plan, () => readPlans(roots.plan, readAt))
   const runs = await guarded(roots.run, () => readTestRuns(roots.run, readAt))
   const authors = await guarded(roots.author, () => readAuthors(roots.author, { readAt, cutoff }))
+  const explores = await guarded(roots.explore, () => readExploreRuns(roots.explore, readAt))
   return {
-    rows: [...plans.rows, ...runs.rows, ...authors.rows],
-    quarantine: [...plans.quarantine, ...runs.quarantine, ...authors.quarantine],
-    receipts: [receiptOf('qa-test-plan', roots.plan, plans, startedAt), receiptOf('qa-test-run', roots.run, runs, startedAt), receiptOf('qa-wdio-author', roots.author, authors, startedAt)],
-    notes: { noFrozenDraft: plans.notes.noFrozenDraft ?? 0, runs: runs.runs ?? [], testPlan: plans.notes, testRun: runs.notes, author: authors.notes, cutoff },
+    rows: [...plans.rows, ...runs.rows, ...authors.rows, ...explores.rows],
+    quarantine: [...plans.quarantine, ...runs.quarantine, ...authors.quarantine, ...explores.quarantine],
+    receipts: [receiptOf('qa-test-plan', roots.plan, plans, startedAt), receiptOf('qa-test-run', roots.run, runs, startedAt), receiptOf('qa-wdio-author', roots.author, authors, startedAt), receiptOf('qa-test-explore', roots.explore, explores, startedAt)],
+    notes: { noFrozenDraft: plans.notes.noFrozenDraft ?? 0, runs: runs.runs ?? [], testPlan: plans.notes, testRun: runs.notes, author: authors.notes, explore: explores.notes, cutoff },
   }
 }

@@ -8,7 +8,7 @@ import { FUNCTION_TASK_SOURCES, TASK_SOURCES } from './taskCost.mjs'
 import { canonicalMetricId } from './functions.mjs'
 
 export const SOURCES = Object.freeze([
-  'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'usage',
+  'jira', 'github', 'qa-test-plan', 'qa-test-run', 'qa-wdio-fix-jobs', 'qa-wdio-author', 'qa-test-explore', 'usage',
   'areview-summary', 'areview-hand', 'areview-outcomes', 'areview-fix',
   'formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base', 'taskmetrics',
 ])

@@ -35,6 +35,8 @@ const LANE_FEATURES = Object.freeze({
   'plan-scenario': (f) => [match(KEY_PREFIX, f.key)],
   'author-pr': (f) => [match(KEY_PREFIX, f.key)],
   'run-finding': (f) => [match(KEY_PREFIX, f.feature)],
+  // A qa-test-explore run folder (SPEC-nft-feature-stage §2): its <key> folder.
+  'explore-run': (f) => [match(KEY_PREFIX, f.key)],
   escape: (f) => [match(KEY_PREFIX, f.feature)],
   defect: (f) => f.featureKeys ?? [],
   verify: (f) => f.featureKeys ?? [],

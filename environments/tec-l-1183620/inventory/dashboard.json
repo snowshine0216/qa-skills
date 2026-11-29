@@ -1972,6 +1972,87 @@
         "deep": true,
         "last_seen_at": "2026-10-17T08:48:36.152Z"
       }
+    },
+    {
+      "position": 387,
+      "object": {
+        "name": "QA_BCDA12485_IW_PanelSource",
+        "object_type": "dashboard",
+        "type": "dashboard",
+        "object_id": "C4B2547E354D1119705514BFFB23CE6C",
+        "id": "C4B2547E354D1119705514BFFB23CE6C",
+        "folder_path": "My Reports",
+        "owner": "ai-admin-4",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "information-window",
+          "panel-stack",
+          "iw-source-in-panel",
+          "grid"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/C4B2547E354D1119705514BFFB23CE6C",
+        "source": "created",
+        "created_by_run": "defect-verify/BCDA-12485/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCDA-12485"
+        ],
+        "notes": "BCDA-12485 fixture: Information Window 1 (Category x Revenue) + Panel Stack 1 (Panel 1 grid Category x Revenue targets IW1; Panel 2 grid Revenue). Dataset QA-BCDA8653-Category-Revenue.",
+        "last_seen_at": "2026-11-28T05:07:35.016Z"
+      }
+    },
+    {
+      "position": 388,
+      "object": {
+        "name": "QA_BCFR7092_IW_ConsumptionCache",
+        "type": "dashboard",
+        "object_type": "dashboard",
+        "id": "6CFE325DE749FE34A4F0D7BB103296EC",
+        "object_id": "6CFE325DE749FE34A4F0D7BB103296EC",
+        "folder_path": "My Reports",
+        "owner": "ai-admin-2",
+        "project": "MicroStrategy Tutorial",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6CFE325DE749FE34A4F0D7BB103296EC",
+        "source": "created",
+        "created_by_run": "defect-verify/BCFR-7092/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCFR-7092"
+        ],
+        "capabilities": [
+          "information-window",
+          "live-dataset"
+        ],
+        "notes": "BCFR-7092 fixture. Live (Connect Live) schema dataset Category/Subcategory/Revenue. Page grid Category x Revenue targets Information Window 1 (Panel 1 grid Subcategory x Revenue).",
+        "last_seen_at": "2026-11-28T05:18:13.531Z"
+      }
+    },
+    {
+      "position": 389,
+      "object": {
+        "name": "QA_BCFR6998_MaskDash",
+        "type": "dashboard",
+        "object_type": "dashboard",
+        "id": "F364314032496342B06B1186FA0BF140",
+        "object_id": "F364314032496342B06B1186FA0BF140",
+        "folder_path": "My Reports",
+        "owner": "ai-admin-3",
+        "project": "MicroStrategy Tutorial",
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F364314032496342B06B1186FA0BF140/K53--K46",
+        "source": "created",
+        "created_by_run": "defect-verify/BCFR-6998/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCFR-6998",
+          "data-mask"
+        ],
+        "capabilities": [
+          "data-mask",
+          "partial-mask-first2",
+          "partial-mask-last2",
+          "unmask-toggle",
+          "two-char-chinese"
+        ],
+        "notes": "Grid category_id, category_desc, LoyaltyFirst2 (tag QA_BCFR6998_First2), LoyaltyLast2 (tag QA_BCFR6998_Last2) on Mosaic model QA_BCFR6998_Mask. Values are 2-char Simplified Chinese (书籍/电器/电影/音乐). ai-admin-3 has Masking, Allow unmasking.",
+        "last_seen_at": "2026-11-28T06:09:34.274Z"
+      }
     }
   ]
 }

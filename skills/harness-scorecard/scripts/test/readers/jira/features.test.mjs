@@ -39,6 +39,11 @@ describe('featureKeysOfRows', () => {
     expect(featureKeysOfRows(SOURCE_ROWS)).toEqual(['BCIN-6386', 'BCIN-9416', 'BCVE-11350'])
   })
 
+  // SPEC-nft-feature-stage §2: an explore run names its feature too, so its Jira columns fill in.
+  it('includes the key of a qa-test-explore run folder', () => {
+    expect(featureKeysOfRows([laneRow('explore-run', 'BCIN-77:r1', { key: 'BCIN-77', run: 'r1' }, 'qa-test-explore')])).toEqual(['BCIN-77'])
+  })
+
   it('ignores other lanes and rows with no feature key', () => {
     const rows = [defect('BCIN-1', { featureKeys: ['BCIN-77'] }), laneRow('plan-scenario', 'x', { key: 'no key here' }, 'qa-test-plan')]
     expect(featureKeysOfRows(rows)).toEqual([])

@@ -9,7 +9,7 @@ import { storedHash } from './rows.mjs'
 
 export const FEATURE_LANE = 'feature'
 export const FEATURE_FETCH_FIELDS = 'summary,assignee,fixVersions,status,labels,created'
-const SOURCE_LANES = new Set(['plan-scenario', 'run-finding', 'author-pr'])
+const SOURCE_LANES = new Set(['plan-scenario', 'run-finding', 'author-pr', 'explore-run'])
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
 const isInstant = (value) => typeof value === 'string' && !Number.isNaN(Date.parse(value))
