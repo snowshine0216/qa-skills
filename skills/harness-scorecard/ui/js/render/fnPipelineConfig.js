@@ -1,11 +1,3 @@
-// Which metrics get a pipeline column group (SPEC D6): the automation-review panel and the cost panel. Pure data.
-export const REVIEW_COLUMN_METRICS = Object.freeze([
-  'areview.coverage', 'areview.prod-precision', 'areview.prod-recall-observed', 'areview.misclassified', 'areview.unchecked-prod',
-  'areview.fallback', 'areview.script-precision', 'areview.image-precision', 'areview.field-completeness', 'areview.rule-share',
-  'areviewhand.conclusive', 'areviewhand.product-precision', 'areviewhand.product-recall-observed', 'areviewhand.blocked-by-scope',
-  'areview.human-minutes',
-]);
-
 export const COST_COLUMN_METRICS = Object.freeze([
   'cost.coverage:areview', 'cost.per-run:areview', 'cost.per-success:areview', 'time.active-per-run:areview',
   'areview.attempts-mean', 'areview.retry-cost-share',
