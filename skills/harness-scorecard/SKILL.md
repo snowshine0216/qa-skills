@@ -17,8 +17,8 @@ the code must match it.
 
 ```bash
 bash skills/harness-scorecard/scripts/run.sh --self-test
-bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery,taskmetrics] [--release <r>] [--refresh]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = the session stamps under output/ only, read-only, no rows (cost and time come from taskmetrics); areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
-bash skills/harness-scorecard/scripts/run.sh serve [--port 8126]                       # loopback dashboard; Refresh runs collect
+bash skills/harness-scorecard/scripts/run.sh collect [--sources fixjobs,skills,jira,github,usage,areview,formal,delivery,taskmetrics] [--release <r>] [--refresh] [--verbose]  # all sources → settle → ledger (single-flight; Jira/GitHub read-only; usage = the session stamps under output/ only, read-only, no rows (cost and time come from taskmetrics); areview = automation-review runs under the primary output/, read-only; formal = TLC run, coverage and PBT records plus the base registry and backlogs, read-only; delivery = Feature delivery population per tracked release, one receipt per release, a release frozen 90 days after its release date unless --refresh)
+bash skills/harness-scorecard/scripts/run.sh serve [--port 8126] [--verbose]           # loopback dashboard; Refresh runs collect (--verbose: its progress lines in this terminal)
 bash skills/harness-scorecard/scripts/run.sh serve --public [--port 8126]              # LAN can read (prints lanUrls); Refresh and answers only at 127.0.0.1 on this machine
 bash skills/harness-scorecard/scripts/run.sh delivery-release list|add <r>|remove <r>  # tracked Feature delivery releases (same file as the page's Releases panel); add checks Jira for ≥ 1 feature and does not sync
 bash skills/harness-scorecard/scripts/run.sh schedule install|status|uninstall         # LaunchAgent: collect at 09:00 and 15:00 (local time)
@@ -32,6 +32,11 @@ bash skills/harness-scorecard/scripts/run.sh escape-codes   # writes a spawn man
 
 The Grok bots are retired (SPEC-verify-areview-cost D6): no Grok source is read, and stored Grok rows
 feed no number. A metric whose source was not collected shows `error: SOURCE_NOT_COLLECTED`.
+
+Progress: every collect rewrites `output/harness-scorecard/collect-progress.json` (source n of N, step,
+done/total, seconds per finished source). The page shows it under Refresh while any collect runs (its own,
+the schedule's or a terminal's) through `GET /api/refresh/progress`; `--verbose` prints it to stderr
+(`[collect +97s] 4/9 github · pr-files 12/13`), so stdout stays one JSON object.
 
 Output is one JSON object (`apiVersion: harness-scorecard/v1`). Exit codes: 0 ok,
 1 usage or validation, 2 environment.

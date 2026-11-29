@@ -15,6 +15,7 @@ import { filterTcs, renderCoverage, renderDrilldown } from './render/drilldown.j
 import { renderChips, renderFreshness } from './render/controls.js';
 import { renderQueue } from './render/queue.js';
 import { initTheme } from './theme.js';
+import { createRefreshProgress } from './refreshProgressController.js';
 import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
 import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
 import { bindEvidence } from './evidenceController.js';
@@ -156,14 +157,26 @@ const tableClick = (target) => {
   return true;
 };
 
+// The panel under Refresh: a collect started here, by the schedule or in a terminal is shown while it runs;
+// when one this page watched ends, the page reloads its data.
+const progress = createRefreshProgress($('refresh-progress'), {
+  onFinished: async (last) => {
+    progress.clear();
+    if (last?.state === 'done') { setStatus(`Refreshed in ${Math.round(last.seconds ?? 0)}s.`); await reload(); }
+  },
+});
+
 const onRefresh = async () => {
   const button = $('refresh');
   button.disabled = true;
   button.textContent = 'Refreshing…';
+  progress.start(true);
   try {
     const { status, body } = await refresh();
-    if (status === 409) setStatus('A refresh is already running.');
-    else if (status !== 200) setStatus(`Refresh failed: ${body.error ?? status}`, true);
+    if (status === 409) { setStatus('A refresh is already running — showing its progress.'); progress.start(false); return; }
+    progress.stop();
+    progress.clear();
+    if (status !== 200) setStatus(`Refresh failed: ${body.error ?? status}`, true);
     else await reload();
   } finally {
     button.disabled = false;
@@ -248,6 +261,7 @@ const applyAccess = async () => {
 };
 
 initTheme($('theme-toggle'));
+progress.check();
 $('range-buttons').innerHTML = PRESETS.map((p) => `<button type="button" class="bar-button" data-range="${p.id}">${p.label}</button>`).join('');
 $('bm-skill').innerHTML = skillOptions();
 $('dd-query').value = current.ddQuery;

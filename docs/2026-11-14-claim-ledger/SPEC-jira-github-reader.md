@@ -51,7 +51,9 @@ PR), and Jira defects to pipeline and run rows (by key, then by TC id).
   (`lib/ai-qa/safetyFlags.mjs`, shared since 2026-11-16), so fix-jobs and the scorecard agree.
 - **Positive evidence for defects:** merged PR in any `mstr-kiai/*` repo whose title names the key
   (`gh search prs --owner mstr-kiai --merged "<KEY> in:title"`), cached per key, re-checked while
-  the defect is unresolved or < 30 days resolved.
+  the defect is unresolved or < 30 days resolved. Since 2026-11-29 up to 25 keys share one search
+  (`K1 OR K2 … in:title`); each key still counts only hits whose title names it, and a batch that fills
+  the result limit is split and searched again (`readers/github/evidenceSearch.mjs`).
 - **Field ids are discovered by name** once per run (`/rest/api/3/field`): QA Owner
   (`customfield_10520` today), Affected Customers. A missing field makes the dependent metric
   `error: FIELD_NOT_FOUND`, never a guess.
