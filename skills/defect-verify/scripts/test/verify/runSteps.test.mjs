@@ -124,3 +124,33 @@ describe('runStepsOf (cost unavailable)', () => {
     expect(runStepsOf({ trace: [], nowMs: NOW, run: { reason: 'NO_SESSION' } })).toBeNull()
   })
 })
+
+describe('runStepsOf (subagent stage marker, P1.3)', () => {
+  const main = [entry('01:02:00', 1000), entry('01:10:00', 2000)]
+  const marked = [entry('01:02:40', 7000)]
+  const plain = [entry('01:12:00', 9000)]
+  const run = { main, mainActive: null, subagents: [
+    { id: 'a', usage: marked, active: null, stage: 'build-inclusion' },
+    { id: 'b', usage: plain, active: null, stage: null },
+  ] }
+  const by = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run }).map((s) => [s.name, s]))
+
+  it('a marked subagent is priced on its stage, which becomes group subagent; an unmarked one stays on browser-confirm', () => {
+    expect(by['build-inclusion'].llm_cost_usd).toBeCloseTo(costSessionUsage(marked).usd, 12)
+    expect(by['build-inclusion'].group).toBe('subagent')
+    expect(by['browser-confirm'].llm_cost_usd).toBeCloseTo(costSessionUsage([main[1], ...plain]).usd, 12)
+    expect(by['browser-confirm'].group).toBe('subagent')
+    expect(by['read-ticket'].group).toBe('agent')
+  })
+  it('a marker naming an untraced stage falls back to browser-confirm', () => {
+    const odd = { ...run, subagents: [{ id: 'a', usage: marked, active: null, stage: 'nope' }] }
+    const steps = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: odd }).map((s) => [s.name, s]))
+    expect(steps['browser-confirm'].group).toBe('subagent')
+    expect(steps['build-inclusion'].group).toBe('agent')
+  })
+  it('gates stay group gate even when a subagent is marked on one', () => {
+    const gate = { ...run, subagents: [{ id: 'a', usage: marked, active: null, stage: 'approve-cases' }] }
+    const steps = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: gate }).map((s) => [s.name, s]))
+    expect(steps['approve-cases'].group).toBe('gate')
+  })
+})

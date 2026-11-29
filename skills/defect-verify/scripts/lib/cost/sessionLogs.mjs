@@ -9,9 +9,10 @@
 // gets `names`: the given strings its first user message holds as whole tokens, nothing else.
 // A measured Claude session also has `thinkingEffort` (lib/task-metrics thinkingEffort.mjs): the effort
 // levels of the main log, then the subagent logs, in first-seen order; null when none.
+// Each subagent has `stage`: the step its first user message marks with DEFECT_VERIFY_STAGE=<step>, or null.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseAssistantUsage, namesRunDir, namesAnyRunDir, namedInFirstMessage } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
+import { parseAssistantUsage, namesRunDir, namesAnyRunDir, namedInFirstMessage, stageMarkerOf } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { parseApiRequests } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
@@ -50,7 +51,7 @@ const subagentOf = ({ transcript }, runDir, names) => {
   const namesThisRun = namesRunDir(lines, runDir)
   return {
     namesThisRun, namesOtherRun: namesAnyRunDir(lines) && !namesThisRun, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines),
-    effort: thinkingEffortOf(lines), requests: parseApiRequests(lines),
+    effort: thinkingEffortOf(lines), requests: parseApiRequests(lines), stage: stageMarkerOf(lines),
     ...(Array.isArray(names) ? { names: namedInFirstMessage(lines, names) } : {}),
   }
 }

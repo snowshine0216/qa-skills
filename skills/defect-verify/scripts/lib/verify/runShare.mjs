@@ -5,7 +5,7 @@
 // the run whose containing window opened last; an entry outside every run window is the batch's rest.
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { partitionByWindows } from '../../../../../lib/task-metrics/ownCost.mjs'
-import { attemptCostsOf, attemptIndexOf } from './runUsage.mjs'
+import { attemptCostsOf, attemptIndexOf, stageOrNull } from './runUsage.mjs'
 
 export { attemptIndexOf }
 
@@ -41,7 +41,7 @@ export const runShareUsage = ({ session, selfId, runs }) => {
     mainActive: own(listOrNull(session.main.active)),
     mainRequests: own(listOrNull(session.main.requests)),
     subagents: session.subagents.filter((s) => s.namesThisRun)
-      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active), requests: listOrNull(s.requests) })),
+      .map((s, n) => ({ id: `run-subagent-${n + 1}`, usage: s.usage, active: listOrNull(s.active), requests: listOrNull(s.requests), stage: stageOrNull(s.stage) })),
   }
 }
 

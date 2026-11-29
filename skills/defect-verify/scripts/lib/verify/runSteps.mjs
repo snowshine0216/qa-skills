@@ -1,7 +1,8 @@
 // Pure: a defect-verify record's `steps` (SPEC-verify-metrics V1, SPEC-contract-ext C1). One step per
 // trace stage in first-seen order, under the owner's phase names, priced from the same run usage as the
 // attempts (runUsage.mjs), so the step costs sum to the record total. The run's subagents are the
-// browser subagent: their usage goes to browser-confirm, which is then group `subagent`. The approve-*
+// browser subagent: their usage goes to browser-confirm, unless a subagent's first message marked another
+// traced stage with DEFECT_VERIFY_STAGE=<step> (P1.3); a stage that receives subagent usage is group `subagent`. The approve-*
 // stages are group `gate`; usage outside every stage is lib/task-metrics stepsOf's '(between steps)'.
 // An unavailable run keeps one unpriced step per stage (wall time only, no '(between steps)'). When the
 // session log carried api requests, each step also has the most-used model and effort in its window.
@@ -16,21 +17,26 @@ export const PHASES = Object.freeze({
 export const SUBAGENT_STAGE = 'browser-confirm'
 const GATES = new Set(['approve-cases', 'approve-verdict'])
 
-const groupOf = (name, subagentRan) => {
+const groupOf = (name, subagentStages) => {
   if (GATES.has(name)) return 'gate'
-  return name === SUBAGENT_STAGE && subagentRan ? 'subagent' : 'agent'
+  return subagentStages.includes(name) ? 'subagent' : 'agent'
 }
 
 // A reopened stage reports the status of its last window.
 const lastStatusOf = (steps) => Object.fromEntries(steps.map((s) => [s.name, s.status]))
 
-/** trace records, nowMs (an open step runs to it), subagentRan → stepsOf stage windows. */
-export const stageWindowsOf = ({ trace, nowMs, subagentRan }) => {
-  const steps = stepsFromTrace(trace).filter((s) => s.name !== BATCH_STAGE)
+const runStepsFromTrace = (trace) => stepsFromTrace(trace).filter((s) => s.name !== BATCH_STAGE)
+
+/**
+ * trace records, nowMs (an open step runs to it), subagentRan (browser-confirm held a subagent) or
+ * subagentStages (the stage names that received subagent usage) → stepsOf stage windows.
+ */
+export const stageWindowsOf = ({ trace, nowMs, subagentRan, subagentStages = subagentRan ? [SUBAGENT_STAGE] : [] }) => {
+  const steps = runStepsFromTrace(trace)
   const status = lastStatusOf(steps)
   return steps.map((s) => ({
     name: s.name, start: Date.parse(s.openedAt), end: s.closedAt === null ? nowMs : Date.parse(s.closedAt),
-    ...(PHASES[s.name] ? { phase: PHASES[s.name] } : {}), status: status[s.name], group: groupOf(s.name, subagentRan),
+    ...(PHASES[s.name] ? { phase: PHASES[s.name] } : {}), status: status[s.name], group: groupOf(s.name, subagentStages),
   }))
 }
 
@@ -44,13 +50,22 @@ const NO_USAGE = Object.freeze({ main: [], subagents: [] })
 const unpricedStepsOf = (stageWindows) => stepsOf({ usage: NO_USAGE, stageWindows })
   .map((s) => ({ ...s, llm_cost_usd: null, tokens: null }))
 
+// A subagent's stage: its DEFECT_VERIFY_STAGE marker when that stage was traced, else browser-confirm.
+const subagentStageOf = (sub, traced) => (traced.has(sub.stage) ? sub.stage : SUBAGENT_STAGE)
+
+const pricedSubagentsOf = (run, trace) => {
+  const traced = new Set(runStepsFromTrace(trace).map((s) => s.name))
+  return run.subagents.map((s) => ({ stage: subagentStageOf(s, traced), usage: s.usage }))
+}
+
 /** trace, nowMs, run usage (runUsage.mjs) → record steps (unpriced when the run is unavailable), or null when no stage was traced. */
 export const runStepsOf = ({ trace, nowMs, run, rates }) => {
-  const subagentRan = !run.reason && run.subagents.some((s) => s.usage.length > 0)
-  const stageWindows = stageWindowsOf({ trace, nowMs, subagentRan })
+  const subagents = run.reason ? [] : pricedSubagentsOf(run, trace)
+  const subagentStages = subagents.filter((s) => s.usage.length > 0).map((s) => s.stage)
+  const stageWindows = stageWindowsOf({ trace, nowMs, subagentStages })
   if (stageWindows.length === 0) return null
   if (run.reason) return unpricedStepsOf(stageWindows)
-  const usage = { main: run.main, subagents: run.subagents.map((s) => ({ stage: SUBAGENT_STAGE, usage: s.usage })) }
+  const usage = { main: run.main, subagents }
   const requests = requestsOf(run)
   return stepsOf({ usage, stageWindows, active: activeOf(run), ...(requests ? { requests } : {}), ...(rates ? { rates } : {}) })
 }

@@ -5,6 +5,7 @@ import { runComment } from './comment.mjs'
 import { runOwner } from './owner.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
+import { runTriage } from './triage.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
 import { PILOT_USAGE, runPilot } from '../pilot/cli.mjs'
 import { ENVS_USAGE, runEnvs } from '../envs/cli.mjs'
@@ -37,7 +38,9 @@ export const USAGE = [
   '        approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.',
   '        Interactive runs only: opening comment or apply needs approve-verdict closed ok; browser-confirm',
   '        needs approve-cases. An auto-mode run (and its comment and apply) has no gate.',
-  '  end <RUN_DIR>                                    Close any open step as failed (not closed), stamp the end,',
+  '  triage <RUN_DIR>... [--json]                     Read-only: bucket runs by inclusion.json into verify, install,',
+  '                                                   fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)',
+  '  end <RUN_DIR>                                Close any open step as failed (not closed), stamp the end,',
   '                                                   write the cost report and print its totals line;',
   '                                                   warn about each artifact whose step was never recorded',
   '  report <RUN_DIR> [--json]                        Rebuild <RUN_DIR>/cost_report.json and .md from trace.jsonl',
@@ -69,7 +72,7 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
 const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).

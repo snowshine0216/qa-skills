@@ -92,6 +92,18 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(JSON.stringify(res)).not.toContain('SECRET')
   })
 
+  it('gives each subagent the DEFECT_VERIFY_STAGE its first message marks, else null (P1.3)', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('hi'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-x.jsonl'), [user(`SECRET DEFECT_VERIFY_STAGE=build-inclusion RUN_DIR=${runDir}`), assistant('2026-11-21T10:01:30.000Z', 'b', 7)])
+    writeLines(join(projects, '-repo', 'sess-1', 'subagents', 'agent-y.jsonl'), [user(`RUN_DIR=${runDir}`), assistant('2026-11-21T10:01:40.000Z', 'c', 9)])
+    const res = load()
+    const byOutput = Object.fromEntries(res.subagents.map((s) => [s.usage[0].output, s]))
+    expect(byOutput[7].stage).toBe('build-inclusion')
+    expect(byOutput[9].stage).toBeNull()
+    expect(JSON.stringify(res)).not.toContain('SECRET')
+  })
+
   it('keeps no message text', () => {
     stamp('claude', 'sess-1')
     writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('SECRET PROMPT'), assistant('2026-11-21T10:00:30.000Z', 'a', 1)])

@@ -2,6 +2,7 @@
 // `context`. Every fact is a string, a number or null, read from the artifact the stage writes: a fact
 // whose file is absent, or whose file lacks the field, is null and never guessed. Booleans are 0/1.
 //   inclusion.json        linked_prs (the PRs checked), inclusion_next_action, inclusion_checks, inclusion_build, install_app
+//   inclusion-original.json  inclusion_fallback (beside inclusion.json: the fallback-env re-check ran), inclusion_original_next_action
 //   cases.json            cases_planned, cases_approved, case_plan_revisions
 //   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed
 //   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
@@ -26,6 +27,13 @@ const inclusionFacts = (inclusion, trace) => {
     linked_prs: lengthOr(inclusion?.prs), inclusion_next_action: next, inclusion_checks: inclusionChecks(inclusion, trace),
     inclusion_build: stringOr(inclusion?.target?.container), install_app: next === null ? null : bit(next === 'INSTALL_APP'),
   }
+}
+
+// P3.4: a fallback re-check moved the first check to inclusion-original.json and wrote inclusion.json again.
+const fallbackFacts = (inclusion, original) => {
+  if (!isObject(inclusion)) return { inclusion_fallback: null, inclusion_original_next_action: null }
+  const fellBack = isObject(original)
+  return { inclusion_fallback: bit(fellBack), inclusion_original_next_action: fellBack ? stringOr(original.nextAction) : null }
 }
 
 const caseFacts = (cases) => {
@@ -67,8 +75,8 @@ const commentFacts = (receipt) => {
   return { comment_posted: bit(id !== null), comment_id: id }
 }
 
-/** { inclusion, cases, results, apply, receipt, trace, screenshotFiles } (any may be absent) → flat facts. */
-export const stageFactsOf = ({ inclusion, cases, results, apply, receipt, trace, screenshotFiles } = {}) => ({
-  ...inclusionFacts(inclusion, trace), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
+/** { inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } (any may be absent) → flat facts. */
+export const stageFactsOf = ({ inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } = {}) => ({
+  ...inclusionFacts(inclusion, trace), ...fallbackFacts(inclusion, inclusionOriginal), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
   ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply),
 })

@@ -33,6 +33,8 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
           approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.
           Interactive runs: opening comment or apply needs approve-verdict closed ok; browser-confirm needs
           approve-cases (exit 2). An auto-mode run has no gate (no approve-cases / approve-verdict)
+  triage  <RUN_DIR>... [--json]                           Read-only: bucket runs by inclusion.json into verify, install,
+                                                          fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
                                                           write the cost report and print its totals line;
                                                           warn about each artifact whose step was never recorded
@@ -64,7 +66,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | comment | owner | start | step | end | report | migrate | pilot | envs)
+  list | apply | comment | owner | start | step | end | report | triage | migrate | pilot | envs)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;

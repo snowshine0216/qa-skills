@@ -5,6 +5,7 @@
     "automation-review-hand.toml",
     "automation-review-judge.toml",
     "automation-review-synth.toml",
+    "defect-verify-inclusion.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "implementer.toml",

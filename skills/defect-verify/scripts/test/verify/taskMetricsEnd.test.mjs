@@ -212,6 +212,17 @@ describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () =>
       verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1103513', label_applied: 1, transition: 'closed',
     })
     expect(record.evidence).toEqual(expect.arrayContaining(['cases.json', 'comment-receipt.json']))
+    expect(record.context).toMatchObject({ inclusion_fallback: 0, inclusion_original_next_action: null })
+    expect(record.evidence).not.toContain('inclusion-original.json')
+  })
+
+  it('a fallback run records inclusion_fallback 1, the original next action, and inclusion-original.json as evidence (P3.4)', async () => {
+    const runDir = fullRun()
+    writeFileSync(join(runDir, 'inclusion-original.json'), JSON.stringify({ nextAction: 'WAITING_FOR_BUILD', target: { env: 'PQ2SM' } }))
+    await writeEndMetrics(runDir, deps)
+    const { record } = readTaskMetrics(runDir)[0]
+    expect(record.context).toMatchObject({ inclusion_fallback: 1, inclusion_original_next_action: 'WAITING_FOR_BUILD', inclusion_next_action: 'VERIFY' })
+    expect(record.evidence).toContain('inclusion-original.json')
   })
 
   it('a full run has a complete trace', async () => {

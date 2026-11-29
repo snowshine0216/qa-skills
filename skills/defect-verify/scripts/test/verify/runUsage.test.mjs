@@ -90,6 +90,18 @@ describe('runShareUsage (a batch run)', () => {
   })
 })
 
+describe('subagent stage marker (P1.3)', () => {
+  const marked = { ...session, subagents: [{ ...session.subagents[0], stage: 'build-inclusion' }, { namesThisRun: true, usage: sub }] }
+  it('singleRunUsage carries each subagent stage (null when unmarked)', () => {
+    const run = singleRunUsage({ session: marked, from: T('09:00:00'), to: T('11:00:00') })
+    expect(run.subagents.map((s) => s.stage)).toEqual(['build-inclusion', null])
+  })
+  it('runShareUsage carries each subagent stage (null when unmarked)', () => {
+    const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:05:30') }] }]
+    expect(runShareUsage({ session: marked, selfId: 'A', runs }).subagents.map((s) => s.stage)).toEqual(['build-inclusion', null])
+  })
+})
+
 describe('attemptCostsOf', () => {
   it('splits one run usage over attempt windows; the attempts sum to the whole usage', () => {
     const run = singleRunUsage({ session, from: T('09:00:00'), to: T('11:00:00') })

@@ -3,7 +3,7 @@
 // total: a single run's usage is the session clipped to the run's stamp window (singleRunUsage); a
 // batch run's is its own share (runShare.mjs runShareUsage). Run usage is
 //   { main: entries, mainActive: intervals | null, mainRequests: requests | null,
-//     subagents: [{ id, usage, active: intervals | null, requests: requests | null }] }
+//     subagents: [{ id, usage, active: intervals | null, requests: requests | null, stage: step | null }] }
 // or { reason } when it cannot be measured. Requests are api-request { ts, model, effort } (apiRequests.mjs);
 // null when the session log carried none.
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
@@ -11,6 +11,8 @@ import { mostUsed } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 
 const timeOf = (item) => Date.parse(item.ts)
 const listOrNull = (v) => (Array.isArray(v) ? v : null)
+/** A subagent's DEFECT_VERIFY_STAGE marker (sessionLogs.mjs), or null. */
+export const stageOrNull = (v) => (typeof v === 'string' && v ? v : null)
 
 /** The attempt window (ISO startedAt/endedAt) holding t; before the first is 0, after the last is the last. */
 export const attemptIndexOf = (t, windows) => {
@@ -33,7 +35,7 @@ export const singleRunUsage = ({ session, from, to }) => {
     mainRequests: keepOrNull(listOrNull(session.main.requests), keep),
     subagents: (session.subagents ?? []).map((s, n) => ({
       id: `run-subagent-${n + 1}`, usage: (s.usage ?? []).filter(keep), active: keepOrNull(listOrNull(s.active), keep),
-      requests: keepOrNull(listOrNull(s.requests), keep),
+      requests: keepOrNull(listOrNull(s.requests), keep), stage: stageOrNull(s.stage),
     })),
   }
 }
