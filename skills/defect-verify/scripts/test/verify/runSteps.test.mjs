@@ -97,7 +97,7 @@ describe('runStepsOf (full 9-stage run)', () => {
     expect(by['read-ticket']).toMatchObject({ model: OPUS, effort: 'high' })
     expect(by['build-inclusion']).toMatchObject({ model: OPUS, effort: 'medium' })
     expect(by['browser-confirm']).toMatchObject({ model: OPUS, effort: 'low' })
-    expect(by.verdict).toMatchObject({ model: null, effort: null })
+    expect(by.verdict).toMatchObject({ model: OPUS, effort: 'medium' })
   })
   it('without requests the steps have no model or effort key (records before A6 stay identical)', () => {
     expect(steps.some((s) => 'effort' in s || 'model' in s)).toBe(false)
@@ -152,5 +152,53 @@ describe('runStepsOf (subagent stage marker, P1.3)', () => {
     const gate = { ...run, subagents: [{ id: 'a', usage: marked, active: null, stage: 'approve-cases' }] }
     const steps = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: gate }).map((s) => [s.name, s]))
     expect(steps['approve-cases'].group).toBe('gate')
+  })
+})
+
+describe('runStepsOf (model and effort in force, sparse requests)', () => {
+  const SONNET = 'claude-sonnet-5'
+  const at = (s, input, model) => ({ ...entry(s, input), model })
+  const req = (s, effort, model = OPUS) => ({ ts: T(s), model, effort })
+  const main = [at('01:02:40', 100, SONNET), at('01:02:41', 100, OPUS), at('01:02:42', 100, SONNET), entry('01:04:00', 300), entry('01:21:57', 500), entry('01:30:00', 600)]
+  const sub = [at('01:10:00', 9000, SONNET)]
+  const run = {
+    main, mainActive: null, mainRequests: [req('01:05:50', 'high'), req('01:21:57', null), req('01:39:16', 'low')],
+    subagents: [{ id: 'a', usage: sub, active: null, requests: [req('01:09:00', 'medium', SONNET)], stage: null }],
+  }
+  const by = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run }).map((s) => [s.name, s]))
+
+  it('a step with no request in its window takes the most-used model of the entries priced on it', () => {
+    expect(by['build-inclusion'].model).toBe(SONNET)
+    expect(by.verdict.model).toBe(OPUS)
+  })
+  it('a step with no priced entry takes the model of the last main request or entry at or before its end', () => {
+    expect(by['approve-cases'].model).toBe(OPUS)
+    expect(by.comment.model).toBe(OPUS)
+  })
+  it('a step before any request or entry keeps model null; before any request, effort null', () => {
+    expect(by['read-ticket']).toMatchObject({ model: null, effort: null })
+    expect(by['build-inclusion'].effort).toBeNull()
+  })
+  it('effort is the last known effort of a request at or before the step end (main, or the step\'s own subagent)', () => {
+    expect(by['approve-cases'].effort).toBe('high')
+    expect(by['browser-confirm'].effort).toBe('medium')
+    expect(by.verdict.effort).toBe('high')
+  })
+  it('a window request model still wins over the priced entries', () => {
+    expect(by['browser-confirm'].model).toBe(SONNET)
+  })
+  it('(between steps) is filled using the run end', () => {
+    expect(by['(between steps)']).toMatchObject({ model: OPUS, effort: 'low' })
+  })
+  it('a batch share with no main request of its own takes model and effort from the session requests in force', () => {
+    const share = { ...run, mainRequests: [], sessionRequests: [req('01:01:00', 'max', SONNET)] }
+    const steps = Object.fromEntries(runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: share }).map((s) => [s.name, s]))
+    expect(steps['read-ticket']).toMatchObject({ model: SONNET, effort: 'max' })
+    expect(steps.verdict).toMatchObject({ model: OPUS, effort: 'max' })
+    expect(steps['browser-confirm'].effort).toBe('medium')
+  })
+  it('a run without requests still has no model or effort key', () => {
+    const steps = runStepsOf({ trace: FULL_TRACE, nowMs: NOW, run: { ...run, mainRequests: null } })
+    expect(steps.some((s) => 'effort' in s || 'model' in s)).toBe(false)
   })
 })

@@ -5,10 +5,12 @@
 // traced stage with DEFECT_VERIFY_STAGE=<step> (P1.3); a stage that receives subagent usage is group `subagent`. The approve-*
 // stages are group `gate`; usage outside every stage is lib/task-metrics stepsOf's '(between steps)'.
 // An unavailable run keeps one unpriced step per stage (wall time only, no '(between steps)'). When the
-// session log carried api requests, each step also has the most-used model and effort in its window.
+// session log carried api requests, each step also has a model and effort: the most-used in its window,
+// else the one in force at its end (stepModels.mjs), so short orchestrator steps are not left null.
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 import { stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { BATCH_STAGE } from './runShare.mjs'
+import { fillStepModels } from './stepModels.mjs'
 
 export const PHASES = Object.freeze({
   'read-ticket': 'Jira read', 'build-inclusion': 'Build inclusion', 'case-list': 'Case plan', 'approve-cases': 'Case plan',
@@ -55,7 +57,7 @@ const subagentStageOf = (sub, traced) => (traced.has(sub.stage) ? sub.stage : SU
 
 const pricedSubagentsOf = (run, trace) => {
   const traced = new Set(runStepsFromTrace(trace).map((s) => s.name))
-  return run.subagents.map((s) => ({ stage: subagentStageOf(s, traced), usage: s.usage }))
+  return run.subagents.map((s) => ({ stage: subagentStageOf(s, traced), usage: s.usage, requests: s.requests ?? [] }))
 }
 
 /** trace, nowMs, run usage (runUsage.mjs) → record steps (unpriced when the run is unavailable), or null when no stage was traced. */
@@ -65,7 +67,8 @@ export const runStepsOf = ({ trace, nowMs, run, rates }) => {
   const stageWindows = stageWindowsOf({ trace, nowMs, subagentStages })
   if (stageWindows.length === 0) return null
   if (run.reason) return unpricedStepsOf(stageWindows)
-  const usage = { main: run.main, subagents }
+  const usage = { main: run.main, subagents: subagents.map(({ stage, usage: u }) => ({ stage, usage: u })) }
   const requests = requestsOf(run)
-  return stepsOf({ usage, stageWindows, active: activeOf(run), ...(requests ? { requests } : {}), ...(rates ? { rates } : {}) })
+  const steps = stepsOf({ usage, stageWindows, active: activeOf(run), ...(requests ? { requests } : {}), ...(rates ? { rates } : {}) })
+  return fillStepModels({ steps, stageWindows, run, subagents, nowMs })
 }

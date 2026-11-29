@@ -1,7 +1,8 @@
 // Defect verify drilldown, level 3 and the across-defects stage table (SPEC-verify-metrics V1, verify-view). Pure.
 // A run's stages are its record's steps, one per trace stage, under the owner's phase names; the unphased
 // '(between steps)' step stays, so a priced run's stage USD sums to its record total. Each stage carries the
-// context facts of its trace stage (V1 table). Unknown stays null (sumOrNull).
+// context facts of its trace stage (V1 table) and the step's model and thinking effort (null when the record
+// has none). Unknown stays null (sumOrNull).
 // stageSummary: per phase (a step with no phase goes under its own name, after the owner phases), one value per
 // run that has the phase (its steps summed); means skip null values; failed/skipped rates are over those runs.
 import { sumOrNull } from './costStepsSession.mjs'
@@ -33,7 +34,8 @@ const factsOf = (name, context) => Object.fromEntries((STAGE_FACTS[name] ?? [])
 
 const stageOf = (step, context) => ({
   phase: phaseOf(step), name: step.name, status: step.status ?? null, usd: step.llm_cost_usd ?? null,
-  tokens: step.tokens ?? null, aiSeconds: step.ai_seconds ?? null, wallSeconds: step.wall_seconds ?? null, facts: factsOf(step.name, context),
+  tokens: step.tokens ?? null, aiSeconds: step.ai_seconds ?? null, wallSeconds: step.wall_seconds ?? null,
+  model: step.model ?? null, effort: step.effort ?? null, facts: factsOf(step.name, context),
 })
 
 /** task-metric row facts → the run's stages ([] when the record has no steps). */

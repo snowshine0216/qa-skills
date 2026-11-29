@@ -62,6 +62,17 @@ describe('run usage requests (auto-mode A6)', () => {
     expect(run.mainRequests.map((r) => r.effort)).toEqual(['high'])
     expect(run.subagents[0].requests.map((r) => r.effort)).toEqual(['medium', 'max'])
   })
+  it('both carry the session main requests up to the run end as sessionRequests (the effort in force; never priced)', () => {
+    const single = singleRunUsage({ session: withReq, from: T('10:00:00'), to: T('10:10:00') })
+    expect(single.sessionRequests.map((r) => r.effort)).toEqual(['low', 'high'])
+    const runs = [{ id: 'A', windows: [{ start: ms('10:00:00'), end: ms('10:01:00') }] }]
+    const share = runShareUsage({ session: withReq, selfId: 'A', runs })
+    expect(share.mainRequests).toEqual([])
+    expect(share.sessionRequests.map((r) => r.effort)).toEqual(['low'])
+  })
+  it('sessionRequests is null when the session log carried no requests', () => {
+    expect(singleRunUsage({ session, from: T('10:00:00'), to: T('10:10:00') }).sessionRequests).toBeNull()
+  })
 })
 
 describe('runEffortLevelOf', () => {
