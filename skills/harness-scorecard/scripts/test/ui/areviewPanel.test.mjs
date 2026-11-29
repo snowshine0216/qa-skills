@@ -102,6 +102,24 @@ describe('Automation review: cost · time · model (D3)', () => {
     ])
   })
 
+  // Issue #1307: a same-day re-run keeps its record row, and its attempts are retries of the base run's.
+  it('a re-run record keeps its rows, marked re-run, and its attempts retry the base run of the same TC', () => {
+    const base = record('TC9_01', 'grid', [attempt(1, 'judge', 'm', 1), attempt(2, 'judge-repair', 'm', 2)])
+    const again = { ...record('TC9_01-2', 'grid', [attempt(1, 'judge', 'm', 4)]), id: 'task-metric:automation-review:TC9_01-rerun' }
+    const rerun = { ...again, facts: { ...again.facts, tcId: 'TC9_01', runId: 'grid:2026-11-10-2' } }
+    const api = apiResponse('/api/functions', new URLSearchParams(), { rows: [base, rerun], receipts }, '2026-11-30').body
+    const records = api.functions.find((f) => f.id === 'automation-review').records
+    expect(records).toHaveLength(2)
+    expect(recordAttemptRows(records).map((r) => [r.run, r.attempt, r.kind, r.rerun])).toEqual([
+      ['grid:2026-11-10', 'first', 'judge', false],
+      ['grid:2026-11-10', 'retry', 'judge-repair', false],
+      ['grid:2026-11-10-2', 'retry', 'judge', true],
+    ])
+    expect(text(mount(functionPanel({ ...fn, records }, extras())).querySelector('.areview-records-table tbody'))).toContain('re-run of grid:2026-11-10')
+    const otherJob = recordAttemptRows(records.map((r, i) => (i === 1 ? { ...r, job: 'OTHER' } : r)))
+    expect(otherJob.find((r) => r.rerun).attempt).toBe('first')
+  })
+
   it('the records table filters by pipeline and pages by 10', () => {
     const many = Array.from({ length: 12 }, (_, i) => ({ ...fn.records[0], rowId: `r${i}` }))
     const html = functionPanel({ ...fn, records: many }, extras(), { filters: { 'areview-records': { stage: 'analyze' } } })

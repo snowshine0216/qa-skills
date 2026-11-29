@@ -19,7 +19,7 @@ describe('costRecords', () => {
     const records = costRecords(rtt, [verify('BCED-8036', { costSource: 'backfill', context: { backfill_from: 'session-usage:claude:df5ecbea' } })], { filter: {} })
     expect(records).toEqual([{
       rowId: 'task-metric:defect-verify:BCED-8036', path: REF, date: '2026-11-18', skill: 'defect-verify', taskType: 'defect_verification',
-      runId: '20261118T0604Z-claude', key: 'BCED-8036', pipeline: 'grid', tcId: null, model: 'claude-opus-5-5', costUsd: 14.47, costSource: 'backfill', elapsedSeconds: 3580,
+      runId: '20261118T0604Z-claude', rerunOf: null, job: null, key: 'BCED-8036', pipeline: 'grid', tcId: null, model: 'claude-opus-5-5', costUsd: 14.47, costSource: 'backfill', elapsedSeconds: 3580,
       backfillFrom: 'session-usage:claude:df5ecbea', costNote: null,
       attempts: [{ n: 1, kind: 'verify', outcome: 'ok', model: 'm', elapsedSeconds: 3580, costUsd: 14.47, thinkingEffort: null }],
     }])
