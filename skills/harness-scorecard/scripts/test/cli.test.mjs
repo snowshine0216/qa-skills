@@ -133,7 +133,7 @@ describe('harness-scorecard CLI', () => {
     expect(result.status).toBe(0)
     const body = JSON.parse(result.stdout)
     expect(body).toMatchObject({ exitCode: 0, dryRun: true, source: 'skills', rows: {} })
-    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['qa-wdio-fix-jobs', 'unavailable'], ['qa-test-plan', 'unavailable'], ['qa-test-run', 'unavailable'], ['qa-wdio-author', 'unavailable']])
+    expect(body.receipts.map((r) => [r.sourceId, r.status])).toEqual([['qa-wdio-fix-jobs', 'unavailable'], ['qa-test-plan', 'unavailable'], ['qa-test-run', 'unavailable'], ['qa-wdio-author', 'unavailable'], ['qa-test-explore', 'unavailable']])
     expect(existsSync(join(realpathSync(root), 'output', 'harness-scorecard', 'ledger.sqlite'))).toBe(false)
   }, 2 * BASH_TIMEOUT_MS)
 

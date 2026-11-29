@@ -71,6 +71,11 @@ All cost, token and time figures come from the validated task records. The test
 The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exception. Without records the metric shows
 `NO_TASK_METRICS`, and without the source it shows `SOURCE_NOT_COLLECTED:taskmetrics`.
 
+- **New feature test → By feature, Stage:** each feature shows where its newest plan (`skeleton`, `in-review`,
+  `approved`…), run (`paused`, `finished`) and explore run (`running`, `awaiting triage`, `triaged`) stand, and its
+  last activity day; newest first. Work not yet approved counts in no rate, and its plan or run cost reads
+  `pending` until the skill writes its record (owner-review close, run finish or pause). Explore run folders are
+  read as `explore-run` rows (skills source, receipt `qa-test-explore`). Spec: `docs/2026-11-29-nft-feature-stage/SPEC.md`.
 - **By pipeline:** every automation-review metric shows All pipelines plus `customapp`, `grid`,
   `libraryhome`, `reporteditor` and `subscription` (`status --breakdown pipeline`). Legacy
   `afternoon` rows are placed by their view. A case seen in two pipelines counts once in All.

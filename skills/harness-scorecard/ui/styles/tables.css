@@ -48,7 +48,11 @@ th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button 
 
 .table-scroll .ai-defect-table, .table-scroll .untagged-table, .table-scroll .verified-table { min-width: 78rem; }
 .table-scroll .escape-table { min-width: 96rem; }
-.table-scroll .feature-table { min-width: 110rem; }
+.table-scroll .feature-table { min-width: 120rem; }
+/* SPEC-nft-feature-stage §3: the Stage chips wrap inside their cell. */
+.feature-table .feature-stage { min-width: 9rem; white-space: normal; }
+.feature-table .feature-stage .chip { margin: 1px 0; }
+.feature-table .feature-day { white-space: nowrap; }
 
 @media (max-width: 640px) {
   .table-filter { flex: 1 1 45%; }

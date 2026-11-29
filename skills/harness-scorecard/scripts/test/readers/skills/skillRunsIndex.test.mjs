@@ -22,8 +22,17 @@ describe('readSkillRuns (real temp folders)', () => {
   it('reports every source as unavailable when its root is missing', async () => {
     const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
     expect(out.rows).toEqual([])
-    expect(out.receipts.map((r) => [r.sourceId, r.status])).toEqual([['qa-test-plan', 'unavailable'], ['qa-test-run', 'unavailable'], ['qa-wdio-author', 'unavailable']])
+    expect(out.receipts.map((r) => [r.sourceId, r.status])).toEqual([['qa-test-plan', 'unavailable'], ['qa-test-run', 'unavailable'], ['qa-wdio-author', 'unavailable'], ['qa-test-explore', 'unavailable']])
     expect(out.notes.runs).toEqual([])
+  })
+
+  // SPEC-nft-feature-stage §2: qa-test-explore run folders give explore-run rows under their own receipt.
+  it('reads qa-test-explore run folders into explore-run rows with a qa-test-explore receipt', async () => {
+    write('qa-test-explore/BCIN-77/20261128-090000/receipts/session-claude-a.json', JSON.stringify({ schema: 1, startedAt: '2026-11-28T01:00:00Z' }))
+    const out = await readSkillRuns({ outputRoot: root, readAt: READ_AT })
+    expect(out.rows.filter((r) => r.lane === 'explore-run').map((r) => [r.id, r.facts.state])).toEqual([['explore-run:BCIN-77:20261128-090000', 'running']])
+    expect(byId(out)['qa-test-explore']).toMatchObject({ status: 'ok', itemsRead: 1 })
+    expect(out.notes.explore).toEqual({ runFolders: 1, skipped: 0 })
   })
 
   describe('qa-test-plan', () => {

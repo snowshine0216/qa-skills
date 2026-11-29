@@ -13,6 +13,8 @@ const FAMILY = {
   'qa-test-plan': 'qa-test-plan',
   'qa-test-run': 'qa-test-run',
   'qa-wdio-author': 'author-',
+  // SPEC-nft-feature-stage §2: the explore-run rows of the qa-test-explore run folders.
+  'qa-test-explore': 'qa-test-explore',
   jira: 'jira-',
   // The formal source (SPEC-scorecard-formal-tab §1): one receipt per input, each owning its kinds only.
   'formal-tlc': 'formal-tlc-',
@@ -34,6 +36,7 @@ const KIND_TO_RECEIPT = [
   [/^qa-test-plan$/, 'qa-test-plan'],
   [/^qa-test-run$/, 'qa-test-run'],
   [/^author-/, 'qa-wdio-author'],
+  [/^qa-test-explore$/, 'qa-test-explore'],
   [/^jira-/, 'jira'],
   [/^usage-/, 'usage'],
   [/^areview-case$/, 'areview-summary'],
@@ -62,7 +65,7 @@ export const receiptOfKind = (kind) => {
 // receipt is the causation read's (T6).
 export const RECEIPT_IDS = Object.freeze({
   fixjobs: ['qa-wdio-fix-jobs'],
-  skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author'], jira: ['jira'], github: ['github'], usage: ['usage'],
+  skills: ['qa-test-plan', 'qa-test-run', 'qa-wdio-author', 'qa-test-explore'], jira: ['jira'], github: ['github'], usage: ['usage'],
   areview: AREVIEW_RECEIPTS,
   formal: ['formal-tlc', 'formal-plans', 'formal-pbt', 'formal-base'],
   delivery: ['delivery-causation'],
