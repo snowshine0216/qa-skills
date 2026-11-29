@@ -1592,6 +1592,82 @@
         "deep": true,
         "last_seen_at": "2026-11-07T08:22:17.822Z"
       }
+    },
+    {
+      "position": 390,
+      "object": {
+        "name": "QA_BCFR6998_Mask",
+        "type": "dataset",
+        "object_type": "mosaic_model",
+        "id": "15F946E3179A4032B1C1403909458DCE",
+        "object_id": "15F946E3179A4032B1C1403909458DCE",
+        "folder_path": "My Reports",
+        "owner": "ai-admin-3",
+        "project": "MicroStrategy Tutorial",
+        "source": "created",
+        "created_by_run": "defect-verify/BCFR-6998/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCFR-6998",
+          "data-mask"
+        ],
+        "capabilities": [
+          "mosaic-live",
+          "privacy-tag-assigned",
+          "two-char-chinese"
+        ],
+        "notes": "Live Mosaic model on Tutorial Postgres tutorial_wh.lu_category. LoyaltyFirst2 = category_desc_sch (renamed), Sensitivity QA_BCFR6998_First2; LoyaltyLast2 = duplicate of category_desc_sch, Sensitivity QA_BCFR6998_Last2. Mosaic import/clipboard/free-form SQL fail on this env with Failed to write the data to the cloud or local storage; only Live catalog tables work.",
+        "last_seen_at": "2026-11-28T06:09:34.373Z"
+      }
+    },
+    {
+      "position": 391,
+      "object": {
+        "name": "QA_BCFR6998_First2",
+        "type": "privacy_tag",
+        "object_type": "privacy_tag",
+        "id": "0663863DA0CC4E79B6551C55A6E49F0A",
+        "object_id": "0663863DA0CC4E79B6551C55A6E49F0A",
+        "folder_path": "Enterprise Security/Privacy Tag",
+        "owner": "Administrator",
+        "project": "(configuration)",
+        "source": "created",
+        "created_by_run": "defect-verify/BCFR-6998/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCFR-6998",
+          "data-mask"
+        ],
+        "capabilities": [
+          "custom-mask",
+          "showFirst:2"
+        ],
+        "notes": "maskingPolicy {type:custom,symbol:*,showFirst:2,showLast:0}; users: ai-admin-3 = masking_and_allow_unmasking only. Created in Workstation web > Enterprise Security > Privacy Tag by Administrator.",
+        "last_seen_at": "2026-11-28T06:09:34.507Z"
+      }
+    },
+    {
+      "position": 392,
+      "object": {
+        "name": "QA_BCFR6998_Last2",
+        "type": "privacy_tag",
+        "object_type": "privacy_tag",
+        "id": "227D523357CF45DCBA3F855F354A0A67",
+        "object_id": "227D523357CF45DCBA3F855F354A0A67",
+        "folder_path": "Enterprise Security/Privacy Tag",
+        "owner": "Administrator",
+        "project": "(configuration)",
+        "source": "created",
+        "created_by_run": "defect-verify/BCFR-6998/20261128T0454Z-claude",
+        "feature_tags": [
+          "BCFR-6998",
+          "data-mask"
+        ],
+        "capabilities": [
+          "custom-mask",
+          "showLast:2"
+        ],
+        "notes": "maskingPolicy {type:custom,symbol:*,showFirst:0,showLast:2}; users: ai-admin-3 = masking_and_allow_unmasking only.",
+        "last_seen_at": "2026-11-28T06:09:34.764Z"
+      }
     }
   ]
 }
