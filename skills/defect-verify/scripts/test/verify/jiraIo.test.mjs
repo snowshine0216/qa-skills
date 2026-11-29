@@ -1,6 +1,6 @@
 // I/O edge for Jira: bounded child processes and the transitions fetch.
 import { describe, it, expect } from 'vitest'
-import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames, DEFAULT_JIRA_TIMEOUT_MS } from '../../lib/verify/jiraIo.mjs'
+import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames, fetchComments, fetchMyself, DEFAULT_JIRA_TIMEOUT_MS } from '../../lib/verify/jiraIo.mjs'
 
 describe('jiraTimeoutMs', () => {
   it('defaults to 60000', () => {
@@ -95,5 +95,39 @@ describe('fetchIssueWithNames (owner verb)', () => {
     const f = fakeFetch(jsonResponse(200, {}))
     await expect(fetchIssueWithNames('BCVE-7', {}, { fetchImpl: f.impl })).rejects.toThrow(/missing Jira config/)
     expect(f.calls).toEqual([])
+  })
+})
+
+describe('fetchComments (comment-today)', () => {
+  it('GETs the newest 50 comments with Basic auth and returns the list', async () => {
+    const comments = [{ id: '10' }]
+    const f = fakeFetch(jsonResponse(200, { comments }))
+    expect(await fetchComments('BCVE-7', ENV, { fetchImpl: f.impl })).toEqual(comments)
+    const [{ url, init }] = f.calls
+    expect(url).toBe('https://jira.example.invalid/rest/api/3/issue/BCVE-7/comment?orderBy=-created&maxResults=50')
+    expect(init.method).toBe('GET')
+    expect(init.headers.Authorization).toBe('Basic ' + Buffer.from('bot@example.invalid:tok').toString('base64'))
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+  it('a body without comments is an empty list; a non-2xx rejects with the status', async () => {
+    expect(await fetchComments('BCVE-7', ENV, { fetchImpl: fakeFetch(jsonResponse(200, {})).impl })).toEqual([])
+    await expect(fetchComments('BCVE-7', ENV, { fetchImpl: fakeFetch(jsonResponse(403, {})).impl })).rejects.toThrow(/comments for BCVE-7: HTTP 403/)
+  })
+  it('missing Jira config rejects before any request', async () => {
+    const f = fakeFetch(jsonResponse(200, {}))
+    await expect(fetchComments('BCVE-7', {}, { fetchImpl: f.impl })).rejects.toThrow(/missing Jira config/)
+    expect(f.calls).toEqual([])
+  })
+})
+
+describe('fetchMyself (comment-today)', () => {
+  it('GETs /rest/api/3/myself and returns the user', async () => {
+    const f = fakeFetch(jsonResponse(200, { accountId: 'me' }))
+    expect(await fetchMyself(ENV, { fetchImpl: f.impl })).toEqual({ accountId: 'me' })
+    expect(f.calls[0].url).toBe('https://jira.example.invalid/rest/api/3/myself')
+    expect(f.calls[0].init.headers.Accept).toBe('application/json')
+  })
+  it('a non-2xx rejects with the status', async () => {
+    await expect(fetchMyself(ENV, { fetchImpl: fakeFetch(jsonResponse(401, {})).impl })).rejects.toThrow(/myself: HTTP 401/)
   })
 })

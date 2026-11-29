@@ -11,12 +11,12 @@ export const describe = (e) => (e instanceof Error ? e.message : String(e))
 const commentUrl = (baseUrl, key, id) => `${String(baseUrl).replace(/\/+$/, '')}/browse/${key}?focusedCommentId=${id}`
 
 /** Pure: the non-secret comment-receipt.json (the BCFR-6572 shape). A given url wins over one built from
- *  baseUrl; payload null leaves the payload key out. */
-export const buildCommentReceipt = ({ key, id, baseUrl, at, url, format = 'adf', payload = COMMENT_FILE }) => {
+ *  baseUrl; payload null leaves the payload key out; edited (an in-place edit, P4.3) adds edited: true. */
+export const buildCommentReceipt = ({ key, id, baseUrl, at, url, format = 'adf', payload = COMMENT_FILE, edited = false }) => {
   const link = url ?? (baseUrl ? commentUrl(baseUrl, key, id) : null)
   return {
     issue: key, commentId: id, ...(link ? { url: link } : {}), format,
-    ...(payload ? { payload } : {}), createdAt: at,
+    ...(payload ? { payload } : {}), createdAt: at, ...(edited ? { edited: true } : {}),
   }
 }
 

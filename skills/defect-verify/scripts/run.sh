@@ -28,11 +28,18 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   start   <KEY> [--mode auto|interactive]                 Create <MAIN>/output/defect-verify/<KEY>/<ts>-<runtime>/,
                                                           write mode.json (default auto), stamp the start and
                                                           print RUN_DIR=<path>
-  step    <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>]
+  step    <RUN_DIR> <name> open|close [--status ok|failed|skipped] [--note <text>] [--edit <commentId>]
           Record a step in <RUN_DIR>/trace.jsonl. Names: read-ticket, build-inclusion, case-list,
           approve-cases, browser-confirm, verdict, approve-verdict, comment, apply, batch-dispatch.
           Interactive runs: opening comment or apply needs approve-verdict closed ok; browser-confirm needs
-          approve-cases (exit 2). An auto-mode run has no gate (no approve-cases / approve-verdict)
+          approve-cases (exit 2). An auto-mode run has no gate (no approve-cases / approve-verdict), but its
+          comment open is refused (exit 2) while today's defect-verify comment exists, or when a blocked verdict
+          lacks results.json blocked { reason, workarounds }. --edit <commentId> (comment open only) allows one
+          of today's ids: edit that comment in place instead of adding a second one
+  comment-today <KEY> [--json] [--run-dir <RUN_DIR>]      Read-only: today's defect-verify comments on the key (every run's
+                                                          comment-receipt.json plus your Jira comments of today naming
+                                                          defect-verify); today is the day in DEFECT_VERIFY_TZ, else the
+                                                          machine time zone. Prints <id> <createdAt> <source> <RUN_DIR|->, or none
   triage  <RUN_DIR>... [--json]                           Read-only: bucket runs by inclusion.json into verify, install,
                                                           fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
@@ -66,7 +73,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | comment | owner | start | step | end | report | triage | migrate | pilot | envs)
+  list | apply | comment | comment-today | owner | start | step | end | report | triage | migrate | pilot | envs)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;

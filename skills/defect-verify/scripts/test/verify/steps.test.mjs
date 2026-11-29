@@ -38,6 +38,13 @@ describe('parseStepArgs', () => {
   it('rejects a flag with no value', () => {
     expect(parseStepArgs([RUN_DIR, 'verdict', 'close', '--note']).error).toMatch(/--note/)
   })
+  it('--edit <commentId> (digits) goes with comment open only (P4.3)', () => {
+    expect(parseStepArgs([RUN_DIR, 'comment', 'open', '--edit', '30']).step).toMatchObject({ name: 'comment', action: 'open', edit: '30' })
+    expect(parseStepArgs([RUN_DIR, 'comment', 'open', '--edit', 'x1']).error).toMatch(/--edit needs a numeric/)
+    expect(parseStepArgs([RUN_DIR, 'comment', 'open', '--edit']).error).toMatch(/--edit/)
+    expect(parseStepArgs([RUN_DIR, 'comment', 'close', '--edit', '30']).error).toMatch(/--edit is only for comment open/)
+    expect(parseStepArgs([RUN_DIR, 'verdict', 'open', '--edit', '30']).error).toMatch(/--edit is only for comment open/)
+  })
 })
 
 describe('buildStepTraceRecord', () => {

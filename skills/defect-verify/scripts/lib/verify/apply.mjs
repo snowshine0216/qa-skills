@@ -5,13 +5,15 @@
 // Only a pass reads the transitions; a transition problem exits 3 before any Jira write.
 // A confirmed apply with --run-dir is refused (exit 2, nothing written, no Jira call) until the run's
 // approve-verdict step closed ok (stepGate.mjs); it also reads the trace through deps.readTrace.
-// An auto-mode run (--run-dir whose mode.json says auto, runMode.mjs) implies --confirmed and has no gate.
+// An auto-mode run (--run-dir whose mode.json says auto, runMode.mjs) implies --confirmed and has no gate,
+// but --verdict blocked there needs results.json blocked evidence (blockedGuard.mjs, P4.1), else exit 2.
 import { join } from 'node:path'
 import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
 import { pickCloseTransition } from './transition.mjs'
 import { applyRecorder, gateRefusal } from './runVerbs.mjs'
 import { isVerifyRunDir } from './runDir.mjs'
 import { readRunMode } from './runMode.mjs'
+import { blockedRefusal } from './blockedGuard.mjs'
 
 const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
 
@@ -98,13 +100,18 @@ const isAutoRun = (runDir, deps) => isVerifyRunDir(runDir) && readRunMode(runDir
 
 const readRequest = (args, deps) => {
   const runDir = flagValue(args, '--run-dir')
+  const auto = isAutoRun(runDir, deps)
   return {
     key: positionals(args)[0] ?? '',
     verdict: flagValue(args, '--verdict') ?? '',
     runDir,
-    confirmed: args.includes('--confirmed') || isAutoRun(runDir, deps),
+    auto,
+    confirmed: args.includes('--confirmed') || auto,
   }
 }
+
+const blockedGate = (req, deps) =>
+  req.auto && req.verdict === 'blocked' ? blockedRefusal(req.runDir, deps, { claimed: true }) : null
 
 export const runApply = async (args, deps) => {
   const req = readRequest(args, deps)
@@ -113,7 +120,7 @@ export const runApply = async (args, deps) => {
   } catch (e) {
     return result(1, '', e.message + '\n')
   }
-  const refusal = await applyGate(req, deps)
+  const refusal = blockedGate(req, deps) ?? (await applyGate(req, deps))
   if (refusal) return refusal
   let transition
   try {

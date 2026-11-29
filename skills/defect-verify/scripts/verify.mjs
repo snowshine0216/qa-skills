@@ -10,7 +10,7 @@ import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
 import { parseCommentResponse } from './lib/verify/comment.mjs'
-import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames } from './lib/verify/jiraIo.mjs'
+import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames, fetchComments, fetchMyself } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
 import { sessionPeers } from './lib/verify/sessionPeers.mjs'
 import { readEffort, writeTaskMetrics } from '../../../lib/task-metrics/index.mjs'
@@ -31,7 +31,11 @@ const jiraDeps = (env) => {
   }
   const postComment = async (key, payloadPath) =>
     parseCommentResponse(await runBounded('bash', [resolve(JIRA_SCRIPTS, 'comment-jira.sh'), key, payloadPath], opts))
-  return { listIssues, runJira, fetchTransitions, fetchIssueWithNames, postComment }
+  return {
+    listIssues, runJira, fetchTransitions, fetchIssueWithNames, postComment,
+    fetchComments: (key) => fetchComments(key, env),
+    fetchMyself: () => fetchMyself(env),
+  }
 }
 
 const parseJsonLine = (line) => {
@@ -52,6 +56,7 @@ const readTrace = (runDir) => {
 // Run-folder I/O. The data root is always the primary checkout (or QA_SKILLS_MAIN_ROOT), never this clone.
 const runFolderDeps = (env) => ({
   now: () => new Date(),
+  machineTz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   mainRoot: () => resolveMainRepoRoot({ env }),
   makeDir: (path) => mkdirSync(path, { recursive: true }),
   listDir: (path) => (existsSync(path) ? readdirSync(path) : []),
