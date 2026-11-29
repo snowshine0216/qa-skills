@@ -114,7 +114,7 @@ describe('headline counts and defect lists (owner 2026-11-17)', () => {
   it('each Overview card leads with its counts', () => {
     const html = overviewCards(functions)
     expect(html).not.toContain('Automation PRs submitted') // moves to the Automation fix tab (later task)
-    ;['Pipeline runs reviewed', 'Regression defects found by AI', 'Hand repros done',
+    ;['Defects AI discovered', 'Jobs reviewed', 'Hand repros done (by TC)',
       'Defects verified: pass', 'Defects verified: failed', 'Defects verified: blocked', 'Features with an approved plan', 'Features tested with qa-test-run', 'New-feature defects found by AI']
       .forEach((label) => expect(html).toContain(label))
     expect(html.match(/class="fn-counts"/g)).toHaveLength(5)

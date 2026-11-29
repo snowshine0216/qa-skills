@@ -45,14 +45,14 @@ const get = (path, query = '') => apiResponse(path, new URLSearchParams(query), 
 const countsOf = (id, query) => Object.fromEntries(get('/api/functions', query).body.functions.find((f) => f.id === id).counts.map((c) => [c.id, c]))
 
 describe('headline counts per function (/api/functions → counts)', () => {
-  it('Automation review: pipeline runs reviewed, AI regression defects and hand repros, from automation-review rows only', () => {
+  it('Automation review: AI regression defects, jobs reviewed and hand repros by TC, from automation-review rows only', () => {
     const counts = countsOf('automation-review')
-    expect(Object.keys(counts)).toEqual(['pipelines-reviewed', 'regression-defects', 'hand-repros'])
-    // a pipeline run = one daily report of one pipeline (date × family), from summary TCs only; the Grok-era row is not one
-    expect(counts['pipelines-reviewed']).toMatchObject({ value: 3, parts: { jobs: 3, failedTcs: 4 } })
+    expect(Object.keys(counts)).toEqual(['regression-defects', 'jobs-reviewed', 'hand-repros'])
+    // jobs from summary TCs only; a pipeline run = one daily report of one pipeline (date × family); the Grok-era row is neither
+    expect(counts['jobs-reviewed']).toMatchObject({ value: 3, parts: { pipelineRuns: 3, failedTcs: 4 } })
     // ai-discovered and Regression = Yes; ai-filed alone or no AI label is not counted
     expect(counts['regression-defects']).toMatchObject({ value: 2 })
-    expect(counts['hand-repros']).toMatchObject({ value: 4 })
+    expect(counts['hand-repros']).toMatchObject({ value: 4, parts: { checks: 4 } })
   })
 
   it('Defect verify: verified pass, verified failed and verified block', () => {
@@ -88,7 +88,7 @@ describe('headline counts per function (/api/functions → counts)', () => {
   })
 
   it('counts follow the span', () => {
-    expect(countsOf('automation-review', 'from=2026-11-11')['pipelines-reviewed'].value).toBe(1)
+    expect(countsOf('automation-review', 'from=2026-11-11')['jobs-reviewed'].parts.pipelineRuns).toBe(1)
     expect(countsOf('new-feature-test', 'to=2026-11-05')['features-tested'].value).toBe(1)
   })
 })
@@ -134,5 +134,14 @@ describe('/api/ai-defects (AI-discovered defects by the Jira Regression field)',
 
   it('every AI-claimed defect is counted by its Regression value, so none is left unexplained', () => {
     expect(body.byRegression).toEqual({ yes: 3, 'new-feature': 1, no: 1, other: 0, unset: 1 })
+  })
+})
+
+describe('hand repros are counted by TC (SPEC areview-tab-disclosure D1)', () => {
+  it('two hand checks of one TC on two days are one repro and two checks', () => {
+    const twice = [tc('H_01', '2026-11-10', 'J', 'x/s.json', { hand: 'product' }), tc('H_01', '2026-11-11', 'J', 'x/s.json', { hand: 'hand-pass' })]
+    const body = apiResponse('/api/functions', new URLSearchParams(), { rows: twice, receipts }, AS_OF).body
+    const counts = Object.fromEntries(body.functions.find((f) => f.id === 'automation-review').counts.map((c) => [c.id, c]))
+    expect(counts['hand-repros']).toMatchObject({ value: 1, parts: { checks: 2 } })
   })
 })

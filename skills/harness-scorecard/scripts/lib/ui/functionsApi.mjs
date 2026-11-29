@@ -3,10 +3,12 @@
 import { breakdown, computeAll, computeOne } from '../metrics/compute.mjs'
 import { applyInvariants } from '../metrics/invariants.mjs'
 import { COST_METRICS, COST_SKILLS, costMetricId } from '../metrics/costSkills.mjs'
+import { TASK_SOURCES, payingAttempts, taskShares } from '../metrics/taskCost.mjs'
 import { pipelineOf } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { FUNCTIONS, costStepSkillsOf, isReleaseScoped } from '../metrics/functions.mjs'
 import { pipelineDrill } from './pipelineDrill.mjs'
+import { areviewDrills } from './areviewDrill.mjs'
 import { aiDefects, untaggedDefects, verifiedDefects } from './defectLists.mjs'
 import { escapeTab } from './escapeData.mjs'
 import { costRecords } from './costRecords.mjs'
@@ -33,8 +35,25 @@ const functionMetric = (fn, id, rows, options) => {
 }
 
 // A skill with no success metric yet (costSkills.mjs success null) has no settled units per model.
-const modelsOf = (skill, rows, options) => (skill.success === null ? [] : breakdown(skill.success, rows, { ...options, dim: 'model' })
+const settledModels = (skill, rows, options) => (skill.success === null ? [] : breakdown(skill.success, rows, { ...options, dim: 'model' })
   .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew })))
+
+// The models its records' paying attempts ran on (SPEC areview-tab-disclosure D3): a success unit that is not a
+// record (an automation-review TC) carries no model. `none` is a rule decision, not a model.
+const NOT_A_MODEL = new Set(['none', '—', ''])
+const recordModels = (skill, rows, options) => {
+  const source = TASK_SOURCES[skill.key]
+  if (!source) return []
+  const shares = taskShares(source, rows, rowPredicate(options.filter))
+  return [...new Set(shares.flatMap((s) => payingAttempts(source, s.row).map((a) => a.model)))]
+    .filter((m) => typeof m === 'string' && !NOT_A_MODEL.has(m)).sort()
+}
+
+const modelsOf = (skill, rows, options) => {
+  const settled = settledModels(skill, rows, options)
+  const known = new Set(settled.map((m) => m.model))
+  return [...settled, ...recordModels(skill, rows, options).filter((m) => !known.has(m)).map((model) => ({ model, settled: null, tooFew: null }))]
+}
 
 const skillBlock = (skill, rows, options) => ({
   key: skill.key, label: skill.label, runSkill: skill.runSkill, success: skill.success,
@@ -94,6 +113,9 @@ const functionsRoute = ({ ledger, options }) => {
 
 const pipelinesRoute = ({ ledger, options }) => reply(200, pipelineDrill(ledger.rows, options, pipelineOf))
 
+// Automation review: each metric's units by pipeline → job → TC (SPEC areview-tab-disclosure D2).
+const areviewDrillsRoute = ({ ledger, options }) => reply(200, { drills: areviewDrills(ledger.rows, options) })
+
 const verifiedRoute = ({ ledger, options }) => reply(200, { defects: verifiedDefects(ledger.rows, options) })
 
 const untaggedRoute = ({ ledger, options }) => reply(200, { defects: untaggedDefects(ledger.rows, options) })
@@ -104,6 +126,6 @@ const aiDefectsRoute = ({ ledger, options }) => reply(200, aiDefects(ledger.rows
 const featuresRoute = ({ ledger, options }) => reply(200, { features: featureTable(ledger.rows, options), all: allFeaturesRow(ledger.rows, options) })
 
 export const FUNCTION_ROUTES = Object.freeze({
-  '/api/functions': functionsRoute, '/api/pipelines': pipelinesRoute, '/api/verified': verifiedRoute,
+  '/api/functions': functionsRoute, '/api/pipelines': pipelinesRoute, '/api/areview-drills': areviewDrillsRoute, '/api/verified': verifiedRoute,
   '/api/untagged': untaggedRoute, '/api/features': featuresRoute, '/api/ai-defects': aiDefectsRoute,
 })

@@ -76,6 +76,11 @@ The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exceptio
   last activity day; newest first. Work not yet approved counts in no rate, and its plan or run cost reads
   `pending` until the skill writes its record (owner-review close, run finish or pause). Explore run folders are
   read as `explore-run` rows (skills source, receipt `qa-test-explore`). Spec: `docs/2026-11-29-nft-feature-stage/SPEC.md`.
+- **Automation review tab (progressive disclosure):** three counts on top (Defects AI discovered, Jobs reviewed,
+  Hand repros done by TC). Each section opens with its two focus metrics, each beside a pipeline → job → TC drill
+  (`/api/areview-drills`, which adds up to the tile). Its other metrics wait in a closed More fold. Cost · time · model
+  holds one By pipeline table and the records as attempt rows (pipeline, day, stage, first or retry; 10 a page).
+  Skill models also come from the records' attempts. Spec: `docs/2026-11-29-areview-tab-disclosure/SPEC.md`.
 - **By pipeline:** every automation-review metric shows All pipelines plus `customapp`, `grid`,
   `libraryhome`, `reporteditor` and `subscription` (`status --breakdown pipeline`). Legacy
   `afternoon` rows are placed by their view. A case seen in two pipelines counts once in All.

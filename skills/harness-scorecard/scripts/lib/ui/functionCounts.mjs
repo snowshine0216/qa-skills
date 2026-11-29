@@ -18,19 +18,26 @@ export const isAiDiscovered = (row, regression) =>
 // automation-review's pipeline TCs: the retired Grok bots' rows never count (SPEC-verify-areview-cost §4.2).
 const areviewTcs = (rows) => lane(rows, 'pipeline-tc').filter(isOrigin(AREVIEW_ORIGIN))
 
-// A pipeline run reviewed = one daily report of one pipeline (date × family), from summary TCs.
-const pipelinesReviewed = (rows) => {
+// Jobs reviewed = distinct Jenkins jobs in the daily summaries; the sub-line keeps the pipeline runs
+// (date × family) and the failed TCs (SPEC areview-tab-disclosure D1).
+const jobsReviewed = (rows) => {
   const summary = areviewTcs(rows).filter((r) => r.facts.inSummary !== false)
   return {
-    id: 'pipelines-reviewed', value: distinct(summary.map((r) => `${r.date}|${pipelineOf(r)}`)).length,
-    parts: { jobs: distinct(summary.map((r) => r.job ?? 'unknown-job')).length, failedTcs: summary.length },
+    id: 'jobs-reviewed', value: distinct(summary.map((r) => r.job ?? 'unknown-job')).length,
+    parts: { pipelineRuns: distinct(summary.map((r) => `${r.date}|${pipelineOf(r)}`)).length, failedTcs: summary.length },
   }
 }
 
+// Hand repros done, by TC: distinct TCs with a hand verdict; the sub-line counts the hand checks.
+const handRepros = (rows) => {
+  const checked = areviewTcs(rows).filter((r) => r.facts.hand != null)
+  return { id: 'hand-repros', value: distinct(checked.map((r) => r.facts.tc ?? r.id)).length, parts: { checks: checked.length } }
+}
+
 const automationReview = (rows) => [
-  pipelinesReviewed(rows),
   { id: 'regression-defects', value: rows.filter((r) => isAiDiscovered(r, 'yes')).length },
-  { id: 'hand-repros', value: areviewTcs(rows).filter((r) => r.facts.hand != null).length },
+  jobsReviewed(rows),
+  handRepros(rows),
 ]
 
 const defectVerify = (rows) => [

@@ -26,7 +26,7 @@ export const functionModels = (fn) => [...new Set([...fn.skills.flatMap((s) => s
 const wallCell = (time) => (Number.isFinite(time?.wallMs) ? esc(duration(time.wallMs)) : '<span class="note">—</span>');
 
 // Defect verify (SPEC defect-verify-auto-mode C1-C3): a compact strip, a Spend naming its tickets, efforts on the chips.
-const totalsStrip = (fn) => `<div class="stat-row${isTicketed(fn) ? ' stat-row-mini' : ''}">
+export const totalsStrip = (fn) => `<div class="stat-row${isTicketed(fn) ? ' stat-row-mini' : ''}">
     ${spendStat(fn, isTicketed(fn) ? ticketsDetail(fn) : '')}
     ${stat('AI active time', resultCell(fn.totals.time), 'model + tool time, not waiting')}
     ${stat('Wall time', wallCell(fn.totals.time), 'elapsed time of the records, waiting included')}
@@ -45,13 +45,13 @@ const skillRow = (fn) => (s) => `<tr>
     ${CELLS.map((id) => `<td>${resultCell(s.results[id])}</td>`).join('')}
   </tr>`;
 
-const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
+export const skillTable = (fn) => `<div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th>${HEADS.map((h) => `<th scope="col">${esc(h)}</th>`).join('')}</tr></thead>
     <tbody>${fn.skills.map(skillRow(fn)).join('')}</tbody>
   </table></div>`;
 
-const turnaroundList = (fn) => `<ul class="turnaround${isTicketed(fn) ? ' turnaround-mini' : ''}" aria-label="Turnaround">${fn.turnaround.map((t) =>
+export const turnaroundList = (fn) => `<ul class="turnaround${isTicketed(fn) ? ' turnaround-mini' : ''}" aria-label="Turnaround">${fn.turnaround.map((t) =>
   `<li><span>${esc(TURNAROUND_LABELS[t.metricId] ?? t.metricId)}</span><span>${resultCell(t)}</span></li>`).join('')}</ul>`;
 
 // ── Records behind the Spend (SPEC-unit-details §2.4, SPEC-records-only T39) ──

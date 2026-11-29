@@ -75,6 +75,16 @@ describe('/api/functions', () => {
     expect(rtt.totals.cost).toMatchObject({ value: 2, n: 1 })
     expect(fns.find((f) => f.id === 'new-feature-test').records).toEqual([])
   })
+  // SPEC areview-tab-disclosure D3: a TC success unit has no model, so the models come from the records' attempts.
+  it('Automation review skills name the models their records ran on; a rule decision (none) is no model', () => {
+    const record = (key, kind, model) => ({ ...tm(key, { attempts: [{ n: 1, kind, outcome: 'ok', model, elapsed_seconds: 1, llm_cost_usd: 1 }] }), source: { ...source(`automation-review/grid/2026-11-26/metrics/${key}.json`), kind: 'taskmetrics' } })
+    const extra = [record('a', 'judge', 'claude-sonnet-5-5'), record('b', 'rule', 'none'), record('c', 'hand', 'gpt-6.2-sol')]
+    const area = apiResponse('/api/functions', new URLSearchParams(''), { rows: [...rows, ...extra], receipts: withRecords }, AS_OF).body.functions.find((f) => f.id === 'automation-review')
+    const models = (key) => area.skills.find((s) => s.key === key).models.map((m) => m.model).filter((m) => m !== '—')
+    expect(models('areview')).toEqual(['claude-sonnet-5-5'])
+    expect(models('areviewhand')).toEqual(['gpt-6.2-sol'])
+    expect(area.records.map((r) => r.pipeline)).toEqual(['grid', 'grid', 'grid'])
+  })
   // SPEC-nft-tab-layout L5: each function and each skill carries the thinking effort of the records it counts.
   it('each function and skill carries its thinking effort summary with coverage k of n records', () => {
     const effortAttempt = (effort) => ({ n: 1, kind: 'session', outcome: 'ok', model: 'm', elapsed_seconds: 10, llm_cost_usd: 1, ...(effort ? { thinking_effort: effort } : {}) })

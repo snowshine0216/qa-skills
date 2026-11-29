@@ -22,4 +22,8 @@ export const COLUMN_LABELS = Object.freeze({
 });
 
 export const ALL_PIPELINES = 'All pipelines';
-export const uniqueIds = [...new Set([...REVIEW_COLUMN_METRICS, ...COST_COLUMN_METRICS])];
+
+// The Automation review cost block's By pipeline columns (SPEC areview-tab-disclosure D3); the review metrics by
+// pipeline are each metric's own drill (/api/areview-drills), so only these are split by pipeline.
+export const PIPELINE_COST_COLUMNS = Object.freeze([...COST_COLUMN_METRICS, 'areview.human-minutes']);
+export const uniqueIds = PIPELINE_COST_COLUMNS;

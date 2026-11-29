@@ -1,20 +1,11 @@
 
   <section class="section intro"><p class="lead">Daily automation pipeline reviewed by automation-review: triage of the failed TCs, hand checks and defect filing. Joined on TC id.</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
-    <dl class="fn-counts"><div class="fn-count"><dt>Pipeline runs reviewed</dt><dd>0</dd><dd class="fn-count-sub">daily report × pipeline · 0 jobs · 0 failed TCs</dd></div><div class="fn-count"><dt>Regression defects found by AI</dt><dd>1</dd><dd class="fn-count-sub">ai-discovered · Regression = Yes</dd></div><div class="fn-count"><dt>Hand repros done</dt><dd>0</dd><dd class="fn-count-sub">automation-review hand check verdicts</dd></div></dl></section>
+    <dl class="fn-counts"><div class="fn-count"><dt>Defects AI discovered</dt><dd>1</dd><dd class="fn-count-sub">ai-discovered · Regression = Yes</dd></div><div class="fn-count"><dt>Jobs reviewed</dt><dd>0</dd><dd class="fn-count-sub">Jenkins jobs · 0 pipeline runs · 0 failed TCs</dd></div><div class="fn-count"><dt>Hand repros done (by TC)</dt><dd>0</dd><dd class="fn-count-sub">distinct TCs with a hand verdict · 0 hand checks</dd></div></dl></section>
   
   <section class="section" aria-labelledby="h-automation-review-0">
     <div class="section-head"><h2 id="h-automation-review-0">Product issue classification</h2><p>automation-review (local review of the Jenkins runs)</p></div>
-    <div class="tile-grid"><article class="tile">
-    <div class="tile-head"><span>areview.coverage</span><span></span></div>
-    <h3>Failed TCs triaged</h3>
-    
-    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
-    
-    
-    
-    
-  </article><article class="tile">
+    <div class="focus-list"><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.prod-precision</span><span></span></div>
     <h3>Possible-prod calls that were product</h3>
     
@@ -23,7 +14,7 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.prod-recall-observed</span><span></span></div>
     <h3>Product issues called prod first (observed)</h3>
     
@@ -32,7 +23,23 @@
     <p class="note">Upper bound: only misses that surfaced later.</p>
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></div>
+    <details class="more-metrics" data-fold="more|Product issue classification">
+    <summary>8 more metrics <span class="note">Failed TCs triaged · Product issues first called script / env · Possible-prod calls not followed up (2+ days) · Failed TCs the pipeline gave up on · SCRIPT calls that were script · IMAGE calls that were only a baseline change · Possible-prod cards complete enough to reproduce · Assessed TCs decided by a rule (no LLM)</span></summary>
+    <div class="metric-rows"><details class="metric-row" data-fold="metric|areview.coverage">
+    <summary><span class="metric-row-name">Failed TCs triaged</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
+    <div class="tile-head"><span>areview.coverage</span><span></span></div>
+    <h3>Failed TCs triaged</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></div>
+    
+    
+    
+    
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.misclassified">
+    <summary><span class="metric-row-name">Product issues first called script / env</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.misclassified</span><span>↓ lower is better</span></div>
     <h3>Product issues first called script / env</h3>
     
@@ -41,7 +48,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.unchecked-prod">
+    <summary><span class="metric-row-name">Possible-prod calls not followed up (2+ days)</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.unchecked-prod</span><span>↓ lower is better</span></div>
     <h3>Possible-prod calls not followed up (2+ days)</h3>
     
@@ -50,7 +59,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.fallback">
+    <summary><span class="metric-row-name">Failed TCs the pipeline gave up on</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.fallback</span><span>↓ lower is better</span></div>
     <h3>Failed TCs the pipeline gave up on</h3>
     
@@ -59,7 +70,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.script-precision">
+    <summary><span class="metric-row-name">SCRIPT calls that were script</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.script-precision</span><span></span></div>
     <h3>SCRIPT calls that were script</h3>
     
@@ -68,7 +81,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.image-precision">
+    <summary><span class="metric-row-name">IMAGE calls that were only a baseline change</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.image-precision</span><span></span></div>
     <h3>IMAGE calls that were only a baseline change</h3>
     
@@ -77,7 +92,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.field-completeness">
+    <summary><span class="metric-row-name">Possible-prod cards complete enough to reproduce</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.field-completeness</span><span></span></div>
     <h3>Possible-prod cards complete enough to reproduce</h3>
     
@@ -86,7 +103,9 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areview.rule-share">
+    <summary><span class="metric-row-name">Assessed TCs decided by a rule (no LLM)</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areview.rule-share</span><span></span></div>
     <h3>Assessed TCs decided by a rule (no LLM)</h3>
     
@@ -95,13 +114,12 @@
     
     
     
-  </article></div>
-    
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details></div></details>
     
   </section>
   <section class="section" aria-labelledby="h-automation-review-1">
     <div class="section-head"><h2 id="h-automation-review-1">Product issue confirmation</h2><p>automation-review hand check (local hand repro)</p></div>
-    <div class="tile-grid"><article class="tile">
+    <div class="focus-list"><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areviewhand.conclusive</span><span></span></div>
     <h3>Hand checks that reached a verdict</h3>
     
@@ -110,16 +128,7 @@
     
     
     
-  </article><article class="tile">
-    <div class="tile-head"><span>areviewhand.product-precision</span><span></span></div>
-    <h3>Hand-check product verdicts Jira agreed with</h3>
-    
-    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
-    
-    
-    
-    
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areviewhand.product-recall-observed</span><span></span></div>
     <h3>Product issues the hand check caught (observed)</h3>
     
@@ -128,7 +137,23 @@
     
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></div>
+    <details class="more-metrics" data-fold="more|Product issue confirmation">
+    <summary>2 more metrics <span class="note">Hand-check product verdicts Jira agreed with · Hand checks stopped by the scope guard</span></summary>
+    <div class="metric-rows"><details class="metric-row" data-fold="metric|areviewhand.product-precision">
+    <summary><span class="metric-row-name">Hand-check product verdicts Jira agreed with</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
+    <div class="tile-head"><span>areviewhand.product-precision</span><span></span></div>
+    <h3>Hand-check product verdicts Jira agreed with</h3>
+    
+    <div class="tile-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></div>
+    
+    
+    
+    
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details><details class="metric-row" data-fold="metric|areviewhand.blocked-by-scope">
+    <summary><span class="metric-row-name">Hand checks stopped by the scope guard</span><span class="metric-row-value"><span class="chip chip-pending">Not collected yet: areview-hand</span></span></summary>
+    <div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>areviewhand.blocked-by-scope</span><span>↓ lower is better</span></div>
     <h3>Hand checks stopped by the scope guard</h3>
     
@@ -137,13 +162,12 @@
     
     
     
-  </article></div>
-    
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></details></div></details>
     
   </section>
   <section class="section" aria-labelledby="h-automation-review-2">
     <div class="section-head"><h2 id="h-automation-review-2">Defect filing</h2><p>AI defects on the pipeline · placed by a pipeline TC, the TC named in the ticket, or Jira Regression = Yes</p></div>
-    <div class="tile-grid"><article class="tile">
+    <div class="focus-list"><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>defect.precision</span><span></span></div>
     <h3>Pipeline-filed defects confirmed real</h3>
     
@@ -156,7 +180,7 @@
     <p class="note">Real = a merged fix PR naming the key, or an AI verify pass. Duplicate / Not Reproducible = not real. Anything else goes to Needs your input.</p>
     
     
-  </article><article class="tile">
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div><div class="focus-row"><article class="tile tile-focus">
     <div class="tile-head"><span>defect.count</span><span></span></div>
     <h3>Pipeline-filed defects (all AI labels)</h3>
     
@@ -165,7 +189,7 @@
     
     
     
-  </article></div>
+  </article><div class="focus-drill"><p class="note mdrill-wait">The breakdown by pipeline loads with the tab.</p></div></div></div>
     
     
   </section>
@@ -178,26 +202,50 @@
     <div class="stat"><span class="stat-label">AI active time</span><span class="stat-value"><b>2 min</b> <span class="note">1 of 1 record reported</span> </span><span class="stat-detail">model + tool time, not waiting</span></div>
     <div class="stat"><span class="stat-label">Wall time</span><span class="stat-value">10 min</span><span class="stat-detail">elapsed time of the records, waiting included</span></div>
     <div class="stat"><span class="stat-label">Turnaround</span><span class="stat-value"><span class="chip chip-pending">Not collected yet: areview-summary</span></span><span class="stat-detail">Run created → hand verdict</span></div>
-    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="note">no model recorded</span></span></div>
+    <div class="stat"><span class="stat-label">Models</span><span class="stat-value"><span class="fn-models"><span class="chip chip-model">claude-opus-5-5</span></span></span></div>
     <div class="stat"><span class="stat-label">Thinking effort</span><span class="stat-value"><span class="note">not recorded</span></span><span class="stat-detail">0 of 1 records</span></div>
   </div>
-    <details class="cost-sessions"><summary>Records behind this (1)</summary><div class="table-scroll"><table class="cost-table cost-sessions-table">
-    <caption class="note">Counted in the Spend and time above: one row per task-metric record, with the cost it pays this function, where that cost came from, and its wall time.</caption>
-    <thead><tr><th scope="col">Day</th><th scope="col">Skill · key</th><th scope="col">Model</th><th scope="col">Spend</th><th scope="col">Wall time</th><th scope="col">Attempts · record</th></tr></thead>
-    <tbody><tr>
-    <td class="mono">2026-11-24</td>
-    <td>automation-review<br><span class="note mono">20261121T0100Z-claude</span></td>
-    <td class="mono">claude-opus-5-5<br><span class="note">effort not recorded</span></td>
-    <td>$1.50<br><span class="note">transcript</span></td>
-    <td>10 min</td>
-    <td><span class="note">1 attempt: session ok</span><br><span class="mono note evidence-path">automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json</span> <button type="button" class="ghost-button small" data-copy="automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json">Copy path</button></td>
-  </tr></tbody></table></div></details>
+    <h3 class="sub-head" id="h-areview-cost-pipelines">By pipeline</h3>
+    <div class="table-scroll"><table class="cost-table pipeline-cost-table" aria-labelledby="h-areview-cost-pipelines">
+      <caption class="note">Records and Spend come from the task-metric records; the other columns are the cost, attempt and retry metrics narrowed to each pipeline. Records opens that pipeline's records below.</caption>
+      <thead><tr><th scope="col">Pipeline</th><th scope="col">Records</th><th scope="col">Spend</th><th scope="col">Runs with reported cost</th><th scope="col">USD per run</th><th scope="col">USD per success</th><th scope="col">AI time per run</th><th scope="col">Attempts per triaged case (mean)</th><th scope="col">Share of triage cost spent on retries</th><th scope="col">Minutes people spent on records</th></tr></thead>
+      <tbody><tr class="row-all">
+    <th scope="row">All pipelines</th>
+    <td class="num">1</td><td>$1.50</td>
+    <td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td></tr><tr>
+    <th scope="row">reports <button type="button" class="link-button" data-set-filter="areview-records" data-column="pipeline" data-value="reports" data-open-fold="records">Records</button></th>
+    <td class="num">1</td><td>$1.50</td>
+    <td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td><td class="cell-wide"><span class="note">loading…</span></td></tr></tbody></table></div>
+    <details class="cost-sessions" data-fold="records">
+    <summary>Records behind this (1 records · 1 attempt)</summary>
+    <p class="note" id="h-areview-records">One row per attempt of each record: its stage (analyze, hand check, file, by the attempt kind) and whether it retried an earlier attempt of the same stage. Filter by pipeline, day, stage or attempt.</p>
+    <div class="table-filters" role="group" aria-label="Filters">
+    <label class="table-filter">Pipeline
+      <select data-table="areview-records" data-column="pipeline"><option value="">All</option><option value="reports">reports</option></select></label><label class="table-filter">Day
+      <select data-table="areview-records" data-column="date"><option value="">All</option><option value="2026-11-24">2026-11-24</option></select></label><label class="table-filter">Stage
+      <select data-table="areview-records" data-column="stage"><option value="">All</option><option value="analyze">analyze</option></select></label><label class="table-filter">Attempt
+      <select data-table="areview-records" data-column="attempt"><option value="">All</option><option value="first">first</option></select></label>
+    <button type="button" class="bar-button" data-clear-table="areview-records">Clear filters</button>
+    <span class="note" aria-live="polite">1 of 1 shown</span>
+  </div>
+    <div class="table-scroll"><table class="data-table cost-table areview-records-table" aria-labelledby="h-areview-records">
+      <thead><tr><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="pipeline">Pipeline</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="date">Day</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="subject">TC / run</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="stage">Stage</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="attempt">Attempt</button></th><th scope="col" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="model">Model</button></th><th scope="col" class="num" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="costUsd">USD</button></th><th scope="col" class="num" aria-sort="none"><button type="button" class="sort-button" data-sort-table="areview-records" data-sort-column="elapsedSeconds">Time</button></th><th scope="col">Record</th></tr></thead>
+      <tbody><tr>
+    <td>reports</td><td class="mono">2026-11-24</td><th scope="row" class="mono">run<br><span class="note">20261121T0100Z-claude</span></th><td>analyze</td>
+    <td>first <span class="note">#1 session → ok</span></td>
+    <td class="mono">claude-opus-5-5</td>
+    <td class="num">$1.50</td>
+    <td class="num">10 min</td>
+    <td><button type="button" class="ghost-button small" data-copy="automation-review/R-1/20261121T0100Z-claude/metrics/R-1.json">Copy path</button></td></tr></tbody></table></div>
+    
+  </details>
+    <h3 class="sub-head">Per skill</h3>
     <div class="table-scroll"><table class="cost-table">
     <caption class="note">Per skill. Spend is counted once per task-metric record.</caption>
     <thead><tr><th scope="col">Skill</th><th scope="col">Models</th><th scope="col">Effort</th><th scope="col">Coverage</th><th scope="col">USD / success</th><th scope="col">USD / run</th><th scope="col">Tokens / success</th><th scope="col">AI time / success</th><th scope="col">AI time / run</th></tr></thead>
     <tbody><tr>
     <th scope="row"><b>automation-review</b><br><span class="note">success = areview.coverage</span></th>
-    <td><span class="note">no model recorded</span></td>
+    <td><span class="fn-models"><span class="chip chip-model">claude-opus-5-5</span></span></td>
     <td><span class="note">not recorded</span><br><span class="note">0 of 1 records</span></td>
     <td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td><td><span class="chip chip-pending">Not collected yet: areview-summary</span></td>
   </tr><tr>
