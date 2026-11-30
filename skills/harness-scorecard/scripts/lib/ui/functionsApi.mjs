@@ -37,8 +37,8 @@ const settledModels = (skill, rows, options) => (skill.success === null ? [] : b
   .map((g) => ({ model: g.key, settled: g.result.n ?? 0, tooFew: g.tooFew })))
 
 // The models its records' paying attempts ran on (SPEC areview-tab-disclosure D3): a success unit that is not a
-// record (an automation-review TC) carries no model. `none` is a rule decision, not a model.
-const NOT_A_MODEL = new Set(['none', '—', ''])
+// record (an automation-review TC) carries no model. `no-llm` (and the older `none`) is a rule decision, not a model.
+const NOT_A_MODEL = new Set(['none', 'no-llm', '—', ''])
 const recordModels = (skill, rows, options) => {
   const source = TASK_SOURCES[skill.key]
   if (!source) return []

@@ -108,6 +108,9 @@ describe('writeRunMetrics at handed-off', () => {
     const judged = byType(runDir, 'failure_triage').filter((record) => record.attempts[0].kind === 'judge')
     expect(judged.map((record) => record.steps[0].tokens)).toEqual([275, 275])
     expect(byType(runDir, 'review_run')[0].steps[0]).toMatchObject({ tokens: 0, llm_cost_usd: 0 })
+    // A review window with no usage still names the session's model and effort (customapp 2026-11-28 live finding).
+    expect(byType(runDir, 'review_run')[0].attempts[0]).toMatchObject({ kind: 'review', model: 'gpt-5.6-sol', thinking_effort: 'high/xhigh' })
+    expect(byType(runDir, 'review_run')[0].steps[0]).toMatchObject({ model: 'gpt-5.6-sol', effort: 'high/xhigh' })
     const siblingStamp = {
       skill: 'automation-review', runtime: 'codex', sessionId: 'codex-parent', stampDir: sibling,
       startedAt: '2026-11-26T04:00:10Z', endedAt: '2026-11-26T04:05:00Z',

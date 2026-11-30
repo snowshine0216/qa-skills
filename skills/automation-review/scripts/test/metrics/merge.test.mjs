@@ -30,6 +30,23 @@ describe('mergeRecord', () => {
     expect(validateTaskMetrics(merged)).toEqual([])
   })
 
+  it('fills a stored attempt that recorded model none with the fresh model and effort, keeping its cost and time', () => {
+    const review = { kind: 'review', started_at: '2026-11-28T08:10:17Z', ended_at: '2026-11-28T08:10:20Z', outcome: 'handed-off', model: 'none', elapsed_seconds: 3, llm_cost_usd: 0, thinking_effort: 'high' }
+    const stored = { ...base(), attempts: [{ ...review, n: 1 }], steps: [{ ...step(review, 0), model: 'none', effort: 'high' }], attempt: 1, llm_cost_usd: 0, elapsed_seconds: 3, model: 'none' }
+    const freshAttempt = { ...review, model: 'gpt-6.2-sol', llm_cost_usd: 0.5 }
+    const fresh = { ...stored, attempts: [{ ...freshAttempt, n: 1 }], steps: [{ ...step(freshAttempt, 0), model: 'gpt-6.2-sol', effort: 'high' }], model: 'gpt-6.2-sol' }
+    const merged = mergeRecord(stored, fresh)
+    expect(merged.attempts[0]).toMatchObject({ model: 'gpt-6.2-sol', thinking_effort: 'high', llm_cost_usd: 0, elapsed_seconds: 3 })
+    expect(merged.steps[0]).toMatchObject({ model: 'gpt-6.2-sol', effort: 'high' })
+    expect(merged.model).toBe('gpt-6.2-sol')
+    expect(validateTaskMetrics(merged)).toEqual([])
+  })
+
+  it('never replaces a stored model that names one', () => {
+    const fresh = { ...base(), attempts: base().attempts.map((a) => ({ ...a, model: 'other-model' })) }
+    expect(mergeRecord(base(), fresh).attempts.map((a) => a.model)).toEqual(base().attempts.map((a) => a.model))
+  })
+
   it('keeps the first call and a settled evaluation when the new write sees no settling event', () => {
     const settled = { ...base(), reference_verdict: 'SCRIPT', evaluation: { outcome_correct: true, evidence_sufficient: true, failure_category: 'IMAGE' } }
     const merged = mergeRecord(settled, { ...base(), agent_verdict: 'SCRIPT' })

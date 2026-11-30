@@ -40,8 +40,12 @@ const effortsOf = (sessions) => ({
 const addModelTokens = (totals, session) => Object.entries(session.cost?.main?.models ?? {}).reduce(
   (next, [model, row]) => ({ ...next, [model]: (next[model] ?? 0) + (tokenTotal(row.tokens) ?? 0) }), totals,
 )
-const primaryModel = (sessions) => Object.entries(sessions.reduce(addModelTokens, {}))
+// The model that used the most tokens in the window; when the window used none (a 3-second review stage),
+// the first session's own model (cost.sessionModel), read at the same whole-session scope as its effort.
+const windowModel = (sessions) => Object.entries(sessions.reduce(addModelTokens, {}))
+  .filter(([, tokens]) => tokens > 0)
   .toSorted((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null
+const primaryModel = (sessions) => windowModel(sessions) ?? sessions.map((s) => s.cost?.sessionModel).find((m) => typeof m === 'string') ?? null
 
 const modelsOf = (sessions) => ({
   run: primaryModel(sessions.filter(isRun)), hand: primaryModel(sessions.filter((s) => s.role === 'hand')),
@@ -130,7 +134,7 @@ export const attributeCosts = ({ sessions, requests }) => {
     .map((id) => [id, complete ? usageFor(sessions, claimedRequests, (s) => isFix(s) && s.fixCaseId === id) : { tokens: null, aiSeconds: null }]))
   const files = sessions.map((session, si) => ({ session, si })).filter(({ session }) => session.role === 'file').map(({ session, si }) => ({
     startedAt: session.startedAt, endedAt: session.endedAt, usd: remainder(session, si),
-    ...sessionUsage(session, claimedRequests, si), model: modelOf(session.cost?.main ?? {}), effort: effortOf([session]),
+    ...sessionUsage(session, claimedRequests, si), model: primaryModel([session]), effort: effortOf([session]),
   }))
   return {
     source: priced ? 'transcript' : 'unavailable', requests: claimedRequests.map((c) => c.request), runRemainder,

@@ -39,6 +39,7 @@ const codexCost = (w, { codexHome, dataRoot, runDir, now }) => {
   return {
     transcriptFound: true, rateAsOf: main.rateAsOf ?? children.rateAsOf,
     thinkingEffort: joinEfforts([main.thinkingEffort, children.thinkingEffort]),
+    sessionModel: main.sessionModel ?? verified.sessionModel ?? orphaned.sessionModel ?? null,
     usd: sumCost([main.main.usd, children.usd]), tokens: addTokens(main.main.tokens, children.tokens),
     models: addModelRows(main.main.models, children.models), main: main.main, bySubagent: children.bySubagent,
     unpriced: [...new Set([...(main.unpriced ?? []), ...(children.unpriced ?? [])])].sort(),

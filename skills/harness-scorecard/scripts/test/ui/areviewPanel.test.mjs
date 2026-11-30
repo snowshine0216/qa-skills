@@ -21,7 +21,7 @@ const rows = [
   tc('TC1_01', 'RE_A', 'ReportEditor', { hand: 'product', handAt: '2026-11-11' }),
   tc('TC2_01', 'LH_A', 'LibraryHome', { triage: 'script' }),
   record('TC1_01', 'reporteditor', [attempt(1, 'judge', 'claude-sonnet-5-5', 0.2), attempt(2, 'judge-repair', 'claude-sonnet-5-5', 0.1), attempt(3, 'hand', 'claude-sonnet-5-5', 0.4)]),
-  record('TC2_01', 'libraryhome', [attempt(1, 'rule', 'none', 0)]),
+  record('TC2_01', 'libraryhome', [attempt(1, 'rule', 'no-llm', 0)]),
 ]
 const ledger = { rows, receipts }
 const get = (path) => apiResponse(path, new URLSearchParams(), ledger, '2026-11-30').body
@@ -82,6 +82,7 @@ describe('Automation review: cost · time · model (D3)', () => {
     const models = [...mount(functionPanel(fn, extras())).querySelectorAll('.stat')].find((s) => text(s.querySelector('.stat-label')) === 'Models')
     expect(text(models)).toContain('claude-sonnet-5-5')
     expect(text(models)).not.toContain('none')
+    expect(text(models)).not.toContain('no-llm')
   })
 
   it('the cost block holds By pipeline, then the records, then Per skill, then Turnaround', () => {
