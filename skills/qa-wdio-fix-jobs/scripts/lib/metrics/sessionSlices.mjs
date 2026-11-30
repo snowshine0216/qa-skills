@@ -19,10 +19,15 @@ const tokenTotal = (t) => t.input + t.output + t.cacheRead + t.cacheCreation
 
 const listIn = (round, list) => (Array.isArray(list) ? list.filter((item) => inRound(round, item.ts)) : null)
 
+// A dispatched subagent's task text starts with WDIO_FIX_STAGE=<stage> (SKILL.md dispatch lines): its cost goes on
+// that stage's step. Only the slug leaves the text.
+const STAGE_MARKER = /(?<![A-Za-z0-9_])WDIO_FIX_STAGE=([a-z][a-z0-9-]*)/
+export const stageMarkerOfTask = (task) => (typeof task === 'string' ? STAGE_MARKER.exec(task)?.[1] ?? null : null)
+
 const usageIn = (round, usage) => ({
   main: listIn(round, usage.main) ?? [],
   active: listIn(round, usage.active),
-  subagents: (usage.subagents ?? []).map((s) => ({ usage: listIn(round, s.usage) ?? [], active: listIn(round, s.active) ?? [] })),
+  subagents: (usage.subagents ?? []).map((s) => ({ stage: stageMarkerOfTask(s.task), usage: listIn(round, s.usage) ?? [], active: listIn(round, s.active) ?? [] })),
 })
 
 const allEntries = (usage) => [...usage.main, ...usage.subagents.flatMap((s) => s.usage)]
@@ -72,16 +77,25 @@ export const sliceAttempt = ({ slice, n, outcome, rates }) => withThinkingEffort
 
 const mergedUsage = (usages) => {
   const subagents = usages.flatMap((u) => u.subagents)
-  const usage = { main: usages.flatMap((u) => u.main), subagents: subagents.map((s) => ({ stage: null, usage: s.usage })) }
+  const usage = { main: usages.flatMap((u) => u.main), subagents: subagents.map((s) => ({ stage: s.stage ?? null, usage: s.usage })) }
   const timed = usages.length > 0 && usages.every((u) => u.active !== null)
   return { usage, active: timed ? { main: usages.flatMap((u) => u.active), subagents: subagents.map((s) => s.active) } : undefined }
 }
 
 /** slices, stage windows (stageWindows.mjs), available → steps; costs null when unavailable, tokens null when a session is unmeasured. */
+// A marked subagent's stage with no trace window of its own (a dispatched diagnosis) gets an empty `subagent`
+// window, so stepsOf puts its usage on a step of that name instead of '(between steps)'.
+const withSubagentStages = (stageWindows, subagents) => {
+  const named = new Set(stageWindows.map((w) => w.name))
+  const extra = [...new Set(subagents.map((s) => s.stage).filter((stage) => stage && !named.has(stage)))]
+  return [...stageWindows, ...extra.map((name) => ({ name, start: 0, end: 0, group: 'subagent' }))]
+}
+
 export const stepsIn = ({ slices, stageWindows, available, rates }) => {
   const usages = slices.map((s) => s.usage).filter(Boolean)
   const partial = slices.length === 0 || usages.length < slices.length
-  const steps = stepsOf({ ...mergedUsage(usages), stageWindows, rates })
+  const merged = mergedUsage(usages)
+  const steps = stepsOf({ ...merged, stageWindows: withSubagentStages(stageWindows, merged.usage.subagents), rates })
   return steps.map((s) => ({
     ...s, llm_cost_usd: available ? s.llm_cost_usd : null, ...(partial ? { tokens: null, ai_seconds: null } : {}),
   }))

@@ -162,6 +162,19 @@ is new. Write those reviewed decisions to `context/page_object_reuse.json`,
 grounded in the inventoried paths. Fill the diagnosis and reuse tables. Do not
 implement yet.
 
+Dispatch this step to the `wdio-fix-diagnoser` agent (Opus, effort high, pinned in its `.agent.md`). It reads
+the specs and screenshots in its own context, so the main session keeps only the result. Keep the first line
+`WDIO_FIX_STAGE=diagnose`: it prices the agent on the `diagnose` step.
+
+```text
+Agent({ subagent_type: "wdio-fix-diagnoser", description: "<job> diagnose",
+        prompt: "WDIO_FIX_STAGE=diagnose\nRUN_DIR=<run-dir>\nWORKTREE=<web-dossier-path>\nREPO=<repo root>\n<step-1 extract facts: job, build, baseUrl, failedTcs, spectreUrls, assertionLines>" })
+```
+
+(Copilot: `runSubagent({ agentName: "wdio-fix-diagnoser", … })`; Codex: the `wdio-fix-diagnoser` role.) Read its
+`work/diagnosis.md` and the two context files, then write the plan yourself (step 3). The plan and the approval
+stay in the main session.
+
 **Done when:** `source_inventory.json` records the checkout and inspected WDIO
 paths, `page_object_reuse.json` grounds every reuse decision in that inventory,
 and every failed TC has a row with purpose, failure reason, snapshot need, and a

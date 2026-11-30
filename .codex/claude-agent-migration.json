@@ -22,6 +22,7 @@
     "qa-wdio-planner.toml",
     "qa-wiki-compiler.toml",
     "rca-writer.toml",
-    "testing-plan-generator.toml"
+    "testing-plan-generator.toml",
+    "wdio-fix-diagnoser.toml"
   ]
 }

@@ -7,7 +7,7 @@ import { SUM_TOLERANCE } from '../../../../../lib/task-metrics/schema.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { buildWdioFixRecords } from '../../lib/metrics/record.mjs'
 import {
-  DIGEST_1, DIGEST_2, DRAFT_PLAN, FOLDER, T, base, entry, planWith, prEvent, session, short, stage, verb,
+  DIGEST_1, DIGEST_2, DRAFT_PLAN, FOLDER, T, base, entry, interval, planWith, prEvent, session, short, stage, verb,
 } from './fixtures.mjs'
 
 const usd = (entries) => costRow(entries, LLM_RATE_AUTHORITY).usd
@@ -200,5 +200,17 @@ describe('a --case folder', () => {
 describe('an empty folder', () => {
   it('produces no record when nothing was observed and nothing approved', () => {
     expect(buildWdioFixRecords({ ...base, plan: null, sessions: [] })).toEqual([])
+  })
+})
+
+describe('a dispatched subagent marked WDIO_FIX_STAGE=<stage>', () => {
+  it('prices its usage on that stage, not on (between steps)', () => {
+    const input = { ...base, plan: planWith(DIGEST_1, T('10:00:00')), traceRecords: verb('10:10:00', '10:15:00', 'validate') }
+    const sub = { task: 'WDIO_FIX_STAGE=diagnose\nRUN_DIR=/x', usage: [entry('10:20:00', 4000, 300)], active: [interval('10:20:00', 5000)] }
+    const s = session('c1', '10:01:00', '10:30:00', [entry('10:12:00', 1000, 50)])
+    const [record] = buildWdioFixRecords({ ...input, sessions: [{ ...s, usage: { ...s.usage, subagents: [sub] } }] })
+    expectValid([record])
+    expect(record.steps.map((st) => [st.name, st.tokens])).toEqual([['validate', 1050], ['diagnose', 4300]])
+    expect(record.steps.find((st) => st.name === 'diagnose')).toMatchObject({ group: 'subagent' })
   })
 })
