@@ -25,7 +25,7 @@ describe('metric catalog registry', () => {
       'plan.approved', 'plan.coverage.precision', 'plan.coverage.recall',
       'run.detection.precision', 'run.detection.recall-observed',
       'author.merged', 'author.first-ci-green', 'author.contract-coverage',
-      'verify.decided', 'verify.fallback', 'verify.precision', 'verify.coverage', 'escape.rate',
+      'verify.decided', 'verify.fallback', 'verify.not-testable', 'verify.precision', 'verify.coverage', 'escape.rate',
       // Stage 3 (SPEC-stage-3 §2): escapes on New feature test; defect.recall is removed.
       'escape.recall', 'escape.by-step', 'escape.by-code',
       // automation-review families by origin (SPEC-scorecard-areview §3, §4 rows 1 and 7).

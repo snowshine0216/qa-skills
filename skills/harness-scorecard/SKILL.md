@@ -97,3 +97,8 @@ The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exceptio
   team roster (`lib/qa-owners/consumption.json`) owns it or its feature. The tile names its scope, and
   *Coverage by QA owner* lists eligible, verified and coverage per owner. Only the owner's account id and display
   name are stored. Rows collected before this read *no QA owner recorded* until the next `collect --sources jira`.
+- **Defect verify verdicts** (`docs/2026-11-30-defect-verify-verdicts/SPEC.md` V1): `ai-verify-not-testable` reads
+  as `not-testable`, which is out of the AI's scope. `verify.decided` and `verify.fallback` leave it out, the new
+  `verify.not-testable` rate (lower is better) counts it over every verify label, and coverage counts it as covered.
+  A pass still in Ready For Validation is `awaiting-owner` (pending in `verify.precision`). A pass moved to another
+  status that is not Done is `owner-rejected` (a miss).

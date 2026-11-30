@@ -4,6 +4,7 @@
 // A rate with a population line (customer escapes) also shows that population as a Jira filter.
 const HITS_ONLY = Object.freeze({
   'verify.fallback': { hitsLabel: 'Handed to a person (block)', notListedText: 'decided by the AI (pass or fail), not listed' },
+  'verify.not-testable': { hitsLabel: 'Not AI-testable', notListedText: "in the AI's scope (pass, fail or block), not listed" },
   'escape.rate': { hitsLabel: 'Customer escapes', notListedText: 'defects with no customer escape, not listed', population: true },
 })
 

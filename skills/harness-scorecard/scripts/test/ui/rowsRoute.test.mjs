@@ -236,4 +236,10 @@ describe('/api/rows for verify.fallback: hits only', () => {
   it('other metrics carry no display block', () => {
     expect(get('/api/rows', 'verify.coverage', [verify('BCIN-2', 'pass')])).not.toHaveProperty('display')
   })
+  // SPEC defect-verify-verdicts V1.5: the not-testable rate lists only its not-testable defects.
+  it('verify.not-testable lists only the not-testable labels', () => {
+    const body = get('/api/rows', 'verify.not-testable', [verify('BCIN-4', 'not-testable'), verify('BCIN-2', 'pass'), verify('BCIN-1', 'block')])
+    expect(body.hits.map((u) => u.key)).toEqual(['BCIN-4'])
+    expect(body.display).toEqual({ hitsLabel: 'Not AI-testable', notListed: { count: 2, text: 'in the AI\'s scope (pass, fail or block), not listed' } })
+  })
 })

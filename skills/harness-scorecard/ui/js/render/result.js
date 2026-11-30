@@ -90,7 +90,7 @@ const unavailableCell = (r) => {
 // dialog filtered by the page alone, so its groups would not add up to that cell.
 // A hits-only rate (SPEC-unit-details §2.2, the server's unitsDisplay.mjs) lists only its hits, so
 // N is k there, 0 included.
-const HITS_ONLY = new Set(['verify.fallback', 'escape.rate']);
+const HITS_ONLY = new Set(['verify.fallback', 'verify.not-testable', 'escape.rate']);
 export const unitsLink = (r) => {
   const total = (r.n ?? 0) + (r.pending ?? 0);
   if (!r.metricId || r.workflow || !total) return '';

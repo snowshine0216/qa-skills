@@ -7,6 +7,7 @@
 import { rowPredicate } from '../metrics/filters.mjs'
 import { isAiDiscovered } from './functionCounts.mjs'
 import { defectColumns } from './jiraColumns.mjs'
+import { ownerSettleOf } from '../metrics/verifySettle.mjs'
 
 const VERIFY_WINDOW_DAYS = 30
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -14,16 +15,6 @@ const day = (value) => (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v
 const ageDays = (from, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000
 const keyOf = (row, lane) => row.id.slice(lane.length + 1)
 const newestFirst = (field) => (a, b) => (b[field] ?? '').localeCompare(a[field] ?? '') || a.key.localeCompare(b.key)
-
-// A pass's Jira settle from the defect's stored status (SPEC defect-verify-verdicts V1.4): still Ready For
-// Validation = awaiting-owner (auto-close off); a known status category other than done = owner-rejected; a done
-// status, or a row stored without a status category, keeps the 30-day rules.
-const RFV = 'Ready For Validation'
-const ownerSettleOf = (defectFacts) => {
-  if (defectFacts?.status === RFV) return 'awaiting-owner'
-  const category = defectFacts?.statusCategory ?? null
-  return category !== null && category !== 'done' ? 'owner-rejected' : null
-}
 
 // held / reopened / window-open (or an owner settle) for a pass; still-reproduces for a fail; not-testable for
 // a not-testable label; fell-back for a block (spec §6, SPEC-verify-labels).

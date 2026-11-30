@@ -28,7 +28,7 @@ export const FUNCTIONS = Object.freeze([
   },
   {
     id: 'defect-verify', name: 'Defect verify', skills: ['verify'],
-    metrics: ['verify.precision', 'verify.fallback', 'verify.coverage'],
+    metrics: ['verify.precision', 'verify.fallback', 'verify.not-testable', 'verify.coverage'],
     workflow: null,
     turnaround: ['turnaround.verify'],
   },
