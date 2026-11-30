@@ -98,3 +98,17 @@
 details.verify-scope summary { cursor: pointer; font-size: 12px; }
 .verify-scope-members { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: 2px; font-weight: 400; font-size: 12px; max-height: 14rem; overflow-y: auto; }
 .verify-scope-members li { display: flex; justify-content: space-between; gap: var(--s2); }
+
+/* Verdict vocabulary (SPEC defect-verify-verdicts V1.1, V1.2): the muted chip (Not AI-testable: out of the AI's
+   scope, never retried), the mix strip above the table and the verdict legend under it. Words always carry the
+   meaning; the tone only repeats it. */
+.chip-muted { color: var(--mute); border-color: currentColor; border-style: dashed; }
+
+.dv-verdict-mix { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); list-style: none; margin: 0 0 var(--s3); padding: 0; font-size: 12px; }
+.dv-verdict-mix li { display: inline-flex; align-items: center; gap: var(--s1); }
+.dv-verdict-mix b { font-variant-numeric: tabular-nums; }
+
+.dv-verdict-legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--s2) var(--s4); margin: var(--s3) 0 0; font-size: 11px; color: var(--mute); }
+.dv-verdict-legend div { display: flex; gap: var(--s2); align-items: baseline; }
+.dv-verdict-legend dt { flex: none; }
+.dv-verdict-legend dd { margin: 0; }

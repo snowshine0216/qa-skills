@@ -162,3 +162,26 @@ describe('defectVerify: filter', () => {
     expect(v.batchOverhead.runs.map((r) => r.id)).toEqual(['pilot-20261126T0100Z', '20261125T0100Z-claude'])
   })
 })
+
+// SPEC defect-verify-verdicts V1.2, V1.3: a Next step per defect (from its latest verdict, Jira settle and env) and
+// the verdict mix.
+describe('defectVerify: nextStep and verdictMix', () => {
+  const v = view()
+
+  it('each defect carries its next step', () => {
+    expect(Object.fromEntries(v.defects.map((d) => [d.key, d.nextStep]))).toEqual({
+      'BCIN-3': null, 'BCIN-1': null, 'BCIN-2': 're-check when the env upgrades', 'BCIN-4': null,
+    })
+  })
+
+  it('a FIXED still Ready For Validation is for its owner to close and counts as Awaiting owner', () => {
+    const rfv = { id: 'defect:BCIN-1', lane: 'defect', date: '2026-11-01', project: 'BCIN', view: null, job: null, model: null, source: { kind: 'test', ref: 't', hash: null, readAt: 'x' }, facts: { status: 'Ready For Validation', statusCategory: 'indeterminate', featureKeys: [] }, corrections: [], verdictOverride: null }
+    const w = view({}, [...defectVerifyRows, rfv])
+    expect(defectOf(w, 'BCIN-1')).toMatchObject({ nextStep: 'owner to close', jiraSettle: { outcome: 'awaiting-owner' } })
+    expect(w.verdictMix).toMatchObject({ FIXED: 1, awaitingOwner: 1 })
+  })
+
+  it('the verdict mix counts each defect by its latest verdict', () => {
+    expect(v.verdictMix).toEqual({ FIXED: 2, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 1, other: 1 })
+  })
+})

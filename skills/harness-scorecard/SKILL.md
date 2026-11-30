@@ -102,3 +102,6 @@ The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exceptio
   `verify.not-testable` rate (lower is better) counts it over every verify label, and coverage counts it as covered.
   A pass still in Ready For Validation is `awaiting-owner` (pending in `verify.precision`). A pass moved to another
   status that is not Done is `owner-rejected` (a miss).
+  On the Defect verify tab, the verdict and the Jira settle show as chips, with a verdict mix strip above the
+  table and a legend under it. *Next action* is renamed **Build inclusion**, and a new **Next step** column says what
+  happens next (owner to close, re-verify on next fix, unblock, re-check when the env upgrades, or none).

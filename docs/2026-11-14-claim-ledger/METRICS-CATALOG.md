@@ -334,6 +334,18 @@ written before phases) takes it from its step name (defect-verify `PHASES`); `(b
 unphased. Cost by step: each step row names its models and efforts and expands into one row per ticket (key, runs,
 tokens, USD, AI time, wall, model · effort; "not recorded" with neither); no Runs table on this tab. Order: intro and
 tiles, Cost · time · model, Cost by step, AI-verified defects.
+**Verdict vocabulary on the tab** (SPEC defect-verify-verdicts V1.1-V1.3, 2026-11-30). In the Cost by defect table,
+Latest verdict is a chip with words: Fixed (ok), Not fixed (fail), Blocked (block), Not AI-testable (muted), Skipped ·
+fix not in env (pending). Jira settle is a chip too: Awaiting owner, Owner rejected, Held 30 days, Holding · 30-day
+window open, Reopened within 30 days, Still reproduces, Fell back to a person, Not AI-testable. The old *Next action*
+column is now **Build inclusion** (the latest run's inclusion `nextAction`). A new **Next step** column holds
+`defectVerify.nextStep`: owner to close (awaiting-owner); re-verify on next fix (NOT_FIXED, or a FIXED the owner
+rejected or that reopened); unblock (BLOCKED); re-check when <env> upgrades (SKIPPED, the record's `context.env`,
+else "the env"); none (a FIXED that holds or is in its window, NOT_TESTABLE, pilot). A **verdict mix** strip above the
+table counts the defects by latest verdict (`defectVerify.verdictMix`, with Awaiting owner on its own and Other only
+when a pilot verdict is present). A legend under the table gives each verdict in one line: BLOCKED = attempted but
+could not run; SKIPPED = not attempted, the fix is not in the env yet. The AI-verified defects list names the new
+outcomes (Awaiting owner, Owner rejected, Not AI-testable) and the result *AI verify not testable*.
 
 **New skill key `verify`** (stamp skill `rtt-verify` since 2026-11-17; success metric `verify.decided`). It gets the six
 per-skill columns below like every skill key.
