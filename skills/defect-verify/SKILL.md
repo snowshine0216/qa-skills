@@ -219,7 +219,7 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    **all in one message** so they run at the same time, then close `batch-dispatch`:
 
    ```text
-   Agent({ agentName: "defect-verify-inclusion", description: "<KEY> inclusion",
+   Agent({ subagent_type: "defect-verify-inclusion", description: "<KEY> inclusion",
            prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>\nFALLBACK_SLOT=TEC_L_1183620" })
    ```
 
