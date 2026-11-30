@@ -1,5 +1,5 @@
 // defect-verify queue CLI core. All Jira I/O arrives through deps, so this stays testable.
-import { queueJql, splitOrderBy, sortByUpdatedAsc, summarizeIssue } from './query.mjs'
+import { queueJql, splitOrderBy, sortByUpdatedAsc, summarizeIssue, withoutNotTestable } from './query.mjs'
 import { runApply } from './apply.mjs'
 import { runComment } from './comment.mjs'
 import { runOwner } from './owner.mjs'
@@ -15,13 +15,16 @@ export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
   '  list  [--mine] [--json]                          Ready For Validation defects, oldest update first: the',
   '                                                   consumption QA owners\' queue (QA Owner or assignee on the',
-  '                                                   lib/qa-owners roster); --mine: yours (assignee or reporter)',
-  '  apply <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]',
+  '                                                   lib/qa-owners roster); --mine: yours (assignee or reporter).',
+  '                                                   Defects labelled ai-verify-not-testable are left out',
+  '  apply <KEY> --verdict pass|failed|blocked|not-testable [--run-dir <RUN_DIR>] [--confirmed]',
   '        Manual apply previews the plan (exit 4). Use --confirmed to label and close on pass.',
   '        Auto-mode runs imply --confirmed and leave passes open by default. Set DEFECT_VERIFY_AUTO_CLOSE=true to close.',
   '        Closing uses the transition leading to Done (DEFECT_VERIFY_CLOSE_TRANSITION overrides).',
   '        With --run-dir: writes <RUN_DIR>/apply.json; with --confirmed also an apply step in trace.jsonl.',
   '        Interactive runs: confirmed apply is refused (exit 2) until approve-verdict closed ok.',
+  '        not-testable labels ai-verify-not-testable and never transitions; in auto mode it needs results.json',
+  '        not_testable { category, reason } (exit 2 otherwise).',
   '  comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]',
   '        Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.',
   '        Writes comment-receipt.json (and comment.json from --payload, never sent), closes the step ok.',
@@ -44,7 +47,8 @@ export const USAGE = [
   '        Interactive runs only: opening comment or apply needs approve-verdict closed ok; browser-confirm',
   '        needs approve-cases. An auto-mode run (and its comment and apply) has no gate.',
   '        Auto mode: comment open is refused (exit 2) while today\'s defect-verify comment exists (comment-today)',
-  '        or a blocked verdict lacks results.json blocked { reason, workarounds }; --edit <id> (comment open only)',
+  '        or a blocked verdict lacks results.json blocked { reason, workarounds }, or a not-testable verdict lacks',
+  '        not_testable { category, reason }; --edit <id> (comment open only)',
   '        allows one of today\'s ids, to edit that comment in place.',
   '  triage <RUN_DIR>... [--json]                     Read-only: bucket runs by inclusion.json into verify, install,',
   '                                                   fallback, wait, unknown (fallback only with DEFECT_VERIFY_FALLBACK=true)',
@@ -68,7 +72,8 @@ const renderRow = (s) =>
   [s.key, s.priority || '-', s.updated.slice(0, 10), s.summary, ...(s.priorVerify.length ? [`[${s.priorVerify.join(',')}]`] : [])].join('\t')
 
 const runList = async (args, { listIssues }) => {
-  const rows = sortByUpdatedAsc(await listIssues(splitOrderBy(queueJql({ mine: args.includes('--mine') })).where)).map(summarizeIssue)
+  const issues = await listIssues(splitOrderBy(queueJql({ mine: args.includes('--mine') })).where)
+  const rows = sortByUpdatedAsc(withoutNotTestable(issues)).map(summarizeIssue)
   if (args.includes('--json')) return ok(JSON.stringify(rows, null, 2) + '\n')
   if (rows.length === 0) return ok('No defects in Ready For Validation.\n')
   return ok(rows.map(renderRow).join('\n') + '\n')

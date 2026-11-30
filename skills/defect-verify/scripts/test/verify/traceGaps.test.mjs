@@ -9,6 +9,13 @@ describe('expectedStages', () => {
   it('a verdict run expects all nine stages', () => {
     for (const verdict of ['FIXED', 'NOT_FIXED', 'BLOCKED']) expect(expectedStages(verdict)).toEqual(FULL)
   })
+  it('a NOT_TESTABLE run expects the stages up to verdict, then comment and apply (V3.5)', () => {
+    expect(expectedStages('NOT_TESTABLE')).toEqual(['read-ticket', 'build-inclusion', 'case-list', 'approve-cases', 'browser-confirm', 'verdict', 'comment', 'apply'])
+  })
+  it('a NOT_TESTABLE run with browser-confirm skipped and no approve-verdict is complete', () => {
+    const trace = [...closed(['read-ticket', 'build-inclusion', 'case-list', 'approve-cases']), ...closed(['browser-confirm'], 'skipped'), ...closed(['verdict', 'comment', 'apply'])]
+    expect(traceGaps({ trace, verdict: 'NOT_TESTABLE' })).toEqual({ trace_complete: 1, stages_missing: 0 })
+  })
   it('a SKIPPED run expects only read-ticket and build-inclusion', () => {
     expect(expectedStages('SKIPPED')).toEqual(['read-ticket', 'build-inclusion'])
   })

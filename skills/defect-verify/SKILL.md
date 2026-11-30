@@ -41,7 +41,8 @@ type = Defect AND status = "Ready For Validation" AND ("QA Owner" in (<roster>) 
 type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC
 ```
 
-Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode). For a sample of the RTT queue, use [pilot mode](#pilot-sampling-mode).
+Defects labelled `ai-verify-not-testable` are left out of both queues: that verdict is terminal, so they are never
+retried. Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode). For a sample of the RTT queue, use [pilot mode](#pilot-sampling-mode).
 
 ## Run folder and trace (every defect)
 
@@ -100,16 +101,30 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
    | `UNKNOWN` | propose `blocked` and name the missing evidence |
 
+   Before step 3, decide whether the AI can test this defect at all. A surface strategy-test can never drive (native
+   mobile, Workstation desktop, a third-party tool), hardware, or a check that needs human judgement is `not-testable`
+   (step 4): skip the browser cases (`browser-confirm` closed `--status skipped`) and go to the verdict.
+
 3. **Confirm the fix** with the `strategy-test` skill, following its [issue-confirmation workflow](../strategy-test/workflows/issue-confirmation.md) with this `RUN_DIR` as its run folder: list the cases (`case-list`, saved to `cases.json`), in an interactive run get the human's approval of the list (`approve-cases`; when the human answers, ask how many minutes the review took and run `node lib/task-metrics/cli/effort.mjs --run-dir "<RUN_DIR>" --skill defect-verify --activity approve-cases --minutes <n>`, then close the step `ok`; an auto-mode run skips `approve-cases`), then run the cases in the browser (`browser-confirm`, screenshots in `<RUN_DIR>/screenshots/`). Use only accounts that pass `bin/strategy-test-account-gate`. Missing credentials stop the run and become a `blocked` proposal.
 4. **Propose a verdict** (`verdict`, written to `results.md`) from the evidence:
 
-   | Verdict | Use when | Label | Ticket |
-   |---|---|---|---|
-   | `pass` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every planned case selected for execution passed | `ai-verify-pass` | stays open by default in auto mode, closes with auto-close enabled or after interactive approval |
-   | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
-   | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
+   | Verdict | Record | Use when | Label | Ticket | Retried? |
+   |---|---|---|---|---|---|
+   | `pass` | `FIXED` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every planned case selected for execution passed | `ai-verify-pass` | stays open by default in auto mode (awaiting the owner), closes with auto-close enabled or after interactive approval | no |
+   | `failed` | `NOT_FIXED` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation | yes, on the next fix |
+   | `blocked` | `BLOCKED` | **the check was attempted and could not run** (credentials, fixture, data, inclusion `UNKNOWN`) after the workarounds were tried | `ai-verify-blocked` | stays in Ready For Validation | yes, once a person unblocks it |
+   | `not-testable` | `NOT_TESTABLE` | the AI can never verify it (native mobile, Workstation desktop, a third-party tool, hardware, needs human judgement) | `ai-verify-not-testable` | stays in Ready For Validation, never transitioned | no: the queue hides it |
+   | (none) | `SKIPPED` | **not attempted**: the fix is not in the env yet (`AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD`) | none, and no comment | unchanged | yes, automatically |
+
+   BLOCKED and SKIPPED differ: BLOCKED means the check was attempted and could not run; SKIPPED means it was not
+   attempted because the fix is not in the env yet.
 
    In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
+
+   **Not-testable guard.** A `not-testable` verdict needs `results.json` `not_testable: { category, reason }`. The
+   `category` is one of `unsupported-surface`, `needs-hardware`, `needs-human-judgement`, `third-party`, `other`, and
+   `reason` is not empty. In auto mode, without it `comment open` and `apply --verdict not-testable` are refused
+   (exit 2). The auto-mode comment greets and mentions the QA owner and says why the AI can't test it.
 
 ## Auto mode (default)
 
@@ -117,7 +132,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 
 - There is no `approve-cases` or `approve-verdict` step, and no effort entry to ask for: `human_intervention_minutes`
   stays 0. Do not record the approve steps. `browser-confirm`, `comment` and `apply` are never refused for a missing gate.
-- **Every verdict** (pass, failed, blocked) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
+- **Every verdict** (pass, failed, blocked, not-testable) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
 - Set `DEFECT_VERIFY_AUTO_CLOSE=true` in the primary checkout's `.env` or in the environment to close passed defects without confirmation. Set it to `false` or leave it unset to have the owner close them.
 - **Greet and mention the QA owner** in every comment. Before writing it, run:
 
@@ -141,7 +156,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 Interactive runs only (`start --mode interactive`). Before any Jira write, run `bash skills/defect-verify/scripts/run.sh report "<RUN_DIR>"` and show the human, in one message: the verdict, the case table with observed results, the build-inclusion result, the screenshots, the draft comment, the cost totals line from the report, and the exact plan:
 
 ```bash
-bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>"
+bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked|not-testable --run-dir "<RUN_DIR>"
 ```
 
 That prints the label (and, on pass, the close transition read from the ticket's workflow) and exits **4** without touching Jira. Wait for an explicit approval or a correction. Approval of one defect does not cover the next one.
@@ -157,8 +172,8 @@ When the human answers:
 1. **Comment first** (`comment`).
    1. Run `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" comment open`. In an interactive run it is refused until `approve-verdict` has closed `ok`.
    2. Post the evidence comment with `jira-cli` using the HTML path, and save the payload as `<RUN_DIR>/comment.json`.
-      - Use the Done shape in [rich-comment.md](../jira-cli/references/rich-comment.md#done--validation-comment-bcin-10451-shape). The verdict lozenge reads Pass, Fail or Blocked.
-      - A failed comment says what still reproduces, and a blocked comment says what is missing.
+      - Use the Done shape in [rich-comment.md](../jira-cli/references/rich-comment.md#done--validation-comment-bcin-10451-shape). The verdict lozenge reads Pass, Fail, Blocked or Not AI-testable.
+      - A failed comment says what still reproduces, a blocked comment says what is missing, and a not-testable comment says why the AI can't test it.
       - In an interactive run failed and blocked comments may have no mentions (`to: []`). An auto-mode comment greets and mentions the QA owner for every verdict (see [Auto mode](#auto-mode-default)).
    3. Record the posted comment:
 
@@ -174,7 +189,7 @@ When the human answers:
 2. **Then apply:**
 
    ```bash
-   bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>" --confirmed
+   bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked|not-testable --run-dir "<RUN_DIR>" --confirmed
    ```
 
    (`--confirmed` is implied in an auto-mode run.)
@@ -338,7 +353,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 
 - **What it holds:**
   - `task_type: defect_verification`.
-  - `agent_verdict`: FIXED, NOT_FIXED or BLOCKED, taken from `apply.json`, else `results.json`. It is `SKIPPED`, with
+  - `agent_verdict`: FIXED, NOT_FIXED, BLOCKED or NOT_TESTABLE, taken from `apply.json`, else `results.json`. It is `SKIPPED`, with
     `context.skip_reason`, when the run stopped at build-inclusion `AWAIT_ENV_UPGRADE` or `WAITING_FOR_BUILD`. Run `end`
     for a skipped defect too.
   - `reference_verdict: null`; the scorecard settles verdicts through Jira.
@@ -359,11 +374,12 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 - **Stage facts in `context`:**
   - from `inclusion.json`: the next action, the checks, the build;
   - from `cases.json`: cases planned and approved;
-  - from `results.json`: cases passed, failed and blocked, and screenshots;
+  - from `results.json`: cases passed, failed and blocked, screenshots, and `not_testable_category`;
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;
   - from `apply.json`: label applied and transition;
-  - `trace_complete` and `stages_missing`;
+  - `trace_complete` and `stages_missing` (a NOT_TESTABLE run expects every stage up to `verdict`, then `comment` and
+    `apply`; `browser-confirm` may be `skipped`);
   - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
   - `effort`: the run's most-used thinking effort, null when the transcript names none (never guessed).
 

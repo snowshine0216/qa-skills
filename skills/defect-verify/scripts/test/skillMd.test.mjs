@@ -87,3 +87,25 @@ describe('defect-verify SKILL.md (fallback toggle, V2)', () => {
     expect(auto).toMatch(/the fallback env \(when it is on\)/)
   })
 })
+
+// docs/2026-11-30-defect-verify-verdicts/SPEC.md V3 and the verdict vocabulary
+describe('defect-verify SKILL.md (not-testable verdict, V3)', () => {
+  const verify = section('Verify one defect')
+  it('the verdict table has not-testable with its label, and tells BLOCKED from SKIPPED', () => {
+    expect(verify).toMatch(/\| `not-testable` \|.*\| `ai-verify-not-testable` \|/)
+    expect(verify).toMatch(/BLOCKED.*attempted and could not run/i)
+    expect(verify).toMatch(/SKIPPED.*not attempted.*fix is not in the env/i)
+  })
+  it('documents the not_testable evidence and its five categories', () => {
+    expect(verify).toContain('not_testable: { category, reason }')
+    for (const c of ['unsupported-surface', 'needs-hardware', 'needs-human-judgement', 'third-party', 'other']) expect(verify).toContain(`\`${c}\``)
+  })
+  it('the queue leaves out not-testable defects', () => {
+    expect(section('Queue')).toMatch(/ai-verify-not-testable.*left out/is)
+  })
+  it('the metrics verdict list names NOT_TESTABLE and its category fact', () => {
+    const metrics = section('Metrics')
+    expect(metrics).toMatch(/FIXED, NOT_FIXED, BLOCKED or NOT_TESTABLE/)
+    expect(metrics).toContain('not_testable_category')
+  })
+})

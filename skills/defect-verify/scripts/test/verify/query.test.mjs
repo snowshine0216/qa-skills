@@ -5,6 +5,7 @@ import {
   splitOrderBy,
   sortByUpdatedAsc,
   summarizeIssue,
+  withoutNotTestable,
 } from '../../lib/verify/query.mjs'
 import { consumptionQueueJql } from '../../../../../lib/qa-owners/consumption.mjs'
 
@@ -81,5 +82,18 @@ describe('summarizeIssue', () => {
   })
   it('tolerates missing fields', () => {
     expect(summarizeIssue({ key: 'X-1' }).priorVerify).toEqual([])
+  })
+})
+
+describe('withoutNotTestable (V3.4)', () => {
+  const of = (key, labels) => ({ key, fields: { labels } })
+  it('drops issues labelled ai-verify-not-testable and keeps the rest in order', () => {
+    const issues = [of('A', ['ai-verify-blocked']), of('B', ['x', 'ai-verify-not-testable']), of('C', undefined), { key: 'D' }]
+    expect(withoutNotTestable(issues).map((i) => i.key)).toEqual(['A', 'C', 'D'])
+  })
+  it('does not mutate its input', () => {
+    const issues = [of('B', ['ai-verify-not-testable'])]
+    withoutNotTestable(issues)
+    expect(issues).toHaveLength(1)
   })
 })

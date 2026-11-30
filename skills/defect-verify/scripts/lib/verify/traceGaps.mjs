@@ -5,6 +5,9 @@ import { SKIPPED } from './taskMetrics.mjs'
 
 const FULL = Object.freeze(['read-ticket', 'build-inclusion', 'case-list', 'approve-cases', 'browser-confirm', 'verdict', 'approve-verdict', 'comment', 'apply'])
 const SKIPPED_STAGES = Object.freeze(['read-ticket', 'build-inclusion'])
+// V3.5: a not-testable run stops at its verdict (no approve-verdict); browser-confirm may be recorded as skipped.
+const NOT_TESTABLE_STAGES = Object.freeze(FULL.filter((s) => s !== 'approve-verdict'))
+const STAGES_BY_VERDICT = Object.freeze({ [SKIPPED]: SKIPPED_STAGES, NOT_TESTABLE: NOT_TESTABLE_STAGES })
 
 // Each artifact and the stage that writes it, in warning order.
 const ARTIFACT_STAGES = Object.freeze([
@@ -14,7 +17,7 @@ const ARTIFACT_STAGES = Object.freeze([
 const SCREENSHOTS = Object.freeze({ file: 'screenshots/', stage: 'browser-confirm' })
 
 /** The stages a run with this agent_verdict should have traced. */
-export const expectedStages = (verdict) => (verdict === SKIPPED ? [...SKIPPED_STAGES] : [...FULL])
+export const expectedStages = (verdict) => [...(STAGES_BY_VERDICT[verdict] ?? FULL)]
 
 const presentStages = (trace) => new Set(stepsFromTrace(trace ?? []).map((s) => s.name))
 

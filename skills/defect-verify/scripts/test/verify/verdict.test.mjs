@@ -9,6 +9,7 @@ describe('VERDICT_LABELS', () => {
       pass: 'ai-verify-pass',
       failed: 'ai-verify-failed',
       blocked: 'ai-verify-blocked',
+      'not-testable': 'ai-verify-not-testable',
     })
   })
 })
@@ -38,6 +39,13 @@ describe('buildApplyPlan', () => {
     const plan = buildApplyPlan({ key: 'BCIN-1', verdict: 'blocked' })
     expect(plan.map((s) => s.kind)).toEqual(['label'])
     expect(plan[0].args).toContain('ai-verify-blocked')
+  })
+  it('not-testable: label only, never a transition, even with close on (V3.1)', () => {
+    const plan = buildApplyPlan({ key: 'BCIN-1', verdict: 'not-testable', close: true })
+    expect(plan).toEqual([{ kind: 'label', args: ['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-not-testable', '--no-input'] }])
+  })
+  it('rejects an unknown verdict, naming the four', () => {
+    expect(() => assertApplyInputs('BCIN-1', 'maybe')).toThrow(/pass, failed, blocked or not-testable/)
   })
   it('rejects an unknown verdict', () => {
     expect(() => buildApplyPlan({ key: 'BCIN-1', verdict: 'maybe' })).toThrow(/verdict/)

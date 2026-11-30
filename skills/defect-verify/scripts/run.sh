@@ -9,15 +9,18 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
 
   list    [--mine] [--json]                               Ready For Validation defects, oldest update first: the
                                                           consumption QA owners' queue (QA Owner or assignee on
-                                                          lib/qa-owners/consumption.json); --mine: your own queue
+                                                          lib/qa-owners/consumption.json); --mine: your own queue.
+                                                          Defects labelled ai-verify-not-testable are left out
   owner   <KEY> [--json]                                  Read-only: the QA Owner (else the assignee) to greet and
                                                           mention: {accountId, displayName, source: qa-owner|assignee|none}
-  apply   <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]
+  apply   <KEY> --verdict pass|failed|blocked|not-testable [--run-dir <RUN_DIR>] [--confirmed]
           Manual apply previews the plan (exit 4). Use --confirmed to label and close on pass.
           Auto-mode runs imply --confirmed and leave passes open by default.
           Set DEFECT_VERIFY_AUTO_CLOSE=true to close passed defects automatically.
           A confirmed apply with --run-dir records an apply step in <RUN_DIR>/trace.jsonl.
-          Interactive runs: refused (exit 2) until approve-verdict closed ok
+          Interactive runs: refused (exit 2) until approve-verdict closed ok.
+          not-testable labels ai-verify-not-testable and never transitions; in auto mode it needs
+          results.json not_testable { category, reason } (exit 2 otherwise)
   comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]
           Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.
           Writes comment-receipt.json (and comment.json from --payload, never sent) and closes the step ok.
@@ -35,7 +38,8 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
           Interactive runs: opening comment or apply needs approve-verdict closed ok; browser-confirm needs
           approve-cases (exit 2). An auto-mode run has no gate (no approve-cases / approve-verdict), but its
           comment open is refused (exit 2) while today's defect-verify comment exists, or when a blocked verdict
-          lacks results.json blocked { reason, workarounds }. --edit <commentId> (comment open only) allows one
+          lacks results.json blocked { reason, workarounds }, or a not-testable verdict lacks not_testable
+          { category, reason }. --edit <commentId> (comment open only) allows one
           of today's ids: edit that comment in place instead of adding a second one
   comment-today <KEY> [--json] [--run-dir <RUN_DIR>]      Read-only: today's defect-verify comments on the key (every run's
                                                           comment-receipt.json plus your Jira comments of today naming

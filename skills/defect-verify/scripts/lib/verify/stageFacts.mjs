@@ -4,7 +4,8 @@
 //   inclusion.json        linked_prs (the PRs checked), inclusion_next_action, inclusion_checks, inclusion_build, install_app
 //   inclusion-original.json  inclusion_fallback (beside inclusion.json: the fallback-env re-check ran), inclusion_original_next_action
 //   cases.json            cases_planned, cases_approved, case_plan_revisions
-//   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed
+//   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed,
+//                         not_testable_category (V3.5)
 //   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
 //   comment-receipt.json  comment_posted, comment_id
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
@@ -52,6 +53,8 @@ const resultFacts = (results, screenshotFiles) => ({
   screenshots: screenshotsOf(results, screenshotFiles ?? 0),
 })
 
+const notTestableFacts = (results) => ({ not_testable_category: stringOr(results?.not_testable?.category) })
+
 const verdictFacts = (results, apply) => {
   const proposed = stringOr(results?.verdict)
   const final = stringOr(apply?.verdict)
@@ -79,5 +82,5 @@ const commentFacts = (receipt) => {
 /** { inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } (any may be absent) → flat facts. */
 export const stageFactsOf = ({ inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } = {}) => ({
   ...inclusionFacts(inclusion, trace), ...fallbackFacts(inclusion, inclusionOriginal), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
-  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply),
+  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply), ...notTestableFacts(results),
 })
