@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
-import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from '../../lib/verify/batchRecord.mjs'
+import { batchRestUsage, batchWindowOf, buildBatchRecord, firstRunOf, subagentOwners } from '../../lib/verify/batchRecord.mjs'
 
 const T = (s) => `2026-11-21T${s}.000Z`
 const ms = (s) => Date.parse(T(s))
@@ -33,6 +33,34 @@ describe('batchRestUsage', () => {
     const rest = batchRestUsage({ main, subagents, owners, runs })
     expect(rest.main.map((e) => e.input)).toEqual([4])
     expect(rest.subagents.flatMap((s) => s.usage.map((e) => e.input))).toEqual([16, 32])
+  })
+})
+
+describe('batchRestUsage when a run\'s own record reads another session (a run closed by a forked session)', () => {
+  it('what that run\'s windows and subagents would claim stays in the rest, so the session is counted once', () => {
+    const main = [entry('10:05:00', 1), entry('10:15:00', 2), entry('10:45:00', 4)]
+    const subagents = [{ usage: [entry('10:06:00', 8)] }, { usage: [entry('10:16:00', 16)] }]
+    const owners = [runs[1].id, runs[0].id]
+    const pricedHere = new Set([runs[0].id])
+    const rest = batchRestUsage({ main, subagents, owners, runs, pricedHere })
+    expect(rest.main.map((e) => e.input)).toEqual([1, 4])
+    expect(rest.subagents.flatMap((s) => s.usage.map((e) => e.input))).toEqual([8])
+  })
+})
+
+describe('batchWindowOf', () => {
+  it('spans every batch run\'s stamp window, whichever run ends last', () => {
+    const views = [
+      { startedAt: T('10:10:00'), endedAt: T('10:20:00') },
+      { startedAt: T('10:00:00'), endedAt: null },
+      { startedAt: null, endedAt: T('10:40:00') },
+    ]
+    expect(batchWindowOf(views)).toEqual({ startedAt: T('10:00:00'), endedAt: T('10:40:00') })
+    expect(batchWindowOf([...views].reverse())).toEqual({ startedAt: T('10:00:00'), endedAt: T('10:40:00') })
+  })
+
+  it('is null at an end no run recorded', () => {
+    expect(batchWindowOf([{ startedAt: null, endedAt: null }])).toEqual({ startedAt: null, endedAt: null })
   })
 })
 

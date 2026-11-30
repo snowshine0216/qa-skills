@@ -19,14 +19,26 @@ export const subagentOwners = (views, runs) => {
   return Array.from({ length: count }, (_, i) => runs.find((r) => views[r.id]?.subagents?.[i]?.namesThisRun)?.id ?? null)
 }
 
-/** → { main, subagents }: the usage no run record holds. */
-export const batchRestUsage = ({ main, subagents, owners, runs }) => {
-  const traced = new Set(runs.filter((r) => r.windows.length > 0).map((r) => r.id))
+/** → { main, subagents }: the usage no run record holds. pricedHere: the runs whose own record prices this
+ * session (default: all); a run whose record reads another session (its latest stamp is a fork's) claims
+ * nothing of this one, so what its windows and subagents would hold stays here and is counted once. */
+export const batchRestUsage = ({ main, subagents, owners, runs, pricedHere = null }) => {
+  const claiming = pricedHere ? runs.filter((r) => pricedHere.has(r.id)) : runs
+  const traced = new Set(claiming.filter((r) => r.windows.length > 0).map((r) => r.id))
   return {
-    main: partitionMain(main, runs).rest,
+    main: partitionMain(main, claiming).rest,
     subagents: subagents.filter((_, i) => !traced.has(owners[i])).map((s, n) => ({ id: `batch-subagent-${n + 1}`, usage: s.usage })),
   }
 }
+
+const earliest = (values) => values.filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null
+const latest = (values) => values.filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b)).at(-1) ?? null
+
+/** views: every batch run's loadSessionUsage() → { startedAt, endedAt }: the span of their stamp windows
+ *  (null at an end none recorded). The same whichever run ends last, and never "now". */
+export const batchWindowOf = (views) => ({
+  startedAt: earliest(views.map((v) => v?.startedAt)), endedAt: latest(views.map((v) => v?.endedAt)),
+})
 
 const firstStart = (run) => (run.windows.length ? Math.min(...run.windows.map((w) => w.start)) : Infinity)
 

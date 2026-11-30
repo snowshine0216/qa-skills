@@ -17,7 +17,7 @@ import { attemptCostsOf, runEffortLevelOf, singleRunUsage } from './runUsage.mjs
 import { runStepsOf } from './runSteps.mjs'
 import { stageFactsOf } from './stageFacts.mjs'
 import { artifactGaps, renderGapWarning, traceGaps } from './traceGaps.mjs'
-import { batchRestUsage, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
+import { batchRestUsage, batchWindowOf, buildBatchRecord, firstRunOf, subagentOwners } from './batchRecord.mjs'
 import { batchEffortOf, readRunEffort, runEffortOf } from './runEffort.mjs'
 import { readRunMode } from './runMode.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
@@ -47,23 +47,29 @@ const peersOf = (runDir, session, deps) => (session.sessionId && deps.sessionPee
 const batchRunsOf = async ({ runDir, trace, peers, nowMs }, deps) => [{ id: runDir, windows: stepWindowsOf(trace, nowMs) }]
   .concat(await Promise.all(peers.map(async (dir) => ({ id: dir, windows: stepWindowsOf(await deps.readTrace(dir), nowMs) }))))
 
-// The usage no run owns, priced; unavailable when the session was not measured.
-const restCost = async ({ session, runs }, deps) => {
+const viewsOf = async (runs, deps) => Object.fromEntries(await Promise.all(runs.map(async (r) => [r.id, await deps.loadSession(r.id)])))
+
+// The usage no run owns, priced; unavailable when the session was not measured. A run whose own record
+// reads another session (views[id].sessionId) claims none of this one (batchRecord.mjs batchRestUsage).
+const restCost = ({ session, runs, views }) => {
   if (!session.main?.measured) return { transcriptFound: false, reason: session.main?.reason ?? 'NOT_MEASURED' }
-  const views = Object.fromEntries(await Promise.all(runs.map(async (r) => [r.id, await deps.loadSession(r.id)])))
-  const usage = batchRestUsage({ main: session.main.usage, subagents: session.subagents, owners: subagentOwners(views, runs), runs })
+  const pricedHere = new Set(runs.filter((r) => views[r.id]?.sessionId === session.sessionId).map((r) => r.id))
+  const usage = batchRestUsage({ main: session.main.usage, subagents: session.subagents, owners: subagentOwners(views, runs), runs, pricedHere })
   return { transcriptFound: true, ...costSessionUsage(usage) }
 }
 
-// Rewritten by every batch run's end, so it does not matter which end runs last. → effort warning text.
+// Rewritten by every batch run's end: its window is the span of the runs' stamp windows (batchWindowOf),
+// so it does not matter which end runs last or when. → effort warning text.
 const writeBatchRecord = async ({ runs, session, nowIso, harnessVersion }, deps) => {
   const first = firstRunOf(runs)
   const { entries, warning } = readRunEffort(first, deps)
   const effort = batchEffortOf(entries)
+  const views = await viewsOf(runs, deps)
+  const span = batchWindowOf(runs.map((r) => views[r.id]).filter((v) => v?.sessionId === session.sessionId))
   const record = buildBatchRecord({
     sessionId: session.sessionId, runDirs: runs.map((r) => r.id).sort(), firstRunName: parseRunDir(first).run,
-    window: { startedAt: session.startedAt ?? nowIso, endedAt: session.endedAt ?? nowIso },
-    cost: await restCost({ session, runs }, deps), harnessVersion, recordedAt: nowIso, thinkingEffort: session.thinkingEffort ?? null,
+    window: { startedAt: span.startedAt ?? session.startedAt ?? nowIso, endedAt: span.endedAt ?? session.endedAt ?? nowIso },
+    cost: restCost({ session, runs, views }), harnessVersion, recordedAt: nowIso, thinkingEffort: session.thinkingEffort ?? null,
     evidence: deps.isFile(join(first, 'trace.jsonl')) ? ['trace.jsonl'] : [], humanMinutes: effort.minutes, effortContext: effort.context,
   })
   deps.writeTaskMetrics(first, record)

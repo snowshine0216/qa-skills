@@ -145,6 +145,34 @@ describe('loadSessionUsage for a Claude session', () => {
   })
 })
 
+describe('loadSessionUsage for a forked Claude session (resumed into a new session id)', () => {
+  const copied = (ts, mid, output) => JSON.stringify({ ...JSON.parse(assistant(ts, mid, output)), requestSessionId: 'src-1' })
+  const forkLog = () => writeLines(join(projects, '-repo', 'fork-1.jsonl'), [
+    user('old prompt'), copied('2026-11-21T09:00:00.000Z', 'old', 500), user('new prompt'), assistant('2026-11-21T10:00:30.000Z', 'new', 7),
+  ])
+
+  it('drops the history copied from the source session, so the source\'s usage is counted once', () => {
+    stamp('claude', 'fork-1')
+    writeLines(join(projects, '-repo', 'src-1.jsonl'), [user('old prompt'), assistant('2026-11-21T09:00:00.000Z', 'old', 500)])
+    forkLog()
+    expect(load().main.usage.map((u) => u.output)).toEqual([7])
+  })
+
+  it('keeps the copied history when the source session log is gone (it is then the only record of that usage)', () => {
+    stamp('claude', 'fork-1')
+    forkLog()
+    expect(load().main.usage.map((u) => u.output)).toEqual([500, 7])
+  })
+})
+
+describe('loadSessionUsage window of an open stamp', () => {
+  it('an open stamp ends where another stamp of the same folder recorded its end (a run closed by a forked session)', () => {
+    writeFileSync(join(runDir, 'receipts', 'session-claude-a.json'), JSON.stringify({ schema: 1, runtime: 'claude', sessionId: 'a', startedAt: '2026-11-21T10:00:00Z', endedAt: null }))
+    writeFileSync(join(runDir, 'receipts', 'session-claude-b.json'), JSON.stringify({ schema: 1, runtime: 'claude', sessionId: 'b', startedAt: null, endedAt: '2026-11-21T11:30:00Z' }))
+    expect(load()).toMatchObject({ sessionId: 'a', startedAt: '2026-11-21T10:00:00Z', endedAt: '2026-11-21T11:30:00Z' })
+  })
+})
+
 describe('loadSessionUsage with names (pilot: which sampled key each subagent was given)', () => {
   const setupPilot = () => {
     stamp('claude', 'sess-1')
