@@ -169,11 +169,29 @@ describe('loadSessionUsage with names (pilot: which sampled key each subagent wa
 })
 
 describe('loadSessionUsage for other runtimes', () => {
-  it('codex -> not measured with the runtime in the reason', () => {
+  it('codex with no rollout -> not measured with the runtime in the reason', () => {
     stamp('codex', 'thread-1')
-    const res = load()
+    const res = loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: projects, CODEX_HOME: join(tmp, 'codex') } })
     expect(res).toMatchObject({ runtime: 'codex', sessionId: 'thread-1', subagents: [] })
-    expect(res.main).toEqual({ measured: false, reason: 'codex session: no token log reader for this runtime' })
+    expect(res.main).toEqual({ measured: false, reason: 'no Codex rollout found for session thread-1' })
+  })
+
+  it('codex -> measured from its rollout: usage, model, effort and marked subagents', () => {
+    stamp('codex', 'thread-1')
+    const codexHome = join(tmp, 'codex')
+    const dir = join(codexHome, 'sessions', '2026', '11', '21')
+    const rec = (o) => JSON.stringify(o)
+    const count = (ts, input, output) => rec({ timestamp: ts, type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { input_tokens: input, cached_input_tokens: 0, cache_write_input_tokens: 0, output_tokens: output } } } })
+    writeLines(join(dir, 'rollout-2026-11-21T10-00-00-thread-1.jsonl'), [
+      rec({ timestamp: '2026-11-21T10:00:00Z', type: 'session_meta', payload: { id: 'thread-1' } }),
+      rec({ timestamp: '2026-11-21T10:00:01Z', type: 'turn_context', payload: { model: 'gpt-6.2-sol', effort: 'high' } }),
+      count('2026-11-21T10:00:30Z', 1000, 100),
+    ])
+    const res = loadSessionUsage({ runDir, env: { CLAUDE_PROJECTS_DIR: projects, CODEX_HOME: codexHome } })
+    expect(res).toMatchObject({ runtime: 'codex', sessionId: 'thread-1', thinkingEffort: 'high', sessionModel: 'gpt-6.2-sol' })
+    expect(res.main.measured).toBe(true)
+    expect(res.main.usage).toEqual([expect.objectContaining({ model: 'gpt-6.2-sol', input: 1000, output: 100 })])
+    expect(res.main.requests).toEqual([])
   })
 
   it('no stamp -> not measured', () => {
