@@ -8,7 +8,8 @@
 // away; no message text is returned. With `names` (e.g. a pilot's sampled keys) each subagent also
 // gets `names`: the given strings its first user message holds as whole tokens, nothing else.
 // A measured Claude session also has `thinkingEffort` (lib/task-metrics thinkingEffort.mjs): the effort
-// levels of the main log, then the subagent logs, in first-seen order; null when none.
+// levels of the main log, then the subagent logs, in first-seen order; null when none. `sessionModel` is the main
+// log's most-seen model (lib/task-metrics sessionModel.mjs), for a run whose own window used no tokens.
 // Each subagent has `stage`: the step its first user message marks with DEFECT_VERIFY_STAGE=<step>, or null.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,6 +18,7 @@ import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeI
 import { parseApiRequests } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
 import { joinEfforts, thinkingEffortOf } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { sessionModelOf } from '../../../../../lib/task-metrics/sessionModel.mjs'
 
 const STAMP_FILE = /^session-.+\.json$/
 const MAX_STAMP_BYTES = 64 * 1024
@@ -66,6 +68,7 @@ const claudeUsage = ({ runDir, sessionId, projectsDir, names }) => {
     main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines), requests: parseApiRequests(lines) },
     subagents: subagents.map(({ effort: _e, ...s }) => s),
     thinkingEffort: joinEfforts([thinkingEffortOf(lines), ...subagents.map((s) => s.effort)]),
+    sessionModel: sessionModelOf(lines),
   }
 }
 

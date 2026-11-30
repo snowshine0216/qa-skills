@@ -3,15 +3,15 @@
 // { main, active, subagents: [{ task, usage, active }] } already clipped to the stamp window (the qa-test-run
 // shape). A session overlapping the round is one attempt over the overlap; it keeps only the usage entries
 // and active intervals inside the round's (start, end] (rounds.mjs inRound), so no entry is counted twice.
-// Only a Claude transcript is priced: any other runtime (Codex) is cost unavailable, its usage, when the
-// runtime reported any, kept for tokens only. Steps are lib/task-metrics stepsOf over the round's stage
+// A Claude transcript or a Codex rollout is priced (writeIo reads both, in the same shape); any other runtime is
+// cost unavailable, its usage, when it reported any, kept for tokens only. An unpriced model is unavailable, never $0. Steps are lib/task-metrics stepsOf over the round's stage
 // windows; usage outside every stage is the `(between steps)` step.
 import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { inRound } from './rounds.mjs'
 
-const PRICED_RUNTIMES = Object.freeze(['claude'])
+const PRICED_RUNTIMES = Object.freeze(['claude', 'codex'])
 const ms = (iso) => Date.parse(iso)
 const later = (a, b) => (ms(a) >= ms(b) ? a : b)
 const earlier = (a, b) => (ms(a) <= ms(b) ? a : b)
@@ -39,7 +39,10 @@ const sliceOf = ({ round, recordedAt, rates }) => (session) => {
   const window = windowOf(round, session, recordedAt)
   const usage = session.usage ? usageIn(round, session.usage) : null
   const priced = PRICED_RUNTIMES.includes(session.runtime) && usage !== null
-  return { window, usage, usd: priced ? costRow(allEntries(usage), rates).usd : null, effort: session.usage?.thinkingEffort ?? null }
+  return {
+    window, usage, usd: priced ? costRow(allEntries(usage), rates).usd : null,
+    effort: session.usage?.thinkingEffort ?? null, sessionModel: session.usage?.sessionModel ?? null,
+  }
 }
 
 // A session overlaps the round when their windows meet; a zero-length meeting counts only with usage in it.
@@ -49,12 +52,13 @@ const meets = (slice) => ms(slice.window.startedAt) < ms(slice.window.endedAt)
 /** round, sessions, recordedAt, rates → the round's slices [{ window, usage, usd, effort }] in session order. */
 export const slicesIn = ({ round, sessions, recordedAt, rates }) => sessions.map(sliceOf({ round, recordedAt, rates })).filter(meets)
 
-/** The model with the most tokens in the slices' main threads (else any thread), or 'unknown'. */
+/** The model with the most tokens in the slices' main threads (else any thread), else the session's own model, or 'unknown'. */
 export const modelOf = (slices, rates) => {
   const usages = slices.map((s) => s.usage).filter(Boolean)
   const top = (entries) => Object.entries(costRow(entries, rates).byModel)
     .sort((a, b) => tokenTotal(b[1].tokens) - tokenTotal(a[1].tokens))[0]?.[0] ?? null
-  return top(usages.flatMap((u) => u.main)) ?? top(usages.flatMap(allEntries)) ?? 'unknown'
+  return top(usages.flatMap((u) => u.main)) ?? top(usages.flatMap(allEntries))
+    ?? slices.map((s) => s.sessionModel).find(Boolean) ?? 'unknown'
 }
 
 const seconds = (from, to) => Math.max(0, Math.round((ms(to) - ms(from)) / 1000))

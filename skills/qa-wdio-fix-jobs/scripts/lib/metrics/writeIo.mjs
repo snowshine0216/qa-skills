@@ -8,13 +8,14 @@
 //   session's transcript usage is clipped to its stamp window. Codex, or no transcript, gives usage null.
 //   prEvents: events/*pr-link*.json, read without following links and capped at 64 KB (as record-pr reads them).
 // An approved-draft --case folder writes nothing: automation-review's script_fix records cover it.
+import { windowUsageOf } from '../../../../../lib/task-metrics/stampedSessionsIo.mjs'
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readPrior } from '../../../../../lib/run-receipt/stamp.mjs'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
-import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
+import { sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
-import { ownSessionsOf, readSessionUsage } from '../../../../../lib/task-metrics/ownCostIo.mjs'
+import { ownSessionsOf } from '../../../../../lib/task-metrics/ownCostIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { readTaskMetrics, writeTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { isCaseFolder } from './caseFolder.mjs'
@@ -52,16 +53,10 @@ const prEventsOf = (runDir) => {
     .map((name) => readPrior(join(dir, name))).filter(Boolean)
 }
 
-const usageOf = ({ stamp, window, projectsDir }) => {
-  if (stamp.runtime !== 'claude') return null
-  const read = readSessionUsage({ sessionId: stamp.sessionId, projectsDir })
-  return read.transcriptFound ? clipSessionUsage({ read, from: window.startedAt, to: window.endedAt }) : null
-}
-
 const sessionsOf = ({ runDir, nowIso, projectsDir }) => sessionsInOrder(ownSessionsOf(runDir, { skill: SKILL }))
   .map((stamp) => {
     const window = sessionWindowOf(stamp, nowIso)
-    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: usageOf({ stamp, window, projectsDir }) }
+    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: windowUsageOf({ stamp, window, projectsDir }) }
   })
 
 const effortWarnings = (errors) => (errors.length ? [`effort log lines skipped: ${errors.join('; ')}`] : [])

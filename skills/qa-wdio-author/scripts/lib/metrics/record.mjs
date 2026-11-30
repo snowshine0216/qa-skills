@@ -10,6 +10,8 @@
 // unavailable: every attempt and step cost is null, never a guess. The verdict is finalized (run.json
 // finalized_at), halted (the last stage event is a phase_halt), failed (the last is a stage fail) or
 // in-progress. reference_verdict stays null: the scorecard settles the merge through GitHub.
+import { joinEfforts } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext } from '../../../../../lib/task-metrics/effort.mjs'
@@ -46,7 +48,8 @@ const stepsFor = ({ records, gaps, sessions, unavailable, rates }) => {
 
 const recordModelOf = (sessions, rates) => {
   const usages = sessions.map((s) => s.usage).filter(Boolean)
-  return topModelOf(usages.flatMap((u) => u.main ?? []), rates) ?? topModelOf(usages.flatMap(allEntries), rates) ?? 'unknown'
+  return topModelOf(usages.flatMap((u) => u.main ?? []), rates) ?? topModelOf(usages.flatMap(allEntries), rates)
+    ?? usages.map((u) => u.sessionModel).find(Boolean) ?? 'unknown'
 }
 
 const contextOf = ({ facts, verdict, records, traced, gaps, sessions, unstamped, effort }) => ({
@@ -73,11 +76,12 @@ export const buildAuthorRunRecord = ({
   const measured = authorAttemptsOf({ sessions, traceRecords: records, rates })
   const { unstamped, source, unavailable } = costOf(measured, records, sessions)
   const attempts = unavailable ? measured.map((a) => ({ ...a, llm_cost_usd: null })) : measured
-  const steps = stepsFor({ records, gaps, sessions, unavailable, rates })
+  const model = recordModelOf(sessions, rates)
+  const steps = withStepIdentity(stepsFor({ records, gaps, sessions, unavailable, rates }), { model, effort: joinEfforts(attempts.map((a) => a.thinking_effort)) })
   const verdict = verdictOf(records, facts)
   return {
     schema: SCHEMA, skill: SKILL, task_id: `wdio_author:${runId}`, run_id: runId, task_type: TASK_TYPE,
-    model: recordModelOf(sessions, rates), harness_version: harnessVersion, product_area: 'unknown',
+    model, harness_version: harnessVersion, product_area: 'unknown',
     build_id: nullish(facts?.buildId), platform_version: null, agent_verdict: verdict, reference_verdict: null, evidence,
     round_id: `${facts?.feature ?? 'unknown'}@author-${runId}`, attempt: attempts.length, attempts,
     human_intervention_minutes: human.minutes, elapsed_seconds: sum(attempts.map((a) => a.elapsed_seconds)),

@@ -117,7 +117,7 @@ describe('Defect verify drilldown: a defect expands to its runs and stages', () 
     const table = bodyOf('BCIN-1').querySelectorAll('table.dv-stages')[0]
     const rows = [...table.querySelectorAll('tbody tr')].map((tr) => [...tr.cells].map((c) => c.textContent.trim()))
     const inclusion = rows.find((r) => r[1] === 'build-inclusion')
-    expect(inclusion).toEqual(['Build inclusion', 'build-inclusion', 'ok', '$0.01', '3.0k', '4 s', '1 min', 'not recorded', 'VERIFY, 1 check, build build-7'])
+    expect(inclusion).toEqual(['Build inclusion', 'build-inclusion', 'ok', '$0.01', '3.0k', '4 s', '1 min', 'claude-opus-5-5', 'VERIFY, 1 check, build build-7']) // a spending step names the session model (owner, 2026-11-30)
     expect(rows.find((r) => r[1] === '(between steps)')[0]).toBe('(between steps)')
   })
 

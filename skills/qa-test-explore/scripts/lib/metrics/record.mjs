@@ -7,6 +7,8 @@
 //   window (context.unstamped_activity), makes the record unavailable: every cost null, never $0.
 // Bombadil is a `machine` step, not `pbt`: the scorecard sums pbt steps as plan-time PBT (qa-test-plan). Its seconds
 // are the invocation live minutes (setup, Bombadil runs, replays, postflight), not Bombadil time alone.
+import { joinEfforts } from '../../../../../lib/task-metrics/thinkingEffort.mjs';
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs';
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs';
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs';
 import { SCHEMA } from '../../../../../lib/task-metrics/schema.mjs';
@@ -24,7 +26,8 @@ const sum = values => values.reduce((a, b) => a + b, 0);
 
 const recordModelOf = (sessions, rates) => {
   const usages = sessions.map(s => s.usage).filter(Boolean);
-  return topModelOf(usages.flatMap(u => u.main), rates) ?? topModelOf(usages.flatMap(allEntries), rates) ?? 'unknown';
+  return topModelOf(usages.flatMap(u => u.main), rates) ?? topModelOf(usages.flatMap(allEntries), rates)
+    ?? usages.map(u => u.sessionModel).find(Boolean) ?? 'unknown';
 };
 
 const costOf = (sessions, activity, attempts) => {
@@ -48,12 +51,14 @@ export function buildExploreRunRecord({
   const { unstamped, source, unavailable } = costOf(sessions, activity, measured);
   const attempts = unavailable ? measured.map(a => ({ ...a, llm_cost_usd: null })) : measured;
   const elapsed = sum(attempts.map(a => a.elapsed_seconds));
+  const model = recordModelOf(sessions, rates);
+  const identity = { model, effort: joinEfforts(attempts.map(a => a.thinking_effort)) };
   return {
-    ...identityOf(summary, harnessVersion), model: recordModelOf(sessions, rates), evidence: [...evidence],
+    ...identityOf(summary, harnessVersion), model, evidence: [...evidence],
     attempt: attempts.length, attempts, human_intervention_minutes: human.minutes, elapsed_seconds: elapsed,
     llm_cost_usd: unavailable ? null : sum(attempts.map(a => a.llm_cost_usd)), llm_cost_source: source,
     evaluation: { ...NO_EVALUATION },
-    steps: exploreStepsOf({ sessions, elapsed, liveMinutes: summary.liveMinutes, unavailable, rates }),
+    steps: withStepIdentity(exploreStepsOf({ sessions, elapsed, liveMinutes: summary.liveMinutes, unavailable, rates }), identity),
     context: exploreContextOf({ summary, triage, sessionCount: sessions.length, unstamped, effort: human }),
     recorded_at: recordedAt,
   };

@@ -16,7 +16,8 @@ import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { partitionByWindows, stepsOf } from '../../../../../lib/task-metrics/ownCost.mjs'
 import { secretErrors } from '../../../../../lib/task-metrics/safety.mjs'
 import { SCHEMA } from '../../../../../lib/task-metrics/schema.mjs'
-import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { joinEfforts, withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 import { featureKeyOf } from './formalTime.mjs'
 import { roundIndexAt } from './rounds.mjs'
 
@@ -61,7 +62,10 @@ const priceOf = (usage, rates) => costSessionUsage(
 
 const sliceOf = (round, rates) => (session) => {
   const usage = session.usage ? usageIn(round, session.usage) : null
-  return { window: windowOf(round, session), usage, cost: usage ? priceOf(usage, rates) : null, effort: session.usage?.thinkingEffort ?? null }
+  return {
+    window: windowOf(round, session), usage, cost: usage ? priceOf(usage, rates) : null,
+    effort: session.usage?.thinkingEffort ?? null, sessionModel: session.usage?.sessionModel ?? null,
+  }
 }
 
 // The model with the most tokens across models maps ({ [model]: { tokens } }), or null.
@@ -72,7 +76,7 @@ const topModel = (modelMaps) => {
 
 const attemptOf = (available) => (slice, i) => withThinkingEffort({
   n: i + 1, kind: 'session', started_at: slice.window.startedAt, ended_at: slice.window.endedAt, outcome: 'stopped',
-  model: slice.cost ? topModel([slice.cost.main.models]) ?? 'unknown' : 'unknown',
+  model: (slice.cost ? topModel([slice.cost.main.models]) : null) ?? slice.sessionModel ?? 'unknown',
   elapsed_seconds: seconds(slice.window.startedAt, slice.window.endedAt),
   llm_cost_usd: available ? slice.cost.usd : null, cost_source: available ? 'transcript' : 'unavailable',
 }, slice.effort)
@@ -149,11 +153,13 @@ export const buildPlanRoundRecord = ({ folder, round, sessions = [], machine, fa
   const unstamped = unstampedCount(round, sessions, activity)
   const available = unstamped === 0 && slices.length > 0 && slices.every((s) => typeof s.cost?.usd === 'number')
   const attempts = attemptsFor(round, slices, available)
-  const steps = stepsFor({ round, slices, machine: machine ?? ZERO_MACHINE, available, rates })
+  const model = topModel(slices.filter((s) => s.cost).map((s) => s.cost.main.models)) ?? slices.map((s) => s.sessionModel).find(Boolean) ?? 'unknown'
+  const identity = { model, effort: joinEfforts(attempts.map((a) => a.thinking_effort)) }
+  const steps = withStepIdentity(stepsFor({ round, slices, machine: machine ?? ZERO_MACHINE, available, rates }), identity)
   const minutes = round.minutes ?? effortMinutes
   return {
     schema: SCHEMA, skill: 'qa-test-plan', task_id: `plan_round:${folder}:r${round.n}`, run_id: folder, task_type: 'plan_round',
-    model: topModel(slices.filter((s) => s.cost).map((s) => s.cost.main.models)) ?? 'unknown', harness_version: harnessVersion,
+    model, harness_version: harnessVersion,
     product_area: facts?.productArea ?? 'unknown', build_id: null, platform_version: null,
     agent_verdict: round.stage, reference_verdict: round.decision || null, evidence,
     round_id: `${featureKeyOf(folder) ?? folder}@plan-r${round.n}`, attempt: attempts.length, attempts,

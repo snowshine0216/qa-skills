@@ -5,14 +5,15 @@
 //   session's transcript usage is clipped to its stamp window (lib/task-metrics clipUsage.mjs). Other
 //   runtimes, or no transcript, give usage null, which makes the record cost unavailable.
 //   effort: the qa-wdio-author entries of metrics/human-effort.jsonl (resume --human-minutes or the effort CLI).
+import { windowUsageOf } from '../../../../../lib/task-metrics/stampedSessionsIo.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
-import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
+import { sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { effortOf } from '../../../../../lib/task-metrics/effort.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
-import { ownSessionsOf, readSessionUsage } from '../../../../../lib/task-metrics/ownCostIo.mjs'
+import { ownSessionsOf } from '../../../../../lib/task-metrics/ownCostIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { writeTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { CI_TRIGGER_FILENAME } from '../ci/ciConstants.mjs'
@@ -39,16 +40,10 @@ const readJsonOrNull = (path) => {
   }
 }
 
-const usageOf = ({ stamp, window, projectsDir }) => {
-  if (stamp.runtime !== 'claude') return null
-  const read = readSessionUsage({ sessionId: stamp.sessionId, projectsDir })
-  return read.transcriptFound ? clipSessionUsage({ read, from: window.startedAt, to: window.endedAt }) : null
-}
-
 const sessionsOf = ({ runDir, nowIso, projectsDir }) => sessionsInOrder(ownSessionsOf(runDir, { skill: SKILL }))
   .map((stamp) => {
     const window = sessionWindowOf(stamp, nowIso)
-    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: usageOf({ stamp, window, projectsDir }) }
+    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: windowUsageOf({ stamp, window, projectsDir }) }
   })
 
 const traceRecordsOf = (runDir) => (existsSync(join(runDir, 'trace.jsonl')) ? readTraceFile(runDir).records : null)

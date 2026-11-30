@@ -11,6 +11,8 @@
 // priorApprovals ([{ digest, approvedAt }] of earlier digests), sessions (sessionSlices.mjs shape),
 // traceRecords (trace.jsonl), prEvents (events/pr-link-*.json), effort (this skill's qa-human-effort/v1
 // entries), harnessVersion, recordedAt, evidence, rates.
+import { joinEfforts } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext, effortOf } from '../../../../../lib/task-metrics/effort.mjs'
@@ -73,11 +75,13 @@ const recordOf = (input) => (f) => {
   const source = costSourceOf(measured)
   const available = source !== 'unavailable'
   const attempts = available ? measured : measured.map((a) => ({ ...a, llm_cost_usd: null }))
-  const steps = stepsIn({ slices: f.slices, stageWindows: f.stageWindows, available, rates: input.rates })
+  const model = modelOf(f.slices, input.rates)
+  const identity = { model, effort: joinEfforts(f.slices.map((slice) => slice.effort)) }
+  const steps = withStepIdentity(stepsIn({ slices: f.slices, stageWindows: f.stageWindows, available, rates: input.rates }), identity)
   const human = effortOf(f.effort)
   return {
     schema: SCHEMA, skill: SKILL, task_id: taskIdOf(input.folder, f.round), run_id: input.folder, task_type: TASK_TYPE,
-    model: modelOf(f.slices, input.rates), harness_version: input.harnessVersion, product_area: 'unknown',
+    model, harness_version: input.harnessVersion, product_area: 'unknown',
     build_id: buildIdOf(f.prs), platform_version: null, agent_verdict: verdict, reference_verdict: null,
     evidence: input.evidence, round_id: f.id, attempt: attempts.length, attempts,
     human_intervention_minutes: human.minutes, elapsed_seconds: sum(attempts.map((a) => a.elapsed_seconds)),

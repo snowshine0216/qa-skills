@@ -10,14 +10,15 @@
 //   but outside every stamp makes that round's cost unavailable (record.mjs).
 //   facts: today's plan counts on the last closed round only; earlier rounds keep their own record's
 //   counts (roundFacts.mjs).
+import { windowUsageOf } from '../../../../../lib/task-metrics/stampedSessionsIo.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { readTraceFile } from '../../../../../lib/run-trace/reportIo.mjs'
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
-import { clipSessionUsage, sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
+import { sessionWindowOf, sessionsInOrder } from '../../../../../lib/task-metrics/clipUsage.mjs'
 import { effortOf } from '../../../../../lib/task-metrics/effort.mjs'
 import { readEffort } from '../../../../../lib/task-metrics/effortIo.mjs'
-import { ownSessionsOf, readSessionUsage } from '../../../../../lib/task-metrics/ownCostIo.mjs'
+import { ownSessionsOf } from '../../../../../lib/task-metrics/ownCostIo.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { readTaskMetrics, writeTaskMetrics } from '../../../../../lib/task-metrics/writeIo.mjs'
 import { featureKeyOf, machineByRound } from './formalTime.mjs'
@@ -38,16 +39,10 @@ export const harnessVersionOf = (skillMd) => {
 
 const readTextOr = (path, fallback) => (existsSync(path) ? readFileSync(path, 'utf8') : fallback)
 
-const usageOf = ({ stamp, window, projectsDir }) => {
-  if (stamp.runtime !== 'claude') return null
-  const read = readSessionUsage({ sessionId: stamp.sessionId, projectsDir })
-  return read.transcriptFound ? clipSessionUsage({ read, from: window.startedAt, to: window.endedAt }) : null
-}
-
 const sessionsOf = ({ featureDir, nowIso, projectsDir }) => sessionsInOrder(ownSessionsOf(featureDir, { skill: SKILL }))
   .map((stamp) => {
     const window = sessionWindowOf(stamp, nowIso)
-    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: usageOf({ stamp, window, projectsDir }) }
+    return { sessionId: stamp.sessionId, runtime: stamp.runtime, ...window, usage: windowUsageOf({ stamp, window, projectsDir }) }
   })
 
 // The round's effort minutes, or null when the log has no entry for it.

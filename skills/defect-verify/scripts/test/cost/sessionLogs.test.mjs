@@ -81,6 +81,12 @@ describe('loadSessionUsage for a Claude session', () => {
     expect(load().thinkingEffort).toBe(null)
   })
 
+  it('returns the session model of the main log, for a run whose window used no tokens', () => {
+    stamp('claude', 'sess-1')
+    writeLines(join(projects, '-repo', 'sess-1.jsonl'), [user('hi'), assistant('2026-11-21T10:00:30.000Z', 'a', 1, 'claude-sonnet-5-5')])
+    expect(load().sessionModel).toBe('claude-sonnet-5-5')
+  })
+
   it('returns the api requests ({ ts, model, effort }) of the main log and of each subagent log', () => {
     const req = (ts, effort) => JSON.stringify({ type: 'api-request', timestamp: ts, tail: 'SECRET', params: { model: 'claude-opus-5-5', output_config: { effort } } })
     stamp('claude', 'sess-1')

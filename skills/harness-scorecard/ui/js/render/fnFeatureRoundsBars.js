@@ -7,6 +7,7 @@
 // A second bar per round shows time: AI, then machine, then the owner's gate clock, with the reported minutes.
 import { compactCount, duration, esc, usd, whole } from '../format.js';
 import { NOT_RECORDED, barRow, isNum, minutes, stackedSvg } from './formalSvg.js';
+import { modelEffortText } from './fnCostStepTickets.js';
 
 export const secs = (s) => (isNum(s) ? duration(s * 1000) : NOT_RECORDED);
 
@@ -88,11 +89,20 @@ const gateText = (s) => (isNum(s) ? minutes(s * 1000) : NOT_RECORDED);
 const reported = (m) => (isNum(m) ? `${whole(m)} min` : NOT_RECORDED);
 const timeTotal = (t) => [t.aiSeconds, t.machineSeconds, t.gateWallSeconds].filter(isNum).reduce((a, b) => a + b, 0);
 
+// The distinct models and thinking efforts of a round's attempts, first-seen order ('no-llm' / 'none' / 'unknown' are not models).
+const NOT_A_MODEL = new Set(['none', 'no-llm', 'unknown', '']);
+const distinct = (values) => [...new Set(values.filter((v) => typeof v === 'string' && !NOT_A_MODEL.has(v)))];
+export const roundIdentity = (round) => {
+  const attempts = Array.isArray(round.attempts) ? round.attempts : [];
+  return { models: distinct(attempts.map((a) => a.model)), efforts: distinct(attempts.flatMap((a) => String(a.thinking_effort ?? '').split('/'))) };
+};
+const identityText = (round) => modelEffortText(roundIdentity(round)) ?? 'model not recorded';
+
 const timeRound = (scale, featureLabel) => (round) => {
   const t = round.totals;
   const label = roundLabel(round);
   const parts = timeParts(t);
-  const text = `AI ${secs(t.aiSeconds)} · machine ${secs(t.machineSeconds)} · gate ${gateText(t.gateWallSeconds)} · reported ${reported(t.ownerMinutes)}`;
+  const text = `AI ${secs(t.aiSeconds)} · machine ${secs(t.machineSeconds)} · gate ${gateText(t.gateWallSeconds)} · reported ${reported(t.ownerMinutes)} · ${identityText(round)}`;
   const svg = stackedSvg(parts, { label: `${featureLabel} ${label} time: ${parts.map((p) => p.label).join('; ')}; owner reported ${reported(t.ownerMinutes)}`, scale });
   return `<div class="fr-round">${barRow(label, svg, `<span>${esc(text)}</span>`)}</div>`;
 };
