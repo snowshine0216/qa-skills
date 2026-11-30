@@ -253,9 +253,10 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
            prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>" })
    ```
 
-   Add the line `\nFALLBACK_SLOT=<slot>` (the slot `triage --json` reports as `fallbackSlot`, default `TEC_L_1183620`)
-   only when the fallback is on (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback
-   slot: a ticket with no `ready` env gets `UNKNOWN`, which becomes `blocked` only after the guard in step 6.
+   Before dispatching, read the toggle once: `bash skills/defect-verify/scripts/run.sh fallback --json` prints
+   `{ "enabled": …, "slot": … }` from the env and `.env`, the same way triage reads it. Add the line
+   `\nFALLBACK_SLOT=<slot>` (its `slot`, default `TEC_L_1183620`) only when `enabled` is true
+   (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback slot: a ticket with no `ready` env gets `UNKNOWN`, which becomes `blocked` only after the guard in step 6.
 
    (Claude Code: `subagent_type: "defect-verify-inclusion"`; Copilot: `runSubagent({ agentName: "defect-verify-inclusion", … })`;
    Codex: the `defect-verify-inclusion` role.) The agent's model is `sonnet`, pinned in its `.agent.md`. Each one writes

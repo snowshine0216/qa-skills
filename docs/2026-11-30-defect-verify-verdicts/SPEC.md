@@ -56,7 +56,8 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
   `DEFECT_VERIFY_FALLBACK_ENV` still picks the env when it is on.
 - V2.2 With the fallback off, `triage` puts AWAIT_ENV_UPGRADE / WAITING_FOR_BUILD in `wait`, never in `fallback`.
   Its JSON reports `fallbackEnabled`. The defect is SKIPPED: no comment, no label, and the next run re-checks it.
-- V2.3 The inclusion agent's prompt carries `FALLBACK_SLOT=` only when the fallback is on. With it off, the agent
+- V2.3 The inclusion agent's prompt carries `FALLBACK_SLOT=` only when the fallback is on; the orchestrator reads
+  the toggle before dispatch with the read-only `run.sh fallback --json` (`{ enabled, slot }`, slot null when off). With it off, the agent
   never substitutes the slot, and an env that is not `ready` becomes `unknown` → BLOCKED only after the guard (P4.1).
 - V2.4 The blocked guard's workaround list no longer requires "the fallback env" when the fallback is off.
 

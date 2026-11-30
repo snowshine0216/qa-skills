@@ -125,6 +125,11 @@ describe('defect-verify SKILL.md (awaiting owner and notify-owners, V4)', () => 
     const before8 = auto.split(/\n8\. /)[0]
     expect(before8).not.toContain('run.sh notify-owners')
   })
+  it('step 2 reads the fallback toggle with run.sh fallback --json before dispatch, not from triage', () => {
+    const step2 = /\n2\. [\s\S]*?(?=\n3\. )/.exec(auto)?.[0] ?? ''
+    expect(step2).toContain('run.sh fallback --json')
+    expect(step2).not.toMatch(/triage --json/)
+  })
   it('notify-owners is idempotent: a run already notified is skipped', () => {
     const step8 = /\n8\. [\s\S]*$/.exec(auto)?.[0] ?? ''
     expect(step8).toMatch(/already[\s\S]*notified[\s\S]*skipped/i)

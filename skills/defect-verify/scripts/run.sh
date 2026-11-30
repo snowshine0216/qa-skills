@@ -47,6 +47,8 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
                                                           machine time zone. Prints <id> <createdAt> <source> <RUN_DIR|->, or none
   triage  <RUN_DIR>... [--json]                           Read-only: bucket runs by inclusion.json into verify, install,
                                                           fallback, wait, unknown (fallback only with DEFECT_VERIFY_FALLBACK=true)
+  fallback [--json]                                       Read-only: the fallback toggle (DEFECT_VERIFY_FALLBACK, env and .env)
+                                                          as {enabled, slot}; slot is null when off. Read before dispatch
   notify-owners <RUN_DIR>... [--dry-run]                  After end: one Teams card (TEAMS_WEBHOOK_URL from the env) for the
                                                           runs whose apply.json has awaiting_owner (a pass left open for its
                                                           owner); writes <RUN_DIR>/notify.json. --dry-run prints the payload.
@@ -82,7 +84,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | comment | comment-today | owner | start | step | end | report | triage | notify-owners | migrate | pilot | envs)
+  list | apply | comment | comment-today | owner | start | step | end | report | triage | fallback | notify-owners | migrate | pilot | envs)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;
