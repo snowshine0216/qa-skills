@@ -42,7 +42,7 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
                                                           defect-verify); today is the day in DEFECT_VERIFY_TZ, else the
                                                           machine time zone. Prints <id> <createdAt> <source> <RUN_DIR|->, or none
   triage  <RUN_DIR>... [--json]                           Read-only: bucket runs by inclusion.json into verify, install,
-                                                          fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)
+                                                          fallback, wait, unknown (fallback only with DEFECT_VERIFY_FALLBACK=true)
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
                                                           write the cost report and print its totals line;
                                                           warn about each artifact whose step was never recorded

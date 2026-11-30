@@ -1,7 +1,9 @@
 // P4.1: an auto-mode `blocked` is allowed only when results.json proves it:
 // blocked: { reason: <non-empty string>, workarounds: [<non-empty string>, ...] }.
 // Pure, except blockedRefusal, whose only I/O is the injected deps.readJson.
+// The refusal names the workarounds to try; the fallback env only while the fallback is on (V2.4).
 import { join } from 'node:path'
+import { fallbackEnabledOf, fallbackSlotOf } from './triage.mjs'
 
 const RESULTS_FILE = 'results.json'
 
@@ -28,8 +30,15 @@ const readResults = (runDir, deps) => {
   }
 }
 
-const missingLine = (field) =>
-  `a blocked verdict needs results.json blocked { reason, workarounds: [...] }; missing or empty: ${field}`
+/** env → the workarounds a blocked verdict should have tried, as one clause. Pure. */
+export const workaroundsHint = (env) => {
+  const fallback = fallbackEnabledOf(env) ? [`the fallback env ${fallbackSlotOf(env)}`] : []
+  const tries = ['another ready env', ...fallback, 'another account that passes the gate', 'an inventory object', 'creating the fixture']
+  return `try: ${tries.join(', ')}`
+}
+
+const missingLine = (field, env) =>
+  `a blocked verdict needs results.json blocked { reason, workarounds: [...] }; missing or empty: ${field} (${workaroundsHint(env)})`
 
 /** null when the run may go on; else the exit-2 refusal. claimed: the caller asserts blocked (apply --verdict blocked). */
 export const blockedRefusal = (runDir, deps, { claimed = false } = {}) => {
@@ -37,5 +46,5 @@ export const blockedRefusal = (runDir, deps, { claimed = false } = {}) => {
   if (error !== undefined) return claimed ? refused(`a blocked verdict needs a readable results.json: ${error}`) : null
   if (!claimed && results?.verdict !== 'blocked') return null
   const field = missingBlockedField(results)
-  return field === null ? null : refused(missingLine(field))
+  return field === null ? null : refused(missingLine(field, deps.env))
 }

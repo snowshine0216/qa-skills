@@ -63,3 +63,27 @@ describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blo
     expect(auto).toContain('Posted by defect-verify (AI).')
   })
 })
+
+// docs/2026-11-30-defect-verify-verdicts/SPEC.md V2
+describe('defect-verify SKILL.md (fallback toggle, V2)', () => {
+  const auto = section('Auto batch')
+  const envTable = section('Environment Variables')
+  it('the env table documents DEFECT_VERIFY_FALLBACK as off by default', () => {
+    expect(envTable).toMatch(/\| `DEFECT_VERIFY_FALLBACK` \| No \|.*`true`.*default.*off/i)
+  })
+  it('step 2 passes FALLBACK_SLOT only when the fallback is on', () => {
+    expect(auto).toMatch(/FALLBACK_SLOT=.*only when.*DEFECT_VERIFY_FALLBACK=true/is)
+  })
+  it('step 5 runs only with DEFECT_VERIFY_FALLBACK=true; off, the waiting runs are skipped', () => {
+    const step5 = /\n5\. [\s\S]*?\n6\. /.exec(auto)?.[0] ?? ''
+    expect(step5).toContain('DEFECT_VERIFY_FALLBACK=true')
+    expect(step5).toMatch(/off.*wait.*SKIPPED/is)
+  })
+  it('the inclusion agent substitutes a slot only when the task names FALLBACK_SLOT= (V2.3)', () => {
+    const agent = readFileSync(resolve(import.meta.dirname, '..', '..', '..', '..', '.claude', 'agents', 'defect-verify-inclusion.agent.md'), 'utf8')
+    expect(agent).toMatch(/names no `FALLBACK_SLOT=`, never substitute a slot/)
+  })
+  it('the blocked workarounds name the fallback env only when it is on', () => {
+    expect(auto).toMatch(/the fallback env \(when it is on\)/)
+  })
+})

@@ -96,7 +96,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    |---|---|
    | `VERIFY` | go to step 3 |
    | `INSTALL_APP` | install with `mobile-app`, re-check |
-   | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | auto mode: try the [fallback env](#auto-batch-parallel) first. Otherwise **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved. Still run `end`: it writes a `SKIPPED` record with what the run cost |
+   | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | auto mode with `DEFECT_VERIFY_FALLBACK=true`: try the [fallback env](#auto-batch-parallel) first. Otherwise **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved. Still run `end`: it writes a `SKIPPED` record with what the run cost |
    | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
    | `UNKNOWN` | propose `blocked` and name the missing evidence |
 
@@ -109,7 +109,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
    | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
 
-   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env, another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
+   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
 
 ## Auto mode (default)
 
@@ -131,7 +131,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 - Follow [After approval](#after-approval) for the comment and apply steps. Run
   `apply <KEY> --verdict <v> --run-dir "<RUN_DIR>"` with confirmation implied, then run `end`.
 - Several defects: use [Auto batch](#auto-batch-parallel) (parallel Sonnet inclusion checks, then parallel
-  verification, the tec-l-1183620 fallback, and one comment per ticket per day).
+  verification, the optional tec-l-1183620 fallback, and one comment per ticket per day).
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
 - Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
@@ -230,8 +230,12 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
 
    ```text
    Agent({ subagent_type: "defect-verify-inclusion", description: "<KEY> inclusion",
-           prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>\nFALLBACK_SLOT=TEC_L_1183620" })
+           prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>" })
    ```
+
+   Add the line `\nFALLBACK_SLOT=<slot>` (the slot `triage --json` reports as `fallbackSlot`, default `TEC_L_1183620`)
+   only when the fallback is on (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback
+   slot: a ticket with no `ready` env gets `UNKNOWN`, which becomes `blocked` only after the guard in step 6.
 
    (Claude Code: `subagent_type: "defect-verify-inclusion"`; Copilot: `runSubagent({ agentName: "defect-verify-inclusion", … })`;
    Codex: the `defect-verify-inclusion` role.) The agent's model is `sonnet`, pinned in its `.agent.md`. Each one writes
@@ -239,13 +243,16 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    The `DEFECT_VERIFY_STAGE=build-inclusion` line prices its usage on that step, not on `browser-confirm`. Never read
    tickets or run build-inclusion one by one in the main thread.
 3. **Triage.** `bash skills/defect-verify/scripts/run.sh triage <RUN_DIR> <RUN_DIR> … --json` buckets every run:
-   `verify` (VERIFY, CONFIRM_IN_UI), `fallback` (waiting on a non-fallback env), `wait`, `install`, `unknown`.
+   `verify` (VERIFY, CONFIRM_IN_UI), `fallback` (waiting on a non-fallback env, only while the fallback is on),
+   `wait`, `install`, `unknown`. Its JSON reports `fallbackEnabled`.
 4. **Verify the `verify` bucket at once, without asking.** One `defect-verify-planner` agent per defect (all in one
    message), then one `defect-verify-browser` agent per defect (all in one message), dispatched as in
    [Batch mode](#batch-mode) step 4. The planner writes `cases.json` (`case-list`); the browser agent runs those
    cases with `strategy-test`, writes `results.md` / `results.json`, and proposes the verdict. The main thread then comments and applies each one (below).
-5. **Fall back for the `fallback` bucket** (fix not yet on the ticket's env): the fallback env is **tec-l-1183620**
-   (slot `TEC_L_1183620`; `DEFECT_VERIFY_FALLBACK_ENV` overrides). For each run, in parallel with step 4:
+5. **Fall back for the `fallback` bucket** (fix not yet on the ticket's env), only with `DEFECT_VERIFY_FALLBACK=true`.
+   The fallback is off by default: then `triage` puts every AWAIT_ENV_UPGRADE / WAITING_FOR_BUILD run in `wait`, and
+   that defect is SKIPPED (no comment, no label; the next run re-checks it). With it on, the fallback env is
+   **tec-l-1183620** (slot `TEC_L_1183620`; `DEFECT_VERIFY_FALLBACK_ENV` overrides). For each run, in parallel with step 4:
    1. `mv <RUN_DIR>/inclusion.json <RUN_DIR>/inclusion-original.json`, reopen `build-inclusion`, and re-run
       `build-inclusion check … --env TEC_L_1183620 --json > <RUN_DIR>/inclusion.json`.
    2. `VERIFY` or `CONFIRM_IN_UI` there: verify on tec-l-1183620. Anything else: skip it as before (no comment, no
@@ -263,7 +270,7 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    4. The comment says the fix was confirmed on tec-l-1183620 because the ticket's env does not have it yet, and
       names both envs and builds.
 6. **Blocked only when sure.** A `blocked` verdict needs `results.json` `blocked: { reason, workarounds: [...] }`:
-   every workaround tried (another `ready` env, the fallback env, another gate-passing account, an inventory object,
+   every workaround tried (another `ready` env, the fallback env (when it is on), another gate-passing account, an inventory object,
    creating the fixture) and why each failed. If a workaround was not tried, try it first. Without the evidence,
    `comment` and `apply --verdict blocked` are refused (exit 2). `wait`, `install` and an untried `unknown` are not
    blocked: skip them with no comment.
@@ -386,7 +393,8 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | `DEFECT_VERIFY_AUTO_CLOSE` | No | Set to `true` to close passed defects without confirmation in auto mode (default: `false`) |
 | `DEFECT_VERIFY_CLOSE_TRANSITION` | No | Name of the transition that closes a passed defect (default: the transition whose target status is Done) |
 | `DEFECT_VERIFY_JIRA_TIMEOUT_MS` | No | Timeout for each Jira command in `apply` (default 60000) |
-| `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) an auto batch falls back to when the fix is not on the ticket's env yet (default `tec-l-1183620`) |
+| `DEFECT_VERIFY_FALLBACK` | No | Set to `true` to let an auto batch fall back to another env when the fix is not on the ticket's env yet (default: off, the defect is skipped) |
+| `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) the fallback uses when `DEFECT_VERIFY_FALLBACK=true` (default `tec-l-1183620`) |
 | `DEFECT_VERIFY_TZ` | No | IANA time zone for "one comment per ticket per day" (default: the machine's) |
 | `QA_SKILLS_MAIN_ROOT` | No | Overrides the primary-checkout root for the run folder |
 | `QA_LIBRARY_<SLOT>_URL/_USER/_PASS` | For browser checks | Test accounts, see `strategy-test` |

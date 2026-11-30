@@ -20,7 +20,9 @@ survive between calls.
    or `search-jira.sh --jql "key = <KEY>" --raw`): description, every comment, linked issues, and every linked
    GitHub PR URL (description, comments, remote links / development panel).
 3. `bash skills/defect-verify/scripts/run.sh envs <KEY> --json` → pick the first `ready` row's `slot`. If no row is
-   `ready`, use the fallback slot the task names (default `TEC_L_1183620`) and say so in `ticket.json`.
+   `ready` and the task names a `FALLBACK_SLOT=` (the fallback is on), use that slot and say so in `ticket.json`.
+   If the task names no `FALLBACK_SLOT=`, never substitute a slot: write `{"nextAction":"UNKNOWN","reason":"no ready env"}`
+   to `inclusion.json` in step 5 without running the check, and set `"slot": null`.
 4. Write `<RUN_DIR>/ticket.json`:
    `{ "key", "summary", "prs": [urls], "envs": <envs rows>, "slot", "slotSource": "ticket"|"fallback",
      "repro": "<steps, expected, actual, objects/dashboards/projects named, in at most 15 lines>",
