@@ -4,6 +4,11 @@ import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mj
 import { SKIPPED } from './taskMetrics.mjs'
 
 const FULL = Object.freeze(['read-ticket', 'build-inclusion', 'case-list', 'approve-cases', 'browser-confirm', 'verdict', 'approve-verdict', 'comment', 'apply'])
+// An auto-mode run has no human gate (auto-mode A1): no approve-cases or approve-verdict. Any other mode
+// (interactive, or a legacy run without mode.json) expects them. A NOT_TESTABLE run expects the same stages as
+// the other verdicts (V3.5); browser-confirm may be recorded as skipped.
+const HUMAN_GATES = Object.freeze(['approve-cases', 'approve-verdict'])
+const AUTO = Object.freeze(FULL.filter((s) => !HUMAN_GATES.includes(s)))
 const SKIPPED_STAGES = Object.freeze(['read-ticket', 'build-inclusion'])
 
 // Each artifact and the stage that writes it, in warning order.
@@ -13,15 +18,18 @@ const ARTIFACT_STAGES = Object.freeze([
 ])
 const SCREENSHOTS = Object.freeze({ file: 'screenshots/', stage: 'browser-confirm' })
 
-/** The stages a run with this agent_verdict should have traced. */
-export const expectedStages = (verdict) => (verdict === SKIPPED ? [...SKIPPED_STAGES] : [...FULL])
+/** The stages a run with this agent_verdict, in this mode (auto | interactive), should have traced. */
+export const expectedStages = (verdict, mode) => {
+  if (verdict === SKIPPED) return [...SKIPPED_STAGES]
+  return [...(mode === 'auto' ? AUTO : FULL)]
+}
 
 const presentStages = (trace) => new Set(stepsFromTrace(trace ?? []).map((s) => s.name))
 
-/** trace, verdict → { trace_complete: 0|1, stages_missing: count } for the record context. */
-export const traceGaps = ({ trace, verdict }) => {
+/** trace, verdict, mode → { trace_complete: 0|1, stages_missing: count } for the record context. */
+export const traceGaps = ({ trace, verdict, mode }) => {
   const present = presentStages(trace)
-  const missing = expectedStages(verdict).filter((name) => !present.has(name)).length
+  const missing = expectedStages(verdict, mode).filter((name) => !present.has(name)).length
   return { trace_complete: missing === 0 ? 1 : 0, stages_missing: missing }
 }
 

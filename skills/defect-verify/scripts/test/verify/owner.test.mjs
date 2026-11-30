@@ -32,6 +32,11 @@ describe('pickOwner', () => {
   it('a user without a display name shows its account id', () => {
     expect(pickOwner(issue({ customfield_10520: { accountId: 'a1' } }))).toEqual({ accountId: 'a1', displayName: 'a1', source: 'qa-owner' })
   })
+  it('carries the email only when Jira shows one (V4.4)', () => {
+    const withEmail = { ...QA, emailAddress: 'quinn@example.com' }
+    expect(pickOwner(issue({ customfield_10520: withEmail }))).toEqual({ ...QA, email: 'quinn@example.com', source: 'qa-owner' })
+    expect(pickOwner(issue({ customfield_10520: { ...QA, emailAddress: '' } }))).toEqual({ ...QA, source: 'qa-owner' })
+  })
 })
 
 describe('runOwner', () => {

@@ -8,6 +8,7 @@ import { parseRunDir } from './runDir.mjs'
 import { readRunMode } from './runMode.mjs'
 import { collectToday } from './commentToday.mjs'
 import { blockedRefusal } from './blockedGuard.mjs'
+import { notTestableRefusal } from './notTestableGuard.mjs'
 
 export const EDIT_FILE = 'comment-edit.json'
 
@@ -46,12 +47,12 @@ export const dailyCommentRefusal = async ({ runDir, use, edit }, deps) => {
   return edit === undefined ? existingRefusal(key, runDir, ids) : editRefusal(key, edit, ids)
 }
 
-/** step `comment open`: in auto mode an unproven blocked verdict, then the daily comment, are refused. */
+/** step `comment open`: in auto mode an unproven blocked or not-testable verdict, then the daily comment, are refused. */
 export const commentOpenRefusal = async (step, deps) => {
   if (step.name !== 'comment' || step.action !== 'open') return null
   const auto = readRunMode(step.runDir, deps) === 'auto'
-  const blocked = auto ? blockedRefusal(step.runDir, deps) : null
-  if (blocked) return blocked
+  const unproven = auto ? blockedRefusal(step.runDir, deps) ?? notTestableRefusal(step.runDir, deps) : null
+  if (unproven) return unproven
   return dailyCommentRefusal({ runDir: step.runDir, use: 'open', edit: step.edit ?? undefined }, deps)
 }
 

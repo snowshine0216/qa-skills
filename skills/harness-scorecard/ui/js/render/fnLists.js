@@ -11,8 +11,10 @@ import { DEFECT_FILTERS, JIRA_COLUMNS, defectStatus, jiraCells, withFeature } fr
 const OUTCOMES = {
   held: ['Held 30 days', 'ok'], reopened: ['Reopened within 30 days', 'fail'], 'window-open': ['Holding · 30-day window open', 'pending'],
   'still-reproduces': ['Still reproduces', 'fail'], 'fell-back': ['Fell back to a person', 'block'],
+  // SPEC defect-verify-verdicts V1.4: a pass the owner has not closed, or moved back; a defect out of the AI's reach.
+  'awaiting-owner': ['Awaiting owner', 'pending'], 'owner-rejected': ['Owner rejected', 'fail'], 'not-testable': ['Not AI-testable', 'muted'],
 };
-const RESULTS = { pass: ['AI verify pass', 'ok'], fail: ['AI verify failed', 'fail'], block: ['AI verify blocked', 'block'] };
+const RESULTS = { pass: ['AI verify pass', 'ok'], fail: ['AI verify failed', 'fail'], block: ['AI verify blocked', 'block'], 'not-testable': ['AI verify not testable', 'muted'] };
 const wordsOf = (table, id) => (table[id] ?? [id])[0];
 const featureCell = (d) => `<td class="mono">${esc(d.featureKeys.join(', ') || '—')}</td>`;
 

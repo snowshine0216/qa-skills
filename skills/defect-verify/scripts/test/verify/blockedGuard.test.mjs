@@ -1,6 +1,6 @@
 // P4.1: an auto-mode blocked verdict needs results.json blocked { reason, workarounds }.
 import { describe, it, expect } from 'vitest'
-import { blockedRefusal, missingBlockedField } from '../../lib/verify/blockedGuard.mjs'
+import { blockedRefusal, missingBlockedField, workaroundsHint } from '../../lib/verify/blockedGuard.mjs'
 
 const RUN_DIR = '/main/output/defect-verify/BCIN-1/20261128T0900Z-claude'
 const GOOD = { reason: 'env down', workarounds: ['tried fallback env: also down'] }
@@ -52,5 +52,22 @@ describe('blockedRefusal', () => {
     const res = blockedRefusal(RUN_DIR, reader(new Error('ENOENT')), { claimed: true })
     expect(res.code).toBe(2)
     expect(res.stderr).toMatch(/refused: .*results\.json.*ENOENT/)
+  })
+})
+
+describe('workaroundsHint (V2.4)', () => {
+  it('names the fallback env only when the fallback is on', () => {
+    expect(workaroundsHint({})).not.toMatch(/fallback/)
+    expect(workaroundsHint({})).toMatch(/another ready env/)
+    expect(workaroundsHint({ DEFECT_VERIFY_FALLBACK: 'true' })).toMatch(/the fallback env TEC_L_1183620/)
+    expect(workaroundsHint({ DEFECT_VERIFY_FALLBACK: 'true', DEFECT_VERIFY_FALLBACK_ENV: 'tec-l-7' })).toMatch(/fallback env TEC_L_7/)
+  })
+  it('the refusal carries the hint for the run env', () => {
+    const off = blockedRefusal(RUN_DIR, { ...reader({ verdict: 'blocked' }), env: {} })
+    expect(off.stderr).toMatch(/try: another ready env/)
+    expect(off.stderr).not.toMatch(/fallback env/)
+    const on = blockedRefusal(RUN_DIR, { ...reader({ verdict: 'blocked' }), env: { DEFECT_VERIFY_FALLBACK: 'true' } })
+    expect(on.stderr).toMatch(/the fallback env TEC_L_1183620/)
+    expect(on.stderr.trim().split('\n')).toHaveLength(1)
   })
 })

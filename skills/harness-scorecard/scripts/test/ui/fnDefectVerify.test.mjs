@@ -36,10 +36,10 @@ describe('Defect verify drilldown: the defect table', () => {
     expect(bodies().at(-1).classList.contains('dv-batch')).toBe(true)
   })
 
-  it('the columns: key, latest verdict, Jira settle, runs, USD, AI time, owner minutes and next action', () => {
+  it('the columns: key, latest verdict, Jira settle, runs, USD, AI time, owner minutes, build inclusion and next step', () => {
     const heads = [...host.querySelectorAll('table.dv-table > thead th')].map((th) => th.textContent.trim())
-    expect(heads).toEqual(['Defect', 'Latest verdict', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Next action'])
-    expect(rowCells(bodyOf('BCIN-1'))).toEqual(['FIXED', 'pass · window-open', '2', '$0.38', '5 min', '4 min', 'VERIFY'])
+    expect(heads).toEqual(['Defect', 'Latest verdict', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'])
+    expect(rowCells(bodyOf('BCIN-1'))).toEqual(['Fixed', 'Holding · 30-day window open', '2', '$0.38', '5 min', '4 min', 'VERIFY', 'none'])
   })
 
   it('unknown reads "not recorded" and an unsettled defect "not settled", never 0', () => {

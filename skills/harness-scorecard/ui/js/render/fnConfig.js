@@ -123,6 +123,7 @@ export const LABELS = Object.freeze({
   'fix.unauthorized': 'Fix PRs with an unapproved risky change',
   'verify.precision': 'AI passes not reopened in 30 days',
   'verify.fallback': 'AI fell back to a person (block)',
+  'verify.not-testable': 'Not AI-testable (the AI cannot verify it)',
   'verify.coverage': 'Eligible defects the AI verified',
   'plan.approved': 'Plans that reached approval',
   'plan.coverage.precision': 'Draft scenarios kept (not noise)',

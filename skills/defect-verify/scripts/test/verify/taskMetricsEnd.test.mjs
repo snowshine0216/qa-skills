@@ -231,6 +231,13 @@ describe('writeEndMetrics on a full 9-stage run (modelled on BCIN-10936)', () =>
     expect(readTaskMetrics(runDir)[0].record.context).toMatchObject({ trace_complete: 1, stages_missing: 0 })
   })
 
+  it('an auto-mode run without approve-cases or approve-verdict has a complete trace', async () => {
+    const runDir = fullRun()
+    writeFileSync(join(runDir, 'mode.json'), JSON.stringify({ mode: 'auto', at: T('10:00:00') }))
+    await writeEndMetrics(runDir, { ...deps, readTrace: () => trace.filter((r) => r.stage !== 'approve-cases' && r.stage !== 'approve-verdict') })
+    expect(readTaskMetrics(runDir)[0].record.context).toMatchObject({ mode: 'auto', trace_complete: 1, stages_missing: 0 })
+  })
+
   it('a run missing its comment stage is incomplete by one', async () => {
     const runDir = fullRun()
     await writeEndMetrics(runDir, { ...deps, readTrace: () => trace.filter((r) => r.stage !== 'comment') })

@@ -2,12 +2,30 @@ import { describe, it, expect } from 'vitest'
 import { artifactGaps, expectedStages, renderGapWarning, traceGaps } from '../../lib/verify/traceGaps.mjs'
 
 const FULL = ['read-ticket', 'build-inclusion', 'case-list', 'approve-cases', 'browser-confirm', 'verdict', 'approve-verdict', 'comment', 'apply']
+const AUTO = FULL.filter((s) => s !== 'approve-cases' && s !== 'approve-verdict')
 const stage = (name, lifecycle, s = '00:00') => ({ kind: 'stage', stage: name, lifecycle, ts: `2026-11-26T10:${s}.000Z` })
 const closed = (names, closing = 'close') => names.flatMap((n) => [stage(n, 'open'), stage(n, closing, '00:30')])
 
 describe('expectedStages', () => {
   it('a verdict run expects all nine stages', () => {
     for (const verdict of ['FIXED', 'NOT_FIXED', 'BLOCKED']) expect(expectedStages(verdict)).toEqual(FULL)
+  })
+  it('an auto-mode verdict run expects no approve-cases or approve-verdict (no human gate)', () => {
+    for (const verdict of ['FIXED', 'NOT_FIXED', 'BLOCKED', 'NOT_TESTABLE']) expect(expectedStages(verdict, 'auto')).toEqual(AUTO)
+  })
+  it('an interactive (or legacy, mode unknown) NOT_TESTABLE run expects every stage, like the other verdicts (V3.5)', () => {
+    expect(expectedStages('NOT_TESTABLE', 'interactive')).toEqual(FULL)
+    expect(expectedStages('NOT_TESTABLE')).toEqual(FULL)
+  })
+  it('an auto-mode NOT_TESTABLE run with browser-confirm skipped and no human gates is complete', () => {
+    const trace = [...closed(['read-ticket', 'build-inclusion', 'case-list']), ...closed(['browser-confirm'], 'skipped'), ...closed(['verdict', 'comment', 'apply'])]
+    expect(traceGaps({ trace, verdict: 'NOT_TESTABLE', mode: 'auto' })).toEqual({ trace_complete: 1, stages_missing: 0 })
+  })
+  it('an auto-mode FIXED run without the human gates is complete', () => {
+    expect(traceGaps({ trace: closed(AUTO), verdict: 'FIXED', mode: 'auto' })).toEqual({ trace_complete: 1, stages_missing: 0 })
+  })
+  it('a SKIPPED run expects the same two stages in either mode', () => {
+    expect(expectedStages('SKIPPED', 'auto')).toEqual(['read-ticket', 'build-inclusion'])
   })
   it('a SKIPPED run expects only read-ticket and build-inclusion', () => {
     expect(expectedStages('SKIPPED')).toEqual(['read-ticket', 'build-inclusion'])

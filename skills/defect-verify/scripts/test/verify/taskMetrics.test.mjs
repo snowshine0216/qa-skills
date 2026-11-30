@@ -16,6 +16,8 @@ describe('verdictOf', () => {
     expect(verdictOf({ apply: { verdict: 'pass' } })).toBe('FIXED')
     expect(verdictOf({ apply: { verdict: 'failed' } })).toBe('NOT_FIXED')
     expect(verdictOf({ apply: { verdict: 'blocked' } })).toBe('BLOCKED')
+    expect(verdictOf({ apply: { verdict: 'not-testable' } })).toBe('NOT_TESTABLE')
+    expect(verdictOf({ results: { verdict: 'not-testable' } })).toBe('NOT_TESTABLE')
     expect(verdictOf({ results: { verdict: 'failed' } })).toBe('NOT_FIXED')
     expect(verdictOf({})).toBeNull()
   })

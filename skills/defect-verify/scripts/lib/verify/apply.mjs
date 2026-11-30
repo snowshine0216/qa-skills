@@ -6,7 +6,8 @@
 // A confirmed apply with --run-dir is refused (exit 2, nothing written, no Jira call) until the run's
 // approve-verdict step closed ok (stepGate.mjs); it also reads the trace through deps.readTrace.
 // An auto-mode run (--run-dir whose mode.json says auto, runMode.mjs) implies --confirmed and has no gate,
-// but --verdict blocked there needs results.json blocked evidence (blockedGuard.mjs, P4.1), else exit 2.
+// but --verdict blocked there needs results.json blocked evidence (blockedGuard.mjs, P4.1), and --verdict
+// not-testable needs not_testable evidence (notTestableGuard.mjs, V3.2), else exit 2.
 import { join } from 'node:path'
 import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
 import { pickCloseTransition } from './transition.mjs'
@@ -14,6 +15,7 @@ import { applyRecorder, gateRefusal } from './runVerbs.mjs'
 import { isVerifyRunDir } from './runDir.mjs'
 import { readRunMode } from './runMode.mjs'
 import { blockedRefusal } from './blockedGuard.mjs'
+import { notTestableRefusal } from './notTestableGuard.mjs'
 
 const VALUE_FLAGS = Object.freeze(['--verdict', '--run-dir'])
 
@@ -40,16 +42,20 @@ const resolveTransition = async (key, verdict, closeEnabled, { env, fetchTransit
   return pickCloseTransition(await fetchTransitions(key, env), env.DEFECT_VERIFY_CLOSE_TRANSITION)
 }
 
+// V4.1: an applied pass that was not closed (auto mode, auto-close off) is left for its QA owner.
+const awaitsOwner = ({ verdict }, { transition, outcome }) => verdict === 'pass' && outcome === 'applied' && !transition
+
 // Pure: the apply.json record.
-export const buildApplyRecord = ({ key, verdict, confirmed }, { plan, transition, outcome, error }, exitCode, at) => ({
-  key,
-  verdict,
+export const buildApplyRecord = (req, { plan, transition, outcome, error }, exitCode, at) => ({
+  key: req.key,
+  verdict: req.verdict,
   plan,
-  confirmed,
+  confirmed: req.confirmed,
   transition,
   outcome,
   exitCode,
   ...(error === undefined ? {} : { error }),
+  ...(awaitsOwner(req, { transition, outcome }) ? { awaiting_owner: true } : {}),
   at,
 })
 
@@ -110,8 +116,12 @@ const readRequest = (args, deps) => {
   }
 }
 
-const blockedGate = (req, deps) =>
-  req.auto && req.verdict === 'blocked' ? blockedRefusal(req.runDir, deps, { claimed: true }) : null
+const EVIDENCE_GUARDS = Object.freeze({ blocked: blockedRefusal, 'not-testable': notTestableRefusal })
+
+const evidenceGate = (req, deps) => {
+  const guard = req.auto ? EVIDENCE_GUARDS[req.verdict] : undefined
+  return guard ? guard(req.runDir, deps, { claimed: true }) : null
+}
 
 export const runApply = async (args, deps) => {
   const req = readRequest(args, deps)
@@ -120,7 +130,7 @@ export const runApply = async (args, deps) => {
   } catch (e) {
     return result(1, '', e.message + '\n')
   }
-  const refusal = blockedGate(req, deps) ?? (await applyGate(req, deps))
+  const refusal = evidenceGate(req, deps) ?? (await applyGate(req, deps))
   if (refusal) return refusal
   const closeEnabled = !req.auto || deps.env.DEFECT_VERIFY_AUTO_CLOSE === 'true'
   let transition

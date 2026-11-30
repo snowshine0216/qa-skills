@@ -33,7 +33,7 @@ const NULL_FACTS = {
   cases_planned: null, cases_approved: null, case_plan_revisions: null,
   cases_passed: null, cases_failed: null, cases_blocked: null, screenshots: null,
   verdict_proposed: null, verdict_corrected: null, comment_posted: null, comment_id: null,
-  label_applied: null, transition: null,
+  label_applied: null, transition: null, not_testable_category: null, blocked_reason: null, awaiting_owner: null, owner_notified: null,
 }
 
 describe('stageFactsOf', () => {
@@ -49,7 +49,7 @@ describe('stageFactsOf', () => {
       cases_planned: 3, cases_approved: 2, case_plan_revisions: null,
       cases_passed: 2, cases_failed: 1, cases_blocked: 1, screenshots: 5,
       verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1105694',
-      label_applied: 1, transition: 'closed',
+      label_applied: 1, transition: 'closed', not_testable_category: null, blocked_reason: null, awaiting_owner: 0, owner_notified: null,
     })
   })
 
@@ -111,5 +111,46 @@ describe('stageFactsOf', () => {
   it('screenshots fall back to results.json when the folder holds none', () => {
     expect(stageFactsOf({ results, screenshotFiles: 0 }).screenshots).toBe(1)
     expect(stageFactsOf({ results: { ...results, screenshots: undefined }, screenshotFiles: 0 }).screenshots).toBeNull()
+  })
+})
+
+describe('stageFactsOf not_testable_category (V3.5)', () => {
+  it('reads results.json not_testable.category', () => {
+    const r = { verdict: 'not-testable', not_testable: { category: 'needs-hardware', reason: 'a USB scanner' } }
+    expect(stageFactsOf({ results: r }).not_testable_category).toBe('needs-hardware')
+  })
+  it('is null without the object or with an empty category', () => {
+    expect(stageFactsOf({ results: { verdict: 'pass' } }).not_testable_category).toBeNull()
+    expect(stageFactsOf({ results: { not_testable: { category: '' } } }).not_testable_category).toBeNull()
+  })
+})
+
+describe('stageFactsOf blocked_reason (V1.3 Next step "unblock: <reason>")', () => {
+  it('reads results.json blocked.reason, trimmed', () => {
+    expect(stageFactsOf({ results: { verdict: 'blocked', blocked: { reason: '  no QA_ENV_PQ2SM credentials ', workarounds: [] } } }).blocked_reason)
+      .toBe('no QA_ENV_PQ2SM credentials')
+  })
+  it('truncates a long reason to 80 characters, ending in an ellipsis', () => {
+    const reason = stageFactsOf({ results: { blocked: { reason: 'x'.repeat(200) } } }).blocked_reason
+    expect(reason).toHaveLength(80)
+    expect(reason.endsWith('…')).toBe(true)
+  })
+  it('is null without a blocked object or with an empty reason', () => {
+    expect(stageFactsOf({ results: { verdict: 'pass' } }).blocked_reason).toBeNull()
+    expect(stageFactsOf({ results: { blocked: { reason: '' } } }).blocked_reason).toBeNull()
+  })
+})
+
+describe('stageFactsOf awaiting_owner and owner_notified (V4.1, V4.5)', () => {
+  const open = { key: 'BCIN-1', verdict: 'pass', outcome: 'applied', plan: [{ kind: 'label' }], transition: null, awaiting_owner: true }
+  it('awaiting_owner is 1 when apply.json says so, else 0; null without apply.json', () => {
+    expect(stageFactsOf({ apply: open }).awaiting_owner).toBe(1)
+    expect(stageFactsOf({ apply: { ...open, awaiting_owner: undefined } }).awaiting_owner).toBe(0)
+    expect(stageFactsOf({}).awaiting_owner).toBeNull()
+  })
+  it('owner_notified reads notify.json notified as 0/1; null without it', () => {
+    expect(stageFactsOf({ apply: open, notify: { notified: true } }).owner_notified).toBe(1)
+    expect(stageFactsOf({ apply: open, notify: { notified: false, reason: 'no TEAMS_WEBHOOK_URL' } }).owner_notified).toBe(0)
+    expect(stageFactsOf({ apply: open }).owner_notified).toBeNull()
   })
 })

@@ -5,7 +5,7 @@ import { resultCell, unitsLink } from './result.js';
 import { verifyScopeNote } from './fnVerifyOwners.js';
 
 export const labelOf = (r) => workflowLabel(r) ?? LABELS[r.metricId] ?? r.metricId;
-export const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'escape.rate',
+export const LOWER_IS_BETTER = new Set(['fix.false-fix', 'fix.unauthorized', 'verify.fallback', 'verify.not-testable', 'escape.rate',
   'areview.misclassified', 'areview.unchecked-prod', 'areview.fallback', 'areviewhand.blocked-by-scope', 'explore.live-minutes']);
 
 // formal.base.backlog-open: the open count per surface (SPEC-scorecard-formal-tab §2).

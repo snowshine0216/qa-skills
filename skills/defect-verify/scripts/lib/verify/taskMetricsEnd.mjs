@@ -22,7 +22,7 @@ import { batchEffortOf, readRunEffort, runEffortOf } from './runEffort.mjs'
 import { readRunMode } from './runMode.mjs'
 import { costSessionUsage } from '../../../../../lib/task-metrics/cost.mjs'
 
-const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'inclusion-original.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json'])
+const FILES = Object.freeze(['trace.jsonl', 'cost_report.json', 'cost_report.md', 'results.md', 'results.json', 'inclusion.json', 'inclusion-original.json', 'cases.json', 'comment.json', 'comment-receipt.json', 'apply.json', 'notify.json'])
 const IMAGE = /\.(png|jpe?g)$/i
 
 const tryOr = (fn, fallback) => {
@@ -35,7 +35,7 @@ const tryOr = (fn, fallback) => {
 
 const readArtifacts = (runDir, deps) => {
   const json = (file) => tryOr(() => deps.readJson(join(runDir, file)), null)
-  return { apply: json('apply.json'), results: json('results.json'), inclusion: json('inclusion.json'), inclusionOriginal: json('inclusion-original.json'), cases: json('cases.json'), receipt: json('comment-receipt.json') }
+  return { apply: json('apply.json'), results: json('results.json'), inclusion: json('inclusion.json'), inclusionOriginal: json('inclusion-original.json'), cases: json('cases.json'), receipt: json('comment-receipt.json'), notify: json('notify.json') }
 }
 
 const screenshotsOf = (runDir, deps) => deps.listDir(join(runDir, 'screenshots')).filter((f) => IMAGE.test(f)).sort()
@@ -107,12 +107,13 @@ const recordOf = async (runDir, deps) => {
   const screenshots = screenshotsOf(runDir, deps)
   const { entries, warning } = readRunEffort(runDir, deps)
   const effort = runEffortOf({ entries, trace })
+  const mode = readRunMode(runDir, deps)
   return {
     warning, batch: runs ? { runs, session, nowIso, harnessVersion } : null,
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
-      facts: { mode: readRunMode(runDir, deps), effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
+      facts: { mode, effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict, mode }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null, sessionModel: session.sessionModel ?? null,
     }),
   }

@@ -14,8 +14,8 @@ const presentKinds = (labels, labelDates) => VERIFY_KINDS.flatMap(({ label, name
   return [{ label, labelName, at: latest(present.map((name) => labelDates[name])) }]
 })
 
-// 'pass' | 'block' | 'fail' | null. With several kinds, the label added last wins; if any of them
-// has no changelog date, the most cautious kind wins (fail over block over pass).
+// 'not-testable' | 'pass' | 'block' | 'fail' | null. With several kinds, the label added last wins; if any of
+// them has no changelog date, the first kind wins (not-testable, then fail over block over pass).
 export const verifyLabel = (labels, labelDates = {}) => {
   const kinds = presentKinds(labels, labelDates)
   if (!kinds.length) return NO_LABEL

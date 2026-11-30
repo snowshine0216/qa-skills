@@ -92,6 +92,13 @@ describe('commentOpenRefusal (step comment open)', () => {
     expect(res.stderr).toMatch(/refused: .*blocked/)
     expect(read).toBe(false)
   })
+  it('auto mode: an unproven not-testable verdict is refused before Jira is read (V3.2)', async () => {
+    let read = false
+    const d = fakeDeps({ results: { verdict: 'not-testable', not_testable: { category: 'other' } }, fetchComments: async () => { read = true; return [] } })
+    const res = await commentOpenRefusal({ runDir: RUN_DIR, name: 'comment', action: 'open' }, d)
+    expect(res.stderr).toMatch(/refused: .*not_testable\.reason/)
+    expect(read).toBe(false)
+  })
   it('interactive mode: a blocked verdict without evidence is not checked', async () => {
     const d = fakeDeps({ mode: 'interactive', results: { verdict: 'blocked' } })
     expect(await commentOpenRefusal({ runDir: RUN_DIR, name: 'comment', action: 'open' }, d)).toBeNull()

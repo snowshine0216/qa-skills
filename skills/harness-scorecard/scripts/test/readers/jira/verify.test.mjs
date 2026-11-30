@@ -10,6 +10,7 @@ describe('verifyLabel: one verify label', () => {
     ['ai-verify-blocked', 'block'],
     ['ai-verify-block', 'block'],
     ['ai-verify-failed', 'fail'],
+    ['ai-verify-not-testable', 'not-testable'],
   ])('%s = %s, named by that label', (name, label) => {
     expect(verifyLabel(['ai-discovered', name])).toEqual({ label, labelName: name })
   })
@@ -33,6 +34,10 @@ describe('verifyLabel: several verify labels', () => {
     expect(verifyLabel(['ai-verify-pass', 'ai-verify-blocked'])).toEqual({ label: 'block', labelName: 'ai-verify-blocked' })
     expect(verifyLabel(['ai-verify-blocked', 'ai-verify-failed'])).toEqual({ label: 'fail', labelName: 'ai-verify-failed' })
     expect(verifyLabel(['ai-fix-confirmation', 'ai-verify-failed'])).toEqual({ label: 'fail', labelName: 'ai-verify-failed' })
+  })
+
+  it('without dates: not-testable comes first (SPEC defect-verify-verdicts V1.4)', () => {
+    expect(verifyLabel(['ai-verify-failed', 'ai-verify-not-testable'])).toEqual({ label: 'not-testable', labelName: 'ai-verify-not-testable' })
   })
 
   it('a dated label does not beat an undated one: the cautious reading holds', () => {

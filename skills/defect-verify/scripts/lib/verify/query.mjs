@@ -27,6 +27,11 @@ export const sortByUpdatedAsc = (issues) =>
   [...issues].sort((a, b) => updatedMs(a) - updatedMs(b))
 
 const VERIFY_LABEL = /^ai-verify-/
+export const NOT_TESTABLE_LABEL = 'ai-verify-not-testable'
+
+// V3.4: a not-testable defect is terminal, so neither queue lists it again. Filtered after the fetch, because
+// search-jira.sh scopes the JQL itself.
+export const withoutNotTestable = (issues) => issues.filter((i) => !(i.fields?.labels ?? []).includes(NOT_TESTABLE_LABEL))
 
 export const summarizeIssue = (issue) => {
   const labels = issue.fields?.labels ?? []

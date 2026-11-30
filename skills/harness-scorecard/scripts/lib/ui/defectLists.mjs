@@ -7,6 +7,7 @@
 import { rowPredicate } from '../metrics/filters.mjs'
 import { isAiDiscovered } from './functionCounts.mjs'
 import { defectColumns } from './jiraColumns.mjs'
+import { ownerSettleOf } from '../metrics/verifySettle.mjs'
 
 const VERIFY_WINDOW_DAYS = 30
 const CLAIM_LABELS = ['ai-discovered', 'ai-filed']
@@ -15,12 +16,15 @@ const ageDays = (from, asOf) => (Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`$
 const keyOf = (row, lane) => row.id.slice(lane.length + 1)
 const newestFirst = (field) => (a, b) => (b[field] ?? '').localeCompare(a[field] ?? '') || a.key.localeCompare(b.key)
 
-// held / reopened / window-open for a pass; still-reproduces for a fail; fell-back for a block
-// (spec §6, SPEC-verify-labels).
-const outcomeOf = (facts, verified, asOf) => {
+// held / reopened / window-open (or an owner settle) for a pass; still-reproduces for a fail; not-testable for
+// a not-testable label; fell-back for a block (spec §6, SPEC-verify-labels).
+const outcomeOf = (facts, verified, asOf, defectFacts) => {
   if (facts.label === 'fail') return 'still-reproduces'
+  if (facts.label === 'not-testable') return 'not-testable'
   if (facts.label !== 'pass') return 'fell-back'
   if (facts.reopened) return 'reopened'
+  const owner = ownerSettleOf(defectFacts)
+  if (owner) return owner
   return verified && ageDays(verified, asOf) >= VERIFY_WINDOW_DAYS ? 'held' : 'window-open'
 }
 
@@ -34,7 +38,7 @@ export const verifiedDefects = (rows, { filter, asOf }) => {
     return {
       ...defectColumns(defect), project: defect?.project ?? r.project ?? null, status: defect?.facts.status ?? null,
       key: keyOf(r, 'verify'), resolved: day(defect?.facts.resolutiondate) ?? null, verified, result: r.facts.label,
-      labelName: r.facts.labelName ?? null, outcome: outcomeOf(r.facts, verified ?? r.date, asOf), featureKeys: r.facts.featureKeys ?? [],
+      labelName: r.facts.labelName ?? null, outcome: outcomeOf(r.facts, verified ?? r.date, asOf, defect?.facts), featureKeys: r.facts.featureKeys ?? [],
     }
   }).sort(newestFirst('verified'))
 }

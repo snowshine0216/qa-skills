@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict without approval. Passed defects stay open for the owner by default. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
-version: 3.6.0
+description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, and notify-owners posts one Teams card listing them. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
+version: 3.7.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -41,7 +41,8 @@ type = Defect AND status = "Ready For Validation" AND ("QA Owner" in (<roster>) 
 type = Defect AND (assignee = currentUser() OR reporter = currentUser() )AND status = "Ready For Validation" ORDER BY updatedDate ASC
 ```
 
-Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode). For a sample of the RTT queue, use [pilot mode](#pilot-sampling-mode).
+Defects labelled `ai-verify-not-testable` are left out of both queues: that verdict is terminal, so they are never
+retried. Each row shows key, priority, last update, summary, and any earlier `ai-verify-*` label. Ask the human which defect to take (default: the first), or whether to verify several in [batch mode](#batch-mode). For a sample of the RTT queue, use [pilot mode](#pilot-sampling-mode).
 
 ## Run folder and trace (every defect)
 
@@ -66,7 +67,9 @@ The mode defaults to **auto** and is written to `<RUN_DIR>/mode.json` (`{ mode, 
   results.md, results.json, notes.md, raw/, pdf/
   comment.json              comment payload posted (or drafted)
   comment-receipt.json      the posted comment's id (written by run.sh comment)
-  apply.json                apply plan and outcome
+  owner.json                the owner verb's --json output (auto mode; the Teams card names this owner)
+  apply.json                apply plan and outcome (awaiting_owner: true for an applied pass left open)
+  notify.json               notify-owners outcome { notified, channel, at, reason? }
   cost_report.json, cost_report.md
   metrics/                  qa-task-metrics/v1 records and human-effort.jsonl (see Metrics)
 ```
@@ -96,20 +99,34 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    |---|---|
    | `VERIFY` | go to step 3 |
    | `INSTALL_APP` | install with `mobile-app`, re-check |
-   | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | auto mode: try the [fallback env](#auto-batch-parallel) first. Otherwise **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved. Still run `end`: it writes a `SKIPPED` record with what the run cost |
+   | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | auto mode with `DEFECT_VERIFY_FALLBACK=true`: try the [fallback env](#auto-batch-parallel) first. Otherwise **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved. Still run `end`: it writes a `SKIPPED` record with what the run cost |
    | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
    | `UNKNOWN` | propose `blocked` and name the missing evidence |
+
+   Before step 3, decide whether the AI can test this defect at all. A surface strategy-test can never drive (native
+   mobile, Workstation desktop, a third-party tool), hardware, or a check that needs human judgement is `not-testable`
+   (step 4): skip the browser cases (`browser-confirm` closed `--status skipped`) and go to the verdict.
 
 3. **Confirm the fix** with the `strategy-test` skill, following its [issue-confirmation workflow](../strategy-test/workflows/issue-confirmation.md) with this `RUN_DIR` as its run folder: list the cases (`case-list`, saved to `cases.json`), in an interactive run get the human's approval of the list (`approve-cases`; when the human answers, ask how many minutes the review took and run `node lib/task-metrics/cli/effort.mjs --run-dir "<RUN_DIR>" --skill defect-verify --activity approve-cases --minutes <n>`, then close the step `ok`; an auto-mode run skips `approve-cases`), then run the cases in the browser (`browser-confirm`, screenshots in `<RUN_DIR>/screenshots/`). Use only accounts that pass `bin/strategy-test-account-gate`. Missing credentials stop the run and become a `blocked` proposal.
 4. **Propose a verdict** (`verdict`, written to `results.md`) from the evidence:
 
-   | Verdict | Use when | Label | Ticket |
-   |---|---|---|---|
-   | `pass` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every planned case selected for execution passed | `ai-verify-pass` | stays open by default in auto mode, closes with auto-close enabled or after interactive approval |
-   | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
-   | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
+   | Verdict | Record | Use when | Label | Ticket | Retried? |
+   |---|---|---|---|---|---|
+   | `pass` | `FIXED` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every planned case selected for execution passed | `ai-verify-pass` | stays open by default in auto mode (awaiting the owner), closes with auto-close enabled or after interactive approval | no |
+   | `failed` | `NOT_FIXED` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation | yes, on the next fix |
+   | `blocked` | `BLOCKED` | **the check was attempted and could not run** (credentials, fixture, data, inclusion `UNKNOWN`) after the workarounds were tried | `ai-verify-blocked` | stays in Ready For Validation | yes, once a person unblocks it |
+   | `not-testable` | `NOT_TESTABLE` | the AI can never verify it (native mobile, Workstation desktop, a third-party tool, hardware, needs human judgement) | `ai-verify-not-testable` | stays in Ready For Validation, never transitioned | no: the queue hides it |
+   | (none) | `SKIPPED` | **not attempted**: the fix is not in the env yet (`AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD`) | none, and no comment | unchanged | yes, automatically |
 
-   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env, another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
+   BLOCKED and SKIPPED differ: BLOCKED means the check was attempted and could not run; SKIPPED means it was not
+   attempted because the fix is not in the env yet.
+
+   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
+
+   **Not-testable guard.** A `not-testable` verdict needs `results.json` `not_testable: { category, reason }`. The
+   `category` is one of `unsupported-surface`, `needs-hardware`, `needs-human-judgement`, `third-party`, `other`, and
+   `reason` is not empty. In auto mode, without it `comment open` and `apply --verdict not-testable` are refused
+   (exit 2). The auto-mode comment greets and mentions the QA owner and says why the AI can't test it.
 
 ## Auto mode (default)
 
@@ -117,12 +134,12 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 
 - There is no `approve-cases` or `approve-verdict` step, and no effort entry to ask for: `human_intervention_minutes`
   stays 0. Do not record the approve steps. `browser-confirm`, `comment` and `apply` are never refused for a missing gate.
-- **Every verdict** (pass, failed, blocked) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
+- **Every verdict** (pass, failed, blocked, not-testable) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
 - Set `DEFECT_VERIFY_AUTO_CLOSE=true` in the primary checkout's `.env` or in the environment to close passed defects without confirmation. Set it to `false` or leave it unset to have the owner close them.
 - **Greet and mention the QA owner** in every comment. Before writing it, run:
 
   ```bash
-  bash skills/defect-verify/scripts/run.sh owner <KEY> --json   # {"accountId","displayName","source":"qa-owner|assignee|none"}
+  bash skills/defect-verify/scripts/run.sh owner <KEY> --json > "<RUN_DIR>/owner.json"   # {"accountId","displayName","email"?,"source":"qa-owner|assignee|none"}
   ```
 
   It is read-only: the defect's QA Owner field, else its assignee. Open the comment with "Hi <displayName>," and mention
@@ -131,9 +148,12 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 - Follow [After approval](#after-approval) for the comment and apply steps. Run
   `apply <KEY> --verdict <v> --run-dir "<RUN_DIR>"` with confirmation implied, then run `end`.
 - Several defects: use [Auto batch](#auto-batch-parallel) (parallel Sonnet inclusion checks, then parallel
-  verification, the tec-l-1183620 fallback, and one comment per ticket per day).
+  verification, the optional tec-l-1183620 fallback, and one comment per ticket per day).
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
+- A pass left open writes `apply.json` with `awaiting_owner: true`. For a single defect only, after `end`, run
+  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner.
+  In a batch, do not run it per defect: Auto batch step 8 is the only call, once for every run folder.
 - Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
 
 ## Human gate (interactive mode, `approve-verdict`)
@@ -141,7 +161,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 Interactive runs only (`start --mode interactive`). Before any Jira write, run `bash skills/defect-verify/scripts/run.sh report "<RUN_DIR>"` and show the human, in one message: the verdict, the case table with observed results, the build-inclusion result, the screenshots, the draft comment, the cost totals line from the report, and the exact plan:
 
 ```bash
-bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>"
+bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked|not-testable --run-dir "<RUN_DIR>"
 ```
 
 That prints the label (and, on pass, the close transition read from the ticket's workflow) and exits **4** without touching Jira. Wait for an explicit approval or a correction. Approval of one defect does not cover the next one.
@@ -157,8 +177,8 @@ When the human answers:
 1. **Comment first** (`comment`).
    1. Run `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" comment open`. In an interactive run it is refused until `approve-verdict` has closed `ok`.
    2. Post the evidence comment with `jira-cli` using the HTML path, and save the payload as `<RUN_DIR>/comment.json`.
-      - Use the Done shape in [rich-comment.md](../jira-cli/references/rich-comment.md#done--validation-comment-bcin-10451-shape). The verdict lozenge reads Pass, Fail or Blocked.
-      - A failed comment says what still reproduces, and a blocked comment says what is missing.
+      - Use the Done shape in [rich-comment.md](../jira-cli/references/rich-comment.md#done--validation-comment-bcin-10451-shape). The verdict lozenge reads Pass, Fail, Blocked or Not AI-testable.
+      - A failed comment says what still reproduces, a blocked comment says what is missing, and a not-testable comment says why the AI can't test it.
       - In an interactive run failed and blocked comments may have no mentions (`to: []`). An auto-mode comment greets and mentions the QA owner for every verdict (see [Auto mode](#auto-mode-default)).
    3. Record the posted comment:
 
@@ -174,7 +194,7 @@ When the human answers:
 2. **Then apply:**
 
    ```bash
-   bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked --run-dir "<RUN_DIR>" --confirmed
+   bash skills/defect-verify/scripts/run.sh apply <KEY> --verdict pass|failed|blocked|not-testable --run-dir "<RUN_DIR>" --confirmed
    ```
 
    (`--confirmed` is implied in an auto-mode run.)
@@ -230,8 +250,13 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
 
    ```text
    Agent({ subagent_type: "defect-verify-inclusion", description: "<KEY> inclusion",
-           prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>\nFALLBACK_SLOT=TEC_L_1183620" })
+           prompt: "DEFECT_VERIFY_STAGE=build-inclusion\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>" })
    ```
+
+   Before dispatching, read the toggle once: `bash skills/defect-verify/scripts/run.sh fallback --json` prints
+   `{ "enabled": …, "slot": … }` from the env and `.env`, the same way triage reads it. Add the line
+   `\nFALLBACK_SLOT=<slot>` (its `slot`, default `TEC_L_1183620`) only when `enabled` is true
+   (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback slot: a ticket with no `ready` env gets `UNKNOWN`, which becomes `blocked` only after the guard in step 6.
 
    (Claude Code: `subagent_type: "defect-verify-inclusion"`; Copilot: `runSubagent({ agentName: "defect-verify-inclusion", … })`;
    Codex: the `defect-verify-inclusion` role.) The agent's model is `sonnet`, pinned in its `.agent.md`. Each one writes
@@ -239,13 +264,16 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    The `DEFECT_VERIFY_STAGE=build-inclusion` line prices its usage on that step, not on `browser-confirm`. Never read
    tickets or run build-inclusion one by one in the main thread.
 3. **Triage.** `bash skills/defect-verify/scripts/run.sh triage <RUN_DIR> <RUN_DIR> … --json` buckets every run:
-   `verify` (VERIFY, CONFIRM_IN_UI), `fallback` (waiting on a non-fallback env), `wait`, `install`, `unknown`.
+   `verify` (VERIFY, CONFIRM_IN_UI), `fallback` (waiting on a non-fallback env, only while the fallback is on),
+   `wait`, `install`, `unknown`. Its JSON reports `fallbackEnabled`.
 4. **Verify the `verify` bucket at once, without asking.** One `defect-verify-planner` agent per defect (all in one
    message), then one `defect-verify-browser` agent per defect (all in one message), dispatched as in
    [Batch mode](#batch-mode) step 4. The planner writes `cases.json` (`case-list`); the browser agent runs those
    cases with `strategy-test`, writes `results.md` / `results.json`, and proposes the verdict. The main thread then comments and applies each one (below).
-5. **Fall back for the `fallback` bucket** (fix not yet on the ticket's env): the fallback env is **tec-l-1183620**
-   (slot `TEC_L_1183620`; `DEFECT_VERIFY_FALLBACK_ENV` overrides). For each run, in parallel with step 4:
+5. **Fall back for the `fallback` bucket** (fix not yet on the ticket's env), only with `DEFECT_VERIFY_FALLBACK=true`.
+   The fallback is off by default: then `triage` puts every AWAIT_ENV_UPGRADE / WAITING_FOR_BUILD run in `wait`, and
+   that defect is SKIPPED (no comment, no label; the next run re-checks it). With it on, the fallback env is
+   **tec-l-1183620** (slot `TEC_L_1183620`; `DEFECT_VERIFY_FALLBACK_ENV` overrides). For each run, in parallel with step 4:
    1. `mv <RUN_DIR>/inclusion.json <RUN_DIR>/inclusion-original.json`, reopen `build-inclusion`, and re-run
       `build-inclusion check … --env TEC_L_1183620 --json > <RUN_DIR>/inclusion.json`.
    2. `VERIFY` or `CONFIRM_IN_UI` there: verify on tec-l-1183620. Anything else: skip it as before (no comment, no
@@ -263,7 +291,7 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    4. The comment says the fix was confirmed on tec-l-1183620 because the ticket's env does not have it yet, and
       names both envs and builds.
 6. **Blocked only when sure.** A `blocked` verdict needs `results.json` `blocked: { reason, workarounds: [...] }`:
-   every workaround tried (another `ready` env, the fallback env, another gate-passing account, an inventory object,
+   every workaround tried (another `ready` env, the fallback env (when it is on), another gate-passing account, an inventory object,
    creating the fixture) and why each failed. If a workaround was not tried, try it first. Without the evidence,
    `comment` and `apply --verdict blocked` are refused (exit 2). `wait`, `install` and an untried `unknown` are not
    blocked: skip them with no comment.
@@ -278,8 +306,23 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    otherwise close the run without a comment. An auto-mode `comment open` is refused (exit 2) while today's comment
    exists, and when Jira cannot be read. Every auto-mode comment ends with the line `Posted by defect-verify (AI).`, so
    the check can find it.
-8. `end` every run folder, then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID,
-   closure outcome for passed defects, and cost in one table.
+8. `end` every run folder, then notify the owners **once per batch**, naming every run folder:
+
+   ```bash
+   bash skills/defect-verify/scripts/run.sh notify-owners <RUN_DIR> <RUN_DIR> … [--dry-run]
+   ```
+
+   It builds one Teams card from the runs whose `apply.json` has `awaiting_owner` (a pass left open): one line per
+   defect (key link, summary, owner name, env, build) with an "Open in Jira" action each, and posts it to
+   `TEAMS_WEBHOOK_URL`. The owner is named in text and @mentioned only when `owner.json` has an email. `--dry-run`
+   prints the payload. A card over the Teams payload limit (`MAX_PAYLOAD_BYTES` in `lib/teams/client.mjs`) is split
+   into several cards, in order (`--dry-run` then prints a JSON array of payloads); a defect too large even alone is
+   not posted and records `notified: false`. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
+   turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`. A run whose
+   `notify.json` already says `notified: true` is skipped and reported as already notified, so a re-run never
+   posts the same defect twice; a run whose earlier notice failed is retried.
+   Then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID, closure outcome for passed
+   defects (closed or awaiting owner), and cost in one table.
 
 ## Pilot (sampling) mode
 
@@ -331,7 +374,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 
 - **What it holds:**
   - `task_type: defect_verification`.
-  - `agent_verdict`: FIXED, NOT_FIXED or BLOCKED, taken from `apply.json`, else `results.json`. It is `SKIPPED`, with
+  - `agent_verdict`: FIXED, NOT_FIXED, BLOCKED or NOT_TESTABLE, taken from `apply.json`, else `results.json`. It is `SKIPPED`, with
     `context.skip_reason`, when the run stopped at build-inclusion `AWAIT_ENV_UPGRADE` or `WAITING_FOR_BUILD`. Run `end`
     for a skipped defect too.
   - `reference_verdict: null`; the scorecard settles verdicts through Jira.
@@ -352,11 +395,15 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 - **Stage facts in `context`:**
   - from `inclusion.json`: the next action, the checks, the build;
   - from `cases.json`: cases planned and approved;
-  - from `results.json`: cases passed, failed and blocked, and screenshots;
+  - from `results.json`: cases passed, failed and blocked, screenshots, `not_testable_category`, and `blocked_reason`
+    (`blocked.reason`, at most 80 characters; the scorecard's Next step reads `unblock: <reason>`);
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;
-  - from `apply.json`: label applied and transition;
-  - `trace_complete` and `stages_missing`;
+  - from `apply.json`: label applied, transition, and `awaiting_owner` (1 for an applied pass left open);
+  - from `notify.json`: `owner_notified` (0/1; null when notify-owners did not run);
+  - `trace_complete` and `stages_missing` (a verdict run, NOT_TESTABLE included, expects every stage; an auto-mode
+    run expects no `approve-cases` or `approve-verdict`; a NOT_TESTABLE `browser-confirm` may be `skipped`; a SKIPPED
+    run expects only `read-ticket` and `build-inclusion`);
   - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
   - `effort`: the run's most-used thinking effort, null when the transcript names none (never guessed).
 
@@ -386,7 +433,10 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | `DEFECT_VERIFY_AUTO_CLOSE` | No | Set to `true` to close passed defects without confirmation in auto mode (default: `false`) |
 | `DEFECT_VERIFY_CLOSE_TRANSITION` | No | Name of the transition that closes a passed defect (default: the transition whose target status is Done) |
 | `DEFECT_VERIFY_JIRA_TIMEOUT_MS` | No | Timeout for each Jira command in `apply` (default 60000) |
-| `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) an auto batch falls back to when the fix is not on the ticket's env yet (default `tec-l-1183620`) |
+| `DEFECT_VERIFY_FALLBACK` | No | Set to `true` to let an auto batch fall back to another env when the fix is not on the ticket's env yet (default: off, the defect is skipped) |
+| `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) the fallback uses when `DEFECT_VERIFY_FALLBACK=true` (default `tec-l-1183620`) |
+| `DEFECT_VERIFY_TEAMS_NOTIFY` | No | Set to `false` to turn off the notify-owners Teams card (default: on) |
+| `TEAMS_WEBHOOK_URL` | For notify-owners | Teams incoming webhook, read from the env only (never an argument); unset: notify-owners warns and exits 0 |
 | `DEFECT_VERIFY_TZ` | No | IANA time zone for "one comment per ticket per day" (default: the machine's) |
 | `QA_SKILLS_MAIN_ROOT` | No | Overrides the primary-checkout root for the run folder |
 | `QA_LIBRARY_<SLOT>_URL/_USER/_PASS` | For browser checks | Test accounts, see `strategy-test` |

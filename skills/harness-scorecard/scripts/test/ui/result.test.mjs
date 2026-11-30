@@ -22,6 +22,7 @@ describe('unitsLink', () => {
     expect(unitsLink(rate({ metricId: 'verify.fallback', k: 2, n: 43, pending: 1 }))).toContain('Show the 2 behind this')
     expect(unitsLink(rate({ metricId: 'verify.fallback', k: 0, n: 0, pending: 0 }))).toBe('')
     expect(unitsLink(rate({ metricId: 'escape.rate', k: 0, n: 82, pending: 0 }))).toContain('Show the 0 behind this')
+    expect(unitsLink(rate({ metricId: 'verify.not-testable', k: 1, n: 9, pending: 0 }))).toContain('Show the 1 behind this')
   })
   it('the metric id is escaped', () => {
     expect(unitsLink(rate({ metricId: 'a"b' }))).toContain('data-units="a&quot;b"')

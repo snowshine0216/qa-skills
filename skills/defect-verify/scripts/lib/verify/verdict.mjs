@@ -4,6 +4,7 @@ export const VERDICT_LABELS = Object.freeze({
   pass: 'ai-verify-pass',
   failed: 'ai-verify-failed',
   blocked: 'ai-verify-blocked',
+  'not-testable': 'ai-verify-not-testable',
 })
 
 const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/
@@ -11,12 +12,12 @@ const ISSUE_KEY = /^[A-Z][A-Z0-9]+-\d+$/
 export const assertApplyInputs = (key, verdict) => {
   if (!ISSUE_KEY.test(key)) throw new Error(`invalid issue key: ${key}`)
   if (!Object.hasOwn(VERDICT_LABELS, verdict)) {
-    throw new Error(`invalid verdict: ${verdict} (use pass, failed or blocked)`)
+    throw new Error(`invalid verdict: ${verdict} (use pass, failed, blocked or not-testable)`)
   }
 }
 
 // A pass closes only when close is enabled, with the transition picked from Jira ({ id, name, to }).
-// Every other plan leaves the ticket in Ready For Validation with its label.
+// Every other plan (failed, blocked, not-testable) leaves the ticket in Ready For Validation with its label.
 export const buildApplyPlan = ({ key, verdict, transition, close = true }) => {
   assertApplyInputs(key, verdict)
   const label = {

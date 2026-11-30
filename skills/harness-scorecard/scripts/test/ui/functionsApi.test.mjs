@@ -55,7 +55,7 @@ describe('/api/functions', () => {
   it('returns the five functions with their own metrics, skills, totals and turnaround', () => {
     expect(status).toBe(200)
     expect(body.functions.map((f) => f.id)).toEqual(['automation-review', 'automation-fix', 'defect-verify', 'new-feature-test', 'formal-verification', 'feature-delivery'])
-    expect(fn('defect-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.coverage'])
+    expect(fn('defect-verify').metrics.map((m) => m.metricId)).toEqual(['verify.precision', 'verify.fallback', 'verify.not-testable', 'verify.coverage'])
     expect(fn('defect-verify').skills.map((s) => s.key)).toEqual(['verify'])
     expect(Object.keys(fn('defect-verify').skills[0].results)).toEqual(['cost.coverage', 'cost.per-success', 'tokens.per-success', 'cost.per-run', 'time.active-per-success', 'time.active-per-run'])
     expect(fn('new-feature-test').totals.cost.metricId).toBe('cost.total:new-feature-test')

@@ -2,10 +2,10 @@
 import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 
-const VERDICTS = Object.freeze({ pass: 'FIXED', failed: 'NOT_FIXED', blocked: 'BLOCKED' })
+const VERDICTS = Object.freeze({ pass: 'FIXED', failed: 'NOT_FIXED', blocked: 'BLOCKED', 'not-testable': 'NOT_TESTABLE' })
 const SUPERSEDED = 'superseded'
 
-// FIXED, NOT_FIXED or BLOCKED from apply.json, else results.json; null when neither says.
+// FIXED, NOT_FIXED, BLOCKED or NOT_TESTABLE from apply.json, else results.json; null when neither says.
 export const verdictOf = ({ apply, results } = {}) => VERDICTS[apply?.verdict] ?? VERDICTS[results?.verdict] ?? null
 
 // SPEC-verify-metrics V3: a run stopped because the fix is not in the env yet is SKIPPED, not lost.

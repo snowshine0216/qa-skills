@@ -64,6 +64,14 @@ describe('runVerify list', () => {
     const res = await runVerify(['list', '--json'], deps())
     expect(JSON.parse(res.stdout).map((i) => i.key)).toEqual(['A-1', 'B-2'])
   })
+  it('leaves out not-testable defects, in both queues (V3.4)', async () => {
+    const nt = { ...issue('C-3', '2026-10-01T00:00:00.000+0000'), fields: { ...issue('C-3', 'x').fields, labels: ['ai-verify-not-testable'] } }
+    for (const extra of [[], ['--mine']]) {
+      const d = deps({ listIssues: async () => [nt, issue('A-1', '2026-11-01T00:00:00.000+0000')] })
+      const res = await runVerify(['list', '--json', ...extra], d)
+      expect(JSON.parse(res.stdout).map((i) => i.key)).toEqual(['A-1'])
+    }
+  })
   it('reports an empty queue', async () => {
     const res = await runVerify(['list'], deps({ listIssues: async () => [] }))
     expect(res.code).toBe(0)
@@ -311,7 +319,19 @@ describe('runVerify apply --run-dir', () => {
       expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-pass', '--no-input']])
       expect(d.fetched).toEqual([])
       expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
-      expect(applyJson(d)).toMatchObject({ confirmed: true, transition: null, outcome: 'applied', exitCode: 0 })
+      expect(applyJson(d)).toMatchObject({ confirmed: true, transition: null, outcome: 'applied', exitCode: 0, awaiting_owner: true })
+    })
+    it('only an applied auto pass left open awaits its owner (V4.1)', async () => {
+      const closed = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], closed)
+      expect(applyJson(closed)).not.toHaveProperty('awaiting_owner')
+      const failed = auto({ readJson: autoReader({ verdict: 'failed' }) })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'failed', '--run-dir', RUN_DIR], failed)
+      expect(applyJson(failed)).not.toHaveProperty('awaiting_owner')
+      const jiraDown = auto({ runJira: async () => { throw new Error('502') } })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], jiraDown)
+      expect(applyJson(jiraDown)).toMatchObject({ outcome: 'failed' })
+      expect(applyJson(jiraDown)).not.toHaveProperty('awaiting_owner')
     })
     it('DEFECT_VERIFY_AUTO_CLOSE=true closes a passed defect without --confirmed or approve-verdict', async () => {
       const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
@@ -345,6 +365,24 @@ describe('runVerify apply --run-dir', () => {
         expect(res.stderr).toMatch(/refused: .*blocked/)
         expect(d.calls).toEqual([])
         expect(d.traces).toEqual([])
+        expect(d.written).toEqual([])
+      }
+    })
+    const NOT_TESTABLE = { verdict: 'not-testable', not_testable: { category: 'unsupported-surface', reason: 'native iOS app' } }
+    it('not-testable with evidence labels only, never fetches a transition (V3.1)', async () => {
+      const d = auto({ readJson: autoReader(NOT_TESTABLE), env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
+      expect((await runVerify(['apply', 'BCIN-1', '--verdict', 'not-testable', '--run-dir', RUN_DIR], d)).code).toBe(0)
+      expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-not-testable', '--no-input']])
+      expect(d.fetched).toEqual([])
+      expect(applyJson(d)).toMatchObject({ verdict: 'not-testable', transition: null, outcome: 'applied' })
+    })
+    it('not-testable without results.json not_testable evidence is refused (exit 2) before any Jira call (V3.2)', async () => {
+      for (const results of [{ verdict: 'not-testable' }, { not_testable: { category: 'mobile', reason: 'x' } }, { not_testable: { category: 'other', reason: ' ' } }]) {
+        const d = auto({ readJson: autoReader(results) })
+        const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'not-testable', '--run-dir', RUN_DIR], d)
+        expect(res.code).toBe(2)
+        expect(res.stderr).toMatch(/refused: .*not_testable/)
+        expect(d.calls).toEqual([])
         expect(d.written).toEqual([])
       }
     })
@@ -418,6 +456,14 @@ describe('runVerify usage', () => {
     expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --payload <file> [--dry-run]')
     expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]')
   })
+  it('the usage text names the notify-owners verb', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toContain('notify-owners <RUN_DIR>... [--dry-run]')
+  })
+  it('the usage text names the not-testable verdict', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toContain('--verdict pass|failed|blocked|not-testable')
+  })
   it('routes report to the report verb', async () => {
     const res = await runVerify(['report', '/tmp/not-a-run'], deps())
     expect(res.code).toBe(1)
@@ -426,6 +472,14 @@ describe('runVerify usage', () => {
 })
 
 describe('verify.mjs entry', () => {
+  it('apply --verdict not-testable without --confirmed exits 4 and plans only the label', () => {
+    const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'apply', 'BCIN-1', '--verdict', 'not-testable'], {
+      cwd: SKILL_ROOT, encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+    })
+    expect(r.status).toBe(4)
+    expect(r.stdout).toContain('label: jira issue edit BCIN-1 --label ai-verify-not-testable --no-input')
+    expect(r.stdout).not.toContain('close:')
+  })
   it('apply without --confirmed exits 4 and prints the plan', () => {
     const r = spawnSync(process.execPath, ['scripts/verify.mjs', 'apply', 'BCIN-1', '--verdict', 'failed'], {
       cwd: SKILL_ROOT,

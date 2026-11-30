@@ -9,15 +9,18 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
 
   list    [--mine] [--json]                               Ready For Validation defects, oldest update first: the
                                                           consumption QA owners' queue (QA Owner or assignee on
-                                                          lib/qa-owners/consumption.json); --mine: your own queue
+                                                          lib/qa-owners/consumption.json); --mine: your own queue.
+                                                          Defects labelled ai-verify-not-testable are left out
   owner   <KEY> [--json]                                  Read-only: the QA Owner (else the assignee) to greet and
                                                           mention: {accountId, displayName, source: qa-owner|assignee|none}
-  apply   <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]
+  apply   <KEY> --verdict pass|failed|blocked|not-testable [--run-dir <RUN_DIR>] [--confirmed]
           Manual apply previews the plan (exit 4). Use --confirmed to label and close on pass.
           Auto-mode runs imply --confirmed and leave passes open by default.
           Set DEFECT_VERIFY_AUTO_CLOSE=true to close passed defects automatically.
           A confirmed apply with --run-dir records an apply step in <RUN_DIR>/trace.jsonl.
-          Interactive runs: refused (exit 2) until approve-verdict closed ok
+          Interactive runs: refused (exit 2) until approve-verdict closed ok.
+          not-testable labels ai-verify-not-testable and never transitions; in auto mode it needs
+          results.json not_testable { category, reason } (exit 2 otherwise)
   comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]
           Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.
           Writes comment-receipt.json (and comment.json from --payload, never sent) and closes the step ok.
@@ -35,14 +38,21 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
           Interactive runs: opening comment or apply needs approve-verdict closed ok; browser-confirm needs
           approve-cases (exit 2). An auto-mode run has no gate (no approve-cases / approve-verdict), but its
           comment open is refused (exit 2) while today's defect-verify comment exists, or when a blocked verdict
-          lacks results.json blocked { reason, workarounds }. --edit <commentId> (comment open only) allows one
+          lacks results.json blocked { reason, workarounds }, or a not-testable verdict lacks not_testable
+          { category, reason }. --edit <commentId> (comment open only) allows one
           of today's ids: edit that comment in place instead of adding a second one
   comment-today <KEY> [--json] [--run-dir <RUN_DIR>]      Read-only: today's defect-verify comments on the key (every run's
                                                           comment-receipt.json plus your Jira comments of today naming
                                                           defect-verify); today is the day in DEFECT_VERIFY_TZ, else the
                                                           machine time zone. Prints <id> <createdAt> <source> <RUN_DIR|->, or none
   triage  <RUN_DIR>... [--json]                           Read-only: bucket runs by inclusion.json into verify, install,
-                                                          fallback, wait, unknown (fallback env DEFECT_VERIFY_FALLBACK_ENV)
+                                                          fallback, wait, unknown (fallback only with DEFECT_VERIFY_FALLBACK=true)
+  fallback [--json]                                       Read-only: the fallback toggle (DEFECT_VERIFY_FALLBACK, env and .env)
+                                                          as {enabled, slot}; slot is null when off. Read before dispatch
+  notify-owners <RUN_DIR>... [--dry-run]                  After end: one Teams card (TEAMS_WEBHOOK_URL from the env) for the
+                                                          runs whose apply.json has awaiting_owner (a pass left open for its
+                                                          owner); writes <RUN_DIR>/notify.json. --dry-run prints the payload.
+                                                          No webhook: a warning, exit 0. DEFECT_VERIFY_TEAMS_NOTIFY=false: off
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
                                                           write the cost report and print its totals line;
                                                           warn about each artifact whose step was never recorded
@@ -74,7 +84,7 @@ esac
 
 verb="$1"; shift
 case "$verb" in
-  list | apply | comment | comment-today | owner | start | step | end | report | triage | migrate | pilot | envs)
+  list | apply | comment | comment-today | owner | start | step | end | report | triage | fallback | notify-owners | migrate | pilot | envs)
     source "${SCRIPT_DIR}/../../../lib/bash/nodeRuntime.sh"
     load_node_runtime
     exec node "${SCRIPT_DIR}/verify.mjs" "$verb" "$@" ;;

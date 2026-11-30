@@ -96,6 +96,7 @@ const STAGE_1 = [
   entry('author.contract-coverage', 'qa-wdio-author: contract TCs covered', 'rate', 'higher', ['github', 'qa-wdio-author'], [], { dims: LANE_DIMS }),
   entry('verify.decided', 'Verify: verdicts (pass + fail) ÷ (pass + fail + block)', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.fallback', 'Verify: AI fell back to a human (block ÷ pass + fail + block)', 'rate', 'lower', ['jira'], [], { dims: LANE_DIMS }),
+  entry('verify.not-testable', 'Verify: not AI-testable (not-testable ÷ every verify label)', 'rate', 'lower', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.precision', 'Verify: passes not reopened in 30 days', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   entry('verify.coverage', 'Verify: eligible defects verified', 'rate', 'higher', ['jira'], [], { dims: LANE_DIMS }),
   // SPEC D6 (T13): failed rounds per (pipeline, TC). A view, not a rate: tcFailFrequency.mjs.
