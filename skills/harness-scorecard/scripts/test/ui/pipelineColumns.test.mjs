@@ -66,6 +66,11 @@ describe('tcFailSection', () => {
     const sorted = tcFailSection({ entries }, { sorts: { tcfail: { column: 'tcId', dir: 'asc' } } })
     expect(sorted.indexOf('>A<')).toBeLessThan(sorted.indexOf('>B<'))
   })
+  it('shows the TC name under its id, escaped; no name, no second line', () => {
+    const html = tcFailSection({ entries: [entry({ tcId: 'TC88963_1', tcName: 'TC88963_01 - Border <b>format</b>' })] }, {})
+    expect(html).toContain('TC88963_1</span><span class="tc-name">TC88963_01 - Border &lt;b&gt;format&lt;/b&gt;</span>')
+    expect(tcFailSection({ entries: [entry({ tcName: null })] }, {})).not.toContain('tc-name')
+  })
   it('nothing before load; an empty list says so', () => {
     expect(tcFailSection(null, {})).toBe('')
     expect(tcFailSection({ entries: [] }, {})).toContain('No failed TC')

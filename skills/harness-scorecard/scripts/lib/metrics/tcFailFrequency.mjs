@@ -10,6 +10,8 @@
 //   currentStreak    the pipeline's most recent reviewed rounds, newest first, in which the TC failed, until one
 //                    where it did not
 //   jira             the Jira key an areview row names, else null
+//   tcName           the test title of the newest failed round that records one (context.tc_name, or a legacy
+//                    row's title), else null
 // The pipeline, platformVersion, from and to filters narrow the rows first, so the denominator narrows with them.
 // Sorted by failedRounds, then rate, then pipeline and TC id. `limit` keeps the first N.
 import { rowPredicate } from './filters.mjs'
@@ -29,7 +31,7 @@ const roundOf = (row) => (row.lane === 'task-metric'
   : { id: row.facts.runId, date: row.date, version: row.facts.platformVersion ?? null })
 const newestFirst = (a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)
 
-const failureOf = (row) => ({ pipeline: pipelineOf(row), tc: row.lane === 'task-metric' ? row.facts.tcId : row.facts.tc, round: roundOf(row), cls: row.lane === 'task-metric' ? row.facts.agentVerdict : row.facts.triage, jira: row.facts.jiraKeys?.[0] ?? null })
+const failureOf = (row) => ({ pipeline: pipelineOf(row), tc: row.lane === 'task-metric' ? row.facts.tcId : row.facts.tc, round: roundOf(row), cls: row.lane === 'task-metric' ? row.facts.agentVerdict : row.facts.triage, name: row.facts.tcName ?? null, jira: row.facts.jiraKeys?.[0] ?? null })
 
 // Legacy rows of a run that has task metrics are that run's own records, never counted twice.
 const legacyRowsOf = (rows, taskRunIds) => rows.filter(isLegacy).filter((r) => !taskRunIds.has(`${pipelineOf(r)}\u0000${r.facts.runId}`))
@@ -41,13 +43,17 @@ const streakOf = (reviewed, failedIds) => {
   return idx === -1 ? reviewed.length : idx
 }
 
+// Newest round first, so a renamed TC shows its current title.
+const byNewestDate = (a, b) => String(b.round.date ?? '').localeCompare(String(a.round.date ?? '')) || String(b.round.id ?? '').localeCompare(String(a.round.id ?? ''))
+const nameOf = (failures) => failures.toSorted(byNewestDate).map((f) => f.name).find((n) => typeof n === 'string' && n !== '') ?? null
+
 const entryOf = ([pipeline, tc], failures, reviewed) => {
   const rounds = [...new Map(failures.map((f) => [f.round.id, f])).values()].toSorted((a, b) => newestFirst(a.round, b.round))
   const last = rounds[0]
   return {
     pipeline, tcId: tc, failedRounds: rounds.length, roundsReviewed: reviewed.length, rate: reviewed.length ? rounds.length / reviewed.length : null,
     lastFailedAt: last.round.date, lastFailedPlatformVersion: last.round.version, lastClass: last.cls,
-    currentStreak: streakOf(reviewed, new Set(rounds.map((f) => f.round.id))), jira: failures.map((f) => f.jira).find(Boolean) ?? null,
+    currentStreak: streakOf(reviewed, new Set(rounds.map((f) => f.round.id))), tcName: nameOf(failures), jira: failures.map((f) => f.jira).find(Boolean) ?? null,
   }
 }
 

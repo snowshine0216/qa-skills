@@ -4,8 +4,15 @@
 // Never carries a secret: ids, class names, counts, run-relative paths and the case's job / view / build only.
 import { skeleton, valueOf } from './common.mjs'
 
+const TC_NAME_MAX = 200
+// The case's resolved test title (console or Spectre), whitespace collapsed; undefined when unresolved (flat() drops it).
+const tcNameOf = (kase) => {
+  const title = valueOf(kase.title)
+  return typeof title === 'string' && title.trim() ? title.replace(/\s+/g, ' ').trim().slice(0, TC_NAME_MAX) : undefined
+}
+
 const contextOfCase = (common, kase) => ({
-  pipeline: common.round.pipeline, view: kase.view ?? kase.source, job: kase.job, build: kase.build?.number, tc_id: kase.tcId,
+  pipeline: common.round.pipeline, view: kase.view ?? kase.source, job: kase.job, build: kase.build?.number, tc_id: kase.tcId, tc_name: tcNameOf(kase),
   parent_build: common.parentBuild, case_key: kase.caseKey,
 })
 

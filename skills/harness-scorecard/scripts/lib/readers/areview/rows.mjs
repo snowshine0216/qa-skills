@@ -15,7 +15,7 @@ const valueOf = (field) => (field && Object.hasOwn(field, 'value') ? field.value
 const caseFacts = (read) => {
   if (!read?.kase) return { fieldsComplete: null, unresolvedFields: null, visualComplete: null, spec: null, platformVersion: null }
   return {
-    platformVersion: valueOf(read.kase.server?.libraryVersion),
+    platformVersion: valueOf(read.kase.server?.libraryVersion), tcName: valueOf(read.kase.title),
     fieldsComplete: read.unresolved.length === 0, unresolvedFields: [...read.unresolved],
     visualComplete: visualComplete(read.kase), spec: valueOf(read.kase.spec),
   }

@@ -25,6 +25,16 @@ describe('tcFailFrequency', () => {
     expect(byTc(out).TC1_01).toMatchObject({ pipeline: 'grid', rate: 0.75, lastFailedAt: '2026-11-24', lastFailedPlatformVersion: '11.6.2', lastClass: 'IMAGE' })
   })
 
+  it('tcName: the name of the newest failed round that has one, else an older one, else null', () => {
+    const named = [run(R1), run(R2), { ...fail(R1, 'TC9_01'), facts: { ...fail(R1, 'TC9_01').facts, tcName: 'TC9_01 - old title' } },
+      { ...fail(R2, 'TC9_01'), facts: { ...fail(R2, 'TC9_01').facts, tcName: 'TC9_01 - Border format' } }, fail(R2, 'TC8_01')]
+    const out = byTc(tcFailFrequency(named))
+    expect(out.TC9_01.tcName).toBe('TC9_01 - Border format')
+    expect(out.TC8_01.tcName).toBeNull()
+    const newestUnnamed = [...named, fail(R3, 'TC9_01'), run(R3)]
+    expect(byTc(tcFailFrequency(newestUnnamed)).TC9_01.tcName).toBe('TC9_01 - Border format')
+  })
+
   it('currentStreak: consecutive most recent reviewed rounds of the pipeline in which the TC failed', () => {
     const out = byTc(tcFailFrequency(rows))
     expect(out.TC1_01.currentStreak).toBe(0) // R4 reviewed, TC1_01 did not fail
