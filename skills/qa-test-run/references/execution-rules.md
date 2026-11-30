@@ -20,6 +20,8 @@ Load `strategy-test`, `playwright-cli`, and `strategy-object-inventory`. Read `l
 
 The plan's `Run order` section lists groups as `parallel` or `serial` with `after:` dependencies. Run its parallel groups across lanes: 4 lanes by default, at most 5, and never more than the lane accounts available. A plan without `Run order` runs in one lane. Each lane signs in with its own account (`QA_LANE_n_USER`) and works in its own test subfolder; it copies any shared fixture it must change.
 
+Dispatch each lane as a `qa-test-run-lane` agent (Sonnet, effort high, pinned in its `.agent.md`), all parallel lanes in one message: `Agent({ subagent_type: "qa-test-run-lane", description: "lane <n>", prompt: "QA_LANE_<n>\nrunDir=<runDir>\nREPO=<repo root>\nCases: <the lane's case ids, in order>" })` (Copilot: `runSubagent({ agentName: "qa-test-run-lane", … })`; Codex: the `qa-test-run-lane` role). Keep `QA_LANE_<n>` in the prompt: it attributes the lane's cost to `lane-<n>`.
+
 The parent is the **coordinator** and the only writer of `test-results.md` and the reader files under `findings/`. Lanes write their case logs to `audit/cases/TC-NN.md`, save screenshots under `evidence/`, and report raw observations to the coordinator. The coordinator merges the same symptom from several lanes into one finding, assigns lane-neutral IDs (`I-01`, `B-01`, `X-01`), writes the reader reports, and updates the index after every case. Lane names appear only under `audit/`.
 
 ## Case loop
