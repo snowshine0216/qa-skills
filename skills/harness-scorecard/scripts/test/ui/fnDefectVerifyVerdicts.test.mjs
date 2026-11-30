@@ -23,6 +23,7 @@ describe('verdictChip', () => {
     ['BLOCKED', 'Blocked', 'chip chip-block'],
     ['NOT_TESTABLE', 'Not AI-testable', 'chip chip-muted'],
     ['SKIPPED', 'Skipped · fix not in env', 'chip chip-pending'],
+    ['NO_ENV', 'No env · not configured', 'chip chip-pending'],
   ])('%s → "%s" (%s)', (verdict, text, cls) => {
     expect(chipParts(verdictChip(verdict))).toEqual([text, cls])
   })
@@ -53,22 +54,23 @@ describe('verdictLegend', () => {
   const text = dom(verdictLegend()).textContent
 
   it('defines each verdict, BLOCKED as attempted and SKIPPED as not attempted', () => {
-    expect(dom(verdictLegend()).querySelectorAll('.dv-verdict-legend dt').length).toBe(6)
+    expect(dom(verdictLegend()).querySelectorAll('.dv-verdict-legend dt').length).toBe(7)
     expect(text).toContain('attempted but could not run')
     expect(text).toContain('not attempted: the fix is not in the env yet')
     expect(text).toContain('Awaiting owner')
+    expect(text).toContain("not attempted: no env with this ticket's repro host is configured (QA_ENV_<SLOT> keys) and the fallback is off; no Jira write")
   })
 })
 
 describe('verdictMixStrip', () => {
   it('one count per verdict, Awaiting owner its own, zero counts included', () => {
-    const items = [...dom(verdictMixStrip({ FIXED: 2, awaitingOwner: 1, NOT_FIXED: 0, BLOCKED: 3, NOT_TESTABLE: 0, SKIPPED: 1, other: 0 })).querySelectorAll('.dv-verdict-mix li')]
+    const items = [...dom(verdictMixStrip({ FIXED: 2, awaitingOwner: 1, NOT_FIXED: 0, BLOCKED: 3, NOT_TESTABLE: 0, SKIPPED: 1, NO_ENV: 2, other: 0 })).querySelectorAll('.dv-verdict-mix li')]
       .map((li) => li.textContent.replace(/\s+/g, ' ').trim())
-    expect(items).toEqual(['Fixed 2', 'Awaiting owner 1', 'Not fixed 0', 'Blocked 3', 'Not AI-testable 0', 'Skipped · fix not in env 1'])
+    expect(items).toEqual(['Fixed 2', 'Awaiting owner 1', 'Not fixed 0', 'Blocked 3', 'Not AI-testable 0', 'Skipped · fix not in env 1', 'No env · not configured 2'])
   })
 
   it('other verdicts (pilot) show only when there are any', () => {
-    const items = [...dom(verdictMixStrip({ FIXED: 0, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 0, other: 2 })).querySelectorAll('li')]
+    const items = [...dom(verdictMixStrip({ FIXED: 0, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 0, NO_ENV: 0, other: 2 })).querySelectorAll('li')]
     expect(items.at(-1).textContent.replace(/\s+/g, ' ').trim()).toBe('Other 2')
   })
 })

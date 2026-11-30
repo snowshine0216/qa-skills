@@ -188,7 +188,15 @@ describe('defectVerify: nextStep and verdictMix', () => {
     expect(defectOf(view({}, [blocked('x')]), 'BCIN-9').runs[0]).not.toHaveProperty('blockedReason')
   })
 
+  it('a NO_ENV defect reads configure the env slot, with its latest run\'s context.no_env_slots', () => {
+    const noEnv = (slots) => tm('BCIN-8', { skill: 'defect-verify', type: 'defect_verification', date: '2026-11-28', jiraKey: 'BCIN-8', runId: 'r8', agentVerdict: 'NO_ENV', context: { no_env_slots: slots } })
+    expect(defectOf(view({}, [noEnv('PQ2SM')]), 'BCIN-8').nextStep).toBe('configure the env slot: PQ2SM')
+    expect(defectOf(view({}, [noEnv(null)]), 'BCIN-8').nextStep).toBe('configure the env slot')
+    expect(defectOf(view({}, [noEnv('x')]), 'BCIN-8').runs[0]).not.toHaveProperty('noEnvSlots')
+    expect(view({}, [noEnv(null)]).verdictMix).toMatchObject({ NO_ENV: 1, other: 0 })
+  })
+
   it('the verdict mix counts each defect by its latest verdict', () => {
-    expect(v.verdictMix).toEqual({ FIXED: 2, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 1, other: 1 })
+    expect(v.verdictMix).toEqual({ FIXED: 2, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 1, NO_ENV: 0, other: 1 })
   })
 })

@@ -14,6 +14,8 @@ describe('nextStepOf', () => {
     ['BLOCKED with its reason', { latestVerdict: 'BLOCKED', jiraSettle: null, blockedReason: 'no QA_ENV_PQ2SM credentials' }, 'unblock: no QA_ENV_PQ2SM credentials'],
     ['SKIPPED with its env', { latestVerdict: 'SKIPPED', jiraSettle: null, env: 'tec-l-1' }, 're-check when tec-l-1 upgrades'],
     ['SKIPPED with no env', { latestVerdict: 'SKIPPED', jiraSettle: null, env: null }, 're-check when the env upgrades'],
+    ['NO_ENV', { latestVerdict: 'NO_ENV', jiraSettle: null }, 'configure the env slot'],
+    ['NO_ENV with its slots', { latestVerdict: 'NO_ENV', jiraSettle: null, noEnvSlots: 'PQ2SM;TEC_L_9' }, 'configure the env slot: PQ2SM;TEC_L_9'],
   ])('%s → %s', (_, defect, step) => {
     expect(nextStepOf(defect)).toBe(step)
   })
@@ -34,9 +36,9 @@ describe('verdictMixOf', () => {
   it('counts the latest verdicts, Awaiting owner on its own, every bucket present', () => {
     const defects = [
       { latestVerdict: 'FIXED', jiraSettle: settle('awaiting-owner') }, { latestVerdict: 'FIXED', jiraSettle: settle('held') },
-      { latestVerdict: 'NOT_FIXED', jiraSettle: null }, { latestVerdict: 'SKIPPED', jiraSettle: null }, { latestVerdict: 'SKIPPED', jiraSettle: null },
+      { latestVerdict: 'NOT_FIXED', jiraSettle: null }, { latestVerdict: 'SKIPPED', jiraSettle: null }, { latestVerdict: 'SKIPPED', jiraSettle: null }, { latestVerdict: 'NO_ENV', jiraSettle: null },
       { latestVerdict: 'testable', jiraSettle: null }, { latestVerdict: null, jiraSettle: null },
     ]
-    expect(verdictMixOf(defects)).toEqual({ FIXED: 1, awaitingOwner: 1, NOT_FIXED: 1, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 2, other: 2 })
+    expect(verdictMixOf(defects)).toEqual({ FIXED: 1, awaitingOwner: 1, NOT_FIXED: 1, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 2, NO_ENV: 1, other: 2 })
   })
 })
