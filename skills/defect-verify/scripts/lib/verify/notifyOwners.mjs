@@ -1,7 +1,7 @@
 // `notify-owners <RUN_DIR>... [--dry-run]` (V4.2-V4.5): one Teams card for the runs whose apply.json has
 // awaiting_owner (an auto-mode pass left open). It never fails the run: a missing webhook or a post error is
 // a warning and exit 0. Each run it considered gets <RUN_DIR>/notify.json, which stageFacts reads as
-// owner_notified. DEFECT_VERIFY_TEAMS_NOTIFY=false turns the notice off (default on).
+// owner_notified; a run whose notify.json already says notified: true is skipped (idempotent). DEFECT_VERIFY_TEAMS_NOTIFY=false turns the notice off (default on).
 //   deps: env (TEAMS_WEBHOOK_URL, JIRA_BASE_URL), readJson(path) (throws if absent), writeJson(path, value), now(),
 //         postTeams(url, payload), refreshMetrics(runDir) -> warning text (optional: rewrites the run's record)
 import { join } from 'node:path'
@@ -40,6 +40,11 @@ export const awaitingDefectOf = (runDir, deps) => {
     owner: ownerOf(file('owner.json')), env: stringOr(target?.env), build: stringOr(target?.container),
   }
 }
+
+// A run whose notify.json already records a sent notice is not notified again (a failed one is retried).
+const alreadyNotified = (defect, deps) => readOrNull(join(defect.runDir, NOTIFY_FILE), deps)?.notified === true
+const skippedLine = (skipped) => (skipped.length ? `Already notified (skipped): ${skipped.map((d) => d.key).join(', ')}\n` : '')
+const withPrefix = (res, prefix) => ({ ...res, stdout: prefix + res.stdout })
 
 export const teamsNotifyEnabledOf = (env) => stringOr(env?.DEFECT_VERIFY_TEAMS_NOTIFY)?.toLowerCase() !== 'false'
 
@@ -83,9 +88,11 @@ export const runNotifyOwners = async (args, deps) => {
   const bad = runDirs.find((d) => parseRunDir(d) === null)
   if (bad) return result(1, '', `not a defect-verify run folder: ${bad}\n${USAGE}\n`)
   if (!teamsNotifyEnabledOf(deps.env)) return result(0, 'Teams notice off (DEFECT_VERIFY_TEAMS_NOTIFY=false)\n')
-  const defects = runDirs.map((d) => awaitingDefectOf(d, deps)).filter(Boolean)
-  if (defects.length === 0) return result(0, 'No run awaits its owner; no Teams notice.\n')
+  const awaiting = runDirs.map((d) => awaitingDefectOf(d, deps)).filter(Boolean)
+  const skipped = skippedLine(awaiting.filter((d) => alreadyNotified(d, deps)))
+  const defects = awaiting.filter((d) => !alreadyNotified(d, deps))
+  if (defects.length === 0) return result(0, `${skipped}No run awaits its owner; no Teams notice.\n`)
   const payload = payloadOf(defects, deps.env)
-  if (args.includes('--dry-run')) return result(0, JSON.stringify(payload, null, 2) + '\n')
-  return notify(defects, payload, deps)
+  if (args.includes('--dry-run')) return result(0, JSON.stringify(payload, null, 2) + '\n', skipped)
+  return withPrefix(await notify(defects, payload, deps), skipped)
 }

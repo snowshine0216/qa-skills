@@ -151,9 +151,9 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
   verification, the optional tec-l-1183620 fallback, and one comment per ticket per day).
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
-- A pass left open writes `apply.json` with `awaiting_owner: true`. After `end`, run
-  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner
-  (see Auto batch step 8).
+- A pass left open writes `apply.json` with `awaiting_owner: true`. For a single defect only, after `end`, run
+  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner.
+  In a batch, do not run it per defect: Auto batch step 8 is the only call, once for every run folder.
 - Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
 
 ## Human gate (interactive mode, `approve-verdict`)
@@ -315,7 +315,9 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    defect (key link, summary, owner name, env, build) with an "Open in Jira" action each, and posts it to
    `TEAMS_WEBHOOK_URL`. The owner is named in text and @mentioned only when `owner.json` has an email. `--dry-run`
    prints the payload. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
-   turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`.
+   turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`. A run whose
+   `notify.json` already says `notified: true` is skipped and reported as already notified, so a re-run never
+   posts the same defect twice; a run whose earlier notice failed is retried.
    Then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID, closure outcome for passed
    defects (closed or awaiting owner), and cost in one table.
 

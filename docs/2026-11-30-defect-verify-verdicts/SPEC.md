@@ -85,7 +85,8 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
 - V4.4 The owner is named in text. A real Teams @mention needs the owner's email, and Jira usually hides it, so there
   is a mention only when the `owner` verb returned an email.
 - V4.5 Each notified run records `context.owner_notified` (0/1). Auto batch step 8 runs `notify-owners` once per
-  batch, after `end`.
+  batch, after `end`; it is the only batch call (the per-run call is for a single defect only). A run whose
+  `notify.json` already has `notified: true` is skipped and reported as already notified (idempotent).
 - Not in scope: Teams buttons that write back (needs a bot / Power Automate flow).
 
 ## Acceptance

@@ -113,6 +113,40 @@ describe('runNotifyOwners', () => {
     expect(d.written[0].value).toMatchObject({ notified: false, reason: 'Teams webhook rejected payload (400)' })
   })
 
+  it('skips a run whose notify.json already says notified, and reports it (idempotent)', async () => {
+    const C = `${ROOT}/BCIN-3/20261130T0903Z-claude`
+    const files = { ...FILES, [`${A}/notify.json`]: { notified: true, channel: 'teams', at: 'x' }, [`${C}/apply.json`]: { ...awaiting, key: 'BCIN-3' } }
+    const d = depsOf({ files })
+    const res = await runNotifyOwners([A, C], d)
+    expect(res.code).toBe(0)
+    expect(d.posts).toHaveLength(1)
+    expect(JSON.stringify(cardOf(d.posts[0].payload).body)).not.toContain('BCIN-1')
+    expect(d.written.map((w) => w.path)).toEqual([`${C}/${NOTIFY_FILE}`])
+    expect(res.stdout).toBe('Already notified (skipped): BCIN-1\nNotified 1 awaiting-owner defect(s) on Teams: BCIN-3\n')
+  })
+
+  it('every awaiting run already notified: nothing posted or written', async () => {
+    const d = depsOf({ files: { ...FILES, [`${A}/notify.json`]: { notified: true } } })
+    const res = await runNotifyOwners([A], d)
+    expect(res).toMatchObject({ code: 0, stdout: 'Already notified (skipped): BCIN-1\nNo run awaits its owner; no Teams notice.\n' })
+    expect(d.posts).toEqual([])
+    expect(d.written).toEqual([])
+  })
+
+  it('a run whose earlier notice failed (notified false) is retried', async () => {
+    const d = depsOf({ files: { ...FILES, [`${A}/notify.json`]: { notified: false, reason: 'no TEAMS_WEBHOOK_URL' } } })
+    await runNotifyOwners([A], d)
+    expect(d.posts).toHaveLength(1)
+  })
+
+  it('--dry-run reports already-notified runs on stderr so stdout stays the payload JSON', async () => {
+    const C = `${ROOT}/BCIN-3/20261130T0903Z-claude`
+    const files = { ...FILES, [`${A}/notify.json`]: { notified: true }, [`${C}/apply.json`]: { ...awaiting, key: 'BCIN-3' } }
+    const res = await runNotifyOwners([A, C, '--dry-run'], depsOf({ files }))
+    expect(JSON.parse(res.stdout).type).toBe('message')
+    expect(res.stderr).toBe('Already notified (skipped): BCIN-1\n')
+  })
+
   it('no awaiting run: nothing posted', async () => {
     const d = depsOf()
     const res = await runNotifyOwners([B], d)

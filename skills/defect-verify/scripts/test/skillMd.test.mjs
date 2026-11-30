@@ -118,6 +118,17 @@ describe('defect-verify SKILL.md (awaiting owner and notify-owners, V4)', () => 
     expect(step8).toMatch(/`end`[\s\S]*run\.sh notify-owners/)
     expect(step8).toMatch(/once per batch/i)
   })
+  it('the Auto mode notify-owners line is for a single defect only; batch step 8 is the only batch call', () => {
+    const line = /A pass left open[\s\S]*?(?=\n- )/.exec(section('Auto mode'))?.[0] ?? ''
+    expect(line).toMatch(/single defect/i)
+    expect(line).toMatch(/batch[\s\S]*step 8/i)
+    const before8 = auto.split(/\n8\. /)[0]
+    expect(before8).not.toContain('run.sh notify-owners')
+  })
+  it('notify-owners is idempotent: a run already notified is skipped', () => {
+    const step8 = /\n8\. [\s\S]*$/.exec(auto)?.[0] ?? ''
+    expect(step8).toMatch(/already[\s\S]*notified[\s\S]*skipped/i)
+  })
   it('saves the owner verb output as owner.json for the card', () => {
     expect(section('Auto mode')).toContain('> "<RUN_DIR>/owner.json"')
   })
