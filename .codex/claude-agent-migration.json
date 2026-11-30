@@ -18,6 +18,7 @@
     "qa-reviewer.toml",
     "qa-summary-refactor.toml",
     "qa-test-explore-improver.toml",
+    "qa-test-plan-drafter.toml",
     "qa-test-run-lane.toml",
     "qa-wdio-planner.toml",
     "qa-wiki-compiler.toml",

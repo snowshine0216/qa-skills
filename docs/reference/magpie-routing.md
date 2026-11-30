@@ -67,6 +67,7 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | agent | `wdio-fix-diagnoser` | `group/qa-opus-high` | WDIO fix diagnosis |
 | agent | `defect-verify-inclusion` | `group/qa-sonnet-medium` | Defect ticket read and build inclusion |
 | agent | `defect-verify-browser` | `group/qa-sonnet-high` | Defect fix confirmation in the browser |
+| agent | `qa-test-plan-drafter` | `group/qa-sonnet-high` | Test-plan skeleton draft |
 | agent | `qa-test-run-lane` | `group/qa-sonnet-high` | Test-run lane in the browser |
 | tier | any other `opus` request | `group/qa-opus-high` |  |
 | tier | any other `sonnet` request | `group/qa-sonnet-high` |  |
