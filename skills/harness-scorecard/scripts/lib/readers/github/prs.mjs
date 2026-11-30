@@ -5,6 +5,7 @@
 import { extractJiraKeys } from '../shared/jiraKeys.mjs'
 import { extractTcIds } from '../shared/tcIds.mjs'
 import { parseAiQaBlock } from './aiQa.mjs'
+import { parseResultsBlock } from '../../../../../../lib/ai-qa/resultsBlock.mjs'
 import { firstCiGreen } from './checks.mjs'
 
 const STATES = new Set(['OPEN', 'CLOSED', 'MERGED'])
@@ -33,6 +34,14 @@ export const validatePrRecord = (record) => {
 
 export const createdOnOrAfter = (cutoff) => (record) => record.createdAt.slice(0, 10) >= cutoff
 
+const SHA256 = /^sha256:[0-9a-f]{64}$/
+// The approved plan digest an ai-qa block names (qa-wdio-fix-jobs fix_plan.json approval), the exact PR ↔ run join.
+const planDigestsOf = (body) => {
+  const parsed = parseResultsBlock(body)
+  const digest = parsed.state === 'valid' ? parsed.approval?.authorizationDigest : null
+  return typeof digest === 'string' && SHA256.test(digest) ? [digest] : []
+}
+
 export const prFacts = (record, repo) => {
   const text = [record.title, record.body ?? '', record.headRefName].join('\n')
   const aiQa = parseAiQaBlock(record.body)
@@ -42,7 +51,7 @@ export const prFacts = (record, repo) => {
     headRefName: record.headRefName,
     keys: extractJiraKeys(text),
     tcs: [...new Set([...extractTcIds(text), ...aiQa.tcs])],
-    aiQa,
+    aiQa, planDigests: planDigestsOf(record.body),
     firstCiGreen: firstCiGreen(record.statusCheckRollup),
   }
 }

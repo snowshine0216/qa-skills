@@ -1,4 +1,5 @@
 // Settle: a direct fix (qa-wdio-fix-jobs) with no recorded PR finds its PR on GitHub. Pure.
+// First by its approved plan digest (the PR body's ai-qa approval.authorizationDigest, exact, any date); else:
 // ADR 0044's lesson: never depend on the agent remembering to record (pr-link events). A direct row
 // without a PR claims the earliest web-dossier PR opened on or after its first activity (row date) and
 // within 30 days, that changes one of its spec files (fix_plan.json spec paths, or the TC's spec path),
@@ -42,7 +43,18 @@ const inWindow = (row) => (p) => {
   return gap >= 0 && gap <= PR_JOIN_DAYS
 }
 
+// Exact join: the PR body's ai-qa approval.authorizationDigest is one of the run's approved plan digests. It needs no
+// date window, since a digest names exactly one approved plan.
+const digestPr = (row, prList, claimed) => {
+  const digests = new Set(row.facts.planDigests ?? [])
+  if (digests.size === 0) return null
+  const pr = earliest(prList.filter((p) => p.repo === REPO && !claimed.has(prKey(p)) && (p.planDigests ?? []).some((d) => digests.has(d))))
+  return pr ? { pr, by: 'plan-digest' } : null
+}
+
 const searchedPr = (row, prList, claimed) => {
+  const exact = digestPr(row, prList, claimed)
+  if (exact) return exact
   const open = prList.filter((p) => p.repo === REPO && !claimed.has(prKey(p)) && inWindow(row)(p))
   return SEARCHES.reduce((found, [by, test]) => {
     if (found) return found

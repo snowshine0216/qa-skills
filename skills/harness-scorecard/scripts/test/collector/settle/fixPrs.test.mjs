@@ -13,6 +13,20 @@ const prMap = (...prs) => new Map(prs.map((p) => [`${p.repo}#${p.number}`, p]))
 const facts = (rows, tc, date) => rows.find((r) => r.id === `fix:direct:${tc}:${date}`).facts
 
 describe('matchFixPrs (T13c, ADR 0044 amendment)', () => {
+  it('plan-digest match: a PR whose ai-qa block carries the run\'s approved plan digest wins, before any fuzzy match', () => {
+    const D = 'sha256:' + 'a'.repeat(64)
+    const prs = prMap(pr(1, '2026-11-04', { files: [SPEC] }), pr(9, '2026-11-20', { planDigests: [D], state: 'MERGED', mergedAt: '2026-11-21T01:00:00Z' }))
+    const out = matchFixPrs([fix('TC1', '2026-11-03', { specPaths: [SPEC], planDigests: [D] })], prs)
+    expect(facts(out, 'TC1', '2026-11-03')).toMatchObject({ pr: `${WD}#9`, prSource: 'github-match', prMatchedBy: 'plan-digest' })
+  })
+
+  it('a plan-digest match ignores the 30-day window (the digest is exact), but never claims a PR twice', () => {
+    const D = 'sha256:' + 'b'.repeat(64)
+    const prs = prMap(pr(9, '2026-12-30', { planDigests: [D] }))
+    const out = matchFixPrs([fix('TC1', '2026-11-03', { planDigests: [D] }), fix('TC2', '2026-11-03', { planDigests: [D] })], prs)
+    expect([facts(out, 'TC1', '2026-11-03').pr, facts(out, 'TC2', '2026-11-03').pr].filter(Boolean)).toHaveLength(1)
+  })
+
   it('spec-file match: the earliest PR on or after the run that changes its spec file', () => {
     const prs = prMap(pr(1, '2026-11-01', { files: [SPEC] }), pr(2, '2026-11-05', { files: [SPEC] }), pr(3, '2026-11-04'))
     const out = matchFixPrs([fix('TC1', '2026-11-03', { specPaths: [SPEC] })], prs)

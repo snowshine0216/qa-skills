@@ -50,6 +50,14 @@ describe('prFacts', () => {
     expect(facts.keys).toEqual(['QAC-569'])
   })
 
+  it('carries the approved plan digest of a valid ai-qa block, [] otherwise', () => {
+    const D = `sha256:${'c'.repeat(64)}`
+    const block = { schema: 'ai-qa/v1', kind: 'ai-fix', tcsFixed: ['TC00001_01'], tcsNotFixed: [], approval: { approved: true, authorizationDigest: D } }
+    const body = '```ai-qa\n' + JSON.stringify(block) + '\n```'
+    expect(prFacts(raw({ body }), 'mstr-kiai/web-dossier').planDigests).toEqual([D])
+    expect(prFacts(raw(), 'mstr-kiai/web-dossier').planDigests).toEqual([])
+  })
+
   it('never carries the body or the raw checks', () => {
     const facts = prFacts(raw(), 'mstr-kiai/web-dossier')
     expect(facts).not.toHaveProperty('body')
