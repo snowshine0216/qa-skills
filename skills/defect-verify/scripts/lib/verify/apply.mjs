@@ -1,8 +1,8 @@
-// The `apply` verb: label a defect (and on pass, close it) once the human has approved the verdict.
+// The `apply` verb: label a defect and, when enabled for a pass, close it once the verdict is approved.
 // All I/O arrives through deps:
 //   env   runJira(args)   fetchTransitions(key, env) -> transitions[]   now()
 //   appendTrace(runDir, record)   writeJson(path, value)
-// Only a pass reads the transitions; a transition problem exits 3 before any Jira write.
+// Only a pass with closing enabled reads transitions; a transition problem exits 3 before any Jira write.
 // A confirmed apply with --run-dir is refused (exit 2, nothing written, no Jira call) until the run's
 // approve-verdict step closed ok (stepGate.mjs); it also reads the trace through deps.readTrace.
 // An auto-mode run (--run-dir whose mode.json says auto, runMode.mjs) implies --confirmed and has no gate,
@@ -35,8 +35,8 @@ const renderStep = (s) => {
 
 export const renderPlan = (plan) => plan.map(renderStep).join('\n')
 
-const resolveTransition = async (key, verdict, { env, fetchTransitions }) => {
-  if (verdict !== 'pass') return null
+const resolveTransition = async (key, verdict, closeEnabled, { env, fetchTransitions }) => {
+  if (verdict !== 'pass' || !closeEnabled) return null
   return pickCloseTransition(await fetchTransitions(key, env), env.DEFECT_VERIFY_CLOSE_TRANSITION)
 }
 
@@ -122,14 +122,15 @@ export const runApply = async (args, deps) => {
   }
   const refusal = blockedGate(req, deps) ?? (await applyGate(req, deps))
   if (refusal) return refusal
+  const closeEnabled = !req.auto || deps.env.DEFECT_VERIFY_AUTO_CLOSE === 'true'
   let transition
   try {
-    transition = await resolveTransition(req.key, req.verdict, deps)
+    transition = await resolveTransition(req.key, req.verdict, closeEnabled, deps)
   } catch (e) {
     const res = result(3, '', `Close transition for ${req.key}: ${e.message}\nNothing was changed in Jira.\n`)
     return finish(req, { plan: null, transition: null, outcome: 'failed', error: e.message }, res, deps)
   }
-  const plan = buildApplyPlan({ key: req.key, verdict: req.verdict, transition })
+  const plan = buildApplyPlan({ key: req.key, verdict: req.verdict, transition, close: closeEnabled })
   if (!req.confirmed) {
     return finish(req, { plan, transition, outcome: 'planned' }, result(4, PLAN_HEADER + renderPlan(plan) + '\n', ''), deps)
   }

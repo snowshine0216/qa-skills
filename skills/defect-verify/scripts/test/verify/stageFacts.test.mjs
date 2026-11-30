@@ -82,6 +82,18 @@ describe('stageFactsOf', () => {
     expect(stageFactsOf({ apply: { ...apply, outcome: 'failed', exitCode: 3 } })).toMatchObject({ label_applied: 0, transition: 'failed' })
   })
 
+  it('reports no transition for a label-only pass even when the label write fails', () => {
+    const labelOnly = { ...apply, plan: apply.plan.slice(0, 1), transition: null }
+    expect(stageFactsOf({ apply: labelOnly })).toMatchObject({ label_applied: 1, transition: 'none' })
+    expect(stageFactsOf({ apply: { ...labelOnly, outcome: 'failed', exitCode: 3 } }))
+      .toMatchObject({ label_applied: 0, transition: 'none' })
+  })
+
+  it('still reports a failed close lookup when no plan could be built', () => {
+    const unresolved = { ...apply, plan: null, transition: null, outcome: 'failed', exitCode: 3 }
+    expect(stageFactsOf({ apply: unresolved })).toMatchObject({ label_applied: 0, transition: 'failed' })
+  })
+
   it('a field the artifact lacks is null, never guessed', () => {
     const facts = stageFactsOf({ inclusion: { key: 'X' }, cases: { key: 'X' }, results: { key: 'X' }, apply: { key: 'X' }, receipt: { issue: 'X' } })
     expect(facts).toMatchObject({

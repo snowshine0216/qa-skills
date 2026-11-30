@@ -18,12 +18,13 @@ describe('defect-verify SKILL.md (auto mode)', () => {
     expect(md).toContain('run.sh list [--mine] [--json]')
     expect(md).toContain('run.sh owner <KEY> --json')
   })
-  it('has an Auto mode section: no approve gates, comment and label for every verdict, pass closes, mention the QA owner', () => {
+  it('documents ungated comments and labels, QA owner mentions and opt-in auto-close', () => {
     const auto = section('Auto mode')
     expect(auto).not.toBe('')
     expect(auto).toMatch(/no `approve-cases` or `approve-verdict`/)
     expect(auto).toMatch(/every verdict/i)
-    expect(auto).toMatch(/pass.*clos/i)
+    expect(auto).toMatch(/pass.*open for the QA owner/i)
+    expect(auto).toContain('DEFECT_VERIFY_AUTO_CLOSE=true')
     expect(auto).toMatch(/to: \[accountId\]/)
     expect(auto).toMatch(/source: none/)
   })
@@ -37,8 +38,8 @@ describe('defect-verify SKILL.md (auto mode)', () => {
 // docs/2026-11-28-defect-verify-auto-parallel/SPEC.md
 describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blocked and daily-comment rules)', () => {
   const auto = section('Auto batch')
-  it('is version 3.5.0', () => {
-    expect(front).toMatch(/^version: 3\.5\.0$/m)
+  it('is version 3.6.0', () => {
+    expect(front).toMatch(/^version: 3\.6\.0$/m)
   })
   it('dispatches the Sonnet defect-verify-inclusion agent for every defect in one message, with the stage marker', () => {
     expect(auto).toContain('agentName: "defect-verify-inclusion"')

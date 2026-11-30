@@ -59,7 +59,8 @@ const verdictFacts = (results, apply) => {
 }
 
 const transitionOf = (apply) => {
-  if (apply.outcome === 'failed' && (apply.transition || apply.verdict === 'pass')) return 'failed'
+  const closeLookupFailed = apply.verdict === 'pass' && !Array.isArray(apply.plan)
+  if (apply.outcome === 'failed' && (apply.transition || closeLookupFailed)) return 'failed'
   return apply.outcome === 'applied' && apply.transition ? 'closed' : 'none'
 }
 

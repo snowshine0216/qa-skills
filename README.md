@@ -64,7 +64,7 @@ QA skills are available immediately after checkout:
 | `mobile-app` | Fetch, install, and upgrade the Library app on the iOS Simulator and Android emulator |
 | `qa-wdio-author` | Turn approved automation candidates into WDIO work |
 | `qa-wdio-fix-jobs` | Diagnose and repair failing Library WDIO Jenkins jobs |
-| `defect-verify` | Human-invoked: verify your Ready For Validation defects (fix in env, browser check), record each step's time, tokens and cost, and, once you approve, comment, label and close |
+| `defect-verify` | Human-invoked verification of Ready For Validation defects with Jira evidence comments, verdict labels, and optional auto-close |
 | `automation-review` | Review a Jenkins view's failed WDIO jobs into a report, hand-check, and queue owner-approved Jira / fix actions |
 | `qa-summary` | Produce a QA summary from an approved plan and run |
 | `jira-cli` | Jira command-line wrapper |
@@ -141,17 +141,16 @@ node lib/qa-plans/cli.mjs validate-run <run-directory>
 
 ## Verify Ready For Validation defects
 
-`/defect-verify` is human-invoked only. It lists your Ready For Validation defects (assignee or reporter, oldest update first), then for the one you pick it:
+`/defect-verify` lists the QA consumption team's Ready For Validation defects. Use `list --mine` for your own queue. It checks that the fix is in the test environment with `build-inclusion` and verifies it in the browser with `strategy-test`.
 
-1. proves the fix is in the test env with `build-inclusion`;
-2. confirms it in the browser with `strategy-test`, using a case list you approve;
-3. asks you to confirm the verdict, then posts the Jira comment and labels the ticket:
-   `ai-verify-pass` (and closes it), `ai-verify-failed`, or `ai-verify-blocked` (both stay open).
+By default, auto mode posts the comment and labels the ticket `ai-verify-pass`, `ai-verify-failed`, or `ai-verify-blocked`. Passed defects stay open for the QA owner to close. Set `DEFECT_VERIFY_AUTO_CLOSE=true` in the primary checkout's `.env` or in the environment to close passed defects automatically.
+
+The example below uses interactive mode, which asks for approval of the case list and the verdict before applying Jira changes.
 
 ```bash
 bash skills/defect-verify/scripts/run.sh list
 bash skills/defect-verify/scripts/run.sh pilot sample --seed 7                    # read-only pilot: 5 random RTT defects (filter 30581)
-bash skills/defect-verify/scripts/run.sh start BCIN-1                             # RUN_DIR under <main checkout>/output/defect-verify/
+bash skills/defect-verify/scripts/run.sh start BCIN-1 --mode interactive          # RUN_DIR under <main checkout>/output/defect-verify/
 bash skills/defect-verify/scripts/run.sh step "$RUN_DIR" read-ticket open        # …close --status ok; one pair per step
 bash skills/defect-verify/scripts/run.sh apply BCIN-1 --verdict pass --run-dir "$RUN_DIR"             # prints the plan, writes nothing
 bash skills/defect-verify/scripts/run.sh apply BCIN-1 --verdict pass --run-dir "$RUN_DIR" --confirmed # after you approve
@@ -159,8 +158,8 @@ bash skills/defect-verify/scripts/run.sh end "$RUN_DIR"                         
 ```
 
 Every run writes to the main checkout's `output/defect-verify/<KEY>/<run>/` (evidence, trace, and
-`cost_report.md` with per-step time, tokens and USD). A pass closes the ticket with the transition that
-leads to Done; set `DEFECT_VERIFY_CLOSE_TRANSITION` to force a name. See
+`cost_report.md` with per-step time, tokens and USD). Closures use the transition that leads to Done.
+Set `DEFECT_VERIFY_CLOSE_TRANSITION` to specify a transition by name. See
 [`skills/defect-verify/SKILL.md`](skills/defect-verify/SKILL.md).
 
 ## Mobile app testing (iOS Simulator and Android emulator)
