@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/index.mjs'
-import { attemptWindows, buildDefectRecord, harnessVersionOf, verdictOf } from '../../lib/verify/taskMetrics.mjs'
+import { readFileSync } from 'node:fs'
+import { attemptWindows, buildDefectRecord, harnessVersionOf, NO_ENV, NO_READY_ENV_REASON, outcomeOf, verdictOf } from '../../lib/verify/taskMetrics.mjs'
 
 const T = (hhmmss) => `2026-11-21T${hhmmss}.000Z`
 const cost = (usd, model = 'claude-opus-5-5', tokens = 10) => ({ transcriptFound: true, usd, models: { [model]: { tokens: { input: tokens, output: 0, cacheRead: 0, cacheCreation: 0 }, usd } } })
@@ -20,6 +21,28 @@ describe('verdictOf', () => {
     expect(verdictOf({ results: { verdict: 'not-testable' } })).toBe('NOT_TESTABLE')
     expect(verdictOf({ results: { verdict: 'failed' } })).toBe('NOT_FIXED')
     expect(verdictOf({})).toBeNull()
+  })
+})
+
+describe('outcomeOf NO_ENV (SPEC defect-verify-verdicts V5)', () => {
+  const noEnv = { nextAction: 'UNKNOWN', reason: NO_READY_ENV_REASON }
+  it('a run with no verdict whose inclusion found no ready env is NO_ENV', () => {
+    expect(NO_ENV).toBe('NO_ENV')
+    expect(outcomeOf({ inclusion: noEnv })).toEqual({ verdict: 'NO_ENV', skipReason: 'NO_ENV' })
+  })
+  it('a verdict wins over no ready env', () => {
+    expect(outcomeOf({ inclusion: noEnv, results: { verdict: 'blocked' } })).toEqual({ verdict: 'BLOCKED', skipReason: null })
+  })
+  it('any other UNKNOWN reason stays unrecorded', () => {
+    expect(outcomeOf({ inclusion: { nextAction: 'UNKNOWN', reason: 'no linked PR' } })).toBeNull()
+    expect(outcomeOf({ inclusion: { nextAction: 'VERIFY', reason: NO_READY_ENV_REASON } })).toBeNull()
+  })
+  it('the inclusion agent writes the exact reason and names the constant (both runtimes)', () => {
+    for (const dir of ['.claude', '.github']) {
+      const doc = readFileSync(new URL(`../../../../../${dir}/agents/defect-verify-inclusion.agent.md`, import.meta.url), 'utf8')
+      expect(doc).toContain(`"reason":"${NO_READY_ENV_REASON}"`)
+      expect(doc).toContain('NO_READY_ENV_REASON')
+    }
   })
 })
 

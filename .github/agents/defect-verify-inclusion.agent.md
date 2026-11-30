@@ -22,7 +22,8 @@ survive between calls.
 3. `bash skills/defect-verify/scripts/run.sh envs <KEY> --json` → pick the first `ready` row's `slot`. If no row is
    `ready` and the task names a `FALLBACK_SLOT=` (the fallback is on), use that slot and say so in `ticket.json`.
    If the task names no `FALLBACK_SLOT=`, never substitute a slot: write `{"nextAction":"UNKNOWN","reason":"no ready env"}`
-   to `inclusion.json` in step 5 without running the check, and set `"slot": null`.
+   to `inclusion.json` in step 5 without running the check, and set `"slot": null`. Write the reason exactly: it is
+   `NO_READY_ENV_REASON` in `skills/defect-verify/scripts/lib/verify/taskMetrics.mjs`, and `end` records the run as `NO_ENV`.
 4. Write `<RUN_DIR>/ticket.json`:
    `{ "key", "summary", "prs": [urls], "envs": <envs rows>, "slot", "slotSource": "ticket"|"fallback",
      "repro": "<steps, expected, actual, objects/dashboards/projects named, in at most 15 lines>",

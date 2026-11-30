@@ -1,12 +1,12 @@
 // Pure: what a run's trace is missing (SPEC-verify-metrics V4). A stage counts as present when the trace
 // has any window for it, whatever its status (ok, failed, skipped, or still open).
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
-import { SKIPPED } from './taskMetrics.mjs'
+import { NO_ENV, SKIPPED } from './taskMetrics.mjs'
 
 const FULL = Object.freeze(['read-ticket', 'build-inclusion', 'case-list', 'approve-cases', 'browser-confirm', 'verdict', 'approve-verdict', 'comment', 'apply'])
 // An auto-mode run has no human gate (auto-mode A1): no approve-cases or approve-verdict. Any other mode
 // (interactive, or a legacy run without mode.json) expects them. A NOT_TESTABLE run expects the same stages as
-// the other verdicts (V3.5); browser-confirm may be recorded as skipped.
+// the other verdicts (V3.5); browser-confirm may be recorded as skipped. A NO_ENV run (V5) expects what SKIPPED does.
 const HUMAN_GATES = Object.freeze(['approve-cases', 'approve-verdict'])
 const AUTO = Object.freeze(FULL.filter((s) => !HUMAN_GATES.includes(s)))
 const SKIPPED_STAGES = Object.freeze(['read-ticket', 'build-inclusion'])
@@ -20,7 +20,7 @@ const SCREENSHOTS = Object.freeze({ file: 'screenshots/', stage: 'browser-confir
 
 /** The stages a run with this agent_verdict, in this mode (auto | interactive), should have traced. */
 export const expectedStages = (verdict, mode) => {
-  if (verdict === SKIPPED) return [...SKIPPED_STAGES]
+  if (verdict === SKIPPED || verdict === NO_ENV) return [...SKIPPED_STAGES]
   return [...(mode === 'auto' ? AUTO : FULL)]
 }
 

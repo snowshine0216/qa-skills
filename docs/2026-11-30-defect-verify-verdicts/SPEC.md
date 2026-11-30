@@ -21,6 +21,7 @@ Before this change:
 | `BLOCKED` | `blocked` | `ai-verify-blocked` | comment + label | **the check was attempted and could not run** (credentials, fixture, data, inclusion UNKNOWN) after the workarounds were tried | yes, once a person unblocks it |
 | `NOT_TESTABLE` *(new)* | `not-testable` | `ai-verify-not-testable` *(new)* | comment + label | the AI can never verify it (native mobile, Workstation desktop, third-party tool, hardware, needs human judgement) | **no**: the queue hides it |
 | `SKIPPED` | — | none | none | **not attempted**: the fix is not on the env yet (AWAIT_ENV_UPGRADE / WAITING_FOR_BUILD) | yes, automatically |
+| `NO_ENV` *(V5)* | — | none | none | **not attempted**: no env with the ticket's repro host is configured (`QA_ENV_<SLOT>` keys) and the fallback is off | yes, once the env slot is configured |
 
 Jira-settle states for a `pass` (scorecard, read from Jira status):
 
@@ -94,6 +95,18 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
   batch, after `end`; it is the only batch call (the per-run call is for a single defect only). A run whose
   `notify.json` already has `notified: true` is skipped and reported as already notified (idempotent).
 - Not in scope: Teams buttons that write back (needs a bot / Power Automate flow).
+
+## V5 No ready env is NO_ENV (defect-verify 3.7.1)
+
+- V5.1 With no `ready` env row and the fallback off, the inclusion agent writes `inclusion.json`
+  `{"nextAction":"UNKNOWN","reason":"no ready env"}` (`NO_READY_ENV_REASON` in `taskMetrics.mjs`) and `ticket.json`
+  `"slot": null`. A run with no verdict and that inclusion is recorded by `end` as `agent_verdict: NO_ENV` with
+  `context.skip_reason: NO_ENV`, so its cost reaches the scorecard instead of being dropped. Before V5 it wrote no record.
+- V5.2 No comment, no label, never `blocked`. The trace expects the same stages as SKIPPED (`read-ticket`,
+  `build-inclusion`).
+- V5.3 The scorecard shows the chip "No env · not configured" (pending tone), a legend line, its own mix count, and
+  the Next step "configure the env slot" (with `: <slots>` when the record has `context.no_env_slots`).
+- Not in scope: `context.no_env_slots` is not written yet; `end` does not read `ticket.json`.
 
 ## Acceptance
 

@@ -427,6 +427,18 @@ describe('writeEndMetrics for a run skipped at build-inclusion (SPEC-verify-metr
     })
   }
 
+  it('inclusion UNKNOWN "no ready env" with no verdict writes a valid NO_ENV record (V5)', async () => {
+    const runDir = skippedRun('UNKNOWN')
+    writeFileSync(join(runDir, 'inclusion.json'), JSON.stringify({ nextAction: 'UNKNOWN', reason: 'no ready env' }))
+    expect(await writeEndMetrics(runDir, deps)).toBe('')
+    const [{ record, errors }] = readTaskMetrics(runDir)
+    expect(errors).toEqual([])
+    expect(validateTaskMetrics(record, { runDir })).toEqual([])
+    expect(record).toMatchObject({ agent_verdict: 'NO_ENV', llm_cost_source: 'transcript' })
+    expect(record.attempts.at(-1).outcome).toBe('NO_ENV')
+    expect(record.context).toMatchObject({ skip_reason: 'NO_ENV', trace_complete: 1, stages_missing: 0 })
+  })
+
   it('inclusion UNKNOWN with no verdict keeps the warning and writes nothing', async () => {
     const runDir = skippedRun('UNKNOWN')
     expect(await writeEndMetrics(runDir, deps)).toMatch(/task metrics not written: no verdict/)

@@ -2,7 +2,7 @@
 name: defect-verify
 disable-model-invocation: true
 description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, and notify-owners posts one Teams card listing them. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
-version: 3.7.0
+version: 3.7.1
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -101,7 +101,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `INSTALL_APP` | install with `mobile-app`, re-check |
    | `AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD` | auto mode with `DEFECT_VERIFY_FALLBACK=true`: try the [fallback env](#auto-batch-parallel) first. Otherwise **skip**: no label, no comment. Tell the human the fix is not in the env yet and when to re-check. Never mark it blocked. Do not pass `--allow-upgrade` unless the env owner approved. Still run `end`: it writes a `SKIPPED` record with what the run cost |
    | `CONFIRM_IN_UI` | go to step 3; the case list starts with a case that checks each changed string in the served UI (step 1a of issue-confirmation). Never propose `blocked` for this alone |
-   | `UNKNOWN` | propose `blocked` and name the missing evidence |
+   | `UNKNOWN` | propose `blocked` and name the missing evidence. Except **no ready env** (reason `no ready env`: no env row is `ready` and the fallback is off): not attempted, recorded as `NO_ENV`; no comment, no label. Tell the human which `QA_ENV_<SLOT>` keys to configure, and still run `end` |
 
    Before step 3, decide whether the AI can test this defect at all. A surface strategy-test can never drive (native
    mobile, Workstation desktop, a third-party tool), hardware, or a check that needs human judgement is `not-testable`
@@ -117,9 +117,11 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    | `blocked` | `BLOCKED` | **the check was attempted and could not run** (credentials, fixture, data, inclusion `UNKNOWN`) after the workarounds were tried | `ai-verify-blocked` | stays in Ready For Validation | yes, once a person unblocks it |
    | `not-testable` | `NOT_TESTABLE` | the AI can never verify it (native mobile, Workstation desktop, a third-party tool, hardware, needs human judgement) | `ai-verify-not-testable` | stays in Ready For Validation, never transitioned | no: the queue hides it |
    | (none) | `SKIPPED` | **not attempted**: the fix is not in the env yet (`AWAIT_ENV_UPGRADE`, `WAITING_FOR_BUILD`) | none, and no comment | unchanged | yes, automatically |
+   | (none) | `NO_ENV` | **not attempted**: no env with the ticket's repro host is configured and the fallback is off (inclusion `UNKNOWN`, reason `no ready env`) | none, and no comment | unchanged | yes, once the env slot is configured |
 
    BLOCKED and SKIPPED differ: BLOCKED means the check was attempted and could not run; SKIPPED means it was not
-   attempted because the fix is not in the env yet.
+   attempted because the fix is not in the env yet; NO_ENV means it was not attempted because no env with the
+   ticket's repro host is configured.
 
    In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
 
@@ -256,7 +258,7 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    Before dispatching, read the toggle once: `bash skills/defect-verify/scripts/run.sh fallback --json` prints
    `{ "enabled": …, "slot": … }` from the env and `.env`, the same way triage reads it. Add the line
    `\nFALLBACK_SLOT=<slot>` (its `slot`, default `TEC_L_1183620`) only when `enabled` is true
-   (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback slot: a ticket with no `ready` env gets `UNKNOWN`, which becomes `blocked` only after the guard in step 6.
+   (`DEFECT_VERIFY_FALLBACK=true`). Without it the agent never substitutes a fallback slot: a ticket with no `ready` env gets `UNKNOWN` with reason `no ready env`, recorded as `NO_ENV` (step 6).
 
    (Claude Code: `subagent_type: "defect-verify-inclusion"`; Copilot: `runSubagent({ agentName: "defect-verify-inclusion", … })`;
    Codex: the `defect-verify-inclusion` role.) The agent's model is `sonnet`, pinned in its `.agent.md`. Each one writes
@@ -294,7 +296,9 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    every workaround tried (another `ready` env, the fallback env (when it is on), another gate-passing account, an inventory object,
    creating the fixture) and why each failed. If a workaround was not tried, try it first. Without the evidence,
    `comment` and `apply --verdict blocked` are refused (exit 2). `wait`, `install` and an untried `unknown` are not
-   blocked: skip them with no comment.
+   blocked: skip them with no comment. An `unknown` whose reason is no ready env (`no ready env`: no env row is
+   `ready` and the fallback is off) is never blocked: it is recorded as `NO_ENV` with no comment and no label; run
+   `end` for it.
 7. **One comment per ticket per day.** Before writing a comment:
 
    ```bash
@@ -375,8 +379,9 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 - **What it holds:**
   - `task_type: defect_verification`.
   - `agent_verdict`: FIXED, NOT_FIXED, BLOCKED or NOT_TESTABLE, taken from `apply.json`, else `results.json`. It is `SKIPPED`, with
-    `context.skip_reason`, when the run stopped at build-inclusion `AWAIT_ENV_UPGRADE` or `WAITING_FOR_BUILD`. Run `end`
-    for a skipped defect too.
+    `context.skip_reason`, when the run stopped at build-inclusion `AWAIT_ENV_UPGRADE` or `WAITING_FOR_BUILD`. It is
+    `NO_ENV` (`context.skip_reason: NO_ENV`) when no ready env was found and the fallback is off (`inclusion.json`
+    `UNKNOWN`, reason `no ready env`). Run `end` for a skipped or no-env defect too.
   - `reference_verdict: null`; the scorecard settles verdicts through Jira.
   - `build_id`, from the inclusion target. `round_id` is the run id.
   - One `verify` attempt per `read-ticket` open.
@@ -403,7 +408,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - from `notify.json`: `owner_notified` (0/1; null when notify-owners did not run);
   - `trace_complete` and `stages_missing` (a verdict run, NOT_TESTABLE included, expects every stage; an auto-mode
     run expects no `approve-cases` or `approve-verdict`; a NOT_TESTABLE `browser-confirm` may be `skipped`; a SKIPPED
-    run expects only `read-ticket` and `build-inclusion`);
+    or NO_ENV run expects only `read-ticket` and `build-inclusion`);
   - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
   - `effort`: the run's most-used thinking effort, null when the transcript names none (never guessed).
 

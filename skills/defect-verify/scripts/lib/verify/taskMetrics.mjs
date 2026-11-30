@@ -12,12 +12,19 @@ export const verdictOf = ({ apply, results } = {}) => VERDICTS[apply?.verdict] ?
 export const SKIPPED = 'SKIPPED'
 const SKIP_ACTIONS = new Set(['AWAIT_ENV_UPGRADE', 'WAITING_FOR_BUILD'])
 
-/** The run's verdict, else SKIPPED with the inclusion nextAction that stopped it; null when neither. */
+// SPEC defect-verify-verdicts V5: no env row is ready and the fallback is off. The inclusion agent
+// (defect-verify-inclusion.agent.md step 3) writes inclusion.json {"nextAction":"UNKNOWN","reason":NO_READY_ENV_REASON}.
+export const NO_ENV = 'NO_ENV'
+export const NO_READY_ENV_REASON = 'no ready env'
+const isNoEnv = (inclusion) => inclusion?.nextAction === 'UNKNOWN' && inclusion?.reason === NO_READY_ENV_REASON
+
+/** The run's verdict, else SKIPPED with the inclusion nextAction that stopped it, else NO_ENV; null when none. */
 export const outcomeOf = (files = {}) => {
   const verdict = verdictOf(files)
   if (verdict !== null) return { verdict, skipReason: null }
   const next = files.inclusion?.nextAction
-  return SKIP_ACTIONS.has(next) ? { verdict: SKIPPED, skipReason: next } : null
+  if (SKIP_ACTIONS.has(next)) return { verdict: SKIPPED, skipReason: next }
+  return isNoEnv(files.inclusion) ? { verdict: NO_ENV, skipReason: NO_ENV } : null
 }
 
 export const harnessVersionOf = (skillMd) => {

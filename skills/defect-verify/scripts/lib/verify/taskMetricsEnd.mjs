@@ -1,7 +1,8 @@
 // The metrics part of `end` (SPEC D5, SPEC-verify-metrics V1/V2): gather run files, price the run's
 // usage once (runUsage.mjs) into attempts and steps (runSteps.mjs), add the stage facts (stageFacts.mjs),
 // write one defect_verification record. Never throws: problems are warning text. A run with no verdict
-// that build-inclusion stopped (AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD) is recorded as SKIPPED (V3).
+// that build-inclusion stopped (AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD) is recorded as SKIPPED (V3); one with no
+// ready env and the fallback off is recorded as NO_ENV (defect-verify-verdicts V5).
 //   deps: readTrace, loadSession (loadSessionUsage), readJson(path) (throws if absent), readText(path), isFile(path),
 //         listDir(path), writeTaskMetrics(runDir, record), now(), skillMdPath,
 //         sessionPeers({ runDir, sessionId }) -> other run dirs stamped by the same session (optional; [] = single run),
