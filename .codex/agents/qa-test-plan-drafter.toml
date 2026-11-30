@@ -1,6 +1,6 @@
 name = "qa-test-plan-drafter"
 description = "Writes the short skeleton draft of one qa-test-plan (skeleton step 5) from the sources the main session already gathered in plan.md Context. Uses the plan template, global TC ids, fixed categories with reasons for empty ones, and coverage rows that point to real cases. It does not ask the owner anything, freeze, approve or touch Jira."
-model_reasoning_effort = "high"
+model_reasoning_effort = "medium"
 sandbox_mode = "workspace-write"
 developer_instructions = '''
 ## Codex adaptation

@@ -199,14 +199,21 @@ When the human asks to verify several (or all) defects (the default queue is the
 3. Interactive runs: present **all case lists in one message** for one approval (auto-mode runs skip this step). When the human answers:
    - record `approve-cases` open and close (`--status ok`) in **every** run folder, or that defect's `browser-confirm` is refused;
    - ask how many minutes the review took, and record it once, in the first run folder: `node lib/task-metrics/cli/effort.mjs --run-dir "<FIRST_RUN_DIR>" --skill defect-verify --activity approve-cases --round batch --minutes <n>`.
-4. Dispatch **one `defect-verify-browser` agent per defect, in parallel** (Sonnet, effort high, pinned in its `.agent.md`). Each prompt names its own `RUN_DIR`, which attributes its cost to that defect, and starts with `DEFECT_VERIFY_STAGE=browser-confirm`, which prices it on that step:
+4. Plan, then confirm. First dispatch **one `defect-verify-planner` agent per defect, in parallel** (Opus, effort medium, pinned in its `.agent.md`); each writes that run's `cases.json` (`case-list`) and runs no browser:
+
+   ```text
+   Agent({ subagent_type: "defect-verify-planner", description: "<KEY> case-list",
+           prompt: "DEFECT_VERIFY_STAGE=case-list\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>" })
+   ```
+
+   Interactive runs approve the case lists here (step 3 above). Then dispatch **one `defect-verify-browser` agent per defect, in parallel** (Sonnet, effort high, pinned in its `.agent.md`). Each prompt names its own `RUN_DIR`, which attributes its cost to that defect, and starts with `DEFECT_VERIFY_STAGE=browser-confirm`, which prices it on that step:
 
    ```text
    Agent({ subagent_type: "defect-verify-browser", description: "<KEY> browser-confirm",
-           prompt: "DEFECT_VERIFY_STAGE=browser-confirm\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>\nCASES=approved|list" })
+           prompt: "DEFECT_VERIFY_STAGE=browser-confirm\nKEY=<KEY>\nRUN_DIR=<RUN_DIR>\nREPO=<repo root>" })
    ```
 
-   (Copilot: `runSubagent({ agentName: "defect-verify-browser", … })`; Codex: the `defect-verify-browser` role.) The agent
+   (Copilot: `runSubagent({ agentName: "defect-verify-planner" | "defect-verify-browser", … })`; Codex: the roles of the same names.) The agent
    runs `browser-confirm open`/`close` itself, writes `results.md` / `results.json`, and proposes the verdict. It never
    comments or applies.
 
@@ -234,9 +241,10 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    tickets or run build-inclusion one by one in the main thread.
 3. **Triage.** `bash skills/defect-verify/scripts/run.sh triage <RUN_DIR> <RUN_DIR> … --json` buckets every run:
    `verify` (VERIFY, CONFIRM_IN_UI), `fallback` (waiting on a non-fallback env), `wait`, `install`, `unknown`.
-4. **Verify the `verify` bucket at once, without asking.** One `defect-verify-browser` agent per defect, all in one
-   message, dispatched as in [Batch mode](#batch-mode) step 4 with `CASES=list`. Each one lists its cases
-   (`case-list`), runs them with `strategy-test`, writes `results.md` / `results.json`, and proposes the verdict. The main thread then comments and applies each one (below).
+4. **Verify the `verify` bucket at once, without asking.** One `defect-verify-planner` agent per defect (all in one
+   message), then one `defect-verify-browser` agent per defect (all in one message), dispatched as in
+   [Batch mode](#batch-mode) step 4. The planner writes `cases.json` (`case-list`); the browser agent runs those
+   cases with `strategy-test`, writes `results.md` / `results.json`, and proposes the verdict. The main thread then comments and applies each one (below).
 5. **Fall back for the `fallback` bucket** (fix not yet on the ticket's env): the fallback env is **tec-l-1183620**
    (slot `TEC_L_1183620`; `DEFECT_VERIFY_FALLBACK_ENV` overrides). For each run, in parallel with step 4:
    1. `mv <RUN_DIR>/inclusion.json <RUN_DIR>/inclusion-original.json`, reopen `build-inclusion`, and re-run

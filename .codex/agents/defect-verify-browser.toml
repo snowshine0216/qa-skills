@@ -1,5 +1,5 @@
 name = "defect-verify-browser"
-description = "Confirms one defect-verify fix in a real browser. For the one RUN_DIR it is given, it lists the cases (case-list → cases.json) or uses the approved list, runs them with the strategy-test issue-confirmation workflow, saves screenshots, writes results.md and results.json, and proposes a verdict. It never comments on, labels or transitions Jira."
+description = "Confirms one defect-verify fix in a real browser. For the one RUN_DIR it is given, it runs the planned cases in cases.json with the strategy-test issue-confirmation workflow, saves screenshots, writes results.md and results.json, and proposes a verdict. It never comments on, labels or transitions Jira."
 model_reasoning_effort = "high"
 sandbox_mode = "workspace-write"
 developer_instructions = '''
@@ -19,9 +19,8 @@ work on that step.
 1. Read `<RUN_DIR>/ticket.json` and `<RUN_DIR>/inclusion.json`. Load the `strategy-test` skill and follow its
    issue-confirmation workflow (`skills/strategy-test/workflows/issue-confirmation.md`) with `RUN_DIR` as its
    run folder.
-2. When `<RUN_DIR>/cases.json` is absent, list the cases: `run.sh step "<RUN_DIR>" case-list open`, write
-   `cases.json`, then close the step. When the task says the cases are approved, use `cases.json` as it is and
-   never change it.
+2. Run the cases in `<RUN_DIR>/cases.json` (written by the `defect-verify-planner` agent) as they are, and never
+   change it. When it is absent, stop and reply `<KEY> no cases.json`: the plan comes before the browser.
 3. `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" browser-confirm open`. Use only accounts that pass
    `bin/strategy-test-account-gate`. Run every case, saving screenshots under `<RUN_DIR>/screenshots/`. Missing
    credentials stop the run: propose `blocked` and name what is missing.
