@@ -400,8 +400,9 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - from `comment-receipt.json`: comment posted and its id;
   - from `apply.json`: label applied, transition, and `awaiting_owner` (1 for an applied pass left open);
   - from `notify.json`: `owner_notified` (0/1; null when notify-owners did not run);
-  - `trace_complete` and `stages_missing` (a NOT_TESTABLE run expects every stage up to `verdict`, then `comment` and
-    `apply`; `browser-confirm` may be `skipped`);
+  - `trace_complete` and `stages_missing` (a verdict run, NOT_TESTABLE included, expects every stage; an auto-mode
+    run expects no `approve-cases` or `approve-verdict`; a NOT_TESTABLE `browser-confirm` may be `skipped`; a SKIPPED
+    run expects only `read-ticket` and `build-inclusion`);
   - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
   - `effort`: the run's most-used thinking effort, null when the transcript names none (never guessed).
 

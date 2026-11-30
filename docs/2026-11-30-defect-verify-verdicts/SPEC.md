@@ -69,8 +69,9 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
   `comment open` and `apply --verdict not-testable` are refused (exit 2), in the same way as the blocked guard.
 - V3.3 In auto mode the comment greets and mentions the QA owner and says why the AI can't test it.
 - V3.4 `list` (both queues) leaves out tickets labelled `ai-verify-not-testable`, so they are never retried.
-- V3.5 The record verdict is `NOT_TESTABLE`, with `context.not_testable_category`. The trace expects the full stages
-  up to `verdict`, plus `comment` and `apply`. `browser-confirm` may be `skipped`.
+- V3.5 The record verdict is `NOT_TESTABLE`, with `context.not_testable_category`. The trace expects the same stages
+  as any other verdict, by mode: an auto-mode run has no `approve-cases` or `approve-verdict` (this applies to FIXED,
+  NOT_FIXED and BLOCKED too); an interactive run has every stage. `browser-confirm` may be `skipped`.
 
 ## V4 Awaiting owner + Teams notice (toggle, default on)
 

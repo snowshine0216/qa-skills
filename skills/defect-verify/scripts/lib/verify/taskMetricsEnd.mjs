@@ -107,12 +107,13 @@ const recordOf = async (runDir, deps) => {
   const screenshots = screenshotsOf(runDir, deps)
   const { entries, warning } = readRunEffort(runDir, deps)
   const effort = runEffortOf({ entries, trace })
+  const mode = readRunMode(runDir, deps)
   return {
     warning, batch: runs ? { runs, session, nowIso, harnessVersion } : null,
     record: buildDefectRecord({
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
-      facts: { mode: readRunMode(runDir, deps), effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
+      facts: { mode, effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict, mode }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
       evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null, sessionModel: session.sessionModel ?? null,
     }),
   }
