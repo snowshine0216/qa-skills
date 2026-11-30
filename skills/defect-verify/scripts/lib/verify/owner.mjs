@@ -13,12 +13,15 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 export const qaOwnerFieldId = (names) =>
   (isObject(names) ? Object.keys(names).find((id) => names[id] === QA_OWNER_FIELD_NAME) ?? null : null)
 
+// The email is kept only when Jira shows it (it usually hides it); notify-owners mentions only then (V4.4).
+const emailOf = (value) => (typeof value.emailAddress === 'string' && value.emailAddress !== '' ? { email: value.emailAddress } : {})
+
 const userOf = (value) => (isObject(value) && typeof value.accountId === 'string' && value.accountId !== ''
-  ? { accountId: value.accountId, displayName: value.displayName || value.accountId } : null)
+  ? { accountId: value.accountId, displayName: value.displayName || value.accountId, ...emailOf(value) } : null)
 
 const NONE = Object.freeze({ accountId: null, displayName: null, source: 'none' })
 
-/** A raw issue (expand=names) → { accountId, displayName, source: qa-owner|assignee|none }. Pure. */
+/** A raw issue (expand=names) → { accountId, displayName, email? , source: qa-owner|assignee|none }. Pure. */
 export const pickOwner = (issue) => {
   const fieldId = qaOwnerFieldId(issue?.names)
   const qa = fieldId ? userOf(issue?.fields?.[fieldId]) : null

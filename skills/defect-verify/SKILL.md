@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict without approval. Passed defects stay open for the owner by default. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
-version: 3.6.0
+description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, and notify-owners posts one Teams card listing them. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
+version: 3.7.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -67,7 +67,9 @@ The mode defaults to **auto** and is written to `<RUN_DIR>/mode.json` (`{ mode, 
   results.md, results.json, notes.md, raw/, pdf/
   comment.json              comment payload posted (or drafted)
   comment-receipt.json      the posted comment's id (written by run.sh comment)
-  apply.json                apply plan and outcome
+  owner.json                the owner verb's --json output (auto mode; the Teams card names this owner)
+  apply.json                apply plan and outcome (awaiting_owner: true for an applied pass left open)
+  notify.json               notify-owners outcome { notified, channel, at, reason? }
   cost_report.json, cost_report.md
   metrics/                  qa-task-metrics/v1 records and human-effort.jsonl (see Metrics)
 ```
@@ -137,7 +139,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 - **Greet and mention the QA owner** in every comment. Before writing it, run:
 
   ```bash
-  bash skills/defect-verify/scripts/run.sh owner <KEY> --json   # {"accountId","displayName","source":"qa-owner|assignee|none"}
+  bash skills/defect-verify/scripts/run.sh owner <KEY> --json > "<RUN_DIR>/owner.json"   # {"accountId","displayName","email"?,"source":"qa-owner|assignee|none"}
   ```
 
   It is read-only: the defect's QA Owner field, else its assignee. Open the comment with "Hi <displayName>," and mention
@@ -149,6 +151,9 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
   verification, the optional tec-l-1183620 fallback, and one comment per ticket per day).
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
+- A pass left open writes `apply.json` with `awaiting_owner: true`. After `end`, run
+  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner
+  (see Auto batch step 8).
 - Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
 
 ## Human gate (interactive mode, `approve-verdict`)
@@ -300,8 +305,19 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    otherwise close the run without a comment. An auto-mode `comment open` is refused (exit 2) while today's comment
    exists, and when Jira cannot be read. Every auto-mode comment ends with the line `Posted by defect-verify (AI).`, so
    the check can find it.
-8. `end` every run folder, then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID,
-   closure outcome for passed defects, and cost in one table.
+8. `end` every run folder, then notify the owners **once per batch**, naming every run folder:
+
+   ```bash
+   bash skills/defect-verify/scripts/run.sh notify-owners <RUN_DIR> <RUN_DIR> … [--dry-run]
+   ```
+
+   It builds one Teams card from the runs whose `apply.json` has `awaiting_owner` (a pass left open): one line per
+   defect (key link, summary, owner name, env, build) with an "Open in Jira" action each, and posts it to
+   `TEAMS_WEBHOOK_URL`. The owner is named in text and @mentioned only when `owner.json` has an email. `--dry-run`
+   prints the payload. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
+   turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`.
+   Then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID, closure outcome for passed
+   defects (closed or awaiting owner), and cost in one table.
 
 ## Pilot (sampling) mode
 
@@ -377,7 +393,8 @@ through `lib/task-metrics` (AGENTS.md rule 7).
   - from `results.json`: cases passed, failed and blocked, screenshots, and `not_testable_category`;
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;
-  - from `apply.json`: label applied and transition;
+  - from `apply.json`: label applied, transition, and `awaiting_owner` (1 for an applied pass left open);
+  - from `notify.json`: `owner_notified` (0/1; null when notify-owners did not run);
   - `trace_complete` and `stages_missing` (a NOT_TESTABLE run expects every stage up to `verdict`, then `comment` and
     `apply`; `browser-confirm` may be `skipped`);
   - `mode`: `auto` or `interactive` (from `mode.json`; a run without it is interactive);
@@ -411,6 +428,8 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | `DEFECT_VERIFY_JIRA_TIMEOUT_MS` | No | Timeout for each Jira command in `apply` (default 60000) |
 | `DEFECT_VERIFY_FALLBACK` | No | Set to `true` to let an auto batch fall back to another env when the fix is not on the ticket's env yet (default: off, the defect is skipped) |
 | `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) the fallback uses when `DEFECT_VERIFY_FALLBACK=true` (default `tec-l-1183620`) |
+| `DEFECT_VERIFY_TEAMS_NOTIFY` | No | Set to `false` to turn off the notify-owners Teams card (default: on) |
+| `TEAMS_WEBHOOK_URL` | For notify-owners | Teams incoming webhook, read from the env only (never an argument); unset: notify-owners warns and exits 0 |
 | `DEFECT_VERIFY_TZ` | No | IANA time zone for "one comment per ticket per day" (default: the machine's) |
 | `QA_SKILLS_MAIN_ROOT` | No | Overrides the primary-checkout root for the run folder |
 | `QA_LIBRARY_<SLOT>_URL/_USER/_PASS` | For browser checks | Test accounts, see `strategy-test` |

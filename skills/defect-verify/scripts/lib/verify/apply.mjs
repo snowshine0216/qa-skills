@@ -42,16 +42,20 @@ const resolveTransition = async (key, verdict, closeEnabled, { env, fetchTransit
   return pickCloseTransition(await fetchTransitions(key, env), env.DEFECT_VERIFY_CLOSE_TRANSITION)
 }
 
+// V4.1: an applied pass that was not closed (auto mode, auto-close off) is left for its QA owner.
+const awaitsOwner = ({ verdict }, { transition, outcome }) => verdict === 'pass' && outcome === 'applied' && !transition
+
 // Pure: the apply.json record.
-export const buildApplyRecord = ({ key, verdict, confirmed }, { plan, transition, outcome, error }, exitCode, at) => ({
-  key,
-  verdict,
+export const buildApplyRecord = (req, { plan, transition, outcome, error }, exitCode, at) => ({
+  key: req.key,
+  verdict: req.verdict,
   plan,
-  confirmed,
+  confirmed: req.confirmed,
   transition,
   outcome,
   exitCode,
   ...(error === undefined ? {} : { error }),
+  ...(awaitsOwner(req, { transition, outcome }) ? { awaiting_owner: true } : {}),
   at,
 })
 

@@ -9,6 +9,8 @@ import { resolveMainRepoRoot } from '../../../lib/run-trace/paths.mjs'
 import { appendTrace, TRACE_FILENAME } from '../../../lib/run-trace/writer.mjs'
 import { main as stampMain } from '../../../lib/run-receipt/stamp.mjs'
 import { runVerify } from './lib/verify/cli.mjs'
+import { writeEndMetrics } from './lib/verify/taskMetricsEnd.mjs'
+import { postToWebhook } from '../../../lib/teams/client.mjs'
 import { parseCommentResponse } from './lib/verify/comment.mjs'
 import { runBounded, jiraTimeoutMs, fetchTransitions, fetchIssueWithNames, fetchComments, fetchMyself } from './lib/verify/jiraIo.mjs'
 import { loadSessionUsage } from './lib/cost/sessionLogs.mjs'
@@ -86,9 +88,16 @@ const runFolderDeps = (env) => ({
   },
 })
 
+// notify-owners (V4.2): post through lib/teams, then rewrite the run's record so it carries owner_notified.
+const notifyDeps = (folder) => ({
+  postTeams: (url, payload) => postToWebhook(url, payload),
+  refreshMetrics: (runDir) => writeEndMetrics(runDir, folder.metrics),
+})
+
 if (isMainModule(import.meta.url)) {
   const env = mergeConfig(process.env, loadDotenv())
-  const res = await runVerify(process.argv.slice(2), { env, ...jiraDeps(env), ...runFolderDeps(env) })
+  const folder = runFolderDeps(env)
+  const res = await runVerify(process.argv.slice(2), { env, ...jiraDeps(env), ...folder, ...notifyDeps(folder) })
   process.stdout.write(res.stdout)
   process.stderr.write(res.stderr)
   process.exit(res.code)

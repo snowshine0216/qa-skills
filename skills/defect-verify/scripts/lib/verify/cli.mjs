@@ -6,6 +6,7 @@ import { runOwner } from './owner.mjs'
 import { runStart, runEnd, runStep } from './runVerbs.mjs'
 import { runReport } from './costReport.mjs'
 import { runTriage } from './triage.mjs'
+import { runNotifyOwners } from './notifyOwners.mjs'
 import { runCommentToday } from './commentToday.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
 import { PILOT_USAGE, runPilot } from '../pilot/cli.mjs'
@@ -52,6 +53,9 @@ export const USAGE = [
   '        allows one of today\'s ids, to edit that comment in place.',
   '  triage <RUN_DIR>... [--json]                     Read-only: bucket runs by inclusion.json into verify, install,',
   '                                                   fallback, wait, unknown (fallback only with DEFECT_VERIFY_FALLBACK=true)',
+  '  notify-owners <RUN_DIR>... [--dry-run]           After end: one Teams card (TEAMS_WEBHOOK_URL) for the runs whose apply.json',
+  '                                                   has awaiting_owner; writes <RUN_DIR>/notify.json. --dry-run prints the',
+  '                                                   payload. No webhook: a warning, exit 0. DEFECT_VERIFY_TEAMS_NOTIFY=false: off',
   '  end <RUN_DIR>                                Close any open step as failed (not closed), stamp the end,',
   '                                                   write the cost report and print its totals line;',
   '                                                   warn about each artifact whose step was never recorded',
@@ -85,7 +89,7 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, 'comment-today': runCommentToday, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
+const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, 'notify-owners': runNotifyOwners, 'comment-today': runCommentToday, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
 const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs', 'comment-today'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).

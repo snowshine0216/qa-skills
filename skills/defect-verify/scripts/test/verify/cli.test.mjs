@@ -319,7 +319,19 @@ describe('runVerify apply --run-dir', () => {
       expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-pass', '--no-input']])
       expect(d.fetched).toEqual([])
       expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
-      expect(applyJson(d)).toMatchObject({ confirmed: true, transition: null, outcome: 'applied', exitCode: 0 })
+      expect(applyJson(d)).toMatchObject({ confirmed: true, transition: null, outcome: 'applied', exitCode: 0, awaiting_owner: true })
+    })
+    it('only an applied auto pass left open awaits its owner (V4.1)', async () => {
+      const closed = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], closed)
+      expect(applyJson(closed)).not.toHaveProperty('awaiting_owner')
+      const failed = auto({ readJson: autoReader({ verdict: 'failed' }) })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'failed', '--run-dir', RUN_DIR], failed)
+      expect(applyJson(failed)).not.toHaveProperty('awaiting_owner')
+      const jiraDown = auto({ runJira: async () => { throw new Error('502') } })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], jiraDown)
+      expect(applyJson(jiraDown)).toMatchObject({ outcome: 'failed' })
+      expect(applyJson(jiraDown)).not.toHaveProperty('awaiting_owner')
     })
     it('DEFECT_VERIFY_AUTO_CLOSE=true closes a passed defect without --confirmed or approve-verdict', async () => {
       const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
@@ -443,6 +455,10 @@ describe('runVerify usage', () => {
     const { stderr } = await runVerify(['nope'], deps())
     expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --payload <file> [--dry-run]')
     expect(stderr).toContain('comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]')
+  })
+  it('the usage text names the notify-owners verb', async () => {
+    const { stderr } = await runVerify(['nope'], deps())
+    expect(stderr).toContain('notify-owners <RUN_DIR>... [--dry-run]')
   })
   it('the usage text names the not-testable verdict', async () => {
     const { stderr } = await runVerify(['nope'], deps())

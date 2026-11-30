@@ -7,6 +7,8 @@
 //   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed,
 //                         not_testable_category (V3.5)
 //   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
+//   apply.json            awaiting_owner (V4.1: an applied pass left open for its owner)
+//   notify.json           owner_notified (V4.5: notify-owners sent the Teams notice)
 //   comment-receipt.json  comment_posted, comment_id
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
 
@@ -68,10 +70,12 @@ const transitionOf = (apply) => {
 }
 
 const applyFacts = (apply) => {
-  if (!isObject(apply) || typeof apply.outcome !== 'string') return { label_applied: null, transition: null }
+  if (!isObject(apply) || typeof apply.outcome !== 'string') return { label_applied: null, transition: null, awaiting_owner: null }
   const labelled = Array.isArray(apply.plan) && apply.plan.some((s) => s?.kind === 'label')
-  return { label_applied: bit(apply.outcome === 'applied' && labelled), transition: transitionOf(apply) }
+  return { label_applied: bit(apply.outcome === 'applied' && labelled), transition: transitionOf(apply), awaiting_owner: bit(apply.awaiting_owner === true) }
 }
+
+const notifyFacts = (notify) => ({ owner_notified: isObject(notify) && typeof notify.notified === 'boolean' ? bit(notify.notified) : null })
 
 const commentFacts = (receipt) => {
   if (!isObject(receipt)) return { comment_posted: null, comment_id: null }
@@ -79,8 +83,8 @@ const commentFacts = (receipt) => {
   return { comment_posted: bit(id !== null), comment_id: id }
 }
 
-/** { inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } (any may be absent) → flat facts. */
-export const stageFactsOf = ({ inclusion, inclusionOriginal, cases, results, apply, receipt, trace, screenshotFiles } = {}) => ({
+/** { inclusion, inclusionOriginal, cases, results, apply, receipt, notify, trace, screenshotFiles } (any may be absent) → flat facts. */
+export const stageFactsOf = ({ inclusion, inclusionOriginal, cases, results, apply, receipt, notify, trace, screenshotFiles } = {}) => ({
   ...inclusionFacts(inclusion, trace), ...fallbackFacts(inclusion, inclusionOriginal), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
-  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply), ...notTestableFacts(results),
+  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply), ...notTestableFacts(results), ...notifyFacts(notify),
 })
