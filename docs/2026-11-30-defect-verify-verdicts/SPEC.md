@@ -87,8 +87,11 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
   the payload. The card is `lib/teams/templates/verify-awaiting-owner.mjs` (pure). Over the Teams payload limit
   (`MAX_PAYLOAD_BYTES`) the notice splits into several cards in order (`--dry-run` prints a JSON array); a defect too
   large even alone is not posted and records `notified: false`.
-- V4.3 `DEFECT_VERIFY_TEAMS_NOTIFY` controls the notice: on by default, `false` turns it off. When it is on but there
-  is no webhook, the verb prints a warning and exits 0. It never fails the run.
+- V4.3 `DEFECT_VERIFY_TEAMS_NOTIFY` controls the notice: **off by default since 3.8.0**; only `true` turns it on. When it
+  is on but there is no webhook, the verb prints a warning and exits 0. It never fails the run.
+- V4.3a (3.8.0) An auto-mode pass whose assignee is on the auto-close list (xuyin's Jira account; override
+  `DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES`) is closed by `apply` without `DEFECT_VERIFY_AUTO_CLOSE=true`, so it has no
+  `awaiting_owner` and no card. An unreadable assignee leaves the pass open with a warning.
 - V4.4 The owner is named in text. A real Teams @mention needs the owner's email, and Jira usually hides it, so there
   is a mention only when the `owner` verb returned an email.
 - V4.5 Each notified run records `context.owner_notified` (0/1). Auto batch step 8 runs `notify-owners` once per

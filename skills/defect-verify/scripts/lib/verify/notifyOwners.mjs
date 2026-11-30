@@ -2,7 +2,7 @@
 // awaiting_owner (an auto-mode pass left open), split into several when one would exceed the Teams payload limit
 // (--dry-run then prints a JSON array of payloads). It never fails the run: a missing webhook or a post error is
 // a warning and exit 0. Each run it considered gets <RUN_DIR>/notify.json, which stageFacts reads as
-// owner_notified; a run whose notify.json already says notified: true is skipped (idempotent). DEFECT_VERIFY_TEAMS_NOTIFY=false turns the notice off (default on).
+// owner_notified; a run whose notify.json already says notified: true is skipped (idempotent). the notice is off unless DEFECT_VERIFY_TEAMS_NOTIFY=true (default off).
 //   deps: env (TEAMS_WEBHOOK_URL, JIRA_BASE_URL), readJson(path) (throws if absent), writeJson(path, value), now(),
 //         postTeams(url, payload), refreshMetrics(runDir) -> warning text (optional: rewrites the run's record)
 import { join } from 'node:path'
@@ -46,7 +46,7 @@ const alreadyNotified = (defect, deps) => readOrNull(join(defect.runDir, NOTIFY_
 const skippedLine = (skipped) => (skipped.length ? `Already notified (skipped): ${skipped.map((d) => d.key).join(', ')}\n` : '')
 const withPrefix = (res, prefix) => ({ ...res, stdout: prefix + res.stdout })
 
-export const teamsNotifyEnabledOf = (env) => stringOr(env?.DEFECT_VERIFY_TEAMS_NOTIFY)?.toLowerCase() !== 'false'
+export const teamsNotifyEnabledOf = (env) => stringOr(env?.DEFECT_VERIFY_TEAMS_NOTIFY)?.toLowerCase() === 'true'
 
 const postOutcome = async (url, card, deps) => {
   if (card.tooLarge) return { notified: false, reason: 'card too large', warn: warning(`Teams notice not sent: card too large for ${card.defects.map((d) => d.key).join(', ')}`) }
@@ -99,7 +99,7 @@ export const runNotifyOwners = async (args, deps) => {
   if (runDirs.length === 0) return result(1, '', `notify-owners needs at least one RUN_DIR\n${USAGE}\n`)
   const bad = runDirs.find((d) => parseRunDir(d) === null)
   if (bad) return result(1, '', `not a defect-verify run folder: ${bad}\n${USAGE}\n`)
-  if (!teamsNotifyEnabledOf(deps.env)) return result(0, 'Teams notice off (DEFECT_VERIFY_TEAMS_NOTIFY=false)\n')
+  if (!teamsNotifyEnabledOf(deps.env)) return result(0, 'Teams notice off (set DEFECT_VERIFY_TEAMS_NOTIFY=true to turn it on)\n')
   const awaiting = runDirs.map((d) => awaitingDefectOf(d, deps)).filter(Boolean)
   const skipped = skippedLine(awaiting.filter((d) => alreadyNotified(d, deps)))
   const defects = awaiting.filter((d) => !alreadyNotified(d, deps))

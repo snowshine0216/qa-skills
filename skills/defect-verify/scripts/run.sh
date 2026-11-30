@@ -16,7 +16,8 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   apply   <KEY> --verdict pass|failed|blocked|not-testable [--run-dir <RUN_DIR>] [--confirmed]
           Manual apply previews the plan (exit 4). Use --confirmed to label and close on pass.
           Auto-mode runs imply --confirmed and leave passes open by default.
-          Set DEFECT_VERIFY_AUTO_CLOSE=true to close passed defects automatically.
+          Set DEFECT_VERIFY_AUTO_CLOSE=true to close passed defects automatically; a pass assigned to xuyin
+          (DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES) is always closed directly.
           A confirmed apply with --run-dir records an apply step in <RUN_DIR>/trace.jsonl.
           Interactive runs: refused (exit 2) until approve-verdict closed ok.
           not-testable labels ai-verify-not-testable and never transitions; in auto mode it needs
@@ -52,7 +53,7 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   notify-owners <RUN_DIR>... [--dry-run]                  After end: one Teams card (TEAMS_WEBHOOK_URL from the env) for the
                                                           runs whose apply.json has awaiting_owner (a pass left open for its
                                                           owner); writes <RUN_DIR>/notify.json. --dry-run prints the payload.
-                                                          No webhook: a warning, exit 0. DEFECT_VERIFY_TEAMS_NOTIFY=false: off
+                                                          No webhook: a warning, exit 0. DEFECT_VERIFY_TEAMS_NOTIFY=true: on (default off)
   end     <RUN_DIR>                                       Close any open step as failed (not closed), stamp the end,
                                                           write the cost report and print its totals line;
                                                           warn about each artifact whose step was never recorded
