@@ -314,6 +314,84 @@ describe('writeEndMetrics in a batch (one session stamps several run folders)', 
   })
 })
 
+describe('writeEndMetrics in a batch does not depend on when or in which order the runs end', () => {
+  const stage = (stageName, lifecycle, s) => ({ kind: 'stage', stage: stageName, lifecycle, ts: T(s) })
+  const runIn = (root, key) => {
+    const dir = join(root, 'output', 'defect-verify', key, '20261121T1000Z-claude')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'results.json'), JSON.stringify({ verdict: 'pass' }))
+    return dir
+  }
+  const main = [entry('10:05:00', 1000), entry('10:15:00', 2000), entry('10:45:00', 4000)]
+  const batch = (now) => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-batch-order-'))
+    const a = runIn(root, 'BCVE-1')
+    const b = runIn(root, 'BCVE-2')
+    const traces = {
+      [a]: [stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:10:00')],
+      [b]: [stage('read-ticket', 'open', '10:10:00'), stage('read-ticket', 'close', '10:20:00')],
+    }
+    // b's stamp never closed (endedAt null): its end must not become "now".
+    const windows = { [a]: [T('10:00:00'), T('10:30:00')], [b]: [T('10:10:00'), null] }
+    const deps = metricsDeps({
+      readTrace: (dir) => traces[dir] ?? [],
+      loadSession: (dir) => ({ runtime: 'claude', sessionId: 's1', startedAt: windows[dir][0], endedAt: windows[dir][1], main: { measured: true, usage: main }, subagents: [] }),
+      sessionPeers: ({ runDir }) => [a, b].filter((d) => d !== runDir),
+      now: () => new Date(now),
+    })
+    return { a, b, deps }
+  }
+  const batchRecordOf = (dir) => readTaskMetrics(dir).map((x) => x.record).find((r) => r.task_type === 'verify_batch')
+  const stable = ({ recorded_at: _r, ...rest }) => rest
+
+  it('the batch record is the same whichever run ends last and at whatever time', async () => {
+    const first = batch(T('11:00:10'))
+    await writeEndMetrics(first.a, first.deps)
+    await writeEndMetrics(first.b, first.deps)
+    const second = batch('2026-12-15T00:00:00.000Z')
+    await writeEndMetrics(second.b, second.deps)
+    await writeEndMetrics(second.a, second.deps)
+    const x = batchRecordOf(first.a)
+    const y = batchRecordOf(second.a)
+    expect(x.attempts[0]).toMatchObject({ started_at: T('10:00:00'), ended_at: T('10:30:00') })
+    expect(stable(y)).toEqual({ ...stable(x), context: { ...x.context, batch_runs: y.context.batch_runs } })
+  })
+})
+
+describe('writeEndMetrics in a batch where one run\'s record reads another session (forked session)', () => {
+  const stage = (stageName, lifecycle, s) => ({ kind: 'stage', stage: stageName, lifecycle, ts: T(s) })
+  const runIn = (root, key) => {
+    const dir = join(root, 'output', 'defect-verify', key, '20261121T1000Z-claude')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'results.json'), JSON.stringify({ verdict: 'pass' }))
+    return dir
+  }
+  it('the other run\'s windows claim nothing of this session: run record + batch record = the session', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'dv-batch-fork-'))
+    const a = runIn(root, 'BCVE-1')
+    const b = runIn(root, 'BCVE-2')
+    const main = [entry('10:05:00', 1000), entry('10:15:00', 2000), entry('10:45:00', 4000)]
+    const traces = {
+      [a]: [stage('read-ticket', 'open', '10:00:00'), stage('read-ticket', 'close', '10:10:00')],
+      [b]: [stage('read-ticket', 'open', '10:10:00'), stage('read-ticket', 'close', '10:20:00')],
+    }
+    // a was stamped by s2 too, but its record reads s1 (its latest-started stamp).
+    const sessions = { [a]: 's1', [b]: 's2' }
+    const deps = metricsDeps({
+      readTrace: (dir) => traces[dir] ?? [],
+      loadSession: (dir) => ({ runtime: 'claude', sessionId: sessions[dir], startedAt: T('10:00:00'), endedAt: T('11:00:00'), main: { measured: true, usage: sessions[dir] === 's2' ? main : [] }, subagents: [] }),
+      sessionPeers: ({ runDir, sessionId }) => (sessionId === 's2' ? [a, b] : []).filter((d) => d !== runDir),
+      now: () => new Date(T('11:00:10')),
+    })
+    await writeEndMetrics(b, deps)
+    const rb = readTaskMetrics(b).find((x) => x.record.task_type === 'defect_verification').record
+    const batchRecord = readTaskMetrics(a).map((x) => x.record).find((r) => r.task_type === 'verify_batch')
+    const usd = (m) => costSessionUsage({ main: m, subagents: [] }).usd
+    expect(rb.llm_cost_usd).toBeCloseTo(usd([main[1]]), 12)
+    expect(batchRecord.llm_cost_usd).toBeCloseTo(usd([main[0], main[2]]), 12)
+  })
+})
+
 describe('writeEndMetrics for a run skipped at build-inclusion (SPEC-verify-metrics V3)', () => {
   const pair = (name, open, close) => [{ kind: 'stage', stage: name, lifecycle: 'open', ts: T(open) }, { kind: 'stage', stage: name, lifecycle: 'close', ts: T(close) }]
   const trace = [...pair('read-ticket', '10:00:30', '10:01:30'), ...pair('build-inclusion', '10:01:30', '10:04:00')]

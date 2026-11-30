@@ -11,12 +11,16 @@
 // levels of the main log, then the subagent logs, in first-seen order; null when none. `sessionModel` is the main
 // log's most-seen model (lib/task-metrics sessionModel.mjs), for a run whose own window used no tokens.
 // Each subagent has `stage`: the step its first user message marks with DEFECT_VERIFY_STAGE=<step>, or null.
+// A forked session (resumed into a new id) is read without the history it copied (forkedSession.mjs), and an open
+// stamp ends where another stamp of the folder recorded its end (stampWindow.mjs).
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseAssistantUsage, namesRunDir, namesAnyRunDir, namedInFirstMessage, stageMarkerOf } from '../../../../../lib/run-trace/usage/assistantUsage.mjs'
 import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeIntervals.mjs'
 import { parseApiRequests } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
+import { forkSourcesOf, withoutForkedPrefix } from '../../../../../lib/run-trace/usage/forkedSession.mjs'
+import { stampWindowOf } from './stampWindow.mjs'
 import { joinEfforts, thinkingEffortOf } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
 import { sessionModelOf } from '../../../../../lib/task-metrics/sessionModel.mjs'
 import { readCodexSessionUsage } from '../../../../../lib/task-metrics/codexOwnCostIo.mjs'
@@ -43,11 +47,21 @@ const parseStamp = (path) => {
 
 const startedAtOf = (stamp) => (typeof stamp.startedAt === 'string' ? stamp.startedAt : '')
 
-// The most recently started session that stamped this run.
-const readStamp = (runDir) => {
+// Every stamp of this run, and the most recently started one (the session the run is read from).
+const readStamps = (runDir) => {
   const receipts = join(runDir, 'receipts')
   const stamps = listDir(receipts).filter((f) => STAMP_FILE.test(f)).map((f) => parseStamp(join(receipts, f))).filter(Boolean)
-  return stamps.reduce((best, s) => (best && startedAtOf(best) >= startedAtOf(s) ? best : s), null)
+  const chosen = stamps.reduce((best, s) => (best && startedAtOf(best) >= startedAtOf(s) ? best : s), null)
+  return { chosen, others: stamps.filter((s) => s !== chosen) }
+}
+
+// A forked session's main log without the history copied from a source whose own log still exists
+// (forkedSession.mjs): that history is the source's usage and is priced there. With the source log
+// gone, the copy is the only record of it and is kept.
+const ownMainLines = ({ lines, sessionId, projectsDir }) => {
+  const sources = forkSourcesOf(lines, sessionId)
+  const sourceLogged = sources.length > 0 && sources.every((id) => isSafeSessionId(id) && locateSession({ projectsDir, sessionId: id }))
+  return sourceLogged ? withoutForkedPrefix(lines, sessionId) : lines
 }
 
 const subagentOf = ({ transcript }, runDir, names) => {
@@ -64,7 +78,7 @@ const claudeUsage = ({ runDir, sessionId, projectsDir, names }) => {
   if (!isSafeSessionId(sessionId)) return { main: notMeasured('stamp session id is not usable'), subagents: [] }
   const session = locateSession({ projectsDir, sessionId })
   if (!session) return { main: notMeasured(`no Claude session log found for session ${sessionId}`), subagents: [] }
-  const lines = readLines(session.mainLog)
+  const lines = ownMainLines({ lines: readLines(session.mainLog), sessionId, projectsDir })
   const subagents = session.subagents.map((s) => subagentOf(s, runDir, names))
   return {
     main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines), requests: parseApiRequests(lines) },
@@ -89,14 +103,12 @@ const codexUsage = ({ sessionId, codexHome }) => {
   }
 }
 
-const isoOrNull = (v) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? v : null)
-
 export const loadSessionUsage = ({ runDir, env, names }) => {
-  const stamp = readStamp(runDir)
+  const { chosen: stamp, others } = readStamps(runDir)
   if (!stamp) return { runtime: 'unknown', sessionId: null, main: notMeasured('no session stamp in receipts/'), subagents: [] }
   const { runtime } = stamp
   const sessionId = typeof stamp.sessionId === 'string' ? stamp.sessionId : null
-  const times = { startedAt: isoOrNull(stamp.startedAt), endedAt: isoOrNull(stamp.endedAt) }
+  const times = stampWindowOf(stamp, others)
   if (runtime === 'codex') return { runtime, sessionId, ...times, ...codexUsage({ sessionId, codexHome: codexHomeOf(env) }) }
   if (runtime !== 'claude') {
     return { runtime, sessionId, ...times, main: notMeasured(`${runtime} session: no token log reader for this runtime`), subagents: [] }
