@@ -22,9 +22,9 @@ const outcomeOf = (facts, verified, asOf, defectFacts) => {
   if (facts.label === 'fail') return 'still-reproduces'
   if (facts.label === 'not-testable') return 'not-testable'
   if (facts.label !== 'pass') return 'fell-back'
+  if (facts.reopened) return 'reopened'
   const owner = ownerSettleOf(defectFacts)
   if (owner) return owner
-  if (facts.reopened) return 'reopened'
   return verified && ageDays(verified, asOf) >= VERIFY_WINDOW_DAYS ? 'held' : 'window-open'
 }
 

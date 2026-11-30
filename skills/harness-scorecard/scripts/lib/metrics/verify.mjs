@@ -47,14 +47,16 @@ const inScope = (rows) => labelled(rows).filter((r) => r.facts.label !== 'not-te
 export const decisionReason = (r) => (r.facts.label ? why(r, DECISION_CODE[r.facts.label] ?? 'decided-pass') : null)
 const decisionUnit = (r, hit) => unit(r, hit, undefined, decisionReason(r))
 
-// An owner settle first (V1.5): awaiting-owner is pending, owner-rejected a miss; else the 30-day rule.
+// A reopen is a miss whatever the status; then an owner settle (V1.5): awaiting-owner is pending,
+// owner-rejected a miss; else the 30-day rule.
 const precisionUnit = (r, asOf, defectFacts) => {
+  if (r.facts.reopened) return unit(r, false, undefined, why(r, 'pass-reopened'))
   const settle = ownerSettleOf(defectFacts)
   if (settle === 'awaiting-owner') return unit(r, null, undefined, why(r, 'pass-awaiting-owner', defectFacts.status))
   if (settle === 'owner-rejected') return unit(r, false, undefined, why(r, 'pass-owner-rejected', defectFacts.status))
   const days = ageDays(r.date, asOf)
   if (days < VERIFY_WINDOW_DAYS) return unit(r, null, undefined, why(r, 'pass-window-open', days))
-  return r.facts.reopened ? unit(r, false, undefined, why(r, 'pass-reopened')) : unit(r, true, undefined, why(r, 'pass-held'))
+  return unit(r, true, undefined, why(r, 'pass-held'))
 }
 
 const coverageUnit = (r) => (r.facts.label

@@ -15,15 +15,16 @@ const rows = [
   verify('BCIN-1', { label: 'block', labelName: 'ai-verify-blocked', labelAt: '2026-11-12T03:00:00.000Z', labelDateBasis: 'changelog' }),
   verify('BCIN-3', { label: 'fail', labelName: 'ai-verify-failed', labelAt: '2026-11-10T10:00:00.000Z', labelDateBasis: 'changelog' }),
   verify('BCIN-7', { label: 'not-testable', labelName: 'ai-verify-not-testable', labelAt: '2026-11-11T00:00:00.000Z', labelDateBasis: 'changelog', eligible: true }),
-  pass('BCIN-2'), pass('BCIN-8'), pass('BCIN-9'), pass('BCIN-10'),
+  pass('BCIN-2'), pass('BCIN-8'), pass('BCIN-9'), pass('BCIN-10'), pass('BCIN-11', { reopened: true }),
   defect('BCIN-2', 'Done', 'done'), defect('BCIN-8', 'Ready For Validation', 'indeterminate'), defect('BCIN-9', 'In Progress', 'indeterminate'),
+  defect('BCIN-11', 'Ready For Validation', 'indeterminate'),
 ]
 const result = (metric) => SKILL_METRICS[metric](rows, ctx)
 const units = (metric) => Object.fromEntries(result(metric).units.map((u) => [u.rowId.slice('verify:'.length), [u.hit, u.reason?.text ?? null]]))
 
 describe('verify.decided and verify.fallback', () => {
   it('leave not-testable out of their population', () => {
-    expect(Object.keys(units('verify.decided')).sort()).toEqual(['BCIN-1', 'BCIN-10', 'BCIN-2', 'BCIN-3', 'BCIN-8', 'BCIN-9'])
+    expect(Object.keys(units('verify.decided')).sort()).toEqual(['BCIN-1', 'BCIN-10', 'BCIN-11', 'BCIN-2', 'BCIN-3', 'BCIN-8', 'BCIN-9'])
     expect(units('verify.fallback')).not.toHaveProperty('BCIN-7')
   })
 })
@@ -31,7 +32,7 @@ describe('verify.decided and verify.fallback', () => {
 describe('verify.not-testable', () => {
   it('= not-testable ÷ every verify label, each unit with its reason', () => {
     const r = result('verify.not-testable')
-    expect([r.k, r.n]).toEqual([1, 7])
+    expect([r.k, r.n]).toEqual([1, 8])
     expect(units('verify.not-testable')['BCIN-7']).toEqual([true, 'ai-verify-not-testable on 2026-11-11: the AI cannot test it'])
     expect(units('verify.not-testable')['BCIN-1']).toEqual([false, 'ai-verify-blocked on 2026-11-12: the AI handed it to a person'])
   })
@@ -44,6 +45,10 @@ describe('verify.precision with the owner settle', () => {
     expect(u['BCIN-9']).toEqual([false, 'ai-verify-pass on 2026-10-01 · the owner moved it to In Progress'])
     expect(u['BCIN-2']).toEqual([true, 'ai-verify-pass on 2026-10-01 · not reopened in 30 days'])
     expect(u['BCIN-10']).toEqual([true, 'ai-verify-pass on 2026-10-01 · not reopened in 30 days'])
+  })
+
+  it('a reopened pass is a miss before any owner settle', () => {
+    expect(units('verify.precision')['BCIN-11']).toEqual([false, 'ai-verify-pass on 2026-10-01 · reopened within 30 days'])
   })
 })
 

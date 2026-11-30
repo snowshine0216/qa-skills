@@ -21,6 +21,11 @@ describe('verifiedDefects: the settle of a pass', () => {
     expect(outcomes([verify('BCIN-2', PASS), defect('BCIN-2', 'In Progress', 'indeterminate')])).toEqual({ 'BCIN-2': 'owner-rejected' })
   })
 
+  it('a reopened pass is reopened, ahead of any owner settle', () => {
+    expect(outcomes([verify('BCIN-5', { ...PASS, reopened: true }), defect('BCIN-5', 'Ready For Validation', 'indeterminate')])).toEqual({ 'BCIN-5': 'reopened' })
+    expect(outcomes([verify('BCIN-6', { ...PASS, reopened: true }), defect('BCIN-6', 'In Progress', 'indeterminate')])).toEqual({ 'BCIN-6': 'reopened' })
+  })
+
   it('a pass in a done status keeps the 30-day rules', () => {
     expect(outcomes([verify('BCIN-3', PASS), defect('BCIN-3', 'Done', 'done')])).toEqual({ 'BCIN-3': 'window-open' })
     expect(outcomes([verify('BCIN-4', { ...PASS, reopened: true }), defect('BCIN-4', 'Done', 'done')])).toEqual({ 'BCIN-4': 'reopened' })

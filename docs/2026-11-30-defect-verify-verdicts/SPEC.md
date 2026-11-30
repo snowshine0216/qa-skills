@@ -26,9 +26,10 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
 
 | Settle | When |
 |---|---|
-| `awaiting-owner` *(new)* | pass label, status still Ready For Validation (auto-close off) |
-| `owner-rejected` *(new)* | pass label, status moved to a non-Done status other than Ready For Validation |
-| `window-open` / `held` / `reopened` | pass label, status Done (unchanged 30-day rules) |
+| `reopened` | pass label, reopened: checked first, whatever the status (a miss) |
+| `awaiting-owner` *(new)* | pass label, status still Ready For Validation or Validation In Progress, any case (auto-close off) |
+| `owner-rejected` *(new)* | pass label, status moved to a non-Done status (known category) other than those two |
+| `window-open` / `held` | pass label, status Done (unchanged 30-day rules) |
 
 ## V1 Scorecard shows the vocabulary
 
