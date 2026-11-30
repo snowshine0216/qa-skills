@@ -11,6 +11,7 @@ describe('nextStepOf', () => {
     ['FIXED and reopened', { latestVerdict: 'FIXED', jiraSettle: settle('reopened') }, 're-verify on next fix'],
     ['NOT_FIXED', { latestVerdict: 'NOT_FIXED', jiraSettle: settle('still-reproduces', 'fail') }, 're-verify on next fix'],
     ['BLOCKED', { latestVerdict: 'BLOCKED', jiraSettle: null }, 'unblock'],
+    ['BLOCKED with its reason', { latestVerdict: 'BLOCKED', jiraSettle: null, blockedReason: 'no QA_ENV_PQ2SM credentials' }, 'unblock: no QA_ENV_PQ2SM credentials'],
     ['SKIPPED with its env', { latestVerdict: 'SKIPPED', jiraSettle: null, env: 'tec-l-1' }, 're-check when tec-l-1 upgrades'],
     ['SKIPPED with no env', { latestVerdict: 'SKIPPED', jiraSettle: null, env: null }, 're-check when the env upgrades'],
   ])('%s → %s', (_, defect, step) => {

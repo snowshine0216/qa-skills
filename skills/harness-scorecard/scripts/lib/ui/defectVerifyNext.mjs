@@ -1,5 +1,6 @@
 // Defect verify: each defect's Next step and the verdict mix (SPEC defect-verify-verdicts V1.2, V1.3). Pure.
-// defect: { latestVerdict, jiraSettle: { outcome } | null, env }. A FIXED the owner moved back (owner-rejected) or
+// defect: { latestVerdict, jiraSettle: { outcome } | null, env, blockedReason }. A BLOCKED reads "unblock: <reason>"
+// when its latest run recorded context.blocked_reason, else "unblock". A FIXED the owner moved back (owner-rejected) or
 // that reopened has gone back to development, so it reads like a NOT_FIXED: re-verify on the next fix. A FIXED that
 // holds or is in its window, a NOT_TESTABLE (never retried) and anything else need no step: null ("none").
 const REVERIFY = 're-verify on next fix'
@@ -10,10 +11,10 @@ const fixedStep = (outcome) => {
   return BACK_TO_DEV.has(outcome) ? REVERIFY : null
 }
 
-export const nextStepOf = ({ latestVerdict, jiraSettle, env = null }) => {
+export const nextStepOf = ({ latestVerdict, jiraSettle, env = null, blockedReason = null }) => {
   if (latestVerdict === 'FIXED') return fixedStep(jiraSettle?.outcome ?? null)
   if (latestVerdict === 'NOT_FIXED') return REVERIFY
-  if (latestVerdict === 'BLOCKED') return 'unblock'
+  if (latestVerdict === 'BLOCKED') return blockedReason ? `unblock: ${blockedReason}` : 'unblock'
   if (latestVerdict === 'SKIPPED') return `re-check when ${env ?? 'the env'} upgrades`
   return null
 }

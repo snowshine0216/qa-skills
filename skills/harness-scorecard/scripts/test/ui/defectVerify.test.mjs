@@ -181,6 +181,13 @@ describe('defectVerify: nextStep and verdictMix', () => {
     expect(w.verdictMix).toMatchObject({ FIXED: 1, awaitingOwner: 1 })
   })
 
+  it('a BLOCKED defect reads unblock: <reason> from its latest run\'s context.blocked_reason', () => {
+    const blocked = (reason) => tm('BCIN-9', { skill: 'defect-verify', type: 'defect_verification', date: '2026-11-28', jiraKey: 'BCIN-9', runId: 'r9', agentVerdict: 'BLOCKED', context: { blocked_reason: reason } })
+    expect(defectOf(view({}, [blocked('no QA_ENV_PQ2SM credentials')]), 'BCIN-9').nextStep).toBe('unblock: no QA_ENV_PQ2SM credentials')
+    expect(defectOf(view({}, [blocked(null)]), 'BCIN-9').nextStep).toBe('unblock')
+    expect(defectOf(view({}, [blocked('x')]), 'BCIN-9').runs[0]).not.toHaveProperty('blockedReason')
+  })
+
   it('the verdict mix counts each defect by its latest verdict', () => {
     expect(v.verdictMix).toEqual({ FIXED: 2, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 1, other: 1 })
   })

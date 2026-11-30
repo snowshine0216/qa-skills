@@ -33,7 +33,7 @@ const NULL_FACTS = {
   cases_planned: null, cases_approved: null, case_plan_revisions: null,
   cases_passed: null, cases_failed: null, cases_blocked: null, screenshots: null,
   verdict_proposed: null, verdict_corrected: null, comment_posted: null, comment_id: null,
-  label_applied: null, transition: null, not_testable_category: null, awaiting_owner: null, owner_notified: null,
+  label_applied: null, transition: null, not_testable_category: null, blocked_reason: null, awaiting_owner: null, owner_notified: null,
 }
 
 describe('stageFactsOf', () => {
@@ -49,7 +49,7 @@ describe('stageFactsOf', () => {
       cases_planned: 3, cases_approved: 2, case_plan_revisions: null,
       cases_passed: 2, cases_failed: 1, cases_blocked: 1, screenshots: 5,
       verdict_proposed: 'pass', verdict_corrected: 0, comment_posted: 1, comment_id: '1105694',
-      label_applied: 1, transition: 'closed', not_testable_category: null, awaiting_owner: 0, owner_notified: null,
+      label_applied: 1, transition: 'closed', not_testable_category: null, blocked_reason: null, awaiting_owner: 0, owner_notified: null,
     })
   })
 
@@ -122,6 +122,22 @@ describe('stageFactsOf not_testable_category (V3.5)', () => {
   it('is null without the object or with an empty category', () => {
     expect(stageFactsOf({ results: { verdict: 'pass' } }).not_testable_category).toBeNull()
     expect(stageFactsOf({ results: { not_testable: { category: '' } } }).not_testable_category).toBeNull()
+  })
+})
+
+describe('stageFactsOf blocked_reason (V1.3 Next step "unblock: <reason>")', () => {
+  it('reads results.json blocked.reason, trimmed', () => {
+    expect(stageFactsOf({ results: { verdict: 'blocked', blocked: { reason: '  no QA_ENV_PQ2SM credentials ', workarounds: [] } } }).blocked_reason)
+      .toBe('no QA_ENV_PQ2SM credentials')
+  })
+  it('truncates a long reason to 80 characters, ending in an ellipsis', () => {
+    const reason = stageFactsOf({ results: { blocked: { reason: 'x'.repeat(200) } } }).blocked_reason
+    expect(reason).toHaveLength(80)
+    expect(reason.endsWith('…')).toBe(true)
+  })
+  it('is null without a blocked object or with an empty reason', () => {
+    expect(stageFactsOf({ results: { verdict: 'pass' } }).blocked_reason).toBeNull()
+    expect(stageFactsOf({ results: { blocked: { reason: '' } } }).blocked_reason).toBeNull()
   })
 })
 

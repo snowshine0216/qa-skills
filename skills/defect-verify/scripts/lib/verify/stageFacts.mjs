@@ -5,7 +5,7 @@
 //   inclusion-original.json  inclusion_fallback (beside inclusion.json: the fallback-env re-check ran), inclusion_original_next_action
 //   cases.json            cases_planned, cases_approved, case_plan_revisions
 //   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed,
-//                         not_testable_category (V3.5)
+//                         not_testable_category (V3.5), blocked_reason (blocked.reason, at most 80 characters)
 //   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
 //   apply.json            awaiting_owner (V4.1: an applied pass left open for its owner)
 //   notify.json           owner_notified (V4.5: notify-owners sent the Teams notice)
@@ -57,6 +57,12 @@ const resultFacts = (results, screenshotFiles) => ({
 
 const notTestableFacts = (results) => ({ not_testable_category: stringOr(results?.not_testable?.category) })
 
+// The scorecard's BLOCKED Next step reads "unblock: <reason>"; a long reason is cut to fit the column.
+const BLOCKED_REASON_MAX = 80
+const clip = (text) => (text && text.length > BLOCKED_REASON_MAX ? `${text.slice(0, BLOCKED_REASON_MAX - 1)}…` : text)
+const trimmed = (v) => (typeof v === 'string' ? stringOr(v.trim()) : null)
+const blockedFacts = (results) => ({ blocked_reason: clip(trimmed(results?.blocked?.reason)) })
+
 const verdictFacts = (results, apply) => {
   const proposed = stringOr(results?.verdict)
   const final = stringOr(apply?.verdict)
@@ -86,5 +92,5 @@ const commentFacts = (receipt) => {
 /** { inclusion, inclusionOriginal, cases, results, apply, receipt, notify, trace, screenshotFiles } (any may be absent) → flat facts. */
 export const stageFactsOf = ({ inclusion, inclusionOriginal, cases, results, apply, receipt, notify, trace, screenshotFiles } = {}) => ({
   ...inclusionFacts(inclusion, trace), ...fallbackFacts(inclusion, inclusionOriginal), ...caseFacts(cases), ...resultFacts(results, screenshotFiles),
-  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply), ...notTestableFacts(results), ...notifyFacts(notify),
+  ...verdictFacts(results, apply), ...commentFacts(receipt), ...applyFacts(apply), ...notTestableFacts(results), ...blockedFacts(results), ...notifyFacts(notify),
 })

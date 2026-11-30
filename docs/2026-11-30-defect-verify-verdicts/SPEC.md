@@ -39,7 +39,9 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
 - V1.2 Above the table, a verdict mix strip counts the defects by latest verdict, with Awaiting owner as its own count.
 - V1.3 Rename the column "Next action" to **Build inclusion**, which is what it holds. Add a **Next step** column
   derived from the verdict and settle: owner to close (awaiting-owner), re-verify on next fix (NOT_FIXED), unblock:
-  <reason> (BLOCKED), re-check when <env> upgrades (SKIPPED), none (FIXED held, NOT_TESTABLE).
+  <reason> (BLOCKED; the reason is the latest run's `context.blocked_reason`, from `results.json` `blocked.reason`
+  cut to 80 characters, and plain "unblock" without one), re-check when <env> upgrades (SKIPPED), none (FIXED held,
+  NOT_TESTABLE).
 - V1.4 Jira reader: `ai-verify-not-testable` is a verify kind (`not-testable`) and is in `AI_LABELS`.
   `verifiedDefects` gains the two settle states above, using the stored `status` / `statusCategory`.
 - V1.5 Metrics (METRICS-CATALOG updated to match):

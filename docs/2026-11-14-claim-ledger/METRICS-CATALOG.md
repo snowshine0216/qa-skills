@@ -340,7 +340,8 @@ fix not in env (pending). Jira settle is a chip too: Awaiting owner, Owner rejec
 window open, Reopened within 30 days, Still reproduces, Fell back to a person, Not AI-testable. The old *Next action*
 column is now **Build inclusion** (the latest run's inclusion `nextAction`). A new **Next step** column holds
 `defectVerify.nextStep`: owner to close (awaiting-owner); re-verify on next fix (NOT_FIXED, or a FIXED the owner
-rejected or that reopened); unblock (BLOCKED); re-check when <env> upgrades (SKIPPED, the record's `context.env`,
+rejected or that reopened); unblock: <reason> (BLOCKED, the latest run's `context.blocked_reason`, from `results.json`
+`blocked.reason` cut to 80 characters; plain "unblock" without one); re-check when <env> upgrades (SKIPPED, the record's `context.env`,
 else "the env"); none (a FIXED that holds or is in its window, NOT_TESTABLE, pilot). A **verdict mix** strip above the
 table counts the defects by latest verdict (`defectVerify.verdictMix`, with Awaiting owner on its own and Other only
 when a pilot verdict is present). A legend under the table gives each verdict in one line: BLOCKED = attempted but

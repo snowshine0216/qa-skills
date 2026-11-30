@@ -395,7 +395,8 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 - **Stage facts in `context`:**
   - from `inclusion.json`: the next action, the checks, the build;
   - from `cases.json`: cases planned and approved;
-  - from `results.json`: cases passed, failed and blocked, screenshots, and `not_testable_category`;
+  - from `results.json`: cases passed, failed and blocked, screenshots, `not_testable_category`, and `blocked_reason`
+    (`blocked.reason`, at most 80 characters; the scorecard's Next step reads `unblock: <reason>`);
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;
   - from `apply.json`: label applied, transition, and `awaiting_owner` (1 for an applied pass left open);

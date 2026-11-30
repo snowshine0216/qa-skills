@@ -33,7 +33,8 @@ const runOf = (row, batched) => ({
   id: row.facts.runId ?? null, date: row.date, mode: modeOf(row.facts, batched), verdict: row.facts.agentVerdict ?? null,
   costSource: row.facts.costSource ?? null, usd: row.facts.costUsd ?? null, aiSeconds: stepSum(row.facts, 'ai_seconds'),
   ownerMinutes: row.facts.humanMinutes ?? null, traceComplete: row.facts.context?.trace_complete ?? null,
-  nextAction: row.facts.context?.inclusion_next_action ?? null, env: row.facts.context?.env ?? null, stages: stagesOf(row.facts),
+  nextAction: row.facts.context?.inclusion_next_action ?? null, env: row.facts.context?.env ?? null,
+  blockedReason: row.facts.context?.blocked_reason ?? null, stages: stagesOf(row.facts),
 })
 
 const SETTLE_FIELDS = Object.freeze(['result', 'labelName', 'verified', 'outcome', 'status'])
@@ -45,8 +46,8 @@ const defectOf = (key, rows, { batched, settles }) => {
   const latest = runs[0]
   const jiraSettle = settles.get(key) ?? null
   return {
-    key, latestVerdict: latest.verdict, jiraSettle, nextStep: nextStepOf({ latestVerdict: latest.verdict, jiraSettle, env: latest.env }),
-    runs: runs.map(({ nextAction, env, ...run }) => run),
+    key, latestVerdict: latest.verdict, jiraSettle, nextStep: nextStepOf({ latestVerdict: latest.verdict, jiraSettle, env: latest.env, blockedReason: latest.blockedReason }),
+    runs: runs.map(({ nextAction, env, blockedReason, ...run }) => run),
     totals: { usd: sumOrNull(runs.map((r) => r.usd)), aiSeconds: sumOrNull(runs.map((r) => r.aiSeconds)), ownerMinutes: sumOrNull(runs.map((r) => r.ownerMinutes)), runs: runs.length },
     nextAction: latest.nextAction, latestDate: latest.date,
   }
