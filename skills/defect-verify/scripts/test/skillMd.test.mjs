@@ -25,6 +25,7 @@ describe('defect-verify SKILL.md (auto mode)', () => {
     expect(auto).toMatch(/every verdict/i)
     expect(auto).toMatch(/pass.*open for the QA owner/i)
     expect(auto).toContain('DEFECT_VERIFY_AUTO_CLOSE=true')
+    expect(auto).toMatch(/assigned to xuyin closes directly/i)
     expect(auto).toMatch(/to: \[accountId\]/)
     expect(auto).toMatch(/source: none/)
   })
@@ -38,8 +39,8 @@ describe('defect-verify SKILL.md (auto mode)', () => {
 // docs/2026-11-28-defect-verify-auto-parallel/SPEC.md
 describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blocked and daily-comment rules)', () => {
   const auto = section('Auto batch')
-  it('is version 3.7.1', () => {
-    expect(front).toMatch(/^version: 3\.7\.1$/m)
+  it('is version 3.8.0', () => {
+    expect(front).toMatch(/^version: 3\.8\.0$/m)
   })
   it('dispatches the Sonnet defect-verify-inclusion agent for every defect in one message, with the stage marker', () => {
     expect(auto).toContain('agentName: "defect-verify-inclusion"')
@@ -139,7 +140,8 @@ describe('defect-verify SKILL.md (awaiting owner and notify-owners, V4)', () => 
   })
   it('the env table documents DEFECT_VERIFY_TEAMS_NOTIFY and TEAMS_WEBHOOK_URL', () => {
     const envTable = section('Environment Variables')
-    expect(envTable).toMatch(/\| `DEFECT_VERIFY_TEAMS_NOTIFY` \| No \|.*`false`.*default.*on/i)
+    expect(envTable).toMatch(/\| `DEFECT_VERIFY_TEAMS_NOTIFY` \| No \|.*`true`.*default: off/i)
+    expect(envTable).toMatch(/\| `DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES` \| No \|/)
     expect(envTable).toMatch(/\| `TEAMS_WEBHOOK_URL` \|/)
   })
   it('the metrics name awaiting_owner and owner_notified', () => {

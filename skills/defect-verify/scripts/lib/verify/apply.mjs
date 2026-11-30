@@ -11,6 +11,7 @@
 import { join } from 'node:path'
 import { assertApplyInputs, buildApplyPlan } from './verdict.mjs'
 import { pickCloseTransition } from './transition.mjs'
+import { assigneeAutoCloses } from './autoCloseAssignee.mjs'
 import { applyRecorder, gateRefusal } from './runVerbs.mjs'
 import { isVerifyRunDir } from './runDir.mjs'
 import { readRunMode } from './runMode.mjs'
@@ -40,6 +41,19 @@ export const renderPlan = (plan) => plan.map(renderStep).join('\n')
 const resolveTransition = async (key, verdict, closeEnabled, { env, fetchTransitions }) => {
   if (verdict !== 'pass' || !closeEnabled) return null
   return pickCloseTransition(await fetchTransitions(key, env), env.DEFECT_VERIFY_CLOSE_TRANSITION)
+}
+
+// Auto mode closes a pass when DEFECT_VERIFY_AUTO_CLOSE=true, else when its assignee is on the auto-close list
+// (autoCloseAssignee.mjs). A failed lookup leaves the pass open for its owner and only warns. Manual runs always close.
+const autoCloseDecision = async ({ key, verdict, auto }, { env, fetchIssueWithNames }) => {
+  if (!auto) return { enabled: true, warn: '' }
+  if (env.DEFECT_VERIFY_AUTO_CLOSE === 'true') return { enabled: true, warn: '' }
+  if (verdict !== 'pass') return { enabled: false, warn: '' }
+  try {
+    return { enabled: assigneeAutoCloses(await fetchIssueWithNames(key, env), env), warn: '' }
+  } catch (e) {
+    return { enabled: false, warn: warning(`assignee of ${key} not read, so the pass stays open for its owner: ${e.message}`) }
+  }
 }
 
 // V4.1: an applied pass that was not closed (auto mode, auto-close off) is left for its QA owner.
@@ -132,18 +146,18 @@ export const runApply = async (args, deps) => {
   }
   const refusal = evidenceGate(req, deps) ?? (await applyGate(req, deps))
   if (refusal) return refusal
-  const closeEnabled = !req.auto || deps.env.DEFECT_VERIFY_AUTO_CLOSE === 'true'
+  const { enabled: closeEnabled, warn } = await autoCloseDecision(req, deps)
   let transition
   try {
     transition = await resolveTransition(req.key, req.verdict, closeEnabled, deps)
   } catch (e) {
     const res = result(3, '', `Close transition for ${req.key}: ${e.message}\nNothing was changed in Jira.\n`)
-    return finish(req, { plan: null, transition: null, outcome: 'failed', error: e.message }, res, deps)
+    return finish(req, { plan: null, transition: null, outcome: 'failed', error: e.message }, { ...res, stderr: warn + res.stderr }, deps)
   }
   const plan = buildApplyPlan({ key: req.key, verdict: req.verdict, transition, close: closeEnabled })
   if (!req.confirmed) {
-    return finish(req, { plan, transition, outcome: 'planned' }, result(4, PLAN_HEADER + renderPlan(plan) + '\n', ''), deps)
+    return finish(req, { plan, transition, outcome: 'planned' }, result(4, PLAN_HEADER + renderPlan(plan) + '\n', warn), deps)
   }
   const { res, error } = await runConfirmed(plan, req.runDir, deps)
-  return finish(req, { plan, transition, outcome: res.code === 0 ? 'applied' : 'failed', error }, res, deps)
+  return finish(req, { plan, transition, outcome: res.code === 0 ? 'applied' : 'failed', error }, { ...res, stderr: warn + res.stderr }, deps)
 }

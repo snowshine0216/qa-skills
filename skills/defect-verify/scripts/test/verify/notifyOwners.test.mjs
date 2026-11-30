@@ -13,7 +13,7 @@ const ROOT = '/main/output/defect-verify'
 const A = `${ROOT}/BCIN-1/20261130T0900Z-claude`
 const B = `${ROOT}/BCIN-2/20261130T0901Z-claude`
 const HOOK = 'https://example.webhook.office.com/hook'
-const ENV = { TEAMS_WEBHOOK_URL: HOOK, JIRA_BASE_URL: 'https://jira.example.com/' }
+const ENV = { TEAMS_WEBHOOK_URL: HOOK, JIRA_BASE_URL: 'https://jira.example.com/', DEFECT_VERIFY_TEAMS_NOTIFY: 'true' }
 
 const awaiting = { key: 'BCIN-1', verdict: 'pass', outcome: 'applied', transition: null, awaiting_owner: true }
 const FILES = {
@@ -91,13 +91,13 @@ describe('runNotifyOwners', () => {
   })
 
   it('--dry-run works without a webhook', async () => {
-    const res = await runNotifyOwners([A, '--dry-run'], depsOf({ env: { JIRA_BASE_URL: 'https://j' } }))
+    const res = await runNotifyOwners([A, '--dry-run'], depsOf({ env: { JIRA_BASE_URL: 'https://j', DEFECT_VERIFY_TEAMS_NOTIFY: 'true' } }))
     expect(res.code).toBe(0)
     expect(JSON.parse(res.stdout).type).toBe('message')
   })
 
   it('no webhook: warns, exits 0, posts nothing and records owner_notified 0 (V4.3)', async () => {
-    const d = depsOf({ env: { JIRA_BASE_URL: 'https://j' } })
+    const d = depsOf({ env: { JIRA_BASE_URL: 'https://j', DEFECT_VERIFY_TEAMS_NOTIFY: 'true' } })
     const res = await runNotifyOwners([A], d)
     expect(res.code).toBe(0)
     expect(res.stderr).toMatch(/^defect-verify warning: TEAMS_WEBHOOK_URL is not set/)
@@ -105,10 +105,11 @@ describe('runNotifyOwners', () => {
     expect(d.written[0].value).toMatchObject({ notified: false, reason: 'no TEAMS_WEBHOOK_URL' })
   })
 
-  it('DEFECT_VERIFY_TEAMS_NOTIFY=false turns the notice off: nothing posted or written', async () => {
-    const d = depsOf({ env: { ...ENV, DEFECT_VERIFY_TEAMS_NOTIFY: 'false' } })
+  it.each([['unset', undefined], ['false', 'false'], ['empty', ''], ['yes', 'yes']])('Teams notice is off by default (%s): nothing posted or written', async (_n, value) => {
+    const { DEFECT_VERIFY_TEAMS_NOTIFY: _on, ...rest } = ENV
+    const d = depsOf({ env: value === undefined ? rest : { ...rest, DEFECT_VERIFY_TEAMS_NOTIFY: value } })
     const res = await runNotifyOwners([A], d)
-    expect(res).toMatchObject({ code: 0, stdout: 'Teams notice off (DEFECT_VERIFY_TEAMS_NOTIFY=false)\n' })
+    expect(res).toMatchObject({ code: 0, stdout: 'Teams notice off (set DEFECT_VERIFY_TEAMS_NOTIFY=true to turn it on)\n' })
     expect(d.posts).toEqual([])
     expect(d.written).toEqual([])
   })
@@ -224,6 +225,7 @@ describe('run.sh notify-owners (subprocess)', () => {
     writeFileSync(join(runDir, 'owner.json'), JSON.stringify({ accountId: 'a', displayName: 'Quinn QA', source: 'qa-owner' }))
     const res = spawnSync('bash', ['scripts/run.sh', 'notify-owners', runDir, '--dry-run'], {
       cwd: resolve(import.meta.dirname, '..', '..', '..'), encoding: 'utf8', timeout: NODE_TIMEOUT_MS,
+      env: { ...process.env, DEFECT_VERIFY_TEAMS_NOTIFY: 'true' },
     })
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('Quinn QA')

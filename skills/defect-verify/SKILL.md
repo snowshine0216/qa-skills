@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, and notify-owners posts one Teams card listing them. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
-version: 3.7.1
+description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, except those assigned to xuyin, which close directly. DEFECT_VERIFY_AUTO_CLOSE=true closes every pass. The notify-owners Teams card is off unless DEFECT_VERIFY_TEAMS_NOTIFY=true. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
+version: 3.8.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -138,6 +138,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
   stays 0. Do not record the approve steps. `browser-confirm`, `comment` and `apply` are never refused for a missing gate.
 - **Every verdict** (pass, failed, blocked, not-testable) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
 - Set `DEFECT_VERIFY_AUTO_CLOSE=true` in the primary checkout's `.env` or in the environment to close passed defects without confirmation. Set it to `false` or leave it unset to have the owner close them.
+- **A pass assigned to xuyin closes directly**, whatever `DEFECT_VERIFY_AUTO_CLOSE` says: `apply` reads the defect's assignee and, when it is on the auto-close list (xuyin's Jira account by default; `DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES` replaces the list, empty turns it off), closes it. Such a run has no `awaiting_owner`, so no Teams card is sent for it. If the assignee cannot be read, `apply` warns and leaves the pass open for its owner.
 - **Greet and mention the QA owner** in every comment. Before writing it, run:
 
   ```bash
@@ -154,7 +155,7 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
 - A pass left open writes `apply.json` with `awaiting_owner: true`. For a single defect only, after `end`, run
-  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner.
+  `bash skills/defect-verify/scripts/run.sh notify-owners "<RUN_DIR>"` to post one Teams card naming the owner (a no-op unless `DEFECT_VERIFY_TEAMS_NOTIFY=true`).
   In a batch, do not run it per defect: Auto batch step 8 is the only call, once for every run folder.
 - Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
 
@@ -321,8 +322,8 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    `TEAMS_WEBHOOK_URL`. The owner is named in text and @mentioned only when `owner.json` has an email. `--dry-run`
    prints the payload. A card over the Teams payload limit (`MAX_PAYLOAD_BYTES` in `lib/teams/client.mjs`) is split
    into several cards, in order (`--dry-run` then prints a JSON array of payloads); a defect too large even alone is
-   not posted and records `notified: false`. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
-   turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`. A run whose
+   not posted and records `notified: false`. With no webhook it warns and exits 0; it never fails the run. The notice is **off by default**:
+   it posts only when `DEFECT_VERIFY_TEAMS_NOTIFY=true`; otherwise `notify-owners` prints that it is off and writes nothing. Each notified run gets `notify.json` and its record's `context.owner_notified`. A run whose
    `notify.json` already says `notified: true` is skipped and reported as already notified, so a re-run never
    posts the same defect twice; a run whose earlier notice failed is retried.
    Then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID, closure outcome for passed
@@ -440,7 +441,8 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | `DEFECT_VERIFY_JIRA_TIMEOUT_MS` | No | Timeout for each Jira command in `apply` (default 60000) |
 | `DEFECT_VERIFY_FALLBACK` | No | Set to `true` to let an auto batch fall back to another env when the fix is not on the ticket's env yet (default: off, the defect is skipped) |
 | `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) the fallback uses when `DEFECT_VERIFY_FALLBACK=true` (default `tec-l-1183620`) |
-| `DEFECT_VERIFY_TEAMS_NOTIFY` | No | Set to `false` to turn off the notify-owners Teams card (default: on) |
+| `DEFECT_VERIFY_TEAMS_NOTIFY` | No | Set to `true` to turn on the notify-owners Teams card (default: off) |
+| `DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES` | No | Comma-separated Jira account ids whose passed defects close directly in auto mode (default: xuyin's account; empty: none) |
 | `TEAMS_WEBHOOK_URL` | For notify-owners | Teams incoming webhook, read from the env only (never an argument); unset: notify-owners warns and exits 0 |
 | `DEFECT_VERIFY_TZ` | No | IANA time zone for "one comment per ticket per day" (default: the machine's) |
 | `QA_SKILLS_MAIN_ROOT` | No | Overrides the primary-checkout root for the run folder |

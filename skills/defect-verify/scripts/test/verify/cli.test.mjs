@@ -305,7 +305,9 @@ describe('runVerify apply --run-dir', () => {
   describe('auto mode (auto-mode A3)', () => {
     const BLOCKED = { verdict: 'blocked', blocked: { reason: 'env down', workarounds: ['fallback env also down'] } }
     const autoReader = (results) => (p) => (p.endsWith('/results.json') ? results : { mode: 'auto', at: 'x' })
-    const auto = (over = {}) => traced({ readJson: autoReader(BLOCKED), readTrace: () => [], ...over })
+    const OTHER = { fields: { assignee: { accountId: 'someone-else' } } }
+    const XUYIN_ISSUE = { fields: { assignee: { accountId: '5c6689ca27daf22edc5dc5be' } } }
+    const auto = (over = {}) => traced({ readJson: autoReader(BLOCKED), readTrace: () => [], fetchIssueWithNames: async () => OTHER, ...over })
     it.each([
       ['unset', {}, []],
       ['false', { DEFECT_VERIFY_AUTO_CLOSE: 'false' }, []],
@@ -332,6 +334,38 @@ describe('runVerify apply --run-dir', () => {
       await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], jiraDown)
       expect(applyJson(jiraDown)).toMatchObject({ outcome: 'failed' })
       expect(applyJson(jiraDown)).not.toHaveProperty('awaiting_owner')
+    })
+    it('a pass assigned to xuyin is closed without DEFECT_VERIFY_AUTO_CLOSE and awaits no owner', async () => {
+      const d = auto({ fetchIssueWithNames: async () => XUYIN_ISSUE })
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(res.code).toBe(0)
+      expect(res.stdout).toContain(RESOLVE_LINE)
+      expect(d.calls.map((a) => a[1])).toEqual(['edit', 'move'])
+      expect(applyJson(d)).toMatchObject({ outcome: 'applied', exitCode: 0 })
+      expect(applyJson(d)).not.toHaveProperty('awaiting_owner')
+    })
+    it('an assignee override replaces the xuyin default', async () => {
+      const d = auto({ fetchIssueWithNames: async () => XUYIN_ISSUE, env: { DEFECT_VERIFY_AUTO_CLOSE_ASSIGNEES: 'a1' } })
+      await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(d.calls.map((a) => a[1])).toEqual(['edit'])
+      expect(applyJson(d)).toMatchObject({ awaiting_owner: true })
+    })
+    it('a failed assignee lookup leaves the pass open and only warns', async () => {
+      const d = auto({ fetchIssueWithNames: async () => { throw new Error('502') } })
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(res.code).toBe(0)
+      expect(res.stderr).toMatch(/warning.*assignee.*502/i)
+      expect(d.calls.map((a) => a[1])).toEqual(['edit'])
+      expect(applyJson(d)).toMatchObject({ awaiting_owner: true })
+    })
+    it('failed, blocked and not-testable never look up the assignee', async () => {
+      let looked = 0
+      for (const verdict of ['failed', 'blocked']) {
+        const d = auto({ fetchIssueWithNames: async () => { looked += 1; return XUYIN_ISSUE } })
+        await runVerify(['apply', 'BCIN-1', '--verdict', verdict, '--run-dir', RUN_DIR], d)
+        expect(d.calls.map((a) => a[1])).toEqual(['edit'])
+      }
+      expect(looked).toBe(0)
     })
     it('DEFECT_VERIFY_AUTO_CLOSE=true closes a passed defect without --confirmed or approve-verdict', async () => {
       const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
