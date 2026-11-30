@@ -13,10 +13,11 @@ Usage: bash skills/defect-verify/scripts/run.sh <verb> [options]
   owner   <KEY> [--json]                                  Read-only: the QA Owner (else the assignee) to greet and
                                                           mention: {accountId, displayName, source: qa-owner|assignee|none}
   apply   <KEY> --verdict pass|failed|blocked [--run-dir <RUN_DIR>] [--confirmed]
-          Print the plan (exit 4) or, with --confirmed, add the ai-verify label (pass also closes).
-          In an auto-mode run (--run-dir whose mode.json is auto) --confirmed is implied and no gate applies.
-          With --run-dir and --confirmed, records an apply step in <RUN_DIR>/trace.jsonl;
-          refused (exit 2) until the run's approve-verdict step closed ok
+          Manual apply previews the plan (exit 4). Use --confirmed to label and close on pass.
+          Auto-mode runs imply --confirmed and leave passes open by default.
+          Set DEFECT_VERIFY_AUTO_CLOSE=true to close passed defects automatically.
+          A confirmed apply with --run-dir records an apply step in <RUN_DIR>/trace.jsonl.
+          Interactive runs: refused (exit 2) until approve-verdict closed ok
   comment <KEY> --run-dir <RUN_DIR> --posted <commentId> [--url <url>] [--payload <file>] [--dry-run]
           Record-only, after posting through the MCP HTML path inside an open comment step: no Jira call.
           Writes comment-receipt.json (and comment.json from --payload, never sent) and closes the step ok.

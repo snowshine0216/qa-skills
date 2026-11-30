@@ -15,15 +15,15 @@ export const assertApplyInputs = (key, verdict) => {
   }
 }
 
-// Only a pass closes the ticket, with the transition picked from Jira ({ id, name, to }).
-// A failed or blocked verdict leaves it in Ready For Validation with its label.
-export const buildApplyPlan = ({ key, verdict, transition }) => {
+// A pass closes only when close is enabled, with the transition picked from Jira ({ id, name, to }).
+// Every other plan leaves the ticket in Ready For Validation with its label.
+export const buildApplyPlan = ({ key, verdict, transition, close = true }) => {
   assertApplyInputs(key, verdict)
   const label = {
     kind: 'label',
     args: ['issue', 'edit', key, '--label', VERDICT_LABELS[verdict], '--no-input'],
   }
-  if (verdict !== 'pass') return [label]
+  if (verdict !== 'pass' || !close) return [label]
   if (!transition?.name) throw new Error('a pass verdict needs a close transition')
   return [label, { kind: 'close', args: ['issue', 'move', key, transition.name], transition }]
 }

@@ -298,18 +298,40 @@ describe('runVerify apply --run-dir', () => {
     const BLOCKED = { verdict: 'blocked', blocked: { reason: 'env down', workarounds: ['fallback env also down'] } }
     const autoReader = (results) => (p) => (p.endsWith('/results.json') ? results : { mode: 'auto', at: 'x' })
     const auto = (over = {}) => traced({ readJson: autoReader(BLOCKED), readTrace: () => [], ...over })
-    it('an auto run applies without --confirmed or approve-verdict: label, then the close on pass', async () => {
-      const d = auto()
+    it.each([
+      ['unset', {}, []],
+      ['false', { DEFECT_VERIFY_AUTO_CLOSE: 'false' }, []],
+      ['invalid', { DEFECT_VERIFY_AUTO_CLOSE: 'TRUE' }, []],
+      ['explicit --confirmed', {}, ['--confirmed']],
+    ])('auto close %s leaves a passed defect open after applying its label', async (_name, env, extra) => {
+      const d = auto({ env })
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR, ...extra], d)
+      expect(res.code).toBe(0)
+      expect(res.stdout).not.toContain('close:')
+      expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', 'ai-verify-pass', '--no-input']])
+      expect(d.fetched).toEqual([])
+      expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
+      expect(applyJson(d)).toMatchObject({ confirmed: true, transition: null, outcome: 'applied', exitCode: 0 })
+    })
+    it('DEFECT_VERIFY_AUTO_CLOSE=true closes a passed defect without --confirmed or approve-verdict', async () => {
+      const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
       const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
       expect(res.code).toBe(0)
       expect(res.stdout).toContain(RESOLVE_LINE)
       expect(d.calls.map((a) => a[1])).toEqual(['edit', 'move'])
+      expect(d.fetched).toEqual(['BCIN-1'])
       expect(d.traces.map((t) => t.record.lifecycle)).toEqual(['open', 'close'])
       expect(applyJson(d)).toMatchObject({ confirmed: true, outcome: 'applied', exitCode: 0 })
     })
-    it('failed and blocked only label', async () => {
+    it('auto close honors DEFECT_VERIFY_CLOSE_TRANSITION', async () => {
+      const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true', DEFECT_VERIFY_CLOSE_TRANSITION: 'to do' } })
+      const res = await runVerify(['apply', 'BCIN-1', '--verdict', 'pass', '--run-dir', RUN_DIR], d)
+      expect(res.code).toBe(0)
+      expect(d.calls[1]).toEqual(['issue', 'move', 'BCIN-1', 'To Do'])
+    })
+    it('failed and blocked only label when auto close is enabled', async () => {
       for (const verdict of ['failed', 'blocked']) {
-        const d = auto()
+        const d = auto({ env: { DEFECT_VERIFY_AUTO_CLOSE: 'true' } })
         expect((await runVerify(['apply', 'BCIN-1', '--verdict', verdict, '--run-dir', RUN_DIR], d)).code).toBe(0)
         expect(d.calls).toEqual([['issue', 'edit', 'BCIN-1', '--label', `ai-verify-${verdict}`, '--no-input']])
         expect(d.fetched).toEqual([])

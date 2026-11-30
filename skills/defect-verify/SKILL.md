@@ -1,8 +1,8 @@
 ---
 name: defect-verify
 disable-model-invocation: true
-description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it posts the comment, mentioning the QA owner, and labels the ticket ai-verify-pass (and closes it), ai-verify-failed or ai-verify-blocked with no approval gates; interactive mode (start --mode interactive) keeps the human approvals before any Jira write. Pilot mode samples RTT defects (filter 30581) and records, read-only, whether each one is testable and why not.
-version: 3.5.0
+description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict without approval. Passed defects stay open for the owner by default. DEFECT_VERIFY_AUTO_CLOSE=true enables automatic closure. Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
+version: 3.6.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -105,7 +105,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
 
    | Verdict | Use when | Label | Ticket |
    |---|---|---|---|
-   | `pass` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every approved case passed | `ai-verify-pass` | closed |
+   | `pass` | inclusion is `VERIFY` (or `CONFIRM_IN_UI` and the served-string case passed) and every planned case selected for execution passed | `ai-verify-pass` | stays open by default in auto mode, closes with auto-close enabled or after interactive approval |
    | `failed` | the defect still reproduces | `ai-verify-failed` | stays in Ready For Validation |
    | `blocked` | the check could not run (credentials, env, fixture, build, missing information) | `ai-verify-blocked` | stays in Ready For Validation |
 
@@ -117,7 +117,8 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
 
 - There is no `approve-cases` or `approve-verdict` step, and no effort entry to ask for: `human_intervention_minutes`
   stays 0. Do not record the approve steps. `browser-confirm`, `comment` and `apply` are never refused for a missing gate.
-- **Every verdict** (pass, failed, blocked) gets its comment and then its label. Only `pass` also closes the ticket.
+- **Every verdict** (pass, failed, blocked) gets its comment and then its label. A `pass` leaves the ticket open for the QA owner by default.
+- Set `DEFECT_VERIFY_AUTO_CLOSE=true` in the primary checkout's `.env` or in the environment to close passed defects without confirmation. Set it to `false` or leave it unset to have the owner close them.
 - **Greet and mention the QA owner** in every comment. Before writing it, run:
 
   ```bash
@@ -127,15 +128,13 @@ An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person be
   It is read-only: the defect's QA Owner field, else its assignee. Open the comment with "Hi <displayName>," and mention
   that account (`to: [accountId]` in the [rich comment](../jira-cli/references/rich-comment.md)). On `source: none` it
   prints a warning: post the comment with no mention (`to: []`) and tell the human the ticket has no QA owner.
-- Then follow [After approval](#after-approval) as written, minus the approval: comment first, then
-  `apply <KEY> --verdict <v> --run-dir "<RUN_DIR>"`. In an auto-mode run `--confirmed` is implied, so apply never prints
-  a plan and exits 4; it labels and, on pass, closes. Then `end`.
+- Follow [After approval](#after-approval) for the comment and apply steps. Run
+  `apply <KEY> --verdict <v> --run-dir "<RUN_DIR>"` with confirmation implied, then run `end`.
 - Several defects: use [Auto batch](#auto-batch-parallel) (parallel Sonnet inclusion checks, then parallel
   verification, the tec-l-1183620 fallback, and one comment per ticket per day).
 - Before any comment, `run.sh comment-today <KEY>`: one defect-verify comment per ticket per day (see Auto batch
   step 7), and end it with `Posted by defect-verify (AI).`
-- Still run `report` and show the human the verdict, the evidence and the cost line after the run, so they can correct a
-  wrong verdict by hand.
+- Run `report` and show the human the verdict, evidence and cost line. For a pass, report whether Jira closed it or it is open for the owner to close. Read the apply outcome and transition from `apply.json`.
 
 ## Human gate (interactive mode, `approve-verdict`)
 
@@ -180,7 +179,7 @@ When the human answers:
 
    (`--confirmed` is implied in an auto-mode run.)
 
-   The label goes on first. On `pass` the ticket is then moved with the transition whose target status is Done (`DEFECT_VERIFY_CLOSE_TRANSITION` overrides the name). No matching transition, more than one, a Jira error or a timeout exits 3: the label stays; tell the human, and do not retry with a guessed transition name. `apply` records its own `apply` step.
+   A passed defect closes after interactive approval or when auto-close is enabled in auto mode. For a closure, `apply` looks up the transition to Done (`DEFECT_VERIFY_CLOSE_TRANSITION` overrides the name), adds the label, then moves the ticket. An ambiguous or missing transition, a Jira error, or a timeout exits 3. Report the error and use Jira's workflow to resolve any transition ambiguity. `apply` records its own step.
 3. **End the run:**
 
    ```bash
@@ -279,8 +278,8 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    otherwise close the run without a comment. An auto-mode `comment open` is refused (exit 2) while today's comment
    exists, and when Jira cannot be read. Every auto-mode comment ends with the line `Posted by defect-verify (AI).`, so
    the check can find it.
-8. `end` every run folder, then `report` and show the human one table: key, bucket, env used (ticket or fallback),
-   verdict, comment id, cost.
+8. `end` every run folder, then `report`. Show the key, bucket, env used (ticket or fallback), verdict, comment ID,
+   closure outcome for passed defects, and cost in one table.
 
 ## Pilot (sampling) mode
 
@@ -384,6 +383,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | Variable | Required | Description |
 |---|---|---|
 | `JIRA_BASE_URL`, `JIRA_EMAIL`, `JIRA_API_TOKEN` | Yes | Jira access |
+| `DEFECT_VERIFY_AUTO_CLOSE` | No | Set to `true` to close passed defects without confirmation in auto mode (default: `false`) |
 | `DEFECT_VERIFY_CLOSE_TRANSITION` | No | Name of the transition that closes a passed defect (default: the transition whose target status is Done) |
 | `DEFECT_VERIFY_JIRA_TIMEOUT_MS` | No | Timeout for each Jira command in `apply` (default 60000) |
 | `DEFECT_VERIFY_FALLBACK_ENV` | No | Env (host or slot) an auto batch falls back to when the fix is not on the ticket's env yet (default `tec-l-1183620`) |

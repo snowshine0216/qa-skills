@@ -24,6 +24,11 @@ describe('buildApplyPlan', () => {
   it('pass without a transition is an error', () => {
     expect(() => buildApplyPlan({ key: 'BCIN-1', verdict: 'pass' })).toThrow(/transition/)
   })
+  it('pass with close disabled labels only and needs no transition', () => {
+    const plan = buildApplyPlan({ key: 'BCIN-1', verdict: 'pass', close: false })
+    expect(plan.map((s) => s.kind)).toEqual(['label'])
+    expect(plan[0].args).toContain('ai-verify-pass')
+  })
   it('failed: label only, ticket stays open', () => {
     const plan = buildApplyPlan({ key: 'BCIN-1', verdict: 'failed' })
     expect(plan.map((s) => s.kind)).toEqual(['label'])
