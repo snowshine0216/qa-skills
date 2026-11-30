@@ -38,8 +38,8 @@ describe('defect-verify SKILL.md (auto mode)', () => {
 // docs/2026-11-28-defect-verify-auto-parallel/SPEC.md
 describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blocked and daily-comment rules)', () => {
   const auto = section('Auto batch')
-  it('is version 3.7.0', () => {
-    expect(front).toMatch(/^version: 3\.7\.0$/m)
+  it('is version 3.7.1', () => {
+    expect(front).toMatch(/^version: 3\.7\.1$/m)
   })
   it('dispatches the Sonnet defect-verify-inclusion agent for every defect in one message, with the stage marker', () => {
     expect(auto).toContain('agentName: "defect-verify-inclusion"')
@@ -151,5 +151,20 @@ describe('defect-verify SKILL.md (awaiting owner and notify-owners, V4)', () => 
     const folder = section('Run folder and trace')
     expect(folder).toContain('owner.json')
     expect(folder).toContain('notify.json')
+  })
+})
+
+// docs/2026-11-30-defect-verify-verdicts/SPEC.md V5
+describe('defect-verify SKILL.md (no ready env is NO_ENV, V5)', () => {
+  it('the metrics verdict list names NO_ENV for a no-ready-env run with the fallback off', () => {
+    expect(section('Metrics')).toMatch(/`NO_ENV`.*no ready env.*fallback.*off/is)
+  })
+  it('the nextAction UNKNOWN row records no ready env as NO_ENV with no comment, no label, and `end`', () => {
+    const row = /\| `UNKNOWN` \|.*$/m.exec(section('Verify one defect'))?.[0] ?? ''
+    expect(row).toMatch(/no ready env.*NO_ENV.*no comment.*no label.*`end`/i)
+  })
+  it('auto batch step 6 records a no-ready-env run as NO_ENV, not blocked', () => {
+    const step6 = /\n6\. [\s\S]*?\n7\. /.exec(section('Auto batch'))?.[0] ?? ''
+    expect(step6).toMatch(/no ready env.*NO_ENV.*no comment.*no label.*`end`/is)
   })
 })

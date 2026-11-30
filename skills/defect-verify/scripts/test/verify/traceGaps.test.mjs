@@ -27,6 +27,10 @@ describe('expectedStages', () => {
   it('a SKIPPED run expects the same two stages in either mode', () => {
     expect(expectedStages('SKIPPED', 'auto')).toEqual(['read-ticket', 'build-inclusion'])
   })
+  it('a NO_ENV run expects the same two stages as SKIPPED in either mode', () => {
+    expect(expectedStages('NO_ENV', 'auto')).toEqual(['read-ticket', 'build-inclusion'])
+    expect(expectedStages('NO_ENV')).toEqual(['read-ticket', 'build-inclusion'])
+  })
   it('a SKIPPED run expects only read-ticket and build-inclusion', () => {
     expect(expectedStages('SKIPPED')).toEqual(['read-ticket', 'build-inclusion'])
   })

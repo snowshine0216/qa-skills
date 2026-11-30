@@ -1,4 +1,4 @@
-// Defect verify verdict vocabulary (SPEC defect-verify-verdicts V1.1, V1.2): the latest-verdict and Jira-settle
+// Defect verify verdict vocabulary (SPEC defect-verify-verdicts V1.1, V1.2, V5 NO_ENV): the latest-verdict and Jira-settle
 // chips with words, the verdict legend under the table and the mix strip above it. Pure HTML. Tones are the
 // components.css chips; muted (Not AI-testable: out of scope, never retried) is defectVerify.css's.
 import { esc } from '../format.js';
@@ -8,6 +8,7 @@ import { chip } from './primitives.js';
 const VERDICTS = Object.freeze({
   FIXED: ['Fixed', 'ok'], NOT_FIXED: ['Not fixed', 'fail'], BLOCKED: ['Blocked', 'block'],
   NOT_TESTABLE: ['Not AI-testable', 'muted'], SKIPPED: ['Skipped · fix not in env', 'pending'],
+  NO_ENV: ['No env · not configured', 'pending'],
 });
 const SETTLES = Object.freeze({
   'awaiting-owner': ['Awaiting owner', 'pending'], 'owner-rejected': ['Owner rejected', 'fail'],
@@ -31,6 +32,7 @@ const LEGEND = Object.freeze([
   ['BLOCKED', 'attempted but could not run (credentials, fixture, data, unknown inclusion) after the workarounds; a person unblocks it.'],
   ['NOT_TESTABLE', 'the AI can never verify it (native mobile, desktop, third-party, hardware, human judgement); never retried.'],
   ['SKIPPED', 'not attempted: the fix is not in the env yet; no Jira write, the next run re-checks it.'],
+  ['NO_ENV', "not attempted: no env with this ticket's repro host is configured (QA_ENV_<SLOT> keys) and the fallback is off; no Jira write."],
 ]);
 const AWAITING = ['Awaiting owner', 'pending'];
 const termChip = (id) => (id === 'awaitingOwner' ? chip(...AWAITING) : verdictChip(id));
@@ -38,7 +40,7 @@ const termChip = (id) => (id === 'awaitingOwner' ? chip(...AWAITING) : verdictCh
 export const verdictLegend = () => `<dl class="dv-verdict-legend" aria-label="What each verdict means">${LEGEND
   .map(([id, text]) => `<div><dt>${termChip(id)}</dt><dd>${esc(text)}</dd></div>`).join('')}</dl>`;
 
-const MIX_ORDER = Object.freeze(['FIXED', 'awaitingOwner', 'NOT_FIXED', 'BLOCKED', 'NOT_TESTABLE', 'SKIPPED']);
+const MIX_ORDER = Object.freeze(['FIXED', 'awaitingOwner', 'NOT_FIXED', 'BLOCKED', 'NOT_TESTABLE', 'SKIPPED', 'NO_ENV']);
 
 // mix: defectVerify.mjs verdictMix. Other (a pilot verdict, none) shows only when there is one.
 export const verdictMixStrip = (mix) => {
