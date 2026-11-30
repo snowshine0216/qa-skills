@@ -27,7 +27,7 @@ const REASONS = Object.freeze({
   'decided-pass': (f) => `${labelText(f)}: decided by the AI (pass)`,
   'decided-fail': (f) => `${labelText(f)}: decided by the AI (still reproduces)`,
   'not-testable': (f) => `${labelText(f)}: the AI cannot test it`,
-  'pass-awaiting-owner': (f) => `${labelText(f)} · still Ready For Validation: awaiting its owner`,
+  'pass-awaiting-owner': (f, status) => `${labelText(f)} · still ${status}: awaiting its owner`,
   'pass-owner-rejected': (f, status) => `${labelText(f)} · the owner moved it to ${status}`,
   'pass-held': (f) => `${labelText(f)} · not reopened in ${VERIFY_WINDOW_DAYS} days`,
   'pass-reopened': (f) => `${labelText(f)} · reopened within ${VERIFY_WINDOW_DAYS} days`,
@@ -50,7 +50,7 @@ const decisionUnit = (r, hit) => unit(r, hit, undefined, decisionReason(r))
 // An owner settle first (V1.5): awaiting-owner is pending, owner-rejected a miss; else the 30-day rule.
 const precisionUnit = (r, asOf, defectFacts) => {
   const settle = ownerSettleOf(defectFacts)
-  if (settle === 'awaiting-owner') return unit(r, null, undefined, why(r, 'pass-awaiting-owner'))
+  if (settle === 'awaiting-owner') return unit(r, null, undefined, why(r, 'pass-awaiting-owner', defectFacts.status))
   if (settle === 'owner-rejected') return unit(r, false, undefined, why(r, 'pass-owner-rejected', defectFacts.status))
   const days = ageDays(r.date, asOf)
   if (days < VERIFY_WINDOW_DAYS) return unit(r, null, undefined, why(r, 'pass-window-open', days))

@@ -56,5 +56,8 @@ export const spanOf = (facts, span) => {
 const VALIDATION = new Set(['ready for validation', 'validation in progress'])
 const BACK = new Set(['in progress', 'to do'])
 
+// A validation status (Ready For Validation / Validation In Progress), in any case.
+export const isValidationStatus = (name) => VALIDATION.has(lower(name))
+
 // Moves from a validation status back to In Progress or To Do, oldest first.
-export const loopBacks = (transitions) => (transitions ?? []).filter((t) => VALIDATION.has(lower(t.from)) && BACK.has(lower(t.to)))
+export const loopBacks = (transitions) => (transitions ?? []).filter((t) => isValidationStatus(t.from) && BACK.has(lower(t.to)))
