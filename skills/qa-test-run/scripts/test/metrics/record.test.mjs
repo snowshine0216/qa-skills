@@ -262,3 +262,24 @@ describe('buildTestRunRecord: agent activity outside every stamped session', () 
     expect(record.context).toMatchObject({ session_count: 0, unstamped_activity: 3 })
   })
 })
+
+describe('buildTestRunRecord: model and effort on every spending step (owner, 2026-11-30)', () => {
+  it('names the session model and effort on each step that spent tokens', () => {
+    const sessions = twoSessions.map((s) => ({ ...s, usage: { ...s.usage, thinkingEffort: 'high' } }))
+    const record = buildTestRunRecord({ ...base, sessions })
+    expect(validateTaskMetrics(record)).toEqual([])
+    const spending = record.steps.filter((s) => s.tokens > 0)
+    expect(spending.length).toBeGreaterThan(0)
+    expect(spending.every((s) => s.model === OPUS && s.effort === 'high')).toBe(true)
+    expect(record.attempts.every((a) => a.thinking_effort === 'high')).toBe(true)
+  })
+})
+
+describe('buildTestRunRecord: an idle window names the session model', () => {
+  it('uses the session model when the window used no tokens', () => {
+    const idle = { ...twoSessions[0], usage: { main: [], active: [], subagents: [], thinkingEffort: 'high', sessionModel: OPUS } }
+    const record = buildTestRunRecord({ ...base, sessions: [idle] })
+    expect(record.attempts[0]).toMatchObject({ model: OPUS, thinking_effort: 'high' })
+    expect(record.model).toBe(OPUS)
+  })
+})

@@ -106,7 +106,8 @@ describe('taskMetricRow facts (T21)', () => {
   // SPEC defect-verify-auto-mode A6, C2, C6: a step's optional model and thinking effort reach the row.
   it('a step keeps its optional model and effort; a step without them gains no key', () => {
     const record = defectRecord()
-    const steps = [{ ...record.steps[0], model: 'claude-opus-5-5', effort: 'high' }, record.steps[1]]
+    const { model: _m, effort: _e, ...bareStep } = record.steps[1] // the reader adds no key a step lacks
+    const steps = [{ ...record.steps[0], model: 'claude-opus-5-5', effort: 'high' }, bareStep]
     const row = rowOf({ ...record, steps, context: { ...record.context, mode: 'auto', effort: 'high' } })
     expect(row.facts.steps[0]).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' })
     expect(Object.hasOwn(row.facts.steps[1], 'model')).toBe(false)

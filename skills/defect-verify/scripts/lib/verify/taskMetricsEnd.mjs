@@ -107,7 +107,7 @@ const recordOf = async (runDir, deps) => {
       key, runName, verdict, windows, recordedAt: nowIso, harnessVersion, inclusion: files.inclusion, results: files.results,
       costs: attemptCostsOf({ run, windows }), steps: runStepsOf({ trace, nowMs: now.getTime(), run }), humanMinutes: effort.minutes,
       facts: { mode: readRunMode(runDir, deps), effort: runEffortLevelOf(run), ...stageFactsOf({ ...files, trace, screenshotFiles: screenshots.length }), ...traceGaps({ trace, verdict }), ...effort.context, ...(skipReason ? { skip_reason: skipReason } : {}) },
-      evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null,
+      evidence: evidenceOf(runDir, screenshots, deps), thinkingEffort: session.thinkingEffort ?? null, sessionModel: session.sessionModel ?? null,
     }),
   }
 }

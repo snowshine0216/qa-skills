@@ -153,3 +153,20 @@ describe('buildAuthorRunRecord: cost unavailable', () => {
     expect(record.context.session_count).toBe(0)
   })
 })
+
+describe('buildAuthorRunRecord: model and effort on every attempt and spending step (owner, 2026-11-30)', () => {
+  it('names the model and effort on each step that spent tokens', () => {
+    const record = recordA({ sessions: [{ ...sessionA, usage: { ...sessionA.usage, thinkingEffort: 'high' } }] })
+    expect(validateTaskMetrics(record)).toEqual([])
+    const spending = record.steps.filter((s) => s.tokens > 0)
+    expect(spending.length).toBeGreaterThan(0)
+    expect(spending.every((s) => typeof s.model === 'string' && s.effort === 'high')).toBe(true)
+  })
+
+  it('an attempt whose window used no tokens names the session model, not unknown', () => {
+    const idle = { ...sessionA, usage: { main: [], subagents: [], active: [], thinkingEffort: 'high', sessionModel: OPUS } }
+    const record = recordA({ sessions: [idle] })
+    expect(record.attempts[0]).toMatchObject({ model: OPUS, thinking_effort: 'high' })
+    expect(record.model).toBe(OPUS)
+  })
+})

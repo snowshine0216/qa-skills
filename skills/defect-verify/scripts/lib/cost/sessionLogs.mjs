@@ -8,7 +8,8 @@
 // away; no message text is returned. With `names` (e.g. a pilot's sampled keys) each subagent also
 // gets `names`: the given strings its first user message holds as whole tokens, nothing else.
 // A measured Claude session also has `thinkingEffort` (lib/task-metrics thinkingEffort.mjs): the effort
-// levels of the main log, then the subagent logs, in first-seen order; null when none.
+// levels of the main log, then the subagent logs, in first-seen order; null when none. `sessionModel` is the main
+// log's most-seen model (lib/task-metrics sessionModel.mjs), for a run whose own window used no tokens.
 // Each subagent has `stage`: the step its first user message marks with DEFECT_VERIFY_STAGE=<step>, or null.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,6 +18,9 @@ import { parseActiveIntervals } from '../../../../../lib/run-trace/usage/activeI
 import { parseApiRequests } from '../../../../../lib/run-trace/usage/apiRequests.mjs'
 import { isSafeSessionId, locateSession, projectsDirOf, readLines } from '../../../../../lib/run-trace/usage/sessionFiles.mjs'
 import { joinEfforts, thinkingEffortOf } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { sessionModelOf } from '../../../../../lib/task-metrics/sessionModel.mjs'
+import { readCodexSessionUsage } from '../../../../../lib/task-metrics/codexOwnCostIo.mjs'
+import { codexHomeOf } from '../../../../../lib/task-metrics/codexFiles.mjs'
 
 const STAMP_FILE = /^session-.+\.json$/
 const MAX_STAMP_BYTES = 64 * 1024
@@ -66,6 +70,22 @@ const claudeUsage = ({ runDir, sessionId, projectsDir, names }) => {
     main: { measured: true, usage: parseAssistantUsage(lines), active: parseActiveIntervals(lines), requests: parseApiRequests(lines) },
     subagents: subagents.map(({ effort: _e, ...s }) => s),
     thinkingEffort: joinEfforts([thinkingEffortOf(lines), ...subagents.map((s) => s.effort)]),
+    sessionModel: sessionModelOf(lines),
+  }
+}
+
+// A Codex session from its own rollouts (lib/task-metrics codexOwnCostIo.mjs), in the Claude shape. Codex writes no
+// api-request lines, so requests are []; the step builders then name the session model and effort (stepIdentity).
+// A child's task text is the run artifacts it named, so its DEFECT_VERIFY_STAGE marker is not available: it is
+// priced on browser-confirm, the default for an unmarked subagent.
+const codexUsage = ({ sessionId, codexHome }) => {
+  if (!isSafeSessionId(sessionId)) return { main: notMeasured('stamp session id is not usable'), subagents: [] }
+  const read = readCodexSessionUsage({ sessionId, codexHome })
+  if (!read.transcriptFound) return { main: notMeasured(`no Codex rollout found for session ${sessionId}`), subagents: [] }
+  return {
+    main: { measured: true, usage: read.main, active: read.active.main, requests: [] },
+    subagents: read.subagents.map((s, i) => ({ namesThisRun: true, namesOtherRun: false, usage: s.usage, active: read.active.subagents[i] ?? [], requests: [], stage: null })),
+    thinkingEffort: read.thinkingEffort, sessionModel: read.sessionModel,
   }
 }
 
@@ -77,6 +97,7 @@ export const loadSessionUsage = ({ runDir, env, names }) => {
   const { runtime } = stamp
   const sessionId = typeof stamp.sessionId === 'string' ? stamp.sessionId : null
   const times = { startedAt: isoOrNull(stamp.startedAt), endedAt: isoOrNull(stamp.endedAt) }
+  if (runtime === 'codex') return { runtime, sessionId, ...times, ...codexUsage({ sessionId, codexHome: codexHomeOf(env) }) }
   if (runtime !== 'claude') {
     return { runtime, sessionId, ...times, main: notMeasured(`${runtime} session: no token log reader for this runtime`), subagents: [] }
   }

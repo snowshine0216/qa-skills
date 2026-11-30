@@ -11,7 +11,8 @@ import { costRow } from '../../../../../lib/run-trace/usage/usageCost.mjs'
 import { LLM_RATE_AUTHORITY } from '../../../../../lib/run-trace/metrics/rateAuthority.mjs'
 import { costSourceOf } from '../../../../../lib/task-metrics/costSource.mjs'
 import { effortContext } from '../../../../../lib/task-metrics/effort.mjs'
-import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { joinEfforts, withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 import { unstampedAttempt, unstampedCount } from '../../../../../lib/task-metrics/unstamped.mjs'
 import { usageStepOf } from '../../../../../lib/task-metrics/usageStep.mjs'
 import { laneStepsOf } from './lanes.mjs'
@@ -33,7 +34,8 @@ const topModelOf = (entries) => Object.entries(costRow(entries, LLM_RATE_AUTHORI
   .sort((a, b) => tokenTotal(b[1].tokens) - tokenTotal(a[1].tokens))[0]?.[0] ?? null
 
 // The coordinator's model, else the busiest subagent model.
-const sessionModelOf = (usage) => topModelOf(usage.main) ?? topModelOf(allEntries(usage))
+// The model that used the most tokens in the window, else the session's own model (a window with no usage).
+const sessionModelOf = (usage) => topModelOf(usage.main) ?? topModelOf(allEntries(usage)) ?? usage.sessionModel ?? null
 
 const attemptOf = ({ session, n, outcome, rates }) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null
@@ -91,7 +93,7 @@ const contextOf = ({ jiraKey, facts, steps, laneCount, sessions, gateWallSeconds
 
 const recordModelOf = (sessions) => {
   const usages = sessions.map((s) => s.usage).filter(Boolean)
-  return topModelOf(usages.flatMap((u) => u.main)) ?? topModelOf(usages.flatMap(allEntries)) ?? 'unknown'
+  return topModelOf(usages.flatMap((u) => u.main)) ?? topModelOf(usages.flatMap(allEntries)) ?? usages.map((u) => u.sessionModel).find(Boolean) ?? 'unknown'
 }
 
 /** → one qa-task-metrics/v1 test_run record (see the header for the session shape). */
@@ -107,10 +109,11 @@ export const buildTestRunRecord = ({
   const unavailable = source === 'unavailable'
   const attempts = maskAttempts(measured, unavailable)
   const elapsed = sum(attempts.map((a) => a.elapsed_seconds))
-  const steps = stepsOf({ sessions, elapsed, unavailable, rates })
+  const model = recordModelOf(sessions)
+  const steps = withStepIdentity(stepsOf({ sessions, elapsed, unavailable, rates }), { model, effort: joinEfforts(attempts.map((a) => a.thinking_effort)) })
   return {
     schema: 'qa-task-metrics/v1', skill: 'qa-test-run', task_id: `test_run:${runId}`, run_id: runId, task_type: 'test_run',
-    model: recordModelOf(sessions), harness_version: harnessVersion, product_area: 'unknown',
+    model, harness_version: harnessVersion, product_area: 'unknown',
     build_id: nullish(facts?.build), platform_version: null, agent_verdict: VERDICTS.includes(state) ? state : null,
     reference_verdict: null, evidence, round_id: `${jiraKey}@run-${runId}`, attempt: attempts.length, attempts,
     human_intervention_minutes: human.minutes, elapsed_seconds: elapsed,

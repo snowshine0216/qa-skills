@@ -279,3 +279,29 @@ describe('By feature: styles', () => {
     expect(html).toContain('<link rel="stylesheet" href="styles/featureRounds.css">')
   })
 })
+
+describe('By feature rounds: every round and step names its model and thinking effort (owner, 2026-11-30)', () => {
+  const [plan] = featureRoundRows
+  const attempt = (n, model, effort) => ({ n, kind: 'session', outcome: 'stopped', model, elapsed_seconds: 60, llm_cost_usd: 1, ...(effort ? { thinking_effort: effort } : {}) })
+  const named = { ...plan, facts: { ...plan.facts, attempts: [attempt(1, 'claude-opus-5-5', 'high'), attempt(2, 'gpt-6.2-sol', 'medium')],
+    steps: plan.facts.steps.map((s) => ({ ...s, model: 'claude-opus-5-5', effort: 'high' })) } }
+  const l = { ...ledger(), rows: [named, ...ledger().rows.filter((r) => r.id !== plan.id)] }
+  const h = dom(featureSection(bodyOf('/api/features', l), {}, featureRounds(l.rows, { filter: {} })))
+
+  it('the time line of a round names the models and efforts of its attempts', () => {
+    const times = [...detailOf('BCIN-6386', h).querySelectorAll('.fr-measure-time .fr-round, .fr-time .fr-round')].map(textOf)
+    expect(times.find((t) => t.includes('plan r1'))).toContain('claude-opus-5-5, gpt-6.2-sol · high, medium')
+  })
+
+  it('a round whose attempts carry no model reads model not recorded', () => {
+    const times = [...detailOf('BCIN-1140', h).querySelectorAll('.fr-round')].map(textOf)
+    expect(times.some((t) => t.includes('model not recorded'))).toBe(true)
+  })
+
+  it('the step table has a Model · effort column', () => {
+    const table = h.querySelector('details.fv-table table')
+    expect([...table.querySelectorAll('thead th')].map((th) => th.textContent)).toContain('Model · effort')
+    const row = [...table.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('th').textContent.includes('plan r1') && tr.querySelector('th').textContent.includes('sources'))
+    expect(textOf(row)).toContain('claude-opus-5-5 · high')
+  })
+})

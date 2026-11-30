@@ -234,3 +234,23 @@ describe('buildPlanRoundRecord: purity', () => {
     expect(build()).toEqual(build())
   })
 })
+
+describe('buildPlanRoundRecord: model and effort on every attempt and spending step (owner, 2026-11-30)', () => {
+  const withIdentity = (s, effort) => ({ ...s, usage: { ...s.usage, thinkingEffort: effort, sessionModel: 'claude-opus-5-5' } })
+
+  it('names the model and effort on every attempt and on each step that spent tokens', () => {
+    const records = recordsOf({ sessions: [withIdentity(session1, 'high'), withIdentity(session2, 'medium')] })
+    records.forEach((r) => {
+      expect(validateTaskMetrics(r)).toEqual([])
+      expect(r.attempts.every((a) => a.model === 'claude-opus-5-5' && typeof a.thinking_effort === 'string')).toBe(true)
+      expect(r.steps.filter((s) => s.tokens > 0).every((s) => s.model === 'claude-opus-5-5' && typeof s.effort === 'string')).toBe(true)
+    })
+  })
+
+  it('an attempt whose round window used no tokens names the session model, not unknown', () => {
+    const idle = { ...withIdentity(session1, 'high'), usage: { main: [], subagents: [], active: [], thinkingEffort: 'high', sessionModel: 'claude-sonnet-5-5' } }
+    const [first] = recordsOf({ sessions: [idle] })
+    expect(first.attempts[0]).toMatchObject({ model: 'claude-sonnet-5-5', thinking_effort: 'high' })
+    expect(first.model).toBe('claude-sonnet-5-5')
+  })
+})

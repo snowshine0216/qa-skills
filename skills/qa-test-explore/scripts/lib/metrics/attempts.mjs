@@ -23,7 +23,8 @@ export const topModelOf = (entries, rates = LLM_RATE_AUTHORITY) => Object.entrie
   .sort((a, b) => tokenTotal(b[1].tokens) - tokenTotal(a[1].tokens))[0]?.[0] ?? null;
 
 // The coordinator's model, else the busiest subagent model.
-const sessionModelOf = (usage, rates) => topModelOf(usage.main, rates) ?? topModelOf(allEntries(usage), rates);
+// The model that used the most tokens in the window, else the session's own model (a window with no usage).
+const sessionModelOf = (usage, rates) => topModelOf(usage.main, rates) ?? topModelOf(allEntries(usage), rates) ?? usage.sessionModel ?? null;
 
 const attemptOf = ({ session, n, outcome, rates }) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null;

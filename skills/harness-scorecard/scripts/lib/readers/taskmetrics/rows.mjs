@@ -37,7 +37,7 @@ const factsOf = (r) => {
     roundId: r.round_id, runId: r.run_id, attempt: r.attempt, attempts: r.attempts.map(attemptOf),
     costUsd: r.llm_cost_usd, costSource: r.llm_cost_source, elapsedSeconds: r.elapsed_seconds, humanMinutes: r.human_intervention_minutes,
     agentVerdict: r.agent_verdict, referenceVerdict: r.reference_verdict, evaluation: r.evaluation,
-    tcId: c.tc_id ?? null, build: c.build ?? null, parentBuild: c.parent_build ?? null,
+    tcId: c.tc_id ?? null, tcName: c.tc_name ?? null, build: c.build ?? null, parentBuild: c.parent_build ?? null,
     harnessVersion: r.harness_version, jiraKey: c.jira_key ?? null, gateWallSeconds: c.gate_wall_seconds ?? null, decision: decisionOf(r),
     steps: Array.isArray(r.steps) ? r.steps.map(stepOf) : null, context: r.context ? { ...r.context } : null,
   }

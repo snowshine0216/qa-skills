@@ -45,6 +45,19 @@ const measuredPair = (stored, incoming) => {
   return fresh ? { ...stored, step: withMeasurements(stored.step, fresh.step) } : stored
 }
 
+// A stored attempt (and its step) that recorded no model or no effort takes the fresh build's of the same
+// attempt (kind and start). Only the unknown fields change: cost, time and outcome stay as first recorded.
+const isUnknownModel = (model) => model === undefined || model === null || model === 'none'
+const withIdentity = (stored, incoming) => {
+  const fresh = incoming.find((candidate) => sameIdentity(candidate.attempt, stored.attempt))?.attempt
+  if (!fresh) return stored
+  const model = isUnknownModel(stored.attempt.model) && !isUnknownModel(fresh.model) ? fresh.model : stored.attempt.model
+  const effort = stored.attempt.thinking_effort ?? fresh.thinking_effort
+  const attempt = withThinkingEffort({ ...stored.attempt, model }, effort)
+  const step = { ...stored.step, model: isUnknownModel(stored.step.model) ? model : stored.step.model, effort: stored.step.effort ?? effort ?? null }
+  return { attempt, step }
+}
+
 const normalizedSteps = (steps, attempts) => steps.map((step, i) => ({ ...step, llm_cost_usd: attempts[i].llm_cost_usd }))
 const sumKnown = (values) => (values.length > 0 && values.every(isNum) ? values.reduce((sum, value) => sum + value, 0) : null)
 
@@ -69,7 +82,7 @@ export const mergeRecord = (existing, fresh) => {
   const incoming = incomingPairs.map((pair) => pair.attempt)
   const enriched = oldPairs.map((stored) => {
     const attempt = incomingPairs.find((candidate) => enriches(candidate.attempt, stored.attempt, old, incoming)) ?? stored
-    return measuredPair(attempt, incomingPairs)
+    return withIdentity(measuredPair(attempt, incomingPairs), incomingPairs)
   })
   const added = incomingPairs.filter((candidate) => !old.some(same(candidate.attempt))
     && !old.some((stored) => enriches(candidate.attempt, stored, old, incoming)))

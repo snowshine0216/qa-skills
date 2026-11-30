@@ -75,4 +75,6 @@ th[aria-sort="ascending"] .sort-button, th[aria-sort="descending"] .sort-button 
 .pipeline-columns th.col-all, .pipeline-columns td.col-all { background: var(--surface-2, var(--surface)); border-right: 2px solid var(--line); }
 .pipeline-columns tbody th { min-width: 14rem; }
 .tc-fail-table th.num, .tc-fail-table td.num { text-align: right; }
+.tc-fail-table .tc-cell { min-width: 14rem; max-width: 28rem; }
+.tc-fail-table .tc-name { display: block; margin-top: 2px; color: var(--mute); font-weight: 400; font-size: 0.85em; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .pipeline-columns tbody th { position: sticky; left: 0; background: var(--surface); } }

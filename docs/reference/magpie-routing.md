@@ -64,6 +64,12 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | agent | `automation-review-synth` | `group/qa-sonnet-medium` | Review synth and pattern notes |
 | agent | `automation-review-hand` | `group/qa-sonnet-high` | Review hand check and retry |
 | agent | `automation-review-fix` | `group/qa-sonnet-high` | Approved locator/interaction fix |
+| agent | `wdio-fix-diagnoser` | `group/qa-opus-high` | WDIO fix diagnosis |
+| agent | `defect-verify-inclusion` | `group/qa-sonnet-medium` | Defect ticket read and build inclusion |
+| agent | `defect-verify-planner` | `group/qa-opus-medium` | Defect confirmation case plan |
+| agent | `defect-verify-browser` | `group/qa-sonnet-high` | Defect fix confirmation in the browser |
+| agent | `qa-test-plan-drafter` | `group/qa-opus-medium` | Test-plan skeleton draft |
+| agent | `qa-test-run-lane` | `group/qa-sonnet-high` | Test-run lane in the browser |
 | tier | any other `opus` request | `group/qa-opus-high` |  |
 | tier | any other `sonnet` request | `group/qa-sonnet-high` |  |
 | tier | any other `haiku` request | `group/qa-haiku` |  |
@@ -85,7 +91,11 @@ If a route's group is not live in the pilot, the session prints `not routed this
 | `automation-review` | `hand`, `hand-retry` | `group/qa-sonnet-high` |
 | `automation-review` | `file-handoff`, `jira-handoff` | `group/qa-sonnet-medium` |
 | `automation-review` | `approved-locator-fix`, `approved-interaction-fix` | `group/qa-sonnet-high` |
-| `qa-test-plan` | `draft`, `regular-scope` | `group/qa-sonnet-high` |
+| `defect-verify` | `build-inclusion` | `group/qa-sonnet-medium` |
+| `defect-verify` | `case-list` | `group/qa-opus-medium` |
+| `defect-verify` | `browser-confirm` | `group/qa-sonnet-high` |
+| `qa-test-plan` | `draft` | `group/qa-opus-medium` |
+| `qa-test-plan` | `regular-scope` | `group/qa-sonnet-high` |
 | `qa-test-plan` | `merge-hard-scope` | `group/qa-opus-medium` |
 | `qa-test-run` | `execute-approved-plan`, `strategy-browser` | `group/qa-sonnet-high` |
 | `qa-test-run` | `defect-write-up` | `group/qa-opus-medium` |

@@ -22,6 +22,14 @@ describe('readTaskMetricRows', () => {
   beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'hs-taskmetrics-')) })
   afterEach(() => rmSync(root, { recursive: true, force: true }))
 
+  it('carries context.tc_name as facts.tcName, null when absent', () => {
+    const base = ownerExample()
+    put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', { ...base, context: { ...base.context, tc_name: 'TC88963_01 - Border format' } })
+    expect(readTaskMetricRows({ mainRoot: root, readAt: READ_AT }).rows[0].facts.tcName).toBe('TC88963_01 - Border format')
+    put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', base)
+    expect(readTaskMetricRows({ mainRoot: root, readAt: READ_AT }).rows[0].facts.tcName).toBeNull()
+  })
+
   it('a valid file becomes one task-metric row that the ledger schema accepts', () => {
     put(root, 'automation-review/grid/2026-11-26/metrics/t1.json', ownerExample())
     const out = readTaskMetricRows({ mainRoot: root, readAt: READ_AT })

@@ -1,5 +1,6 @@
 // Pure: the qa-task-metrics/v1 record for one verified defect (SPEC D3, D5). No I/O.
 import { withThinkingEffort } from '../../../../../lib/task-metrics/thinkingEffort.mjs'
+import { withStepIdentity } from '../../../../../lib/task-metrics/stepIdentity.mjs'
 
 const VERDICTS = Object.freeze({ pass: 'FIXED', failed: 'NOT_FIXED', blocked: 'BLOCKED' })
 const SUPERSEDED = 'superseded'
@@ -49,17 +50,20 @@ const attemptOf = ({ window, cost, outcome, model, available, n, thinkingEffort 
 
 // A priced record's step costs sum to its total (runSteps.mjs prices the same usage); an unavailable
 // record keeps its steps with null cost (lib/task-metrics stepRules).
-const stepsPart = (steps, available) => {
+// Every step that spent tokens names the model and effort; its own requests first, else the session's.
+const stepsPart = (steps, available, identity) => {
   if (!Array.isArray(steps) || steps.length === 0) return {}
-  return { steps: available ? steps : steps.map((s) => ({ ...s, llm_cost_usd: null })) }
+  const named = withStepIdentity(steps, identity)
+  return { steps: available ? named : named.map((s) => ({ ...s, llm_cost_usd: null })) }
 }
 
 // windows[i] pairs with costs[i] (a costSession-shaped result). verdict is the last attempt's outcome.
 // facts: flat stage facts (stageFacts.mjs) merged into context; steps: runSteps.mjs output or null.
-// thinkingEffort: the session's (loadSessionUsage), set on every attempt when known.
-export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {}, thinkingEffort = null }) => {
+// thinkingEffort / sessionModel: the session's (loadSessionUsage), set on every attempt when known; the session
+// model names a run whose windows used no tokens (a SKIPPED wait), so no attempt says 'unknown' while one is known.
+export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclusion, results, windows, costs, evidence, recordedAt, humanMinutes = 0, steps = null, facts = {}, thinkingEffort = null, sessionModel = null }) => {
   const available = costs.every(priced)
-  const model = mainModelOf(costs) ?? 'unknown'
+  const model = mainModelOf(costs) ?? sessionModel ?? 'unknown'
   const attempts = windows.map((window, i) => attemptOf({
     window, cost: costs[i], available, n: i + 1, model: mainModelOf([costs[i]]) ?? model, thinkingEffort,
     outcome: i === windows.length - 1 ? verdict : SUPERSEDED,
@@ -75,6 +79,6 @@ export const buildDefectRecord = ({ key, runName, verdict, harnessVersion, inclu
     llm_cost_usd: available ? attempts.reduce((s, a) => s + a.llm_cost_usd, 0) : null,
     llm_cost_source: available ? 'transcript' : 'unavailable',
     evaluation: { outcome_correct: null, evidence_sufficient: null, failure_category: null },
-    ...stepsPart(steps, available), context: { jira_key: key, env, ...facts }, recorded_at: recordedAt,
+    ...stepsPart(steps, available, { model, effort: thinkingEffort }), context: { jira_key: key, env, ...facts }, recorded_at: recordedAt,
   }
 }

@@ -3,6 +3,8 @@ import { costSourceOf, totalsOf, withThinkingEffort } from '../../../../../lib/t
 
 export const SKILL_NAME = 'automation-review'
 export const NO_MODEL = 'none'
+// An attempt decided by a deterministic rule (or left un-judged) runs no model: it says so rather than 'none'.
+export const NO_LLM = 'no-llm'
 const VIEW_PIPELINE = Object.freeze({ Grid: 'grid', ReportEditor: 'reporteditor', LibraryHome: 'libraryhome', CustomAppWebTest: 'customapp', SubscriptionWebTest: 'subscription' })
 
 export const valueOf = (field) => (field && Object.hasOwn(field, 'value') ? field.value : null)

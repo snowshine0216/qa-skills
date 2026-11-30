@@ -7,7 +7,7 @@ import { SUM_TOLERANCE } from '../../../../../lib/task-metrics/schema.mjs'
 import { validateTaskMetrics } from '../../../../../lib/task-metrics/validate.mjs'
 import { buildWdioFixRecords } from '../../lib/metrics/record.mjs'
 import {
-  DIGEST_1, DIGEST_2, DRAFT_PLAN, FOLDER, T, base, entry, planWith, prEvent, session, short, stage, verb,
+  DIGEST_1, DIGEST_2, DRAFT_PLAN, FOLDER, T, base, entry, interval, planWith, prEvent, session, short, stage, verb,
 } from './fixtures.mjs'
 
 const usd = (entries) => costRow(entries, LLM_RATE_AUTHORITY).usd
@@ -38,7 +38,7 @@ describe('draft only: the plan is written, no approval yet', () => {
     expect(stepNames(record)).toEqual([['plan-review', 'gate', 'open'], [BETWEEN_STEPS, 'unrecorded', null]])
     expect(record.llm_cost_usd).toBeCloseTo(usd(main), 12)
     expect(Math.abs(stepSum(record) - record.llm_cost_usd)).toBeLessThan(SUM_TOLERANCE)
-    expect(record.context).toMatchObject({ gate_wall_seconds: 0, pr_count: 0, jobs: null, failed_tc_count: null, build: null, session_count: 1, plan_digest: null })
+    expect(record.context).toMatchObject({ gate_wall_seconds: 0, pr_count: 0, jobs: null, failed_tc_count: null, build: null, session_count: 1, plan_digest: null, pr_urls: null })
   })
 })
 
@@ -87,7 +87,7 @@ describe('one approved round with a PR', () => {
   it('carries the PR facts, the gate clock, the digest and the reported minutes', () => {
     expect(round.context).toMatchObject({
       jobs: FOLDER, failed_tc_count: 2, build: '409', pr_count: 1, session_count: 1, gate_wall_seconds: null,
-      plan_digest: DIGEST_1, approved_at: T('10:00:00'),
+      plan_digest: DIGEST_1, approved_at: T('10:00:00'), pr_urls: 'https://github.com/mstr-kiai/web-dossier/pull/25302',
     })
     expect(round.build_id).toBe('409')
     expect(draft.context).toMatchObject({ gate_wall_seconds: 600, pr_count: 0, human_minutes_plan_approval: 3 })
@@ -153,17 +153,34 @@ describe('a failed last round, and a round with no session', () => {
 describe('a Codex session', () => {
   const codexMain = [entry('10:05:00', 3000, 200, 'gpt-5.6-sol'), entry('10:12:00', 1000, 50, 'gpt-5.6-sol')]
   const input = { ...base, plan: planWith(DIGEST_1, T('10:00:00')), traceRecords: verb('10:10:00', '10:15:00', 'validate') }
+  const withEffort = (s, effort) => ({ ...s, usage: { ...s.usage, thinkingEffort: effort } })
 
-  it('makes the cost unavailable: every attempt and step cost is null, reported tokens are kept', () => {
-    const [record] = buildWdioFixRecords({ ...input, sessions: [session('c1', '10:01:00', '10:20:00', codexMain, 'codex')] })
+  it('is priced from its own rollout like a Claude session, with its model and effort on the attempt and steps', () => {
+    const [record] = buildWdioFixRecords({ ...input, sessions: [withEffort(session('c1', '10:01:00', '10:20:00', codexMain, 'codex'), 'high')] })
     expectValid([record])
-    expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
-    expect(record.attempts.map((a) => [a.llm_cost_usd, a.cost_source])).toEqual([[null, 'unavailable']])
-    expect(record.steps.every((s) => s.llm_cost_usd === null)).toBe(true)
+    expect(record).toMatchObject({ llm_cost_source: 'transcript', model: 'gpt-5.6-sol' })
+    expect(record.llm_cost_usd).toBeGreaterThan(0)
+    expect(record.attempts).toEqual([expect.objectContaining({ model: 'gpt-5.6-sol', thinking_effort: 'high', cost_source: 'transcript' })])
     expect(record.steps.map((s) => [s.name, s.tokens])).toEqual([['validate', 1050], [BETWEEN_STEPS, 3200]])
+    expect(record.steps.every((s) => typeof s.llm_cost_usd === 'number')).toBe(true)
+    expect(record.steps.map((s) => [s.name, s.model, s.effort])).toEqual([['validate', 'gpt-5.6-sol', 'high'], [BETWEEN_STEPS, 'gpt-5.6-sol', 'high']])
   })
 
-  it('leaves tokens unknown when the runtime reported none', () => {
+  it('names the session model on an attempt whose window used no tokens', () => {
+    const idle = { ...session('c1', '10:01:00', '10:20:00', [], 'codex'), usage: { main: [], active: [], subagents: [], sessionModel: 'gpt-6.2-sol', thinkingEffort: 'high' } }
+    const [record] = buildWdioFixRecords({ ...input, sessions: [idle] })
+    expect(record.attempts[0]).toMatchObject({ model: 'gpt-6.2-sol', thinking_effort: 'high' })
+    expect(record.model).toBe('gpt-6.2-sol')
+  })
+
+  it('stays unavailable when the model has no rate, never $0', () => {
+    const unknown = codexMain.map((e) => ({ ...e, model: 'gpt-unpriced' }))
+    const [record] = buildWdioFixRecords({ ...input, sessions: [session('c1', '10:01:00', '10:20:00', unknown, 'codex')] })
+    expectValid([record])
+    expect(record).toMatchObject({ llm_cost_source: 'unavailable', llm_cost_usd: null })
+  })
+
+  it('leaves tokens unknown when no rollout was found', () => {
     const [record] = buildWdioFixRecords({ ...input, sessions: [session('c1', '10:01:00', '10:20:00', null, 'codex')] })
     expectValid([record])
     expect(record.steps.map((s) => [s.name, s.tokens, s.llm_cost_usd])).toEqual([['validate', null, null]])
@@ -183,5 +200,17 @@ describe('a --case folder', () => {
 describe('an empty folder', () => {
   it('produces no record when nothing was observed and nothing approved', () => {
     expect(buildWdioFixRecords({ ...base, plan: null, sessions: [] })).toEqual([])
+  })
+})
+
+describe('a dispatched subagent marked WDIO_FIX_STAGE=<stage>', () => {
+  it('prices its usage on that stage, not on (between steps)', () => {
+    const input = { ...base, plan: planWith(DIGEST_1, T('10:00:00')), traceRecords: verb('10:10:00', '10:15:00', 'validate') }
+    const sub = { task: 'WDIO_FIX_STAGE=diagnose\nRUN_DIR=/x', usage: [entry('10:20:00', 4000, 300)], active: [interval('10:20:00', 5000)] }
+    const s = session('c1', '10:01:00', '10:30:00', [entry('10:12:00', 1000, 50)])
+    const [record] = buildWdioFixRecords({ ...input, sessions: [{ ...s, usage: { ...s.usage, subagents: [sub] } }] })
+    expectValid([record])
+    expect(record.steps.map((st) => [st.name, st.tokens])).toEqual([['validate', 1050], ['diagnose', 4300]])
+    expect(record.steps.find((st) => st.name === 'diagnose')).toMatchObject({ group: 'subagent' })
   })
 })

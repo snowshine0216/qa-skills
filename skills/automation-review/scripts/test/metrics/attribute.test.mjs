@@ -75,6 +75,24 @@ describe('attributeCosts', () => {
     expect(out.efforts).toEqual({ run: 'high/xhigh', hand: 'medium', fix: { A: 'low' } })
   })
 
+  it('names the session model for a role whose window holds no usage, the same scope as its effort', () => {
+    const idle = session('s1', 0, 0, {}, { cost: { usd: 0, tokens: tokenCount(0), main: { usd: 0, tokens: tokenCount(0), models: {} }, bySubagent: {}, thinkingEffort: 'high', sessionModel: 'gpt-6.2-sol' } })
+    const hand = session('h1', 0, 0, {}, { role: 'hand', cost: { usd: 0, tokens: tokenCount(0), main: { usd: 0, tokens: tokenCount(0), models: {} }, bySubagent: {}, sessionModel: 'claude-sonnet-5-5' } })
+    const out = attributeCosts({ sessions: [idle, hand], requests: [] })
+    expect(out.models).toMatchObject({ run: 'gpt-6.2-sol', hand: 'claude-sonnet-5-5' })
+    expect(out.efforts.run).toBe('high')
+  })
+
+  it('names the session model for a file session that used no tokens in its window', () => {
+    const file = session('f1', 0, 0, {}, { role: 'file', startedAt: '2026-11-28T09:00:00Z', endedAt: '2026-11-28T09:01:00Z', cost: { usd: 0, tokens: tokenCount(0), main: { usd: 0, tokens: tokenCount(0), models: {} }, bySubagent: {}, sessionModel: 'gpt-6.2-sol' } })
+    expect(attributeCosts({ sessions: [file], requests: [] }).files[0].model).toBe('gpt-6.2-sol')
+  })
+
+  it('prefers the model that used tokens in the window over the session model', () => {
+    const used = session('s1', 1, 1, {}, { cost: { usd: 1, tokens: tokenCount(40), main: { usd: 1, tokens: tokenCount(40), models: { 'claude-opus-5-5': { tokens: tokenCount(40), usd: 1 } } }, bySubagent: {}, sessionModel: 'claude-sonnet-5-5' } })
+    expect(attributeCosts({ sessions: [used], requests: [] }).models.run).toBe('claude-opus-5-5')
+  })
+
   it('gives null efforts when no session carries one, also when the attribution is unavailable', () => {
     const s1 = session('s1', 10, 4, { a: sub(6, '2026-11-26T04:00:00.000Z', '2026-11-26T04:02:00.000Z', OUT('c1')) })
     const out = attributeCosts({ sessions: [s1], requests: [judge('c1', ['A'])] })

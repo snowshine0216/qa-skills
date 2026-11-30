@@ -136,3 +136,24 @@ describe('buildExploreRunRecord: untriaged, keyless and unmeasured runs', () => 
     expect(Object.keys(record.context).filter(k => k.startsWith('human_minutes_'))).toEqual([]);
   });
 });
+
+describe('buildExploreRunRecord: model and effort on every spending step (owner, 2026-11-30)', () => {
+  it('names the session model and effort on each step that spent tokens', () => {
+    const withEffort = sessions.map(s => ({ ...s, usage: { ...s.usage, thinkingEffort: 'high' } }));
+    const record = buildExploreRunRecord({ ...base, sessions: withEffort });
+    expect(validateTaskMetrics(record)).toEqual([]);
+    const spending = record.steps.filter(s => s.tokens > 0);
+    expect(spending.length).toBeGreaterThan(0);
+    expect(spending.every(s => s.model === OPUS && s.effort === 'high')).toBe(true);
+    expect(record.attempts.every(a => a.thinking_effort === 'high')).toBe(true);
+  });
+});
+
+describe('buildExploreRunRecord: an idle window names the session model', () => {
+  it('uses the session model when the window used no tokens', () => {
+    const idle = { ...sessions[0], usage: { main: [], active: [], subagents: [], thinkingEffort: 'high', sessionModel: OPUS } };
+    const record = buildExploreRunRecord({ ...base, sessions: [idle] });
+    expect(record.attempts[0]).toMatchObject({ model: OPUS, thinking_effort: 'high' });
+    expect(record.model).toBe(OPUS);
+  });
+});

@@ -128,9 +128,14 @@ run hit exactly that.
 - Built-in platform agents (Explore, etc.) are not configurable — create a custom `.agent.md`
 
 **Claude Code (SUBAGENT_RUNTIME=claude):**
-- No `.agent.md` files needed — dispatch via Claude Code Agent tool
-- SKILL.md reads manifest and calls Agent({ description: label, prompt: task })
+- Define the agent in `.claude/agents/<name>.agent.md` with `model:` and `effort:`; the same file as Copilot's
+- SKILL.md reads the manifest and calls `Agent({ subagent_type: agentName, description: label, prompt: task })`
+- Always pass `subagent_type` when the manifest names an `agentName`. Without it Claude Code runs a general-purpose
+  child on the parent's model: the agent file's `model:`/`effort:` is ignored and no Magpie agent route matches
+  (`docs/reference/magpie-routing.md`). Never pass `model` on the call; the agent file decides
+- A request with no `agentName` dispatches a general-purpose child (`subagent_type` omitted)
 - The task prompt from the manifest contains all context the subagent needs
+- `lib/tests/claudeDispatchByAgentName.test.mjs` fails on any instruction file that shows an `Agent(` call without `subagent_type`
 
 **Codex (native project roles):**
 - `.claude/agents/<name>.agent.md` is migrated into `.codex/agents/<name>.toml`; the Codex role is additive and does not replace either existing runtime

@@ -34,7 +34,8 @@ export const outcomeOf = (records, window = null) => {
   return last ? eventOutcome(last) : STOPPED
 }
 
-const sessionModelOf = (usage, rates) => topModelOf(usage.main ?? [], rates) ?? topModelOf(allEntries(usage), rates)
+// The model that used the most tokens in the window, else the session's own model (a window with no usage).
+const sessionModelOf = (usage, rates) => topModelOf(usage.main ?? [], rates) ?? topModelOf(allEntries(usage), rates) ?? usage.sessionModel ?? null
 
 const attemptOf = (records, rates) => (session, i) => {
   const usd = session.usage ? costRow(allEntries(session.usage), rates).usd : null

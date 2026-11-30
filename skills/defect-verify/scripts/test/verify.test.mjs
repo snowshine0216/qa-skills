@@ -159,11 +159,11 @@ describe('verify.mjs report and end write the cost report', () => {
     expect(md + r.stdout).not.toContain('SECRET')
   }, 70000)
 
-  it('report for a codex session says not measured, never 0', () => {
+  it('report for a codex session with no rollout says not measured, never 0', () => {
     const runDir = makeRun('codex', 'thread-7')
-    const r = verify(['report', runDir], { env })
+    const r = verify(['report', runDir], { env: { ...env, CODEX_HOME: join(tmp, 'no-codex') } })
     expect(r.status).toBe(0)
-    expect(r.stdout).toContain('not measured: codex session')
+    expect(r.stdout).toContain('not measured: no Codex rollout found for session thread-7')
     const report = JSON.parse(readFileSync(join(runDir, 'cost_report.json'), 'utf8'))
     expect(report.totals).toMatchObject({ tokens: null, usd: null })
   }, 70000)

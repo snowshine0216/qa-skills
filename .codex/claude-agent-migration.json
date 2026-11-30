@@ -5,7 +5,9 @@
     "automation-review-hand.toml",
     "automation-review-judge.toml",
     "automation-review-synth.toml",
+    "defect-verify-browser.toml",
     "defect-verify-inclusion.toml",
+    "defect-verify-planner.toml",
     "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "implementer.toml",
@@ -17,9 +19,12 @@
     "qa-reviewer.toml",
     "qa-summary-refactor.toml",
     "qa-test-explore-improver.toml",
+    "qa-test-plan-drafter.toml",
+    "qa-test-run-lane.toml",
     "qa-wdio-planner.toml",
     "qa-wiki-compiler.toml",
     "rca-writer.toml",
-    "testing-plan-generator.toml"
+    "testing-plan-generator.toml",
+    "wdio-fix-diagnoser.toml"
   ]
 }

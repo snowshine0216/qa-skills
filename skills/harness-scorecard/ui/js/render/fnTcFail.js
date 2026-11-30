@@ -14,8 +14,11 @@ const FILTER_COLUMNS = [['pipeline', 'Pipeline'], ['lastClass', 'Last class']];
 
 export const byFailedRounds = (a, b) => b.failedRounds - a.failedRounds || (b.rate ?? 0) - (a.rate ?? 0) || a.pipeline.localeCompare(b.pipeline) || a.tcId.localeCompare(b.tcId, 'en', { numeric: true });
 
+// The TC id, and its test title on a muted second line when the record names one.
+const tcCell = (e) => `<th scope="row" class="tc-cell"><span class="mono">${esc(e.tcId)}</span>${e.tcName ? `<span class="tc-name">${esc(e.tcName)}</span>` : ''}</th>`;
+
 const rowHtml = (e) => `<tr>
-    <td>${esc(e.pipeline)}</td><th scope="row" class="mono">${esc(e.tcId)}</th><td class="num">${e.failedRounds}</td><td class="num">${e.roundsReviewed}</td>
+    <td>${esc(e.pipeline)}</td>${tcCell(e)}<td class="num">${e.failedRounds}</td><td class="num">${e.roundsReviewed}</td>
     <td class="num">${e.rate === null ? '—' : esc(pct(e.rate))}</td><td class="mono">${esc(e.lastFailedAt ?? '—')}</td><td class="mono">${esc(e.lastFailedPlatformVersion ?? '—')}</td>
     <td>${esc(e.lastClass ?? '—')}</td><td class="num">${e.currentStreak}</td><td>${e.jira ? jiraLink(e.jira) : '—'}</td></tr>`;
 

@@ -71,6 +71,16 @@ describe('buildFixJobRows: approval, PRs, disposition', () => {
     expect(row.facts.disposition).toBe('no-pr')
   })
 
+  // settle/fixPrs.mjs joins a PR whose ai-qa block carries this digest, exactly (owner, 2026-11-30).
+  it('planDigests: the approved plan authorization_digest of each plan, once each; [] when unapproved or absent', () => {
+    const D = `sha256:${'d'.repeat(64)}`
+    const approved = rec('plan', 'Sort-20261027/work/fix_plan.json', { ...plan({ cases: ['TC85322'], approved: true, approvedAt: '2026-10-27T12:00:00+08:00' }), approval: { approved: true, approved_at: '2026-10-27T12:00:00+08:00', authorization_digest: D } }, { pathDate: '2026-10-27' })
+    expect(only([start(), approved]).facts.planDigests).toEqual([D])
+    const unapproved = rec('plan', 'Sort-20261027/work/fix_plan.json', { ...plan({ cases: ['TC85322'], approved: false }), approval: { approved: false, authorization_digest: D } }, { pathDate: '2026-10-27' })
+    expect(only([start(), unapproved]).facts.planDigests).toEqual([])
+    expect(only([start()]).facts.planDigests).toEqual([])
+  })
+
   // T13c: settle/fixPrs.mjs matches an unrecorded PR by the run's spec files.
   it('specPaths: the plan\'s spec_paths and declared spec files, once each; [] without a plan', () => {
     const withSpecs = (data) => ({ ...data, authorization: { ...data.authorization, spec_paths: ['tests/wdio/specs/sort.spec.js', 7] } })
