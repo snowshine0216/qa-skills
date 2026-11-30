@@ -79,7 +79,9 @@ Jira-settle states for a `pass` (scorecard, read from Jira status):
 - V4.2 New verb `run.sh notify-owners <RUN_DIR>... [--dry-run]` builds one Teams card from the runs whose `apply.json`
   has `awaiting_owner`. The card holds one line per defect (key link, summary, owner name, env, build) and an
   "Open in Jira" action each. It posts through `lib/teams/client.mjs` to `TEAMS_WEBHOOK_URL`, and `--dry-run` prints
-  the payload. The card is `lib/teams/templates/verify-awaiting-owner.mjs` (pure).
+  the payload. The card is `lib/teams/templates/verify-awaiting-owner.mjs` (pure). Over the Teams payload limit
+  (`MAX_PAYLOAD_BYTES`) the notice splits into several cards in order (`--dry-run` prints a JSON array); a defect too
+  large even alone is not posted and records `notified: false`.
 - V4.3 `DEFECT_VERIFY_TEAMS_NOTIFY` controls the notice: on by default, `false` turns it off. When it is on but there
   is no webhook, the verb prints a warning and exits 0. It never fails the run.
 - V4.4 The owner is named in text. A real Teams @mention needs the owner's email, and Jira usually hides it, so there

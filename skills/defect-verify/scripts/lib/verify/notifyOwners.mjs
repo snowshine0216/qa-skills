@@ -1,13 +1,13 @@
 // `notify-owners <RUN_DIR>... [--dry-run]` (V4.2-V4.5): one Teams card for the runs whose apply.json has
-// awaiting_owner (an auto-mode pass left open). It never fails the run: a missing webhook or a post error is
+// awaiting_owner (an auto-mode pass left open), split into several when one would exceed the Teams payload limit
+// (--dry-run then prints a JSON array of payloads). It never fails the run: a missing webhook or a post error is
 // a warning and exit 0. Each run it considered gets <RUN_DIR>/notify.json, which stageFacts reads as
 // owner_notified; a run whose notify.json already says notified: true is skipped (idempotent). DEFECT_VERIFY_TEAMS_NOTIFY=false turns the notice off (default on).
 //   deps: env (TEAMS_WEBHOOK_URL, JIRA_BASE_URL), readJson(path) (throws if absent), writeJson(path, value), now(),
 //         postTeams(url, payload), refreshMetrics(runDir) -> warning text (optional: rewrites the run's record)
 import { join } from 'node:path'
 import { parseRunDir } from './runDir.mjs'
-import { buildAdaptiveCardPayload } from '../../../../../lib/teams/client.mjs'
-import { buildVerifyAwaitingOwnerCard } from '../../../../../lib/teams/templates/verify-awaiting-owner.mjs'
+import { cardsOf } from './notifyCards.mjs'
 
 export const NOTIFY_FILE = 'notify.json'
 const USAGE = 'Usage: verify.mjs notify-owners <RUN_DIR>... [--dry-run]'
@@ -48,13 +48,9 @@ const withPrefix = (res, prefix) => ({ ...res, stdout: prefix + res.stdout })
 
 export const teamsNotifyEnabledOf = (env) => stringOr(env?.DEFECT_VERIFY_TEAMS_NOTIFY)?.toLowerCase() !== 'false'
 
-const payloadOf = (defects, env) => {
-  const jiraBaseUrl = (stringOr(env?.JIRA_BASE_URL) ?? '').replace(/\/+$/, '')
-  const card = buildVerifyAwaitingOwnerCard({ defects, jiraBaseUrl })
-  return buildAdaptiveCardPayload(card.body, card.actions, card.mentionEntities)
-}
-
-const postOutcome = async (url, payload, deps) => {
+const postOutcome = async (url, card, deps) => {
+  if (card.tooLarge) return { notified: false, reason: 'card too large', warn: warning(`Teams notice not sent: card too large for ${card.defects.map((d) => d.key).join(', ')}`) }
+  const payload = card.payload
   if (!url) return { notified: false, reason: 'no TEAMS_WEBHOOK_URL', warn: warning('TEAMS_WEBHOOK_URL is not set; no Teams notice sent') }
   try {
     await deps.postTeams(url, payload)
@@ -74,13 +70,29 @@ const recordRun = async (runDir, record, deps) => {
   return deps.refreshMetrics ? deps.refreshMetrics(runDir) : ''
 }
 
-const notify = async (defects, payload, deps) => {
-  const { notified, reason, warn = '' } = await postOutcome(stringOr(deps.env?.TEAMS_WEBHOOK_URL), payload, deps)
+// One card: post it, then record its outcome in each of its runs.
+const notifyCard = async (card, deps) => {
+  const { notified, reason, warn = '' } = await postOutcome(stringOr(deps.env?.TEAMS_WEBHOOK_URL), card, deps)
   const record = { notified, channel: 'teams', at: deps.now().toISOString(), ...(reason ? { reason } : {}) }
-  const warnings = await Promise.all(defects.map((d) => recordRun(d.runDir, record, deps)))
-  const stdout = notified ? `Notified ${defects.length} awaiting-owner defect(s) on Teams: ${defects.map((d) => d.key).join(', ')}\n` : ''
-  return result(0, stdout, warn + warnings.join(''))
+  const warnings = await Promise.all(card.defects.map((d) => recordRun(d.runDir, record, deps)))
+  return { notified, keys: card.defects.map((d) => d.key), stderr: warn + warnings.join('') }
 }
+
+const notifiedLine = (outcomes) => {
+  const sent = outcomes.filter((o) => o.notified)
+  const keys = sent.flatMap((o) => o.keys)
+  if (keys.length === 0) return ''
+  const cards = sent.length > 1 ? ` in ${sent.length} cards` : ''
+  return `Notified ${keys.length} awaiting-owner defect(s) on Teams${cards}: ${keys.join(', ')}\n`
+}
+
+// Cards post one after another, in order; a card that fails leaves the others to post.
+const notify = async (cards, deps) => {
+  const outcomes = await cards.reduce(async (acc, card) => [...(await acc), await notifyCard(card, deps)], Promise.resolve([]))
+  return result(0, notifiedLine(outcomes), outcomes.map((o) => o.stderr).join(''))
+}
+
+const dryRunText = (cards) => JSON.stringify(cards.length === 1 ? cards[0].payload : cards.map((c) => c.payload), null, 2) + '\n'
 
 export const runNotifyOwners = async (args, deps) => {
   const runDirs = args.filter((a) => a !== '--dry-run')
@@ -92,7 +104,7 @@ export const runNotifyOwners = async (args, deps) => {
   const skipped = skippedLine(awaiting.filter((d) => alreadyNotified(d, deps)))
   const defects = awaiting.filter((d) => !alreadyNotified(d, deps))
   if (defects.length === 0) return result(0, `${skipped}No run awaits its owner; no Teams notice.\n`)
-  const payload = payloadOf(defects, deps.env)
-  if (args.includes('--dry-run')) return result(0, JSON.stringify(payload, null, 2) + '\n', skipped)
-  return withPrefix(await notify(defects, payload, deps), skipped)
+  const cards = cardsOf(defects, deps.env)
+  if (args.includes('--dry-run')) return result(0, dryRunText(cards), skipped)
+  return withPrefix(await notify(cards, deps), skipped)
 }

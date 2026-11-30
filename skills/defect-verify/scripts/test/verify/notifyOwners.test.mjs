@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path'
 import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 import { awaitingDefectOf, NOTIFY_FILE, runNotifyOwners } from '../../lib/verify/notifyOwners.mjs'
 import { runVerify } from '../../lib/verify/cli.mjs'
+import { estimatePayloadSize, MAX_PAYLOAD_BYTES } from '../../../../../lib/teams/client.mjs'
 
 const ROOT = '/main/output/defect-verify'
 const A = `${ROOT}/BCIN-1/20261130T0900Z-claude`
@@ -39,6 +40,13 @@ const depsOf = ({ files = FILES, env = ENV, post } = {}) => {
 }
 
 const cardOf = (payload) => payload.attachments[0].content
+
+const BIG_KEYS = Array.from({ length: 40 }, (_, i) => `BCIN-${100 + i}`)
+const bigDir = (k) => `${ROOT}/${k}/20261130T0900Z-claude`
+const bigFiles = Object.fromEntries(BIG_KEYS.flatMap((k) => [
+  [`${bigDir(k)}/apply.json`, { ...awaiting, key: k }],
+  [`${bigDir(k)}/ticket.json`, { key: k, summary: 'x'.repeat(1000) }],
+]))
 
 describe('awaitingDefectOf', () => {
   it('reads key, summary, owner, env and build from the run files', () => {
@@ -145,6 +153,39 @@ describe('runNotifyOwners', () => {
     const res = await runNotifyOwners([A, C, '--dry-run'], depsOf({ files }))
     expect(JSON.parse(res.stdout).type).toBe('message')
     expect(res.stderr).toBe('Already notified (skipped): BCIN-1\n')
+  })
+
+  it('splits into several cards when one would exceed the Teams payload limit, each under it', async () => {
+    const d = depsOf({ files: bigFiles })
+    const res = await runNotifyOwners(BIG_KEYS.map(bigDir), d)
+    expect(res.code).toBe(0)
+    expect(d.posts.length).toBeGreaterThan(1)
+    for (const p of d.posts) expect(estimatePayloadSize(p.payload)).toBeLessThanOrEqual(MAX_PAYLOAD_BYTES)
+    const posted = d.posts.flatMap((p) => BIG_KEYS.filter((k) => JSON.stringify(cardOf(p.payload).body).includes(`[${k}]`)))
+    expect(posted).toEqual(BIG_KEYS)
+    expect(d.written.every((w) => w.value.notified === true)).toBe(true)
+    expect(res.stdout).toBe(`Notified 40 awaiting-owner defect(s) on Teams in ${d.posts.length} cards: ${BIG_KEYS.join(', ')}\n`)
+  })
+
+  it('--dry-run prints a JSON array of payloads when the notice needs several cards', async () => {
+    const res = await runNotifyOwners([...BIG_KEYS.map(bigDir), '--dry-run'], depsOf({ files: bigFiles }))
+    const payloads = JSON.parse(res.stdout)
+    expect(Array.isArray(payloads)).toBe(true)
+    expect(payloads.length).toBeGreaterThan(1)
+    expect(payloads.every((p) => p.type === 'message')).toBe(true)
+  })
+
+  it('a single defect too large for any card is not posted: warns and records notified false; the rest still post', async () => {
+    const C = `${ROOT}/BCIN-3/20261130T0903Z-claude`
+    const files = { ...FILES, [`${C}/apply.json`]: { ...awaiting, key: 'BCIN-3' }, [`${C}/ticket.json`]: { summary: 'y'.repeat(MAX_PAYLOAD_BYTES) } }
+    const d = depsOf({ files })
+    const res = await runNotifyOwners([A, C], d)
+    expect(res.code).toBe(0)
+    expect(d.posts).toHaveLength(1)
+    expect(JSON.stringify(cardOf(d.posts[0].payload).body)).toContain('[BCIN-1]')
+    expect(res.stderr).toContain('Teams notice not sent: card too large')
+    expect(d.written.find((w) => w.path.startsWith(C)).value).toMatchObject({ notified: false })
+    expect(d.written.find((w) => w.path.startsWith(A)).value).toMatchObject({ notified: true })
   })
 
   it('no awaiting run: nothing posted', async () => {

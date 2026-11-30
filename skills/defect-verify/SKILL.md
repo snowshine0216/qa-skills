@@ -314,7 +314,9 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
    It builds one Teams card from the runs whose `apply.json` has `awaiting_owner` (a pass left open): one line per
    defect (key link, summary, owner name, env, build) with an "Open in Jira" action each, and posts it to
    `TEAMS_WEBHOOK_URL`. The owner is named in text and @mentioned only when `owner.json` has an email. `--dry-run`
-   prints the payload. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
+   prints the payload. A card over the Teams payload limit (`MAX_PAYLOAD_BYTES` in `lib/teams/client.mjs`) is split
+   into several cards, in order (`--dry-run` then prints a JSON array of payloads); a defect too large even alone is
+   not posted and records `notified: false`. With no webhook it warns and exits 0; it never fails the run. `DEFECT_VERIFY_TEAMS_NOTIFY=false`
    turns it off. Each notified run gets `notify.json` and its record's `context.owner_notified`. A run whose
    `notify.json` already says `notified: true` is skipped and reported as already notified, so a re-run never
    posts the same defect twice; a run whose earlier notice failed is retried.
