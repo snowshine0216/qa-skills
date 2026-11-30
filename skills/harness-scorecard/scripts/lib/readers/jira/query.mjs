@@ -4,7 +4,7 @@ import { cfNumber } from './fields.mjs'
 
 // Claim labels, every verify label (SPEC-verify-labels) and ai-missed (SPEC-stage-3 §1): a
 // verify-only ticket and a self-labelled escape must be fetched too.
-export const AI_LABELS = Object.freeze(['ai-discovered', 'ai-filed', 'ai-verify-pass', 'ai-verify-blocked', 'ai-verify-failed', 'ai-verify-block', 'ai-fix-confirmation', 'ai-missed'])
+export const AI_LABELS = Object.freeze(['ai-discovered', 'ai-filed', 'ai-verify-pass', 'ai-verify-blocked', 'ai-verify-failed', 'ai-verify-block', 'ai-fix-confirmation', 'ai-missed', 'ai-verify-not-testable'])
 export const PAGE_SIZE = 100
 export const KEY_RE = /^[A-Z][A-Z0-9_]+-\d+$/
 const PROJECT_RE = /^[A-Z][A-Z0-9_]+$/
