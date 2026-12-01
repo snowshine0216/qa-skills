@@ -152,6 +152,39 @@ describe('evaluatePr RRE route', () => {
   })
 })
 
+describe('evaluatePr RRE dependency route (react-qualification-panel)', () => {
+  const WD_PKG = 'mstr-kiai/web-dossier:production/src/react/package.json@3342000'
+  const RRE_PKG = 'mstr-modules/react-report-editor:production/package.json@v1.2701.39'
+  const url = 'https://github.com/mstr-modules/react-qualification-panel/pull/643'
+  const t = () => target({ 'web-dossier': entry('web-dossier', 't', 'mstr-kiai/web-dossier', '3342000') })
+  it('follows web-dossier -> RRE pin -> qualification-panel pin and compares with its tag', async () => {
+    const gh = github({
+      files: {
+        [WD_PKG]: '{"dependencies":{"@mstr/react-report-editor":"1.2701.39"}}',
+        [RRE_PKG]: '{"dependencies":{"@mstr/react-qualification-panel":"1.2701.6"}}',
+      },
+    })
+    const result = await evalFor(url, t(), { github: gh })
+    expect(gh.compares).toEqual(['mstr-modules/react-qualification-panel 1111111...v1.2701.6'])
+    expect(result).toMatchObject({
+      method: 'sha',
+      verdict: 'included',
+      evidence: { webDossierCommit: '3342000', rreVersion: '1.2701.39', package: '@mstr/react-qualification-panel', packageVersion: '1.2701.6', deployed: 'v1.2701.6' },
+    })
+  })
+  it('unknown, naming the RRE hop, when RRE does not pin the package', async () => {
+    const gh = github({ files: { [WD_PKG]: '{"dependencies":{"@mstr/react-report-editor":"1.2701.39"}}', [RRE_PKG]: '{"dependencies":{}}' } })
+    const result = await evalFor(url, t(), { github: gh })
+    expect(result).toMatchObject({ verdict: 'unknown', reason: 'react-report-editor v1.2701.39: @mstr/react-qualification-panel is not a dependency' })
+    expect(gh.compares).toEqual([])
+  })
+  it('unknown when web-dossier pins no exact RRE', async () => {
+    const gh = github({ files: { [WD_PKG]: '{"dependencies":{"@mstr/react-report-editor":"^1.0.0"}}' } })
+    const result = await evalFor(url, t(), { github: gh })
+    expect(result).toMatchObject({ verdict: 'unknown', reason: 'range "^1.0.0" is not an exact pin' })
+  })
+})
+
 describe('evaluatePr iOS route', () => {
   const url = 'https://github.com/mstr-kiai/dossier-mobile/pull/3248'
   it('compares the app commit_id', async () => {

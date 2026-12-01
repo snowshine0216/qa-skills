@@ -1,7 +1,7 @@
 ---
 name: build-inclusion
 disable-model-invocation: true
-description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE and admin-rest pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, CONFIRM_IN_UI, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
+description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE, qualification-panel, admin-rest and homescreen-admin pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, CONFIRM_IN_UI, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
 version: 0.1.0
 command: bash skills/build-inclusion/scripts/run.sh
 ---
@@ -62,7 +62,9 @@ by repository, finds the deployed commit or fingerprint, and compares.
 | `mstr-kiai/mojojs` | served `<LIBRARY_URL>/javascript/mojo/js/source/<path>` for each PR file under `production/code/mojo/js/source/` | `fingerprint` |
 | `mstr-kiai/dossier-mobile` | iOS `.app` `Info.plist` `commit_id` | `sha` |
 | `mstr-kiai/binsource` | `iserver` image (`*.PDS`, no component commit), devops tag `<container>_installation_start` | `sha` (snapshot) |
+| `mstr-modules/react-qualification-panel` | web-dossier's RRE pin, then RRE tag `v<rre>` `production/package.json` exact `@mstr/react-qualification-panel` pin, tag `v<ver>` | `sha` |
 | `mstr-kiai/admin-rest` | web-dossier commit, `artifacts_info.json` `dependencies.admin-rest` Nexus pin, time of the pin bump | `pin` |
+| `mstr-kiai/workstation-homescreen-admin` | `admin-hub` component commit of the web-dossier image, admin-hub `artifacts_info.json` `dependencies.workstation-homescreen-admin` Nexus pin, time of the pin bump | `pin` |
 | `mstr-kiai/workstation-settings` | none: ships in the Workstation app | `unknown` with that reason |
 | `mstr-kiai/productstrings` | none: plugins pull the `<APP>/Strings.fdb` bundle at build time, and no deployed build records which bundle it holds. Lists the PR's changed files in `evidence.changedFiles`. Merges into `next`, so `next` raises no branch warning | `ui`: `unknown` with action `CONFIRM_IN_UI` |
 | anything else | none | `unknown` |
@@ -96,7 +98,16 @@ by repository, finds the deployed commit or fingerprint, and compares.
   `not-included`; merged at least 6 hours before is `included`; in between is
   `unknown`. A PR merged into another branch than the pin's is `unknown`, and
   so is a bump that moved the pin back to an older build. This verdict comes
-  from timing, not from commit ancestry.
+  from timing, not from commit ancestry. workstation-homescreen-admin (the
+  Workstation/WebStation application-settings plugin) uses the same rule one
+  hop over: admin-hub pins its Nexus build (ci bumps
+  "workstation-homescreen-admin: from A to B"), and the pin and bump history
+  are read at the `admin-hub` component commit the web-dossier image records.
+  Evidence names the pinner in `pinnedBy` / `pinnedByCommit`.
+- **RRE dependency** (react-qualification-panel): web-dossier pins RRE, and
+  the RRE tag pins `@mstr/react-qualification-panel` exactly. The PR is
+  compared with the panel's `v<ver>` tag; a range or missing pin at either hop
+  is `unknown` with the reason. Evidence adds `package` and `packageVersion`.
 - **`fingerprint`**: identifiers that the PR patch adds to a file and that are
   absent from its removed lines. The PR is included when each one occurs in the
   served (minified) file at least as often as in the file at the merge commit.

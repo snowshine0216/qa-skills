@@ -34,6 +34,11 @@ describe('routeFor', () => {
     ['mstr-kiai/dossier-mobile', { method: 'sha', kind: 'ios', mobile: true }],
     ['mstr-kiai/binsource', { method: 'sha', kind: 'snapshot', image: 'iserver', snapshotRepo: 'mstr-kiai/binsource', metadata: true }],
     ['mstr-kiai/admin-rest', { method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier', artifact: 'admin-rest' }],
+    ['mstr-kiai/workstation-homescreen-admin', { method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/admin-hub', artifact: 'workstation-homescreen-admin' }],
+    ['mstr-modules/react-qualification-panel', {
+      method: 'sha', kind: 'rreDep', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier',
+      package: '@mstr/react-qualification-panel', packageJson: 'production/package.json',
+    }],
   ])('%s', (repoFull, expected) => {
     expect(routeFor(repoFull)).toEqual(expected)
   })

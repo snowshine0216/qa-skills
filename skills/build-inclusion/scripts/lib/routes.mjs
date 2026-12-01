@@ -16,6 +16,17 @@ const ROUTES = Object.freeze({
   'mstr-kiai/binsource': { method: 'sha', kind: 'snapshot', image: 'iserver', snapshotRepo: 'mstr-kiai/binsource', metadata: true },
   // Built into the Library REST jar from the Nexus build web-dossier pins.
   'mstr-kiai/admin-rest': { method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier', artifact: 'admin-rest' },
+  // Workstation/WebStation app-settings plugin. admin-hub pins its Nexus build
+  // (ci bumps "workstation-homescreen-admin: from A to B"), and the web-dossier
+  // image records the admin-hub commit as its own component.
+  'mstr-kiai/workstation-homescreen-admin': {
+    method: 'pin', kind: 'pin', image: 'web-dossier', gitRepo: 'mstr-kiai/admin-hub', artifact: 'workstation-homescreen-admin',
+  },
+  // An npm package of react-report-editor: web-dossier pins RRE, RRE's tag pins it.
+  'mstr-modules/react-qualification-panel': {
+    method: 'sha', kind: 'rreDep', image: 'web-dossier', gitRepo: 'mstr-kiai/web-dossier',
+    package: '@mstr/react-qualification-panel', packageJson: 'production/package.json',
+  },
   'mstr-kiai/workstation-settings': {
     method: 'unknown',
     kind: 'client',

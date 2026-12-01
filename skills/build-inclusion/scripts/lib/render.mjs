@@ -5,11 +5,13 @@ const short = (sha) => String(sha ?? '').slice(0, 8)
 function evidenceText(e) {
   if (e.files) return e.files.map((f) => `${f.path} ${f.verdict}`).join(', ')
   if (e.pinnedVersion) {
-    return `${e.pinnedArtifact} ${e.pinnedVersion} pinned by web-dossier ${short(e.webDossierCommit)} since ${e.pinBumpAt}; PR merged ${e.mergedAt}`
+    const by = e.pinnedBy ? e.pinnedBy.split('/').pop() : 'web-dossier'
+    return `${e.pinnedArtifact} ${e.pinnedVersion} pinned by ${by} ${short(e.pinnedByCommit ?? e.webDossierCommit)} since ${e.pinBumpAt}; PR merged ${e.mergedAt}`
   }
   const compare = `(compare ${e.compareStatus})`
   if (e.snapshot) return `${e.image} ${e.tag} (first in container ${e.imageBuiltAt}) snapshot ${e.snapshot} ${compare}`
   if (e.app) return `app ${e.appVersion} commit ${short(e.deployed)} ${compare}`
+  if (e.packageVersion) return `${e.package} ${e.packageVersion} via RRE ${e.rreVersion} via web-dossier ${short(e.webDossierCommit)} ${compare}`
   if (e.rreVersion) return `RRE ${e.rreVersion} via web-dossier ${short(e.webDossierCommit)} ${compare}`
   if (e.image) return `${e.image} ${e.tag} commit ${short(e.deployed)} ${compare}`
   return ''

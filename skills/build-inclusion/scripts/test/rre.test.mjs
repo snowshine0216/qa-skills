@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { rrePin, rreTag, RRE_PACKAGE_JSON } from '../lib/rre.mjs'
+import { rrePin, rreTag, exactPin, RRE_PACKAGE_JSON } from '../lib/rre.mjs'
 
 const pkg = (deps) => JSON.stringify({ dependencies: deps })
 
@@ -28,5 +28,15 @@ describe('rreTag', () => {
   })
   it('names the web-dossier package.json path', () => {
     expect(RRE_PACKAGE_JSON).toBe('production/src/react/package.json')
+  })
+})
+
+describe('exactPin', () => {
+  it('reads the exact pin of any package', () => {
+    const text = pkg({ '@mstr/react-qualification-panel': '1.2701.6' })
+    expect(exactPin(text, '@mstr/react-qualification-panel')).toEqual({ version: '1.2701.6' })
+  })
+  it('names the package it could not find', () => {
+    expect(exactPin(pkg({}), '@mstr/react-qualification-panel')).toEqual({ error: '@mstr/react-qualification-panel is not a dependency' })
   })
 })
