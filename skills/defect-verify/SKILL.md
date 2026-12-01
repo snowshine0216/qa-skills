@@ -6,16 +6,6 @@ version: 3.8.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
-
 # Defect Verify Skill
 
 Works through the defects waiting for validation. **Run only when a human invokes it** (`/defect-verify`). The agent never starts it on its own. Invoking it is the go-ahead for an [auto-mode](#auto-mode-default) run's Jira writes; an [interactive](#human-gate-interactive-mode-approve-verdict) run writes to Jira only after the human approves each verdict.

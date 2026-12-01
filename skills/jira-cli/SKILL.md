@@ -5,16 +5,6 @@ version: 1.0.0
 command: bash skills/jira-cli/scripts/jira-run.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
-
 # Jira CLI
 
 Use this skill for normal Jira CLI workflows, ADF **descriptions**, and HTML **evidence comments**.
@@ -42,15 +32,14 @@ This is the default posting path for "post it to jira", "comment on the ticket",
 
 For **Done / validation / fix-confirmation** comments, also follow the BCIN-10451 shape in [references/rich-comment.md](references/rich-comment.md#done--validation-comment-bcin-10451-shape): labeled Environment / Original report / Fix reference / UI path / QA copy / Scope paragraphs plus a `Verification results` table.
 
-1. **Preamble.** Run the preamble block above if it has not run this turn. Check that any `UPGRADE_AVAILABLE` line has been handled.
-2. **Cookbook.** Read [references/rich-comment.md](references/rich-comment.md) before composing the body. Done when the HTML primitives, two-phase media rule, and `contentFormat: html` post shape are in context.
-3. **Mentions.** Resolve each person from the issue's existing comments or `bash skills/jira-cli/scripts/resolve-jira-user.sh`. Use only returned `accountId` values; never invent an id. Done when every mention span has a real id, or unresolved people are plain `[@Name]` text (not a mention span).
-4. **Screenshots (phase 1 only).** For each local file, Atlassian `uploadAttachmentToJiraIssue` with `filePath` only. Run the returned upload command. Keep `fileId` + `collection`. Done when every screenshot has those two ids and phase 2 was not invoked.
-5. **Build.** Write JSON (`to`, `cc`, `opening`, `verdict`, `contextParagraphs`, `tables`, `screenshots`) and run `bash skills/jira-cli/scripts/build-comment-payload.sh <input.json> [output.html]`. Done when the output is an HTML fragment (no `<html>`/`<body>`) with mention spans and any `data-width-type="percentage"` figures.
-6. **Post.** Atlassian MCP `addOrEditJiraIssueComment` with `contentFormat: html` and `commentBody` set to that fragment. Omit `inlineFileId` when figures are already in the body. Done when the comment appears on the issue.
-7. **Verify editing.** Read back the posted comment, then open that comment in Jira's actual Edit UI. Rendered output and API readback alone do not prove editability. Done when Edit loads the full formatted comment, including caption paragraphs and media, and the verification is cancelled without saving.
-8. **HTML for evidence.** Descriptions may still use ADF via `build-adf.sh`. Evidence/results comments use the HTML path above. Done when this comment was not posted with `jira issue comment add` (plain text drops mentions, media, and panels).
-9. **Redact.** Keep secrets, customer-cloud passwords, webhook URLs, tokens, and local filesystem paths out of the JSON. The builder rejects a denylist of home/temp paths and common `password=`/`token=`/`webhook.office.com`/`hooks.slack.com` substrings; it is not a full secret scanner. The agent still must not put secrets, customer-cloud passwords, or local paths in the JSON. Done when the posted fragment has none of them.
+1. **Cookbook.** Read [references/rich-comment.md](references/rich-comment.md) before composing the body. Done when the HTML primitives, two-phase media rule, and `contentFormat: html` post shape are in context.
+2. **Mentions.** Resolve each person from the issue's existing comments or `bash skills/jira-cli/scripts/resolve-jira-user.sh`. Use only returned `accountId` values; never invent an id. Done when every mention span has a real id, or unresolved people are plain `[@Name]` text (not a mention span).
+3. **Screenshots (phase 1 only).** For each local file, Atlassian `uploadAttachmentToJiraIssue` with `filePath` only. Run the returned upload command. Keep `fileId` + `collection`. Done when every screenshot has those two ids and phase 2 was not invoked.
+4. **Build.** Write JSON (`to`, `cc`, `opening`, `verdict`, `contextParagraphs`, `tables`, `screenshots`) and run `bash skills/jira-cli/scripts/build-comment-payload.sh <input.json> [output.html]`. Done when the output is an HTML fragment (no `<html>`/`<body>`) with mention spans and any `data-width-type="percentage"` figures.
+5. **Post.** Atlassian MCP `addOrEditJiraIssueComment` with `contentFormat: html` and `commentBody` set to that fragment. Omit `inlineFileId` when figures are already in the body. Done when the comment appears on the issue.
+6. **Verify editing.** Read back the posted comment, then open that comment in Jira's actual Edit UI. Rendered output and API readback alone do not prove editability. Done when Edit loads the full formatted comment, including caption paragraphs and media, and the verification is cancelled without saving.
+7. **HTML for evidence.** Descriptions may still use ADF via `build-adf.sh`. Evidence/results comments use the HTML path above. Done when this comment was not posted with `jira issue comment add` (plain text drops mentions, media, and panels).
+8. **Redact.** Keep secrets, customer-cloud passwords, webhook URLs, tokens, and local filesystem paths out of the JSON. The builder rejects a denylist of home/temp paths and common `password=`/`token=`/`webhook.office.com`/`hooks.slack.com` substrings; it is not a full secret scanner. The agent still must not put secrets, customer-cloud passwords, or local paths in the JSON. Done when the posted fragment has none of them.
 
 ## Layout
 
