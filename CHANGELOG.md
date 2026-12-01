@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.3.0 — 2026-12-01
+
 ### Added
 - strategy-object-inventory 0.3.0: `record-content --definition <file>` records what a report holds. It maps the report definition the app already fetched (`api/v2/reports` or `api/model/reports`) to the row's `grid` and fills a missing object id, keeping every other field. qa-test-run, qa-test-plan and strategy-test call it whenever they open a report.
 
