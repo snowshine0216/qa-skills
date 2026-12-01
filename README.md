@@ -69,6 +69,15 @@ If your install is older than the `MIN_VERSION` on `origin/main`, skills refuse 
 `QA_SKILLS_HOOKS=off` to turn the notices off. See
 [ADR 0062](docs/adr/0062-skill-freshness-hooks-and-min-version.md).
 
+### Merging and releasing
+
+Merge PRs with `qa-skills merge <pr>` (preview with `--dry-run`). It merges, then
+cuts the release that the CHANGELOG `## Unreleased` section calls for:
+`### Breaking` → major, `Added`/`Changed`/`Removed` → minor, anything else → patch,
+empty → no release. It bumps `VERSION`, tags `vX.Y.Z` and creates the GitHub
+release. `MIN_VERSION` stays manual. In Claude Code a hook redirects raw gh PR
+merges here. See [ADR 0063](docs/adr/0063-merge-cuts-the-release.md).
+
 ## Core skills
 
 | Skill | Purpose |

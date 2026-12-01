@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # qa-skills — Discover and run QA skills
 # Usage: qa-skills <command> [args]
-# Commands: list, run <name>, doctor, setup, version, update, clean, link, snooze
+# Commands: list, run <name>, doctor, setup, version, update, clean, link, snooze, merge, release
 
 set -euo pipefail
 
@@ -629,6 +629,24 @@ _snooze() {
   echo "Snoozed the $topic notice until tomorrow."
 }
 
+_release_cli() {
+  if ! command -v node >/dev/null 2>&1; then
+    echo "Error: node is required for qa-skills release." >&2
+    return 1
+  fi
+  node "$SCRIPT_DIR/lib/release/cutRelease.mjs" --root "$SCRIPT_DIR" "$@"
+}
+
+# qa-skills merge <pr> — merge a PR, then cut the release its CHANGELOG entry calls for.
+_merge() {
+  local pr="${1:-}"
+  if [[ ! "$pr" =~ ^[0-9]+$ ]]; then
+    echo "Usage: qa-skills merge <pr-number> [--dry-run]" >&2
+    return 1
+  fi
+  _release_cli --pr "$pr" "${@:2}"
+}
+
 # Main dispatch
 case "${1:-}" in
   list)      _list ;;
@@ -640,6 +658,8 @@ case "${1:-}" in
   clean)     _clean "${@:2}" ;;
   link)      _link ;;
   snooze)    _snooze "${@:2}" ;;
+  merge)     _merge "${@:2}" ;;
+  release)   _release_cli "${@:2}" ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
@@ -655,6 +675,8 @@ case "${1:-}" in
     echo "  clean                         Prune old output directories"
     echo "  link                          Link skills/agents globally to ~/.claude/"
     echo "  snooze <upgrade|knowledge>    Hide that notice until tomorrow"
+    echo "  merge <pr> [--dry-run]        Merge a PR, then release (bump from CHANGELOG Unreleased)"
+    echo "  release [--dry-run]           Release main's CHANGELOG Unreleased (no merge)"
     ;;
   *)
     echo "Unknown command: $1" >&2

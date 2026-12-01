@@ -355,3 +355,23 @@ describe('qa-skills snooze', () => {
     expect(existsSync(join(home, '.snooze-everything'))).toBe(false)
   }, 70000)
 })
+
+// ── qa-skills merge / release ────────────────────────────────────────────────
+describe('qa-skills merge / release (argument handling)', () => {
+  it('merge without a PR number exits 1 with usage', () => {
+    const r = runCli(['merge'], { QA_SKILLS_QUIET: '1' })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/Usage: qa-skills merge <pr-number>/)
+  }, 70000)
+
+  it('merge rejects a non-numeric PR', () => {
+    const r = runCli(['merge', '12; rm -rf /'], { QA_SKILLS_QUIET: '1' })
+    expect(r.status).toBe(1)
+  }, 70000)
+
+  it('help lists merge and release', () => {
+    const r = runCli([], { QA_SKILLS_QUIET: '1' })
+    expect(r.stdout).toMatch(/merge <pr>/)
+    expect(r.stdout).toMatch(/release \[--dry-run\]/)
+  }, 70000)
+})
