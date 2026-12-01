@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.1.0 — 2026-12-01
+
 ### Added
 - `qa-skills merge <pr>` merges a PR and then releases: it reads CHANGELOG `## Unreleased` (Breaking → major, Added/Changed/Removed → minor, anything else → patch), bumps `VERSION`, moves the section under `## vX.Y.Z — date`, commits `chore: bump to vX.Y.Z`, tags, and creates the GitHub release. An empty Unreleased merges without a release. `qa-skills release` does the same without merging; both take `--dry-run`. `MIN_VERSION` is never changed by it.
 - A Claude Code hook (`.claude/hooks/route-merge-to-release.mjs`) stops `gh pr merge` in this repo and points to `qa-skills merge`. Prefix `QA_SKILLS_ALLOW_RAW_MERGE=1` to merge without releasing.
