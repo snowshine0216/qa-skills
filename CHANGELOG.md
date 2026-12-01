@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.2.0 — 2026-12-01
+
 ### Changed
 - The merge-and-release rule is now in every agent instruction file: AGENTS.md rule 8, CLAUDE.md skill routing and `.github/copilot-instructions.md`. Merge with `qa-skills merge <pr>`, add each PR's entry under `## Unreleased`, and never bump `VERSION`/`MIN_VERSION` by hand. `lib/tests/mergeReleaseRule.test.mjs` fails if any of the three files loses the rule or the Claude Code hook is unregistered.
 
