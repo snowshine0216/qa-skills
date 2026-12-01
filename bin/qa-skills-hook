@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# qa-skills-hook — one hook adapter for Claude Code, Codex and Copilot.
+#
+# Usage: qa-skills-hook <claude|codex|copilot> <event>
+#   claude/codex events: SessionStart, UserPromptSubmit
+#   copilot event:       sessionStart   (Copilot drops userPromptSubmitted output)
+#
+# Runs bin/qa-skills-update-check and bin/qa-skills-knowledge-check and, when either
+# has something to say, prints the runtime's context-injection JSON:
+#   claude/codex: {"hookSpecificOutput":{"hookEventName":<event>,"additionalContext":<text>}}
+#   copilot:      {"additionalContext":<text>}
+# Otherwise prints nothing. Always exits 0: a hook must never break the agent.
+#
+# Each notice is shown once per session: SessionStart records the session id, and
+# UserPromptSubmit only speaks for a session that has not been told yet (e.g. hooks
+# installed mid-session, or a runtime that skipped SessionStart).
+#
+# Env:
+#   QA_SKILLS_HOOKS=off    disable all notices
+#   QA_SKILLS_HOOK_BIN     directory holding the two check scripts (tests)
+#   QA_SKILLS_HOME         state dir (snooze markers, session markers)
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+CHECK_BIN="${QA_SKILLS_HOOK_BIN:-$SCRIPT_DIR}"
+QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+SESSIONS_DIR="$QA_SKILLS_HOME/.hook-sessions"
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+session_id() {
+  local input
+  input="$(cat 2>/dev/null || true)"
+  printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([A-Za-z0-9._-]*\)".*/\1/p' | head -1
+}
+
+snoozed() {
+  local file="$QA_SKILLS_HOME/.snooze-$1"
+  [ -f "$file" ] && [ "$(cat "$file" 2>/dev/null)" = "$(date +%F)" ]
+}
+
+upgrade_notice() {
+  local line="$1" local_sha remote_sha behind
+  case "$line" in
+    UPGRADE_AVAILABLE*)
+      read -r _ local_sha remote_sha behind <<<"$line"
+      echo "qa-skills is ${behind} commits behind origin/main (installed ${local_sha}, latest ${remote_sha}). Before starting the user's task, ask the user whether to upgrade now. If yes, run \`qa-skills update\` and continue; if they decline for today, run \`qa-skills snooze upgrade\`." ;;
+    UPDATE_CHECK_FAILED*)
+      echo "qa-skills could not check for updates (${line#UPDATE_CHECK_FAILED }). Mention this to the user once; it does not block the task." ;;
+  esac
+}
+
+knowledge_notice() {
+  local line="$1"
+  case "$line" in
+    KNOWLEDGE_PENDING*)
+      echo "The qa-skills main checkout has ${line#KNOWLEDGE_PENDING } unshared knowledge file(s) under knowledge/. At a natural stopping point, ask the user whether to share them. If yes, run \`bash skills/strategy-knowledge/scripts/run.sh contribute\` (opens a PR for review); if not today, run \`qa-skills snooze knowledge\`." ;;
+  esac
+}
+
+build_text() {
+  local parts=() msg
+  if ! snoozed upgrade; then
+    msg="$(upgrade_notice "$("$CHECK_BIN/qa-skills-update-check" 2>/dev/null || true)")"
+    [ -n "$msg" ] && parts+=("$msg")
+  fi
+  if ! snoozed knowledge; then
+    msg="$(knowledge_notice "$("$CHECK_BIN/qa-skills-knowledge-check" 2>/dev/null || true)")"
+    [ -n "$msg" ] && parts+=("$msg")
+  fi
+  [ "${#parts[@]}" -gt 0 ] || return 0
+  printf '%s\n\n' "${parts[@]}"
+}
+
+already_told() {
+  [ -n "$1" ] && [ -f "$SESSIONS_DIR/$1" ]
+}
+
+mark_told() {
+  [ -n "$1" ] || return 0
+  mkdir -p "$SESSIONS_DIR" 2>/dev/null && : > "$SESSIONS_DIR/$1" 2>/dev/null
+  find "$SESSIONS_DIR" -type f -mtime +7 -delete 2>/dev/null || true
+}
+
+emit() {
+  local runtime="$1" event="$2" text
+  text="$(json_escape "$3")"
+  case "$runtime" in
+    claude|codex) printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$event" "$text" ;;
+    copilot) printf '{"additionalContext":"%s"}\n' "$text" ;;
+  esac
+}
+
+main() {
+  local runtime="${1:-}" event="${2:-}" sid text
+  [ "${QA_SKILLS_HOOKS:-on}" = "off" ] && return 0
+  case "$runtime:$event" in
+    claude:SessionStart|claude:UserPromptSubmit|codex:SessionStart|codex:UserPromptSubmit|copilot:sessionStart) ;;
+    *) return 0 ;;
+  esac
+  sid="$(session_id)"
+  [ "$event" = "UserPromptSubmit" ] && already_told "$sid" && return 0
+  text="$(build_text)"
+  [ -n "$text" ] || return 0
+  mark_told "$sid"
+  emit "$runtime" "$event" "$text"
+}
+
+main "$@"
+exit 0
