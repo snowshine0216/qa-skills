@@ -62,13 +62,3 @@ reads it; there is no fallback to v1.
 ## Consumers
 
 - `strategy-test` — Topic-Map line so scenario executors resolve "an existing X" to a concrete object.
-
-## Telemetry (run last)
-
-After completing this skill's workflow, record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "strategy-object-inventory" "success" 2>/dev/null || true
-```
-
-Replace `success` with `error` on failure, `unknown` if unsure. Fire-and-forget, opt-in, never blocks.

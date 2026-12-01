@@ -4,7 +4,7 @@
 
 `TODOS.md` was slimmed on 2026-08-18 to 34 required items in seven stages. Archive:
 [`docs/archive/2026-08-18-todos-pre-cleanup.md`](../../archive/2026-08-18-todos-pre-cleanup.md).
-Working list: [`TODOS.md`](../../../TODOS.md).
+Working list: [`TODOS.md`](../../../tasks/TODOS.md).
 
 Stage 1 (customer-defect-triage live ops) is already implemented on `cursor/1b5b2eee` without a
 stage-done plan. This document exists so later stages can close with `/stage-done`.

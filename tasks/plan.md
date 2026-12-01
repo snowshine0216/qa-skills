@@ -1,6 +1,6 @@
 # Implementation Plan: defect-verify (output root, migration, rename, trace)
 
-Source spec: `SPEC.md` (approved rev 2, 2026-11-21). Branch: `feat/defect-verify-output-rename`.
+Source spec: [defect-verify spec](../docs/2026-11-21-defect-verify-output-rename/SPEC.md) (approved rev 2, 2026-11-21). Branch: `feat/defect-verify-output-rename`.
 Task list: `tasks/todo.md`.
 
 ## Overview

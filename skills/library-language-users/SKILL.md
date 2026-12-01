@@ -55,7 +55,3 @@ On exit 2:
      just that entry: `... run.sh --languages "<that base>" --run-id <same-id>`. Max 3 attempts.
    - **PRODUCT_ISSUE** / **ENVIRONMENT**: stop and report the evidence.
 4. Never relax the verification to force a pass.
-
-## Telemetry
-
-After the run, fire the repo telemetry epilogue with skill name `library-language-users`.

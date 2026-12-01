@@ -176,11 +176,3 @@ Grok/Codex/Claude managed clone is not the data root.
 Every exit (spawn, halt exit **5**, fail, finalize) writes or rewrites the run's one `qa-task-metrics/v1` `wdio_author_run` record (task `wdio_author:<run-id>`, round `<FEATURE>@author-<run-id>`) at `<run-dir>/metrics/`, after the end stamp; older versions stay in `metrics/versions/`. It has one attempt per session (its `receipts/` stamp window), a step per stage with the `qa-wdio-planner` and `implementer` cost on analyze and author, `local_run`/`ci_run` machine time, and each halt gap as a `gate` step. Cost comes only from the session transcripts, else `unavailable`. The write is best effort: a problem is one `METRICS_WARNING:` line and never changes the exit code. Rewrite on demand: `bash skills/qa-wdio-author/scripts/run.sh metrics <run-dir> [--dry-run]` (`--dry-run` prints the record JSON and writes nothing).
 
 **Owner minutes (coordinator):** before resuming any stop, ask the owner how many minutes they spent on it, then add `--human-minutes <n>` to the resume (`--approve-plan`, `--plan-feedback`, `--bind-map`, `--ci-job`, the inputs flags, or plain `--resume` at `analysis-unconfirmed`). It appends one `qa-human-effort/v1` entry to `<run-dir>/metrics/human-effort.jsonl` whose activity is the halt reason answered; an invalid `<n>` is usage exit **1** before anything runs. Effort not tied to a resume verb: `node lib/task-metrics/cli/effort.mjs --run-dir <run-dir> --skill qa-wdio-author --activity <slug> --minutes <n> --round <FEATURE>@author-<run-id>`.
-
-## Telemetry (run last)
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "qa-wdio-author" "success" --source "skill-tool" 2>/dev/null || true
-```
-
-Replace `success` with `error` or `unknown` as appropriate.

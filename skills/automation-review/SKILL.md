@@ -116,13 +116,3 @@ Registries: `output/automation-review/registry/known-issues.json`,
 ## Metrics
 
 Every run writes validated `qa-task-metrics/v1` records in `<run folder>/metrics/`: `failure_triage` per case, `review_run` for orchestration and synthesis, and `script_fix` per fix. Attempts carry their own time, model and cost. A judge’s usage is split across its cluster using the dispatch’s `output_file`. A later review of the same round carries earlier attempts forward. The skill writes metrics at handoff, after hand checks, when a Codex filing window closes, at fix endings and on settling events. Codex uses stamped windows in `$CODEX_HOME/sessions/` (default `~/.codex/sessions/`) and saves measured tokens and time in `steps`. USD is a token-cost estimate from the shared rate table. Missing rates leave costs unavailable and preserve measured usage. Claude cost comes from the run’s own transcript. The scorecard uses the saved task records. Owner minutes come from `approve --minutes` and `outcome add --minutes`. Metrics write failures are run warnings.
-
-## Telemetry
-
-When the skill finishes, run:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "automation-review" "success" --source "skill-tool" 2>/dev/null || true
-```
-
-Use `"error"` if it failed and `"unknown"` if unsure. Use `--source "copilot"` in GitHub Copilot.

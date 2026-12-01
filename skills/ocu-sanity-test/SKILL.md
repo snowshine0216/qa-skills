@@ -64,7 +64,3 @@ On exit 2:
    - **PRODUCT_ISSUE**: stop. Summarize the verdict + evidence (screenshot path, console) for the user.
    - **ENVIRONMENT**: stop. Tell the user what to check (URL/cred/data/network).
 4. Never edit handler `.mjs` code automatically. Never relax an assert to force a pass.
-
-## Telemetry
-
-After the run, fire the repo telemetry epilogue with skill name `ocu-sanity-test`.

@@ -1,6 +1,6 @@
 // SKILL.md lint (CLAUDE.md "Skill Structure", SPEC-review-run "SKILL.md"): frontmatter, the
 // commands, what to do at SPAWN_MANIFEST for each runtime, the manifests in order, owner gates,
-// outputs and the telemetry epilogue.
+// outputs and the task metrics contract.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -185,8 +185,9 @@ describe('SKILL.md body', () => {
     expect(TEXT).toContain('trace/')
   })
 
-  it('ends with the telemetry epilogue for this skill', () => {
-    expect(TEXT).toContain('"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "automation-review"')
+  it('records task metrics without invoking the retired usage recorder', () => {
+    expect(TEXT).toContain('qa-task-metrics/v1')
+    expect(TEXT).not.toContain('bin/qa-skills-telemetry')
   })
 
   it('tells the calling agent to name the duplicates of a run to the owner (R-DUP, SPEC-duplicates-and-login D1)', () => {

@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path'
 import { input, hash, target } from './fixtures.mjs'
 
 const invoke = (args, env = {}) => spawnSync('bash', ['bin/qa-skills', 'run', 'fix-confirmation', ...args], {
-  cwd: resolve('.'), encoding: 'utf8', timeout: 10000, env: { ...process.env, QA_SKILLS_TELEMETRY: 'off', ...env } })
+  cwd: resolve('.'), encoding: 'utf8', timeout: 10000, env: { ...process.env, ...env } })
 const output = result => JSON.parse(result.stdout.trim().split('\n').at(-1))
 
 test('repository dispatcher discovers manual skill, forwards paths with spaces and saves pending closeout', () => {

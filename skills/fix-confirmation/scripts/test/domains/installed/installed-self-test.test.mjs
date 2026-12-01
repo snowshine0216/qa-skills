@@ -13,7 +13,7 @@ test('test-only installed self-test walks the fix-confirmation public flow from 
   try {
     const runner = join(f.installed, 'skills/fix-confirmation/scripts/test/domains/installed/fixtures/walk.mjs')
     const child = spawnSync(process.execPath, [runner, f.installed, f.outside, f.state], {
-      cwd: f.outside, timeout: INSTALLED_WALK_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, NODE_PATH: '', QA_SKILLS_TELEMETRY: 'off' } })
+      cwd: f.outside, timeout: INSTALLED_WALK_TIMEOUT_MS, encoding: 'utf8', env: { ...process.env, NODE_PATH: '' } })
     expect(child.status, child.stderr + child.stdout).toBe(0)
     const result = JSON.parse(child.stdout)
     expect(result).toMatchObject({ status: 'fix-confirmation-walk-complete', attemptCount: 3, verdict: 'confirmed', review: 'pending' })

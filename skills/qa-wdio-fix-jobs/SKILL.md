@@ -9,8 +9,6 @@ command: bash skills/qa-wdio-fix-jobs/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-qa-wdio-fix-jobs" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-qa-wdio-fix-jobs" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -371,11 +369,3 @@ identified by its `approval.authorization_digest`: the work before the first app
 - An approved-draft `--case` folder gets no record: automation-review's `script_fix` records cover it.
 
 The harness scorecard reads only these records, never the session logs.
-
-## Telemetry (run last)
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "qa-wdio-fix-jobs" "success" --source "skill-tool" 2>/dev/null || true
-```
-
-Replace `success` with `error` or `unknown` as appropriate.

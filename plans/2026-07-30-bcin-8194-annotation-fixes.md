@@ -203,7 +203,7 @@ Three reasons:
    silently generalize it.** "Workstation ≡ Webstation for the snapshot type column" was a
    judgment about *this* evidence set at *this* moment — PR-16260 was unmerged the day it was
    made. Promoting that to a global fact keyed on the dimension alone is precisely the
-   evidence-laundering failure already listed in `FIX-PLAN.md` as Gap B. A per-feature file
+   evidence-laundering failure already listed in [FIX-PLAN.md](../docs/plans/FIX-PLAN.md) as Gap B. A per-feature file
    forces the next feature to re-confirm against its own evidence, which is cheap because
    the wiki article tells the operator what was decided last time and why.
 3. **It keeps the halt replayable.** Resume reads one file at one path derived from the
@@ -677,7 +677,7 @@ the regression net for all six.
 
 ## Out of scope (required)
 
-- The six pipeline defects already planned in `FIX-PLAN.md` (`--refine` orphan-append,
+- The six pipeline defects already planned in [FIX-PLAN.md](../docs/plans/FIX-PLAN.md) (`--refine` orphan-append,
   sibling citations, equivalence-evidence laundering). Stage 6 touches adjacent code; it
   does not absorb that plan.
 - The phase-7 `fixture_binding is "unbound"` promotion refusals and the phase-4.5

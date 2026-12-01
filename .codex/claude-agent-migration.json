@@ -8,7 +8,6 @@
     "defect-verify-browser.toml",
     "defect-verify-inclusion.toml",
     "defect-verify-planner.toml",
-    "explain-defect-writer.toml",
     "image-comparison-reviewer.toml",
     "implementer.toml",
     "locale-browser-runner.toml",

@@ -9,8 +9,6 @@ command: bash skills/rca/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-rca" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-rca" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -86,17 +84,6 @@ The skill finds PRs via three sources, deduplicating across all:
 The skill writes a spawn manifest and prints `SPAWN_MANIFEST: <path>`. The calling
 agent dispatches the named subagent, which writes the output file. There is no
 in-process LLM call and no bridge to select (see CLAUDE.md "Spawn Bridge").
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "rca" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.
 
 ## Codex compatibility
 

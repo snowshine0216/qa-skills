@@ -9,7 +9,7 @@ name: Tests
 # `gh api repos/xuyin_mstr/qa-skills/actions/permissions` answers
 # `{"enabled":false}`, `PUT ... enabled=true` returns 204 and reads back false,
 # and only a GitHub Enterprise admin can change it. That request was made and
-# declined. `.githooks/pre-push` runs THE SAME FIVE SUITES on every push
+# declined. `.githooks/pre-push` runs the same four suites on every push
 # and is what actually executes today; install it with `npm run hooks:install`.
 # tests/bash/pre-push-hook.bats reads both files and compares the two lists, so
 # a suite added to one and not the other fails the build.
@@ -21,13 +21,8 @@ name: Tests
 # fail with only 2 real breakages. A job that is red for reasons nobody caused
 # trains people to ignore it, which is worse than having no job at all.
 #
-# Measured on the tree that added this file (unloaded, 3 consecutive runs, all
-# green, 1610 tests across 99 files in ~30 s wall clock):
-#
-#   lib/tests/                    31 files   389 tests   ~3 s   hygiene, purity, isolation gates
-#   lib/run-trace/tests/          ~40 files            }
-#   tools/run-dashboard/tests/    ~6 files             }  898 tests  ~15 s   run-trace + dashboard
-#   test-support/tests/           22 files   323 tests  ~34 s  the ratchet gates
+# `lib/tests/` covers repository hygiene, purity, and isolation gates.
+# `lib/run-trace/tests/` covers the shared run-trace library.
 #
 # `test-support/tests/` is in scope on purpose: it is where the ratchet gate
 # tests live, so the trace ratchet of S11 §2 lands somewhere that actually runs.
@@ -84,5 +79,4 @@ jobs:
             lib/tests/ \
             lib/run-trace/tests/ \
             test-support/tests/ \
-            tools/run-dashboard/tests/ \
             lib/q4-workflow/tests/evidence/

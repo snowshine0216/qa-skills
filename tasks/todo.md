@@ -1,6 +1,6 @@
 # Todo: defect-verify
 
-Spec: `SPEC.md` · Plan: `tasks/plan.md`. Every code task is TDD: RED test, then GREEN, then refactor, then commit.
+Spec: [defect-verify spec](../docs/2026-11-21-defect-verify-output-rename/SPEC.md) · Plan: `tasks/plan.md`. Every code task is TDD: RED test, then GREEN, then refactor, then commit.
 Record the proof (commands + results) under each task when it's done.
 
 ## Phase 0

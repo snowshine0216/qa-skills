@@ -8,8 +8,7 @@ block below — `scripts/test/docs/stageLegendDoc.test.mjs` asserts the file con
 generator output verbatim, and `buildStageLegendRows` refuses to render at all when a
 stage has no note or a note has no stage.
 
-The same notes are what the run-trace dashboard shows beside each phase-ledger row
-(`tools/run-dashboard/skillRegistry.mjs`). Labels are A1–A11, not the stage id.
+Labels A1–A11 identify positions in the pipeline.
 Halt sites are named only on `inputs`, `analyze`, `plan`, `bind`, and `ci_job`. There are no
 post-completion rows: `finalize` is required for completeness.
 

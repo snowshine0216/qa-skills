@@ -19,7 +19,7 @@ node tools/run-dashboard/server.mjs
 
 - [`plans/2026-07-26-run-trace-observability.md`](../../../plans/2026-07-26-run-trace-observability.md)
   revision 3 — the parent plan. S0–S7, S10, the PILOT and S9-minimal are done.
-- [`TODOS.md`](../../../TODOS.md) § *S9-minimal dashboard — surfaced, deliberately not fixed* — items
+- [`TODOS.md`](../../../tasks/TODOS.md) § *S9-minimal dashboard — surfaced, deliberately not fixed* — items
   1–4 below, with the root causes already located.
 - [`tools/run-dashboard/README.md`](../../../tools/run-dashboard/README.md) — how the viewer reads a
   phase row, and why it keeps three tallies apart.

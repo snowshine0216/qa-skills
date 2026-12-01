@@ -32,7 +32,12 @@ export default defineConfig({
   reporter: [['list'], ['./tools/knowledge-dashboard/test/browser/knowledgeOpsReporter.mjs', { outputRoot: evidenceRoot }]],
   use: { reducedMotion: 'reduce', screenshot: 'only-on-failure', trace: 'on-first-retry' },
   projects: [
-    { name: 'compatibility', testIgnore: [parityMatch, triageMatch], use: { ...devices['Desktop Chrome'] } },
+    {
+      name: 'compatibility',
+      testMatch: '**/*.browser.test.mjs',
+      testIgnore: [parityMatch, triageMatch],
+      use: { ...devices['Desktop Chrome'] },
+    },
     {
       name: 'chromium',
       testDir: '.',

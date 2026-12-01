@@ -66,7 +66,7 @@ test('fresh CLI process resumes a saved interrupted invocation through repositor
     const path = join(root, 'resume bundle.json')
     writeFileSync(path, JSON.stringify({ input: request, observations: observations() }))
     const result = spawnSync('bash', ['bin/qa-skills', 'run', 'fix-confirmation', '--input', path, '--fixture-root', root],
-      { encoding: 'utf8', timeout: 10000, env: { ...process.env, QA_SKILLS_TELEMETRY: 'off' } })
+      { encoding: 'utf8', timeout: 10000, env: { ...process.env } })
     expect(result.status).toBe(0)
     expect(JSON.parse(result.stdout.trim().split('\n').at(-1))).toMatchObject({ workId: saved.id, verdict: 'confirmed', review: { state: 'pending' } })
     expect((await store.read(saved.id)).snapshot.attempts).toHaveLength(2)

@@ -43,10 +43,8 @@ export default defineConfig({
     // number against DEFAULT_TEST_TIMEOUT_MS so the two cannot drift.
     testTimeout: 35000,
     hookTimeout: 30000,
-    // The aggregate default suite includes 19 knowledge-dashboard and 8
-    // Filesystem-heavy dashboard validation retains a 35s timeout even at two
-    // workers. The aggregate root suite must run serially; skill-local runs
-    // retain their own six-worker caps.
+    // Filesystem-heavy knowledge-dashboard tests need serial execution in the
+    // aggregate root suite. Skill-local runs retain their own worker caps.
     maxWorkers: 1,
     // `allowOnly` defaults to !isCI and this repo has no CI, so every run is a
     // "local" run: a stray `it.only` would narrow the suite to one test and still

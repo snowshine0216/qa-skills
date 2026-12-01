@@ -8,8 +8,6 @@ command: bash skills/jira-cli/scripts/jira-run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-jira-cli" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-jira-cli" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -44,7 +42,7 @@ This is the default posting path for "post it to jira", "comment on the ticket",
 
 For **Done / validation / fix-confirmation** comments, also follow the BCIN-10451 shape in [references/rich-comment.md](references/rich-comment.md#done--validation-comment-bcin-10451-shape): labeled Environment / Original report / Fix reference / UI path / QA copy / Scope paragraphs plus a `Verification results` table.
 
-1. **Preamble.** Run the preamble block above if it has not run this turn. Done when `/tmp/.qa-skills-tel-jira-cli` exists for this turn and any `UPGRADE_AVAILABLE` line has been handled.
+1. **Preamble.** Run the preamble block above if it has not run this turn. Check that any `UPGRADE_AVAILABLE` line has been handled.
 2. **Cookbook.** Read [references/rich-comment.md](references/rich-comment.md) before composing the body. Done when the HTML primitives, two-phase media rule, and `contentFormat: html` post shape are in context.
 3. **Mentions.** Resolve each person from the issue's existing comments or `bash skills/jira-cli/scripts/resolve-jira-user.sh`. Use only returned `accountId` values; never invent an id. Done when every mention span has a real id, or unresolved people are plain `[@Name]` text (not a mention span).
 4. **Screenshots (phase 1 only).** For each local file, Atlassian `uploadAttachmentToJiraIssue` with `filePath` only. Run the returned upload command. Keep `fileId` + `collection`. Done when every screenshot has those two ids and phase 2 was not invoked.
@@ -173,14 +171,3 @@ bash <skill-path>/scripts/jira-run.sh sprint list --current
 - Prefer explicit Jira `accountId` values for mentions; do not guess from free-form names.
 - When user resolution is ambiguous, keep the candidate list explicit and let the caller choose instead of silently tagging the first result.
 - For automation that updates description and adds a comment, treat the comment as a follow-up step after description publish succeeds.
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "jira-cli" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.

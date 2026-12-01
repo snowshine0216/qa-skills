@@ -17,7 +17,7 @@ instruction was not to widen the fix, and each of these is a separate claim.
 
 ## Read first
 
-- [`TODOS.md`](../../../TODOS.md) § *Surfaced by the S9-leftovers pre-landing review* — all four items
+- [`TODOS.md`](../../../tasks/TODOS.md) § *Surfaced by the S9-leftovers pre-landing review* — all four items
   are now `[x]` with what landed; this file is the next layer down.
 - [`leftovers-after-dashboard-enhancements.md`](leftovers-after-dashboard-enhancements.md) — **still
   open and larger than anything here.** Its §1 (qa-browser-test's declared inputs) and §2 (a committed

@@ -9,8 +9,6 @@ command: bash skills/defect-verify/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-defect-verify" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-defect-verify" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -448,14 +446,3 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 | `QA_SKILLS_MAIN_ROOT` | No | Overrides the primary-checkout root for the run folder |
 | `QA_LIBRARY_<SLOT>_URL/_USER/_PASS` | For browser checks | Test accounts, see `strategy-test` |
 | `QA_ENV_<SLOT>_*` | For inclusion checks | Env slot, see `build-inclusion` |
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "defect-verify" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.

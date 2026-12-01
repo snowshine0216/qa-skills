@@ -9,7 +9,7 @@ export function browserDispatch(f, bundle, captures) {
     '--input', input, '--fixture-root', f.state, '--capture-root', captures]
   return new Promise(resolve => {
     const child = spawn('bash', argv, { cwd: f.outside, timeout: NODE_TIMEOUT_MS,
-      env: { ...process.env, NODE_PATH: '', CI: '1', QA_SKILLS_QUIET: '1', QA_SKILLS_TELEMETRY: 'off' } })
+      env: { ...process.env, NODE_PATH: '', CI: '1', QA_SKILLS_QUIET: '1' } })
     const output = { stdout: '', stderr: '' }
     child.stdout.on('data', bytes => { output.stdout += bytes }); child.stderr.on('data', bytes => { output.stderr += bytes })
     child.on('close', exit => resolve({ ...output, exit, argv: ['bash', ...argv], cwd: f.outside,

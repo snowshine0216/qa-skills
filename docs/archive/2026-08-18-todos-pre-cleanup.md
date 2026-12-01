@@ -1,7 +1,7 @@
 # Archived TODOS (pre-cleanup, 2026-08-18)
 
 Snapshot of the 2,196-line working list before it was replaced by a required-only staged backlog.
-Do not extend this file. Active work lives in [`TODOS.md`](../../TODOS.md).
+Do not extend this file. Active work lives in [`TODOS.md`](../../tasks/TODOS.md).
 
 ---
 

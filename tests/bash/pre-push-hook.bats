@@ -49,14 +49,14 @@ lists_suite() { grep -qxF -- "$2" <<<"$1"; }
     [ "$from_hook" = "$from_workflow" ]
 }
 
-@test "the hook names all five measured suites" {
-    local suites
-    suites="$(hook_suites)"
-    lists_suite "$suites" lib/tests/
-    lists_suite "$suites" lib/run-trace/tests/
-    lists_suite "$suites" test-support/tests/
-    lists_suite "$suites" tools/run-dashboard/tests/
-    lists_suite "$suites" lib/q4-workflow/tests/evidence/
+@test "the hook names exactly the four active suites" {
+    local expected
+    expected="$(printf '%s\n' \
+        lib/q4-workflow/tests/evidence/ \
+        lib/run-trace/tests/ \
+        lib/tests/ \
+        test-support/tests/)"
+    [ "$(hook_suites)" = "$expected" ]
 }
 
 # The evidence suite is a subdirectory on purpose: the rest of

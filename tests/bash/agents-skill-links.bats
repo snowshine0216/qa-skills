@@ -22,7 +22,6 @@ EXPECTED_SKILLS=(
   qa-wdio-fix-jobs
   strategy-knowledge
   strategy-object-inventory
-  tavily-search
   employee-review
   strategy-test
   k3s-env

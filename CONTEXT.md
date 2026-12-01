@@ -765,7 +765,7 @@ The `it('[BCED-5250_NN] …')` identity `selectTC` already accepts. Pilot suites
 _Avoid_: TC##### as required for the pilot, featureList registration.
 
 **Reserved stage**:
-One row in `qa-wdio-author`'s TRACE_PIPELINE. Gate id equals stage id. The ten ids in order are `init`, `inputs`, `bind`, `plan`, `author`, `local_run`, `pr`, `ci_job`, `ci_run`, `finalize`. The run dashboard shows every reserved stage even when `not_run`. Operator waits are `phase_halt` / `spawn_pause` steps on a parent stage, not extra rows. There is no post-completion tail.
+One row reserved by `qa-wdio-author`'s TRACE_PIPELINE, including when its state is `not_run`. Gate id equals stage id. The ten ids in order are `init`, `inputs`, `bind`, `plan`, `author`, `local_run`, `pr`, `ci_job`, `ci_run`, `finalize`. Operator waits are `phase_halt` / `spawn_pause` steps on a parent stage, not extra rows. There is no post-completion tail.
 _Avoid_: phase (QPO dual vocabulary), halt stage, local_green / ci_green as pipeline rows.
 
 ### Customer defects

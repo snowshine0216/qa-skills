@@ -19,7 +19,7 @@ Predecessor handoff:
   looking at* — the seven `source` values and what the provenance comparison does and does not prove.
 - [`lib/run-trace/dashboard/reportProvenance.mjs`](../../../lib/run-trace/dashboard/reportProvenance.mjs)
   header — states the limitation §1 removes, in the module that has to live with it.
-- [`TODOS.md`](../../../TODOS.md) § *Surfaced by the declared-inputs / report-provenance pass*.
+- [`TODOS.md`](../../../tasks/TODOS.md) § *Surfaced by the declared-inputs / report-provenance pass*.
 
 ## Work location
 
