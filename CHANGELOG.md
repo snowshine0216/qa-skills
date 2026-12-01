@@ -6,6 +6,7 @@
 
 ### Fixed
 - The release workflow reads `## vX.Y.Z — date` CHANGELOG headings (`scripts/release-notes.sh`, #1322).
+- `qa-skills merge` / `release` no longer fail at the release push: the bump commit (checked to touch only `VERSION` and `CHANGELOG.md`) is pushed past the pre-push hook, which cannot run tests in the temporary worktree.
 
 ## v2.0.0 — 2026-12-01
 

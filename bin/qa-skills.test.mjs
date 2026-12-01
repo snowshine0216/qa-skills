@@ -375,3 +375,10 @@ describe('qa-skills merge / release (argument handling)', () => {
     expect(r.stdout).toMatch(/release \[--dry-run\]/)
   }, 70000)
 })
+
+describe('qa-skills release exit status', () => {
+  it('propagates a non-zero exit from the release CLI', () => {
+    const r = runCli(['release', '--root', '/nonexistent-qa-root'], { QA_SKILLS_QUIET: '1' })
+    expect(r.status).toBe(1)
+  }, 70000)
+})
