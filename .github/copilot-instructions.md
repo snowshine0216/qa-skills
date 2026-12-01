@@ -36,6 +36,12 @@ qa-skills is a QA automation monorepo with dual-channel notifications (Teams + F
 - Test files: `foo.mjs` → `foo.test.mjs`
 - Webhook URL: always from `TEAMS_WEBHOOK_URL` env var, never CLI arg
 
+## Merging and Releases
+
+- Merge PRs with `qa-skills merge <pr>` (preview: `--dry-run`), never a raw PR merge. It merges, then releases from the CHANGELOG `## Unreleased` section: `### Breaking` → major, `Added`/`Changed`/`Removed` → minor, other bullets → patch, empty → no release.
+- Every PR adds its entry under `## Unreleased`. Never edit `VERSION`, `MIN_VERSION` or write a `chore: bump` commit by hand.
+- After a merge in the GitHub UI, run `qa-skills release`. Rule: AGENTS.md rule 8; decision: ADR 0063.
+
 ## Key Files
 
 | File | Purpose |
@@ -47,4 +53,4 @@ qa-skills is a QA automation monorepo with dual-channel notifications (Teams + F
 | `lib/feishu/client.mjs` | Feishu SDK wrapper |
 | `bin/teams-send` | CLI: send Teams message or card |
 | `bin/feishu-send` | CLI: send Feishu message |
-| `bin/qa-skills` | CLI: list, run, setup, doctor, version |
+| `bin/qa-skills` | CLI: list, run, setup, doctor, version, update, merge, release |

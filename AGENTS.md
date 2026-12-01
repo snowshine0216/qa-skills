@@ -27,6 +27,11 @@ These instructions apply to the entire repository. Subdirectory-specific overrid
    - **Who reads it:** consumers read these records. The harness scorecard never reads session logs (owner, 2026-11-26). Every cost and time number comes from the records; it reads the session stamps only for the evidence panels and run attribution. `lib/tests/noSessionLogInScorecard.test.mjs` fails on any scorecard file that names a session-log path or imports a transcript reader. The one-time backfill (`skills/harness-scorecard/scripts/backfill-task-metrics.mjs`) is the only exception ([records-only spec](docs/2026-11-26-pipeline-scope/SPEC-records-only.md)).
    - **Secrets:** no secret ever goes in a record.
    - **Adoption:** new skills adopt the contract from the start. Each adopted skill has a `## Metrics` section in its SKILL.md and is listed in `lib/tests/taskMetricsAdoption.test.mjs`. Spec: `docs/2026-11-26-pipeline-scope/SPEC.md` D3 and `SPEC-contract-ext.md`.
+8. **Merge with `qa-skills merge <pr>`, never a raw PR merge.** It merges the PR and then cuts the release that the CHANGELOG `## Unreleased` section calls for: a `### Breaking` bullet → major, `Added`/`Changed`/`Removed` → minor, any other bullet → patch, empty → no release. It bumps `VERSION`, tags `vX.Y.Z` and creates the GitHub release.
+   - **Every PR adds its entry under `## Unreleased`** in `CHANGELOG.md`. That entry is what picks the version, so check it before merging, especially after a rebase (git can move lines into the previous release's section). Preview with `qa-skills merge <pr> --dry-run`.
+   - **Never edit `VERSION` or write a `chore: bump` commit by hand.** Never change `MIN_VERSION` unless the owner asks; it is raised by hand only for changes that break older installs (ADR 0062).
+   - **A PR merged in the GitHub UI** (or by any runtime without the hook) is released afterwards with `qa-skills release`.
+   - **Enforcement:** in Claude Code, `.claude/hooks/route-merge-to-release.mjs` blocks a raw gh PR merge and names `qa-skills merge`. Codex and Copilot have no such hook; this rule is their enforcement. To merge without releasing, prefix `QA_SKILLS_ALLOW_RAW_MERGE=1` and say why. See ADR 0063 (`docs/adr/0063-merge-cuts-the-release.md`).
 
 ## Artifact Locations
 
