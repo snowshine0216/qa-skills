@@ -14,3 +14,15 @@ Each task: RED test → GREEN → refactor → commit. Order is dependency order
 | 7 | Docs: ADR for "commit-based prompt, explicit MIN_VERSION", README/CHANGELOG, release note telling the owner when to raise `MIN_VERSION` | — | review |
 
 Checkpoint after Task 3: hooks are confirmed working in all three runtimes before Task 6 removes the old path.
+
+## Status (2026-12-01)
+
+All seven tasks done on `feat/skill-freshness`; review findings fixed in `219f15c09`.
+
+| Check | Result |
+|---|---|
+| vitest (full) | 24073 passed, 2 failed → budget fix `f65276d53` (targeted rerun green); `lib/credential-store/tests/storeIo.test.mjs` "envPathOf honours QA_SKILLS_MAIN_ROOT" also fails on `main` (`/tmp` vs `/private/tmp`), not this branch |
+| bats | 108/108 |
+| cleanup-strays | 13/13 |
+| bash: min-version-gate, banner, upgrade-flow, link | 18/18, 6/6, 6/6, 18/18 |
+| Live sessions | Claude Code and Codex receive the notice (`tasks/evidence/skill-freshness/`); Copilot not verified live (CLI not installed) |
