@@ -47,7 +47,7 @@ Do not write under `output/customer-defect-triage`. This skill does not drive a 
 |---|---|
 | Human asks to read a customer ticket, reproduce on the provided env, try in-house, and analyze root cause. | `customer-defect-triage` — board ingest / human Assign on `:4319`. |
 | One ticket, ticket-env + in-house loop, gated draft then approve-to-post. | `defects-analysis` — risk report for a ticket, feature, or release. |
-| | `rca` / `explain-defect` — doc-only fetch + write; no browser loop. |
+| | `rca` — doc-only fetch + write; no browser loop. |
 
 ## Workflow
 
