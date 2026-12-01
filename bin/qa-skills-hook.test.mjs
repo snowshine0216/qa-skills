@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { BASH_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const HOOK = resolve(__dirname, 'qa-skills-hook')
@@ -17,7 +17,7 @@ const run = (runtime, event, { upd = '', know = '', session = 's1', env = {} } =
   stub('qa-skills-update-check', upd)
   stub('qa-skills-knowledge-check', know)
   return spawnSync('bash', [HOOK, runtime, event], {
-    timeout: BASH_TIMEOUT_MS,
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     input: JSON.stringify({ session_id: session, hook_event_name: event }),
     env: { ...process.env, QA_SKILLS_HOME: home, QA_SKILLS_HOOK_BIN: stubs, ...env },

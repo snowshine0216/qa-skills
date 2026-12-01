@@ -90,10 +90,12 @@ mark_told() {
 emit() {
   local runtime="$1" event="$2" text
   text="$(json_escape "$3")"
-  case "$runtime" in
-    claude|codex) printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$event" "$text" ;;
-    copilot) printf '{"additionalContext":"%s"}\n' "$text" ;;
-  esac
+  # copilot takes a top-level field; the claude-code and codex runtimes share hookSpecificOutput.
+  if [ "$runtime" = "copilot" ]; then
+    printf '{"additionalContext":"%s"}\n' "$text"
+  else
+    printf '{"hookSpecificOutput":{"hookEventName":"%s","additionalContext":"%s"}}\n' "$event" "$text"
+  fi
 }
 
 main() {

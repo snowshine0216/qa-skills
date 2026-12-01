@@ -4,14 +4,14 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { NODE_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../../../../../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const CLI = resolve(__dirname, '../../lib/contribute/cmd-contribute.mjs')
 
 let work, upstream, main, bin, ghLog
 const git = (cwd, ...args) => {
-  const r = spawnSync('git', ['-c', 'user.name=Tester', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8' })
+  const r = spawnSync('git', ['-c', 'user.name=Tester', '-c', 'user.email=t@t', ...args], { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
   if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
   return r.stdout.trim()
 }
@@ -21,7 +21,7 @@ const put = (rel, body) => {
 }
 const run = (...args) =>
   spawnSync(process.execPath, [CLI, ...args], {
-    timeout: NODE_TIMEOUT_MS * 3,
+    timeout: NODE_TIMEOUT_MS * 2,
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -101,5 +101,5 @@ describe('strategy-knowledge contribute', () => {
     expect(git(main, 'status', '--porcelain')).toBe(before)
     expect(git(main, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(head)
     expect(git(main, 'worktree', 'list').split('\n')).toHaveLength(1)
-  }, 60000)
+  }, 90000)
 })

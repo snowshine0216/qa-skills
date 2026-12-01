@@ -4,13 +4,13 @@ import { mkdtempSync, writeFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { BASH_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = resolve(__dirname, 'qa-skills-update-check')
 
 const git = (cwd, ...args) => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8' })
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
   if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
   return r.stdout.trim()
 }
@@ -26,7 +26,7 @@ let work, upstream, install, home
 
 const runCheck = (env = {}) =>
   spawnSync('bash', [SCRIPT], {
-    timeout: BASH_TIMEOUT_MS,
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, QA_SKILLS_HOME: home, QA_SKILLS_INSTALL_ROOT: install, ...env },
   })

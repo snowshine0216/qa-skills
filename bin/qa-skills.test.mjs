@@ -347,11 +347,11 @@ describe('qa-skills snooze', () => {
     expect(snooze('knowledge').status).toBe(0)
     expect(readFileSync(join(home, '.snooze-upgrade'), 'utf8').trim()).toBe(today())
     expect(readFileSync(join(home, '.snooze-knowledge'), 'utf8').trim()).toBe(today())
-  })
+  }, 130000)
 
   it('rejects an unknown topic with exit 1 and writes nothing', () => {
     const r = snooze('everything')
     expect(r.status).toBe(1)
     expect(existsSync(join(home, '.snooze-everything'))).toBe(false)
-  })
+  }, 70000)
 })

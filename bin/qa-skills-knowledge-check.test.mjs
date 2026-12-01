@@ -4,12 +4,12 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { BASH_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = resolve(__dirname, 'qa-skills-knowledge-check')
 
-const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8' })
+const git = (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
 
 let repo
 const put = (rel, body = 'x') => {
@@ -18,7 +18,7 @@ const put = (rel, body = 'x') => {
 }
 const run = () =>
   spawnSync('bash', [SCRIPT], {
-    timeout: BASH_TIMEOUT_MS,
+    timeout: NODE_TIMEOUT_MS,
     encoding: 'utf8',
     env: { ...process.env, QA_SKILLS_MAIN_ROOT: repo },
   })
@@ -56,7 +56,7 @@ describe('bin/qa-skills-knowledge-check', () => {
 
   it('TC-04: silent when the root is not a git repo', () => {
     const r = spawnSync('bash', [SCRIPT], {
-      timeout: BASH_TIMEOUT_MS, encoding: 'utf8',
+      timeout: NODE_TIMEOUT_MS, encoding: 'utf8',
       env: { ...process.env, QA_SKILLS_MAIN_ROOT: tmpdir() },
     })
     expect(r.stdout).toBe('')
