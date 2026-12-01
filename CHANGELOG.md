@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Fixed
+- A release whose push fails no longer leaves its tag behind locally, so `qa-skills release` can be retried.
+- `qa-skills release --root <dir>` now targets `<dir>`; it used to be ignored in favour of the install root.
+
 ## v2.1.0 — 2026-12-01
 
 ### Added
