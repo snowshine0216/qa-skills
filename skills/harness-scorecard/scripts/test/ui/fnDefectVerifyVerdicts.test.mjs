@@ -79,15 +79,15 @@ describe('the defect table', () => {
   const host = dom(defectVerifySection(defectVerify(defectVerifyRows, { filter: {}, asOf: '2026-11-30' })))
   const rowOf = (key) => host.querySelector(`tbody[data-defect="${key}"] tr.dv-row`)
 
-  it('renames Next action to Build inclusion and adds Next step', () => {
+  it('renames Next action to Build inclusion and adds Last verified and Next step', () => {
     const heads = [...host.querySelectorAll('table.dv-table > thead th')].map((th) => th.textContent.trim())
-    expect(heads).toEqual(['Defect', 'Latest verdict', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'])
+    expect(heads).toEqual(['Defect', 'Latest verdict', 'Last verified', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'])
   })
 
   it('the verdict and settle are chips; the next step is words, none when there is none', () => {
     const cells = [...rowOf('BCIN-1').querySelectorAll('td')]
     expect(cells[0].querySelector('.chip').textContent).toBe('Fixed')
-    expect(cells[1].querySelector('.chip').textContent).toBe('Holding · 30-day window open')
+    expect(cells[2].querySelector('.chip').textContent).toBe('Holding · 30-day window open')
     expect(cells.at(-1).textContent.trim()).toBe('none')
     expect([...rowOf('BCIN-2').querySelectorAll('td')].at(-1).textContent.trim()).toBe('re-check when the env upgrades')
   })

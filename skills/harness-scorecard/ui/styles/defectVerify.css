@@ -112,3 +112,30 @@ details.verify-scope summary { cursor: pointer; font-size: 12px; }
 .dv-verdict-legend div { display: flex; gap: var(--s2); align-items: baseline; }
 .dv-verdict-legend dt { flex: none; }
 .dv-verdict-legend dd { margin: 0; }
+
+/* Defect table filters (defectVerifyFilterController.js): each verdict chip in the mix strip is a toggle button; a
+   pressed one is ringed and filled. From / To filter by the last verified day. */
+.dv-verdict-toggle { all: unset; display: inline-flex; align-items: center; gap: var(--s1); cursor: pointer; padding: 2px 4px; border-radius: 999px; border: 1px solid transparent; }
+.dv-verdict-toggle:hover { border-color: var(--line); }
+.dv-verdict-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dv-verdict-toggle[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.dv-verdict-toggle[aria-pressed="true"] b { color: var(--accent-ink); }
+.dv-filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: 0 0 var(--s3); font-size: 12px; }
+.dv-filter-label { color: var(--mute); }
+.dv-date { display: inline-flex; align-items: center; gap: var(--s1); color: var(--mute); }
+.dv-date input { padding: 2px var(--s2); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); font: inherit; color-scheme: light dark; }
+.dv-date input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.dv-clear { min-height: 26px; font-size: 12px; }
+.dv-empty { margin: var(--s2) 0; }
+.dv-table > tbody[hidden] { display: none; }
+
+/* Last verified stays on one line; a long cell (Next step, stage facts) clips with "…" and shows its full text on
+   hover or keyboard focus (title, tabindex). */
+.dv-when { white-space: nowrap; }
+.data-table .dv-clip { max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: help; }
+.dv-clip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+@media (max-width: 720px) {
+  .data-table .dv-clip { max-width: 14rem; }
+  .dv-filter-bar { gap: var(--s2); }
+}

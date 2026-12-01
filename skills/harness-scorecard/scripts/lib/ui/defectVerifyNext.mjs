@@ -26,7 +26,7 @@ export const nextStepOf = ({ latestVerdict, jiraSettle, env = null, blockedReaso
 // Every bucket is present (0 included) so the strip always shows the same counts. A FIXED still awaiting its owner
 // counts as awaitingOwner, not FIXED; a pilot verdict or no verdict is other.
 const BUCKETS = Object.freeze(['FIXED', 'NOT_FIXED', 'BLOCKED', 'NOT_TESTABLE', 'SKIPPED', 'NO_ENV'])
-const bucketOf = ({ latestVerdict, jiraSettle }) => {
+export const bucketOf = ({ latestVerdict, jiraSettle }) => {
   if (latestVerdict === 'FIXED' && jiraSettle?.outcome === 'awaiting-owner') return 'awaitingOwner'
   return BUCKETS.includes(latestVerdict) ? latestVerdict : 'other'
 }
