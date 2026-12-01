@@ -11,6 +11,8 @@ export const ENV_REGISTRY = Object.freeze([
   supported('tec-l-1183620', 'k3s', { ip: '10.23.39.175', host: 'tec-l-1183620.labs.microstrategy.com' }),
   supported('tec-l-1219758', 'k3s', { ip: '10.23.36.129', host: 'tec-l-1219758.labs.microstrategy.com', note: 'Data Mask env; repro user dm2 (blank password) passes the account gate' }),
   supported('tec-l-1430177', 'k3s', { ip: '10.23.36.177', host: 'tec-l-1430177.labs.microstrategy.com', note: 'repro user tqmsuser holds bypass privileges; needs a non-bypass account for browser checks' }),
+  supported('tec-l-1265449', 'k3s', { ip: '10.23.34.157', host: 'tec-l-1265449.labs.microstrategy.com' }),
+  supported('tec-l-1191974', 'k3s', { ip: '10.23.38.154', host: 'tec-l-1191974.labs.microstrategy.com', note: '26.11 reference env' }),
   eks('osk33'),
   eks('o2fz9'),
   eks('pq2sm'),
@@ -22,6 +24,10 @@ export const ENV_REGISTRY = Object.freeze([
 ])
 
 const BY_LABEL = new Map(ENV_REGISTRY.map((e) => [e.label, e]))
+// Every tec-w-* host is a Windows lab: out of scope, so its tickets are skipped rather than looked up.
+const WINDOWS_LAB = /^tec-w-\d+$/
+const WINDOWS_NOTE = 'Windows lab (tec-w-*); out of scope, skip the ticket'
+const lookup = (host) => (WINDOWS_LAB.test(host) ? unsupported(host, WINDOWS_NOTE) : BY_LABEL.get(host))
 const REQUIRED = Object.freeze({ k3s: ['HOST', 'SSH_USER', 'SSH_PASS'], eks: ['EKS_ALIAS'] })
 
 export const slotOf = (label) => label.toUpperCase().replace(/-/g, '_')
@@ -49,7 +55,7 @@ export const slotConfigured = (config, slot) => {
 
 // status: ready (slot set) | slot-missing (supported, keys absent) | unsupported (listed, out of scope) | unknown.
 export const resolveHost = (host, config) => {
-  const entry = BY_LABEL.get(host)
+  const entry = lookup(host)
   if (!entry) return { host, status: 'unknown', slot: null, kind: null, missing: [], note: 'not in the env registry' }
   if (entry.support === 'unsupported') return { host, status: 'unsupported', slot: null, kind: null, missing: [], note: entry.note }
   const slot = slotOf(entry.label)
