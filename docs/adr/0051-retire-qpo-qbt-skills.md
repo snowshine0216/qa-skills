@@ -43,3 +43,9 @@ The last commit that still has the code is tagged `pre-qpo-qbt-retirement`.
   so old run outputs can be collected; nothing new produces them.
 - `tools/qa-plan-portal` is kept: it publishes any plan markdown by path, and its
   deployed service is outside this repository.
+
+## Amendment — 2026-12-01
+
+The repository's `tools/run-dashboard/` and `tools/qa-plan-portal/` directories
+are retired. Read historical annotation records with
+`node lib/run-trace/cli/runTrace.mjs annotations ...`.

@@ -10,8 +10,6 @@ command: bash skills/strategy-knowledge/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-strategy-knowledge" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-strategy-knowledge" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -381,11 +379,4 @@ knowledge/
   domain/              # Feature behavior articles
   operational/         # Testing pattern articles
   raw/                 # (gitignored) Staging area for collected output
-```
-
-## Epilogue (run last)
-
-```bash
-# <!-- qa-skills-telemetry -->
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "strategy-knowledge" "success" --source "skill-tool" 2>/dev/null || true
 ```

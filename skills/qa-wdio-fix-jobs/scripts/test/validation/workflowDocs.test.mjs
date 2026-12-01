@@ -94,7 +94,7 @@ describe("fix-jobs local green (ADR-0039 3/3 gate)", () => {
 describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
   const prStep = () =>
     read("skills/qa-wdio-fix-jobs/SKILL.md").match(
-      /## 7\. Pull request([\s\S]*?)## Telemetry/,
+      /## 7\. Pull request([\s\S]*?)## Approved-draft mode/,
     )?.[1] ?? "";
 
   it("finalizes work/PR.md with run.sh pr-body and opens the PR from that file", () => {
@@ -129,7 +129,7 @@ describe("fix-jobs pull request carries the ai-qa/v1 results block", () => {
   it("documents the approved-draft mode without changing the human path", () => {
     const skill = read("skills/qa-wdio-fix-jobs/SKILL.md");
     expect(skill).toMatch(/^disable-model-invocation: true$/m);
-    const mode = skill.match(/## Approved-draft mode([\s\S]*?)## Telemetry/)?.[1] ?? "";
+    const mode = skill.match(/## Approved-draft mode([\s\S]*?)## Metrics/)?.[1] ?? "";
     expect(mode).toMatch(/ADR 0055/);
     expect(mode).toMatch(/human path[^.]*unchanged/i);
     for (const verb of ["worktree", "validate", "candidate", "local-run", "publish"]) {

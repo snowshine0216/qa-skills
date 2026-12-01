@@ -23,7 +23,7 @@ function seed(path) {
     checks: [{ id: 'repro', purpose: 'original-symptom', required: true, applicable: true, oracle: 'Prompt succeeds', applicabilitySource: 'fixture' }] }
   const file = bundle(path, 'fc-input', { input, observations: { repro: { status: 'pass', observed: 'Prompt succeeds', target,
     evidence: [{ content, sha256: createHash('sha256').update(content).digest('hex'), sanitized: true, target }] } } })
-  const result = spawnSync('bash', ['bin/qa-skills', 'run', 'fix-confirmation', '--input', file, '--fixture-root', join(path, 'store')], { encoding: 'utf8', timeout: BASH_TIMEOUT_MS, env: { ...process.env, QA_SKILLS_TELEMETRY: 'off' } })
+  const result = spawnSync('bash', ['bin/qa-skills', 'run', 'fix-confirmation', '--input', file, '--fixture-root', join(path, 'store')], { encoding: 'utf8', timeout: BASH_TIMEOUT_MS, env: { ...process.env } })
   expect(result.status).toBe(0)
   return JSON.parse(result.stdout.trim().split('\n').at(-1))
 }

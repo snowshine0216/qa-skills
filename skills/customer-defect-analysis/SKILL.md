@@ -9,8 +9,6 @@ command: bash skills/customer-defect-analysis/scripts/run.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-customer-defect-analysis" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-customer-defect-analysis" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -218,14 +216,3 @@ Do not `close-all` while other sessions may be live.
 - [references/classify.md](references/classify.md) — independent scope/change axes, causal status, PR roles, owner routing
 - [references/jira-comment.md](references/jira-comment.md) — compact drafts and legacy compatibility
 - [references/publish.md](references/publish.md) — causal preflight, attach then API v2 wiki, approve-to-post
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "customer-defect-analysis" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.

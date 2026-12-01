@@ -28,7 +28,7 @@ set -uo pipefail
 
 ZERO_SHA="0000000000000000000000000000000000000000"
 
-# The five suites .github/workflows/tests.yml runs.
+# The four suites .github/workflows/tests.yml runs.
 # THE TWO LISTS MUST AGREE — tests/bash/pre-push-hook.bats reads both files and
 # compares them, so a suite added to one and not the other fails the build
 # rather than quietly halving the scope.
@@ -41,7 +41,6 @@ SUITES=(
   lib/tests/
   lib/run-trace/tests/
   test-support/tests/
-  tools/run-dashboard/tests/
   lib/q4-workflow/tests/evidence/
 )
 

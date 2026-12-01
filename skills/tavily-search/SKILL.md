@@ -8,8 +8,6 @@ command: node skills/tavily-search/scripts/search.mjs
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-tavily-search" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-tavily-search" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -72,14 +70,3 @@ Returns markdown formatted output with:
 - No API key stored in code; requires environment variable
 - Supports both general web search and news search with temporal filtering
 - Results are clamped to 1-20 to respect API limits
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "tavily-search" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.

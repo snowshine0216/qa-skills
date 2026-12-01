@@ -9,8 +9,6 @@ command: scripts/orchestrate.sh
 ## Preamble (run first)
 
 ```bash
-# <!-- qa-skills-telemetry -->
-python3 -c 'import time;print(int(time.time()*1000))' > "/tmp/.qa-skills-tel-qa-summary" 2>/dev/null || echo "$(date +%s)000" > "/tmp/.qa-skills-tel-qa-summary" 2>/dev/null || true
 _QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 _UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
 [ -n "$_UPD" ] && echo "$_UPD" || true
@@ -113,17 +111,6 @@ Phase 4 uses the same split review pattern as qa-plan-orchestrator's phase 5a/5b
 - A Confluence target must be provided via one of the Confluence env vars above (fresh runs only)
 - Phase 0 performs early validation on fresh runs and exits with `BLOCKED` if either the QA plan or Confluence target is missing, preventing a crash deep in later phases
 - If defect analysis is missing, it will be auto-invoked via `defects-analysis` skill
-
-## Telemetry (run last)
-
-After completing this skill's workflow, run this to record usage:
-
-```bash
-"${QA_SKILLS_HOME:-$HOME/.qa-skills}/bin/qa-skills-telemetry" "qa-summary" "success" 2>/dev/null || true
-```
-
-If the skill errored, replace "success" with "error". If unsure, use "unknown".
-This is fire-and-forget, opt-in, and never blocks your workflow.
 
 ## Codex compatibility
 

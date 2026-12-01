@@ -30,7 +30,7 @@ config/settings.json
 skills/**/jobs.json
 skills/**/jobs.all.json
 skills/strategy-test/env.json
-# Telemetry append-only log (generated at ~/.qa-skills/telemetry.jsonl, safety gitignore)
+# Legacy telemetry append-only log (older installations wrote it at checkout root)
 telemetry.jsonl
 # Wiki retrieval telemetry log (runtime append-only, not shared)
 knowledge/_retrieval.log.jsonl

@@ -13,7 +13,7 @@ import { digestBytes } from '../../../../../../lib/q4-workflow/evidence/codec.mj
 const dispatcher = fileURLToPath(new URL('../../../../../../bin/qa-skills', import.meta.url))
 const invoke = (args, cwd, env = {}) => new Promise(resolve => {
   const child = spawn('bash', [dispatcher, 'run', 'fix-confirmation', ...args], {
-    cwd, env: { ...process.env, QA_SKILLS_TELEMETRY: 'off', ...env }, timeout: BASH_TIMEOUT_MS })
+    cwd, env: { ...process.env, ...env }, timeout: BASH_TIMEOUT_MS })
   const output = { stdout: '', stderr: '' }
   child.stdout.on('data', bytes => { output.stdout += bytes })
   child.stderr.on('data', bytes => { output.stderr += bytes })
