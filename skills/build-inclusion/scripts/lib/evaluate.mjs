@@ -1,6 +1,6 @@
 // One PR against one target, by route. Read failures become `unknown` with an
 // `error`, so one bad read never hides the other PRs' evidence.
-import { rrePin, rreTag, RRE_PACKAGE_JSON } from './rre.mjs'
+import { rrePin, rreTag, exactPin, RRE_PACKAGE_JSON, RRE_REPO } from './rre.mjs'
 import { evaluateMojo } from './mojo.mjs'
 import { evaluateSnapshot } from './snapshot.mjs'
 import { evaluatePin } from './pin.mjs'
@@ -14,12 +14,29 @@ async function evaluateImage({ pr, route, merge, target, deps }) {
   return compared({ github: deps.github, repoFull: pr.repoFull, mergeSha: merge.mergeSha, head: found.commit, evidence: found.evidence })
 }
 
-async function evaluateRre({ pr, merge, target, deps }) {
+// The RRE version the deployed web-dossier pins.
+async function deployedRre(target, github) {
   const found = await componentFor('web-dossier', WEB_DOSSIER_REPO, target)
-  if (found.reason) return unknown('sha', found.reason)
-  const pin = rrePin(deps.github.fileAtRef(WEB_DOSSIER_REPO, RRE_PACKAGE_JSON, found.commit))
-  if (pin.error) return unknown('sha', pin.error)
-  const evidence = { ...found.evidence, webDossierCommit: found.commit, rreVersion: pin.version }
+  if (found.reason) return { reason: found.reason }
+  const pin = rrePin(github.fileAtRef(WEB_DOSSIER_REPO, RRE_PACKAGE_JSON, found.commit))
+  if (pin.error) return { reason: pin.error }
+  return { version: pin.version, evidence: { ...found.evidence, webDossierCommit: found.commit, rreVersion: pin.version } }
+}
+
+async function evaluateRre({ pr, merge, target, deps }) {
+  const rre = await deployedRre(target, deps.github)
+  if (rre.reason) return unknown('sha', rre.reason)
+  return compared({ github: deps.github, repoFull: pr.repoFull, mergeSha: merge.mergeSha, head: rreTag(rre.version), evidence: rre.evidence })
+}
+
+// A package RRE pins: web-dossier -> RRE tag -> the package's exact pin there.
+async function evaluateRreDep({ pr, route, merge, target, deps }) {
+  const rre = await deployedRre(target, deps.github)
+  if (rre.reason) return unknown('sha', rre.reason)
+  const tag = rreTag(rre.version)
+  const pin = exactPin(deps.github.fileAtRef(RRE_REPO, route.packageJson, tag), route.package)
+  if (pin.error) return unknown('sha', `react-report-editor ${tag}: ${pin.error}`)
+  const evidence = { ...rre.evidence, package: route.package, packageVersion: pin.version }
   return compared({ github: deps.github, repoFull: pr.repoFull, mergeSha: merge.mergeSha, head: rreTag(pin.version), evidence })
 }
 
@@ -48,6 +65,7 @@ const evaluateClient = async ({ route }) => unknown('unknown', route.reason)
 const HANDLERS = Object.freeze({
   image: evaluateImage,
   rre: evaluateRre,
+  rreDep: evaluateRreDep,
   mojo: evaluateMojo,
   ios: evaluateIos,
   snapshot: evaluateSnapshot,

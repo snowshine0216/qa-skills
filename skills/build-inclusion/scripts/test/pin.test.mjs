@@ -123,3 +123,62 @@ describe('evaluatePin', () => {
     expect(result).toMatchObject({ verdict: 'unknown', reason: 'PR merged into m2612; web-dossier m2021-.-11.6.1200.00878 pins m2021 builds of admin-rest' })
   })
 })
+
+describe('evaluatePin through admin-hub (workstation-homescreen-admin)', () => {
+  const HS_TAG = 'm2021-.-11.7.0100.00261'
+  const wd = {
+    name: 'web-dossier',
+    tag: HS_TAG,
+    components: {
+      'web-dossier': { git_repo: 'mstr-kiai/web-dossier', commit_hash: '60fecf30' },
+      'admin-hub': { git_repo: 'mstr-kiai/admin-hub', commit_hash: 'a482b7ab' },
+    },
+  }
+  const hsTarget = { label: 'env TEC', entryFor: async (name) => (name === 'web-dossier' ? { entry: wd, containerVersion: '11.7.0100.0021', source: 'tags' } : null) }
+  const HS_INFO = JSON.stringify({ dependencies: { 'workstation-homescreen-admin': { nexus_info: { version: '11.7.0100.00014' } } } })
+  const HS_BUMP = [{
+    sha: 'h14',
+    date: '2026-11-30T08:20:35Z',
+    message: 'update artifacts_info.json file. label: ci. workstation-homescreen-admin: from 11.7.0100.00013 to 11.7.0100.00014',
+  }]
+  const hsInput = (d, merge = {}) => ({
+    pr: { repoFull: 'mstr-kiai/workstation-homescreen-admin', number: 953 },
+    route: routeFor('mstr-kiai/workstation-homescreen-admin'),
+    merge: { merged: true, mergeSha: '9530000', baseRef: 'm2021', mergedAt: '2026-11-26T09:37:49Z', ...merge },
+    target: hsTarget,
+    deps: d,
+  })
+
+  it('reads the pin from the admin-hub commit in the web-dossier image', async () => {
+    const d = deps({ commits: HS_BUMP, info: HS_INFO })
+    const result = await evaluatePin(hsInput(d))
+    expect(d.calls).toEqual([
+      'file mstr-kiai/admin-hub:artifacts_info.json@a482b7ab',
+      'commits mstr-kiai/admin-hub:artifacts_info.json@a482b7ab p1',
+    ])
+    expect(result).toMatchObject({
+      method: 'pin',
+      verdict: 'included',
+      evidence: {
+        image: 'web-dossier', tag: HS_TAG, component: 'admin-hub', pinnedBy: 'mstr-kiai/admin-hub', pinnedByCommit: 'a482b7ab',
+        pinnedArtifact: 'workstation-homescreen-admin', pinnedVersion: '11.7.0100.00014', pinBumpCommit: 'h14',
+      },
+    })
+    expect(result.evidence.webDossierCommit).toBeUndefined()
+  })
+  it('not-included when merged after the bump, and names admin-hub in its reasons', async () => {
+    const late = await evaluatePin(hsInput(deps({ commits: HS_BUMP, info: HS_INFO }), { mergedAt: '2026-11-30T09:00:00Z' }))
+    expect(late.verdict).toBe('not-included')
+    const close = await evaluatePin(hsInput(deps({ commits: HS_BUMP, info: HS_INFO }), { mergedAt: '2026-11-30T07:42:35Z' }))
+    expect(close).toMatchObject({ verdict: 'unknown', reason: 'merged 0.6 h before the pinned build reached admin-hub (margin 6 h); the build may predate the merge' })
+    const none = await evaluatePin(hsInput(deps({ commits: [], info: HS_INFO })))
+    expect(none.reason).toBe('no admin-hub commit in the last 300 changes to artifacts_info.json bumps workstation-homescreen-admin to 11.7.0100.00014')
+  })
+  it('unknown when the PR targets another branch', async () => {
+    const result = await evaluatePin(hsInput(deps({ commits: HS_BUMP, info: HS_INFO }), { baseRef: 'm2612' }))
+    expect(result).toMatchObject({
+      verdict: 'unknown',
+      reason: `PR merged into m2612; admin-hub in web-dossier ${HS_TAG} pins m2021 builds of workstation-homescreen-admin`,
+    })
+  })
+})

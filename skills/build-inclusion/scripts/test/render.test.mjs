@@ -58,6 +58,23 @@ describe('renderCheckText', () => {
     expect(text2).toContain('mstr-kiai/binsource#1402  sha  included  iserver t680 (first in container 11.6.1200.0146) snapshot 11.6.1200.0146_installation_start (compare ahead)')
     expect(text2).toContain('mstr-kiai/admin-rest#11784  pin  included  admin-rest 11.6.1200.00457 pinned by web-dossier d502d61a since 2026-11-20T15:18:29Z; PR merged 2026-11-19T10:37:30Z')
   })
+  it('describes an admin-hub pin and a package pinned by RRE', () => {
+    const text5 = renderCheckText({
+      ...RESULT,
+      prs: [
+        {
+          repo: 'mstr-kiai/workstation-homescreen-admin', number: 953, method: 'pin', verdict: 'included', action: 'VERIFY',
+          evidence: { image: 'web-dossier', tag: 't261', pinnedBy: 'mstr-kiai/admin-hub', pinnedByCommit: 'a482b7ab82a6', pinnedArtifact: 'workstation-homescreen-admin', pinnedVersion: '11.7.0100.00014', pinBumpAt: '2026-11-30T08:20:35Z', mergedAt: '2026-11-26T09:37:49Z' },
+        },
+        {
+          repo: 'mstr-modules/react-qualification-panel', number: 643, method: 'sha', verdict: 'included', action: 'VERIFY',
+          evidence: { image: 'web-dossier', webDossierCommit: '3342000a', rreVersion: '1.2701.39', package: '@mstr/react-qualification-panel', packageVersion: '1.2701.6', deployed: 'v1.2701.6', compareStatus: 'ahead' },
+        },
+      ],
+    })
+    expect(text5).toContain('mstr-kiai/workstation-homescreen-admin#953  pin  included  workstation-homescreen-admin 11.7.0100.00014 pinned by admin-hub a482b7ab since 2026-11-30T08:20:35Z; PR merged 2026-11-26T09:37:49Z')
+    expect(text5).toContain('mstr-modules/react-qualification-panel#643  sha  included  @mstr/react-qualification-panel 1.2701.6 via RRE 1.2701.39 via web-dossier 3342000a (compare ahead)')
+  })
   it('prints the metadata update a PR needs', () => {
     const text3 = renderCheckText({ ...RESULT, prs: [{ ...RESULT.prs[0], requires: { metadataUpdate: '11.06.12.0000', files: ['CNFGPROP.PDS'] } }] })
     expect(text3).toContain('    requires: metadata update to 11.06.12.0000 (CNFGPROP.PDS)')
