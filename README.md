@@ -64,8 +64,8 @@ shared. The agent then asks you:
   opens a PR for the owner to review (`--dry-run` shows what it would send). Not
   today: `qa-skills snooze knowledge`.
 
-If your install is older than `MIN_VERSION`, skills refuse to run (exit 3) until you
-run `qa-skills update`. Codex asks you once to trust the new hook. Set
+If your install is older than the `MIN_VERSION` on `origin/main`, skills refuse to run
+(exit 3) until you run `qa-skills update`. Codex asks you once to trust the new hook. Set
 `QA_SKILLS_HOOKS=off` to turn the notices off. See
 [ADR 0062](docs/adr/0062-skill-freshness-hooks-and-min-version.md).
 

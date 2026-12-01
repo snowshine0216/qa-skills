@@ -26,9 +26,12 @@ Users ran stale installs without knowing it:
    `sessionStart` only (Copilot drops `userPromptSubmitted` output). `setup` and `qa-skills link` install it
    user-level; Codex/Copilot only when `~/.codex` / `~/.copilot` exists. `qa-skills snooze` hides a notice for a
    day; `QA_SKILLS_HOOKS=off` disables them.
-3. **Block only below `MIN_VERSION`.** Every `skills/*/scripts/run.sh` sources `lib/freshness/minVersionGate.sh`
-   and exits 3 when `VERSION` < `MIN_VERSION`. The owner raises `MIN_VERSION` by hand, only for changes that break
-   older installs (schema, output layout, a removed command). Snooze never bypasses it.
+3. **Block only below origin/main's `MIN_VERSION`.** Every `skills/*/scripts/run.sh` sources
+   `lib/freshness/minVersionGate.sh` and exits 3 when the local `VERSION` is below the `MIN_VERSION` that
+   `qa-skills-update-check` last read from `origin/main` (recorded in `$QA_SKILLS_HOME/remote-min-version`). The
+   local `MIN_VERSION` file is not used: in a stale checkout it is as old as `VERSION`. The owner raises
+   `MIN_VERSION` by hand, together with `VERSION`, only for changes that break older installs (schema, output
+   layout, a removed command). Snooze never bypasses it.
 4. **Knowledge goes back as a PR.** `strategy-knowledge contribute` secret-scans pending `knowledge/` files,
    commits only them on a `knowledge/<user>-<stamp>` branch built in a temporary worktree, and opens a PR with the
    reviewers in `skills/strategy-knowledge/config/knowledge-contribute.json` (the owner). The hook and
@@ -38,8 +41,10 @@ Users ran stale installs without knowing it:
 ## Consequences
 
 - Every merge to main reaches users at their next session; no release bump is needed to prompt.
-- Hooks can be off (Codex feature flag, user opt-out, a runtime that skips them). Then nothing prompts, but the
-  `MIN_VERSION` gate still blocks breaking gaps.
+- Hooks can be off (Codex feature flag, user opt-out, a runtime that skips them). Then nothing prompts, and the
+  gate only knows the upstream minimum from the last time `qa-skills-update-check` ran (hook, `qa-skills`
+  banner, or `qa-skills update`). A user who never runs any of them is not blocked.
+- The prompt-submit hook never fetches; only session start does, at most once an hour.
 - Codex asks the user once to trust a newly installed hook.
 - Raising `MIN_VERSION` is now part of shipping a breaking change; forgetting it means old installs run
   unblocked (same as before this ADR).
