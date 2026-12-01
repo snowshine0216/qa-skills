@@ -47,3 +47,23 @@ Most commands support `--json` for structured output.  You can use `--jq` to fil
 ```bash
 gh issue list --repo owner/repo --json number,title --jq '.[] | "\(.number): \(.title)"'
 ```
+
+## Gotchas
+
+- **GitHub Actions is disabled by enterprise policy** on the `*_mstr` Enterprise Managed User
+  repos. `gh workflow list` still shows workflows `active`, and
+  `gh api -X PUT repos/<owner>/<repo>/actions/permissions -F enabled=true` returns `204` while the
+  value reads back `false`; only an Enterprise admin can change it. The honest probe is
+  `gh api repos/<owner>/<repo>/actions/permissions` (`"enabled":false`). Runs in `gh run list`
+  are Copilot dynamic agents (`dynamic/copilot-*`), not evidence that Actions works. In qa-skills
+  the git pre-push hook (`.githooks/pre-push`) is the only automatic test trigger, so do not plan
+  work around "add a workflow and watch it go green".
+- **Internal product repos live under `mstr-kiai`** (`web-dossier`, `workstation-ds`,
+  `dossier-mobile`, `productstrings`, `android-dossier`, `server`, ...). They are private, and
+  `gh search repos <name>` does not find them; probe `gh api repos/mstr-kiai/<name>` directly
+  before calling a repo unreachable.
+- **A bare `PR-<n>` change id carries no repo.** Recover the repo from the row's component, never
+  from the number alone: two repos can share a PR number.
+- **`productstrings` has duplicate twin PRs** (the same string added twice, one merged, one
+  abandoned). Before concluding "PR X is unmerged, so the string is missing", search the repo for
+  a sibling PR adding the same string.

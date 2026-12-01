@@ -113,6 +113,18 @@ Patterns from provisioning Library login users each set to a base language:
 
 - **Languages** (`GET /api/languages`): lists only languages **already configured in the metadata**, not the full base-language catalog. A base language has `baseLangLcid === 0`. `POST /api/languages { "baseLanguageLcid": <Windows LCID>, "name": "..." }` with an LCID not yet present **registers that base**; POSTing again against the same base creates a *derived custom* (new lcid, name suffixed " (1)"). A language's REST id equals its option `data-value` in the Preferences combobox (see [./preferences.md](./preferences.md)).
 
+## Security roles (privilege-restricted fixtures)
+
+- **A restricted role still needs the baseline Library privileges** `Web user` (id 18) and `Use Library Web` (id 267). Without them the user authenticates (login 204) but the SPA gets `403` on `GET /api/sessions/privileges`, `/api/v2/library` and `/api/library/shortcutGroups`, shows "No Access" and logs out before any page loads. The inherited `Everyone` role may grant nothing, so do not count on it. A safe baseline is the project's `Consumer` role privilege set minus the privilege under test (e.g. `Subscribe to Email` id 49, `Web subscribe others` id 185).
+- **Edit a role's privileges with PATCH**; `PUT /api/securityRoles/{id}` returns 405, and a bare privileges array (no `operationList`) returns 400 "The Operation Info or Operation List is empty!":
+
+  ```http
+  PATCH /api/securityRoles/{id}
+  {"operationList":[{"op":"replace","path":"/privileges","value":[{"id":"18"},{"id":"267"}, ...]}]}
+  ```
+- **Assigning a role to a user still goes through the Workstation UI** (see [../webstation/user-authoring.md](../webstation/user-authoring.md)); role privilege editing over REST works.
+- **Verify as the user:** `GET /api/sessions/privileges` returns 200 and each privilege's `isAllowed` (e.g. 49 false, 267 true). Inspect with `GET /api/securityRoles/{id}` and `GET /api/users/{id}/securityRoles?projectId=<pid>`.
+
 ## Session expiry
 
 Session cookies behave per [../../interaction-skills/session-handling.md](../../interaction-skills/session-handling.md). 30-min inactivity → 401 on API calls → re-login.

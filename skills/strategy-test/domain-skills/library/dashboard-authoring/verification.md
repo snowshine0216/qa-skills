@@ -47,7 +47,7 @@ playwright-cli --raw eval '() => { const m = Object.values(mstrmojo.all).find(o=
 ```
 
 Evidence: an earlier run scenario-05, dashboard BCIN8337-Dashboard-ModernGridViz (BFC91D3B95413E4A67FBEE86BD531A80). Needed the FULL metric inventory (not just grid-rendered columns) to prove no Long-typed metric was reachable in authoring. The editor left panel classes (.mstrmojo-DatasetObjectsBrowser, [class*=DatasetObject], .mstrmojo-VIDatasetsPanel) all returned ZERO labels. The model read returned the complete inventory in one call: metrics Avg (Region), Cost2, Profit1, Row Count; attributes Category, Month, Region, Year.
-## On a Library dashboard modern ag-grid viz, the column-header right-click menu exposes QUICK SORT ONLY (a.mnu--xtab-sort-asc/-desc/-all/-within) and has NO 'Advanced Sort ...' entry — unlike the report surface, which also carries mnu--xtab-sort-adv. Attribute-element GROUP headers expose no sort entry at all, and neither the 'Visualization Options' hover menu nor its 'More Options...' panel offers sorting. The .mstrmojo-AdvancedSortEditorReact editor is therefore not reachable from the dashboard modern-grid surface.
+## CORRECTED: a 'quick sort only' metric-header menu (a.mnu--xtab-sort-asc/-desc/-all/-within, no 'Advanced Sort ...') on a Library dashboard modern ag-grid means the active page has MULTIPLE column sets, which suppresses Advanced Sort on that page. It is not a dashboard-wide absence: single-set modern grids expose mnu--xtab-sort-adv and open .mstrmojo-AdvancedSortEditorReact, in view mode as well as /edit (see [../advanced-sort.md](../advanced-sort.md)). Attribute-element GROUP headers expose no sort entry, and neither the 'Visualization Options' hover menu nor its 'More Options...' panel offers sorting.
 
 ```text
 # metric leaf header right-click -> quick sort only (4 anchors, no -adv)
@@ -276,3 +276,24 @@ playwright-cli --raw eval '() => {
 # { invalid: true }  -> object does not exist in env; no deletion needed
 # { invalid: false, pageTitle: "<DashboardName> | ..." } -> object exists; proceed with delete-then-recreate
 ```
+
+## Read a dossier's grid STRUCTURE off the DocModel `gsi` — no clicking, no REST. Each viz model's `templateInterface.data.gsi[]` lists rows/cols/pages/metrics/subtotals/sorts in template unit ORDER, so it answers "which page has which grid shape" (metric position top/middle/bottom, attribute counts, subtotals applied) for every page in one read.
+
+```js
+// doc model = the mstrmojo.all entry whose .model has a .toc
+//   model.toc            -> [{key, name, pages:[{key, name, link}]}]   authoritative chapter/page list with REAL keys
+//   model.defn.layouts[] -> one per chapter; loaded:false until that chapter is visited (lazy)
+//   model.datasets       -> {att, mx} with t/st/um per object
+// viz models = mstrmojo.all entries that have a .gridData
+//   <vizModel>.templateInterface.data.gsi[] = { k (vizKey), datasetId, rows[], cols[], pages[], mx[], subtotals{}, sorts[] }
+```
+
+- `gsi.rows` / `gsi.cols` keep template unit order (not normalised), so the position of the `Metrics` unit is trustworthy. Corroborate on rendered `.ag-cell` before asserting.
+- The `Metrics` placeholder unit is `{did:"-1", t:4, n:"Metrics"}`; exclude it when counting attributes. Attributes are `t=12`, `st=3072` = plain attribute. Metric `st=1024` = plain metric, `um:true` marks a derived metric.
+- `onf`/`nf` is number FORMAT, not data type (`nfs:"0"` vs `"#,##0.00"` only hints Integer vs Double).
+- Subtotals are applied when `gsi.subtotals.unitSubtotals/axisSubtotals/customSubtotals` is non-empty; `availableSubtotals` is only the catalogue (11-13 entries even when none apply).
+- Outline/table modes are viz-model flags: `isOutlineMode`, `isOutlineStandardMode`, `isOutlineCompactMode`, `isTableViewMode`, `isMultiRowSetsMode`. Page-by units = `gsi.pages`.
+- **One visible `.ag-root` but MORE THAN ONE `gsi` entry in the same viz = multi-row-set / multi-column-set grid**, the shape that suppresses `Advanced Sort ...` (see [./pages-and-chapters.md](./pages-and-chapters.md)).
+- View-mode residue gate: Library sets `document.title` to `"<dashboard> | <chapter> | <page>"`. Poll it after every `goto` and extract only once it names the intended page; `location.href` changes before the new page renders. Pair with `offsetHeight > 0` to skip grids kept mounted at zero size from earlier pages.
+
+Evidence: Library 26.07 (11.6.0700), Advanced Sort Test Dashboard and BCIN8337-Dashboard-ModernGridViz on tec-l-1183620; 18 page navigations read via the DocModel. Page `K53--K46` (1 gsi) offered Advanced Sort; the `Column set` page (2 gsi in one viz) did not.

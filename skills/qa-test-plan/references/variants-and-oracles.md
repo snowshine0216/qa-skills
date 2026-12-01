@@ -61,6 +61,14 @@ Pre: ...
 ```
 This oracle requires byte-identical SQL. Unless the plan says "SQL query equality is required because X," replace it with the observable outcome: "list shows EMEA reports."
 
+### Discriminating fixtures
+
+An oracle only proves something when a broken feature would look different.
+
+- A sort or order check needs values that vary per row, not just a column of the right data type. `Count(Revenue){~+}` (always 1), `CurrentDate()` and `Concat("Cat_","Label")` are type-correct and constant, so ascending, descending and a no-op look identical.
+- Date, DateTime and Time metrics built on functions read the execution clock, not the data, so they are constant by construction. Sorting on one needs a date/time fact that varies by row; MicroStrategy Tutorial has none, so such a case is blocked, not failed.
+- When the baseline is already in ascending order, an ascending sort is a no-op. Sort descending first, then ascending as a real transition. A key that is order-isomorphic to another column (an HTML wrapper of the category name) cannot be told apart by row order; read the committed sort key instead.
+
 ## Coverage
 
 When writing Coverage rows, reference case IDs and link each to its requirement. Do not leave coverage gaps because the variant count is large. Instead:

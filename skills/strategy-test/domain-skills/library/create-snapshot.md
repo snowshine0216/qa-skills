@@ -31,3 +31,20 @@ playwright-cli click '[data-feature-id=navbar-duplicate]'
 ```
 
 Evidence: an earlier run Stage 6 scenario-08, Library consumption+editor on tec-l-1183620. Committed search RPT_LIB_SNAPSHOT exists:false. Share menu items: Share Report, Manage Access, Export to Excel/Google Sheets/CSV/Plain Text/PDF, Subscribe to Report. Duplicate Save As .mstrmojo-SaveAsEditor.LibConsumption checkboxes=[Certify Report] only, snapshotInEditor:false. Editor File visible items: New Report, Save, Save As..., Export*, Set as Template, Report Properties, Close — no Save as Snapshot. Report Properties tabs Calculation/Drilling/Prompt/Browsing Options/Export Options/Library/Object Alias/Advanced Properties, snapshot:false. Did not use library-item-context-menu-create-multi-snapshots.
+
+## Create Snapshot from a multi-selection is a Library Home-LIST feature (Home/Favorites/Recents/Groups/Browse Folders), not a dashboard-editor one. Enter multi-select from the navbar; the bulk action bar exists ONLY in Tile/Grid view, while List (ag-Grid) view offers the same action through each row's kebab menu.
+
+```text
+[data-feature-id=navbar-multi-select]                                     # navbar 'Multi-select' button
+.mstrd-MultiSelectionToolbar-actions                                      # bottom bulk bar, Tile/Grid view only
+[data-feature-id="library-item-multi-select-bar-create-multi-snapshots"]  # bar action 'Create Snapshot'
+[data-feature-id=library-item-context-menu-trigger]                       # List view per-row kebab
+[data-feature-id="library-item-context-menu-create-multi-snapshots"]      # context-menu action 'Create a Snapshot'
+[data-feature-id="library-item-context-menu-create-snapshot"]             # single-object path (singular)
+# Card selection: click .mstrd-DossierItem-selectionMask (see dashboard-authoring/README.md).
+# Browse Folders: no navbar multi-select, see subscriptions/snapshot-and-create.md.
+```
+
+Behavior (Library 26.08): the two entry points are distinguishable only by `data-feature-id` (copy differs: bar 'Create Snapshot', menu 'Create a Snapshot'). Prompted objects in a batch raise their prompt dialogs one at a time. Batch notifications are aggregate only (no per-item toast) with three wordings: all succeeded ('Snapshots ready - N ready'), all failed ('Snapshot creation failed'), partial ('N requested: X succeeded, Y failed'). History-list status polls about every 5000 ms and stops at a terminal state. There is no busy cursor or spinner, only a background progress toast. German UI reads 'Snapshot erstellen'.
+
+Evidence: Library 26.08 (11.6.0800) Home lists on tec-l-1183620, BCIN-8038 feature run, 41 of 45 executed scenarios passed.

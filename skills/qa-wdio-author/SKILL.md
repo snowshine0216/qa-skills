@@ -94,7 +94,9 @@ Before author dispatch or helper writes, require the repository WDIO pre-commit 
 and the approved reuse identities to match. Run the direct
 repository checker independently against each existing spec. A missing spec is
 allowed only on the first approved create dispatch; it must exist and pass before
-author completion. An old receipt cannot replace a fresh source check.
+author completion. An old receipt cannot replace a fresh source check. Specs call
+no `$`/`$$`, including bracket notation (`browser['$$'](...)`); locators belong in
+the owning page object.
 
 ### Local, PR, CI, finalize
 

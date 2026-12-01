@@ -84,7 +84,10 @@ REPO_ROOT="$(git rev-parse --show-toplevel)" || exit 1
 # `fatal: this operation must be run in a work tree` at the same instant. The
 # symptom points somewhere else entirely — source-hygiene.test.mjs and
 # spawn-timeout-budget.test.mjs compute REPO_ROOT at import time and so are the
-# first to fail, which reads as a source-hygiene regression.
+# first to fail, which reads as a source-hygiene regression. The tell is
+# `warning: re-init: ignored --initial-branch=main` in the output; the repair is
+# `git config --unset core.bare`. It never reproduces outside a hook, so bisect
+# hook-vs-no-hook, not suite-vs-suite.
 #
 # `--local-env-vars` is git's own list of the repo-local variables it sets, so
 # this stays correct as that list changes. Captured before the unset, and after

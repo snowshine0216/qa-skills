@@ -39,3 +39,11 @@ Evidence: APP_BCIN1140_ParentFallback (9EA9FF21E40E445BA5E7BC6CFFFFC246), APP_BC
 ## The default "Strategy" application on tec-l-1183620 has every `exportSettings.reportSettings.*Settings.enabled` false, so fixtures copied from it inherit disabled report exports; a test of "export follows Share" must set export settings explicitly.
 
 Evidence: GET C2B2023642F6753A2EF159A75E0CFF29 (isDefault, name "Strategy"), 2026-11-07.
+
+## Map a viz to its REST `visualizationType` before writing per-type fixtures: the names do not match the UI labels. Modern Grid = `microcharts`, ESRI map = `google_map`, Google Map v2 = `google_maps_v2`, Mapbox = `geospatial_service`.
+
+Evidence: read-only REST of two BCIN-1140 dashboards on tec-l-1183620 (26.12), owner-confirmed 2026-11-11.
+
+## Use "Library as home" for application fixtures on 26.12: "Dashboard as home" has known redirect issues. With Library as home a consumer finds dashboards only in its own Library, so add every test object to each tester account's Library.
+
+Evidence: owner guidance for BCIN-1140 fixtures, 26.12 (2026-11-11).

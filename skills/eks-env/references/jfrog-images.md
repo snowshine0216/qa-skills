@@ -42,6 +42,13 @@ The `--branch` command:
      (see below).
 6. `kubectl apply -f <ns>.yaml`.
 
+**Prerequisite:** the script patches a YAML on disk and exits
+`Error: YAML not found: $EKS_DIR/<ns>.yaml` when only the kubeconfig exists (envs
+created outside this skill). Dump the live CR to that path first — resolve the CR
+name, it is often not the namespace:
+`kubectl get mstrenvironment "$(resolve_cr_name "$NS")" -n "$NS" -o yaml > "$EKS_DIR/$NS.yaml"`
+(strip `status` and server-set `metadata` fields before applying).
+
 The `--build` command starts at step 4: it uses the exact value you pass as
 `query_version`, writes that same value to `spec.buildNumber`, and never calls
 the branch latest-version endpoint.

@@ -1,6 +1,6 @@
 **Purpose:** Library 26.07 default `Visualization 1` Grid placeholder — when it can be deleted, when it must be converted, and the kebab `Change Visualization` path that preserves data binding.
 **Related:** [./README.md](./README.md), [./lifecycle.md](./lifecycle.md), [./insert-toolbar.md](./insert-toolbar.md), [./verification.md](./verification.md), [../_shared/visualization-catalog.md](../../_shared/visualization-catalog.md)
-## On the Library dashboard modern-grid surface the column-header right-click menu exposes only basic sort (asc/desc/all/within) — there is NO mnu--xtab-sort-adv ('Advanced Sort ...') and no -sort-within-attr, unlike the Report Editor grid surface where the Advanced Sort editor (.mstrmojo-AdvancedSortEditorReact) is reachable from the same gesture.
+## CORRECTED: on a Library dashboard modern grid whose page carries MULTIPLE column sets (or row sets), the column-header right-click menu exposes only basic sort (asc/desc/all/within) — mnu--xtab-sort-adv ('Advanced Sort ...') is suppressed on that page only. Advanced Sort IS present on ordinary single-set modern grids (see the next section and [./pages-and-chapters.md](./pages-and-chapters.md)). The probe below landed on such a page, so its 'absent on dashboards' reading was wrong. Pin the page in the URL and run a positive control before reporting absence.
 
 ```text
 playwright-cli --raw eval '() => [...document.querySelectorAll("a[class*=mnu--]")].map(a=>({cls:a.className.toString(), text:a.innerText.trim(), visible:(r=>r.width>0&&r.height>0)(a.getBoundingClientRect())}))'

@@ -23,6 +23,10 @@ Select the concrete client and most specific object/variant from feature evidenc
 
 An API can establish behavior but does not replace the user's client journey. Route Report Editor, Dashboard Editor, or native-shell behavior through native Workstation (`workstation_native_editor`). Use a browser WebStation route (`workstation_via_webstation`) only with confirmed parity evidence for that specific capability; parity for one capability does not establish another. Cross-surface journeys may combine native authoring and Library/WebStation consumption. Keep route and parity qualifiers alongside the case's surface/mode.
 
+Library application settings (for example Report Settings > Remove Objects) are tested in WebStation, not native Workstation: the same `workstation-homescreen-admin` component renders in both, and the run stays in the browser. That parity covers the application settings editor only. On Library 11.7.0100 a full load of `/app/config/<app>/<project>/<report>/<page>/edit` under a report-mode application applies Remove Objects = Remove from the report, while Consumption → Edit under a REST-created application (cloned from the default) dropped `/config/<app>` from the editor URL; a case that depends on an application setting asserts that the editor URL keeps `/config/<app>` (entry paths: `strategy-test` `report-authoring/editor-entry-and-app-context.md`).
+
+Accessibility is not applicable to Library report-editor features for now (the editor does not support it yet); say so as the category's reason.
+
 ## Legacy parity
 
 Ask once whether the feature ports a legacy surface. If yes or unresolved, look for a scoped, sourced `knowledge/domain/capability-matrix-*.md` article. Turn its dimensions into coverage and carry every `Unconfirmed` value into Open questions. Cite the source in Context. If no matrix exists, record the gap and ask which behavior is in scope. Evidence drives selection; a similar client or matrix does not establish parity.

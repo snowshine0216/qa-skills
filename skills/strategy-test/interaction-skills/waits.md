@@ -172,6 +172,17 @@ playwright-cli goto <url>
 # internal navigation wait covers document load, but not all async content
 ```
 
+The verb is `goto`; there is no `navigate`. A wrong verb exits 1 and leaves the page on the PREVIOUS object, and behind a pipe or `>/dev/null` the run keeps testing that residue and can record a false pass. After every `goto`, prove the page changed before asserting anything. `location.href` goes green the instant the URL changes; in Library consumption mode a stricter gate is `document.title`, which reads `"<dashboard> | <chapter> | <page>"` once the new page renders. Poll it until it names the intended page. (This holds after a full `goto` only; in-editor page switches leave the title stale, see below.)
+
+```bash
+playwright-cli goto "$URL"
+for i in $(seq 1 20); do
+  T=$(playwright-cli --raw eval '() => document.title')
+  case "$T" in *"$EXPECTED_DASHBOARD"*) break ;; esac
+  sleep 1
+done
+```
+
 ## When the built-in wait is not enough
 
 - **Virtualized lists** render in stages — initial snapshot may show 0 options even though the list is populating. Poll: take a snapshot → if zero, wait 500ms → re-snapshot → repeat up to **10 times** (5s total). After 10 retries, report blocked.

@@ -68,6 +68,27 @@ dashboard row without its prefix (`INVENTORY_OBJECT_INVALID … must start with 
 rows a `scan` finds keep their names, so older objects can still be updated. Other types are not checked; plans
 use `FLT_` (filter) and `TPL_` (template) by convention.
 
+## What to record
+
+Record only objects built new. An object made by duplicating one already in the inventory (a per-case copy, a
+`…_Copy` save) is not recorded: it adds bloat, and the original row already covers it.
+
+## Reuse hazards
+
+A row is a lead, not proof. Before reusing one, reopen it and check it is what the case needs:
+
+- **A capability tag is not a type.** `capabilities: ["cube"]` on a report row can mean "sourced from a cube" or a
+  mis-recorded Intelligent Cube, which cannot be opened as a report. `scan` takes `object_type` from the browser's
+  type label (`cube`/`intelligent cube` → `cube`), but `record` stores whatever it is given.
+- **`project` can be null** (and the top-level `env.project` is not true of every row). Save As is project-scoped:
+  a copy of an object from another project cannot reach the run's folder in Tutorial. Confirm the project first.
+- **`folder_path: null` rows** cannot be found by path: find them with Global Search by name and confirm the
+  `object_id`.
+
+Oracles for report versus cube: `GET /api/model/reports/<id>` returns `sourceType` (for example
+`custom_sql_free_form`) and `subType: "report_grid"`; Global Search lists a report under Reports and a cube under
+Data. `GET /api/objects/<id>?type=3` is **not** an oracle: cubes are object type 3 too, so it returns 200 for both.
+
 ## Grid layout (`grid`, optional)
 
 A report row may carry `grid`, the recorded layout, so the next plan or run can judge fitness without a scan or

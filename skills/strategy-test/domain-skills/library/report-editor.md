@@ -65,6 +65,8 @@ Evidence: Library 26.08 (11.6.0800) report editor, RPT_MultiPanelLayout at 1680x
 Evidence: Library 26.08 report editor at 1680x1050. The only ns-resize (vertical) handle in the whole editor is .mixedViewDivider, found via [...document.querySelectorAll('*')].filter(e=>e.offsetHeight>0 && /ns-resize|row-resize/.test(getComputedStyle(e).cursor)). It lives inside .mixedViewContainer in the Objects panel, whose children are: .title (37px), .reportObjectsContainer (inline style height:270px = REPORT OBJECTS section), .mixedViewDivider (10px, ns-resize), .objectBrowserContainer (inline style height: calc(100% - 315px) = ALL OBJECTS section). Dragging the divider down set .reportObjectsContainer height 270px->450px and .objectBrowserContainer to calc(100% - 495px) - i.e. the two heights stay coupled through a +45px offset constant.
 ## Report-editor panel VISIBILITY and HEIGHT persist server-side across save+reopen, but panel WIDTH/POSITION (the .mstr-rc-resizable-panels-divider horizontal splitter) always reverts to its default - a genuine, axis-isolated persistence defect.
 
+The layout is stored ON THE OBJECT and committed by its Save - not a per-user global preference and not client storage: an unsaved source and its saved copy reopen with different layouts for the same user, and a separate browser profile sees the stored layout. Corollary: a report opens at whatever layout its last save stored, never at documented defaults, so assert the starting layout first; and two runs that save the same report overwrite each other's layout. (Untested: per-object-per-user vs per-object-all-users.)
+
 ```text
 // axis reads after reopen:
 // visibility: /(^|\s)isOn(\s|$)/.test(document.querySelector('.mstrd-MenuItem.mnu-editPanel').className)  -> persists
@@ -154,6 +156,24 @@ A click intercepted by the curtain returns success from playwright-cli and leave
 
 Evidence: Report editor 26.08 (11.6.0800.00662), QA-BCDA8653-Category-Revenue. Opened the View menubar (.menu-item-name:has-text('View')) then pressed Escape. The menu closed VISUALLY but left its backdrop '.mstrd-DossierViewCurtain.mstrd-DossierViewCurtain--transparent' mounted over the whole canvas. Every subsequent 'playwright-cli click .ag-cell' then reported SUCCESS but produced no selection (no ag-cell-focus / ag-cell-range).
 
+## Toolbar span.save-btn on an ALREADY-SAVED report is defective: it reopens the Save-As dialog with a stale 'New Report' name and the Save-in folder reset to root. Use File > Save for an in-place save.
+
+```text
+# in-place save (26.08): File > Save -> commit .mstrmojo-Button.okBtn -> assert POST /api/model/reports/<id>/instances/save => 201
+playwright-cli click 'div.menu-item-name:text-is("File")'; playwright-cli click '.mstrd-MenuItem.mnu-dSave'
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor on tec-l-1183620, saved report RPT_MultiPanelLayout.
+
+## Toggling a report-editor panel OFF is safe; RE-ENABLING the Filter, Themes or Format panel (or opening the FILTER tab) can hit the React TDZ crash and lose all unsaved work. Save before re-enabling any panel.
+
+```text
+# crash signature: "Cannot access 'Y3' before initialization" from theme chunk 34297.*.js; grid unmounts
+const dead=/Application Error|React has failed to render/.test(document.body.innerText||'');
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor; reproduced on re-enabling Filter, Themes and Format panels and on opening the FILTER tab.
+
 ## File > Save As... is a ONE-click commit whose dialog embeds User Comments inline -- it does NOT have the separate .mstrmojo-Button.okBtn User-Comments step that File > Save requires
 
 ```text
@@ -202,7 +222,7 @@ The tab right of EDITOR has empty innerText and is easy to hit while probing for
 ```text
 // never blind-click .ant-tabs-tab by index. Detect the crash before trusting any assertion:
 const dead=/Application Error|React has failed to render/.test(document.body.innerText||'');
-// recover: playwright-cli goto <editor url>  ; mitigate: Save after each batch (span.save-btn -> .okBtn)
+// recover: playwright-cli goto <editor url>  ; mitigate: Save after each batch (File > Save -> .okBtn; not span.save-btn, see below)
 ```
 
 Evidence: RPT_ColMetricsLargeScale, Library 26.07 report editor, chunk 34297.0c917b0388ffe767.js. Sibling to the FILTER-tab TDZ crash finding above.

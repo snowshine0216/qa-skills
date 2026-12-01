@@ -51,6 +51,14 @@ INV_GONE_STAYS_GONE, INV_RFR_RESETS_UNDO and INV_GRID_IN_REPORT as properties. `
 able-to-fail); `check.sh` type-checks and load-checks it offline (tests: `bash tests/formal_integration_pbt_run.sh`).
 See its `README.md`.
 
+Bombadil v0.8.0 facts for these specs:
+- `test-external` attaches to the page as it is and never navigates to the origin URL: log the browser in straight
+  onto the start page first.
+- Default `clicks` target only anchors, form controls and ARIA-role elements. Report-editor controls without a role
+  (the dropzone chip "x" `span.clear-icon`, the EDITOR ⋮ menu `span.editor-menu-menu-icon`) need a custom action,
+  and a CDP press/release without a preceding `mouseMoved` lands on the `mstrmojo-Editor-curtain` overlay.
+- A property that reads an extractor's `.current` must be null-safe: a throw ends the run as "no actions available".
+
 ## Model walks
 
 `node skills/qa-test-plan/scripts/model-walks.mjs <feature-dir> [--all] [--max-steps n]` dumps the feature module's

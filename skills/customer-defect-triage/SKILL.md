@@ -18,9 +18,10 @@ bash skills/customer-defect-triage/scripts/run.sh --help
 
 - Load Jira credentials through `lib/env.mjs`; never accept tokens as positional arguments.
 - Sanitize descriptions and comments before persistence or downstream processing.
-- Treat Jira assignee as the primary owner.
+- Treat Jira assignee as the primary owner. A proposed owner stays shadow-only until a human-adjudicated pass-ratio evaluation succeeds; it never mutates the assignee.
+- Paginate comments and changelog completely and discover closures; open-only queries lose closure transitions.
 - Require the preceding stage's green gate before entering a later stage.
-- Keep automated observations distinct from human evidence.
+- Keep automated observations distinct from human evidence, in chronological order. A newer automated comment (Gamma AI or another integration) does not override contradictory human evidence.
 
 ## Gate check
 

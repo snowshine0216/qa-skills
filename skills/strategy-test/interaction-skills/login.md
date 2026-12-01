@@ -54,7 +54,27 @@ playwright-cli --raw eval '() => ({byName: document.querySelectorAll("input[name
 ```
 
 Evidence: an earlier run unit USR_NoMidLevelPerm. DOM probe of https://tec-l-1265449.labs.microstrategy.com/MicroStrategyLibrary/auth/ui/loginPage returned loginButtonCount 0, and the element dump showed {tag:'INPUT', id:'loginButton', name:'', type:'submit'}; usernameMatches 3, passwordMatches 3. Screenshot 006-login-usr-nomidlevelperm.png.
+## Login-page count probes lie: the page has ZERO `<button>` elements and FIVE `input[type=password]`
+
+`document.querySelectorAll("button")` returns `[]` while the snapshot shows `button "Log in with Credentials"` (an `INPUT` with `aria-disabled`), so a `<button>` text scan reads as a missing control. A hidden change-password form ships beside the login form (four `<form>`s: `#loginForm`, `#miscLoginForm`, `#changePwdForm`, one unnamed), giving `password`, `password`, `oldPassword`, `newPassword`, `confirmNewPassword` — an "exactly one password input" assertion fails on a healthy page. The name-scoped counts above are unaffected.
+
+```text
+playwright-cli --raw eval '() => ({btn: document.querySelectorAll("[role=button], input[type=submit]").length, pw: document.querySelectorAll("#loginForm input[name=password]").length})'
+```
+
+## The Strategy-branded login page has visible `#username` / `#password` OUTSIDE `#loginForm`
+
+Newer builds render visible `#username` and `#password` controls outside the older `#loginForm`, alongside the hidden duplicate forms. Keep old-form selectors `#loginForm`-scoped and require `:visible` on every global fallback. Use the Library root (`…/MicroStrategyLibrary`) as the app URL, not `…/auth/ui/loginPage`: an origin check against the login-page URL navigates back to the login page and misreads a successful login as failed.
+
+```text
+playwright-cli --raw eval '() => ({old: !!document.querySelector("#loginForm input[name=password]")?.offsetParent, branded: [...document.querySelectorAll("#username, #password")].filter(e => e.offsetParent && !e.closest("#loginForm")).length})'
+```
+
+Evidence: tec-l-1183620 Library login page, 2026-07/08.
+
 ## Library login fill --submit can TimeoutError on the password Enter press because navigation already tore down #loginForm, while the session is already on Library home.
+
+The Enter press submits; only the press's own wait times out. Wait ~8s, then probe — a retry spends an attempt against the account lockout (~5 failures).
 
 ```text
 playwright-cli fill '#loginForm input[name=username]' "$USER"
