@@ -7,21 +7,11 @@ description: >
 command: bash skills/strategy-knowledge/scripts/run.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
 ## Codex compatibility
 
 When this skill emits or consumes a `SPAWN_MANIFEST:`, follow the native Codex dispatch contract in [Codex subagent dispatch](../../docs/reference/codex-subagent-dispatch.md). Keep the manifest task verbatim and wait for the required artifact before resuming the skill.
 
 When this skill emits or consumes a `SPAWN_MANIFEST:` under Grok, follow [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md). Children inherit the parent session’s model and thinking effort.
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
 
 # strategy-knowledge
 

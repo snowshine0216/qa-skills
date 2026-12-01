@@ -2,6 +2,8 @@
 # mobile-app: fetch, install, and upgrade the Library iOS (Simulator) and Android (emulator/device) apps.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/../../../lib/freshness/minVersionGate.sh"
+qa_skills_min_version_gate || exit 3
 
 usage() {
   cat >&2 <<'EOF'

@@ -52,6 +52,23 @@ QA skills are available immediately after checkout:
 .claude/skills/qa-test-explore -> ../../skills/qa-test-explore
 ```
 
+### Staying up to date and sharing knowledge
+
+`./setup` (or `bin/qa-skills link`) installs a hook in Claude Code, and in Codex and
+Copilot when you use them. At the start of a session it tells the agent when your
+install is behind `origin/main`, and when `knowledge/` has articles you have not
+shared. The agent then asks you:
+
+- **Upgrade:** `qa-skills update`. Not today: `qa-skills snooze upgrade`.
+- **Share knowledge:** `bash skills/strategy-knowledge/scripts/run.sh contribute`
+  opens a PR for the owner to review (`--dry-run` shows what it would send). Not
+  today: `qa-skills snooze knowledge`.
+
+If your install is older than the `MIN_VERSION` on `origin/main`, skills refuse to run
+(exit 3) until you run `qa-skills update`. Codex asks you once to trust the new hook. Set
+`QA_SKILLS_HOOKS=off` to turn the notices off. See
+[ADR 0062](docs/adr/0062-skill-freshness-hooks-and-min-version.md).
+
 ## Core skills
 
 | Skill | Purpose |

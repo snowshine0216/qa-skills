@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # qa-skills — Discover and run QA skills
 # Usage: qa-skills <command> [args]
-# Commands: list, run <name>, doctor, setup, version, update, clean, link
+# Commands: list, run <name>, doctor, setup, version, update, clean, link, snooze
 
 set -euo pipefail
 
@@ -358,10 +358,32 @@ _doctor() {
   fi
 }
 
+# _offer_knowledge_contribution — before pulling, tell the user about unshared
+# knowledge/ files and, on an interactive terminal, offer to open the PR now.
+# Never blocks or fails the update.
+_offer_knowledge_contribution() {
+  local script_dir="$1" pending run_sh
+  pending="$("$script_dir/bin/qa-skills-knowledge-check" 2>/dev/null || true)"
+  [[ "$pending" == KNOWLEDGE_PENDING* ]] || return 0
+  run_sh="$script_dir/skills/strategy-knowledge/scripts/run.sh"
+  echo "You have ${pending#KNOWLEDGE_PENDING } unshared knowledge file(s) under knowledge/."
+  if [ -t 0 ] && [ "${CI:-}" != "true" ]; then
+    local answer=""
+    read -r -p "Open a PR to share them before updating? [y/N] " answer || true
+    if [[ "$answer" =~ ^[Yy] ]]; then
+      bash "$run_sh" contribute || echo "  [WARN] contribute failed — continuing with the update."
+      return 0
+    fi
+  fi
+  echo "  Share them any time with: bash \"$run_sh\" contribute"
+}
+
 _update() {
   local script_dir="$SCRIPT_DIR"
   local stash_msg="qa-skills-upgrade-autostash-$(date +%s)"
   local stashed=0
+
+  _offer_knowledge_contribution "$script_dir"
 
   local pre_pull
   pre_pull="$(git -C "$script_dir" rev-parse HEAD 2>/dev/null || echo "unknown")"
@@ -462,6 +484,10 @@ _link() {
 
   # Migrate stale ~/.copilot/ symlinks from prior versions
   migrate_copilot "$SCRIPT_DIR"
+
+  echo ""
+  echo "Installing qa-skills freshness hooks (Claude Code, Codex, Copilot)..."
+  install_freshness_hooks "$SCRIPT_DIR"
 
   echo ""
   echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
@@ -580,14 +606,28 @@ if [ "${CI:-}" != "true" ] && [ "${QA_SKILLS_QUIET:-}" != "1" ]; then
   if [[ "${_UPD:-}" == UPGRADE_AVAILABLE* ]]; then
     _OLD="$(echo "$_UPD" | awk '{print $2}')"
     _NEW="$(echo "$_UPD" | awk '{print $3}')"
+    _BEHIND="$(echo "$_UPD" | awk '{print $4}')"
     echo ""
     echo "  ╔══════════════════════════════════════════════╗"
-    echo "  ║  qa-skills update available: $_OLD → $_NEW  ║"
+    echo "  ║  qa-skills update available: $_OLD → $_NEW  (${_BEHIND:-?} new commits)"
     echo "  ║  Run: qa-skills update                       ║"
     echo "  ╚══════════════════════════════════════════════╝"
     echo ""
   fi
 fi
+
+_snooze() {
+  # Hide the upgrade or knowledge notice from bin/qa-skills-hook until tomorrow.
+  # Never bypasses MIN_VERSION.
+  local topic="${1:-}" home="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+  case "$topic" in
+    upgrade|knowledge) ;;
+    *) echo "Usage: qa-skills snooze <upgrade|knowledge>" >&2; return 1 ;;
+  esac
+  mkdir -p "$home"
+  date +%F > "$home/.snooze-$topic"
+  echo "Snoozed the $topic notice until tomorrow."
+}
 
 # Main dispatch
 case "${1:-}" in
@@ -599,6 +639,7 @@ case "${1:-}" in
   update)    _update ;;
   clean)     _clean "${@:2}" ;;
   link)      _link ;;
+  snooze)    _snooze "${@:2}" ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
@@ -613,6 +654,7 @@ case "${1:-}" in
     echo "  update                        Pull latest and re-run setup"
     echo "  clean                         Prune old output directories"
     echo "  link                          Link skills/agents globally to ~/.claude/"
+    echo "  snooze <upgrade|knowledge>    Hide that notice until tomorrow"
     ;;
   *)
     echo "Unknown command: $1" >&2

@@ -6,16 +6,6 @@ version: 1.0.0
 command: bash skills/single-defects-analysis/scripts/orchestrate.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
-
 ## Overview
 
 Runs a phased analysis pipeline for a single Jira defect:

@@ -2,6 +2,9 @@
 set -u
 
 SCRIPT_DIR="${BASH_SOURCE[0]%/*}"
+[[ "${SCRIPT_DIR}" == "${BASH_SOURCE[0]}" ]] && SCRIPT_DIR='.'
+source "${SCRIPT_DIR}/../../../lib/freshness/minVersionGate.sh"
+qa_skills_min_version_gate || exit 3
 
 usage() {
   cat <<'USAGE'

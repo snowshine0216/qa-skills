@@ -6,17 +6,6 @@ version: 0.2.0
 command: bash skills/qa-wdio-author/scripts/run.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, stop and read
-`${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` before anything else.
-
 # qa-wdio-author
 
 Authors Library WDIO from any supplied test/QA plan or approved `qa-plans` automation rows into a **skill-managed** web-dossier worktree (`WEB_DOSSIER_ROOT` / `QA_WDIO_WORKTREE`), never a Documents checkout. The machine authority is the approved `ledger/automation_contract.json` plus `context/page_object_reuse.json`. Halt/resume is CLI.

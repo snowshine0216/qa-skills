@@ -6,6 +6,8 @@ if [[ "${SCRIPT_DIR}" == "${BASH_SOURCE[0]}" ]]; then
   SCRIPT_DIR='.'
 fi
 SCRIPT_DIR="$(cd "${SCRIPT_DIR}" && pwd)"
+source "${SCRIPT_DIR}/../../../lib/freshness/minVersionGate.sh"
+qa_skills_min_version_gate || exit 3
 
 usage() {
   cat <<'USAGE'

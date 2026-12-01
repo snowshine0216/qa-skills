@@ -41,7 +41,12 @@ git -C "$UPSTREAM" -c user.name=t -c user.email=t@t commit -q -m seed
 git clone -q "$UPSTREAM" "$HOME_CLONE"
 mkdir -p "$HOME_CLONE/bin"
 cp "$QA_BIN" "$HOME_CLONE/bin/qa-skills"
-chmod +x "$HOME_CLONE/bin/qa-skills"
+cp "$ROOT/bin/qa-skills-knowledge-check" "$HOME_CLONE/bin/"
+mkdir -p "$HOME_CLONE/lib"
+cp -R "$ROOT/lib/run-trace" "$ROOT/lib/bash" "$HOME_CLONE/lib/"
+chmod +x "$HOME_CLONE/bin/qa-skills" "$HOME_CLONE/bin/qa-skills-knowledge-check"
+# Keep the copied tooling out of `git status`, so only knowledge/ edits count.
+printf 'bin/\nlib/\n' >> "$HOME_CLONE/.git/info/exclude"
 
 # ── Scenario 1: clean tree, no upstream changes ───────────────────────────────
 echo ""
@@ -79,6 +84,12 @@ grep -q 'Local edit.' "$HOME_CLONE/knowledge/domain/seed.md" \
 [ -f "$HOME_CLONE/knowledge/domain/new.md" ] \
   && ok "upstream article pulled in" \
   || nok "upstream article missing"
+echo "$OUT" | grep -q 'unshared knowledge file' \
+  && ok "update mentions unshared knowledge before pulling" \
+  || nok "update did not mention unshared knowledge (got: $OUT)"
+echo "$OUT" | grep -q 'strategy-knowledge/scripts/run.sh" contribute' \
+  && ok "update names the contribute command" \
+  || nok "update did not name the contribute command"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 echo ""

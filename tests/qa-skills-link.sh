@@ -141,6 +141,22 @@ run_link_in "$T7" > /dev/null 2>&1
   && ok "~/.copilot/ was NOT created" \
   || nok "~/.copilot/ was created (should not be)"
 
+# ── Test: link installs the freshness hook for all three runtimes ───────────
+echo ""
+echo "=== link installs the qa-skills freshness hook (claude, codex, copilot) ==="
+TH="$TEST_TMPDIR/thooks"
+mkdir -p "$TH/.codex" "$TH/.copilot"
+run_link_in "$TH" > /dev/null 2>&1
+grep -q 'qa-skills-hook\\" claude SessionStart' "$TH/.claude/settings.json" 2>/dev/null \
+  && ok "claude SessionStart hook installed" || nok "claude SessionStart hook installed"
+grep -q 'qa-skills-hook\\" codex UserPromptSubmit' "$TH/.codex/hooks.json" 2>/dev/null \
+  && ok "codex UserPromptSubmit hook installed" || nok "codex UserPromptSubmit hook installed"
+grep -q 'qa-skills-hook\\" copilot sessionStart' "$TH/.copilot/hooks/qa-skills.json" 2>/dev/null \
+  && ok "copilot sessionStart hook installed" || nok "copilot sessionStart hook installed"
+run_link_in "$TH" > /dev/null 2>&1
+_n=$(grep -o 'qa-skills-hook' "$TH/.claude/settings.json" | wc -l | tr -d ' ')
+[ "$_n" = "2" ] && ok "re-link is idempotent (2 entries)" || nok "re-link is idempotent (got $_n)"
+
 echo ""
 echo "Results: $PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

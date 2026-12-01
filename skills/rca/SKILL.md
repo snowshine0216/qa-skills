@@ -6,16 +6,6 @@ version: 1.0.0
 command: bash skills/rca/scripts/run.sh
 ---
 
-## Preamble (run first)
-
-```bash
-_QS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
-_UPD=$("$_QS_HOME/bin/qa-skills-update-check" 2>/dev/null || true)
-[ -n "$_UPD" ] && echo "$_UPD" || true
-```
-
-**BLOCKING REQUIREMENT**: If output contains `UPGRADE_AVAILABLE`, you MUST stop and read `${QA_SKILLS_HOME:-$HOME/.qa-skills}/skills/qa-skills-upgrade/SKILL.md` and follow the inline upgrade flow BEFORE doing anything else. Do NOT skip or defer.
-
 ## Overview
 
 Accepts one Jira issue key (or browse URL), fetches full context from Jira and GitHub, and produces a structured 8-section RCA document designed for engineering retrospectives and postmortems.

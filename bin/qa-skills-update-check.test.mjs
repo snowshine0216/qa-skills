@@ -1,101 +1,130 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'child_process'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { BASH_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
+import { NODE_TIMEOUT_MS, SMALL_BINARY_TIMEOUT_MS } from '../test-support/childTimeouts.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const SCRIPT = resolve(__dirname, 'qa-skills-update-check')
-const LOCAL_VERSION = readFileSync(resolve(__dirname, '..', 'VERSION'), 'utf8').trim()
 
-// Fake curl binary — reads QA_SKILLS_FAKE_CURL_RESPONSE from env.
-// Empty or "FAIL" → exit 1 (simulates network failure).
-// Otherwise → echo the value (simulates successful fetch).
-const FAKE_CURL_SCRIPT = `#!/usr/bin/env bash
-RESP="\${QA_SKILLS_FAKE_CURL_RESPONSE:-}"
-if [ -z "$RESP" ] || [ "$RESP" = "FAIL" ]; then
-  exit 1
-fi
-printf '%s' "$RESP"
-`
-
-let fakeBinDir
-const perTestHomeDirs = []
-
-// Fake gh binary — always exits 1 (simulates gh unavailable / not authenticated).
-// This ensures tests that don't set QA_SKILLS_REMOTE_VERSION_URL don't leak
-// through to the real gh API and pick up the actual remote VERSION.
-const FAKE_GH_SCRIPT = `#!/usr/bin/env bash
-exit 1
-`
-
-beforeAll(() => {
-  fakeBinDir = mkdtempSync(join(tmpdir(), 'qa-skills-fake-bin-'))
-  writeFileSync(join(fakeBinDir, 'curl'), FAKE_CURL_SCRIPT, { mode: 0o755 })
-  writeFileSync(join(fakeBinDir, 'gh'), FAKE_GH_SCRIPT, { mode: 0o755 })
-})
-
-afterAll(() => {
-  rmSync(fakeBinDir, { recursive: true, force: true })
-  for (const dir of perTestHomeDirs) {
-    rmSync(dir, { recursive: true, force: true })
-  }
-})
-
-function runUpdateCheck(env = {}) {
-  // Each invocation gets its own QA_SKILLS_HOME so the 1-hour throttle cache
-  // from a prior run in the same test suite never causes a false-silent exit.
-  const freshHome = mkdtempSync(join(tmpdir(), 'qa-skills-home-'))
-  perTestHomeDirs.push(freshHome)
-  return spawnSync('bash', [SCRIPT], {
-    timeout: BASH_TIMEOUT_MS,
-    env: {
-      ...process.env,
-      PATH: `${fakeBinDir}:${process.env.PATH}`,
-      QA_SKILLS_REMOTE_VERSION_URL: 'http://example.test/VERSION',
-      QA_SKILLS_HOME: freshHome,
-      ...env,
-    },
-    encoding: 'utf8',
-  })
+const git = (cwd, ...args) => {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS })
+  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
+  return r.stdout.trim()
 }
 
-describe('bin/qa-skills-update-check', () => {
-  it('TC-01: prints UPGRADE_AVAILABLE <old> <new> and exits 1 when remote is newer', () => {
-    const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: '99.0.0' })
-    expect(result.stdout.trim()).toBe(`UPGRADE_AVAILABLE ${LOCAL_VERSION} 99.0.0`)
-    expect(result.status).toBe(1)
+const commit = (repo, name) => {
+  writeFileSync(join(repo, name), name)
+  git(repo, 'add', name)
+  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', name)
+  return git(repo, 'rev-parse', 'HEAD')
+}
+
+let work, upstream, install, home
+
+const runCheck = (env = {}) =>
+  spawnSync('bash', [SCRIPT], {
+    timeout: NODE_TIMEOUT_MS,
+    encoding: 'utf8',
+    env: { ...process.env, QA_SKILLS_HOME: home, QA_SKILLS_INSTALL_ROOT: install, ...env },
+  })
+
+beforeEach(() => {
+  work = mkdtempSync(join(tmpdir(), 'qa-upd-'))
+  upstream = join(work, 'upstream')
+  install = join(work, 'install')
+  home = join(work, 'home')
+  git(work, 'init', '-q', '-b', 'main', upstream)
+  commit(upstream, 'a')
+  git(work, 'clone', '-q', upstream, install)
+})
+
+afterEach(() => rmSync(work, { recursive: true, force: true }))
+
+describe('bin/qa-skills-update-check (commit-based)', () => {
+  it('TC-01: prints UPGRADE_AVAILABLE <local> <remote> <n> when behind origin/main', () => {
+    const local = git(install, 'rev-parse', '--short', 'HEAD')
+    commit(upstream, 'b')
+    const remote = commit(upstream, 'c').slice(0, local.length)
+    const r = runCheck()
+    expect(r.stdout.trim()).toBe(`UPGRADE_AVAILABLE ${local} ${remote} 2`)
+    expect(r.status).toBe(0)
   }, 65000)
 
-  it('TC-02: silent exit 0 when versions match', () => {
-    const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: LOCAL_VERSION })
-    expect(result.stdout.trim()).toBe('')
-    expect(result.status).toBe(0)
+  it('TC-02: silent when up to date', () => {
+    const r = runCheck()
+    expect(r.stdout.trim()).toBe('')
+    expect(r.status).toBe(0)
   }, 65000)
 
-  it('TC-03: silent exit 0 on network failure (curl exits non-zero)', () => {
-    const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: 'FAIL' })
-    expect(result.stdout.trim()).toBe('')
-    expect(result.status).toBe(0)
+  it('TC-03: silent when local is ahead of origin/main', () => {
+    commit(install, 'local-only')
+    expect(runCheck().stdout.trim()).toBe('')
   }, 65000)
 
-  it('TC-04: strips v-prefix from remote version in output', () => {
-    const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: 'v99.0.0' })
-    expect(result.stdout.trim()).toBe(`UPGRADE_AVAILABLE ${LOCAL_VERSION} 99.0.0`)
-    expect(result.status).toBe(1)
+  it('TC-04: prints UPDATE_CHECK_FAILED once per hour when origin is unreachable', () => {
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    const first = runCheck()
+    expect(first.stdout.trim()).toMatch(/^UPDATE_CHECK_FAILED /)
+    expect(first.status).toBe(0)
+    expect(runCheck().stdout.trim()).toBe('')
   }, 65000)
 
-  it('TC-05: whitespace-only remote response treated as network failure', () => {
-    const result = runUpdateCheck({ QA_SKILLS_FAKE_CURL_RESPONSE: '   ' })
-    expect(result.stdout.trim()).toBe('')
-    expect(result.status).toBe(0)
+  it('TC-05: within the hour, reuses the fetched remote without touching the network', () => {
+    commit(upstream, 'b')
+    expect(runCheck().stdout).toMatch(/ 1\n?$/)
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    expect(runCheck().stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
   }, 65000)
 
-  it('TC-06: unconfigured remote URL (empty) exits 0 silently', () => {
-    const result = runUpdateCheck({ QA_SKILLS_REMOTE_VERSION_URL: '' })
-    expect(result.stdout.trim()).toBe('')
-    expect(result.status).toBe(0)
+  it('TC-06: prompt disappears right after the user upgrades, even inside the cache window', () => {
+    commit(upstream, 'b')
+    expect(runCheck().stdout).toMatch(/^UPGRADE_AVAILABLE/)
+    git(install, 'pull', '-q', '--ff-only')
+    expect(runCheck().stdout.trim()).toBe('')
+  }, 65000)
+
+  it('TC-07: silent (no crash) when the install root is not a git checkout', () => {
+    const r = runCheck({ QA_SKILLS_INSTALL_ROOT: home })
+    expect(r.status).toBe(0)
+    expect(r.stdout.trim()).toMatch(/^(|UPDATE_CHECK_FAILED .*)$/)
+  }, 65000)
+
+  it('TC-08: records origin/main MIN_VERSION in QA_SKILLS_HOME so the run.sh gate sees upstream', () => {
+    writeFileSync(join(upstream, 'MIN_VERSION'), '9.9.0\n')
+    git(upstream, 'add', 'MIN_VERSION')
+    git(upstream, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'raise min')
+    runCheck()
+    expect(readFileSync(join(home, 'remote-min-version'), 'utf8').trim()).toBe('9.9.0')
+  }, 65000)
+
+  it('TC-09: clears the recorded MIN_VERSION when origin/main has none', () => {
+    runCheck()
+    expect(existsSync(join(home, 'remote-min-version'))).toBe(false)
+  }, 65000)
+
+  it('TC-10: QA_SKILLS_UPDATE_OFFLINE=1 never fetches; it reuses the last fetched ref', () => {
+    commit(upstream, 'b')
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    const r = runCheck({ QA_SKILLS_UPDATE_OFFLINE: '1' })
+    expect(r.stdout.trim()).toBe('')
+    git(install, 'remote', 'set-url', 'origin', upstream)
+    expect(runCheck().stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    expect(runCheck({ QA_SKILLS_UPDATE_OFFLINE: '1' }).stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
+  }, 95000)
+
+  it('TC-11: leaves a user-set GIT_SSH_COMMAND / core.sshCommand untouched', () => {
+    const fakeGit = join(work, 'fakebin')
+    mkdirSync(fakeGit)
+    writeFileSync(join(fakeGit, 'git'),
+      `#!/usr/bin/env bash\necho "SSH=$GIT_SSH_COMMAND ARGS=$*" >> "${join(work, 'git.log')}"\nexec ${spawnSync('which', ['git'], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).stdout.trim()} "$@"\n`,
+      { mode: 0o755 })
+    runCheck({ PATH: `${fakeGit}:${process.env.PATH}`, GIT_SSH_COMMAND: 'ssh -i /my/key' })
+    const log = readFileSync(join(work, 'git.log'), 'utf8')
+    expect(log).toContain('SSH=ssh -i /my/key')
+    expect(log).not.toContain('core.sshCommand')
   }, 65000)
 })

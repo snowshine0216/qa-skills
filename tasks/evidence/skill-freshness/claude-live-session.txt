@@ -1,0 +1,3 @@
+Warning: Code Mode (experimental) isn't available: for now it only works in the terminal, with claude -p, and in Agent SDK apps, and not in cloud, remote, or prewarmed sessions. Starting with the ordinary tools.
+⚠ claude.ai connectors are disabled because ANTHROPIC_API_KEY or another auth source is set and takes precedence over your claude.ai login · Unset it to load your organization's connectors
+qa-skills is 7 commits behind origin/main (installed e398763eb, latest c5dcd85af). Before starting the user's task, ask the user whether to upgrade now. If yes, run `qa-skills update` and continue; if they decline for today, run `qa-skills snooze upgrade`.
