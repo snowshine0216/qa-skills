@@ -377,8 +377,9 @@ describe('qa-skills merge / release (argument handling)', () => {
 })
 
 describe('qa-skills release exit status', () => {
-  it('propagates a non-zero exit from the release CLI', () => {
-    const r = runCli(['release', '--root', '/nonexistent-qa-root'], { QA_SKILLS_QUIET: '1' })
+  it('propagates a non-zero exit from the release CLI (no node on PATH)', () => {
+    const r = runCli(['release', '--dry-run'], { QA_SKILLS_QUIET: '1', PATH: '/usr/bin:/bin' })
     expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/node is required/)
   }, 70000)
 })
