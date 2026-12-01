@@ -2,7 +2,7 @@
 name: harness-scorecard
 disable-model-invocation: true
 description: Scorecard (read-only apart from one owner-confirmed Jira label) of how well the QA harness performs — per-skill success, precision and recall from automation-review runs, skill runs, Jira and GitHub evidence.
-version: 0.1.0
+version: 0.2.0
 command: bash skills/harness-scorecard/scripts/run.sh
 ---
 

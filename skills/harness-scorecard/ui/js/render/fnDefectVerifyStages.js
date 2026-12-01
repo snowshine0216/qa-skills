@@ -8,6 +8,7 @@
 import { compactCount, duration, esc, usd } from '../format.js';
 import { NOT_RECORDED, barRow, isNum, stackedSvg } from './formalSvg.js';
 import { factText } from './fnDefectVerifyFacts.js';
+import { clipCell } from './fnDefectVerifyCells.js';
 import { modelEffortCell, modelEffortText } from './fnCostStepTickets.js';
 
 export const PHASES = Object.freeze(['Jira read', 'Build inclusion', 'Case plan', 'Case verify', 'Verdict', 'Comment post', 'Apply']);
@@ -81,7 +82,7 @@ const stageRow = (unavailable) => (s) => {
   const cost = costCell(unavailable);
   return `<tr><th scope="row">${esc(s.phase ?? s.name)}</th><td class="mono">${esc(s.name)}</td><td>${statusCell(s)}</td>
     <td class="num">${cost(s.usd, usd)}</td><td class="num">${cost(s.tokens, compactCount)}</td><td class="num">${cost(s.aiSeconds, secs)}</td>
-    <td class="num">${shown(s.wallSeconds, secs)}</td><td class="dv-model">${modelEffortCell(modelEffortOf(s))}</td><td>${esc(factText(s.facts)) || '<span class="note">—</span>'}</td></tr>`;
+    <td class="num">${shown(s.wallSeconds, secs)}</td><td class="dv-model">${modelEffortCell(modelEffortOf(s))}</td>${factText(s.facts) ? clipCell(factText(s.facts)) : '<td><span class="note">—</span></td>'}</tr>`;
 };
 
 const STAGE_HEADERS = ['Phase', 'Stage', 'Status', 'USD', 'Tokens', 'AI time', 'Wall time', 'Model · effort', 'Facts'];

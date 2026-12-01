@@ -42,10 +42,13 @@ export const verdictLegend = () => `<dl class="dv-verdict-legend" aria-label="Wh
 
 const MIX_ORDER = Object.freeze(['FIXED', 'awaitingOwner', 'NOT_FIXED', 'BLOCKED', 'NOT_TESTABLE', 'SKIPPED', 'NO_ENV']);
 
-// mix: defectVerify.mjs verdictMix. Other (a pilot verdict, none) shows only when there is one.
+const mixLabel = (id) => (id === 'other' ? 'Other' : (id === 'awaitingOwner' ? AWAITING[0] : VERDICTS[id]?.[0] ?? id));
+
+// mix: defectVerify.mjs verdictMix. Other (a pilot verdict, none) shows only when there is one. Each entry is a
+// toggle button (data-dv-verdict, aria-pressed) that filters the defect table (defectVerifyFilterController.js).
 export const verdictMixStrip = (mix) => {
   if (!mix) return '';
   const ids = mix.other ? [...MIX_ORDER, 'other'] : MIX_ORDER;
-  const item = (id) => `<li>${id === 'other' ? chip('Other', 'pending') : termChip(id)} <b>${esc(mix[id] ?? 0)}</b></li>`;
-  return `<ul class="dv-verdict-mix" aria-label="Defects by latest verdict">${ids.map(item).join('')}</ul>`;
+  const item = (id) => `<li><button type="button" class="dv-verdict-toggle" data-dv-verdict="${esc(id)}" aria-pressed="false" aria-label="Show only ${esc(mixLabel(id))}">${id === 'other' ? chip('Other', 'pending') : termChip(id)} <b>${esc(mix[id] ?? 0)}</b></button></li>`;
+  return `<ul class="dv-verdict-mix" aria-label="Defects by latest verdict; pick one or more to filter the table">${ids.map(item).join('')}</ul>`;
 };

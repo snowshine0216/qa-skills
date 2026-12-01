@@ -6,13 +6,15 @@
 // Next step and the verdict mix: defectVerifyNext.mjs (SPEC defect-verify-verdicts V1.2, V1.3).
 // The dims do not know a task-metric row's feature, so a feature filter is applied here: a defect is on the
 // features of its verify or defect lane row (none = NO_FEATURE); a batch is kept when any run it lists is.
-// Unknown stays null (sumOrNull). Runs newest first; defects by latest run date desc, then key.
+// Unknown stays null (sumOrNull). Runs newest first; defects by latest run date desc, then key. Each defect carries
+// latestDate (run day), latestAt (its start, from the run id) and verdictBucket, for Last verified and the page filters.
 import { NO_FEATURE } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
 import { verifiedDefects } from './defectLists.mjs'
 import { stageSummary, stagesOf } from './defectVerifyStages.mjs'
-import { nextStepOf, verdictMixOf } from './defectVerifyNext.mjs'
+import { bucketOf, nextStepOf, verdictMixOf } from './defectVerifyNext.mjs'
+import { runStartOf } from './defectVerifyRunTime.mjs'
 
 const SKILL = 'defect-verify'
 const BATCH = 'verify_batch'
@@ -49,7 +51,8 @@ const defectOf = (key, rows, { batched, settles }) => {
     key, latestVerdict: latest.verdict, jiraSettle, nextStep: nextStepOf({ latestVerdict: latest.verdict, jiraSettle, env: latest.env, blockedReason: latest.blockedReason, noEnvSlots: latest.noEnvSlots }),
     runs: runs.map(({ nextAction, env, blockedReason, noEnvSlots, ...run }) => run),
     totals: { usd: sumOrNull(runs.map((r) => r.usd)), aiSeconds: sumOrNull(runs.map((r) => r.aiSeconds)), ownerMinutes: sumOrNull(runs.map((r) => r.ownerMinutes)), runs: runs.length },
-    nextAction: latest.nextAction, latestDate: latest.date,
+    nextAction: latest.nextAction, latestDate: latest.date, latestAt: runStartOf(latest.id),
+    verdictBucket: bucketOf({ latestVerdict: latest.verdict, jiraSettle }),
   }
 }
 
@@ -95,7 +98,7 @@ export const defectVerify = (rows, options = {}) => {
   const defects = [...groupByKey(runRows)].map(([key, list]) => defectOf(key, list, ctx)).sort(byLatest)
   const batchKept = inFilter.filter((r) => r.facts.taskType === BATCH && (!feature || batchRunsOf(r.facts).map(keyOfRun).some(onFeature)))
   return {
-    defects: defects.map(({ latestDate, ...d }) => d),
+    defects,
     batchOverhead: batchOverheadOf(batchKept),
     stageSummary: stageSummary(defects.flatMap((d) => d.runs)),
     nextActionMix: mixOf(defects),

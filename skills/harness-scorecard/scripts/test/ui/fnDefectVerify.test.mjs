@@ -36,25 +36,25 @@ describe('Defect verify drilldown: the defect table', () => {
     expect(bodies().at(-1).classList.contains('dv-batch')).toBe(true)
   })
 
-  it('the columns: key, latest verdict, Jira settle, runs, USD, AI time, owner minutes, build inclusion and next step', () => {
+  it('the columns: key, latest verdict, last verified, Jira settle, runs, USD, AI time, owner minutes, build inclusion and next step', () => {
     const heads = [...host.querySelectorAll('table.dv-table > thead th')].map((th) => th.textContent.trim())
-    expect(heads).toEqual(['Defect', 'Latest verdict', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'])
-    expect(rowCells(bodyOf('BCIN-1'))).toEqual(['Fixed', 'Holding · 30-day window open', '2', '$0.38', '5 min', '4 min', 'VERIFY', 'none'])
+    expect(heads).toEqual(['Defect', 'Latest verdict', 'Last verified', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'])
+    expect(rowCells(bodyOf('BCIN-1'))).toEqual(['Fixed', '2026-11-25 09:00', 'Holding · 30-day window open', '2', '$0.38', '5 min', '4 min', 'VERIFY', 'none'])
   })
 
   it('unknown reads "not recorded" and an unsettled defect "not settled", never 0', () => {
     const pilot = rowCells(bodyOf('BCIN-3'))
-    expect(pilot[1]).toBe('not settled')
-    expect(pilot[4]).toBe('not recorded')
-    expect(pilot[6]).toBe('not recorded')
-    expect(rowCells(bodyOf('BCIN-4'))[3]).toBe('not recorded')
+    expect(pilot[2]).toBe('not settled')
+    expect(pilot[5]).toBe('not recorded')
+    expect(pilot[7]).toBe('not recorded')
+    expect(rowCells(bodyOf('BCIN-4'))[4]).toBe('not recorded')
   })
 
   it('the Batch overhead row carries the batch records only; defect totals are not spread', () => {
     const cells = rowCells(bodies().at(-1))
-    expect(cells[2]).toBe('2')
-    expect(cells[3]).toBe('$0.04')
-    expect(rowCells(bodyOf('BCIN-1'))[3]).toBe('$0.38')
+    expect(cells[3]).toBe('2')
+    expect(cells[4]).toBe('$0.04')
+    expect(rowCells(bodyOf('BCIN-1'))[4]).toBe('$0.38')
     const batchRuns = [...bodies().at(-1).querySelectorAll('table.dv-batch-runs tbody tr')].map((tr) => tr.cells[0].textContent.trim())
     expect(batchRuns).toEqual(['pilot-20261126T0100Z', '20261125T0100Z-claude'])
   })

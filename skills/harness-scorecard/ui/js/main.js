@@ -20,6 +20,7 @@ import { renderFunctionView, repaintFunctionPanel } from './fnView.js';
 import { clearPatch, filterPatch, pagePatch, sortPatch, tablesOf } from './tableState.js';
 import { bindEvidence } from './evidenceController.js';
 import { bindRunCost } from './runCostController.js';
+import { bindDefectVerifyFilter } from './defectVerifyFilterController.js';
 import { bindUnits } from './unitsController.js';
 import { bindDeliveryReleases } from './deliveryReleasesController.js';
 import { bindDeliverySample } from './deliverySampleController.js';
@@ -276,6 +277,7 @@ $('dd-query').value = current.ddQuery;
 bindEvents();
 bindEvidence();
 bindRunCost();
+bindDefectVerifyFilter();
 bindUnits(() => filterFromState(current).filter);
 // The Releases panel: after an add, remove or sync, the tab (and its Overview card) reload.
 bindDeliveryReleases(async () => { functionsView = await renderFunctionView(filterFromState(current).filter, null, tablesOf(current)); });
