@@ -26,7 +26,7 @@ node tools/run-dashboard/server.mjs
   run directory.
 - [`leftovers-after-s9.md`](leftovers-after-s9.md) — its §1 and §2 are **done** (v0.15.68.0); its §4
   (the stratified-5 backtest) and S11 are still open and are §5 here.
-- [`TODOS.md`](../../../TODOS.md) § *Surfaced by the dashboard-enhancements pass* — §2 and the
+- [`TODOS.md`](../../../tasks/TODOS.md) § *Surfaced by the dashboard-enhancements pass* — §2 and the
   package.json drift, recorded there at merge time.
 
 ## Work location

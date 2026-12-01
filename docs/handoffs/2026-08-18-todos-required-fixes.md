@@ -2,7 +2,7 @@
 
 ## Goal
 
-Land the slim required backlog from [`TODOS.md`](../../TODOS.md) onto `main`. Plan stages
+Land the slim required backlog from [`TODOS.md`](../../tasks/TODOS.md) onto `main`. Plan stages
 1–7 are closed. Host-ops reinstall after #757 is done. Leftovers that need a design
 decision stay in `TODOS.md`.
 

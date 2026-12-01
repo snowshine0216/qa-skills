@@ -25,9 +25,9 @@ The fail-fast probe found a **materially simpler fix** than the seeder this plan
 
 ## Context (required)
 
-**Symptom.** BCIN-8194's QA plan expands to **283 browser units / 617 checks** with `secondary_units: 0`. Verified at source: [qa_plan_final.md](../../../output/qa-plan-orchestrator/BCIN-8194/qa_plan_final.md) has 107 scenarios, **89 of which list Report+Document+Dashboard on one `Applies to:` line** (near-perfect triplication).
+**Symptom.** BCIN-8194's QA plan expands to **283 browser units / 617 checks** with `secondary_units: 0`. Verified at source: [qa_plan_final.md](../../output/qa-plan-orchestrator/BCIN-8194/qa_plan_final.md) has 107 scenarios, **89 of which list Report+Document+Dashboard on one `Applies to:` line** (near-perfect triplication).
 
-**Why (root cause, fully traced).** BCIN-8194 is `feature_type: parity-port` ([coverage_spine.json](../../../output/qa-plan-orchestrator/BCIN-8194/coverage_spine.json), `legacy_reference: "MicroStrategy Web History List subscription"`). Its risk derivation draws **only from change evidence** — `phase3.mjs:90` ("Jira defects, design matrices, GitHub changed conditions, shared consumers, platform branches"). A parity port off a legacy capability matrix has **no `github_traceability_*.md`** (confirmed absent) and no change rows, so the phase-3 subagent emitted a ledger with **no `risk_vectors[]` key** (confirmed). The chain then goes inert:
+**Why (root cause, fully traced).** BCIN-8194 is `feature_type: parity-port` ([coverage_spine.json](../../output/qa-plan-orchestrator/BCIN-8194/coverage_spine.json), `legacy_reference: "MicroStrategy Web History List subscription"`). Its risk derivation draws **only from change evidence** — `phase3.mjs:90` ("Jira defects, design matrices, GitHub changed conditions, shared consumers, platform branches"). A parity port off a legacy capability matrix has **no `github_traceability_*.md`** (confirmed absent) and no change rows, so the phase-3 subagent emitted a ledger with **no `risk_vectors[]` key** (confirmed). The chain then goes inert:
 
 1. `phase3RiskGate.mjs:99-104` — `riskVectors === null` + zero change rows → returns (legacy-inert).
 2. `executionContractEmission.mjs:128` — `if (parsed.riskVectors === null) return null` → **no `qa_execution_contract.json` sidecar** written at phase 7 (`phase7PlanPromotion.mjs:96`).

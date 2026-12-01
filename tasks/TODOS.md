@@ -1,9 +1,9 @@
 # TODOS
 
 Active required work only. Completed, deferred, and outdated items were archived
-2026-08-18 to [`docs/archive/2026-08-18-todos-pre-cleanup.md`](docs/archive/2026-08-18-todos-pre-cleanup.md).
+2026-08-18 to [`docs/archive/2026-08-18-todos-pre-cleanup.md`](../docs/archive/2026-08-18-todos-pre-cleanup.md).
 Required-fixes stages 1–7 landed on `cursor/1b5b2eee` (plan
-[`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](docs/superpowers/plans/2026-08-18-todos-required-fixes.md));
+[`docs/superpowers/plans/2026-08-18-todos-required-fixes.md`](../docs/superpowers/plans/2026-08-18-todos-required-fixes.md));
 checked items below are that landing record. Open leftovers were never in those
 plan milestones.
 
@@ -100,7 +100,7 @@ local-evidence followup remains with those owning workflows.
 
 ## Followups — BCIN-9446 QBT run improvements (v0.17.3.29)
 
-Plan: [`docs/plans/2026-09-11-qbt-9446-followups.md`](docs/plans/2026-09-11-qbt-9446-followups.md).
+Plan: [`docs/plans/2026-09-11-qbt-9446-followups.md`](../docs/plans/2026-09-11-qbt-9446-followups.md).
 
 - [x] **Stamp producer identity onto live v3 `artifact_ready` / typed deps / projected units** so consume-compat and lane affinity run on real dispatches, not only injected tests. (`fix/qbt-9446-followups-s2`)
 - [x] **Instrument scheduler wait reasons** for the 10h43m no-active-unit gap before changing lane fill or dropping authoring prerequisites. (`fix/qbt-9446-followups-s3`)
@@ -115,12 +115,12 @@ Plan: [`docs/plans/2026-09-11-qbt-9446-followups.md`](docs/plans/2026-09-11-qbt-
 
 Parked programs (do not copy items here):
 
-- QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
-- Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
+- QPO frozen-evidence → [`docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md`](../docs/superpowers/plans/2026-08-11-qpo-golden-v1-unified-lane.md)
+- Knowledge Review Center → [`docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md`](../docs/handoffs/2026-08-10-knowledge-dashboard-inline-review-ui-corrected.md)
 
 ## Followups — QPO human-readable Iterates (v0.17.3.26)
 
-Plan: [`docs/plans/2026-09-08-qpo-human-readable-iterates.md`](docs/plans/2026-09-08-qpo-human-readable-iterates.md).
+Plan: [`docs/plans/2026-09-08-qpo-human-readable-iterates.md`](../docs/plans/2026-09-08-qpo-human-readable-iterates.md).
 
 - [ ] **Substring false positives on spine product-language.** `IMPLEMENTATION_TOKENS` (`hook`, `service`, …) match inside product words (`webhook`, `filter service`).
 - [ ] **Concatenated / lowercase SetTemplate still parks.** `skipSetTemplate` and `settemplate` miss `\bSetTemplate\b`; camelCase without whitespace also passes.
@@ -149,7 +149,7 @@ Trends retired on 2026-10-26; these entries are historical.
 
 ## Followups — QPO Phase 7 double-generation (v0.17.3.22)
 
-Plan: [`docs/plans/2026-09-07-qpo-phase7-double-generation.md`](docs/plans/2026-09-07-qpo-phase7-double-generation.md). Stage 3 ships on `fix/qpo-phase7-double-generation-s3`.
+Plan: [`docs/plans/2026-09-07-qpo-phase7-double-generation.md`](../docs/plans/2026-09-07-qpo-phase7-double-generation.md). Stage 3 ships on `fix/qpo-phase7-double-generation-s3`.
 
 - [x] **Stage 2 — executable cores before v5-draft.** After ingest, unresolved in-scope claims re-open a non-empty workbook; unique source-closed cores append without asking.
 - [x] **Stage 3 — covering join is a 5b gate.** Untyped `other_payload` is dropped from `renderExpected`; 5b accept cannot COMPLETE a draft that fails `joinCoverings`.

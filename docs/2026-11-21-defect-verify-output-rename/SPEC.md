@@ -1,6 +1,6 @@
 # Spec: Defect-verify skill: output root, migration, rename (V1)
 
-Status: approved, rev 2 (2026-11-21). Source: `docs/handoffs/2026-11-21-ready-defects-output-and-rename.md`.
+Status: approved, rev 2 (2026-11-21). Source: [ready-defects handoff](../handoffs/2026-11-21-ready-defects-output-and-rename.md).
 Owner decisions 2026-11-21: name `defect-verify`; the scorecard keeps `rtt-verify` as its function label;
 standalone issue-confirmation writes to `output/strategy-test/<KEY>/<run>/`; the env var is renamed;
 only the folders created today are migrated; every step records a trace (time, tokens, cost).

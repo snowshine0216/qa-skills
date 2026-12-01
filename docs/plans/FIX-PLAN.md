@@ -30,10 +30,10 @@ Two independent placement engines each assume a *single* grammar, so both fall t
 an EOF append:
 
 **D1a — `--refine` apply.** `findSectionInsertionPoint`
-([applyRefineBlocks.mjs:51-69](skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:51))
+([applyRefineBlocks.mjs:51-69](../../skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:51))
 scans `BULLET_RE` lines only. A disposition targeting `Pre-Requisites` / `Test Users` can
 never match a heading-shaped section → `null` → `insertAddBlock` appends a duplicate bullet
-section at EOF ([:78](skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:78)).
+section at EOF ([:78](../../skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:78)).
 
 **D1b — partial match also EOF-appends.** Category found at indent 0 but subcategory absent
 still returns `null`, so a whole **duplicate category** lands at EOF instead of a new
@@ -41,28 +41,28 @@ subcategory under the existing one. This is what produced the second orphan
 (`- Out of Scope / Assumptions`, whose real home is the bullet at `qa_plan_final.md:429`).
 
 **D1c — marker hardcoded.** `buildScenarioLines` / `buildAddBlock`
-([:34](skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:34),
-[:44](skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:44)) always emit
+([:34](../../skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:34),
+[:44](../../skills/qa-plan-orchestrator/scripts/lib/refine/applyRefineBlocks.mjs:44)) always emit
 `- `. Every refine-added scenario therefore lands as `- <P#>` in a document where all 40
 scenario lines are `* <P#>`.
 
 **D1d — added scenarios have no steps or oracles.** `buildScenarioLines` renders only the
 title plus an optional `Applies to:` line, and the disposition schema
-([refineDispositions.mjs:26-41](skills/qa-plan-orchestrator/scripts/lib/refine/refineDispositions.mjs:26))
+([refineDispositions.mjs:26-41](../../skills/qa-plan-orchestrator/scripts/lib/refine/refineDispositions.mjs:26))
 has no steps field at all — the agent has nowhere to put them. A refine-added scenario is
 structurally unexecutable by construction.
 
 **D1e — nothing lints the output.** `parseLintBaseline`
-([:12-23](skills/qa-plan-orchestrator/scripts/lib/refine/parseLintBaseline.mjs:12)) checks
+([:12-23](../../skills/qa-plan-orchestrator/scripts/lib/refine/parseLintBaseline.mjs:12)) checks
 only `indent % 4`, and runs only on the **baseline** at step 0
-([refine.mjs:44-48](skills/qa-plan-orchestrator/scripts/lib/refine.mjs:44)) — never on the
+([refine.mjs:44-48](../../skills/qa-plan-orchestrator/scripts/lib/refine.mjs:44)) — never on the
 assembled plan before `commitRefinedRound` writes it. `- <P1>` at indent 8 is `8 % 4 === 0`,
 so the corruption passes both `REFINE_APPLIED` and the next run's `REFINE_NOOP`.
 
 **Same defect, second engine (verified live, not inferred).** `mergeInjections`
-([mergeXfInjections.mjs:29-39](skills/qa-plan-orchestrator/scripts/lib/xfAudit/mergeXfInjections.mjs:29))
+([mergeXfInjections.mjs:29-39](../../skills/qa-plan-orchestrator/scripts/lib/xfAudit/mergeXfInjections.mjs:29))
 matches `^## <category>` only, and `insertCanonicalSection`
-([:46,:69](skills/qa-plan-orchestrator/scripts/lib/xfAudit/mergeXfInjections.mjs:46)) hunts
+([:46,:69](../../skills/qa-plan-orchestrator/scripts/lib/xfAudit/mergeXfInjections.mjs:46)) hunts
 for `##`-shaped anchors before appending at EOF. Evidence from this run:
 `drafts/qa_plan_phase4_5_r1.md` contains **both** `- Core Functional Flows` (line 67, the
 real category) **and** `## Core Functional Flows` (line 429 of a 444-line file, appended
@@ -71,15 +71,15 @@ after `## Journey Synthesis Table`). That is the 2026-07-24 hand-fixed bug, stil
 ### D2 — Gap A: sibling citations are instructed but never enforced
 
 `siblingPlansBlock`
-([spineResolverPromptBlocks.mjs:41](skills/qa-plan-orchestrator/scripts/lib/spine/spineResolverPromptBlocks.mjs:41))
+([spineResolverPromptBlocks.mjs:41](../../skills/qa-plan-orchestrator/scripts/lib/spine/spineResolverPromptBlocks.mjs:41))
 tells the resolver a sibling-justified row MUST carry `sibling:<page-id>#page`. Nothing
 checks that it did. The detection half already works correctly:
 `deriveSiblingSourceAccounting`
-([provenance.mjs:122-129](skills/qa-plan-orchestrator/scripts/lib/sibling/provenance.mjs:122))
+([provenance.mjs:122-129](../../skills/qa-plan-orchestrator/scripts/lib/sibling/provenance.mjs:122))
 emits `outcome: "empty"` when zero rows cite a selected artifact — and it did, for 5 fetched
 and selected Confluence pages. But `empty` is inert: only the *capability* source has a
 "required means consumed" gate (`validateRequiredCapabilityConsumption`,
-[spineCompletenessContract.mjs:55-66](skills/qa-plan-orchestrator/scripts/lib/spine/spineCompletenessContract.mjs:55)).
+[spineCompletenessContract.mjs:55-66](../../skills/qa-plan-orchestrator/scripts/lib/spine/spineCompletenessContract.mjs:55)).
 Invalid sibling tokens hard-fail; *absent* ones cost nothing.
 
 ### D3 — Gap B: the collapse rubric checks citation resolvability, not topical support
@@ -96,52 +96,52 @@ The primitive for a stronger check already exists: `fixtureFeasibilityGate.mjs:4
 ### D4 — Gotcha 1: phase 2.5 cannot converge under `SPAWN_BRIDGE=orchestrator`
 
 `dispatchAttempt`
-([siblingSpineGate.mjs:122-134](skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:122))
+([siblingSpineGate.mjs:122-134](../../skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:122))
 calls `attemptIdFactory()` — defaulted to `randomUUID`
-([:168](skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:168)) — on **every
+([:168](../../skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:168)) — on **every
 invocation**, and the resulting `attemptId` is baked into `paths.path`, which is
 `runSingleAgent`'s cache key. So each `--resume` asks for a file at a brand-new UUID path,
 misses the cache, re-dispatches, and re-throws `OrchestratorSpawnSignal`. The attempt the
 previous round actually wrote is orphaned at its old path and never read again. The loop only
 ends when `decideSiblingSpineGate` returns `reuse`/`grandfather`
-([:173,:182](skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:173)), which
+([:173,:182](../../skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:173)), which
 is why hand-stamping `sibling_manifest_digest` — the field `dispatchAttempt` itself injects at
-[:156](skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:156) — was the only
+[:156](../../skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:156) — was the only
 exit.
 
 Note the rejection path already renames a bad attempt to `<id>.invalid.json`
 (`markAttemptInvalid`,
-[:108-111](skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:108)). That
+[:108-111](../../skills/qa-plan-orchestrator/scripts/lib/spine/siblingSpineGate.mjs:108)). That
 rename is a durable, monotonic record of "this attempt was rejected" — the exact signal a
 deterministic id needs in order to advance only when it should.
 
 ### D5 — Gotcha 2: spine value-form flip between phases
 
 `spineCoverageValidator.mjs` builds `new Set(d.values || [])`
-([:8](skills/qa-plan-orchestrator/scripts/lib/spine/spineCoverageValidator.mjs:8)) and
+([:8](../../skills/qa-plan-orchestrator/scripts/lib/spine/spineCoverageValidator.mjs:8)) and
 compares members directly against scenario strings
-([:89,:125](skills/qa-plan-orchestrator/scripts/lib/spine/spineCoverageValidator.mjs:89)). Fed
+([:89,:125](../../skills/qa-plan-orchestrator/scripts/lib/spine/spineCoverageValidator.mjs:89)). Fed
 Task-4B object-form values (`{value, role, feasibility, observability}`) every membership test
 fails — the Set holds objects, stringifying to `[object Object]`. Phase 5a's fixture gate and
 phase 7's emission need that same object form, so the two consumers genuinely disagree about
 the shape, and the run had to be hand-normalized between 5b and 6.
 
 `spineValueString(entry)`
-([spineValueNormalizers.mjs:31](skills/qa-plan-orchestrator/scripts/lib/spine/spineValueNormalizers.mjs:31))
+([spineValueNormalizers.mjs:31](../../skills/qa-plan-orchestrator/scripts/lib/spine/spineValueNormalizers.mjs:31))
 already accepts both forms. Nothing calls it at this boundary.
 
 ### D6 — Gotcha 7: the classifier handshake is a three-way path disagreement
 
 | Side | Path it believes in |
 |---|---|
-| Prompt ([objectsManifestPrompt.mjs:11,24](skills/qa-plan-orchestrator/scripts/lib/objectsManifestPrompt.mjs:11)) | run-root `objects_to_create.json` |
-| Agent role doc ([qa-dep-classifier.agent.md:17-19](.claude/agents/qa-dep-classifier.agent.md:17)) | `.staging/objects-to-create/classifier-output.json`, "**never** … at the run root" |
-| Emitter ([objectsManifestEmitter.mjs:164,170](skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:164)) | waits on run-root; `runSingleAgent`'s cache key is a *third* path, `objects_classifier_output.md` |
+| Prompt ([objectsManifestPrompt.mjs:11,24](../../skills/qa-plan-orchestrator/scripts/lib/objectsManifestPrompt.mjs:11)) | run-root `objects_to_create.json` |
+| Agent role doc ([qa-dep-classifier.agent.md:17-19](../../.claude/agents/qa-dep-classifier.agent.md:17)) | `.staging/objects-to-create/classifier-output.json`, "**never** … at the run root" |
+| Emitter ([objectsManifestEmitter.mjs:164,170](../../skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:164)) | waits on run-root; `runSingleAgent`'s cache key is a *third* path, `objects_classifier_output.md` |
 
 The role doc is the agent's system prompt, so it wins over the task prompt: the agent writes
 staging, the emitter's `existsSync(outputPath)` check at
-[:170](skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:170) fails, and the
-inline text fallback at [:173](skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:173)
+[:170](../../skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:170) fails, and the
+inline text fallback at [:173](../../skills/qa-plan-orchestrator/scripts/lib/objectsManifestEmitter.mjs:173)
 has no output to parse on the orchestrator path — so the emitter reports
 `produced no objects_to_create.json` while a perfectly good manifest sits in `.staging/`.
 Hence the hand-copy plus hand-writing `objects_classifier_output.md`.
@@ -316,7 +316,7 @@ Run from the **main repo** (`node_modules` and `.env` live there), Node 22+ via 
   all 11 risk vectors depend on. Deferred pending a decision on whether to restructure oracle
   parsing rather than patch the join.
 - **Gotcha 6** (phase-7 sidecar forced emission with no deferral state,
-  [executionContractEmission.mjs:143](skills/qa-plan-orchestrator/scripts/lib/execution/executionContractEmission.mjs:143))
+  [executionContractEmission.mjs:143](../../skills/qa-plan-orchestrator/scripts/lib/execution/executionContractEmission.mjs:143))
   — a real defect, but the fix adds a new contract state that `qa-browser-test` must also
   understand, so it needs its own cross-skill design pass. The sidecar being unbuildable at
   planning time is *correct*; having no way to say so is the bug.
