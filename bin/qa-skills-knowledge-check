@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# qa-skills-knowledge-check — Does the main checkout hold unshared knowledge/ changes?
+#
+# Output (one line or nothing, always exit 0; consumed by bin/qa-skills-hook and qa-skills update):
+#   KNOWLEDGE_PENDING <n-files>
+#
+# Counts new, modified and deleted paths under knowledge/ in the MAIN checkout
+# (collect/compile write there, never into a linked worktree). Gitignored derived
+# files (_catalog.json, _index.md, _retrieval.log.jsonl) are excluded by git itself.
+#
+# Env: QA_SKILLS_MAIN_ROOT overrides the main-root resolution.
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+resolve_root() {
+  if [ -n "${QA_SKILLS_MAIN_ROOT:-}" ]; then
+    printf '%s\n' "$QA_SKILLS_MAIN_ROOT"
+    return
+  fi
+  # shellcheck source=lib/run-trace/mainRoot.sh
+  source "$SCRIPT_DIR/lib/run-trace/mainRoot.sh" 2>/dev/null || return 1
+  qa_skills_main_repo_root "$SCRIPT_DIR"
+}
+
+main() {
+  local root count
+  root="$(resolve_root)" || return 0
+  [ -d "$root/knowledge" ] || return 0
+  git -C "$root" rev-parse --show-toplevel >/dev/null 2>&1 || return 0
+  [ "$(git -C "$root" rev-parse --show-toplevel 2>/dev/null)" = "$(cd "$root" && pwd -P)" ] || return 0
+  count="$(git -C "$root" status --porcelain --untracked-files=all -- knowledge/ 2>/dev/null | wc -l | tr -d ' ')"
+  [ "${count:-0}" -gt 0 ] && echo "KNOWLEDGE_PENDING $count"
+  return 0
+}
+
+main
+exit 0
