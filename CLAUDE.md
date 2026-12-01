@@ -288,6 +288,7 @@ Key routing rules:
 - Engineering work → the agent-skills lifecycle in AGENTS.md rule 6 (spec → plan → build → review → ship). The TDD rules above are this repo's form of `test-driven-development`.
 - Jira operations → invoke jira-cli; Confluence publishing → invoke confluence; GitHub operations → invoke github
 - Deploy, push, create PR → follow the user's explicit request and repository ownership/protection checks
+- Merge a PR → `qa-skills merge <pr>` (AGENTS.md rule 8, ADR 0063), never a raw PR merge: it merges, then releases from the CHANGELOG `## Unreleased` entry the PR added. Never bump `VERSION` or `MIN_VERSION` by hand. A `PreToolUse` hook (`.claude/hooks/route-merge-to-release.mjs`) blocks the raw merge
 
 ## Agent skills
 
