@@ -4812,6 +4812,251 @@
         "last_seen_at": "2026-09-10T10:45:40.000Z",
         "deep": true
       }
+    },
+    {
+      "position": 393,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_Plain",
+        "object_type": "report",
+        "capabilities": [
+          "normal",
+          "standard-report",
+          "attribute",
+          "metric",
+          "no-filter",
+          "no-page-by"
+        ],
+        "notes": "Copy of RPT_BCIN6386_NoDeps with Year moved from page-by to Report Objects and Subcategory added. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "grid": {
+          "page_by": [],
+          "rows": [
+            {
+              "name": "Region",
+              "kind": "attribute"
+            },
+            {
+              "name": "Category",
+              "kind": "attribute"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Revenue",
+              "kind": "metric"
+            },
+            {
+              "name": "Cost",
+              "kind": "metric"
+            },
+            {
+              "name": "Profit",
+              "kind": "metric"
+            }
+          ],
+          "report_objects": [
+            {
+              "name": "Year",
+              "kind": "attribute"
+            },
+            {
+              "name": "Subcategory",
+              "kind": "attribute"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        },
+        "last_seen_at": "2026-12-01T07:53:50.280Z"
+      }
+    },
+    {
+      "position": 394,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_Filters",
+        "object_type": "report",
+        "capabilities": [
+          "normal",
+          "report-filter",
+          "view-filter",
+          "report-limit"
+        ],
+        "notes": "Copy of RPT_BCFR6864_Plain; report filter Category In {Books, Movies}; view filter Category <> Movies; report limit Revenue > 0. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:50.386Z"
+      }
+    },
+    {
+      "position": 395,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_FFSQL",
+        "object_type": "report",
+        "capabilities": [
+          "freeform-sql"
+        ],
+        "notes": "Freeform SQL report. The kinds of id, cost111 and dollar are not known yet (recorded as other); confirm on reopen. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "grid": {
+          "rows": [
+            {
+              "name": "dollar subcat",
+              "kind": "attribute"
+            }
+          ],
+          "columns": [
+            {
+              "name": "sales",
+              "kind": "metric"
+            }
+          ],
+          "report_objects": [
+            {
+              "name": "id",
+              "kind": "other"
+            },
+            {
+              "name": "cost111",
+              "kind": "other"
+            },
+            {
+              "name": "dollar",
+              "kind": "other"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        },
+        "last_seen_at": "2026-12-01T07:53:50.481Z"
+      }
+    },
+    {
+      "position": 396,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_MDX",
+        "object_type": "report",
+        "capabilities": [
+          "mdx",
+          "prompt"
+        ],
+        "notes": "Copy of RPT_Mdx; prompted. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "grid": {
+          "rows": [
+            {
+              "name": "Call Center Hierarchy",
+              "kind": "hierarchy"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Cost",
+              "kind": "metric"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        },
+        "last_seen_at": "2026-12-01T07:53:50.573Z"
+      }
+    },
+    {
+      "position": 397,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_MTDI",
+        "object_type": "report",
+        "capabilities": [
+          "mtdi",
+          "cube",
+          "imported-dataset"
+        ],
+        "notes": "Report on an imported (MTDI) cube; owner: Grade plus columns such as 143. Columns not recorded until a run reopens it. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "grid": {
+          "rows": [
+            {
+              "name": "Grade",
+              "kind": "attribute"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        },
+        "last_seen_at": "2026-12-01T07:53:50.662Z"
+      }
+    },
+    {
+      "position": 399,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "RPT_BCFR6864_PromptElem",
+        "object_type": "report",
+        "capabilities": [
+          "attribute-element-prompt",
+          "prompt"
+        ],
+        "notes": "Copy of RPT_NormalElementPrompt; element list prompt on Category. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:50.839Z"
+      }
     }
   ]
 }

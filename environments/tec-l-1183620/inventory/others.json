@@ -1668,6 +1668,29 @@
         "notes": "maskingPolicy {type:custom,symbol:*,showFirst:0,showLast:2}; users: ai-admin-3 = masking_and_allow_unmasking only.",
         "last_seen_at": "2026-11-28T06:09:34.764Z"
       }
+    },
+    {
+      "position": 402,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "TPL_BCFR6864",
+        "object_type": "template",
+        "capabilities": [
+          "report-template"
+        ],
+        "notes": "Saved As Template from RPT_BCFR6864_Plain. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:51.112Z"
+      }
     }
   ]
 }
