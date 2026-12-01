@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.4.0 — 2026-12-01
+
 ### Changed
 - Knowledge inbox folded: every `drafts/inbox.md` entry was either promoted into its owning skill (strategy-test interaction and Library/WebStation domain topics, a new `library/dashboard-caches.md`, qa-test-plan and qa-test-run references, defect-verify, strategy-object-inventory, eks-env, github, jira-cli, customer-defect-triage, qa-wdio-author, and a new `environments/tec-l-1183620/README.md`) or dropped as deprecated (Magpie routing, retired qa-browser-test / qa-plan-orchestrator / golden-oracle / Customer Defect Trends, and run-scoped owner decisions). The inbox is now empty.
 
