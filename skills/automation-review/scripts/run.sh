@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "${SCRIPT_DIR}/../../../lib/freshness/minVersionGate.sh"
+qa_skills_min_version_gate || exit 3
 
 # --help is answered by bash alone (no node runtime needed).
 if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
