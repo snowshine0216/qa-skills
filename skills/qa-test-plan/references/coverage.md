@@ -2,6 +2,11 @@
 
 Use these questions on every feature. Evidence establishes applicability; add only supported checks and put unknown scope or expected behavior in Open questions. Explain meaningful exclusions without padding the case list. Collapsing values to one representative needs a stated reason.
 
+## Coverage sources
+
+- Sibling plans: every feature since 25.04 is catalogued, with its QA summary, QA plan and tickets, on the Confluence CQT `0_Feature` page (page id `4895441192`). Mine sibling plans there for recurring coverage dimensions.
+- Parity features (a legacy Developer or BI Web capability re-implemented in Library) have no ticket or plan trail. Their coverage source is the legacy capability as documented in KB articles at `community.strategy.com/article/KB<id>-…` or the static `www2.strategy.com/producthelp/…` pages. Confluence search does not surface KB articles. Community article pages are a client-rendered SPA, so a plain HTTP fetch returns only page chrome; the producthelp pages fetch as plain HTML.
+
 ## Interrogation axes
 
 Use sourced capability dimensions and relevant sibling plans first, then this product backstop. Select values relevant to the feature; the bank alone does not establish support or an expected result. Platform coordinates and legal modes are in the surfaces and objects guide.
@@ -56,6 +61,13 @@ The cheap set is the clean saved open plus the edit-then-execute variant on the 
 ## Value boundaries
 
 Consider temporal, null-or-absent, zero/falsy, unknown-enum fallback, delimiter/special-character, and locale-format boundaries. Select only feature-relevant values; keep an unspecified fallback, threshold, or exact rendering result as a question. For a new visible transition, establish trigger → affected property → expected transition → observable oracle; presence alone may miss the behavior. Cover localized dialog strings when dialogs apply.
+
+## Subscription features
+
+- Subscriptions are a consumption-mode activity on every content type: spread `Applies to:` over Report, Document and Dashboard at `consumption`, even though the subscription is created in an editor dialog.
+- Round-trip a snapshot subscription across surfaces in both directions: create in Library → verify and trigger in BI Web (report, document and dashboard); create in BI Web → verify, edit and trigger in Library. Read parity on the far surface is not enough; the risk is a surface dropping a setting (such as notification suppression) or forking the record.
+- Check the Workstation Subscriptions list for any subscription-type change, even when no design names it; expected results follow consistency with Library.
+- Performance is out of scope unless a latency target is stated. Connection interruption and recovery belong under Error handling.
 
 ## Journey sizing
 

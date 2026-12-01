@@ -135,6 +135,8 @@ iframeDoc.querySelector("[row-id=\"C82C6B1011D2894CC0009D9F29718E4F\"] input[typ
 
 After clicking the "Roles and Privileges" panel item, the roles list also renders as ag-grid. Find and check the desired role row by name (e.g. "Web Analyst").
 
+A custom privilege-restricted role must still carry the baseline Library privileges (`Web user` 18, `Use Library Web` 267) or its user is logged out with "No Access". Role privileges can be edited over REST; assigning the role to a user is done here. See [../library/api-patterns.md](../library/api-patterns.md#security-roles-privilege-restricted-fixtures).
+
 ## Save flow
 
 1. Click the **Save** button inside the iframe:

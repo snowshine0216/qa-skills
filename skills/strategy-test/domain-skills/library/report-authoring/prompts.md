@@ -14,6 +14,21 @@ const dlg=document.querySelector('.mstrmojo-SaveAsEditor');
 
 Evidence: Library 26.08 (11.6.0800), report editor Save As on the PROMPTED report QA-ExprConst-Prompt-Report (4AF45C26704ECCD74D506AA3B7176761). The .mstrmojo-SaveAsEditor dialog rendered a third inline block 'Prompt Options' below .mstrmojo-certify-checkbox/.mstrmojo-setAsTemplate-checkbox: a checkbox 'Keep this report prompted' (.mstrmojo-CheckBox.chkBox, role=checkbox, aria-checked DEFAULT true) plus a 2-way radio group of .item nodes ('and use current answers as default' aria-checked=true + class 'item selected' by DEFAULT; 'and discard current answers' aria-checked=false). Clicking the discard .item flipped aria-checked to true and the sibling to false; clicking back restored it - the radio actuates on a plain click of the .item node itself (no label-vs-row no-op seen here, unlike .mstrmojo-CheckBox rows). States survived folder navigation in the same dialog.
 
+## On a non-prompted report the Save-As dialog HIDES (does not remove) the Prompt Options block and leaves a stale aria-checked="true" on it, so reading it reports "still prompted" falsely. Gate any read on visibility; aria-checked is an INPUT oracle on the live dialog only, never an OUTCOME oracle for the saved object. On a PROMPTED source the saveAs body is discriminating for 'Keep this report prompted': unchecked => all promptOptions flags false, checked => all true.
+
+```text
+const vis=e=>e.offsetHeight>0;   // hidden block: offsetHeight 0, rect 0x0, and dlg.innerText omits it
+const kp=[...dlg.querySelectorAll('[role=checkbox]')].find(e=>/Keep this report prompted/.test(e.textContent));
+kp && vis(kp) ? kp.getAttribute('aria-checked') : 'n/a (non-prompted)';
+# outcome oracle: POST .../instances/saveAs body promptOptions, or a fresh /edit + Resume of the new object
+```
+
+Evidence: Library 26.08 (11.6.0800) report editor Save As, prompted and non-prompted sources, tec-l-1183620.
+
+## Personal answers are PER USER, so a consumption-mode open is not a reliable "does it prompt?" oracle: a remembered personal answer left by any session of the same user runs the report without prompting. Use /edit + Resume as the control, or a dedicated user.
+
+Evidence: Library 26.08 (11.6.0800); a prompted source opened in consumption ran silently with a personal answer saved by another session of the same user.
+
 ## promptOptions.saveAsWithAnswers IS a discriminating oracle for the Save-As 'discard current answers' radio (false=discard, true=keep-as-default) - it is NOT the non-discriminating flag that earlier runs assumed.
 
 ```text

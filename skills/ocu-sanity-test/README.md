@@ -49,4 +49,7 @@ Object names are suffixed per run (`D01_Lizhu_<runid>`) and cleaned up at the en
 
 ## Dev
 - Tests: `npm run test:vitest` (pure lib + boundary-mocked runner + preflight smoke).
+  The suite prints `[OIDC] Complete the login in the browser window … up to 300s` from a
+  mocked handler; it is not waiting on a real login. If a large vitest batch stalls, split it
+  rather than chasing that line.
 - Handlers are live-verified (Task 14 in the plan), not unit-tested.

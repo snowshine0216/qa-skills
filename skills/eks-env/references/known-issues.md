@@ -34,6 +34,7 @@ FieldManagerConflict, PA warehouse migration, MSIReg corruption) see
 | Upgrade frozen, gen gap, NO `can not be recovered` events, services CrashLooping | [Wedged operator pod](#wedged-operator-pod-vs-service-blocks-finalization) |
 | `.status.errorMessage` lists **every** service `NOT_FOUND`, env `OUTAGE`, all pods Running | [microstrategyVersion ahead of the operator](#microstrategyversion-ahead-of-the-operators-shipped-charts-and-tags) |
 | `UPGRADE`/`FAILED` `cannot re-use a name that is still in use`, env stays RUNNING on the old version, no orphan helm lock | [Operator took the install branch](#cannot-re-use-a-name-that-is-still-in-use--operator-took-the-install-branch) |
+| `OPERATOR_ERROR` `helm upgrade ...-autobot2 ... autobot-26.07.tgz` `nil pointer evaluating ... existingIngressGateway.enabled` | [autobot-26.07 chart nil pointer](#autobot-2607-chart-nil-pointer--operator-2608228-ships-a-broken-chart) |
 | `integrityService is CrashLoopBackOff` / `SERVICE_DISRUPTION`, often right after a version rollback | [Test Center migrator skipped upgrade DDL](debug.md#common-failure-integrity-service-crashloopbackoff-test-center-migrator-skipped-upgrade-ddl) |
 | iserver `Init:0/6` with **0 restarts**, `references non-existent secret key: license-update-key` | [Chart-vs-out-of-band secret drift](debug.md#common-failure-chart-vs-out-of-band-secret-drift-references-non-existent-secret-key) |
 
@@ -762,6 +763,20 @@ Confirm the operator's real inventory before picking the value if you are unsure
 -- ls /home/mstr/operator/helm`. The alternative is an admin upgrade of the operator to a
 26.09-capable build.
 
+**Prevention.** The CRD and webhook accept any version string; the breakage only shows
+afterwards. Before setting a `microstrategyVersion` you have not deployed before, list the
+supported versions from the ConfigMap keys (source of truth):
+
+```bash
+kubectl --context sa-context-Cluster-CTC -n mstr-operator get cm mstr-env-config -o json \
+  | python3 -c 'import json,sys; print("\n".join(sorted(json.load(sys.stdin)["data"])))'
+```
+
+A pinned `spec.imageTags` block (`eks-jfrog`) does not remove the need for a valid version:
+cluster-infra images (istio `pilot`/`proxyv2`, cert-manager, keda, prometheus,
+`redis-cluster`, `mstr-operator`) are in `tags-cmc-<ver>.json` but not in the devops
+`docker/tags` set that `eks-jfrog` pins, so they still resolve through the version.
+
 **Do NOT.**
 - Do NOT chase the individual `NOT_FOUND` services. It is a version-label problem; the
   services are fine and the list is an artifact of the tags file failing to load.
@@ -830,3 +845,54 @@ kubectl patch mstrenvironment "$CR" -n "$NS" \
   and one did not, the operator is healthy, this env was simply unlucky, and a restart is
   the wrong lever (and carries the ACR and informer-race risks above).
 - Do NOT hunt for a stuck helm release to delete — there isn't one.
+
+---
+
+## autobot-26.07 chart nil pointer — operator 26.08.228 ships a broken chart
+
+**Symptom.** Env goes `OPERATOR_ERROR` on a reconcile with
+`Exec helm upgrade <release>-autobot2 /home/mstr/operator/helm/autobot-26.07.tgz ... failed:
+UPGRADE FAILED: template: autobot/charts/ai-engine-ingestion-service/templates/deployment.yaml:
+... <.Values.global.existingIngressGateway.enabled>: nil pointer evaluating interface {}.enabled`.
+Only envs with `spec.autoBot.version: "26.07"` are exposed; envs with no `spec.autoBot`
+block cannot hit it.
+
+**Root cause.** A chart packaging regression in operator image `mstr-operator:26.08.228`:
+`autobot-26.07.tgz` dereferences `.Values.global.existingIngressGateway.enabled`, but no
+`values.yaml` in the chart defines `existingIngressGateway`, and the operator's own values
+do not supply it. `autobot-26.08.tgz` adds the default
+(`global.existingIngressGateway.enabled: false`) and renders. The env looks healthy until
+the first reconcile after the operator rollout, so it reads as "my upgrade broke it" when
+the trigger is *any* reconcile under the new operator pod.
+
+**Fix.** Bump `spec.autoBot.version` to `"26.08"` (`tags-autobot-cmc-26.08.json` exists;
+images are m2608). There is no values-level workaround: the CR has no field for arbitrary
+autobot chart values.
+
+```bash
+kubectl patch mstrenvironment "$CR" -n "$NS" \
+  --field-manager=fabric8-kubernetes-client --type=merge \
+  --patch '{"spec":{"autoBot":{"version":"26.08"}}}'
+```
+
+**Blast radius sweep** — which envs set autoBot at all:
+
+```bash
+for kc in "$EKS_DIR"/env-*.kubeconfig; do
+  ns=$(basename "$kc" .kubeconfig)
+  KUBECONFIG=$kc kubectl get mstrenvironment -n "$ns" \
+    -o jsonpath='{range .items[*]}{.metadata.name}{"  autoBot="}{.spec.autoBot.version}{"\n"}{end}' 2>/dev/null
+done
+```
+
+**Technique — prove what values the operator passed to helm.** Decode a stored release
+(the double base64 is deliberate: helm base64-encodes the gzipped release, and k8s
+base64-encodes the secret):
+
+```bash
+kubectl get secret sh.helm.release.v1.<release>.v<N> -n <ns> -o jsonpath='{.data.release}' \
+  | base64 -d | base64 -d | gunzip \
+  | python3 -c 'import json,sys; r=json.load(sys.stdin); print(json.dumps(r["config"],indent=1))'
+```
+
+`r["config"]` is the user-supplied values; `r["chart"]["values"]` holds the chart defaults.

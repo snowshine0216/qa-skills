@@ -45,12 +45,12 @@ const nameInput = [...document.querySelectorAll('.mstrmojo-ME-nameInput')].find(
 
 ## Metric edits are report-local and in-memory — nothing persists until the REPORT is saved
 
-The Metric Editor's own Save writes ONLY to the report's editing session (its Objects panel literally reads `<ReportName> / In memory`). Nothing persists until the **report** is saved (`span.save-btn` → User Comments → `.okBtn`, per [./save-and-save-as.md](./save-and-save-as.md)). A page reload silently discards every metric edit. Corollary: metrics defined this way are copied by Save-As, so a sibling report Save-As'd from the original does NOT inherit later edits and must be re-derived.
+The Metric Editor's own Save writes ONLY to the report's editing session (its Objects panel literally reads `<ReportName> / In memory`). Nothing persists until the **report** is saved (File > Save → User Comments → `.okBtn`; the toolbar `span.save-btn` is defective on an already-saved report, see [../report-editor.md](../report-editor.md), per [./save-and-save-as.md](./save-and-save-as.md)). A page reload silently discards every metric edit. Corollary: metrics defined this way are copied by Save-As, so a sibling report Save-As'd from the original does NOT inherit later edits and must be re-derived.
 
 ```text
 # per metric: enter edit mode -> right-click metric in REPORT OBJECTS -> Edit... -> Switch to Formula Editor
 #   -> Clear -> type -> Validate -> metric Save   (SESSION ONLY)
-# then persist the REPORT:  span.save-btn (inside div.btn-wrapper) -> .okBtn in the User Comments dialog
+# then persist the REPORT:  File > Save (.mstrd-MenuItem.mnu-dSave) -> .okBtn in the User Comments dialog
 # verify with a cold reload; unsaved metric edits vanish
 ```
 

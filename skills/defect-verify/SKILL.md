@@ -118,6 +118,13 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    `reason` is not empty. In auto mode, without it `comment open` and `apply --verdict not-testable` are refused
    (exit 2). The auto-mode comment greets and mentions the QA owner and says why the AI can't test it.
 
+   **Cache-path guard.** When the root cause names a cache (a consumption cache reused in authoring, a report
+   cache), the cases must show the cache exists before the step that should hit it: open Workstation web Caches
+   (`<env>/MicroStrategyLibrary/apps/workstation/#/caches`) and filter by the object name; no row means no cache.
+   A run whose cases passed without a cache entry never exercised the bug path: propose `blocked` (reason: no cache
+   entry, with the workarounds tried) or ask the owner to confirm, never `pass`. Cache behaviour in Library:
+   `strategy-test` `domain-skills/library/dashboard-caches.md`.
+
 ## Auto mode (default)
 
 An auto-mode run (`start` without `--mode`, or `--mode auto`) needs no person between the evidence and Jira:

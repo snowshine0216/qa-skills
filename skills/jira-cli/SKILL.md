@@ -54,7 +54,17 @@ For **Done / validation / fix-confirmation** comments, also follow the BCIN-1045
 2. Add `JIRA_API_TOKEN` and `JIRA_BASE_URL` to a `.env` file. **The wrapper scripts (`jira-run.sh`, `search-jira.sh`, etc.) auto-load `.env`** — no manual `source` or `export` needed. Resolution order (first found wins):
    - `JIRA_ENV_FILE` env var (explicit path)
    - **Skill folder** (same dir as SKILL.md) — recommended; `cp .env.example .env` there
-   - Repo root `.env`
+   - Repo root `.env` (in a linked worktree, that worktree's own root)
+   - Main checkout `.env` (`git rev-parse --git-common-dir`)
+   - `${QA_SKILLS_HOME:-~/.qa-skills}/.env`
+
+   **Worktree gotcha:** the first `.env` that *exists* wins, even when it lacks
+   `JIRA_API_TOKEN`; the wrapper then fails with `JIRA_API_TOKEN is missing from
+   <file>`. A worktree-root `.env` holding only other keys (e.g. `QA_*` browser
+   credentials) shadows the main checkout's. Node's `lib/env.mjs` `loadDotenv()`
+   resolves the opposite way (main checkout only, never the worktree's `.env`), so
+   the two can disagree from the same worktree. Fix: keep the worktree `.env`
+   complete, or set `JIRA_ENV_FILE`.
 3. Make sure `jq`, `curl`, and `node` are available for publish scripts
 4. For live publish commands, use a sandbox issue and provide `JIRA_USER_EMAIL` if your local Jira config does not include `login`
 

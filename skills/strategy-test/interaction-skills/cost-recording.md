@@ -114,3 +114,17 @@ When running under `strategy-test-run`, the operator does **not** call
 When running manually, operators must still supply `run_usage.json` or
 `run_usage.md` themselves and call `strategy-test-cost aggregate` directly —
 `--run-usage` is optional.
+
+### `capture-finding` needs a begun run; assert `"stored":true`
+
+`strategy-test-run capture-finding <run-dir>` against a directory with no
+`run_state.json` (never `begin`-ed) fails with `RUN_NOT_ACTIVE`; open one with
+`strategy-test-run begin <run-id> --runs-root <root> --json`. With `--json`, every
+failure (`RUN_NOT_ACTIVE`, a missing schema key, an unreadable `--from-file`, malformed
+JSON) is a `{"ok":false,"error_code":…}` line on **stdout** with a non-zero exit, so a
+piped call (`| tail`) hides it and the finding is silently lost. Redirect and assert:
+
+```bash
+strategy-test-run capture-finding "$RUN_DIR" --from-file finding.json --json > "$SCRATCH/cf.out" 2>&1
+grep -q '"stored":true' "$SCRATCH/cf.out" || { cat "$SCRATCH/cf.out"; exit 1; }
+```

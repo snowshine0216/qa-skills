@@ -584,3 +584,16 @@ Evidence: Advanced Sort dialog on RPT_RowMetrics (A0CF16FCD14094627250F9AD3A76AD
 ```
 
 Evidence: On a metrics-ON-ROWS report (RPT_RowMetrics, rows=Year>Call Center>Region>Metric Names, columns EMPTY; grid renders metric names Cost/Revenue/Profit1/DMCost111/DMCost2 as row entries in col-id '3' + a single value column col-id '4'): Advanced Sort opens on the ROWS tab by default. ROWS-tab Level1 'Sort by' = [Year, Call Center (ID), Call Center (DESC), Region (ID), Region (DESC)] ONLY (attributes; NO metrics; complete, sh==ch=148) with Level2 rowContextSelect DISABLED => a single classic FLAT dropdown. The metrics are offered ONLY on the COLUMNS tab, whose Level1 is a MIXED list of row-element tuples ('2020; San Diego; Southwest' ...) + the 5 metrics (47 opts, complete); picking a metric ENABLES Level2 (20 row-context tuples). Contrast positive control RPT_ColMetricsMultiMetric (metrics-on-cols): its ROWS tab Level1 DOES list the metrics (Level2 disabled/mirror) and its COLUMNS tab Level1 is the clean 5-metric list.
+
+## On a Library DOSSIER, Advanced Sort opens from the metric-header right-click in plain VIEW mode (no /edit). The modal has 3 sort-key slots, Rows/Columns tabs and one 'Sort metrics hierarchically' checkbox (default unchecked); open + Cancel leaves no residue, so it is safe for read-only recon.
+
+```text
+# Metric-header context menu, Library dossier view mode, 11.6.0700 (single column-set page):
+#   Sort All Values (Default) | Sort Within | Sort Within an Attribute | Advanced Sort ... |
+#   Freeze Up to This Column | Pin Column | Hide Column | Show Totals | Replace With
+# There is NO Rank item. On a multi-column-set page 'Advanced Sort ...' is missing (see dashboard-authoring/pages-and-chapters.md).
+playwright-cli --raw eval '() => ({ modalGone: !document.querySelector(".mstrmojo-AdvancedSortEditorReact"), menusOpen: [...document.querySelectorAll(".mstrmojo-ui-Menu")].filter(e=>e.offsetHeight>0).length })'
+# after Cancel => { modalGone: true, menusOpen: 0 }
+```
+
+Evidence: Library 26.07 (11.6.0700), Advanced Sort Test Dashboard page `K53--K46`, view mode, tec-l-1183620.

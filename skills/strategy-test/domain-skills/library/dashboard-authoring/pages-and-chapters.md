@@ -7,7 +7,6 @@
 #   /MicroStrategyLibrary/app/<projectId>/<objectId>/<pageKey>--<chapterKey>
 #   append /edit for authoring mode
 # NOTE: the shared trailing segment is the CHAPTER key; the LEADING segment is the PAGE key.
-# (pages-and-chapters.md previously documented this as <chapter-key>--<page-key> - inverted.)
 
 # Read the current page/chapter keys straight off the URL after a TOC navigation:
 playwright-cli --raw eval '() => ({ key: location.href.split("/").pop(), active: (document.querySelector(".mstrd-NavBarTitle-item-active .mstrd-DossierTitle-segment--pageName")||{}).textContent })'
@@ -171,11 +170,12 @@ playwright-cli --raw eval '() => Array.from(document.querySelectorAll(".mstrd-To
 ### URL pattern after page navigation
 
 ```
-/<libraryRoot>/<projectId>/<dashboardId>/<chapter-key>--<page-key>
+/<libraryRoot>/<projectId>/<dashboardId>/<pageKey>--<chapterKey>
 # e.g. /W82E44266B65041FAA9AF559022F13B43--K22C997AB9D4BA5543735AE877E96F4D6
+# leading segment = PAGE key, trailing (shared by all pages of a chapter) = CHAPTER key
 ```
 
-The bare published URL `/<projectId>/<dashboardId>` opens on the **LAST-EDITED page** (whichever was active when Save was clicked), not Chapter 1 / Page 1.
+The bare published URL `/<projectId>/<dashboardId>` opens on the page the **current user last VIEWED** (server-side per-user resume state), not Chapter 1 / Page 1 and not the last-edited page. See the first section; always pin `<pageKey>--<chapterKey>` in the URL.
 
 ### Selecting a duplicate page label via Nth-occurrence indexing (view-mode dropdown)
 
