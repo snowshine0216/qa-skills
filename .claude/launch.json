@@ -8,10 +8,11 @@
       "name": "harness-scorecard",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "/Users/xuyin/Documents/Repository/qa-skills/.claude/worktrees/automation-review-auto-mode-cf7892/skills/harness-scorecard/scripts/run.mjs",
+        "/Users/xuyin/Documents/Repository/qa-skills/skills/harness-scorecard/scripts/run.mjs",
         "serve",
         "--port",
-        "8127"
+        "8127",
+        "--verbose"
       ],
       "port": 8127
     }

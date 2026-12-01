@@ -1812,589 +1812,7 @@
       }
     },
     {
-      "position": 235,
-      "object": {
-        "name": "RPT_NormalObjectPrompt",
-        "object_type": "report",
-        "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "object-prompt",
-          "normal"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 236,
-      "object": {
-        "name": "RPT_NormalElementPrompt",
-        "object_type": "report",
-        "object_id": "61AAD41909469AD01590CBAC71ACD863",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "attribute-element-prompt"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/61AAD41909469AD01590CBAC71ACD863",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 237,
-      "object": {
-        "name": "RPT_TemplatePrompt",
-        "object_type": "report",
-        "object_id": "21FCCB813F4CB7B39544BFA73751219D",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "template-prompt"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/21FCCB813F4CB7B39544BFA73751219D",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
       "position": 238,
-      "object": {
-        "name": "RPT_Static",
-        "object_type": "report",
-        "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "static"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/A1EB82778E4A99FAD05BFA9484ED4C8C",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 239,
-      "object": {
-        "name": "RPT_AttrQualPrompt",
-        "object_type": "report",
-        "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "attribute-qualification-prompt",
-          "report-filter"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/503AAEE5494AC5DB83178F81CE2E3B2B",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 240,
-      "object": {
-        "name": "RPT_MetricQualPrompt",
-        "object_type": "report",
-        "object_id": "37982670B54F3C551EC4099B3065675A",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "metric-qualification-prompt",
-          "report-filter"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/37982670B54F3C551EC4099B3065675A",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 241,
-      "object": {
-        "name": "RPT_HierarchyAttrPrompt",
-        "object_type": "report",
-        "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "hierarchy-prompt",
-          "report-filter"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/33C395813644C11CE74FF4A5BA1DFD22",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 242,
-      "object": {
-        "name": "RPT_ValuePrompt",
-        "object_type": "report",
-        "object_id": "746E89B1AA4387768E724AAF0BD7067D",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "value-prompt",
-          "date",
-          "report-filter"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/746E89B1AA4387768E724AAF0BD7067D",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 243,
-      "object": {
-        "name": "RPT_LevelPrompt",
-        "object_type": "report",
-        "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "level-prompt"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/66FF5696ED406B7DAC1B2EA6114489E5",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 244,
-      "object": {
-        "name": "RPT_NestedPrompt",
-        "object_type": "report",
-        "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "nested-prompt",
-          "report-filter"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/991074AEDB4BF5BF56278A8D73CFBC9F",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 245,
-      "object": {
-        "name": "RPT_OptionalPrompt",
-        "object_type": "report",
-        "object_id": "489A5FD74B405EDBA4410F9337523A82",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "optional-prompt"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/489A5FD74B405EDBA4410F9337523A82",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 246,
-      "object": {
-        "name": "RPT_DisplayForms",
-        "object_type": "report",
-        "object_id": "615F290E9549F4F73EEF0990736E4069",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "display-attribute-forms"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/615F290E9549F4F73EEF0990736E4069",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 247,
-      "object": {
-        "name": "RPT_AdvancedSort",
-        "object_type": "report",
-        "object_id": "1AAD754F45451CB53588C49497024E57",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "advanced-sort"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1AAD754F45451CB53588C49497024E57",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 248,
-      "object": {
-        "name": "RPT_Subset",
-        "object_type": "report",
-        "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "subset"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1CB565EC3B4B672C86D37D9C155FF978",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 249,
-      "object": {
-        "name": "RPT_Mdx",
-        "object_type": "report",
-        "object_id": "F6B9B548454B49C1303B419F38328844",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "mdx"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F6B9B548454B49C1303B419F38328844",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 250,
-      "object": {
-        "name": "RPT_FlatGrid",
-        "object_type": "report",
-        "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "normal"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8737134C9949032C8EEDDB9BB4D7DAC3",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 251,
-      "object": {
-        "name": "RPT_WithPageBy",
-        "object_type": "report",
-        "object_id": "3E372AC6B14B4DAB163480B0540ED877",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "page-by"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3E372AC6B14B4DAB163480B0540ED877",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 252,
-      "object": {
-        "name": "RPT_Subtotaled",
-        "object_type": "report",
-        "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "subtotal"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/12D8AE64174181B0FD11D58EE9BE5ED1",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 253,
-      "object": {
-        "name": "RPT_OutlineCompact",
-        "object_type": "report",
-        "object_id": "FCBD96B30844E405562E828F2CE05B9E",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "outline-compact"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FCBD96B30844E405562E828F2CE05B9E",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 254,
-      "object": {
-        "name": "RPT_Drillable",
-        "object_type": "report",
-        "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "drillable"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BEA2D0166A4C7817760CB7807D03A5B9",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 255,
-      "object": {
-        "name": "RPT_Linked",
-        "object_type": "report",
-        "object_id": "42FD9688464550C1306482AE0CA715DE",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "report-link"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/42FD9688464550C1306482AE0CA715DE",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 257,
-      "object": {
-        "name": "RPT_SqlView",
-        "object_type": "report",
-        "object_id": "8740B5910B45629C437930AD42414324",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "sqlview"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8740B5910B45629C437930AD42414324",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 258,
-      "object": {
-        "name": "RPT_OverwriteTarget",
-        "object_type": "report",
-        "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "overwrite-target"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B1CA811104D225DADE4F0B1D8C40C7E",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 259,
-      "object": {
-        "name": "RPT_SqlViewOverwriteTarget",
-        "object_type": "report",
-        "object_id": "DA5977F57E43003D0E33FC8260D5E934",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "sqlview"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DA5977F57E43003D0E33FC8260D5E934",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 260,
-      "object": {
-        "name": "RPT_NotInUserLibrary",
-        "object_type": "report",
-        "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "not-in-user-library"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F9D238CF954AFB28C9909C9E0DA02B92",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 264,
       "object": {
         "name": "BCDA12015_CategoryRevenue",
         "object_type": "report",
@@ -2414,7 +1832,7 @@
       }
     },
     {
-      "position": 267,
+      "position": 241,
       "object": {
         "name": "RPT_BCIN152_TC38_CustomSortEntryGates",
         "object_type": "report",
@@ -2436,7 +1854,7 @@
       }
     },
     {
-      "position": 268,
+      "position": 242,
       "object": {
         "name": "RPT_BCIN152_TC21_PreserveDefinitions",
         "object_type": "report",
@@ -2458,7 +1876,7 @@
       }
     },
     {
-      "position": 269,
+      "position": 243,
       "object": {
         "name": "RPT_BCIN152_TC39_NewContainerDefaults",
         "object_type": "report",
@@ -2480,7 +1898,7 @@
       }
     },
     {
-      "position": 270,
+      "position": 244,
       "object": {
         "name": "RPT_BCIN152_TC40_NewFilterDefaults",
         "object_type": "report",
@@ -2502,7 +1920,7 @@
       }
     },
     {
-      "position": 271,
+      "position": 245,
       "object": {
         "name": "RPT_BCIN152_TC41_NewListDefaults",
         "object_type": "report",
@@ -2524,7 +1942,7 @@
       }
     },
     {
-      "position": 272,
+      "position": 246,
       "object": {
         "name": "RPT_BCIN152_TC42_NewCalculationDefaults",
         "object_type": "report",
@@ -2546,7 +1964,7 @@
       }
     },
     {
-      "position": 273,
+      "position": 247,
       "object": {
         "name": "RPT_BCIN152_TC33_ClearDerivedElements",
         "id": "C3F9609EA84B2B6F3EABB6A49656E95C",
@@ -2569,7 +1987,7 @@
       }
     },
     {
-      "position": 274,
+      "position": 248,
       "object": {
         "id": "7F82A5B969414B867C669CB1CA2370F1",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7F82A5B969414B867C669CB1CA2370F1/K53--K46/edit",
@@ -2596,7 +2014,7 @@
       }
     },
     {
-      "position": 275,
+      "position": 249,
       "object": {
         "id": "1834AAB312449F0CED26A889FED3B56B",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1834AAB312449F0CED26A889FED3B56B/K53--K46/edit",
@@ -2623,7 +2041,7 @@
       }
     },
     {
-      "position": 276,
+      "position": 250,
       "object": {
         "id": "D96E4A07C74F2676F2436BB1F74589C3",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/D96E4A07C74F2676F2436BB1F74589C3/K53--K46/edit",
@@ -2650,7 +2068,7 @@
       }
     },
     {
-      "position": 277,
+      "position": 251,
       "object": {
         "id": "CAEDE10B5B4A43B10676B5BC59B83BE1",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/CAEDE10B5B4A43B10676B5BC59B83BE1/K53--K46/edit",
@@ -2677,7 +2095,7 @@
       }
     },
     {
-      "position": 278,
+      "position": 252,
       "object": {
         "id": "166E1586CF4B882BA4E2AA926E4E7258",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/166E1586CF4B882BA4E2AA926E4E7258/K53--K46/edit",
@@ -2704,7 +2122,7 @@
       }
     },
     {
-      "position": 279,
+      "position": 253,
       "object": {
         "id": "3A2D011402441301524EEEBA4313C52F",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3A2D011402441301524EEEBA4313C52F/K53--K46/edit",
@@ -2731,7 +2149,7 @@
       }
     },
     {
-      "position": 280,
+      "position": 254,
       "object": {
         "id": "BAB744144C43931487405AB3A1EC104F",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BAB744144C43931487405AB3A1EC104F/K53--K46/edit",
@@ -2758,7 +2176,7 @@
       }
     },
     {
-      "position": 281,
+      "position": 255,
       "object": {
         "id": "064E6A5330428668123FB08156EBF2B0",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/064E6A5330428668123FB08156EBF2B0/K53--K46/edit",
@@ -2785,7 +2203,7 @@
       }
     },
     {
-      "position": 282,
+      "position": 256,
       "object": {
         "id": "7F1F1EBC2F4252DBA5ED6B9C56B09FE3",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/7F1F1EBC2F4252DBA5ED6B9C56B09FE3/K53--K46/edit",
@@ -2812,7 +2230,7 @@
       }
     },
     {
-      "position": 283,
+      "position": 257,
       "object": {
         "id": "1D3FDBB17944A7980FE65A834DF180B7",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1D3FDBB17944A7980FE65A834DF180B7/K53--K46/edit",
@@ -2839,7 +2257,7 @@
       }
     },
     {
-      "position": 284,
+      "position": 258,
       "object": {
         "id": "25EB2B55EB4A8A6DE4746AB1FEC55CA1",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/25EB2B55EB4A8A6DE4746AB1FEC55CA1/K53--K46/edit",
@@ -2866,7 +2284,7 @@
       }
     },
     {
-      "position": 285,
+      "position": 259,
       "object": {
         "id": "BE881BC73848960C7303AA9946524BD6",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BE881BC73848960C7303AA9946524BD6/K53--K46/edit",
@@ -2893,7 +2311,7 @@
       }
     },
     {
-      "position": 286,
+      "position": 260,
       "object": {
         "id": "36A341F7F54CBB2FCAC30F9AD74AB337",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/36A341F7F54CBB2FCAC30F9AD74AB337/K53--K46/edit",
@@ -2920,7 +2338,7 @@
       }
     },
     {
-      "position": 287,
+      "position": 261,
       "object": {
         "name": "RPT_BCIN152_TC31_LinkReplaceBinding",
         "id": "8E683B2F524D04C75A5E89B24E9EBE7C",
@@ -2943,7 +2361,7 @@
       }
     },
     {
-      "position": 288,
+      "position": 262,
       "object": {
         "name": "RPT_BCIN152_TC32_SaveStandaloneNew",
         "id": "879812303A46F66ACF99C79C42896525",
@@ -2965,7 +2383,7 @@
       }
     },
     {
-      "position": 290,
+      "position": 264,
       "object": {
         "name": "RPT_BCIN152_TC38_ExistingDEGates",
         "object_type": "report",
@@ -2987,7 +2405,7 @@
       }
     },
     {
-      "position": 291,
+      "position": 265,
       "object": {
         "name": "RPT_BCIN152_TC01_CreateListFromObjects",
         "object_type": "report",
@@ -3007,7 +2425,7 @@
       }
     },
     {
-      "position": 292,
+      "position": 266,
       "object": {
         "name": "RPT_BCIN152_TC02_CreateListFromGrid",
         "object_type": "report",
@@ -3027,7 +2445,7 @@
       }
     },
     {
-      "position": 293,
+      "position": 267,
       "object": {
         "name": "RPT_BCIN152_TC03_DesktopLayout",
         "object_type": "report",
@@ -3047,7 +2465,7 @@
       }
     },
     {
-      "position": 294,
+      "position": 268,
       "object": {
         "name": "RPT_BCIN152_TC04_ListMembership",
         "object_type": "report",
@@ -3067,7 +2485,7 @@
       }
     },
     {
-      "position": 295,
+      "position": 269,
       "object": {
         "name": "RPT_BCIN152_TC05_CalculationOperands",
         "object_type": "report",
@@ -3087,7 +2505,7 @@
       }
     },
     {
-      "position": 296,
+      "position": 270,
       "object": {
         "name": "RPT_BCIN152_TC06_FilterQualification",
         "object_type": "report",
@@ -3107,7 +2525,7 @@
       }
     },
     {
-      "position": 297,
+      "position": 271,
       "object": {
         "name": "RPT_BCIN152_TC07_FilterMembership",
         "object_type": "report",
@@ -3127,7 +2545,7 @@
       }
     },
     {
-      "position": 298,
+      "position": 272,
       "object": {
         "name": "RPT_BCIN152_TC08_OverlappingFilters",
         "object_type": "report",
@@ -3147,7 +2565,7 @@
       }
     },
     {
-      "position": 299,
+      "position": 273,
       "object": {
         "name": "RPT_BCIN152_TC09_EditDefinition",
         "object_type": "report",
@@ -3167,7 +2585,7 @@
       }
     },
     {
-      "position": 300,
+      "position": 274,
       "object": {
         "name": "RPT_BCIN152_TC10_DEFormatting",
         "object_type": "report",
@@ -3187,7 +2605,7 @@
       }
     },
     {
-      "position": 301,
+      "position": 275,
       "object": {
         "name": "RPT_BCIN152_TC11_DEProperties",
         "object_type": "report",
@@ -3207,7 +2625,7 @@
       }
     },
     {
-      "position": 302,
+      "position": 276,
       "object": {
         "name": "RPT_BCIN152_TC12_DEOrder",
         "object_type": "report",
@@ -3227,7 +2645,7 @@
       }
     },
     {
-      "position": 303,
+      "position": 277,
       "object": {
         "name": "RPT_BCIN152_TC13_DeleteOneDE",
         "object_type": "report",
@@ -3247,7 +2665,7 @@
       }
     },
     {
-      "position": 304,
+      "position": 278,
       "object": {
         "name": "RPT_BCIN152_TC14_ViewFilterEligibility",
         "object_type": "report",
@@ -3267,7 +2685,7 @@
       }
     },
     {
-      "position": 305,
+      "position": 279,
       "object": {
         "name": "RPT_BCIN152_TC15_RetrievalState",
         "object_type": "report",
@@ -3287,7 +2705,7 @@
       }
     },
     {
-      "position": 306,
+      "position": 280,
       "object": {
         "name": "RPT_BCIN152_TC16_SingleConditionFilter",
         "object_type": "report",
@@ -3307,7 +2725,7 @@
       }
     },
     {
-      "position": 307,
+      "position": 281,
       "object": {
         "name": "RPT_BCIN152_TC14_Subset",
         "object_type": "report",
@@ -3327,7 +2745,7 @@
       }
     },
     {
-      "position": 308,
+      "position": 282,
       "object": {
         "name": "RPT_BCIN152_TC09_NameBackfill",
         "object_type": "report",
@@ -3347,7 +2765,7 @@
       }
     },
     {
-      "position": 309,
+      "position": 283,
       "object": {
         "name": "RPT_BCIN152_TC36_SubsetEligibility",
         "object_type": "report",
@@ -3370,7 +2788,7 @@
       }
     },
     {
-      "position": 310,
+      "position": 284,
       "object": {
         "name": "RPT_BCIN152_TC52_NewFilter",
         "object_type": "report",
@@ -3390,7 +2808,7 @@
       }
     },
     {
-      "position": 311,
+      "position": 285,
       "object": {
         "name": "RPT_BCIN152_TC21_PreserveDefinitions",
         "object_type": "report",
@@ -3410,7 +2828,7 @@
       }
     },
     {
-      "position": 312,
+      "position": 286,
       "object": {
         "name": "RPT_BCIN152_TC38_CustomSortEntryGates",
         "object_type": "report",
@@ -3430,7 +2848,7 @@
       }
     },
     {
-      "position": 313,
+      "position": 287,
       "object": {
         "name": "RPT_BCIN152_TC39_NewContainerDefaults",
         "object_type": "report",
@@ -3450,7 +2868,7 @@
       }
     },
     {
-      "position": 314,
+      "position": 288,
       "object": {
         "name": "RPT_BCIN152_TC40_NewFilterDefaults",
         "object_type": "report",
@@ -3470,7 +2888,7 @@
       }
     },
     {
-      "position": 315,
+      "position": 289,
       "object": {
         "name": "RPT_BCIN152_TC41_NewListDefaults",
         "object_type": "report",
@@ -3490,7 +2908,7 @@
       }
     },
     {
-      "position": 316,
+      "position": 290,
       "object": {
         "name": "RPT_BCIN152_TC42_NewCalculationDefaults",
         "object_type": "report",
@@ -3510,7 +2928,7 @@
       }
     },
     {
-      "position": 317,
+      "position": 291,
       "object": {
         "name": "RPT_BCIN152_TC38_ExistingDEGates",
         "object_type": "report",
@@ -3530,7 +2948,7 @@
       }
     },
     {
-      "position": 318,
+      "position": 292,
       "object": {
         "name": "RPT_BCIN152_TC33_ClearDerivedElements",
         "object_type": "report",
@@ -3550,7 +2968,7 @@
       }
     },
     {
-      "position": 319,
+      "position": 293,
       "object": {
         "name": "RPT_BCIN152_TC34_DEEntryPoints",
         "object_type": "report",
@@ -3570,7 +2988,7 @@
       }
     },
     {
-      "position": 320,
+      "position": 294,
       "object": {
         "name": "RPT_BCIN152_TC37_CustomSort",
         "object_type": "report",
@@ -3590,7 +3008,7 @@
       }
     },
     {
-      "position": 321,
+      "position": 295,
       "object": {
         "name": "RPT_BCIN152_TC43_LinkBrowserDefaults",
         "object_type": "report",
@@ -3610,7 +3028,7 @@
       }
     },
     {
-      "position": 322,
+      "position": 296,
       "object": {
         "name": "RPT_BCIN152_TC44_SaveBrowserDefaults",
         "object_type": "report",
@@ -3630,7 +3048,7 @@
       }
     },
     {
-      "position": 323,
+      "position": 297,
       "object": {
         "name": "RPT_BCIN152_TC45_StandaloneOverwrite",
         "object_type": "report",
@@ -3650,7 +3068,7 @@
       }
     },
     {
-      "position": 324,
+      "position": 298,
       "object": {
         "name": "RPT_BCIN152_TC48_LinkObjectErrors",
         "object_type": "report",
@@ -3670,7 +3088,7 @@
       }
     },
     {
-      "position": 325,
+      "position": 299,
       "object": {
         "name": "RPT_BCIN152_TC50_LinkBIWebDE",
         "object_type": "report",
@@ -3690,7 +3108,7 @@
       }
     },
     {
-      "position": 326,
+      "position": 300,
       "object": {
         "name": "RPT_BCIN152_TC51_LocalVsStandaloneEdits",
         "object_type": "report",
@@ -3710,7 +3128,7 @@
       }
     },
     {
-      "position": 327,
+      "position": 301,
       "object": {
         "name": "RPT_BCIN152_TC52_PreserveFilterProperties",
         "object_type": "report",
@@ -3730,7 +3148,7 @@
       }
     },
     {
-      "position": 328,
+      "position": 302,
       "object": {
         "name": "RPT_BCIN152_TC32_Peer",
         "object_type": "report",
@@ -3750,7 +3168,7 @@
       }
     },
     {
-      "position": 329,
+      "position": 303,
       "object": {
         "name": "RPT_BCIN152_TC33_Peer",
         "object_type": "report",
@@ -3770,7 +3188,7 @@
       }
     },
     {
-      "position": 330,
+      "position": 304,
       "object": {
         "name": "RPT_BCIN152_TC45_Peer",
         "object_type": "report",
@@ -3790,7 +3208,7 @@
       }
     },
     {
-      "position": 331,
+      "position": 305,
       "object": {
         "name": "RPT_BCIN152_TC51_Peer",
         "object_type": "report",
@@ -3810,7 +3228,7 @@
       }
     },
     {
-      "position": 332,
+      "position": 306,
       "object": {
         "name": "RPT_BCIN152_TC31_LinkReplaceBinding",
         "object_type": "report",
@@ -3831,7 +3249,7 @@
       }
     },
     {
-      "position": 333,
+      "position": 307,
       "object": {
         "name": "RPT_BCIN152_TC32_SaveStandaloneNew",
         "object_type": "report",
@@ -3851,7 +3269,7 @@
       }
     },
     {
-      "position": 336,
+      "position": 310,
       "object": {
         "name": "RPT_BCIN152_TC50_Quarter",
         "object_type": "report",
@@ -3872,7 +3290,7 @@
       }
     },
     {
-      "position": 338,
+      "position": 312,
       "object": {
         "name": "RPT_BCIN152_TC10_Repro2_HeaderFormat",
         "object_type": "report",
@@ -3892,7 +3310,7 @@
       }
     },
     {
-      "position": 339,
+      "position": 313,
       "object": {
         "name": "RPT_BCIN152_TC10_Repro3_HeaderFormat",
         "object_type": "report",
@@ -3912,7 +3330,7 @@
       }
     },
     {
-      "position": 340,
+      "position": 314,
       "object": {
         "name": "RPT_BCIN152_TC21_v2_Calculation",
         "object_type": "report",
@@ -3932,7 +3350,7 @@
       }
     },
     {
-      "position": 341,
+      "position": 315,
       "object": {
         "name": "RPT_BCIN152_TC21_v3_Filter",
         "object_type": "report",
@@ -3952,7 +3370,7 @@
       }
     },
     {
-      "position": 342,
+      "position": 316,
       "object": {
         "name": "RPT_BCIN152_TC05_v2_DEConstant",
         "object_type": "report",
@@ -3972,7 +3390,7 @@
       }
     },
     {
-      "position": 343,
+      "position": 317,
       "object": {
         "name": "RPT_BCIN152_TC05_v3_Plus",
         "object_type": "report",
@@ -3992,7 +3410,7 @@
       }
     },
     {
-      "position": 344,
+      "position": 318,
       "object": {
         "name": "RPT_BCIN152_TC05_v4_Multiply",
         "object_type": "report",
@@ -4012,7 +3430,7 @@
       }
     },
     {
-      "position": 345,
+      "position": 319,
       "object": {
         "name": "RPT_BCIN152_TC05_v5_Divide",
         "object_type": "report",
@@ -4032,7 +3450,7 @@
       }
     },
     {
-      "position": 347,
+      "position": 321,
       "object": {
         "name": "RPT_BCIN152_TC37_Repro2_CustomSort",
         "object_type": "report",
@@ -4052,7 +3470,7 @@
       }
     },
     {
-      "position": 348,
+      "position": 322,
       "object": {
         "name": "RPT_BCIN152_TC37_Repro3_CustomSort",
         "object_type": "report",
@@ -4072,7 +3490,7 @@
       }
     },
     {
-      "position": 349,
+      "position": 323,
       "object": {
         "name": "RPT_BCIN152_TC45_PeerRepro2",
         "object_type": "report",
@@ -4092,7 +3510,7 @@
       }
     },
     {
-      "position": 350,
+      "position": 324,
       "object": {
         "name": "RPT_BCIN152_TC45_PeerRepro3",
         "object_type": "report",
@@ -4112,7 +3530,7 @@
       }
     },
     {
-      "position": 351,
+      "position": 325,
       "object": {
         "id": "57D6643C1F449372781EFEB3511BC5CB",
         "name": "RPT_BCIN152_TC45_MainRepro2",
@@ -4134,7 +3552,7 @@
       }
     },
     {
-      "position": 352,
+      "position": 326,
       "object": {
         "id": "FFAF88AC574B40C5D28D9A80CCE089D7",
         "url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FFAF88AC574B40C5D28D9A80CCE089D7/K53--K46/edit",
@@ -4157,7 +3575,7 @@
       }
     },
     {
-      "position": 353,
+      "position": 327,
       "object": {
         "name": "RPT_BCIN152_TC07_v2_SiblingFilter",
         "object_type": "report",
@@ -4177,7 +3595,7 @@
       }
     },
     {
-      "position": 354,
+      "position": 328,
       "object": {
         "name": "RPT_BCIN152_TC36_v2_DirectCategory",
         "object_type": "report",
@@ -4199,7 +3617,7 @@
       }
     },
     {
-      "position": 355,
+      "position": 329,
       "object": {
         "name": "RPT_BCIN152_TC36_Repro2_DirectCategory",
         "object_type": "report",
@@ -4220,7 +3638,7 @@
       }
     },
     {
-      "position": 356,
+      "position": 330,
       "object": {
         "name": "RPT_BCIN152_TC36_Repro3_DirectCategory",
         "object_type": "report",
@@ -4241,7 +3659,7 @@
       }
     },
     {
-      "position": 359,
+      "position": 333,
       "object": {
         "name": "RPT_BCIN152_TC52_v2_LocalFalse",
         "object_type": "report",
@@ -4261,7 +3679,7 @@
       }
     },
     {
-      "position": 361,
+      "position": 335,
       "object": {
         "name": "RPT_BCIN152_WS_RichTrue_Link_2108",
         "object_type": "report",
@@ -4283,7 +3701,7 @@
       }
     },
     {
-      "position": 366,
+      "position": 340,
       "object": {
         "name": "Smart attribute report",
         "object_type": "report",
@@ -4306,7 +3724,7 @@
       }
     },
     {
-      "position": 367,
+      "position": 341,
       "object": {
         "name": "object prompt in report objects",
         "object_type": "report",
@@ -4331,7 +3749,7 @@
       }
     },
     {
-      "position": 368,
+      "position": 342,
       "object": {
         "name": "RPT_BCIN6386_Standard",
         "object_type": "report",
@@ -4361,7 +3779,7 @@
       }
     },
     {
-      "position": 369,
+      "position": 343,
       "object": {
         "name": "RPT_BCIN6386_Special",
         "object_type": "report",
@@ -4388,7 +3806,7 @@
       }
     },
     {
-      "position": 370,
+      "position": 344,
       "object": {
         "name": "RPT_CustomSortRegion",
         "object_type": "report",
@@ -4412,7 +3830,7 @@
       }
     },
     {
-      "position": 372,
+      "position": 346,
       "object": {
         "name": "RPT_BCIN6386_NoDeps",
         "object_type": "report",
@@ -4440,7 +3858,7 @@
       }
     },
     {
-      "position": 374,
+      "position": 348,
       "object": {
         "name": "RPT_FORMAL_F1_derived_metric_dependent",
         "object_type": "report",
@@ -4465,7 +3883,7 @@
       }
     },
     {
-      "position": 375,
+      "position": 349,
       "object": {
         "name": "RPT_FORMAL_F2_view_filter_grid_attribute",
         "object_type": "report",
@@ -4490,7 +3908,7 @@
       }
     },
     {
-      "position": 376,
+      "position": 350,
       "object": {
         "name": "RPT_FORMAL_F3_threshold_metric_dependent",
         "object_type": "report",
@@ -4515,7 +3933,7 @@
       }
     },
     {
-      "position": 377,
+      "position": 351,
       "object": {
         "name": "RPT_FORMAL_F4_page_by",
         "object_type": "report",
@@ -4540,7 +3958,7 @@
       }
     },
     {
-      "position": 378,
+      "position": 352,
       "object": {
         "name": "RPT_FORMAL_F5_metric_names_several_metrics",
         "object_type": "report",
@@ -4565,7 +3983,7 @@
       }
     },
     {
-      "position": 379,
+      "position": 353,
       "object": {
         "name": "RPT_FORMAL_F6_consolidation_custom_group",
         "object_type": "report",
@@ -4593,7 +4011,7 @@
       }
     },
     {
-      "position": 380,
+      "position": 354,
       "object": {
         "name": "RPT_FORMAL_F8_minimal_one_attribute_one_metric",
         "object_type": "report",
@@ -4615,6 +4033,588 @@
         ],
         "notes": "F8: rows Category; Metric Names on columns; metric Revenue; Report Objects exactly Category, Revenue; no filter, no page-by (sort Revenue desc). Source DFA6E008E642F33F8DFDBF87B15E0243 RPT_BCIN6386_NoDeps, reduced. Deviation: source changed: BCDA12015_CategoryRevenue has a Text prompt (the model has Prompted = FALSE); built by \"x\" on Year, Region, Cost, Profit in report mode + File > Save (201), verified over REST.",
         "last_seen_at": "2026-11-25T08:23:40.534Z"
+      }
+    },
+    {
+      "position": 367,
+      "object": {
+        "name": "RPT_NormalObjectPrompt",
+        "object_type": "report",
+        "object_id": "0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "object-prompt",
+          "normal"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/0C8EF0EE9F4988A505BC08B2A2E1D2DD",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 368,
+      "object": {
+        "name": "RPT_NormalElementPrompt",
+        "object_type": "report",
+        "object_id": "61AAD41909469AD01590CBAC71ACD863",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-element-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/61AAD41909469AD01590CBAC71ACD863",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 369,
+      "object": {
+        "name": "RPT_TemplatePrompt",
+        "object_type": "report",
+        "object_id": "21FCCB813F4CB7B39544BFA73751219D",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "template-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/21FCCB813F4CB7B39544BFA73751219D",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 370,
+      "object": {
+        "name": "RPT_Static",
+        "object_type": "report",
+        "object_id": "A1EB82778E4A99FAD05BFA9484ED4C8C",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "static"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/A1EB82778E4A99FAD05BFA9484ED4C8C",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 371,
+      "object": {
+        "name": "RPT_AttrQualPrompt",
+        "object_type": "report",
+        "object_id": "503AAEE5494AC5DB83178F81CE2E3B2B",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "attribute-qualification-prompt",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/503AAEE5494AC5DB83178F81CE2E3B2B",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 372,
+      "object": {
+        "name": "RPT_MetricQualPrompt",
+        "object_type": "report",
+        "object_id": "37982670B54F3C551EC4099B3065675A",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "metric-qualification-prompt",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/37982670B54F3C551EC4099B3065675A",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 373,
+      "object": {
+        "name": "RPT_HierarchyAttrPrompt",
+        "object_type": "report",
+        "object_id": "33C395813644C11CE74FF4A5BA1DFD22",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "hierarchy-prompt",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/33C395813644C11CE74FF4A5BA1DFD22",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 374,
+      "object": {
+        "name": "RPT_ValuePrompt",
+        "object_type": "report",
+        "object_id": "746E89B1AA4387768E724AAF0BD7067D",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "value-prompt",
+          "date",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/746E89B1AA4387768E724AAF0BD7067D",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 375,
+      "object": {
+        "name": "RPT_LevelPrompt",
+        "object_type": "report",
+        "object_id": "66FF5696ED406B7DAC1B2EA6114489E5",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "level-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/66FF5696ED406B7DAC1B2EA6114489E5",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 376,
+      "object": {
+        "name": "RPT_NestedPrompt",
+        "object_type": "report",
+        "object_id": "991074AEDB4BF5BF56278A8D73CFBC9F",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "nested-prompt",
+          "report-filter"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/991074AEDB4BF5BF56278A8D73CFBC9F",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 377,
+      "object": {
+        "name": "RPT_OptionalPrompt",
+        "object_type": "report",
+        "object_id": "489A5FD74B405EDBA4410F9337523A82",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "optional-prompt"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/489A5FD74B405EDBA4410F9337523A82",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 378,
+      "object": {
+        "name": "RPT_DisplayForms",
+        "object_type": "report",
+        "object_id": "615F290E9549F4F73EEF0990736E4069",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "display-attribute-forms"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/615F290E9549F4F73EEF0990736E4069",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 379,
+      "object": {
+        "name": "RPT_AdvancedSort",
+        "object_type": "report",
+        "object_id": "1AAD754F45451CB53588C49497024E57",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "advanced-sort"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1AAD754F45451CB53588C49497024E57",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 380,
+      "object": {
+        "name": "RPT_Subset",
+        "object_type": "report",
+        "object_id": "1CB565EC3B4B672C86D37D9C155FF978",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "subset"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/1CB565EC3B4B672C86D37D9C155FF978",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 381,
+      "object": {
+        "name": "RPT_Mdx",
+        "object_type": "report",
+        "object_id": "F6B9B548454B49C1303B419F38328844",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "mdx"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F6B9B548454B49C1303B419F38328844",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 382,
+      "object": {
+        "name": "RPT_FlatGrid",
+        "object_type": "report",
+        "object_id": "8737134C9949032C8EEDDB9BB4D7DAC3",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "normal"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8737134C9949032C8EEDDB9BB4D7DAC3",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 383,
+      "object": {
+        "name": "RPT_WithPageBy",
+        "object_type": "report",
+        "object_id": "3E372AC6B14B4DAB163480B0540ED877",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "page-by"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/3E372AC6B14B4DAB163480B0540ED877",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 384,
+      "object": {
+        "name": "RPT_Subtotaled",
+        "object_type": "report",
+        "object_id": "12D8AE64174181B0FD11D58EE9BE5ED1",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "subtotal"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/12D8AE64174181B0FD11D58EE9BE5ED1",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 385,
+      "object": {
+        "name": "RPT_OutlineCompact",
+        "object_type": "report",
+        "object_id": "FCBD96B30844E405562E828F2CE05B9E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "outline-compact"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/FCBD96B30844E405562E828F2CE05B9E",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 386,
+      "object": {
+        "name": "RPT_Drillable",
+        "object_type": "report",
+        "object_id": "BEA2D0166A4C7817760CB7807D03A5B9",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "drillable"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/BEA2D0166A4C7817760CB7807D03A5B9",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 387,
+      "object": {
+        "name": "RPT_Linked",
+        "object_type": "report",
+        "object_id": "42FD9688464550C1306482AE0CA715DE",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "report-link"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/42FD9688464550C1306482AE0CA715DE",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 389,
+      "object": {
+        "name": "RPT_SqlView",
+        "object_type": "report",
+        "object_id": "8740B5910B45629C437930AD42414324",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "sqlview"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/8740B5910B45629C437930AD42414324",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 390,
+      "object": {
+        "name": "RPT_OverwriteTarget",
+        "object_type": "report",
+        "object_id": "6B1CA811104D225DADE4F0B1D8C40C7E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "overwrite-target"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/6B1CA811104D225DADE4F0B1D8C40C7E",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 391,
+      "object": {
+        "name": "RPT_SqlViewOverwriteTarget",
+        "object_type": "report",
+        "object_id": "DA5977F57E43003D0E33FC8260D5E934",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "sqlview"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DA5977F57E43003D0E33FC8260D5E934",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
+      }
+    },
+    {
+      "position": 392,
+      "object": {
+        "name": "RPT_NotInUserLibrary",
+        "object_type": "report",
+        "object_id": "F9D238CF954AFB28C9909C9E0DA02B92",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "not-in-user-library"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/F9D238CF954AFB28C9909C9E0DA02B92",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
       }
     }
   ]

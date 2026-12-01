@@ -1924,30 +1924,7 @@
       }
     },
     {
-      "position": 256,
-      "object": {
-        "name": "DSH_DossierShortcut",
-        "object_type": "dashboard",
-        "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
-        "folder_path": "Shared Reports/BCIN-9446",
-        "owner": "mstr1",
-        "project": "MicroStrategy Tutorial",
-        "capabilities": [
-          "dossier"
-        ],
-        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/855CDC15634ABCA9D68801AAE39F0F6E",
-        "source": "created",
-        "created_by_run": "20260910T104540Z-3bf060bd",
-        "feature_tags": [
-          "BCIN-9446"
-        ],
-        "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
-      }
-    },
-    {
-      "position": 266,
+      "position": 240,
       "object": {
         "name": "QA-BCIN10173-Button-Radius-Repro",
         "object_type": "dashboard",
@@ -1974,7 +1951,7 @@
       }
     },
     {
-      "position": 387,
+      "position": 361,
       "object": {
         "name": "QA_BCDA12485_IW_PanelSource",
         "object_type": "dashboard",
@@ -2001,7 +1978,7 @@
       }
     },
     {
-      "position": 388,
+      "position": 362,
       "object": {
         "name": "QA_BCFR7092_IW_ConsumptionCache",
         "type": "dashboard",
@@ -2026,7 +2003,7 @@
       }
     },
     {
-      "position": 389,
+      "position": 363,
       "object": {
         "name": "QA_BCFR6998_MaskDash",
         "type": "dashboard",
@@ -2052,6 +2029,29 @@
         ],
         "notes": "Grid category_id, category_desc, LoyaltyFirst2 (tag QA_BCFR6998_First2), LoyaltyLast2 (tag QA_BCFR6998_Last2) on Mosaic model QA_BCFR6998_Mask. Values are 2-char Simplified Chinese (书籍/电器/电影/音乐). ai-admin-3 has Masking, Allow unmasking.",
         "last_seen_at": "2026-11-28T06:09:34.274Z"
+      }
+    },
+    {
+      "position": 388,
+      "object": {
+        "name": "DSH_DossierShortcut",
+        "object_type": "dashboard",
+        "object_id": "855CDC15634ABCA9D68801AAE39F0F6E",
+        "folder_path": "Shared Reports/BCIN-9446",
+        "owner": "mstr1",
+        "project": "MicroStrategy Tutorial",
+        "capabilities": [
+          "dossier"
+        ],
+        "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/855CDC15634ABCA9D68801AAE39F0F6E",
+        "source": "created",
+        "created_by_run": "20260910T104540Z-3bf060bd",
+        "feature_tags": [
+          "BCIN-9446"
+        ],
+        "captured_at": "2026-09-10T10:45:40.000Z",
+        "last_seen_at": "2026-09-10T10:45:40.000Z",
+        "deep": true
       }
     }
   ]
