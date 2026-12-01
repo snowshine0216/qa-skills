@@ -153,3 +153,18 @@ describe('queryCore', () => {
     expect(JSON.stringify(i)).toBe(snap)
   })
 })
+
+describe('queryCore grid layout', () => {
+  const withGrid = obj({ name: 'RPT_A', grid: { rows: [{ name: 'Age Groups', kind: 'custom-group' }], report_objects: [{ name: 'Call Center', kind: 'attribute' }] } })
+  const plain = obj({ name: 'RPT_B' })
+
+  it('ranks over grid unit names and kinds', () => {
+    expect(queryCore(inv([plain, withGrid]), { keywords: 'age groups' }).map((o) => o.name)).toEqual(['RPT_A'])
+    expect(queryCore(inv([plain, withGrid]), { keywords: 'custom group' }).map((o) => o.name)).toEqual(['RPT_A'])
+  })
+
+  it('narrows to objects with a unit of the kind on the grid (onGrid)', () => {
+    expect(queryCore(inv([plain, withGrid]), { onGrid: 'custom-group' }).map((o) => o.name)).toEqual(['RPT_A'])
+    expect(queryCore(inv([plain, withGrid]), { onGrid: 'attribute' })).toEqual([])
+  })
+})

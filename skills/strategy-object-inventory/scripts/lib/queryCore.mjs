@@ -1,4 +1,5 @@
 // Pure: load -> filter -> deterministic token-overlap rank -> limit. No I/O.
+import { gridSearchTerms, hasGridKind } from './gridLayout.mjs'
 
 const DEFAULT_LIMIT = 20
 
@@ -22,7 +23,8 @@ export function overlapScore(queryTokens, docTokens) {
 
 // The corpus a keyword is scored against. capabilities + feature_tags carry the authoritative
 // signal (e.g. an "mdx" capability) that the display name may not spell out, so they are
-// searchable alongside name + folder_path.
+// searchable alongside name + folder_path. A recorded grid layout adds its unit names and kinds, so
+// "age groups" or "custom group" finds the report that carries one.
 //
 // object_type is deliberately NOT scored. It is low-cardinality (a handful of values across the
 // whole env), so a token matching it discriminates nothing while matching every object of that
@@ -35,17 +37,19 @@ function searchableText(o) {
     o.folder_path,
     ...(o.capabilities ?? []),
     ...(o.feature_tags ?? []),
+    ...gridSearchTerms(o.grid),
   ].filter(Boolean).join(' ')
 }
 
 export function queryCore(inventory, filter) {
   // A keyword search always drops zero-overlap rows rather than padding the result up to the
   // limit, so a keyword query returns relevant matches only.
-  const { keywords, type, feature, limit = DEFAULT_LIMIT } = filter ?? {}
+  const { keywords, type, feature, onGrid, limit = DEFAULT_LIMIT } = filter ?? {}
   const allObjects = inventory.objects ?? []
   let rows = allObjects
     .filter((o) => (type ? o.object_type === type : true))
     .filter((o) => (feature ? (o.feature_tags ?? []).includes(feature) : true))
+    .filter((o) => (onGrid ? hasGridKind(o.grid, onGrid) : true))
 
   if (keywords && keywords.trim() !== '') {
     // Every keyword token is a term ranked over the corpus — including one that happens to name

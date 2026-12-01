@@ -1,3 +1,5 @@
+import { gridSearchTerms } from '../../../../strategy-object-inventory/scripts/lib/gridLayout.mjs'
+
 const INVENTORY_MISS_REASON = 'No inventory candidate satisfies every declared type, keyword, capability, and feature criterion'
 const DEFAULT_QUERY_LIMIT = 20
 const INVENTORY_QUERY_KEYS = ['command', 'envId', 'terms', 'type', 'feature', 'limit']
@@ -89,7 +91,8 @@ function hasAll(values, required) {
 }
 
 function candidateSupports(candidate, criteria) {
-  const searchable = [candidate.name, candidate.folder_path, ...(candidate.capabilities ?? []), ...(candidate.feature_tags ?? [])]
+  // Same corpus the inventory query ranks over, including a recorded grid layout's unit names and kinds.
+  const searchable = [candidate.name, candidate.folder_path, ...(candidate.capabilities ?? []), ...(candidate.feature_tags ?? []), ...gridSearchTerms(candidate.grid)]
   return (!criteria.type || candidate.object_type === criteria.type)
     && hasAll(searchable, tokens(criteria.keywords))
     && hasAll(candidate.capabilities ?? [], criteria.requiredCapabilities ?? [])

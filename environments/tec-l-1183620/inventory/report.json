@@ -920,8 +920,55 @@
           "BCIN-8337"
         ],
         "captured_at": "2026-07-16T12:10:08.934Z",
-        "last_seen_at": "2026-07-16T17:21:29.205Z",
-        "deep": true
+        "last_seen_at": "2026-12-01T06:34:47.501Z",
+        "deep": true,
+        "grid": {
+          "rows": [
+            {
+              "name": "Quarter",
+              "kind": "attribute"
+            },
+            {
+              "name": "Region",
+              "kind": "attribute"
+            },
+            {
+              "name": "Employee",
+              "kind": "attribute"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Cost2",
+              "kind": "metric"
+            },
+            {
+              "name": "Profit",
+              "kind": "metric"
+            },
+            {
+              "name": "Revenue",
+              "kind": "metric"
+            }
+          ],
+          "report_objects": [
+            {
+              "name": "Category",
+              "kind": "attribute"
+            },
+            {
+              "name": "Country",
+              "kind": "attribute"
+            },
+            {
+              "name": "Year",
+              "kind": "attribute"
+            }
+          ],
+          "subtotals": true,
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        }
       }
     },
     {
@@ -980,7 +1027,9 @@
         "owner": null,
         "project": null,
         "capabilities": [
-          "custom-group"
+          "custom-group",
+          "metric",
+          "derived-metric"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/83E13DD80E469B281352ED9F2C792B93",
         "source": "created",
@@ -989,8 +1038,58 @@
           "BCIN-8337"
         ],
         "captured_at": "2026-07-16T14:21:57.748Z",
-        "last_seen_at": "2026-07-16T17:21:29.205Z",
-        "deep": true
+        "last_seen_at": "2026-12-01T06:34:47.112Z",
+        "deep": true,
+        "grid": {
+          "rows": [
+            {
+              "name": "Age Groups",
+              "kind": "custom-group"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Cost",
+              "kind": "metric"
+            },
+            {
+              "name": "Revenue",
+              "kind": "metric"
+            },
+            {
+              "name": "Profit",
+              "kind": "metric"
+            },
+            {
+              "name": "DMCost111",
+              "kind": "derived-metric"
+            },
+            {
+              "name": "DMCost2",
+              "kind": "derived-metric"
+            }
+          ],
+          "report_objects": [
+            {
+              "name": "Call Center",
+              "kind": "attribute"
+            },
+            {
+              "name": "Customer",
+              "kind": "attribute"
+            },
+            {
+              "name": "Region",
+              "kind": "attribute"
+            },
+            {
+              "name": "Year",
+              "kind": "attribute"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        }
       }
     },
     {
@@ -3801,8 +3900,50 @@
           "BCIN-6386"
         ],
         "deep": true,
-        "last_seen_at": "2026-11-18T02:19:08.066Z",
-        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR."
+        "last_seen_at": "2026-12-01T06:34:47.302Z",
+        "notes": "Re-recorded by BCIN-6386 round 2 with the real folder name; the old Shared Reports/BCIN_6386 row remains for removal in the inventory PR.",
+        "grid": {
+          "page_by": [
+            {
+              "name": "Year",
+              "kind": "attribute"
+            }
+          ],
+          "rows": [
+            {
+              "name": "Region",
+              "kind": "attribute"
+            },
+            {
+              "name": "Category",
+              "kind": "attribute"
+            },
+            {
+              "name": "New Consolidation",
+              "kind": "consolidation"
+            },
+            {
+              "name": "Time",
+              "kind": "hierarchy"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Revenue",
+              "kind": "metric"
+            },
+            {
+              "name": "DM_margin",
+              "kind": "derived-metric"
+            },
+            {
+              "name": "Cost",
+              "kind": "metric"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        }
       }
     },
     {
@@ -3844,7 +3985,9 @@
           "no-dependents",
           "attribute",
           "metric",
-          "page-by"
+          "page-by",
+          "no-custom-group",
+          "no-consolidation"
         ],
         "open_url": "https://tec-l-1183620.labs.microstrategy.com/MicroStrategyLibrary/app/B7CA92F04B9FAE8D941C3E9B7E0CD754/DFA6E008E642F33F8DFDBF87B15E0243",
         "source": "created",
@@ -3853,8 +3996,42 @@
           "BCIN-6386"
         ],
         "deep": true,
-        "last_seen_at": "2026-11-18T02:19:09.496Z",
-        "notes": "Owner-built 2026-11-18. Page-by Year; Rows Region, Category; Columns Metric Names; Metrics Revenue, Cost, Profit; no filter, sort or derived metric. Profit added by the round-2 coordinator on owner instruction (G1, 2026-11-18 10:16 +08:00); verified on reopen; context-menu removal of all six objects accepted on scratch copies."
+        "last_seen_at": "2026-12-01T06:34:47.700Z",
+        "notes": "Owner-built 2026-11-18. Page-by Year; Rows Region, Category; Columns Metric Names; Metrics Revenue, Cost, Profit; no filter, sort or derived metric. Profit added by the round-2 coordinator on owner instruction (G1, 2026-11-18 10:16 +08:00); verified on reopen; context-menu removal of all six objects accepted on scratch copies.",
+        "grid": {
+          "page_by": [
+            {
+              "name": "Year",
+              "kind": "attribute"
+            }
+          ],
+          "rows": [
+            {
+              "name": "Region",
+              "kind": "attribute"
+            },
+            {
+              "name": "Category",
+              "kind": "attribute"
+            }
+          ],
+          "columns": [
+            {
+              "name": "Revenue",
+              "kind": "metric"
+            },
+            {
+              "name": "Cost",
+              "kind": "metric"
+            },
+            {
+              "name": "Profit",
+              "kind": "metric"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        }
       }
     },
     {
@@ -4055,8 +4232,27 @@
           "BCIN-9446"
         ],
         "captured_at": "2026-09-10T10:45:40.000Z",
-        "last_seen_at": "2026-09-10T10:45:40.000Z",
-        "deep": true
+        "last_seen_at": "2026-12-01T06:34:47.883Z",
+        "deep": true,
+        "grid": {
+          "rows": [
+            {
+              "kind": "object-prompt",
+              "members": [
+                "Category",
+                "Subcategory"
+              ]
+            }
+          ],
+          "columns": [
+            {
+              "name": "Cost",
+              "kind": "metric"
+            }
+          ],
+          "source": "owner",
+          "recorded_at": "2026-12-01"
+        }
       }
     },
     {

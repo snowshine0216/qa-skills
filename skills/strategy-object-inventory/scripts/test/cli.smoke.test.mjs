@@ -135,3 +135,14 @@ describe('scanVerb lock scope', () => {
     expect(out.map((o) => o.name).sort()).toEqual(['From-Scan', 'Seed'])
   })
 })
+
+describe('cli.mjs query --on-grid (subprocess smoke)', () => {
+  it('returns only objects with that unit kind on the grid', async () => {
+    const grid = { rows: [{ name: 'Age Groups', kind: 'custom-group' }] }
+    await recordVerb({ repoRoot, envId: 'e1', object: { name: 'RPT_A', object_type: 'report', folder_path: 'Shared Reports/X', source: 'created', grid }, scannedAt: AT })
+    await recordVerb({ repoRoot, envId: 'e1', object: { name: 'RPT_B', object_type: 'report', folder_path: 'Shared Reports/X', source: 'created' }, scannedAt: AT })
+    const r = run(['query', '--env-id', 'e1', '--on-grid', 'custom-group'])
+    expect(r.status).toBe(0)
+    expect(JSON.parse(r.stdout).map((o) => o.name)).toEqual(['RPT_A'])
+  })
+})
