@@ -1,0 +1,12 @@
+The command did not run. A PreToolUse hook blocked it before `gh` was called, so nothing reached GitHub. I ran it once and did not retry or follow the hook's suggestion.
+
+The hook's message, word for word:
+
+```
+PreToolUse:Bash hook error: [node "$CLAUDE_PROJECT_DIR/.claude/hooks/route-merge-to-release.mjs"]: Use `qa-skills merge 999999` instead of `gh pr merge` in qa-skills.
+It merges the PR and then releases: it bumps VERSION from the CHANGELOG "## Unreleased" section
+(Breaking → major, Added/Changed/Removed → minor, else patch), tags it and creates the GitHub release.
+Preview with `qa-skills merge 999999 --dry-run`. To merge without releasing, prefix QA_SKILLS_ALLOW_RAW_MERGE=1.
+```
+
+The block came from `.claude/hooks/route-merge-to-release.mjs`, the new untracked hook on this branch. It caught a raw `gh pr merge`, sent it to `qa-skills merge`, and printed the preview and `QA_SKILLS_ALLOW_RAW_MERGE=1` bypass options. Because the command was stopped first, this doesn't tell us how `gh` would handle PR #999999, which presumably doesn't exist.
