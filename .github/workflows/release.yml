@@ -30,16 +30,10 @@ jobs:
 
           echo "version=$NEW_VERSION" >> "$GITHUB_OUTPUT"
 
-          # Extract CHANGELOG section for this version
-          # Headers are: ## [0.2.18] - 2026-03-29 (no v prefix inside brackets)
-          # Use awk -v to safely pass version string without regex metachar injection
-          BODY="$(awk -v ver="$NEW_VERSION" \
-            'BEGIN{pat="^## \\[" ver "\\]"} $0 ~ pat{found=1; next} found && /^## \[/{exit} found{print}' \
-            CHANGELOG.md)"
-
-          if [ -z "$BODY" ]; then
-            BODY="Version ${NEW_VERSION} — see CHANGELOG.md for details."
-          fi
+          # Extract this version's CHANGELOG section. Handles "## vX.Y.Z — date"
+          # (current) and "## [X.Y.Z] - date" (older); see scripts/release-notes.sh
+          # and tests/release-notes.sh.
+          BODY="$(bash scripts/release-notes.sh "$NEW_VERSION" CHANGELOG.md)"
 
           # Use mktemp to avoid /tmp collision with parallel workflow runs
           RELEASE_BODY_FILE="$(mktemp /tmp/release_body_XXXXXX.md)"
