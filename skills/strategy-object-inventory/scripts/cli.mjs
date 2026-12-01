@@ -3,7 +3,8 @@ import { execSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { dirname } from 'node:path'
 import { envIdFromUrl } from '../../../lib/env-id.mjs'
-import { recordVerb, queryVerb, rebuildVerb } from './lib/verbs.mjs'
+import { readFile } from 'node:fs/promises'
+import { recordVerb, queryVerb, rebuildVerb, recordContentVerb } from './lib/verbs.mjs'
 import { scanRoots, BrowserCaptureUnavailableError } from './lib/scanAdapter.mjs'
 import { parseScanRows } from './lib/scanParser.mjs'
 import { emptyInventory } from './lib/inventoryStore.mjs'
@@ -60,6 +61,7 @@ function usage() {
     '  query  --env-id X [--keywords k] [--type t] [--feature f] [--on-grid kind] [--limit n]',
     '  scan   [--env-id X] [--root path]... [--deep]',
     '  record --env-id X --json \'<inventory-object-json>\'',
+    '  record-content --env-id X --definition <report-definition.json> [--name RPT_… --folder <path>]',
     '  rebuild --env-id X   (regenerate metadata.json from the shards after a hand edit or merge conflict)',
   ].join('\n')
 }
@@ -81,6 +83,14 @@ async function main(argv) {
   if (verb === 'record') {
     const envId = resolveEnvId(flags)
     await recordVerb({ repoRoot, envId, object: JSON.parse(flags.json), scannedAt: nowIso })
+    return 0
+  }
+  if (verb === 'record-content') {
+    const envId = resolveEnvId(flags)
+    const definition = JSON.parse(await readFile(flags.definition, 'utf8'))
+    const res = await recordContentVerb({ repoRoot, envId, definition, name: flags.name, folder: flags.folder,
+      recordedAt: nowIso.slice(0, 10), scannedAt: nowIso })
+    process.stdout.write(`${JSON.stringify(res)}\n`)
     return 0
   }
   if (verb === 'rebuild') {

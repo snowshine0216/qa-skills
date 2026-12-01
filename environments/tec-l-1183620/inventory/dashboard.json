@@ -2053,6 +2053,77 @@
         "last_seen_at": "2026-09-10T10:45:40.000Z",
         "deep": true
       }
+    },
+    {
+      "position": 398,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "DSH_BCFR6864_MTDI",
+        "object_type": "dashboard",
+        "capabilities": [
+          "mtdi",
+          "cube"
+        ],
+        "notes": "Dashboard on the same MTDI cube as RPT_BCFR6864_MTDI (TC-17 oracle). Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:50.751Z"
+      }
+    },
+    {
+      "position": 400,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "DSH_BCFR6864_Ref",
+        "object_type": "dashboard",
+        "capabilities": [
+          "report-as-dataset",
+          "grand-totals"
+        ],
+        "notes": "Dataset RPT_BCFR6864_Plain; grid Category, Region, Revenue, Cost; grand totals on. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:50.930Z"
+      }
+    },
+    {
+      "position": 401,
+      "object": {
+        "folder_path": "Shared Reports/BCFR-6864",
+        "project": "MicroStrategy Tutorial",
+        "owner": null,
+        "object_id": null,
+        "open_url": null,
+        "source": "created",
+        "created_by_run": null,
+        "feature_tags": [
+          "BCFR-6864"
+        ],
+        "deep": false,
+        "name": "DSH_BCFR6864_RefSrc",
+        "object_type": "dashboard",
+        "capabilities": [
+          "dashboard-filter"
+        ],
+        "notes": "Tutorial source objects (Category, Revenue); dashboard filter Category In {Books, Movies}. Owner-built 2026-12-01 for BCFR-6864; object id not yet captured: the first run that reopens it fills it with record-content.",
+        "last_seen_at": "2026-12-01T07:53:51.020Z"
+      }
     }
   ]
 }

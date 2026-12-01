@@ -1,5 +1,12 @@
 ## Unreleased
 
+### Added
+- strategy-object-inventory 0.3.0: `record-content --definition <file>` records what a report holds. It maps the report definition the app already fetched (`api/v2/reports` or `api/model/reports`) to the row's `grid` and fills a missing object id, keeping every other field. qa-test-run, qa-test-plan and strategy-test call it whenever they open a report.
+
+### Changed
+- Naming contract: a new report row must be named `RPT_…` and a new dashboard row `DSH_…`; `record` and `record-content` refuse others (`INVENTORY_OBJECT_INVALID`). Existing and scanned rows keep their names. qa-test-plan names new fixtures the same way (plus `FLT_`/`TPL_`).
+- tec-l-1183620 inventory: the owner-built BCFR-6864 fixtures in Shared Reports/BCFR-6864 are recorded.
+
 ## v2.2.0 — 2026-12-01
 
 ### Changed

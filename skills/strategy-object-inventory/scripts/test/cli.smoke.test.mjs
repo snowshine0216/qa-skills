@@ -48,7 +48,7 @@ describe('cli.mjs rebuild (subprocess smoke)', () => {
       repoRoot,
       envId: 'e1',
       object: {
-        name: 'Seed', object_type: 'report', object_id: null, folder_path: 'Shared Reports/BCED-4819',
+        name: 'RPT_Seed', object_type: 'report', object_id: null, folder_path: 'Shared Reports/BCED-4819',
         owner: 'mstr1', project: 'Tutorial', capabilities: [], open_url: null, source: 'created',
         created_by_run: null, feature_tags: ['BCED-4819'], captured_at: AT, last_seen_at: AT, deep: false,
       },
@@ -62,7 +62,7 @@ describe('cli.mjs rebuild (subprocess smoke)', () => {
     expect(`${r.stdout}`).toContain('rebuilt metadata for env e1')
     expect(`${r.stdout}`).toContain('report.json.orig')
     const out = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
-    expect(out.map((o) => o.name)).toEqual(['Seed'])
+    expect(out.map((o) => o.name)).toEqual(['RPT_Seed'])
   })
 
   it('exits 1 when there is nothing to rebuild', () => {
@@ -82,7 +82,7 @@ describe('scanVerb lock scope', () => {
         repoRoot,
         envId: 'e1',
         object: {
-          name: 'Recorded-During-Capture', object_type: 'dashboard', object_id: 'G9',
+          name: 'DSH_Recorded-During-Capture', object_type: 'dashboard', object_id: 'G9',
           folder_path: 'Shared Reports/BCED-4819', owner: 'mstr1', project: 'P',
           capabilities: [], open_url: null, source: 'created', created_by_run: 'run-9',
           feature_tags: ['BCED-4819'], captured_at: AT, last_seen_at: AT, deep: true,
@@ -98,7 +98,7 @@ describe('scanVerb lock scope', () => {
     expect(res.scanned).toBe(1)
 
     const out = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
-    expect(out.map((o) => o.name).sort()).toEqual(['Recorded-During-Capture', 'Scanned-Row'])
+    expect(out.map((o) => o.name).sort()).toEqual(['DSH_Recorded-During-Capture', 'Scanned-Row'])
   })
 
   // scanParser.mjs passes a raw row's `name` through unguarded, so a malformed capture row
@@ -116,7 +116,7 @@ describe('scanVerb lock scope', () => {
       repoRoot,
       envId: 'e1',
       object: {
-        name: 'Seed', object_type: 'report', object_id: null, folder_path: 'Shared Reports/BCED-4819',
+        name: 'RPT_Seed', object_type: 'report', object_id: null, folder_path: 'Shared Reports/BCED-4819',
         owner: 'mstr1', project: 'Tutorial', capabilities: [], open_url: null, source: 'created',
         created_by_run: null, feature_tags: ['BCED-4819'], captured_at: AT, last_seen_at: AT, deep: false,
       },
@@ -132,7 +132,7 @@ describe('scanVerb lock scope', () => {
 
     expect(seen).toEqual([{ scanRoots: [], deep: true }])
     const out = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
-    expect(out.map((o) => o.name).sort()).toEqual(['From-Scan', 'Seed'])
+    expect(out.map((o) => o.name).sort()).toEqual(['From-Scan', 'RPT_Seed'])
   })
 })
 
@@ -144,5 +144,25 @@ describe('cli.mjs query --on-grid (subprocess smoke)', () => {
     const r = run(['query', '--env-id', 'e1', '--on-grid', 'custom-group'])
     expect(r.status).toBe(0)
     expect(JSON.parse(r.stdout).map((o) => o.name)).toEqual(['RPT_A'])
+  })
+})
+
+describe('cli.mjs record-content (subprocess smoke)', () => {
+  it('creates a row from a saved definition file and prints the outcome', async () => {
+    const file = join(repoRoot, 'def.json')
+    writeFileSync(file, JSON.stringify({ id: 'R7', definition: { grid: { rows: [{ name: 'Category', type: 'attribute' }], columns: [], pageBy: [] } } }))
+    const r = run(['record-content', '--env-id', 'e1', '--definition', file, '--name', 'RPT_Seven', '--folder', 'Shared Reports/BCFR-6864'])
+    expect(r.status).toBe(0)
+    expect(JSON.parse(r.stdout)).toEqual({ name: 'RPT_Seven', created: true })
+    const [row] = await queryVerb({ repoRoot, envId: 'e1', filter: {} })
+    expect(row.grid.rows).toEqual([{ name: 'Category', kind: 'attribute' }])
+  })
+
+  it('exits 1 naming the contract for an unprefixed new report', () => {
+    const file = join(repoRoot, 'def.json')
+    writeFileSync(file, JSON.stringify({ id: 'R8', definition: { grid: { rows: [] } } }))
+    const r = run(['record-content', '--env-id', 'e1', '--definition', file, '--name', 'Seven', '--folder', 'Shared Reports/X'])
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('must start with RPT_')
   })
 })

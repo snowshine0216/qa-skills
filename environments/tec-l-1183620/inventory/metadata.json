@@ -40,17 +40,17 @@
       "recursive": true
     }
   ],
-  "last_scanned_at": "2026-12-01T06:34:47.883Z",
+  "last_scanned_at": "2026-12-01T07:53:51.112Z",
   "shards": {
     "report": {
       "file": "report.json",
-      "count": 203,
-      "sha256": "73a9053f9afafca9f08c1644b1061fc86a469d392ed1b4c8afec3d40f0264468"
+      "count": 209,
+      "sha256": "8e9357b20c0bfb2446c305f576d4bc7a25d4f24db1bf9f496c8827cddedcace4"
     },
     "dashboard": {
       "file": "dashboard.json",
-      "count": 96,
-      "sha256": "dd1428ebd6a0908929536618cdde9c6679d42d2f2ea047a4374523970825c44e"
+      "count": 99,
+      "sha256": "27038d39fe7fa62f45bf465661099d853ecd72eaa9b519a64cddddbf381190db"
     },
     "document": {
       "file": "document.json",
@@ -64,9 +64,9 @@
     },
     "others": {
       "file": "others.json",
-      "count": 75,
-      "sha256": "798ef8a800a2e15d68587dff4efa6906a1e1446ced50691db8385a181240fe60"
+      "count": 76,
+      "sha256": "1c726a1028d1823e5c8c475b8effdcee2208071a79ebb633ec2108837feab290"
     }
   },
-  "total_objects": 393
+  "total_objects": 403
 }
