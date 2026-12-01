@@ -1,6 +1,9 @@
 ## Unreleased
 
 ### Added
+- Upgrade and knowledge prompts come from runtime hooks (ADR 0062). `bin/qa-skills-update-check` now reports how many commits the install is behind `origin/main` (not a `VERSION` mismatch) and says `UPDATE_CHECK_FAILED` instead of staying silent. `bin/qa-skills-hook` delivers the notice in Claude Code and Codex (session start and prompt submit) and Copilot (session start); `setup` and `qa-skills link` install it. `qa-skills snooze upgrade|knowledge` hides a notice until tomorrow; `QA_SKILLS_HOOKS=off` turns them off.
+- `MIN_VERSION`: every skill `run.sh` exits 3 with "Run: qa-skills update" when the install is older. It starts at 1.21.0; raise it by hand only for a change that breaks older installs.
+- `strategy-knowledge contribute [--dry-run]` opens a PR with your unshared `knowledge/` changes, reviewed by the owner (`skills/strategy-knowledge/config/knowledge-contribute.json`). It refuses on any secret-scan hit and never touches your checkout. `qa-skills update` offers it before pulling.
 - automation-review hand checks no longer repeat every case 3 times. A check stops at the first attempt that reproduces the failure and, while it does not reproduce, tries again in a new browser session up to `handCheck.maxAttempts` (default 1) in `skills/automation-review/profiles/<profile>.json`. A FAIL may have fewer attempts than the limit; a PASS needs all of them. The `handCheck.repeats` key is retired (a profile that still sets it fails validation); runs started before the change keep their recorded limit.
 - defect-verify knows which repro envs it supports. `run.sh envs` lists them: k3s labs tec-l-1183620, tec-l-1219758 and tec-l-1430177, and EKS MCI dev envs osk33, o2fz9, pq2sm and u6btx. It shows each one's `QA_ENV_<SLOT>` status, and the unsupported envs with the reason. `run.sh envs <KEY>` reads a ticket's description and comments and says which `--env` to pass to build-inclusion. The pilot adds the blocker category `env-not-configured`. See `skills/defect-verify/references/environments.md`.
 - defect-verify pilot mode: `run.sh pilot sample [--count N] [--seed S]` draws a seeded random sample (default 5) from the RTT Ready For Validation queue (filter 30581) into `output/defect-verify/_pilot/<ts>-<runtime>/sample.json`. The agent assesses each defect read-only (ticket, linked PRs, build-inclusion, accounts), and `run.sh pilot check <PILOT_DIR>` validates `assessments.json` (testable, blocker category, reason, evidence) and writes `summary.json`. Pilot mode runs no browser cases and makes no Jira writes.
@@ -16,6 +19,7 @@
 - The account gate takes `--allow-bypass <PREFIX> --reason "<why>"` for a ticket-named bypass account a test needs on purpose, and treats a declared but empty `<PREFIX>_PASS=` as a blank password.
 
 ### Removed
+- The `qa-skills-upgrade` skill and the update-check preamble in 16 `SKILL.md` files; the hooks replace them.
 - Remove the old `ready-defects` aggregate pipeline (`"Ready State" = Yes` query, per-defect analysis spawns, risk-sorted report, Feishu summary) and its `ready-defects-card` Feishu template.
 - Remove the fix-tracker skill and fix-confirmation's containment domain, whose only source was fix-tracker (ADR-0053). build-inclusion replaces both.
 - Retire the qa-progress skill, its AI Validation Metrics dashboard, daily reporter and the `dashboard:*` npm scripts (ADR-0052). Restore point: tag `pre-qa-progress-retirement`.

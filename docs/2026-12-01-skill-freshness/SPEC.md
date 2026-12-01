@@ -1,6 +1,6 @@
 # Spec: Skill freshness and knowledge contribution (V1)
 
-Status: draft, awaiting owner approval (2026-12-01).
+Status: approved 2026-12-01; implemented on `feat/skill-freshness` (ADR 0062).
 
 Owner decisions (2026-12-01):
 1. Deliver prompts through **hooks for Claude Code, Codex and Copilot**.
@@ -53,13 +53,13 @@ additional-context JSON for Claude Code and Codex, plain stdout for Copilot). Fi
 
 | Runtime | Config | Events |
 |---|---|---|
-| Claude Code | `.claude/settings.json` (+ `setup` merges into `~/.claude/settings.json`) | `SessionStart`, `UserPromptSubmit` |
-| Codex | `.codex/hooks.json` (+ feature flag in `.codex/config.toml`) | `SessionStart`, `UserPromptSubmit` |
-| Copilot | `.github/hooks/qa-skills.json` | `sessionStart`, `userPromptSubmitted` |
+| Claude Code | `~/.claude/settings.json` (merged by `setup` / `qa-skills link`) | `SessionStart`, `UserPromptSubmit` |
+| Codex | `~/.codex/hooks.json` (only when `~/.codex` exists; one-time trust prompt) | `SessionStart`, `UserPromptSubmit` |
+| Copilot | `~/.copilot/hooks/qa-skills.json` | `sessionStart` (Copilot drops `userPromptSubmitted` output) |
 
-Exact schemas must be checked against current official docs before Task 3 (the ctx7 lookup failed on
-2026-12-01). If a runtime cannot inject context on prompt submit, only session start is used there, and
-the reason is written down.
+Schemas checked 2026-12-01 against code.claude.com/docs/en/hooks, developers.openai.com/codex/hooks and
+docs.github.com/en/copilot/reference/hooks-configuration. Hooks are installed user-level only (not
+committed into this repo's `.claude/settings.json`), so a checkout never shows the notice twice.
 
 ### Knowledge contribution
 
@@ -70,7 +70,7 @@ New verb `strategy-knowledge contribute [--dry-run]`:
 3. Creates branch `knowledge/<git-user>-<YYYYMMDD-HHMM>` from `origin/main` in a temp worktree, copies
    only those files, commits, pushes, and runs
    `gh pr create --reviewer <owner> --label knowledge`. The reviewer comes from
-   `config/knowledge-contribute.json` (`{"reviewers": ["xuyin_mstr"]}`), not hardcoded.
+   `skills/strategy-knowledge/config/knowledge-contribute.json` (`{"reviewers": ["xuyin_mstr"]}`), not hardcoded.
 4. Prints the PR URL. The user's main checkout is left untouched (no stash, no branch switch).
 
 `qa-skills update` first runs the knowledge check and, if files are pending, asks whether to run
