@@ -7,7 +7,7 @@ const EKS = (slot, alias) => ({ [`QA_ENV_${slot}_KIND`]: 'eks', [`QA_ENV_${slot}
 describe('ENV_REGISTRY', () => {
   it('lists the supported k3s and eks envs and the unsupported ones', () => {
     const by = (support) => ENV_REGISTRY.filter((e) => e.support === support).map((e) => e.label)
-    expect(by('supported')).toEqual(['tec-l-1183620', 'tec-l-1219758', 'tec-l-1430177', 'mci-osk33-dev', 'mci-o2fz9-dev', 'mci-pq2sm-dev', 'mci-u6btx-dev'])
+    expect(by('supported')).toEqual(['tec-l-1183620', 'tec-l-1219758', 'tec-l-1430177', 'tec-l-1265449', 'tec-l-1191974', 'mci-osk33-dev', 'mci-o2fz9-dev', 'mci-pq2sm-dev', 'mci-u6btx-dev'])
     expect(by('unsupported')).toEqual(expect.arrayContaining(['tec-l-1249631', 'hanw16111-test', 'aqueduct', 'testanalysis']))
   })
   it('gives every supported env a kind, and every eks env its alias', () => {
@@ -57,6 +57,15 @@ describe('resolveHost', () => {
   it('a listed unsupported env says why; an unlisted host is unknown', () => {
     expect(resolveHost('aqueduct', {})).toMatchObject({ status: 'unsupported', slot: null, note: expect.stringMatching(/production/i) })
     expect(resolveHost('tec-l-9999999', {})).toMatchObject({ status: 'unknown', slot: null })
+  })
+  it('tec-l-1265449 and tec-l-1191974 resolve to their own slots', () => {
+    expect(resolveHost('tec-l-1265449', K3S('TEC_L_1265449'))).toMatchObject({ status: 'ready', slot: 'TEC_L_1265449', kind: 'k3s' })
+    expect(resolveHost('tec-l-1191974', K3S('TEC_L_1191974'))).toMatchObject({ status: 'ready', slot: 'TEC_L_1191974', kind: 'k3s' })
+  })
+  it('every tec-w-* (Windows) host is unsupported and skipped, whatever its number', () => {
+    for (const h of ['tec-w-006240', 'tec-w-123456']) {
+      expect(resolveHost(h, K3S(slotOf(h)))).toMatchObject({ host: h, status: 'unsupported', slot: null, note: expect.stringMatching(/windows/i) })
+    }
   })
 })
 

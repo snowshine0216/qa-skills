@@ -21,6 +21,8 @@ block in the main checkout's `.env`. `<SLOT>` is the host label upper-cased with
 |---|---|---|---|---|
 | `tec-l-1183620` | `admin@10.23.39.175` | `TEC_L_1183620` | `QA_LANE_1`, `QA_LIBRARY_AI_ADMIN_2` pass; `mstr1`, `bxu` rejected (bypass) | default env |
 | `tec-l-1219758` | `admin@10.23.36.129` | `TEC_L_1219758` | `dm2` (blank password) passes | Data Mask env, about half the RTT queue. The SSH password differs from the other labs |
+| `tec-l-1265449` | `admin@10.23.34.157` | `TEC_L_1265449` | not checked yet | the owner gave a blank SSH password, which a blank-password slot can't hold (`SSH_PASS` must be set) |
+| `tec-l-1191974` | `admin@10.23.38.154` | `TEC_L_1191974` | not checked yet | 26.11 reference env |
 | `tec-l-1430177` | `admin@10.23.36.177` | `TEC_L_1430177` | repro user `tqmsuser` is rejected (bypass); lane accounts don't exist here | dossier authoring / info window. Build reads work, browser checks need a non-bypass account |
 
 ```bash
@@ -76,6 +78,7 @@ Build-inclusion reads now reach 20 of 27 (7 today). Browser accounts that pass t
 | `hanw16111-test` | named customer lab; no slot or credentials |
 | `aqueduct` | production (AQDT); not a verification target |
 | `testanalysis` | ABA automated-test lab; verify by rerunning the ABA suite, not in a browser |
+| `tec-w-*` | every Windows lab (for example `tec-w-006240`); out of scope, so a ticket that names one is skipped |
 
 Any other host a ticket names resolves as `unknown`. Treat it like an unsupported env until it is added
 to the registry.
