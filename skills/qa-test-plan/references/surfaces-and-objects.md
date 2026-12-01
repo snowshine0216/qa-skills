@@ -29,6 +29,6 @@ Ask once whether the feature ports a legacy surface. If yes or unresolved, look 
 
 ## Test objects
 
-During skeleton planning, name only objects needed by proposed cases and only when evidence identifies them. Load `strategy-test` for the relevant surface and `strategy-object-inventory` before selecting reusable objects, as directed in SKILL.md. A known inventory name establishes existence; only recorded or verified capabilities establish fitness for the case. A report is not a dashboard dataset, and a fixture must work on the case's execution surface.
+During skeleton planning, name only objects needed by proposed cases and only when evidence identifies them. Load `strategy-test` for the relevant surface and `strategy-object-inventory` before selecting reusable objects, as directed in SKILL.md. A known inventory name establishes existence; only recorded or verified capabilities, or a recorded `grid` layout (page-by, rows, columns, Report Objects), establish fitness for the case. A report is not a dashboard dataset, and a fixture must work on the case's execution surface.
 
 Keep accounts and environment details out of the skeleton unless needed to explain a question; reference accounts only by environment-variable name. Detailed-stage object naming, physical-object/alias grouping, prerequisite classification, and unverified creation recipes belong to #1083. Keep unknown objects and capabilities visible for that stage rather than inventing available fixtures.

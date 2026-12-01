@@ -114,3 +114,19 @@ describe('mergeObjects — rejects an unusable object at the write boundary', ()
     expect(JSON.stringify(inv)).toBe(snap)
   })
 })
+
+describe('mergeObjects grid layout', () => {
+  const opts = { scannedAt: '2026-06-22T00:00:00Z' }
+
+  it('rejects an object whose grid layout is malformed, naming the problem', () => {
+    expect(() => mergeObjects(base(), [scanned({ grid: { rows: 'Region' } })], opts))
+      .toThrow(/INVENTORY_OBJECT_INVALID: .*grid.rows must be an array/)
+  })
+
+  it('keeps a recorded grid when a later scan of the same created row arrives', () => {
+    const grid = { rows: [{ name: 'Age Groups', kind: 'custom-group' }] }
+    const created = scanned({ source: 'created', grid })
+    const out = mergeObjects(base([created]), [scanned()], opts)
+    expect(out.objects[0].grid).toEqual(grid)
+  })
+})

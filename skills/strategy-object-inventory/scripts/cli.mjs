@@ -57,7 +57,7 @@ export async function scanVerb({ repoRoot, envId, roots = [], deep = false, scan
 function usage() {
   return [
     'Usage: cli.mjs <verb> [flags]',
-    '  query  --env-id X [--keywords k] [--type t] [--feature f] [--limit n]',
+    '  query  --env-id X [--keywords k] [--type t] [--feature f] [--on-grid kind] [--limit n]',
     '  scan   [--env-id X] [--root path]... [--deep]',
     '  record --env-id X --json \'<inventory-object-json>\'',
     '  rebuild --env-id X   (regenerate metadata.json from the shards after a hand edit or merge conflict)',
@@ -72,7 +72,7 @@ async function main(argv) {
   if (verb === 'query') {
     const envId = resolveEnvId(flags)
     const out = await queryVerb({ repoRoot, envId, filter: {
-      keywords: flags.keywords, type: flags.type, feature: flags.feature,
+      keywords: flags.keywords, type: flags.type, feature: flags.feature, onGrid: flags['on-grid'],
       limit: flags.limit ? Number(flags.limit) : undefined,
     } })
     process.stdout.write(`${JSON.stringify(out, null, 2)}\n`)

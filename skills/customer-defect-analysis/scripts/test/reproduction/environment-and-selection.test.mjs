@@ -203,3 +203,14 @@ describe('inventory-first object selection', () => {
     expect(decision.outcome).toBe('no-match')
   })
 })
+
+describe('inventory grid layout in object selection', () => {
+  const gridCandidate = {
+    name: 'RPT_Grid', folder_path: '/Shared', object_type: 'report', capabilities: [],
+    grid: { rows: [{ name: 'Age Groups', kind: 'custom-group' }] },
+  }
+
+  it('selects a candidate whose keyword match comes from its recorded grid layout', () => {
+    expect(buildObjectSelection({ candidates: [gridCandidate], criteria: { keywords: 'age groups', type: 'report' } }).outcome).toBe('selected')
+  })
+})

@@ -12,7 +12,7 @@ Read the plan through `readPlan(featureDir)` and check it with `isPlanApproved(p
 
 Mark every case the plan labels manual, owner-only, or out of scope as `not run` with an `X-NN` excluded record before execution starts. Those cases never become blocked.
 
-Resolve existing objects through `strategy-object-inventory`; inventory presence establishes only recorded capabilities. Create shared `to-create` objects once, before any lane starts, reopen each, verify its capability on the case's surface, and record it with `strategy-object-inventory`. Shared fixtures stay read-only for the rest of the run. An inaccessible or unverifiable fixture is one setup blocker for the cases that need it.
+Resolve existing objects through `strategy-object-inventory`; inventory presence establishes only recorded capabilities and the recorded `grid` layout (see the inventory SKILL.md). After reopening a reused or created fixture, record its observed `grid` with `source: "run"` so the next run need not scan. Create shared `to-create` objects once, before any lane starts, reopen each, verify its capability on the case's surface, and record it with `strategy-object-inventory`. Shared fixtures stay read-only for the rest of the run. An inaccessible or unverifiable fixture is one setup blocker for the cases that need it.
 
 Load `strategy-test`, `playwright-cli`, and `strategy-object-inventory`. Read `login.md`, `waits.md`, and only the object-type topics needed by the plan. If a real failure needs diagnosis, load `diagnosing-bugs`.
 

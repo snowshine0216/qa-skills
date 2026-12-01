@@ -1,5 +1,6 @@
 // Pure: fold incoming objects into an inventory. No I/O, no mutation.
 import { inventoryError } from './inventoryErrors.mjs'
+import { gridProblems } from './gridLayout.mjs'
 
 export function mergeKey(obj) {
   return `${String(obj.folder_path ?? '').toLowerCase()}\u0000${String(obj.name ?? '').toLowerCase()}`
@@ -16,6 +17,19 @@ function assertUsableObject(obj) {
   const name = obj?.name
   if (typeof name === 'string' && name.trim().length > 0) return
   throw inventoryError('INVENTORY_OBJECT_INVALID', 'object must have a non-empty string name', { name })
+}
+
+// An optional grid layout must be well formed, or a consumer reading it would trust a wrong layout.
+function assertUsableGrid(obj) {
+  if (obj.grid === undefined) return
+  const problems = gridProblems(obj.grid)
+  if (problems.length === 0) return
+  throw inventoryError('INVENTORY_OBJECT_INVALID', `${obj.name}: ${problems.join('; ')}`, { name: obj.name, problems })
+}
+
+function assertUsable(obj) {
+  assertUsableObject(obj)
+  assertUsableGrid(obj)
 }
 
 // True when `incoming` carries deep detail the existing row lacks.
@@ -47,7 +61,7 @@ export function mergeObjects(inventory, incoming, opts) {
   const rows = incoming ?? []
   // Validate the whole batch up front, before folding any of it, so a single unusable object
   // fails the entire call atomically rather than leaving a partial merge for the caller to stage.
-  rows.forEach(assertUsableObject)
+  rows.forEach(assertUsable)
   const byKey = new Map((inventory.objects ?? []).map((o) => [mergeKey(o), o]))
   for (const row of rows) {
     const key = mergeKey(row)
