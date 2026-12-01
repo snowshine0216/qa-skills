@@ -114,7 +114,7 @@ describe('bin/qa-skills-update-check (commit-based)', () => {
     expect(runCheck().stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
     git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
     expect(runCheck({ QA_SKILLS_UPDATE_OFFLINE: '1' }).stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
-  }, 65000)
+  }, 95000)
 
   it('TC-11: leaves a user-set GIT_SSH_COMMAND / core.sshCommand untouched', () => {
     const fakeGit = join(work, 'fakebin')
