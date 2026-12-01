@@ -358,10 +358,32 @@ _doctor() {
   fi
 }
 
+# _offer_knowledge_contribution — before pulling, tell the user about unshared
+# knowledge/ files and, on an interactive terminal, offer to open the PR now.
+# Never blocks or fails the update.
+_offer_knowledge_contribution() {
+  local script_dir="$1" pending contribute
+  pending="$("$script_dir/bin/qa-skills-knowledge-check" 2>/dev/null || true)"
+  [[ "$pending" == KNOWLEDGE_PENDING* ]] || return 0
+  contribute="bash $script_dir/skills/strategy-knowledge/scripts/run.sh contribute"
+  echo "You have ${pending#KNOWLEDGE_PENDING } unshared knowledge file(s) under knowledge/."
+  if [ -t 0 ] && [ "${CI:-}" != "true" ]; then
+    local answer=""
+    read -r -p "Open a PR to share them before updating? [y/N] " answer || true
+    if [[ "$answer" =~ ^[Yy] ]]; then
+      $contribute || echo "  [WARN] contribute failed — continuing with the update."
+      return 0
+    fi
+  fi
+  echo "  Share them any time with: $contribute"
+}
+
 _update() {
   local script_dir="$SCRIPT_DIR"
   local stash_msg="qa-skills-upgrade-autostash-$(date +%s)"
   local stashed=0
+
+  _offer_knowledge_contribution "$script_dir"
 
   local pre_pull
   pre_pull="$(git -C "$script_dir" rev-parse HEAD 2>/dev/null || echo "unknown")"
