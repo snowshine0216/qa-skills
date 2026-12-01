@@ -580,9 +580,10 @@ if [ "${CI:-}" != "true" ] && [ "${QA_SKILLS_QUIET:-}" != "1" ]; then
   if [[ "${_UPD:-}" == UPGRADE_AVAILABLE* ]]; then
     _OLD="$(echo "$_UPD" | awk '{print $2}')"
     _NEW="$(echo "$_UPD" | awk '{print $3}')"
+    _BEHIND="$(echo "$_UPD" | awk '{print $4}')"
     echo ""
     echo "  ╔══════════════════════════════════════════════╗"
-    echo "  ║  qa-skills update available: $_OLD → $_NEW  ║"
+    echo "  ║  qa-skills update available: $_OLD → $_NEW  (${_BEHIND:-?} new commits)"
     echo "  ║  Run: qa-skills update                       ║"
     echo "  ╚══════════════════════════════════════════════╝"
     echo ""

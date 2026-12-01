@@ -1,62 +1,63 @@
 #!/usr/bin/env bash
-# qa-skills-update-check — Compare local VERSION to remote and print upgrade notice
-# Exits 0 if up-to-date or skipped, 1 if upgrade available
+# qa-skills-update-check — Is this install behind origin/main? (commit-based)
 #
-# Output format (machine-readable, consumed by skill preambles):
-#   UPGRADE_AVAILABLE <local_version> <remote_version>
+# Output (one line or nothing, always exit 0; consumed by bin/qa-skills-hook and bin/qa-skills):
+#   UPGRADE_AVAILABLE <local-sha> <remote-sha> <commits-behind>
+#   UPDATE_CHECK_FAILED <reason>        (at most once per hour)
 #
-# Default: uses `gh api` to fetch VERSION from the private repo (reuses gh auth session).
-# Fork override: set QA_SKILLS_REMOTE_VERSION_URL to use curl instead.
-# Example: export QA_SKILLS_REMOTE_VERSION_URL=https://raw.githubusercontent.com/your-org/qa-skills/main/VERSION
-# If gh is unavailable or not authenticated, exits 0 silently.
+# The remote is fetched at most once per hour (cache: $QA_SKILLS_HOME/.update-check-ts).
+# Inside the window the last fetched origin/<branch> is compared with HEAD, so the
+# prompt repeats until the user upgrades and disappears as soon as they do.
+#
+# Env:
+#   QA_SKILLS_INSTALL_ROOT   checkout to check (default: this script's repo)
+#   QA_SKILLS_UPDATE_BRANCH  upstream branch (default: main)
 
-set -euo pipefail
+set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOCAL_VERSION="$(cat "$SCRIPT_DIR/VERSION" 2>/dev/null || echo "0.0.0")"
-
-# ── 1-hour throttle cache ─────────────────────────────────────────────────────
+ROOT="${QA_SKILLS_INSTALL_ROOT:-$SCRIPT_DIR}"
+BRANCH="${QA_SKILLS_UPDATE_BRANCH:-main}"
 QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 CACHE_FILE="$QA_SKILLS_HOME/.update-check-ts"
-mkdir -p "$QA_SKILLS_HOME"
-NOW=$(date +%s)
-if [ -f "$CACHE_FILE" ]; then
-  LAST=$(cat "$CACHE_FILE" 2>/dev/null || echo 0)
-  if (( NOW - LAST < 3600 )); then
-    exit 0  # checked recently, skip
+CACHE_TTL=3600
+
+g() { git -C "$ROOT" "$@" 2>/dev/null; }
+
+cache_is_fresh() {
+  [ -f "$CACHE_FILE" ] || return 1
+  local last
+  last="$(cat "$CACHE_FILE" 2>/dev/null || echo 0)"
+  [[ "$last" =~ ^[0-9]+$ ]] || return 1
+  (( $(date +%s) - last < CACHE_TTL ))
+}
+
+fetch_remote() {
+  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o BatchMode=yes" \
+    g -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 \
+    fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+}
+
+report_behind() {
+  local remote="refs/remotes/origin/$BRANCH" behind
+  g rev-parse --verify --quiet "$remote" >/dev/null || return 0
+  behind="$(g rev-list --count "HEAD..$remote")"
+  [ "${behind:-0}" -gt 0 ] 2>/dev/null || return 0
+  echo "UPGRADE_AVAILABLE $(g rev-parse --short HEAD) $(g rev-parse --short "$remote") $behind"
+}
+
+main() {
+  g rev-parse --git-dir >/dev/null || return 0
+  mkdir -p "$QA_SKILLS_HOME" 2>/dev/null || true
+  if ! cache_is_fresh; then
+    date +%s > "$CACHE_FILE" 2>/dev/null || true
+    if ! fetch_remote; then
+      echo "UPDATE_CHECK_FAILED could not reach origin/$BRANCH (network or git auth); run: qa-skills update"
+      return 0
+    fi
   fi
-fi
-# Fetch remote VERSION (timeout 5s to avoid blocking startup)
-REMOTE_URL="${QA_SKILLS_REMOTE_VERSION_URL:-}"
-REMOTE_VERSION=""
+  report_behind
+}
 
-if [ -n "$REMOTE_URL" ]; then
-  # Fork escape hatch: use curl with the provided URL
-  REMOTE_VERSION="$(curl -fsSL --max-time 5 --noproxy 'localhost,127.0.0.1,::1' "$REMOTE_URL" 2>/dev/null | tr -d '[:space:]' || echo "")"
-elif command -v gh &>/dev/null; then
-  # Default: fetch from private repo via gh api (reuses existing gh auth session)
-  REMOTE_VERSION="$(gh api repos/xuyin_mstr/qa-skills/contents/VERSION \
-    --jq '.content' 2>/dev/null \
-    | base64 --decode 2>/dev/null \
-    | tr -d '[:space:]' || echo "")"
-fi
-
-# Strip leading v-prefix (e.g. v0.2.19 → 0.2.19)
-REMOTE_VERSION="${REMOTE_VERSION#v}"
-
-if [ -z "$REMOTE_VERSION" ]; then
-  # Network unavailable or empty response — cache to avoid hammering on flaky network
-  echo "$NOW" > "$CACHE_FILE"
-  exit 0
-fi
-
-if [ "$LOCAL_VERSION" != "$REMOTE_VERSION" ]; then
-  # Upgrade available — do NOT cache so the prompt appears on every skill invocation
-  # until the user actually upgrades
-  echo "UPGRADE_AVAILABLE $LOCAL_VERSION $REMOTE_VERSION"
-  exit 1
-fi
-
-# Up-to-date — cache for 1 hour
-echo "$NOW" > "$CACHE_FILE"
+main
 exit 0

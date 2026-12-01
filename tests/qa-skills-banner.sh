@@ -21,7 +21,7 @@ MOCK_UPDATE_CHECK="$MOCK_DIR/qa-skills-update-check"
 make_upgrade_mock() {
   cat > "$MOCK_UPDATE_CHECK" << 'EOF'
 #!/usr/bin/env bash
-echo "UPGRADE_AVAILABLE 0.7.2 0.7.3"
+echo "UPGRADE_AVAILABLE 0.7.2 0.7.3 5"
 exit 1
 EOF
   chmod +x "$MOCK_UPDATE_CHECK"
