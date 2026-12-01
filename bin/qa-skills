@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # qa-skills — Discover and run QA skills
 # Usage: qa-skills <command> [args]
-# Commands: list, run <name>, doctor, setup, version, update, clean, link
+# Commands: list, run <name>, doctor, setup, version, update, clean, link, snooze
 
 set -euo pipefail
 
@@ -464,6 +464,10 @@ _link() {
   migrate_copilot "$SCRIPT_DIR"
 
   echo ""
+  echo "Installing qa-skills freshness hooks (Claude Code, Codex, Copilot)..."
+  install_freshness_hooks "$SCRIPT_DIR"
+
+  echo ""
   echo "Credentials: auto-resolved from ~/.qa-skills/.env — no per-repo .env needed."
 }
 
@@ -590,6 +594,19 @@ if [ "${CI:-}" != "true" ] && [ "${QA_SKILLS_QUIET:-}" != "1" ]; then
   fi
 fi
 
+_snooze() {
+  # Hide the upgrade or knowledge notice from bin/qa-skills-hook until tomorrow.
+  # Never bypasses MIN_VERSION.
+  local topic="${1:-}" home="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
+  case "$topic" in
+    upgrade|knowledge) ;;
+    *) echo "Usage: qa-skills snooze <upgrade|knowledge>" >&2; return 1 ;;
+  esac
+  mkdir -p "$home"
+  date +%F > "$home/.snooze-$topic"
+  echo "Snoozed the $topic notice until tomorrow."
+}
+
 # Main dispatch
 case "${1:-}" in
   list)      _list ;;
@@ -600,6 +617,7 @@ case "${1:-}" in
   update)    _update ;;
   clean)     _clean "${@:2}" ;;
   link)      _link ;;
+  snooze)    _snooze "${@:2}" ;;
   "")
     echo "qa-skills $(_version)"
     echo ""
@@ -614,6 +632,7 @@ case "${1:-}" in
     echo "  update                        Pull latest and re-run setup"
     echo "  clean                         Prune old output directories"
     echo "  link                          Link skills/agents globally to ~/.claude/"
+    echo "  snooze <upgrade|knowledge>    Hide that notice until tomorrow"
     ;;
   *)
     echo "Unknown command: $1" >&2

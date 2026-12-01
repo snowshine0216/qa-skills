@@ -6,6 +6,7 @@
 #   link_agents <source_dir>   — links agents into ~/.claude/agents/
 #   prune_dead_links <dir> <source_prefix>  — removes dead symlinks owned by us
 #   migrate_copilot            — removes stale ~/.copilot/ symlinks
+#   install_freshness_hooks <source_dir> — installs upgrade/knowledge hooks (claude, codex, copilot)
 #
 # Usage: source lib/link-helpers.sh
 #        link_skills "$SCRIPT_DIR"
@@ -153,4 +154,21 @@ migrate_copilot() {
   if [ "$_migrated" -gt 0 ]; then
     rmdir "$copilot_dir" 2>/dev/null && echo "  removed empty ~/.copilot/" || true
   fi
+}
+
+# Install the qa-skills freshness hook (bin/qa-skills-hook) into the user-level
+# hook config of Claude Code, Codex and Copilot. Idempotent; never overwrites
+# unparseable JSON; never fails the caller. Opt out with QA_SKILLS_HOOKS=off.
+install_freshness_hooks() {
+  local source_dir="$1"
+  if [ "${QA_SKILLS_HOOKS:-on}" = "off" ]; then
+    echo "  skipped freshness hooks (QA_SKILLS_HOOKS=off)"
+    return 0
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    echo "  [WARN] node not found — freshness hooks not installed"
+    return 0
+  fi
+  node "$source_dir/lib/freshness/installHooks.mjs" --root "$source_dir" --home "$HOME" || \
+    echo "  [WARN] some freshness hooks were not installed (see above)"
 }
