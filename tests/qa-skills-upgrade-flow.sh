@@ -87,7 +87,7 @@ grep -q 'Local edit.' "$HOME_CLONE/knowledge/domain/seed.md" \
 echo "$OUT" | grep -q 'unshared knowledge file' \
   && ok "update mentions unshared knowledge before pulling" \
   || nok "update did not mention unshared knowledge (got: $OUT)"
-echo "$OUT" | grep -q 'strategy-knowledge/scripts/run.sh contribute' \
+echo "$OUT" | grep -q 'strategy-knowledge/scripts/run.sh" contribute' \
   && ok "update names the contribute command" \
   || nok "update did not name the contribute command"
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'child_process'
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync } from 'fs'
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -11,7 +11,8 @@ const HOOK = resolve(__dirname, 'qa-skills-hook')
 
 let work, home, stubs
 const stub = (name, line) =>
-  writeFileSync(join(stubs, name), `#!/usr/bin/env bash\n${line ? `echo "${line}"` : ':'}\n`, { mode: 0o755 })
+  writeFileSync(join(stubs, name),
+    `#!/usr/bin/env bash\necho "$QA_SKILLS_UPDATE_OFFLINE" >> "${join(work, name + '.calls')}"\n${line ? `echo "${line}"` : ':'}\n`, { mode: 0o755 })
 
 const run = (runtime, event, { upd = '', know = '', session = 's1', env = {} } = {}) => {
   stub('qa-skills-update-check', upd)
@@ -95,5 +96,22 @@ describe('bin/qa-skills-hook', () => {
 
   it('TC-10: QA_SKILLS_HOOKS=off disables all notices', () => {
     expect(run('claude', 'SessionStart', { upd: UPD, env: { QA_SKILLS_HOOKS: 'off' } }).stdout).toBe('')
+  }, 65000)
+
+  it('TC-11: UserPromptSubmit never asks the update check to fetch (offline mode)', () => {
+    run('claude', 'UserPromptSubmit', { upd: UPD, session: 'fresh' })
+    expect(readFileSync(join(work, 'qa-skills-update-check.calls'), 'utf8').trim()).toBe('1')
+  }, 65000)
+
+  it('TC-12: a session with nothing to report is checked once, not on every prompt', () => {
+    run('claude', 'SessionStart', { session: 'quiet' })
+    run('claude', 'UserPromptSubmit', { session: 'quiet' })
+    run('claude', 'UserPromptSubmit', { session: 'quiet' })
+    expect(readFileSync(join(work, 'qa-skills-update-check.calls'), 'utf8').trim().split('\n')).toHaveLength(1)
+  }, 65000)
+
+  it('TC-13: escapes control characters so the JSON always parses', () => {
+    const out = run('claude', 'SessionStart', { upd: 'UPDATE_CHECK_FAILED bad\\r\\x01 "q"' })
+    expect(() => JSON.parse(out.stdout)).not.toThrow()
   }, 65000)
 })

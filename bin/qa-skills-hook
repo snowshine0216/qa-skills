@@ -11,9 +11,10 @@
 #   copilot:      {"additionalContext":<text>}
 # Otherwise prints nothing. Always exits 0: a hook must never break the agent.
 #
-# Each notice is shown once per session: SessionStart records the session id, and
-# UserPromptSubmit only speaks for a session that has not been told yet (e.g. hooks
-# installed mid-session, or a runtime that skipped SessionStart).
+# Each session is checked once: SessionStart records the session id (even when
+# there is nothing to say), and UserPromptSubmit only runs for a session that has
+# no record yet (hooks installed mid-session, a runtime that skipped SessionStart),
+# and then never fetches, so a prompt is never delayed by the network.
 #
 # Env:
 #   QA_SKILLS_HOOKS=off    disable all notices
@@ -23,14 +24,16 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+INSTALL_ROOT="${SCRIPT_DIR%/bin}"
 CHECK_BIN="${QA_SKILLS_HOOK_BIN:-$SCRIPT_DIR}"
 QA_SKILLS_HOME="${QA_SKILLS_HOME:-$HOME/.qa-skills}"
 SESSIONS_DIR="$QA_SKILLS_HOME/.hook-sessions"
 
 json_escape() {
   local s="$1"
-  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"
-  printf '%s' "$s"
+  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"; s="${s//$'\r'/\\r}"
+  # Any other C0 control character is dropped: none belongs in a notice.
+  printf '%s' "$s" | LC_ALL=C tr -d '\000-\010\013\014\016-\037'
 }
 
 session_id() {
@@ -59,14 +62,15 @@ knowledge_notice() {
   local line="$1"
   case "$line" in
     KNOWLEDGE_PENDING*)
-      echo "The qa-skills main checkout has ${line#KNOWLEDGE_PENDING } unshared knowledge file(s) under knowledge/. At a natural stopping point, ask the user whether to share them. If yes, run \`bash skills/strategy-knowledge/scripts/run.sh contribute\` (opens a PR for review); if not today, run \`qa-skills snooze knowledge\`." ;;
+      echo "The qa-skills main checkout has ${line#KNOWLEDGE_PENDING } unshared knowledge file(s) under knowledge/. At a natural stopping point, ask the user whether to share them. If yes, run \`bash \"$INSTALL_ROOT/skills/strategy-knowledge/scripts/run.sh\" contribute\` (opens a PR for review); if not today, run \`qa-skills snooze knowledge\`." ;;
   esac
 }
 
+# $1 = 1 to forbid network (prompt submit must never wait on a git fetch).
 build_text() {
-  local parts=() msg
+  local offline="$1" parts=() msg
   if ! snoozed upgrade; then
-    msg="$(upgrade_notice "$("$CHECK_BIN/qa-skills-update-check" 2>/dev/null || true)")"
+    msg="$(upgrade_notice "$(QA_SKILLS_UPDATE_OFFLINE="$offline" "$CHECK_BIN/qa-skills-update-check" 2>/dev/null || true)")"
     [ -n "$msg" ] && parts+=("$msg")
   fi
   if ! snoozed knowledge; then
@@ -99,17 +103,22 @@ emit() {
 }
 
 main() {
-  local runtime="${1:-}" event="${2:-}" sid text
+  local runtime="${1:-}" event="${2:-}" sid text offline=""
   [ "${QA_SKILLS_HOOKS:-on}" = "off" ] && return 0
   case "$runtime:$event" in
     claude:SessionStart|claude:UserPromptSubmit|codex:SessionStart|codex:UserPromptSubmit|copilot:sessionStart) ;;
     *) return 0 ;;
   esac
   sid="$(session_id)"
-  [ "$event" = "UserPromptSubmit" ] && already_told "$sid" && return 0
-  text="$(build_text)"
-  [ -n "$text" ] || return 0
+  # One check per session: SessionStart checks (and may fetch); UserPromptSubmit
+  # only covers a session that never got a SessionStart, and stays offline.
+  if [ "$event" = "UserPromptSubmit" ]; then
+    already_told "$sid" && return 0
+    offline=1
+  fi
   mark_told "$sid"
+  text="$(build_text "${offline:-}")"
+  [ -n "$text" ] || return 0
   emit "$runtime" "$event" "$text"
 }
 

@@ -6,8 +6,9 @@
 //
 // Exit: 0 done / nothing to do / dry run; 1 refused (secret, no reviewer) or failed.
 
-import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { readFileSync, existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, lstatSync } from 'node:fs'
+import { join, dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { tmpdir } from 'node:os'
 import { spawnSync } from 'node:child_process'
 import { resolveMainRepoRoot } from '../../../../../lib/run-trace/paths.mjs'
@@ -30,8 +31,18 @@ const readReviewers = (root) => {
 }
 
 const pendingFiles = (root) =>
-  parsePorcelain(spawnSync('git', ['status', '--porcelain', '--untracked-files=all', '--', 'knowledge/'],
+  parsePorcelain(spawnSync('git', ['status', '--porcelain', '-z', '--untracked-files=all', '--', 'knowledge/'],
     { cwd: root, encoding: 'utf8' }).stdout ?? '')
+
+// The main checkout of the qa-skills install this file belongs to — never cwd,
+// so running from another repo can never open a PR against that repo.
+const SKILL_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
+const resolveRoot = (env) =>
+  env.QA_SKILLS_MAIN_ROOT || resolveMainRepoRoot({ cwd: SKILL_ROOT, env })
+const isQaSkillsCheckout = (root) => existsSync(join(root, CONFIG))
+
+// A symlink would be copied as its target's bytes; refuse it like a secret.
+const isSymlink = (root, p) => lstatSync(join(root, p)).isSymbolicLink()
 
 // `git var GIT_AUTHOR_IDENT` honours GIT_AUTHOR_NAME as well as user.name.
 const userName = (root) =>
@@ -49,7 +60,8 @@ const stageInWorktree = (root, wt, plan) => {
 
 const publish = (root, plan, user) => {
   const branch = branchName(user, new Date())
-  const wt = join(mkdtempSync(join(tmpdir(), 'qa-knowledge-')), 'wt')
+  const tmp = mkdtempSync(join(tmpdir(), 'qa-knowledge-'))
+  const wt = join(tmp, 'wt')
   git(root, 'fetch', '-q', 'origin', 'main')
   git(root, 'worktree', 'add', '-q', '-b', branch, wt, 'origin/main')
   try {
@@ -62,6 +74,7 @@ const publish = (root, plan, user) => {
   } finally {
     spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: root })
     spawnSync('git', ['branch', '-D', branch], { cwd: root })
+    rmSync(tmp, { recursive: true, force: true })
   }
 }
 
@@ -69,16 +82,20 @@ const report = {
   nothing: () => (console.log('Nothing to contribute: knowledge/ has no unshared changes.'), 0),
   'no-reviewer': () => (console.error(`[contribute] Refused: no reviewers in ${CONFIG}.`), 1),
   refused: (plan) => {
-    console.error('[contribute] Refused: the secret scan flagged these files (nothing was pushed):')
+    console.error('[contribute] Refused: these files failed the secret scan or are symlinks (nothing was pushed):')
     plan.flagged.forEach((p) => console.error(`  - ${p}`))
     return 1
   },
 }
 
 export const main = (argv, env = process.env) => {
-  const root = env.QA_SKILLS_MAIN_ROOT || resolveMainRepoRoot({ env })
+  const root = resolveRoot(env)
+  if (!isQaSkillsCheckout(root)) {
+    console.error(`[contribute] Refused: ${root} is not a qa-skills checkout (no ${CONFIG}).`)
+    return 1
+  }
   const files = pendingFiles(root)
-  const hasSecret = (p) => hasSourceSecrets(readFileSync(join(root, p), 'utf8'))
+  const hasSecret = (p) => isSymlink(root, p) || hasSourceSecrets(readFileSync(join(root, p), 'utf8'))
   const plan = planContribution({ files, hasSecret, reviewers: readReviewers(root) })
   if (plan.kind !== 'ready') return report[plan.kind](plan)
   if (argv.includes('--dry-run')) {

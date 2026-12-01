@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, existsSync, symlinkSync, readdirSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -101,5 +101,44 @@ describe('strategy-knowledge contribute', () => {
     expect(git(main, 'status', '--porcelain')).toBe(before)
     expect(git(main, 'rev-parse', '--abbrev-ref', 'HEAD')).toBe(head)
     expect(git(main, 'worktree', 'list').split('\n')).toHaveLength(1)
+  }, 90000)
+
+  it('TC-05: a non-ASCII, spaced file name is contributed (no crash)', () => {
+    put('knowledge/domain/中文 笔记.md', 'clean')
+    const r = run()
+    expect(r.status, r.stderr).toBe(0)
+    const branch = git(upstream, 'branch', '--list', 'knowledge/*').replace(/^[* ]+/, '')
+    expect(git(upstream, '-c', 'core.quotePath=false', 'diff', '--name-only', 'main', branch)).toBe('knowledge/domain/中文 笔记.md')
+  }, 90000)
+
+  it('TC-06: refuses a symlink under knowledge/ instead of copying its target', () => {
+    writeFileSync(join(work, 'secret.env'), 'TOKEN=abc')
+    mkdirSync(join(main, 'knowledge/operational'), { recursive: true })
+    symlinkSync(join(work, 'secret.env'), join(main, 'knowledge/operational/link.md'))
+    const r = run()
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('knowledge/operational/link.md')
+    expect(existsSync(ghLog)).toBe(false)
+  }, 60000)
+
+  it('TC-07: refuses when QA_SKILLS_MAIN_ROOT is not a qa-skills checkout', () => {
+    const other = join(work, 'other')
+    git(work, 'init', '-q', other)
+    mkdirSync(join(other, 'knowledge'))
+    writeFileSync(join(other, 'knowledge/x.md'), 'x')
+    const r = spawnSync(process.execPath, [CLI], {
+      timeout: NODE_TIMEOUT_MS, encoding: 'utf8',
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, QA_SKILLS_MAIN_ROOT: other, FAKE_GH_LOG: ghLog },
+    })
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/not a qa-skills checkout/)
+    expect(existsSync(ghLog)).toBe(false)
+  }, 60000)
+
+  it('TC-08: leaves no temporary directory behind', () => {
+    const before = readdirSync(tmpdir()).filter((n) => n.startsWith('qa-knowledge-')).length
+    put('knowledge/operational/new.md', 'clean article')
+    expect(run().status).toBe(0)
+    expect(readdirSync(tmpdir()).filter((n) => n.startsWith('qa-knowledge-')).length).toBe(before)
   }, 90000)
 })

@@ -4,20 +4,30 @@ import { parsePorcelain, branchName, planContribution, prBody } from '../../lib/
 const clean = () => false
 const flagged = (bad) => (path) => path === bad
 
-describe('parsePorcelain', () => {
+describe('parsePorcelain (-z output)', () => {
+  const z = (...entries) => entries.join('\0') + '\0'
+
   it('reads added, modified, untracked and deleted knowledge paths', () => {
-    const out = [' M knowledge/domain/a.md', '?? knowledge/operational/b.md', ' D knowledge/domain/old.md', 'A  knowledge/raw/rca/K-1/1/rca.md'].join('\n')
-    expect(parsePorcelain(out)).toEqual([
+    expect(parsePorcelain(z(' M knowledge/domain/a.md', '?? knowledge/operational/b.md', ' D knowledge/domain/old.md'))).toEqual([
       { path: 'knowledge/domain/a.md', deleted: false },
       { path: 'knowledge/operational/b.md', deleted: false },
       { path: 'knowledge/domain/old.md', deleted: true },
-      { path: 'knowledge/raw/rca/K-1/1/rca.md', deleted: false },
     ])
   })
 
-  it('keeps only paths under knowledge/ and takes the new side of a rename', () => {
-    const out = ['R  knowledge/a.md -> knowledge/b.md', ' M README.md'].join('\n')
-    expect(parsePorcelain(out)).toEqual([{ path: 'knowledge/b.md', deleted: false }])
+  it('keeps non-ASCII and spaced names verbatim (no quoting in -z mode)', () => {
+    expect(parsePorcelain(z('?? knowledge/domain/中文 笔记.md'))).toEqual([{ path: 'knowledge/domain/中文 笔记.md', deleted: false }])
+  })
+
+  it('takes the new side of a rename and deletes the old side', () => {
+    expect(parsePorcelain(z('R  knowledge/b.md', 'knowledge/a.md'))).toEqual([
+      { path: 'knowledge/b.md', deleted: false },
+      { path: 'knowledge/a.md', deleted: true },
+    ])
+  })
+
+  it('keeps only paths under knowledge/', () => {
+    expect(parsePorcelain(z(' M README.md', '?? knowledgebase/x.md'))).toEqual([])
   })
 
   it('returns [] for empty output', () => {

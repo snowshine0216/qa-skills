@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { spawnSync } from 'child_process'
-import { mkdtempSync, writeFileSync, rmSync } from 'fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -90,5 +90,41 @@ describe('bin/qa-skills-update-check (commit-based)', () => {
     const r = runCheck({ QA_SKILLS_INSTALL_ROOT: home })
     expect(r.status).toBe(0)
     expect(r.stdout.trim()).toMatch(/^(|UPDATE_CHECK_FAILED .*)$/)
+  }, 65000)
+
+  it('TC-08: records origin/main MIN_VERSION in QA_SKILLS_HOME so the run.sh gate sees upstream', () => {
+    writeFileSync(join(upstream, 'MIN_VERSION'), '9.9.0\n')
+    git(upstream, 'add', 'MIN_VERSION')
+    git(upstream, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'raise min')
+    runCheck()
+    expect(readFileSync(join(home, 'remote-min-version'), 'utf8').trim()).toBe('9.9.0')
+  }, 65000)
+
+  it('TC-09: clears the recorded MIN_VERSION when origin/main has none', () => {
+    runCheck()
+    expect(existsSync(join(home, 'remote-min-version'))).toBe(false)
+  }, 65000)
+
+  it('TC-10: QA_SKILLS_UPDATE_OFFLINE=1 never fetches; it reuses the last fetched ref', () => {
+    commit(upstream, 'b')
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    const r = runCheck({ QA_SKILLS_UPDATE_OFFLINE: '1' })
+    expect(r.stdout.trim()).toBe('')
+    git(install, 'remote', 'set-url', 'origin', upstream)
+    expect(runCheck().stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
+    git(install, 'remote', 'set-url', 'origin', join(work, 'missing'))
+    expect(runCheck({ QA_SKILLS_UPDATE_OFFLINE: '1' }).stdout).toMatch(/^UPGRADE_AVAILABLE .* 1\n?$/)
+  }, 65000)
+
+  it('TC-11: leaves a user-set GIT_SSH_COMMAND / core.sshCommand untouched', () => {
+    const fakeGit = join(work, 'fakebin')
+    mkdirSync(fakeGit)
+    writeFileSync(join(fakeGit, 'git'),
+      `#!/usr/bin/env bash\necho "SSH=$GIT_SSH_COMMAND ARGS=$*" >> "${join(work, 'git.log')}"\nexec ${spawnSync('which', ['git'], { encoding: 'utf8', timeout: SMALL_BINARY_TIMEOUT_MS }).stdout.trim()} "$@"\n`,
+      { mode: 0o755 })
+    runCheck({ PATH: `${fakeGit}:${process.env.PATH}`, GIT_SSH_COMMAND: 'ssh -i /my/key' })
+    const log = readFileSync(join(work, 'git.log'), 'utf8')
+    expect(log).toContain('SSH=ssh -i /my/key')
+    expect(log).not.toContain('core.sshCommand')
   }, 65000)
 })

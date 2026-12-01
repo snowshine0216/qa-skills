@@ -5,6 +5,11 @@
 #   UPGRADE_AVAILABLE <local-sha> <remote-sha> <commits-behind>
 #   UPDATE_CHECK_FAILED <reason>        (at most once per hour)
 #
+# After each successful fetch it also records origin/<branch>'s MIN_VERSION in
+# $QA_SKILLS_HOME/remote-min-version (removed when upstream has none). The run.sh
+# gate (lib/freshness/minVersionGate.sh) compares the local VERSION with it, so a
+# stale install is blocked even though its own MIN_VERSION file is just as stale.
+#
 # The remote is fetched at most once per hour (cache: $QA_SKILLS_HOME/.update-check-ts).
 # Inside the window the last fetched origin/<branch> is compared with HEAD, so the
 # prompt repeats until the user upgrades and disappears as soon as they do.
@@ -12,6 +17,8 @@
 # Env:
 #   QA_SKILLS_INSTALL_ROOT   checkout to check (default: this script's repo)
 #   QA_SKILLS_UPDATE_BRANCH  upstream branch (default: main)
+#   QA_SKILLS_UPDATE_OFFLINE=1  never fetch; compare HEAD with the last fetched ref
+#                               (bin/qa-skills-hook uses this on prompt submit)
 
 set -uo pipefail
 
@@ -32,10 +39,26 @@ cache_is_fresh() {
   (( $(date +%s) - last < CACHE_TTL ))
 }
 
+# Non-interactive, time-bounded fetch. The user's own ssh setup (GIT_SSH_COMMAND,
+# core.sshCommand, ~/.ssh/config) wins; BatchMode/ConnectTimeout are added only
+# when neither is set, via ssh's own env-independent options.
 fetch_remote() {
-  GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="ssh -o ConnectTimeout=5 -o BatchMode=yes" \
-    g -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 \
+  local -a ssh=()
+  if [ -z "${GIT_SSH_COMMAND:-}" ] && [ -z "$(g config --get core.sshCommand)" ]; then
+    ssh=(-c "core.sshCommand=ssh -o ConnectTimeout=5 -o BatchMode=yes")
+  fi
+  GIT_TERMINAL_PROMPT=0 g "${ssh[@]}" -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=5 \
     fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
+}
+
+record_remote_min_version() {
+  local file="$QA_SKILLS_HOME/remote-min-version" value
+  value="$(g show "refs/remotes/origin/$BRANCH:MIN_VERSION" | head -1 | tr -d '[:space:]')"
+  if [ -n "$value" ]; then
+    printf '%s\n' "$value" > "$file.tmp" && mv "$file.tmp" "$file"
+  else
+    rm -f "$file"
+  fi
 }
 
 report_behind() {
@@ -49,12 +72,13 @@ report_behind() {
 main() {
   g rev-parse --git-dir >/dev/null || return 0
   mkdir -p "$QA_SKILLS_HOME" 2>/dev/null || true
-  if ! cache_is_fresh; then
+  if [ "${QA_SKILLS_UPDATE_OFFLINE:-}" != "1" ] && ! cache_is_fresh; then
     date +%s > "$CACHE_FILE" 2>/dev/null || true
     if ! fetch_remote; then
       echo "UPDATE_CHECK_FAILED could not reach origin/$BRANCH (network or git auth); run: qa-skills update"
       return 0
     fi
+    record_remote_min_version
   fi
   report_behind
 }

@@ -4,21 +4,25 @@
 
 const KNOWLEDGE_PREFIX = 'knowledge/'
 
-const stripQuotes = (p) => (p.startsWith('"') && p.endsWith('"') ? p.slice(1, -1) : p)
+// Parses `git status --porcelain -z`: NUL-separated "XY path" records, paths
+// verbatim (no quoting or octal escapes), and a rename/copy followed by one
+// extra record holding its source path.
+const isRenameOrCopy = (status) => /[RC]/.test(status)
 
-const parseLine = (line) => {
-  const status = line.slice(0, 2)
-  const rest = line.slice(3)
-  const path = stripQuotes(rest.includes(' -> ') ? rest.split(' -> ').pop() : rest)
-  return { path, deleted: status.includes('D') }
-}
+const toEntries = (records) =>
+  records.reduce(({ out, skip }, record, i) => {
+    if (skip) return { out, skip: false }
+    const status = record.slice(0, 2)
+    const path = record.slice(3)
+    if (!isRenameOrCopy(status)) return { out: [...out, { path, deleted: status.includes('D') }], skip: false }
+    const source = records[i + 1]
+    const moved = [{ path, deleted: false }, ...(status.includes('R') ? [{ path: source, deleted: true }] : [])]
+    return { out: [...out, ...moved], skip: true }
+  }, { out: [], skip: false }).out
 
 export const parsePorcelain = (output) =>
-  output
-    .split('\n')
-    .filter((line) => line.length > 3)
-    .map(parseLine)
-    .filter(({ path }) => path.startsWith(KNOWLEDGE_PREFIX))
+  toEntries(output.split('\0').filter((record) => record.length > 0))
+    .filter(({ path }) => path?.startsWith(KNOWLEDGE_PREFIX))
 
 const pad = (n) => String(n).padStart(2, '0')
 const stamp = (d) =>
