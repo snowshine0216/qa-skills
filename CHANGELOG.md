@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.8.0 — 2026-12-02
+
 ### Added
 - `qa-workflow` routes plain-language QA requests and explicit invocations to existing skills in Codex, Claude Code, and Copilot CLI. It loads the selected workflow on demand and respects its input checks and owner approvals.
 
