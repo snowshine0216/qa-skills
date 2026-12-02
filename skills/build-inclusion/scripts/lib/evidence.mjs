@@ -37,5 +37,7 @@ export async function componentFor(image, gitRepo, target) {
   if (!hit) return { reason: `${target.label} has no ${image} image` }
   const cc = componentCommit(hit.entry, gitRepo)
   if (!cc) return { reason: `${image} ${hit.entry.tag} has no single ${gitRepo} component commit` }
-  return { commit: cc.commit, evidence: { ...imageEvidence(hit), component: cc.component } }
+  const version = hit.entry.components[cc.component]?.version
+  const evidence = { ...imageEvidence(hit), component: cc.component, ...(version ? { componentVersion: version } : {}) }
+  return { commit: cc.commit, evidence }
 }

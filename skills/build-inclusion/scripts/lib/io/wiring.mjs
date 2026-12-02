@@ -10,9 +10,11 @@ import { readSlotImages } from './deployed.mjs'
 import { readAppInfo, installedAppPath } from './ios.mjs'
 import { fetchServed } from './served.mjs'
 import { latestFetchedAppPath } from '../ios.mjs'
+import { jenkinsClient } from '../find/jenkins.mjs'
 
 const SKILLS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..')
 const EKS_SCRIPTS = join(SKILLS_DIR, 'eks-env', 'scripts')
+const JENKINS_SCRIPT = join(SKILLS_DIR, 'jenkins', 'scripts', 'jenkins.mjs')
 const SIM_DEVICES = join(homedir(), 'Library', 'Developer', 'CoreSimulator', 'Devices')
 
 // Homebrew binaries are not always on PATH for non-interactive callers.
@@ -48,6 +50,16 @@ export function realCheckDeps({ config, env, mainRoot }) {
     installedApp: (query) => installedAppPath(query, { run, devicesRoot: SIM_DEVICES }),
     latestAppPath: latestAppPathFor(mainRoot),
     served: (url, proxy) => fetchServed(url, proxy, run, env),
+  }
+}
+
+export function realFindDeps() {
+  const run = binRunner()
+  return {
+    now: () => new Date(),
+    github: githubClient(run, 'gh'),
+    devops: devopsClient(globalThis.fetch),
+    jenkins: jenkinsClient(run, process.execPath, JENKINS_SCRIPT),
   }
 }
 

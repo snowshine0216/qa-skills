@@ -31,13 +31,16 @@ describe('compared', () => {
 })
 
 describe('imageEvidence / componentFor', () => {
-  const hit = { entry: { name: 'iserver', tag: 't', components: { BIN: { git_repo: 'o/server', commit_hash: 'c0ffee1' } } }, containerVersion: '1.2', source: 's', skipped: ['1.3: HTTP 500'] }
+  const hit = { entry: { name: 'iserver', tag: 't', components: { BIN: { git_repo: 'o/server', commit_hash: 'c0ffee1', version: '11.7.0100.00171' } } }, containerVersion: '1.2', source: 's', skipped: ['1.3: HTTP 500'] }
   it('imageEvidence keeps the walk skips', () => {
     expect(imageEvidence(hit)).toEqual({ image: 'iserver', tag: 't', containerVersion: '1.2', source: 's', walkSkipped: ['1.3: HTTP 500'] })
   })
   it('componentFor returns the component commit and evidence', async () => {
     const target = { label: 'env T', entryFor: async () => hit }
-    expect(await componentFor('iserver', 'o/server', target)).toMatchObject({ commit: 'c0ffee1', evidence: { component: 'BIN', tag: 't' } })
+    expect(await componentFor('iserver', 'o/server', target)).toMatchObject({
+      commit: 'c0ffee1',
+      evidence: { component: 'BIN', componentVersion: '11.7.0100.00171', tag: 't' },
+    })
     expect(await componentFor('iserver', 'o/other', target)).toEqual({ reason: 'iserver t has no single o/other component commit' })
     expect(await componentFor('biweb', 'o/biweb', { label: 'env T', entryFor: async () => null })).toEqual({ reason: 'env T has no biweb image' })
   })

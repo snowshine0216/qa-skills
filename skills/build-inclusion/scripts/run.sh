@@ -9,6 +9,7 @@ usage() {
   cat <<'EOF'
 Usage: bash skills/build-inclusion/scripts/run.sh <verb> [options]
 
+  find    --pr <github-pr-url> [--pr ...] [--branch <branch>] [--json]
   check   --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]
           --env <SLOT> | --container <version>
           [--ios-app <path> | --ios-device <name|udid>] [--branch m2021] [--json]
