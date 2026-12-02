@@ -163,6 +163,12 @@ by repository, finds the deployed commit or fingerprint, and compares.
   `spec.buildNumber` is the only start. A version devops cannot read (HTTP
   500 for an unknown version) is skipped and listed in `walkSkipped`; five
   in a row stop the walk. `--container <ver>` reads that version directly.
+  Transient devops failures (other 5xx, network errors) are retried 3 times
+  with backoff; the unknown-version 500 is not. When no container lists the
+  env's exact tag (an env built between two containers), the newest
+  same-branch, same-line build below it stands in, recorded as
+  `evidence.nearestBelow`: it can prove `included` (the deployed build is
+  newer), never `not-included`, which becomes `unknown`.
 - **iOS**: `--ios-app` reads a `.app` directly. `--ios-device` finds
   `com.microstrategy.ipad` on that simulator. A booted device answers through
   `simctl get_app_container`. On a shut-down device the skill reads the bundle

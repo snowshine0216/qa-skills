@@ -28,6 +28,10 @@ survive between calls.
    `{ "key", "summary", "prs": [urls], "envs": <envs rows>, "slot", "slotSource": "ticket"|"fallback",
      "repro": "<steps, expected, actual, objects/dashboards/projects named, in at most 15 lines>",
      "accounts": ["<users the ticket names>"] }`.
+   For a `ready` slot, also run `bash skills/defect-verify/scripts/run.sh accounts <KEY> --slot <SLOT> --save --json`:
+   it finds the Library logins the description and comments name ("login with tqmsuser/ddset") and, when the
+   slot has no `QA_LIBRARY_<SLOT>_*` account yet, saves the first one to the main `.env`. Never overwrite an
+   existing account, and never write a password into `ticket.json` or your reply (the output masks it).
    Then `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" read-ticket close`.
 5. `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" build-inclusion open`, then
    `bash skills/build-inclusion/scripts/run.sh check --key <KEY> --pr <url> [--pr <url> …] --env <SLOT> --json > "<RUN_DIR>/inclusion.json"`.

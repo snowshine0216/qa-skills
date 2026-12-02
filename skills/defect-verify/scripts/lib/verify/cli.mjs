@@ -12,6 +12,7 @@ import { runCommentToday } from './commentToday.mjs'
 import { MIGRATE_USAGE, runMigrate } from '../migrate/cli.mjs'
 import { PILOT_USAGE, runPilot } from '../pilot/cli.mjs'
 import { ENVS_USAGE, runEnvs } from '../envs/cli.mjs'
+import { runAccounts } from '../envs/accountsCli.mjs'
 
 export const USAGE = [
   'Usage: verify.mjs <verb> [options]',
@@ -92,8 +93,8 @@ const runMigrateVerb = async (args, deps) => {
   return runMigrate(args, { env: deps.env, home: deps.env.HOME, mainRoot: deps.mainRoot() })
 }
 
-const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, fallback: runFallback, 'notify-owners': runNotifyOwners, 'comment-today': runCommentToday, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs }
-const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs', 'comment-today'])
+const VERBS = { list: runList, apply: runApply, comment: runComment, owner: runOwner, start: runStart, end: runEnd, step: runStep, report: runReport, triage: runTriage, fallback: runFallback, 'notify-owners': runNotifyOwners, 'comment-today': runCommentToday, migrate: runMigrateVerb, pilot: runPilot, envs: runEnvs, accounts: runAccounts }
+const JIRA_VERBS = new Set(['list', 'apply', 'owner', 'envs', 'accounts', 'comment-today'])
 
 // A thrown error names its verb; only the Jira verbs report it as a Jira failure (exit 3).
 const thrown = (verb, e) => {
