@@ -1,11 +1,14 @@
 // P4.1: an auto-mode `blocked` is allowed only when results.json proves it:
-// blocked: { reason: <non-empty string>, workarounds: [<non-empty string>, ...] }.
+// blocked: { category: <one of BLOCKED_CATEGORIES>, reason: <non-empty string>, workarounds: [<non-empty string>, ...] }.
+// The category is the harness scorecard's Why blocked group (recorded as blocked_category, stageFacts.mjs).
 // Pure, except blockedRefusal, whose only I/O is the injected deps.readJson.
 // The refusal names the workarounds to try; the fallback env only while the fallback is on (V2.4).
 import { join } from 'node:path'
 import { fallbackEnabledOf, fallbackSlotOf } from './triage.mjs'
 
 const RESULTS_FILE = 'results.json'
+
+export const BLOCKED_CATEGORIES = Object.freeze(['feature-flag', 'access', 'data', 'env-down', 'inclusion-unknown', 'other'])
 
 const isText = (v) => typeof v === 'string' && v.trim() !== ''
 const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -14,6 +17,7 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 export const missingBlockedField = (results) => {
   const blocked = results?.blocked
   if (!isPlainObject(blocked)) return 'blocked'
+  if (!BLOCKED_CATEGORIES.includes(blocked.category)) return 'blocked.category'
   if (!isText(blocked.reason)) return 'blocked.reason'
   const w = blocked.workarounds
   return Array.isArray(w) && w.length > 0 && w.every(isText) ? null : 'blocked.workarounds'
@@ -38,7 +42,7 @@ export const workaroundsHint = (env) => {
 }
 
 const missingLine = (field, env) =>
-  `a blocked verdict needs results.json blocked { reason, workarounds: [...] }; missing or empty: ${field} (${workaroundsHint(env)})`
+  `a blocked verdict needs results.json blocked { category: ${BLOCKED_CATEGORIES.join(', ')}; reason; workarounds: [...] }; missing or invalid: ${field} (${workaroundsHint(env)})`
 
 /** null when the run may go on; else the exit-2 refusal. claimed: the caller asserts blocked (apply --verdict blocked). */
 export const blockedRefusal = (runDir, deps, { claimed = false } = {}) => {

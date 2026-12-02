@@ -39,8 +39,8 @@ describe('defect-verify SKILL.md (auto mode)', () => {
 // docs/2026-11-28-defect-verify-auto-parallel/SPEC.md
 describe('defect-verify SKILL.md (auto batch: parallel triage, fallback env, blocked and daily-comment rules)', () => {
   const auto = section('Auto batch')
-  it('is version 3.8.0', () => {
-    expect(front).toMatch(/^version: 3\.8\.0$/m)
+  it('is version 3.9.0', () => {
+    expect(front).toMatch(/^version: 3\.9\.0$/m)
   })
   it('dispatches the Sonnet defect-verify-inclusion agent for every defect in one message, with the stage marker', () => {
     expect(auto).toContain('agentName: "defect-verify-inclusion"')

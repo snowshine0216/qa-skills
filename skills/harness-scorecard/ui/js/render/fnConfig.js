@@ -64,6 +64,8 @@ export const SECTIONS = Object.freeze({
 // 'costSteps': Cost by step; 'breakdown': the tab's own tables; 'newFeatureDefects': the New-feature defects found by AI.
 export const DEFAULT_LAYOUT = Object.freeze(['sections', 'cost', 'costSteps', 'breakdown']);
 export const LAYOUTS = Object.freeze({
+  // Why it did not pass (blocked, came back, skipped, not testable) sits right under the outcome cards.
+  'defect-verify': Object.freeze(['dvWhy', ...DEFAULT_LAYOUT]),
   'new-feature-test': Object.freeze([
     { section: 'Test plan' }, { section: 'Test run' }, { section: 'Exploration' }, { section: 'Automation' },
     'cost', 'costSteps', 'breakdown', { section: 'Escapes' }, 'newFeatureDefects',

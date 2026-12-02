@@ -22,6 +22,7 @@ import { untaggedList, verifiedSection } from './fnLists.js';
 import { resultCell } from './result.js';
 import { tcFailSection } from './fnTcFail.js';
 import { verifyOwnersTable } from './fnVerifyOwners.js';
+import { outcomeCards, whySection } from './fnDefectVerifyOutcomes.js';
 
 import { compact, labelOf, tile } from './fnTile.js';
 import { focusBody } from './fnFocus.js';
@@ -91,6 +92,7 @@ const BLOCKS = {
   },
   costSteps: ({ fn, tables }) => (fn.costSteps && !ownCost(fn) ? costStepsSection(fn, tables) : ''),
   breakdown: ({ fn, extras, tables }) => BREAKDOWN[fn.id](extras, tables, fn),
+  dvWhy: ({ fn }) => whySection(fn.defectVerify?.outcomes),
   newFeatureDefects: ({ extras, tables }) => (extras.aiDefects ? aiDefectSection('newFeature', extras.aiDefects, tables) : ''),
 };
 const oneSection = ({ fn, byId, extras, tables }, title) => {
@@ -98,6 +100,10 @@ const oneSection = ({ fn, byId, extras, tables }, title) => {
   return section(fn, byId, extras, tables)(SECTIONS[fn.id][i], i);
 };
 const block = (ctx) => (b) => (typeof b === 'string' ? BLOCKS[b](ctx) : oneSection(ctx, b.section));
+
+// Defect verify opens with its outcome cards (each a share of the defects AI tried); the Overview card keeps the
+// Jira-label counts. Without outcomes it falls back to those counts.
+const introCounts = (fn) => (fn.id === 'defect-verify' && fn.defectVerify?.outcomes?.tried ? outcomeCards(fn.defectVerify.outcomes) : countStrip(fn));
 
 // extras: the tab's own lists (pipelines + untagged | verified | features), loaded per tab.
 // tables: { filters, sorts } per table id (SPEC-nft-authentic §4.8), from the page URL.
@@ -107,7 +113,7 @@ export const functionPanel = (fn, extras = {}, tables = {}) => {
   return `
   <section class="section intro"><p class="lead">${esc(INTRO[fn.id] ?? '')}</p>
     <p class="note">Rates count settled outcomes only; pending items are shown beside them, never as right or wrong.</p>
-    ${countStrip(fn)}</section>
+    ${introCounts(fn)}</section>
   ${layoutOf(fn.id).map(block(ctx)).join('\n  ')}`;
 };
 

@@ -1,9 +1,9 @@
 // P4.1: an auto-mode blocked verdict needs results.json blocked { reason, workarounds }.
 import { describe, it, expect } from 'vitest'
-import { blockedRefusal, missingBlockedField, workaroundsHint } from '../../lib/verify/blockedGuard.mjs'
+import { BLOCKED_CATEGORIES, blockedRefusal, missingBlockedField, workaroundsHint } from '../../lib/verify/blockedGuard.mjs'
 
 const RUN_DIR = '/main/output/defect-verify/BCIN-1/20261128T0900Z-claude'
-const GOOD = { reason: 'env down', workarounds: ['tried fallback env: also down'] }
+const GOOD = { category: 'env-down', reason: 'env down', workarounds: ['tried fallback env: also down'] }
 
 describe('missingBlockedField', () => {
   it('is null when reason and at least one workaround are given', () => {
@@ -14,6 +14,12 @@ describe('missingBlockedField', () => {
   })
   it('names blocked.reason when it is empty or not a string', () => {
     for (const reason of [undefined, '', '   ', 3]) expect(missingBlockedField({ blocked: { ...GOOD, reason } })).toBe('blocked.reason')
+  })
+  it('names blocked.category when it is missing or not one of BLOCKED_CATEGORIES', () => {
+    for (const category of [undefined, '', 'flaky', 3]) expect(missingBlockedField({ blocked: { ...GOOD, category } })).toBe('blocked.category')
+  })
+  it('the categories are the scorecard reason groups', () => {
+    expect(BLOCKED_CATEGORIES).toEqual(['feature-flag', 'access', 'data', 'env-down', 'inclusion-unknown', 'other'])
   })
   it('names blocked.workarounds when it is not a list of >= 1 non-empty strings', () => {
     for (const workarounds of [undefined, [], 'x', [''], ['ok', ' '], [1]]) {
@@ -36,7 +42,7 @@ describe('blockedRefusal', () => {
     expect(blockedRefusal(RUN_DIR, reader(new Error('ENOENT')))).toBeNull()
   })
   it('step open: a blocked verdict without evidence refuses with exit 2 naming the field', () => {
-    const res = blockedRefusal(RUN_DIR, reader({ verdict: 'blocked', blocked: { reason: 'x' } }))
+    const res = blockedRefusal(RUN_DIR, reader({ verdict: 'blocked', blocked: { category: 'data', reason: 'x' } }))
     expect(res.code).toBe(2)
     expect(res.stderr).toMatch(/^defect-verify: refused: .*blocked\.workarounds/)
     expect(res.stderr.trim().split('\n')).toHaveLength(1)

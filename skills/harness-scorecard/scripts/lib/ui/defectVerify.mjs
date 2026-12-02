@@ -7,7 +7,9 @@
 // The dims do not know a task-metric row's feature, so a feature filter is applied here: a defect is on the
 // features of its verify or defect lane row (none = NO_FEATURE); a batch is kept when any run it lists is.
 // Unknown stays null (sumOrNull). Runs newest first; defects by latest run date desc, then key. Each defect carries
-// latestDate (run day), latestAt (its start, from the run id) and verdictBucket, for Last verified and the page filters.
+// latestDate (run day), latestAt (its start, from the run id) and verdictBucket, for Last verified and the page filters,
+// and `why` (its latest run's blocked reason, not-testable category, skip reason, env slots) for the outcome cards
+// (defectVerifyOutcomes.mjs: tried, each outcome's share, the reason categories).
 import { NO_FEATURE } from '../metrics/dims.mjs'
 import { rowPredicate } from '../metrics/filters.mjs'
 import { sumOrNull } from './costStepsSession.mjs'
@@ -15,6 +17,7 @@ import { verifiedDefects } from './defectLists.mjs'
 import { stageSummary, stagesOf } from './defectVerifyStages.mjs'
 import { bucketOf, nextStepOf, verdictMixOf } from './defectVerifyNext.mjs'
 import { runStartOf } from './defectVerifyRunTime.mjs'
+import { defectVerifyOutcomes } from './defectVerifyOutcomes.mjs'
 
 const SKILL = 'defect-verify'
 const BATCH = 'verify_batch'
@@ -36,7 +39,8 @@ const runOf = (row, batched) => ({
   costSource: row.facts.costSource ?? null, usd: row.facts.costUsd ?? null, aiSeconds: stepSum(row.facts, 'ai_seconds'),
   ownerMinutes: row.facts.humanMinutes ?? null, traceComplete: row.facts.context?.trace_complete ?? null,
   nextAction: row.facts.context?.inclusion_next_action ?? null, env: row.facts.context?.env ?? null,
-  blockedReason: row.facts.context?.blocked_reason ?? null, noEnvSlots: row.facts.context?.no_env_slots ?? null, stages: stagesOf(row.facts),
+  blockedReason: row.facts.context?.blocked_reason ?? null, blockedCategory: row.facts.context?.blocked_category ?? null, noEnvSlots: row.facts.context?.no_env_slots ?? null,
+  notTestableCategory: row.facts.context?.not_testable_category ?? null, skipReason: row.facts.context?.skip_reason ?? null, stages: stagesOf(row.facts),
 })
 
 const SETTLE_FIELDS = Object.freeze(['result', 'labelName', 'verified', 'outcome', 'status'])
@@ -49,7 +53,8 @@ const defectOf = (key, rows, { batched, settles }) => {
   const jiraSettle = settles.get(key) ?? null
   return {
     key, latestVerdict: latest.verdict, jiraSettle, nextStep: nextStepOf({ latestVerdict: latest.verdict, jiraSettle, env: latest.env, blockedReason: latest.blockedReason, noEnvSlots: latest.noEnvSlots }),
-    runs: runs.map(({ nextAction, env, blockedReason, noEnvSlots, ...run }) => run),
+    runs: runs.map(({ nextAction, env, blockedReason, blockedCategory, noEnvSlots, notTestableCategory, skipReason, ...run }) => run),
+    why: { blockedReason: latest.blockedReason, blockedCategory: latest.blockedCategory, notTestableCategory: latest.notTestableCategory, skipReason: latest.skipReason, noEnvSlots: latest.noEnvSlots, nextAction: latest.nextAction },
     totals: { usd: sumOrNull(runs.map((r) => r.usd)), aiSeconds: sumOrNull(runs.map((r) => r.aiSeconds)), ownerMinutes: sumOrNull(runs.map((r) => r.ownerMinutes)), runs: runs.length },
     nextAction: latest.nextAction, latestDate: latest.date, latestAt: runStartOf(latest.id),
     verdictBucket: bucketOf({ latestVerdict: latest.verdict, jiraSettle }),
@@ -103,5 +108,6 @@ export const defectVerify = (rows, options = {}) => {
     stageSummary: stageSummary(defects.flatMap((d) => d.runs)),
     nextActionMix: mixOf(defects),
     verdictMix: verdictMixOf(defects),
+    outcomes: defectVerifyOutcomes(defects.filter((d) => d.key)),
   }
 }
