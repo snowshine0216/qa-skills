@@ -13,6 +13,7 @@ export const ENV_REGISTRY = Object.freeze([
   supported('tec-l-1430177', 'k3s', { ip: '10.23.36.177', host: 'tec-l-1430177.labs.microstrategy.com', note: 'repro user tqmsuser holds bypass privileges; needs a non-bypass account for browser checks' }),
   supported('tec-l-1265449', 'k3s', { ip: '10.23.34.157', host: 'tec-l-1265449.labs.microstrategy.com' }),
   supported('tec-l-1191974', 'k3s', { ip: '10.23.38.154', host: 'tec-l-1191974.labs.microstrategy.com', note: '26.11 reference env' }),
+  supported('tec-l-1301917', 'k3s', { ip: '10.23.39.162', host: 'tec-l-1301917.labs.microstrategy.com' }),
   eks('osk33'),
   eks('o2fz9'),
   eks('pq2sm'),
