@@ -1,7 +1,7 @@
 ---
 name: k3s-env
 disable-model-invocation: true
-description: Diagnose single-node MicroStrategy k3s hosts: service and API readiness, expired kubeconfig credentials, and control-plane certificates.
+description: "Diagnose single-node MicroStrategy k3s hosts: service and API readiness, expired kubeconfig credentials, and control-plane certificates."
 version: 0.1.0
 command: bash skills/k3s-env/scripts/run.sh
 ---
