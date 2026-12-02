@@ -80,6 +80,15 @@ merges here. See [ADR 0063](docs/adr/0063-merge-cuts-the-release.md).
 
 ## Core skills
 
+Start with `qa-workflow` when you have a QA request and want the repository to
+select the workflow. From this checkout, use `$qa-workflow plan BCIN-1234` in
+Codex or `/qa-workflow plan BCIN-1234` in Claude Code or GitHub Copilot CLI.
+Plain requests such as “create a test plan for BCIN-1234” use the same route.
+The router supports planning, approved-plan execution, exploration, summaries,
+customer investigation, the scorecard, and WDIO authoring. Each workflow handles
+its own approvals. For automation review or a failed-job repair, the router
+shows the direct invocation. [Routing guide](skills/qa-workflow/references/routes.md)
+
 | Skill | Purpose |
 |---|---|
 | `qa-test-plan` | Create and refine an approved feature QA plan |
@@ -102,8 +111,8 @@ skills are discovered through `.agents/skills` and `.claude/skills`.
 
 ## Exploratory testing after a run (qa-test-explore)
 
-`/qa-test-explore` runs only when you invoke it, usually after `qa-test-run` has finished a feature. It copies the
-run's report objects into a run folder of a dedicated exploration account, lets Bombadil drive the report editor at
+Request exploratory testing through `qa-workflow` or invoke `/qa-test-explore` directly after `qa-test-run` has
+finished a feature. It copies the run's report objects into a run folder of a dedicated exploration account, lets Bombadil drive the report editor at
 random for a few minutes per copy, and checks every step against general health checks, editor-wide rules (Close
 asks about unsaved changes, clicks during an update are not lost, a save round-trips) and, when the plan has a
 behavior model, feature rules. Each new kind of violation is replayed automatically from the recorded run; only
