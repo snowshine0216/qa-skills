@@ -51,13 +51,13 @@ for its exact output root, tracked corpus path, allowlist, and review gates.
 
 ## Skills Loading
 
-Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`. This is the discovery boundary, not permission for flat internal storage.
+Skills are discovered via `SKILL.md` files in `skills/*/SKILL.md`. This is the discovery boundary, not permission for flat internal storage. Library skills and the `qa-workflow` router can be discovered by agents. Campaign skills keep their explicit-only discovery metadata. A campaign may opt into a specific router entry in its own `SKILL.md`.
 
 Required SKILL.md frontmatter:
 ```yaml
 ---
 name: skill-name
-disable-model-invocation: true   # required for linked non-library skills
+disable-model-invocation: true   # required for linked campaign skills
 description: One-line description of what this skill does
 version: 0.1.0
 command: scripts/run.sh

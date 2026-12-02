@@ -14,6 +14,7 @@ EXPECTED_SKILLS=(
   jenkins
   jira-cli
   playwright-cli
+  qa-workflow
   qa-summary
   qa-test-explore
   qa-test-plan
@@ -29,6 +30,7 @@ EXPECTED_SKILLS=(
 
 CLAUDE_REQUIRED_SKILLS=(
   automation-review
+  qa-workflow
   qa-test-plan
   qa-test-run
 )
