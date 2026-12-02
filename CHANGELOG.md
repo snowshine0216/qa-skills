@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Added
+- build-inclusion 0.2.0 adds `find --pr <url>` to report the latest successful server binary build, exact iserver image tag, and containing published product container when available. React Report Editor PRs use the existing web-dossier package-pin evidence and report the pinned RRE version, web-dossier tag, and product container build.
+
 ## v2.5.1 — 2026-12-02
 
 ### Fixed

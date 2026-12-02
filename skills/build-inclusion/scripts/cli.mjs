@@ -7,11 +7,14 @@ import { parseArgs } from './lib/args.mjs'
 import { runCheck } from './lib/check.mjs'
 import { runUpgrade } from './lib/upgrade.mjs'
 import { renderCheckText } from './lib/render.mjs'
+import { runFind } from './lib/find/run.mjs'
+import { renderFindText } from './lib/find/render.mjs'
 import { writeInclusion } from './lib/io/output.mjs'
-import { realCheckDeps, realUpgradeDeps } from './lib/io/wiring.mjs'
+import { realCheckDeps, realFindDeps, realUpgradeDeps } from './lib/io/wiring.mjs'
 
 export const USAGE = `Usage: bash skills/build-inclusion/scripts/run.sh <verb> [options]
 
+  find    --pr <github-pr-url> [--pr ...] [--branch <branch>] [--json]
   check   --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]
           --env <SLOT> | --container <version>
           [--ios-app <path> | --ios-device <name|udid>] [--branch <branch>] [--json]
@@ -22,6 +25,12 @@ export const USAGE = `Usage: bash skills/build-inclusion/scripts/run.sh <verb> [
 
 Exit: 0 decision made, 1 usage/config, 3 evidence read failed, 4 upgrade not allowed (plan printed).
 `
+
+async function find(opts, _context, io) {
+  const { result, exitCode } = await runFind(opts, realFindDeps())
+  io.out(opts.json ? `${JSON.stringify(result, null, 2)}\n` : `${renderFindText(result)}\n`)
+  return exitCode
+}
 
 async function check(opts, { config, env }, io) {
   const mainRoot = resolveMainRepoRoot({ env })
@@ -42,7 +51,7 @@ async function upgrade(opts, { config, env }, io) {
   return exitCode
 }
 
-const VERBS = Object.freeze({ check, upgrade })
+const VERBS = Object.freeze({ find, check, upgrade })
 
 export async function main(argv, env, io) {
   const parsed = parseArgs(argv)

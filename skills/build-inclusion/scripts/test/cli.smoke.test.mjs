@@ -31,6 +31,7 @@ describe('cli.mjs (subprocess smoke)', () => {
   it('--help exits 0 with usage on stdout', () => {
     const r = run(['--help'])
     expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/find\s+--pr/)
     expect(r.stdout).toMatch(/check\s+--pr/)
   })
   it('exits 1 on an unknown verb', () => {

@@ -1,8 +1,8 @@
 ---
 name: build-inclusion
 disable-model-invocation: true
-description: Prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE, qualification-panel, admin-rest and homescreen-admin pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, CONFIRM_IN_UI, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs check and upgrade (gated). Human-invoked only.
-version: 0.1.0
+description: Find the latest server or Report Editor build containing a PR, or prove a merged PR is in the env or app you are about to verify (commit ancestry from devops image components, devops installation snapshot tags for binsource, the web-dossier RRE, qualification-panel, admin-rest and homescreen-admin pins, iOS Info.plist commit_id, or a served-JS fingerprint for mojojs), flag a needed metadata update, and say what to do when it is not (VERIFY, CONFIRM_IN_UI, INSTALL_APP, AWAIT_ENV_UPGRADE, WAITING_FOR_BUILD, UNKNOWN). Verbs find, check and upgrade (gated). Human-invoked only.
+version: 0.2.0
 command: bash skills/build-inclusion/scripts/run.sh
 ---
 
@@ -15,12 +15,61 @@ URLs; this skill does not read Jira. It runs only when a human asks for it
 (`disable-model-invocation: true` for Claude Code, `agents/openai.yaml`
 `allow_implicit_invocation: false` for Codex).
 
+Run `find` when the caller supplies a server or React Report Editor PR without
+an env or container.
+
+```bash
+bash skills/build-inclusion/scripts/run.sh find \
+  --pr https://github.com/mstr-kiai/server/pull/15559 \
+  --pr https://github.com/mstr-modules/react-report-editor/pull/1921 --json
+```
+
+## `find`
+
+```
+find --pr <github-pr-url> [--pr ...] [--branch <branch>] [--json]
+```
+
+`find` supports `mstr-kiai/server` and
+`mstr-modules/react-report-editor`. Without `--branch`, each PR uses its merged
+base branch. The lookup evaluates the latest successful jobs and latest
+published container at query time.
+
+For a server PR, the result keeps three build identities separate.
+
+- **server build** is the latest successful `server-.-<branch>-.-stage-1-release-linux`
+  build. It reports the server binary version, Jenkins build number and source
+  commit ancestry.
+- **iserver image** is the latest successful
+  `container-iserver-.-<branch>-.-stage-1-docker` build. It reports the exact
+  successful `iserver` tag from `METRICS_DOCKER`, the Jenkins build number, and
+  the `BIN_linux_release` version and commit pinned by that image's immutable
+  `artifacts_info.json`.
+- **published container** is devops' latest published product container for the
+  branch. It reports the embedded server build when the component records it,
+  canonical `iserver` image tag, and product container build number from
+  `docker/tags`.
+
+These stages can advance independently. A Jenkins UBI tag, a canonical product
+image tag, and a product container build are reported as distinct values. A
+failed stage is `unknown` without hiding evidence from the other stages. In
+JSON, the PR-level `verdict` is the `publishedContainer.verdict`. The standalone
+`serverBuild` and `iserverImage` carry their own verdicts.
+
+For a React Report Editor PR, the published-container stage reuses the existing
+web-dossier exact-package-pin route. It reports the pinned RRE version, the
+web-dossier image tag and the product container build number.
+
+`--json` emits `build-inclusion/find/v1`. A build evidence read failure returns
+exit 3 and preserves the results from other sources. A completed lookup returns
+exit 0, including when the latest build does not contain the PR.
+
+## `check`
+
 ```bash
 bash skills/build-inclusion/scripts/run.sh check --env TEC_L_1183620 --key BCFR-6784 \
   --pr https://github.com/mstr-kiai/server/pull/15127 --json
 ```
-
-## `check`
 
 ```
 check --pr <github-pr-url> [--pr ...] [--key <ISSUE-KEY>]

@@ -2,6 +2,12 @@
 import { parsePrUrl } from './routes.mjs'
 
 const VERB_FLAGS = Object.freeze({
+  find: {
+    values: { '--pr': 'prs', '--branch': 'branch' },
+    booleans: { '--json': 'json' },
+    repeated: new Set(['prs']),
+    defaults: { prs: [], branch: null, json: false },
+  },
   check: {
     values: { '--pr': 'prs', '--key': 'key', '--env': 'env', '--container': 'container', '--ios-app': 'iosApp', '--ios-device': 'iosDevice', '--branch': 'branch' },
     booleans: { '--json': 'json' },
@@ -55,13 +61,20 @@ function checkError(o) {
 // No default: an absent --branch is resolved from the target later.
 const branchError = (branch) => (branch === null || BRANCH.test(branch) ? null : `--branch ${branch} is not a branch name`)
 
+function findError(o) {
+  if (o.prs.length === 0) return 'find needs at least one --pr'
+  const bad = o.prs.find((url) => !parsePrUrl(url))
+  if (bad) return `${bad} is not a GitHub PR URL`
+  return branchError(o.branch)
+}
+
 function upgradeError(o) {
   if (!o.env) return 'upgrade needs --env <SLOT>'
   if (!o.version) return 'upgrade needs --version <container-version|latest>'
   return branchError(o.branch)
 }
 
-const VALIDATORS = Object.freeze({ check: checkError, upgrade: upgradeError })
+const VALIDATORS = Object.freeze({ find: findError, check: checkError, upgrade: upgradeError })
 
 export function parseArgs(argv) {
   const [verb, ...rest] = argv

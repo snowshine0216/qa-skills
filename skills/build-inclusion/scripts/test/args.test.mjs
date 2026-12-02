@@ -61,6 +61,19 @@ describe('parseArgs upgrade', () => {
   })
 })
 
+describe('parseArgs find', () => {
+  it('collects PRs with an optional branch and JSON output', () => {
+    expect(parseArgs(['find', '--pr', PR, '--pr', `${PR}0`, '--branch', 'm2612', '--json'])).toEqual({
+      verb: 'find',
+      opts: { prs: [PR, `${PR}0`], branch: 'm2612', json: true },
+    })
+  })
+  it('needs a PR and rejects target flags', () => {
+    expect(parseArgs(['find', '--json']).error).toMatch(/at least one --pr/)
+    expect(parseArgs(['find', '--pr', PR, '--container', '11.7.0100.0025']).error).toMatch(/unknown option --container/)
+  })
+})
+
 describe('parseArgs verbs', () => {
   it('help for -h and no verb', () => {
     expect(parseArgs(['--help'])).toEqual({ verb: 'help' })
