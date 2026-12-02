@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.7.0 — 2026-12-02
+
 ### Added
 - `defect-verify`: `run.sh accounts <KEY> [--slot S] [--save] [--json]` reads the Library logins a ticket's description and comments name (for example "login with tqmsuser/ddset"). With `--save` it stores the first login as `QA_LIBRARY_<SLOT>_*` in the main `.env`; it never overwrites an existing login and never prints the password. The inclusion agent runs it.
 - `defect-verify`: env `tec-l-1301917` is registered (k3s).
