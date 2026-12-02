@@ -5,7 +5,8 @@
 // Why: blocked by reason category, reopened (a pass that came back, or a fix that still reproduces), skipped by
 // the inclusion step that stopped it, not testable by its recorded category. Labels live in the UI.
 
-// A BLOCKED reason is free text (results.json blocked.reason); a keyword picks its category, first match wins.
+// A BLOCKED run records blocked_category (defect-verify 3.9.0+), which wins. Older runs only have the free-text
+// reason (cut to 80 characters), so a keyword picks its category, first match wins.
 const BLOCKED_RULES = Object.freeze([
   ['feature-flag', /feature[ -]?flag|\bflag\b|\.enabled\b/i],
   ['access', /credential|password|login|log in|sign[ -]?in|account|permission|privilege|\bauth|token|\bsso\b/i],
@@ -35,7 +36,7 @@ const BACK = new Set(['reopened', 'owner-rejected'])
 // defect → [group, category, detail] or null when it explains nothing.
 const placeOf = (d) => {
   const w = whyOf(d)
-  if (d.latestVerdict === 'BLOCKED') return ['blocked', blockedCategoryOf(w.blockedReason, w.nextAction), w.blockedReason ?? null]
+  if (d.latestVerdict === 'BLOCKED') return ['blocked', w.blockedCategory ?? blockedCategoryOf(w.blockedReason, w.nextAction), w.blockedReason ?? null]
   if (d.latestVerdict === 'SKIPPED' || d.latestVerdict === 'NO_ENV') return ['skipped', skipCategory(d), d.latestVerdict === 'NO_ENV' ? w.noEnvSlots ?? null : null]
   if (d.latestVerdict === 'NOT_TESTABLE') return ['notTestable', w.notTestableCategory ?? 'not-recorded', null]
   if (d.latestVerdict === 'NOT_FIXED') return ['reopened', 'still-reproduces', null]

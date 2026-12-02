@@ -210,3 +210,11 @@ describe('defectVerify: outcomes', () => {
     expect(v.outcomes.why.find((g) => g.id === 'skipped').categories.map((c) => c.id)).toContain('AWAIT_ENV_UPGRADE')
   })
 })
+
+describe('defectVerify: blocked category', () => {
+  it('a run that recorded blocked_category carries it in why', () => {
+    const row = defectVerifyRows.find((r) => r.facts?.jiraKey === 'BCIN-1' && r.lane === 'task-metric')
+    const blocked = { ...row, id: `${row.id}-b`, date: '2026-11-29', facts: { ...row.facts, runId: '20261129T0100Z-claude', agentVerdict: 'BLOCKED', context: { ...row.facts.context, blocked_category: 'access', blocked_reason: 'no creds' } } }
+    expect(defectOf(view({}, [...defectVerifyRows, blocked]), 'BCIN-1').why).toMatchObject({ blockedCategory: 'access', blockedReason: 'no creds' })
+  })
+})

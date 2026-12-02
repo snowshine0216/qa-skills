@@ -39,7 +39,7 @@ const runOf = (row, batched) => ({
   costSource: row.facts.costSource ?? null, usd: row.facts.costUsd ?? null, aiSeconds: stepSum(row.facts, 'ai_seconds'),
   ownerMinutes: row.facts.humanMinutes ?? null, traceComplete: row.facts.context?.trace_complete ?? null,
   nextAction: row.facts.context?.inclusion_next_action ?? null, env: row.facts.context?.env ?? null,
-  blockedReason: row.facts.context?.blocked_reason ?? null, noEnvSlots: row.facts.context?.no_env_slots ?? null,
+  blockedReason: row.facts.context?.blocked_reason ?? null, blockedCategory: row.facts.context?.blocked_category ?? null, noEnvSlots: row.facts.context?.no_env_slots ?? null,
   notTestableCategory: row.facts.context?.not_testable_category ?? null, skipReason: row.facts.context?.skip_reason ?? null, stages: stagesOf(row.facts),
 })
 
@@ -53,8 +53,8 @@ const defectOf = (key, rows, { batched, settles }) => {
   const jiraSettle = settles.get(key) ?? null
   return {
     key, latestVerdict: latest.verdict, jiraSettle, nextStep: nextStepOf({ latestVerdict: latest.verdict, jiraSettle, env: latest.env, blockedReason: latest.blockedReason, noEnvSlots: latest.noEnvSlots }),
-    runs: runs.map(({ nextAction, env, blockedReason, noEnvSlots, notTestableCategory, skipReason, ...run }) => run),
-    why: { blockedReason: latest.blockedReason, notTestableCategory: latest.notTestableCategory, skipReason: latest.skipReason, noEnvSlots: latest.noEnvSlots, nextAction: latest.nextAction },
+    runs: runs.map(({ nextAction, env, blockedReason, blockedCategory, noEnvSlots, notTestableCategory, skipReason, ...run }) => run),
+    why: { blockedReason: latest.blockedReason, blockedCategory: latest.blockedCategory, notTestableCategory: latest.notTestableCategory, skipReason: latest.skipReason, noEnvSlots: latest.noEnvSlots, nextAction: latest.nextAction },
     totals: { usd: sumOrNull(runs.map((r) => r.usd)), aiSeconds: sumOrNull(runs.map((r) => r.aiSeconds)), ownerMinutes: sumOrNull(runs.map((r) => r.ownerMinutes)), runs: runs.length },
     nextAction: latest.nextAction, latestDate: latest.date, latestAt: runStartOf(latest.id),
     verdictBucket: bucketOf({ latestVerdict: latest.verdict, jiraSettle }),

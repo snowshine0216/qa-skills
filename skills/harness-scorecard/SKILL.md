@@ -107,8 +107,8 @@ The one-time backfill (`scripts/backfill-task-metrics.mjs`) is the only exceptio
   happens next (owner to close, re-verify on next fix, unblock: <reason> (plain unblock when the run recorded none), re-check when the env upgrades, configure the env slot (a `NO_ENV` run: no env configured, fallback off; chip *No env · not configured*), or none).
   The tab opens with outcome cards: **Defects AI tried to verify**, then Verified fixed, Still reproduces, Blocked,
   Skipped (fix not in env + no env) and Not AI-testable, each with its share of Tried (latest run per defect, so they
-  add up to Tried), and a share strip. **Why it did not pass** groups the defects by reason: blocked by a keyword
-  category of `blocked_reason` (feature flag, access, data, env down, inclusion unknown, other), came back (reopened,
+  add up to Tried), and a share strip. **Why it did not pass** groups the defects by reason: blocked by the run's
+  `blocked_category` (defect-verify 3.9.0+; an older run falls back to a keyword match on `blocked_reason`) (feature flag, access, data, env down, inclusion unknown, other), came back (reopened,
   owner moved back, still reproduces), skipped by the inclusion step (build not out, env not upgraded, no env) and
   not AI-testable by `not_testable_category` (`scripts/lib/ui/defectVerifyOutcomes.mjs`). Every defect key there and
   in Tickets behind this links to `https://strategyagile.atlassian.net/browse/<KEY>`.

@@ -26,7 +26,7 @@ work on that step.
    credentials stop the run: propose `blocked` and name what is missing.
 4. Write `<RUN_DIR>/results.md` and `<RUN_DIR>/results.json` with each case's result and the proposed verdict
    (`pass`, `failed` or `blocked`, the rules in `skills/defect-verify/SKILL.md` step 4). A `blocked` proposal in an
-   auto-mode run carries `blocked: { reason, workarounds: [...] }` naming every workaround tried and why it failed.
+   auto-mode run carries `blocked: { category, reason, workarounds: [...] }` (`category` (`feature-flag`, `access`, `data`, `env-down`, `inclusion-unknown` or `other`)) naming every workaround tried and why it failed.
 5. `bash skills/defect-verify/scripts/run.sh step "<RUN_DIR>" browser-confirm close --status ok|failed`
    (`failed` only when the browser check itself could not run).
 6. Reply with one line: `<KEY> <proposed verdict> <cases passed>/<cases run>` and, for anything but `pass`, the

@@ -2,7 +2,7 @@
 name: defect-verify
 disable-model-invocation: true
 description: Human-invoked verify queue for Ready For Validation defects. Lists the consumption QA owners' defects (--mine for your own), proves the fix is in the test env (build-inclusion), confirms it with strategy-test, and records every step's time, tokens, cost, model and thinking effort. In auto mode (the default) it comments, mentions the QA owner and labels every verdict (pass, failed, blocked, not-testable) without approval. Passed defects stay open for the owner by default, except those assigned to xuyin, which close directly. DEFECT_VERIFY_AUTO_CLOSE=true closes every pass. The notify-owners Teams card is off unless DEFECT_VERIFY_TEAMS_NOTIFY=true. The fallback env is opt-in (DEFECT_VERIFY_FALLBACK=true). Interactive mode (start --mode interactive) requires approval before Jira writes. Pilot mode samples RTT defects (filter 30581) and records testability read-only.
-version: 3.8.0
+version: 3.9.0
 command: bash skills/defect-verify/scripts/run.sh
 ---
 
@@ -111,7 +111,7 @@ A refusal means the human gate was skipped. Go back to the gate; never work arou
    attempted because the fix is not in the env yet; NO_ENV means it was not attempted because no env with the
    ticket's repro host is configured.
 
-   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { reason, workarounds: [...] }` naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
+   In auto mode `blocked` is a last resort: `results.json` must carry `blocked: { category, reason, workarounds: [...] }`, with `category` (`feature-flag`, `access`, `data`, `env-down`, `inclusion-unknown` or `other`), naming each workaround tried (another `ready` env, the fallback env (when it is on), another account that passes the gate, an inventory object instead of the ticket's, creating the fixture) and why it failed. Without it `comment` and `apply --verdict blocked` are refused (exit 2).
 
    **Not-testable guard.** A `not-testable` verdict needs `results.json` `not_testable: { category, reason }`. The
    `category` is one of `unsupported-surface`, `needs-hardware`, `needs-human-judgement`, `third-party`, `other`, and
@@ -288,7 +288,7 @@ The auto-mode way to work the whole queue. Nothing in it waits for the human; th
       Name the reused or created objects in `cases.json` and the comment.
    4. The comment says the fix was confirmed on tec-l-1183620 because the ticket's env does not have it yet, and
       names both envs and builds.
-6. **Blocked only when sure.** A `blocked` verdict needs `results.json` `blocked: { reason, workarounds: [...] }`:
+6. **Blocked only when sure.** A `blocked` verdict needs `results.json` `blocked: { category, reason, workarounds: [...] }` (`category` (`feature-flag`, `access`, `data`, `env-down`, `inclusion-unknown` or `other`)):
    every workaround tried (another `ready` env, the fallback env (when it is on), another gate-passing account, an inventory object,
    creating the fixture) and why each failed. If a workaround was not tried, try it first. Without the evidence,
    `comment` and `apply --verdict blocked` are refused (exit 2). `wait`, `install` and an untried `unknown` are not
@@ -396,7 +396,7 @@ through `lib/task-metrics` (AGENTS.md rule 7).
 - **Stage facts in `context`:**
   - from `inclusion.json`: the next action, the checks, the build;
   - from `cases.json`: cases planned and approved;
-  - from `results.json`: cases passed, failed and blocked, screenshots, `not_testable_category`, and `blocked_reason`
+  - from `results.json`: cases passed, failed and blocked, screenshots, `not_testable_category`, `blocked_category`, and `blocked_reason`
     (`blocked.reason`, at most 80 characters; the scorecard's Next step reads `unblock: <reason>`);
   - verdict corrected;
   - from `comment-receipt.json`: comment posted and its id;

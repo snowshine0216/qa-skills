@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { blockedCategoryOf, defectVerifyOutcomes } from '../../lib/ui/defectVerifyOutcomes.mjs'
 
 const settle = (outcome) => ({ outcome })
-const defect = (key, latestVerdict, why = {}, jiraSettle = null) => ({ key, latestVerdict, jiraSettle, why: { blockedReason: null, notTestableCategory: null, skipReason: null, noEnvSlots: null, nextAction: null, ...why }, totals: { runs: 1 } })
+const defect = (key, latestVerdict, why = {}, jiraSettle = null) => ({ key, latestVerdict, jiraSettle, why: { blockedReason: null, blockedCategory: null, notTestableCategory: null, skipReason: null, noEnvSlots: null, nextAction: null, ...why }, totals: { runs: 1 } })
 
 const DEFECTS = [
   defect('A-1', 'FIXED', {}, settle('held')),
@@ -89,5 +89,12 @@ describe('defectVerifyOutcomes: category order', () => {
   it('most defects first, a tie in the fixed order', () => {
     const many = [defect('D-1', 'SKIPPED', { skipReason: 'WAITING_FOR_BUILD' }), defect('D-2', 'NO_ENV'), defect('D-3', 'NO_ENV')]
     expect(defectVerifyOutcomes(many).why.find((g) => g.id === 'skipped').categories.map((c) => c.id)).toEqual(['NO_ENV', 'WAITING_FOR_BUILD'])
+  })
+})
+
+describe('defectVerifyOutcomes: recorded blocked category', () => {
+  it('a recorded blocked_category wins over the keyword guess', () => {
+    const d = defect('E-1', 'BLOCKED', { blockedCategory: 'feature-flag', blockedReason: 'The fix is in the deployed build but its fe…' })
+    expect(defectVerifyOutcomes([d]).why.find((g) => g.id === 'blocked').categories.map((c) => c.id)).toEqual(['feature-flag'])
   })
 })

@@ -303,7 +303,7 @@ describe('runVerify apply --run-dir', () => {
   })
 
   describe('auto mode (auto-mode A3)', () => {
-    const BLOCKED = { verdict: 'blocked', blocked: { reason: 'env down', workarounds: ['fallback env also down'] } }
+    const BLOCKED = { verdict: 'blocked', blocked: { category: 'env-down', reason: 'env down', workarounds: ['fallback env also down'] } }
     const autoReader = (results) => (p) => (p.endsWith('/results.json') ? results : { mode: 'auto', at: 'x' })
     const OTHER = { fields: { assignee: { accountId: 'someone-else' } } }
     const XUYIN_ISSUE = { fields: { assignee: { accountId: '5c6689ca27daf22edc5dc5be' } } }

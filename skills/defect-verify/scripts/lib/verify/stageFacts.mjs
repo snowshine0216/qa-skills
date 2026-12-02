@@ -5,12 +5,14 @@
 //   inclusion-original.json  inclusion_fallback (beside inclusion.json: the fallback-env re-check ran), inclusion_original_next_action
 //   cases.json            cases_planned, cases_approved, case_plan_revisions
 //   results.json          cases_passed, cases_failed, cases_blocked, screenshots (the folder's images first), verdict_proposed,
-//                         not_testable_category (V3.5), blocked_reason (blocked.reason, at most 80 characters)
+//                         not_testable_category (V3.5), blocked_reason (blocked.reason, at most 80 characters),
+//                         blocked_category (blocked.category when it is one of BLOCKED_CATEGORIES)
 //   apply.json            verdict_corrected (vs results.json), label_applied, transition (closed, none or failed)
 //   apply.json            awaiting_owner (V4.1: an applied pass left open for its owner)
 //   notify.json           owner_notified (V4.5: notify-owners sent the Teams notice)
 //   comment-receipt.json  comment_posted, comment_id
 import { stepsFromTrace } from '../../../../../lib/run-trace/usage/traceSteps.mjs'
+import { BLOCKED_CATEGORIES } from './blockedGuard.mjs'
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const stringOr = (v) => (typeof v === 'string' && v !== '' ? v : null)
@@ -61,7 +63,8 @@ const notTestableFacts = (results) => ({ not_testable_category: stringOr(results
 const BLOCKED_REASON_MAX = 80
 const clip = (text) => (text && text.length > BLOCKED_REASON_MAX ? `${text.slice(0, BLOCKED_REASON_MAX - 1)}…` : text)
 const trimmed = (v) => (typeof v === 'string' ? stringOr(v.trim()) : null)
-const blockedFacts = (results) => ({ blocked_reason: clip(trimmed(results?.blocked?.reason)) })
+const categoryOf = (v) => (BLOCKED_CATEGORIES.includes(v) ? v : null)
+const blockedFacts = (results) => ({ blocked_reason: clip(trimmed(results?.blocked?.reason)), blocked_category: categoryOf(results?.blocked?.category) })
 
 const verdictFacts = (results, apply) => {
   const proposed = stringOr(results?.verdict)
