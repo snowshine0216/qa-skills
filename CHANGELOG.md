@@ -1,5 +1,7 @@
 ## Unreleased
 
+## v2.5.0 — 2026-12-02
+
 ### Added
 - harness-scorecard 0.3.0: the Defect verify tab opens with outcome cards: Defects AI tried to verify, then Verified fixed, Still reproduces, Blocked, Skipped (fix not in env + no env) and Not AI-testable, each with its share of Tried, plus a share strip. A new **Why it did not pass** section groups those defects by reason (why blocked, why it came back, why skipped, why not AI-testable). Every defect key there and in Tickets behind this links to Jira.
 
