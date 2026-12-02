@@ -1,5 +1,8 @@
 ## Unreleased
 
+### Fixed
+- qa-plans `validate-run` accepts P3 cases in a run's Results and Summary tables. Plans may use P3, but the run validator allowed only P0 to P2, so a plan with a P3 case could never get a clean run (seen on BCFR-6864).
+
 ## v2.5.0 — 2026-12-02
 
 ### Added
