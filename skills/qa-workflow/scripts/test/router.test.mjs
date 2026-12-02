@@ -60,6 +60,16 @@ describe('QA workflow router', () => {
       expect(routes).toContain(`[${skill}](../../${skill}/SKILL.md)`)
       expect(routes).toContain(`\`${skill}\` remains direct-only`)
     }
+    expect(routes).toContain('| `review-automation` |')
+    expect(routes).toContain('| `fix-automation` | Named Jenkins job or URL |')
+    expect(routes).toContain('| `fix-automation` | Existing automation-review case and run |')
+  })
+
+  it('distinguishes informational questions from polite action requests', () => {
+    const markdown = read(`skills/${ROUTER}/SKILL.md`)
+
+    expect(markdown).toContain('"How do I create a test plan?" is informational')
+    expect(markdown).toContain('"Can you create a test plan for BCIN-1234?" is actionable')
   })
 
   it('covers every authored skill and preserves guidance-only requests', () => {
@@ -69,7 +79,7 @@ describe('QA workflow router', () => {
 
     expect(new Set(linked)).toEqual(new Set(authoredSkills()))
     expect(routes).toContain(
-      'Questions, quotations, status reports, and ambiguous targets are guidance-only',
+      'Informational questions, quotations, status reports, and ambiguous targets',
     )
     expect(routes).toContain('Never treat routing as approval')
   })
@@ -83,6 +93,16 @@ describe('QA workflow router', () => {
     expect(markdown).toContain('<repo-root>/skills/<skill>/SKILL.md')
     expect(markdown).toContain('do not follow that workflow')
     expect(markdown).toContain('exact direct invocation')
-    expect(markdown).toContain('frontmatter `command:`')
+    expect(markdown).toContain('a doc-only `echo` command as executable')
+    expect(markdown).toContain('canonical `SKILL.md` path and its relevant documented invocation')
+  })
+
+  it('lets WDIO authoring resolve its environment inside the child workflow', () => {
+    const routes = read(`skills/${ROUTER}/references/routes.md`)
+    const authorRow = routes.split('\n').find((line) => line.startsWith('| `author-automation` |'))
+
+    expect(authorRow).toContain('Feature, QA plan or eligible run, and automation user')
+    expect(authorRow).toContain('The child resolves environment')
+    expect(authorRow).not.toContain('environment flag')
   })
 })

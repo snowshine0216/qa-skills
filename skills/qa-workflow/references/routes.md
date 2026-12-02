@@ -4,8 +4,9 @@
 
 1. Prefer an explicit skill name or router verb. Otherwise match the requested
    action, target, and deliverable together.
-2. Questions, quotations, status reports, and ambiguous targets are guidance-only.
-   They start no workflow and perform no external write.
+2. Informational questions, quotations, status reports, and ambiguous targets
+   are guidance-only. A polite action request remains actionable even when it
+   ends in a question mark.
 3. Resolve keys, URLs, plans, runs, environments, reports, and jobs from the
    request or a unique reference in the conversation. Ask for a missing value
    when more than one candidate remains.
@@ -16,8 +17,9 @@
 
 Resolve the physical router path before resolving a sibling skill. If a child
 is absent from the host registry, read it from the owning repository's
-`skills/<name>/SKILL.md` and give its frontmatter `command:` instead of an
-unavailable slash or dollar invocation.
+`skills/<name>/SKILL.md`. Give its executable entry when it has one. For a
+doc-only skill, give the canonical file and its relevant documented invocation,
+never the placeholder `echo` command.
 
 ## Opted-in handoffs
 
@@ -33,9 +35,15 @@ request. Read the selected relative skill link from this reference, then require
 | `summary` | Create a QA summary for BCIN-1234 | [qa-summary](../../qa-summary/SKILL.md) | Feature, plan, and configured Confluence target. Publishing stays approval-gated. |
 | `customer-issue` | Analyze customer issue BCFR-1234 | [customer-defect-analysis](../../customer-defect-analysis/SKILL.md) | One customer Jira issue. Jira posting stays approval-gated. |
 | `scorecard` | Start, show, or refresh the QA scorecard | [harness-scorecard](../../harness-scorecard/SKILL.md) | Start/open uses loopback `serve`, show uses `status`, refresh uses `collect`. |
-| `author-automation` | Create WDIO automation from this plan | [qa-wdio-author](../../qa-wdio-author/SKILL.md) | Feature, QA plan or eligible run, environment, and automation user. Contract approval precedes authoring. |
+| `author-automation` | Create WDIO automation from this plan | [qa-wdio-author](../../qa-wdio-author/SKILL.md) | Feature, QA plan or eligible run, and automation user. The child resolves environment. Contract approval precedes authoring. |
 
 ## Direct-only automation routes
+
+| Alias | Target | Direct-only route |
+|---|---|---|
+| `review-automation` | Configured Jenkins view or profile | Invoke [automation-review](../../automation-review/SKILL.md) and preserve its review stages. |
+| `fix-automation` | Named Jenkins job or URL | Invoke [qa-wdio-fix-jobs](../../qa-wdio-fix-jobs/SKILL.md) from a web-dossier session. |
+| `fix-automation` | Existing automation-review case and run | Invoke [automation-review](../../automation-review/SKILL.md) and use its approved case fix path. |
 
 - [automation-review](../../automation-review/SKILL.md). `automation-review` remains direct-only.
   Use `$automation-review ...` in Codex or `/automation-review ...` in Claude

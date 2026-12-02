@@ -13,11 +13,12 @@ selecting a route. It is the complete inventory and owns the matching rules.
 
 ## Decide whether to act
 
-- A direct action request can enter one opted-in workflow. It may be ordinary
-  language such as "create a test plan for BCIN-1234", or an explicit
-  `$qa-workflow` / `/qa-workflow` invocation.
-- A question, quotation, example, status report, or ambiguous request receives
-  guidance. Do not create a run folder or call an external service.
+- A direct action request can enter one opted-in workflow. Classify its intent,
+  regardless of punctuation. "Can you create a test plan for BCIN-1234?" is actionable,
+  as is an explicit `$qa-workflow` / `/qa-workflow` invocation.
+- An informational question, quotation, example, status report, or ambiguous
+  request receives guidance. "How do I create a test plan?" is informational.
+  Do not create a run folder or call an external service for guidance.
 - Resolve a unique target from the current request or conversation. If a key,
   run, plan, environment, or Jenkins target is still ambiguous, ask only for the
   missing value.
@@ -53,8 +54,10 @@ through this router.
 For another workflow or a supporting operation, identify the matching skill and
 its required input. Use its documented direct invocation when the host registry
 contains it. When the relevant skill is absent from the current host registry,
-show the frontmatter `command:` from its canonical repository `SKILL.md` with
-the resolved inputs and working directory.
+inspect its canonical repository `SKILL.md`. For an executable command, give the
+frontmatter `command:` with resolved inputs and working directory. Do not present
+a doc-only `echo` command as executable. For a doc-only child, give its exact
+canonical `SKILL.md` path and its relevant documented invocation.
 
 ## Host syntax
 
