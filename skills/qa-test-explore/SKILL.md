@@ -15,6 +15,12 @@ spec: [SPEC.md](../../docs/plans/2026-11-27-qa-test-explore/SPEC.md).
 
 Only the report editor in V1 (profile `profiles/report-editor/`). Nothing is filed or sent automatically.
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request for exploratory testing as this skill's explicit invocation. Resolve one completed QA run, or explicit environment and report IDs. Ask when more than one run or report matches. This entry covers only the report editor and preserves the environment and account checks below.
+
+Always begin with the existing `--dry-run`, show its resolved reports, boundary, and run folder, then continue only within the requested limits and this skill's safety rules. A request for exploration authorizes the normal run after that dry-run check succeeds. It does not authorize raising the duration or run limits, removing a STOP file, filing an issue, or sending a result.
+
 ## Before you start
 
 - The environment has an entry in `config/environments.json` (its report-mode app and project). A new environment

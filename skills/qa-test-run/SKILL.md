@@ -10,6 +10,12 @@ disable-model-invocation: true
 
 Run one feature's approved `output/qa-test-plan/<KEY>/test-plan.md` and write the run under `output/qa-test-run/<KEY>/runs/<RUN_ID>/` in the primary `qa-skills` checkout (see Canonical run folder). Leave a run a person can read in one screen and reproduce from. Read the [execution rules](references/execution-rules.md) before running cases, the [results format](references/results-template.md) before creating a run, and the [finding format](references/finding-template.md) before writing any issue, blocker, or exclusion.
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request to execute an approved QA plan or resume a saved run as this skill's explicit invocation. Require a feature key with one approved plan, or an exact saved run ID or path. If the target is ambiguous, ask for the missing choice before creating a run.
+
+Follow every gate below. In particular, an unapproved plan stops before browser or object effects. A resume continues the saved run at its recorded state and does not create a replacement run.
+
 ## Canonical run folder
 
 A run lives only at `<main-root>/output/qa-test-run/<KEY>/runs/<RUN_ID>/`, where `<main-root>` is the primary `qa-skills` checkout (`resolveMainRepoRoot`; `QA_SKILLS_MAIN_ROOT` overrides). A worktree or managed clone is never the home of a run: its `output/` is gitignored and deleted with the clone. At the start of each session, run `node skills/qa-test-run/scripts/run-dir.mjs <KEY>` for a new run or `node skills/qa-test-run/scripts/run-dir.mjs <KEY> <RUN_ID>` to resume one. It creates the folder and prints its absolute path; `<runDir>` below always means that path. Use it for the stamp, every file edit, every script (`validate-run`, the candidate operation's `root` and `runDir`, `stamp.mjs --run-dir`) and every lane prompt, and give the owner that path. If your file tools cannot write to the main checkout, stop and tell the owner; never write the run into the clone.

@@ -19,6 +19,12 @@ Authors Library WDIO from any supplied test/QA plan or approved `qa-plans` autom
 - API-only specs (`modes: ["api"]`, REST/socket clients, no page objects): [references/api-specs.md](references/api-specs.md)
 - Orchestrator dispatch: [Grok subagent dispatch](../../docs/reference/grok-subagent-dispatch.md)
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request to create new Library WDIO automation as this skill's explicit invocation. Require a feature plus a supplied QA plan or eligible QA run, and resolve the automation user through the existing intake. Save the user's verbatim request with `--request-file`. Ask whether WDIO coverage is intended when the user asks only to “create an automation.”
+
+The handoff authorizes intake and planning. It gives no approval before authoring. Stop at the automation contract halt and require the existing approval before authoring specs or page objects. A failing Jenkins round routes to `automation-review`; a request to repair named failed WDIO jobs routes to the direct-only `qa-wdio-fix-jobs` workflow.
+
 ## Usage
 
 ```

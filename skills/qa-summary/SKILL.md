@@ -10,6 +10,12 @@ command: scripts/orchestrate.sh
 
 Generates a per-feature QA summary report by orchestrating across multiple phases: resolving the QA plan (from `PLANNER_PLAN_PATH` or a legacy `qa-plan-orchestrator` run on disk), running defect analysis (auto-invoked if missing), generating a draft via LLM, running internal review and approval, publishing to Confluence, and sending a Feishu notification.
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request to create or continue a QA summary as this skill's explicit invocation. Require one feature key and a configured Confluence destination. For a canonical plan, set `PLANNER_PLAN_PATH` to `output/qa-test-plan/<KEY>/test-plan.md`; Phase 0 verifies the file and Phase 1 reads that exact path. Preserve a supplied plan path when the user names one.
+
+Run drafting and review normally. The handoff does not supply the human approval required to publish. Stop at the existing approval checkpoint, and publish to Confluence and notify Feishu only after the approval flow below succeeds.
+
 ## Usage
 
 ```bash

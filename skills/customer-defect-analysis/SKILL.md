@@ -31,6 +31,12 @@ object selection, runtime evidence, and reproduction status; replace their gener
 values with captured evidence before publish.
 Do not write under `output/customer-defect-triage`. This skill does not drive a browser itself.
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request to analyze or investigate one customer Jira issue as this skill's explicit invocation. Require one issue key or Jira URL, then start with `init` and the intake steps below. A request about a customer defect queue, backlog, or lifecycle routes to `customer-defect-triage`; a request for a risk report routes to `defects-analysis`.
+
+The handoff authorizes investigation and drafting for that issue. It does not authorize posting the Jira comment. Post only after the human approves the exact draft through this skill's existing gate.
+
 ## When to use / When not to use
 
 | Use | Do not use |

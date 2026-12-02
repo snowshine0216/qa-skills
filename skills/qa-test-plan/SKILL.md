@@ -10,6 +10,12 @@ disable-model-invocation: true
 
 Given a Jira feature key, create or continue `test-plan.md`, and always its companion `briefing.md` beside it, in the feature's canonical folder (below). Keep the plan readable and editable by its owner. Read the [plan template](templates/test-plan.md), [briefing template](templates/briefing.md), [coverage guide](references/coverage.md), [variants and oracles guide](references/variants-and-oracles.md), and [surfaces and objects guide](references/surfaces-and-objects.md) when their rules apply. For a stateful Library report feature, the [behavior model guide](references/behavior-model.md) adds an optional feature module on the report base model (Skeleton stage, step 6).
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request to create or continue a QA or test plan as this skill's explicit invocation. Require a feature key or a uniquely resolved feature from the conversation, and carry the user's original scope and constraints into the plan. A question, quotation, status statement, or ambiguous target receives guidance instead of starting work.
+
+This entry changes no gate. The owner opens the detailed stage and separately approves the completed plan as specified below. A request to plan and run may reach the plan's next owner stop, then waits for that decision before `qa-test-run` can begin.
+
 ## Canonical folder
 
 Every plan lives in exactly one place: `<main-root>/output/qa-test-plan/<KEY>/`, where `<main-root>` is the primary `qa-skills` checkout (`resolveMainRepoRoot`; `QA_SKILLS_MAIN_ROOT` overrides). A worktree or managed clone is never the home of a plan: its `output/` is gitignored and deleted with the clone. `<feature-dir>` below always means this folder.

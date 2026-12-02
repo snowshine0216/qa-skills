@@ -13,6 +13,12 @@ evidence that already exists. Every metric is defined in
 [`docs/2026-11-14-claim-ledger/METRICS-CATALOG.md`](../../docs/2026-11-14-claim-ledger/METRICS-CATALOG.md);
 the code must match it.
 
+## QA workflow entry
+
+Treat a `qa-workflow` handoff of a direct, unambiguous user request about the harness scorecard as this skill's explicit invocation. Map start or open to loopback `serve`, show or report to `status`, and refresh or collect to `collect`. Preserve any filters the user supplies. Ask which operation they want when the request does not distinguish them.
+
+This entry does not authorize `serve --public`, schedule changes, corrections, tracked-release changes, escape handling, or Jira labels. Those operations require their own explicit operator request and follow the commands and gates below.
+
 ## Commands
 
 ```bash
