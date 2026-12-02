@@ -1,5 +1,11 @@
 ## Unreleased
 
+### Added
+- harness-scorecard 0.3.0: the Defect verify tab opens with outcome cards: Defects AI tried to verify, then Verified fixed, Still reproduces, Blocked, Skipped (fix not in env + no env) and Not AI-testable, each with its share of Tried, plus a share strip. A new **Why it did not pass** section groups those defects by reason (why blocked, why it came back, why skipped, why not AI-testable). Every defect key there and in Tickets behind this links to Jira.
+
+### Changed
+- defect-verify 3.9.0: a `blocked` verdict's `results.json` must carry `blocked.category` (`feature-flag`, `access`, `data`, `env-down`, `inclusion-unknown` or `other`), and `comment` / `apply --verdict blocked` refuse without it. The run record carries it as `blocked_category`, and the scorecard groups Why blocked by it (older runs fall back to a keyword match on the reason).
+
 ## v2.4.0 — 2026-12-01
 
 ### Changed
