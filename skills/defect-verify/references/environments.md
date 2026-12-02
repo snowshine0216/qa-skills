@@ -23,6 +23,7 @@ block in the main checkout's `.env`. `<SLOT>` is the host label upper-cased with
 | `tec-l-1219758` | `admin@10.23.36.129` | `TEC_L_1219758` | `dm2` (blank password) passes | Data Mask env, about half the RTT queue. The SSH password differs from the other labs |
 | `tec-l-1265449` | `admin@10.23.34.157` | `TEC_L_1265449` | not checked yet | the owner gave a blank SSH password, which a blank-password slot can't hold (`SSH_PASS` must be set) |
 | `tec-l-1191974` | `admin@10.23.38.154` | `TEC_L_1191974` | not checked yet | 26.11 reference env |
+| `tec-l-1301917` | `admin@10.23.39.162` | `TEC_L_1301917` | not checked yet | registered for BCED-8472 (Group editor) |
 | `tec-l-1430177` | `admin@10.23.36.177` | `TEC_L_1430177` | repro user `tqmsuser` is rejected (bypass); lane accounts don't exist here | dossier authoring / info window. Build reads work, browser checks need a non-bypass account |
 
 ```bash

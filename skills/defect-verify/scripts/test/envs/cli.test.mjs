@@ -44,3 +44,35 @@ describe('envs <KEY>', () => {
     expect((await runVerify(['envs'], deps())).code).toBe(0)
   })
 })
+
+describe('accounts <KEY>', () => {
+  const issue = { key: 'BCED-1', fields: { description: 'repro on https://tec-l-1301917.labs.microstrategy.com/MicroStrategyLibrary', comment: { comments: [{ body: 'open the dashboard, login with tqmsuser/ddset' }] } } }
+  const env = { QA_ENV_TEC_L_1301917_KIND: 'k3s', QA_ENV_TEC_L_1301917_HOST: 'h', QA_ENV_TEC_L_1301917_SSH_USER: 'admin', QA_ENV_TEC_L_1301917_SSH_PASS: 'p', QA_ENV_TEC_L_1301917_LIBRARY_URL: 'https://tec-l-1301917.labs.microstrategy.com/MicroStrategyLibrary' }
+  const accDeps = (over = {}) => {
+    const saved = []
+    return { saved, env, listIssues: async () => [issue], appendDotenv: (lines) => { saved.push(...lines) }, ...over }
+  }
+  it('prints the ticket accounts for the ready slot, password masked', async () => {
+    const res = await runVerify(['accounts', 'BCED-1', '--json'], accDeps())
+    expect(res.code).toBe(0)
+    expect(JSON.parse(res.stdout)).toEqual({ key: 'BCED-1', slot: 'TEC_L_1301917', prefix: 'QA_LIBRARY_TEC_L_1301917', accounts: [{ user: 'tqmsuser', pass: '***' }], configured: false, saved: false })
+    expect(res.stdout).not.toContain('ddset')
+  })
+  it('--save writes the first account to .env when the slot has none', async () => {
+    const d = accDeps()
+    const res = await runVerify(['accounts', 'BCED-1', '--save', '--json'], d)
+    expect(JSON.parse(res.stdout).saved).toBe(true)
+    expect(d.saved).toEqual(['QA_LIBRARY_TEC_L_1301917_USER=tqmsuser', 'QA_LIBRARY_TEC_L_1301917_PASS=ddset', 'QA_LIBRARY_TEC_L_1301917_URL=https://tec-l-1301917.labs.microstrategy.com/MicroStrategyLibrary'])
+  })
+  it('--save never overwrites an account the slot already has', async () => {
+    const d = accDeps({ env: { ...env, QA_LIBRARY_TEC_L_1301917_USER: 'other' } })
+    const out = JSON.parse((await runVerify(['accounts', 'BCED-1', '--save', '--json'], d)).stdout)
+    expect(out).toMatchObject({ configured: true, saved: false })
+    expect(d.saved).toEqual([])
+  })
+  it('--slot overrides the ticket env', async () => {
+    const out = JSON.parse((await runVerify(['accounts', 'BCED-1', '--slot', 'TEC_L_1183620', '--json'], accDeps())).stdout)
+    expect(out.slot).toBe('TEC_L_1183620')
+  })
+})
+

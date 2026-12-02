@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Entry for the defect-verify queue: real Jira and filesystem I/O bound to the core in lib/verify/.
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mergeConfig, loadDotenv } from '../../../lib/env.mjs'
@@ -89,6 +89,14 @@ const runFolderDeps = (env) => ({
 })
 
 // notify-owners (V4.2): post through lib/teams, then rewrite the run's record so it carries owner_notified.
+// accounts --save: append a commented block to the primary checkout's gitignored .env.
+const dotenvDeps = (env) => ({
+  appendDotenv: (lines, why) => {
+    const path = join(resolveMainRepoRoot({ env }), '.env')
+    appendFileSync(path, `\n# ${why} (added by defect-verify accounts --save)\n${lines.join('\n')}\n`)
+  },
+})
+
 const notifyDeps = (folder) => ({
   postTeams: (url, payload) => postToWebhook(url, payload),
   refreshMetrics: (runDir) => writeEndMetrics(runDir, folder.metrics),
@@ -97,7 +105,7 @@ const notifyDeps = (folder) => ({
 if (isMainModule(import.meta.url)) {
   const env = mergeConfig(process.env, loadDotenv())
   const folder = runFolderDeps(env)
-  const res = await runVerify(process.argv.slice(2), { env, ...jiraDeps(env), ...folder, ...notifyDeps(folder) })
+  const res = await runVerify(process.argv.slice(2), { env, ...jiraDeps(env), ...folder, ...notifyDeps(folder), ...dotenvDeps(env) })
   process.stdout.write(res.stdout)
   process.stderr.write(res.stderr)
   process.exit(res.code)

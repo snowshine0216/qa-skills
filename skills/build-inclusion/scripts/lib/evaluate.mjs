@@ -74,12 +74,23 @@ const HANDLERS = Object.freeze({
   strings: evaluateStrings,
 })
 
+// Evidence read from the nearest build below the deployed one proves inclusion
+// (the deployed build is newer on the same branch) but never exclusion: the fix
+// may have landed between the two builds.
+function boundedByNearest(result) {
+  const near = result?.evidence?.nearestBelow
+  if (!near || result.verdict !== 'not-included') return result
+  const reason = `the env's ${near.deployedTag} is in no devops container; the nearest build below it (${near.usedTag}) `
+    + `lacks the fix, which may have landed between ${near.usedTag} and ${near.deployedTag}`
+  return { ...result, verdict: 'unknown', reason }
+}
+
 export async function evaluatePr(input) {
   const { pr, route } = input
   const handler = HANDLERS[route.kind]
   if (!handler) return unknown('unknown', `no inclusion route for ${pr.repoFull}`)
   try {
-    return await handler(input)
+    return boundedByNearest(await handler(input))
   } catch (error) {
     return { method: route.method, verdict: 'unknown', evidence: {}, error: String(error.message ?? error) }
   }

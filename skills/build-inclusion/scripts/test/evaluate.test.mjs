@@ -209,3 +209,22 @@ describe('evaluatePr unsupported repository', () => {
     expect(result).toEqual({ method: 'unknown', verdict: 'unknown', evidence: {}, reason: 'no inclusion route for a/b' })
   })
 })
+
+describe('evaluatePr on a nearest-below build', () => {
+  const near = { deployedTag: 'm2021-.-11.7.0100.00306', usedTag: 'm2021-.-11.7.0100.00286' }
+  const t = () => ({
+    label: 'env TEC',
+    tagFor: async () => near.deployedTag,
+    entryFor: async () => ({ entry: entry('iserver', near.usedTag, 'mstr-kiai/server', 'abc2860'), containerVersion: '11.7.0100.0024', source: 'tags-url', nearestBelow: near }),
+  })
+  it('keeps included: the deployed build is newer on the same branch', async () => {
+    const result = await evalFor('https://github.com/mstr-kiai/server/pull/15127', t(), { github: github({ status: 'ahead' }) })
+    expect(result).toMatchObject({ verdict: 'included', evidence: { nearestBelow: near } })
+  })
+  it('turns not-included into unknown: the fix may sit between the two builds', async () => {
+    const result = await evalFor('https://github.com/mstr-kiai/server/pull/15127', t(), { github: github({ status: 'diverged' }) })
+    expect(result.verdict).toBe('unknown')
+    expect(result.reason).toMatch(/nearest build below.*00286.*00306/)
+  })
+})
+

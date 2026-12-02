@@ -1,7 +1,7 @@
 // Targets answer "which image (and component commits) does this build run?".
 // A target is plain data plus async lookups over an injected devops client.
 import { candidateVersions, findImageEntry, entryByName, walkSeeds, walkVersions } from './containerWalk.mjs'
-import { branchFromTag, lineFromTag } from './images.mjs'
+import { branchFromTag, lineFromTag, parseBuildTag, isBuildBelow } from './images.mjs'
 import { branchFromImages, DEFAULT_BRANCH } from './branch.mjs'
 
 export const WALK_STEPS = 40
@@ -39,10 +39,19 @@ async function readTags(devops, version) {
   }
 }
 
-// -> { hit, skipped }. Sequential on purpose: it stops at the first match.
+// The newest entry named `name` whose tag is a same-branch build below `tag`.
+function nearestBelow(tags, name, tag, best) {
+  const below = (tags?.images ?? []).filter((e) => e.name === name && isBuildBelow(e.tag, tag))
+  return below.reduce((acc, e) => (!acc || parseBuildTag(e.tag).build > parseBuildTag(acc.entry.tag).build ? { entry: e } : acc), best)
+}
+
+// -> { hit, skipped }. Sequential on purpose: it stops at the first exact match.
+// No exact match: the nearest same-branch build below the deployed one stands in,
+// marked nearestBelow so a verdict can only be "included" or "unknown" from it.
 async function walkForEntry(name, tag, versions, devops) {
   const skipped = []
   let inARow = 0
+  let near = null
   for (const version of versions) {
     const read = await readTags(devops, version)
     inARow = read.error ? inARow + 1 : 0
@@ -52,8 +61,11 @@ async function walkForEntry(name, tag, versions, devops) {
     }
     const entry = read.tags && findImageEntry(read.tags, name, tag)
     if (entry) return { hit: { entry, containerVersion: version, source: devops.dockerTagsUrl(version) }, skipped }
+    const better = read.tags ? nearestBelow(read.tags, name, tag, near) : near
+    if (better !== near) near = { ...better, containerVersion: version, source: devops.dockerTagsUrl(version) }
   }
-  return { hit: null, skipped }
+  if (!near) return { hit: null, skipped }
+  return { hit: { ...near, nearestBelow: { deployedTag: tag, usedTag: near.entry.tag } }, skipped }
 }
 
 async function walkSeedsFor(tag, { walkStart }, { devops, branch }) {

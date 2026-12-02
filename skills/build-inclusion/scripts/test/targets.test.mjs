@@ -97,6 +97,38 @@ describe('envTarget', () => {
   })
 })
 
+describe('envTarget nearest container below', () => {
+  const wd = (tag, commit) => ({ name: 'web-dossier', tag, components: { WD: { git_repo: 'mstr-kiai/web-dossier', commit_hash: commit } } })
+  it('uses the newest same-branch build below the deployed tag when no container lists the exact tag', async () => {
+    const devops = fakeDevops({
+      '11.7.0100.0025': { images: [wd('m2021-.-11.7.0100.00307', 'c307')] },
+      '11.7.0100.0024': { images: [wd('m2021-.-11.7.0100.00286', 'c286')] },
+      '11.7.0100.0023': { images: [wd('m2021-.-11.7.0100.00270', 'c270')] },
+    }, '11.7.0100.0025', { failing: ['11.7.0100.0000'] })
+    const hit = await envTarget({ label: 'env TEC', images: { 'web-dossier': 'm2021-.-11.7.0100.00306' } }, { devops }).entryFor('web-dossier')
+    expect(hit.containerVersion).toBe('11.7.0100.0024')
+    expect(hit.entry.tag).toBe('m2021-.-11.7.0100.00286')
+    expect(hit.nearestBelow).toEqual({ deployedTag: 'm2021-.-11.7.0100.00306', usedTag: 'm2021-.-11.7.0100.00286' })
+  })
+  it('never uses a build from another branch or above the deployed one', async () => {
+    const devops = fakeDevops({
+      '11.7.0100.0025': { images: [wd('m2021-.-11.7.0100.00307', 'c307')] },
+      '11.7.0100.0024': { images: [wd('m2612-.-11.7.0100.00290', 'x')] },
+    }, '11.7.0100.0025')
+    const target = envTarget({ label: 'env TEC', images: { 'web-dossier': 'm2021-.-11.7.0100.00306' } }, { devops })
+    await expect(target.entryFor('web-dossier')).rejects.toThrow(/not found in container versions/)
+  })
+  it('prefers the exact tag over a nearest build', async () => {
+    const devops = fakeDevops({
+      '11.7.0100.0025': { images: [wd('m2021-.-11.7.0100.00300', 'c300')] },
+      '11.7.0100.0024': { images: [wd('m2021-.-11.7.0100.00306', 'c306')] },
+    }, '11.7.0100.0025')
+    const hit = await envTarget({ label: 'env TEC', images: { 'web-dossier': 'm2021-.-11.7.0100.00306' } }, { devops }).entryFor('web-dossier')
+    expect(hit.entry.tag).toBe('m2021-.-11.7.0100.00306')
+    expect(hit.nearestBelow).toBeUndefined()
+  })
+})
+
 describe('noImageTarget / failedTarget', () => {
   it('noImageTarget has no images', async () => {
     const target = noImageTarget({ ios: { path: '/a.app' } })
