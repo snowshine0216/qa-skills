@@ -200,3 +200,13 @@ describe('defectVerify: nextStep and verdictMix', () => {
     expect(v.verdictMix).toEqual({ FIXED: 2, awaitingOwner: 0, NOT_FIXED: 0, BLOCKED: 0, NOT_TESTABLE: 0, SKIPPED: 1, NO_ENV: 0, other: 1 })
   })
 })
+
+describe('defectVerify: outcomes', () => {
+  it('carries the outcome cards over the keyed defects and each defect its latest run why facts', () => {
+    const v = view()
+    expect(v.outcomes.tried).toBe(v.defects.filter((d) => d.key).length)
+    expect(v.outcomes.cards.reduce((a, c) => a + c.value, 0)).toBe(v.outcomes.tried)
+    expect(defectOf(v, 'BCIN-2').why).toMatchObject({ skipReason: 'AWAIT_ENV_UPGRADE', nextAction: 'AWAIT_ENV_UPGRADE' })
+    expect(v.outcomes.why.find((g) => g.id === 'skipped').categories.map((c) => c.id)).toContain('AWAIT_ENV_UPGRADE')
+  })
+})

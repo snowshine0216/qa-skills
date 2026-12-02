@@ -14,6 +14,7 @@ import { acrossDefects } from './fnDefectVerifySummary.js';
 import { settleChip, verdictChip, verdictLegend, verdictMixStrip } from './fnDefectVerifyVerdicts.js';
 import { EMPTY_FILTERED, filterBar } from './fnDefectVerifyFilter.js';
 import { clipCell, lastVerified } from './fnDefectVerifyCells.js';
+import { jiraLink } from './jira.js';
 
 const HEADERS = ['Defect', 'Latest verdict', 'Last verified', 'Jira settle', 'Runs', 'USD', 'AI time', 'Owner minutes', 'Build inclusion', 'Next step'];
 const NUMERIC = new Set(['Runs', 'USD', 'AI time', 'Owner minutes']);
@@ -23,12 +24,13 @@ const DASH = '<span class="note">—</span>';
 
 const nextStep = (step) => (step ? clipCell(step) : '<td><span class="note">none</span></td>');
 
-const pickCell = (id, label, name) => `<th scope="row" class="mono"><label class="fr-key"><input type="checkbox" class="fr-pick dv-pick" id="dv-pick-${id}" aria-controls="dv-detail-${id}" aria-label="${esc(label)}"> ${esc(name)}</label></th>`;
+// The key is a Jira link beside the expand checkbox (not inside its label, so a click opens Jira, not the row).
+const pickCell = (id, label, name, link = esc(name)) => `<th scope="row" class="mono"><span class="fr-key dv-key"><input type="checkbox" class="fr-pick dv-pick" id="dv-pick-${id}" aria-controls="dv-detail-${id}" aria-label="${esc(label)}"> ${link}</span></th>`;
 // The detail sits in a sticky wrapper (defectVerify.css) so it stays inside the scroll viewport on a narrow screen.
 const detailRow = (id, html) => `<tr class="dv-detail" id="dv-detail-${id}"><td colspan="${HEADERS.length}"><div class="dv-detail-inner">${html}</div></td></tr>`;
 
 const defectBody = (d, i) => `<tbody class="dv-defect" data-defect="${esc(d.key ?? '')}" data-verdict="${esc(d.verdictBucket ?? 'other')}" data-date="${esc(d.latestDate ?? '')}">
-    <tr class="dv-row">${pickCell(i, `Show the runs and stages of ${d.key ?? 'no key'}`, d.key ?? 'No key')}<td>${verdictChip(d.latestVerdict)}</td>${lastVerified(d)}<td>${settleChip(d.jiraSettle)}</td>
+    <tr class="dv-row">${pickCell(i, `Show the runs and stages of ${d.key ?? 'no key'}`, d.key ?? 'No key', d.key ? jiraLink(d.key) : undefined)}<td>${verdictChip(d.latestVerdict)}</td>${lastVerified(d)}<td>${settleChip(d.jiraSettle)}</td>
       <td class="num">${esc(d.totals.runs)}</td><td class="num">${shown(d.totals.usd, usd)}</td><td class="num">${shown(d.totals.aiSeconds, secs)}</td>
       <td class="num">${shown(d.totals.ownerMinutes, mins)}</td><td class="mono">${text(d.nextAction)}</td>${nextStep(d.nextStep)}</tr>
     ${detailRow(i, defectDetail(d))}</tbody>`;
