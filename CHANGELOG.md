@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Added
+- `defect-verify`: `run.sh accounts <KEY> [--slot S] [--save] [--json]` reads the Library logins a ticket's description and comments name (for example "login with tqmsuser/ddset"). With `--save` it stores the first login as `QA_LIBRARY_<SLOT>_*` in the main `.env`; it never overwrites an existing login and never prints the password. The inclusion agent runs it.
+- `defect-verify`: env `tec-l-1301917` is registered (k3s).
+
+### Changed
+- `build-inclusion`: devops-api reads retry transient failures (other 5xx, network errors) 3 times with backoff; the HTTP 500 devops returns for a version it doesn't know is not retried.
+- `build-inclusion`: when no devops container lists the env's exact image tag, the newest same-branch build below it stands in (`evidence.nearestBelow`). It proves `included`, never `not-included`, which becomes `unknown`.
+
 ## v2.6.0 — 2026-12-02
 
 ### Added
