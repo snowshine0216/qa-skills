@@ -45,3 +45,18 @@ export function branchFromTag(tag) {
   const m = String(tag).match(/^(m\d+)-\.-/)
   return m ? m[1] : null
 }
+
+// 'm2021-.-11.7.0100.00306' -> { branch: 'm2021', line: '11.7.0100', build: 306 }, or null.
+export function parseBuildTag(tag) {
+  const m = String(tag).match(/^(m\d+)-\.-(\d+\.\d+\.\d+)\.(\d+)$/)
+  return m ? { branch: m[1], line: m[2], build: Number(m[3]) } : null
+}
+
+// A same-branch, same-line build strictly older than `deployed`: its newest such
+// build is the nearest provable lower bound for what the env runs.
+export function isBuildBelow(candidate, deployed) {
+  const c = parseBuildTag(candidate)
+  const d = parseBuildTag(deployed)
+  return Boolean(c && d && c.branch === d.branch && c.line === d.line && c.build < d.build)
+}
+

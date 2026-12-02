@@ -30,6 +30,7 @@ export const imageEvidence = (hit) => ({
   containerVersion: hit.containerVersion,
   source: hit.source,
   ...(hit.skipped ? { walkSkipped: hit.skipped } : {}),
+  ...(hit.nearestBelow ? { nearestBelow: hit.nearestBelow } : {}),
 })
 
 export async function componentFor(image, gitRepo, target) {
